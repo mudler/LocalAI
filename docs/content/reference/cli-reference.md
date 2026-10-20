@@ -237,6 +237,7 @@ The collections service is the knowledge base that the chats search. The old
 | `--oidc-client-secret` | | OIDC Client Secret | `$LOCALAI_OIDC_CLIENT_SECRET` |
 | `--external-base-url` | | Base URL for OAuth callbacks (e.g. `http://localhost:8080`) | `$LOCALAI_BASE_URL` |
 | `--auth-admin-email` | | Verified OAuth/OIDC email address to auto-promote; does not reserve bootstrap admin (the first account is admin) | `$LOCALAI_ADMIN_EMAIL` |
+| `--auth-legacy-owner-email` | | Email address of the account that keeps the data created while auth was off (root storage area) | `$LOCALAI_AUTH_LEGACY_OWNER` |
 | `--auth-registration-mode` | `open` | Registration mode: `open`, `approval`, or `invite` | `$LOCALAI_REGISTRATION_MODE` |
 | `--disable-local-auth` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only setups) | `$LOCALAI_DISABLE_LOCAL_AUTH` |
 
