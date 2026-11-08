@@ -299,6 +299,24 @@ In translate mode, an Anthropic response with `stop_reason: "refusal"` is return
 
 For OpenAI-compatible upstreams, translate mode rewrites nullable type unions in tool schemas (`"type": ["null", "array"]`) to the plain type (`"type": "array"`) before sending. LocalAI's built-in tools mark every list and pointer parameter as nullable, and some providers validate tool schemas against a narrower dialect: Mistral, for example, rejects the whole request with `Invalid tool schema: None is not of type 'array'` (code 3260). Optional parameters stay optional through `required`. Unions with more than one non-null type keep those types. A `required` or `enum` that is `null` (an empty Go list, as on the built-in `list_files` tool) is left out for the same reason.
 
+With `provider: openai`, the response content may be a string (OpenAI) or an
+array of typed parts, as sent by Mistral's reasoning models and other
+OpenAI-compatible APIs. Text parts become the answer and `thinking` parts
+become the reasoning (the `reasoning` field of the chat response), in
+both non-streaming and streaming responses. Parts of other types are ignored.
+
+```yaml
+name: mistral-large
+backend: cloud-proxy
+
+proxy:
+  mode: translate
+  provider: openai
+  upstream_url: https://api.mistral.ai/v1/chat/completions
+  api_key_env: MISTRAL_API_KEY
+  upstream_model: mistral-large-latest
+```
+
 #### Anthropic prompt caching
 
 `proxy.cache_prompt: true` makes the translator add Anthropic
