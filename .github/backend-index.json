@@ -13,6 +13,10 @@
       "path": "backend/cpp/audio-cpp/",
       "os": ["linux", "darwin"]
     },
+    "avatarforcing-cpp": {
+      "path": "backend/go/avatarforcing-cpp/",
+      "os": ["linux"]
+    },
     "bonsai": {
       "path": "backend/cpp/bonsai/",
       "os": ["linux"]
