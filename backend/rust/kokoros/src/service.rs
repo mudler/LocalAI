@@ -327,6 +327,13 @@ impl Backend for KokorosService {
         Err(Status::unimplemented("Not supported"))
     }
 
+    async fn load_progress(
+        &self,
+        _: Request<backend::HealthMessage>,
+    ) -> Result<Response<backend::LoadProgressResponse>, Status> {
+        Err(Status::unimplemented("Not supported"))
+    }
+
     async fn predict(
         &self,
         _: Request<backend::PredictOptions>,
