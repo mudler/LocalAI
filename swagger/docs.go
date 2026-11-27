@@ -45631,10 +45631,22 @@ const docTemplate = `{
                     "description": "LeaseExpiresIn is the seconds left on the owner's lease. It is negative\nwhen the lease already ran out, which means the owner is gone.",
                     "type": "integer"
                 },
+                "load_progress": {
+                    "description": "LoadProgress is the backend's own load progress in percent while State\nis ` + "`" + `loading` + "`" + `, for a backend that reports it. Absent when it reports\nnone. Progress that advances extends the deadline of the phase.",
+                    "type": "number"
+                },
                 "model": {
                     "type": "string"
                 },
                 "node": {
+                    "type": "string"
+                },
+                "phase_budget_seconds": {
+                    "description": "PhaseBudgetSeconds is how long the phase in State may go without\nprogress before the load fails and the model is released.",
+                    "type": "integer"
+                },
+                "phase_started_at": {
+                    "description": "PhaseStartedAt is when the phase in State started. Each phase has its\nown budget, and its clock restarts on every transition.",
                     "type": "string"
                 },
                 "progress": {
@@ -45659,6 +45671,10 @@ const docTemplate = `{
                 },
                 "total_files": {
                     "type": "integer"
+                },
+                "weights_read": {
+                    "description": "WeightsRead is a hint from the worker, on Linux, that the backend read\nits weights from storage and then stopped reading: it is initializing.\nIt never extends a deadline.",
+                    "type": "boolean"
                 }
             }
         },
