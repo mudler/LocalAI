@@ -275,6 +275,17 @@ Add-on skill switches and tool-provider choices read the owner policy and update
 
 With add-ons enabled, Settings → Backends uses the owner policy for automatic upgrades rather than the frontend runtime file. Combined mode uses the embedded owner through the same API.
 
+### Backups and the image cache
+
+The add-on declares three folders of its data directory as cache folders (`data.cache` in
+its manifest): `images/` (the unpacked guest images of each backend), `runsc/` and
+`kvm-bin/` (the copies of the programs from its package). A backup, and so an upgrade,
+does not copy them. After a restore, or the rollback of a failed upgrade, they are empty:
+at start the add-on copies `runsc` and the KVM programs again from its package, and the
+first command of each profile pulls its image again, as on a new host, with the same
+wait budget and the same fallback to `base`. The backend settings and the image record
+(`profiles-cache.json`) are in the backup.
+
 ### Upgrade execution and polling
 
 Browser upgrades are accepted durably by the add-on owner before the submission

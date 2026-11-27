@@ -84,7 +84,7 @@ func main() {
 			// was used before may still hold one.
 			ForgetOld: func(ctx context.Context, ref string) {
 				for _, dir := range []string{"kvm", "gvisor", "vz"} {
-					if err := ociimage.Forget(ctx, filepath.Join(s.DataDir, "images", dir), ref); err != nil {
+					if err := ociimage.Forget(ctx, filepath.Join(s.DataDir, imagesDir, dir), ref); err != nil {
 						xlog.Warn("sandbox: cannot delete an old image", "image", ref, "backend", dir, "error", err)
 					}
 				}

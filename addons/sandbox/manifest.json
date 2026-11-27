@@ -654,12 +654,19 @@
       }
     }
   },
+  "data": {
+    "cache": [
+      "images",
+      "kvm-bin",
+      "runsc"
+    ]
+  },
   "dataFormat": {
     "max": 1,
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 14,
+  "featureLevel": 15,
   "host": {
     "max": 1,
     "min": 1
