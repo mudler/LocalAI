@@ -964,6 +964,20 @@
     "message_other": "¿Eliminar los {{count}} chats mostrados en {{project}}? Esta acción no se puede deshacer.",
     "confirm": "Eliminar los mostrados"
   },
+  "load": {
+    "phase": {
+      "pending": "Eligiendo un nodo",
+      "pendingOn": "Preparando en {{node}}",
+      "installing": "Iniciando el backend",
+      "installingOn": "Iniciando el backend en {{node}}",
+      "staging": "Copiando los archivos del modelo",
+      "stagingOn": "Copiando los archivos del modelo a {{node}}",
+      "loading": "Cargando el modelo",
+      "loadingOn": "Cargando el modelo en {{node}}",
+      "weightsRead": "Los pesos están leídos. El backend sigue iniciándose.",
+      "budget": "Este paso se detiene si no avanza durante {{time}}."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugins",
     "toolsDescribe": "Sus conectores en este chat: {{names}}.",

@@ -962,6 +962,20 @@
     "message_other": "Supprimer les {{count}} chats affichés dans {{project}} ? Cette action est irréversible.",
     "confirm": "Supprimer les affichés"
   },
+  "load": {
+    "phase": {
+      "pending": "Choix d’un nœud",
+      "pendingOn": "Préparation sur {{node}}",
+      "installing": "Démarrage du backend",
+      "installingOn": "Démarrage du backend sur {{node}}",
+      "staging": "Copie des fichiers du modèle",
+      "stagingOn": "Copie des fichiers du modèle vers {{node}}",
+      "loading": "Chargement du modèle",
+      "loadingOn": "Chargement du modèle sur {{node}}",
+      "weightsRead": "Les poids sont lus. Le backend démarre encore.",
+      "budget": "Cette étape s’arrête si elle ne progresse pas pendant {{time}}."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugins",
     "toolsDescribe": "Ses connecteurs dans ce chat : {{names}}.",

@@ -469,7 +469,19 @@
     "title": "Loading",
     "bytes": "{{sent}} of {{total}}",
     "queued": "Your message is queued and sends when the model is ready. Stop cancels it.",
-    "cold": "This model is not loaded yet, so the first reply takes longer. Your message sends as soon as it is ready."
+    "cold": "This model is not loaded yet, so the first reply takes longer. Your message sends as soon as it is ready.",
+    "phase": {
+      "pending": "Choosing a node",
+      "pendingOn": "Preparing on {{node}}",
+      "installing": "Starting the backend",
+      "installingOn": "Starting the backend on {{node}}",
+      "staging": "Copying the model files",
+      "stagingOn": "Copying the model files to {{node}}",
+      "loading": "Loading the model",
+      "loadingOn": "Loading the model on {{node}}",
+      "weightsRead": "The weights are read. The backend is still starting.",
+      "budget": "This step stops if it makes no progress for {{time}}."
+    }
   },
   "noModel": {
     "title": "Chat needs a language model",

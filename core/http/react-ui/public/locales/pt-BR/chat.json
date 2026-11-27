@@ -967,6 +967,20 @@
     "message_other": "Excluir os {{count}} chats exibidos em {{project}}? Isso não pode ser desfeito.",
     "confirm": "Excluir os exibidos"
   },
+  "load": {
+    "phase": {
+      "pending": "Escolhendo um nó",
+      "pendingOn": "Preparando em {{node}}",
+      "installing": "Iniciando o backend",
+      "installingOn": "Iniciando o backend em {{node}}",
+      "staging": "Copiando os arquivos do modelo",
+      "stagingOn": "Copiando os arquivos do modelo para {{node}}",
+      "loading": "Carregando o modelo",
+      "loadingOn": "Carregando o modelo em {{node}}",
+      "weightsRead": "Os pesos foram lidos. O backend ainda está iniciando.",
+      "budget": "Esta etapa para se não avançar por {{time}}."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugins",
     "toolsDescribe": "Seus conectores neste chat: {{names}}.",

@@ -964,6 +964,20 @@
     "message_other": "Eliminare le {{count}} chat mostrate in {{project}}? Non si può annullare.",
     "confirm": "Elimina le mostrate"
   },
+  "load": {
+    "phase": {
+      "pending": "Scelta del nodo",
+      "pendingOn": "Preparazione su {{node}}",
+      "installing": "Avvio del backend",
+      "installingOn": "Avvio del backend su {{node}}",
+      "staging": "Copia dei file del modello",
+      "stagingOn": "Copia dei file del modello su {{node}}",
+      "loading": "Caricamento del modello",
+      "loadingOn": "Caricamento del modello su {{node}}",
+      "weightsRead": "I pesi sono stati letti. Il backend si sta ancora avviando.",
+      "budget": "Questo passaggio si ferma se non avanza per {{time}}."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugin",
     "toolsDescribe": "I suoi connettori in questa chat: {{names}}.",
