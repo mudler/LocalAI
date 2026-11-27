@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 14.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 15.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -96,6 +96,7 @@ level**: one integer that counts the additive manifest features it understands.
   `capabilities.events` (see [Events]({{% relref "/addons/contract-reference/host-operations#events" %}})) is level 12.
   `preparation` and `progress` on a tool definition (see [Preparing a provider resource]({{% relref "/addons/contract-reference/manifest-extensions#preparing-a-provider-resource-feature-level-13" %}})) are level 13.
   `ui.glyph` (see below) is level 14.
+  `data` (see [Cache folders](#cache-folders)) is level 15.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -137,6 +138,31 @@ needs none of them.
 | `ui.icon` | A packaged image: `.png`, `.webp`, `.jpg` or `.jpeg`, a normalized package-relative path of at most 256 bytes, at most 256 KiB. A remote URL, a `data:` URL, an absolute path and a traversal are rejected. It cannot also be the module or a stylesheet. |
 | `ui.glyph` | Optional, feature level 14. The mark of the icon alone: one colour on a transparent canvas, with the shape in the alpha channel. `.png` or `.webp` only (a JPEG has no alpha), under the same path and size rules as `ui.icon`, and a file of its own (not the icon, the module or a stylesheet). The host draws it as a mask in the text colour where a coloured tile would not fit, such as the chat composer buttons. Without it the host draws the first letter of the title there. |
 | `ui.title`, `ui.description` | Plain text: one string, or a map of BCP 47 language tag to string (at most 16 tags). At most 80 and 280 characters. Markup characters (`<`, `>`), control characters and direction overrides are rejected. |
+
+### Cache folders
+
+An add-on can name folders of its data directory that hold only files it can make again,
+such as downloaded container images or programs it copies from its package:
+
+```json
+"featureLevel": 15,
+"data": {"cache": ["images", "runsc"]}
+```
+
+A backup of the add-on's data does not copy, hash or verify these folders, and they do
+not count in the free-space check. This keeps a backup short, and the add-on is stopped for
+less time during an upgrade. A restore, and the rollback of a failed upgrade, gives each
+folder back empty. The add-on must cope with an empty or missing cache folder and fill it
+again. Use `data.cache` only for files that are safe to lose.
+
+Each entry is a path relative to the data directory: slash-separated ASCII letters,
+digits, `_`, `.` and `-`, at most 256 bytes, with no empty, `.` or `..` segment and no
+leading or trailing slash. Absolute paths, backslashes and drive letters are refused. An
+entry must not repeat another or lie inside another, and there are at most 16 entries.
+The check is lexical. The host never follows a symbolic link at a cache path: a backup
+skips a link, and a restore creates a real, empty folder. An empty list is valid and
+leaves out nothing. The host takes the list from the package that wrote the data, so the
+first upgrade to a package that adds the field still copies everything once.
 
 ### Translated text
 
