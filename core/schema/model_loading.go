@@ -35,6 +35,16 @@ type ModelLoadingStatus struct {
 	// for the observed rate to mean anything. A confidently wrong ETA on a
 	// twenty-minute wait is worse than none.
 	ETASeconds int `json:"eta_seconds,omitempty"`
+	// PhaseStartedAt is when the phase in State started. Each phase has its
+	// own budget, and its clock restarts on every transition.
+	PhaseStartedAt *time.Time `json:"phase_started_at,omitempty"`
+	// PhaseBudgetSeconds is how long the phase in State may go without
+	// progress before the load fails and the model is released.
+	PhaseBudgetSeconds int64 `json:"phase_budget_seconds,omitempty"`
+	// WeightsRead is a hint from the worker, on Linux, that the backend read
+	// its weights from storage and then stopped reading: it is initializing.
+	// It never extends a deadline.
+	WeightsRead bool `json:"weights_read,omitempty"`
 }
 
 // ModelLoadingResponse is the 503 body served while a model is still loading.

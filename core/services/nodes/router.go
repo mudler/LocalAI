@@ -128,6 +128,16 @@ type SmartRouterOptions struct {
 	// (LOCALAI_NATS_MODEL_LOAD_TIMEOUT) and always wins over the derived budget,
 	// in BOTH directions: an operator who wants faster failure gets it.
 	ModelLoadTimeout time.Duration
+	// ModelLoadTimeoutFor returns the per-model `load_timeout` of a model
+	// (by tracking key), or zero when the model sets none. A non-zero value
+	// is the budget of the load phase for that model and wins over both
+	// ModelLoadTimeout and the size-derived budget.
+	ModelLoadTimeoutFor func(modelID string) time.Duration
+	// BackendInstallTimeout is the NATS deadline of backend.install. The
+	// installing phase of a cold load gets this plus a small margin, so the
+	// install's own, more specific error reaches the caller first. Zero
+	// selects config.DefaultBackendInstallTimeout.
+	BackendInstallTimeout time.Duration
 	// StagingStallWindow is how long file staging may report zero bytes before
 	// the cold load is declared wedged and the advisory lock released. While
 	// bytes keep moving the hold extends, so transfer size no longer bounds the
@@ -252,6 +262,12 @@ type SmartRouter struct {
 	// LoadModel deadline, or zero to derive it per model from the checkpoint
 	// size (see SmartRouterOptions.ModelLoadTimeout and loadTimeoutFor).
 	modelLoadTimeout time.Duration
+	// perModelLoadTimeout reads a model's load_timeout (see
+	// SmartRouterOptions.ModelLoadTimeoutFor). May be nil.
+	perModelLoadTimeout func(modelID string) time.Duration
+	// installTimeout is the backend.install deadline (see
+	// SmartRouterOptions.BackendInstallTimeout).
+	installTimeout time.Duration
 	// stagingStallWindow and modelLoadAbsoluteMax turn modelLoadCeiling from a
 	// hard countdown into a progress-extended hold (see load_deadline.go).
 	stagingStallWindow   time.Duration
@@ -300,7 +316,7 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 	loadTimeout := max(opts.ModelLoadTimeout, 0)
 	ceiling := opts.ModelLoadCeiling
 	if ceiling <= 0 {
-		ceiling = ModelLoadCeilingFor(config.DefaultBackendInstallTimeout, loadTimeout)
+		ceiling = ModelLoadCeilingFor(opts.BackendInstallTimeout, loadTimeout)
 	}
 	// Default ON: a nil provider must not silently disable a safety check.
 	diskHeadroom := opts.DiskHeadroomEnabled
@@ -328,6 +344,8 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		diskHeadroomEnabled: diskHeadroom,
 		modelLoadCeiling:    ceiling,
 		modelLoadTimeout:    loadTimeout,
+		perModelLoadTimeout: opts.ModelLoadTimeoutFor,
+		installTimeout:      opts.BackendInstallTimeout,
 		// Zero values are resolved to their defaults inside
 		// newLoadDeadlineContext, which also clamps the stall window to the
 		// ceiling, so nothing to normalize here.
@@ -461,6 +479,32 @@ func applyNodeContextAndThreads(opts *pb.ModelOptions, node *BackendNode, usable
 // load job was claimed: the load goes there and restrictTo is not used.
 func (r *SmartRouter) scheduleAndLoad(ctx context.Context, backendType, trackingKey, modelName string,
 	configRevision string, modelOpts *pb.ModelOptions, parallel bool, initialInFlight int, restrictTo []string, placed *replicaPlacement) (*scheduleLoadResult, error) {
+	res, err := r.scheduleAndLoadPhases(ctx, backendType, trackingKey, modelName, configRevision, modelOpts, parallel, initialInFlight, restrictTo, placed)
+	return res, withLoadPhaseTimeout(ctx, err)
+}
+
+// withLoadPhaseTimeout names the phase whose budget ran out when err is the
+// result of the cold-load hold expiring. Without it the caller sees only
+// "context deadline exceeded" from whichever step happened to be waiting.
+// The original error stays in the chain, so errors.Is(err,
+// context.DeadlineExceeded) and the gRPC status checks still hold.
+func withLoadPhaseTimeout(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	pe := loadPhaseTimeout(ctx)
+	if pe == nil {
+		return err
+	}
+	var already *LoadPhaseTimeoutError
+	if errors.As(err, &already) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", pe, err)
+}
+
+func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, trackingKey, modelName string,
+	configRevision string, modelOpts *pb.ModelOptions, parallel bool, initialInFlight int, restrictTo []string, placed *replicaPlacement) (*scheduleLoadResult, error) {
 
 	// With a database every cold load runs under a job row. Mark the path so a
 	// registry write that lost its ownership value is refused, not waved through.
@@ -498,7 +542,9 @@ func (r *SmartRouter) scheduleAndLoad(ctx context.Context, backendType, tracking
 	if err := r.setNodeModelState(ctx, node.ID, trackingKey, replicaIndex, "staging", backendAddr, 0, configRevision, ""); err != nil {
 		return nil, fmt.Errorf("recording staging state: %w", err)
 	}
-	reportLoadPhase(ctx, LoadJobStateStaging, node, replicaIndex)
+	// Staging has no budget of its own: it runs as long as bytes move, and
+	// ends a stall window after they stop.
+	enterLoadPhase(ctx, LoadJobStateStaging, node, replicaIndex, 0)
 	lifecycleSettled := false
 	defer func() {
 		if lifecycleSettled {
@@ -522,7 +568,7 @@ func (r *SmartRouter) scheduleAndLoad(ctx context.Context, backendType, tracking
 	// path fields to their remote equivalents on a clone, and only the local
 	// paths can be stat'ed here.
 	payloadBytes := r.stagingPayloadBytes(trackingKey, modelOpts)
-	loadTimeout := r.loadTimeoutFor(payloadBytes)
+	loadTimeout, budgetSource := r.loadTimeoutFor(trackingKey, payloadBytes)
 
 	// Pre-stage model files via FileStager before loading
 	loadOpts := modelOpts
@@ -556,33 +602,36 @@ func (r *SmartRouter) scheduleAndLoad(ctx context.Context, backendType, tracking
 		if err := r.setNodeModelState(ctx, node.ID, trackingKey, replicaIndex, "loading", backendAddr, 0, configRevision, effectiveOptionsHash); err != nil {
 			return nil, fmt.Errorf("recording loading state: %w", err)
 		}
-		reportLoadPhase(ctx, LoadJobStateLoading, node, replicaIndex)
-
-		// The cold-load hold above this call extends on STAGING progress, and
-		// the remote LoadModel reports none — so once the last byte lands the
-		// hold expires a stall window later and would cancel a load that is
-		// still well inside its own budget (#11026 in miniature). Widen the hold
-		// to cover the load phase before entering it.
-		extendLoadDeadline(ctx, loadTimeout+modelLoadStagingMargin)
+		// The load phase gets its own budget: the clock restarts here, so the
+		// time staging took does not count against it. A backend that reports
+		// load progress extends it while the progress moves (see
+		// load_job_runner.go); one that reports none has the budget alone.
+		enterLoadPhase(ctx, LoadJobStateLoading, node, replicaIndex, loadTimeout)
 
 		sendOpts, err := r.optionsToSend(ctx, trackingKey, loadOpts)
 		if err != nil {
 			return nil, fmt.Errorf("preparing the load of model %s: %w", modelName, err)
 		}
 
-		loadCtx, cancel := context.WithTimeout(ctx, loadTimeout)
-		defer cancel()
+		// Under a cold-load hold the phase deadline bounds LoadModel, and
+		// progress can move it. A gRPC deadline could not move: it is fixed
+		// when the call starts. Without a hold (a context built by a test or
+		// a caller outside the load paths), the budget is a plain timeout.
+		loadCtx := ctx
+		if !hasLoadDeadline(ctx) {
+			var cancel context.CancelFunc
+			loadCtx, cancel = context.WithTimeout(ctx, loadTimeout)
+			defer cancel()
+		}
 
 		res, err := client.LoadModel(loadCtx, sendOpts)
 		if err != nil {
 			// A bare "context deadline exceeded" tells the operator nothing
 			// about which of the several budgets in a cold load ran out, and
-			// cost real debugging time in production. Name the budget, the
-			// payload it was derived from, and the knob that overrides it.
-			if isDeadlineExceeded(err) {
-				err = fmt.Errorf("model load budget of %s for a %s checkpoint exceeded; "+
-					"raise it with LOCALAI_NATS_MODEL_LOAD_TIMEOUT (%s): %w",
-					loadTimeout, humanFileSize(payloadBytes), config.FlagModelLoadTimeout, err)
+			// cost real debugging time in production. Name the phase, the
+			// budget, where the budget came from, and the knobs that set it.
+			if isDeadlineExceeded(err) || loadPhaseTimeout(ctx) != nil {
+				err = loadBudgetError(loadPhaseTimeout(ctx), loadTimeout, budgetSource, payloadBytes, err)
 			}
 			// A gRPC deadline only cancels the CLIENT side of the call. A
 			// backend blocked in a synchronous weight load never observes its
@@ -851,8 +900,12 @@ func (p *preparedReplica) Node() *BackendNode { return p.placed.node }
 func (p *preparedReplica) Load(ctx context.Context) (*BackendNode, error) {
 	var node *BackendNode
 	err := p.r.runLoadOwner(ctx, p.ref, func(ownerCtx context.Context) error {
+		// The same phase deadlines as a load a request started: a scale-up
+		// that wedges in one phase must fail and release the model too.
+		loadCtx, cancelLoad := p.r.newColdLoadContext(ownerCtx)
+		defer cancelLoad()
 		// initialInFlight=0: reconciler is pre-loading, not serving a request.
-		result, err := p.r.scheduleAndLoad(ownerCtx, p.backendType, p.model, p.model, p.revision, p.opts, false, 0, nil, p.placed)
+		result, err := p.r.scheduleAndLoad(loadCtx, p.backendType, p.model, p.model, p.revision, p.opts, false, 0, nil, p.placed)
 		if err != nil {
 			return err
 		}
@@ -2049,7 +2102,7 @@ func (r *SmartRouter) installBackendOnNode(ctx context.Context, node *BackendNod
 		return "", fmt.Errorf("no NATS connection for backend installation")
 	}
 	snapshot := installEnvSnapshot(env)
-	reportLoadPhase(ctx, LoadJobStateInstalling, node, replicaIndex)
+	enterLoadPhase(ctx, LoadJobStateInstalling, node, replicaIndex, r.installPhaseBudget())
 
 	key := fmt.Sprintf("%s|%s|%s|%d|%s", node.ID, backendType, modelID, replicaIndex, installEnvIdentity(snapshot))
 	// DoChan rather than Do so this wait honors ctx cancellation. InstallBackend
@@ -2388,18 +2441,73 @@ func (r *SmartRouter) withStagingCallback(ctx context.Context, trackingKey, file
 	})
 }
 
-// loadTimeoutFor resolves the gRPC deadline for one remote LoadModel call.
+// Where the budget of the load phase came from, for the error that names it.
+const (
+	loadBudgetFromModel = "model"
+	loadBudgetFromFlag  = "flag"
+	loadBudgetFromSize  = "size"
+)
+
+// loadTimeoutFor resolves the budget of the load phase (the remote LoadModel)
+// of one model, and says where it came from.
 //
-// An explicit LOCALAI_NATS_MODEL_LOAD_TIMEOUT wins outright — including when it
+// The model's own load_timeout wins: it is the most specific setting. Then an
+// explicit LOCALAI_NATS_MODEL_LOAD_TIMEOUT wins outright — including when it
 // is SHORTER than the derived value, because an operator who deliberately wants
 // fast failure must not have a size heuristic silently extend their loads.
 // Otherwise the budget scales with the checkpoint, which is what the worker
 // actually spends its time reading.
-func (r *SmartRouter) loadTimeoutFor(payloadBytes int64) time.Duration {
-	if r.modelLoadTimeout > 0 {
-		return r.modelLoadTimeout
+func (r *SmartRouter) loadTimeoutFor(trackingKey string, payloadBytes int64) (time.Duration, string) {
+	if r.perModelLoadTimeout != nil {
+		if d := r.perModelLoadTimeout(trackingKey); d > 0 {
+			return d, loadBudgetFromModel
+		}
 	}
-	return config.ModelLoadTimeoutForSize(payloadBytes)
+	if r.modelLoadTimeout > 0 {
+		return r.modelLoadTimeout, loadBudgetFromFlag
+	}
+	return config.ModelLoadTimeoutForSize(payloadBytes), loadBudgetFromSize
+}
+
+// installPhaseMargin is added to the backend.install deadline to make the
+// budget of the installing phase. The install's own timeout then fires first
+// and its error, which names the worker's install, reaches the caller.
+const installPhaseMargin = time.Minute
+
+// installPhaseBudget is the budget of the installing phase: backend install,
+// process start and the first health check. It never exceeds the starting
+// budget of the hold, so an operator who tightens ModelLoadCeiling still gets
+// fast failure on a worker that dies mid-install.
+func (r *SmartRouter) installPhaseBudget() time.Duration {
+	install := r.installTimeout
+	if install <= 0 {
+		install = config.DefaultBackendInstallTimeout
+	}
+	budget := install + installPhaseMargin
+	if r.modelLoadCeiling > 0 {
+		budget = min(budget, r.modelLoadCeiling)
+	}
+	return budget
+}
+
+// loadBudgetError explains a LoadModel that ran out of budget: the phase, the
+// budget, where it came from, and the setting that changes it.
+func loadBudgetError(pe *LoadPhaseTimeoutError, budget time.Duration, source string, payloadBytes int64, err error) error {
+	var origin string
+	switch source {
+	case loadBudgetFromModel:
+		origin = "the model's load_timeout"
+	case loadBudgetFromFlag:
+		origin = "LOCALAI_NATS_MODEL_LOAD_TIMEOUT"
+	default:
+		origin = "a " + humanFileSize(payloadBytes) + " checkpoint"
+	}
+	what := fmt.Sprintf("model load budget of %s (from %s) exceeded", budget, origin)
+	if pe != nil {
+		what = pe.Error() + " (budget from " + origin + ")"
+	}
+	return fmt.Errorf("%s; raise it with load_timeout in the model config or LOCALAI_NATS_MODEL_LOAD_TIMEOUT (%s): %w",
+		what, config.FlagModelLoadTimeout, err)
 }
 
 // modelPayloadBytes totals the on-disk size of everything the worker will have

@@ -543,6 +543,17 @@ type ModelLoadJob struct {
 	// forward with every heartbeat. A running job whose lease is missing or in
 	// the past has no live owner.
 	LeaseUntil *time.Time `json:"-"`
+	// PhaseStartedAt is when the running phase (State) started. Each phase has
+	// its own budget and its clock restarts on every transition. Nil on rows an
+	// older binary wrote.
+	PhaseStartedAt *time.Time `json:"phase_started_at,omitempty"`
+	// PhaseBudgetSeconds is how long the running phase may go without
+	// progress before the load fails. Zero when unknown.
+	PhaseBudgetSeconds int64 `gorm:"not null;default:0" json:"phase_budget_seconds,omitempty"`
+	// WeightsRead is the worker's hint that the backend read its weights from
+	// storage and stopped reading: it is initializing. Informational only; it
+	// never extends a deadline.
+	WeightsRead bool `gorm:"not null;default:false" json:"weights_read,omitempty"`
 	// LegacyWorker is true when the load runs on a worker that cannot name
 	// operations. Its stop is by exact address, and its hold is the load
 	// deadline.

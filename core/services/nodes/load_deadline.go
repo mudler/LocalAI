@@ -3,6 +3,7 @@ package nodes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -57,23 +58,88 @@ const (
 
 // errLoadDeadlineExpired is the cancellation cause recorded when the cold-load
 // hold expires, so loadDeadlineContext can report context.DeadlineExceeded and
-// stay distinguishable from a caller-driven cancel.
+// stay distinguishable from a caller-driven cancel. Every expiry wraps it in a
+// LoadPhaseTimeoutError that names the phase.
 var errLoadDeadlineExpired = errors.New("cold-load deadline expired")
 
-// loadDeadline is the mutable expiry behind a loadDeadlineContext. Observe()
-// pushes the expiry forward; the absolute cap and the parent context still
-// bound it.
+// LoadPhaseTimeoutError is the cancellation cause of a cold load whose current
+// phase ran out of budget. A bare "context deadline exceeded" does not say
+// which of the phases of a load stopped moving, and that is the first thing an
+// operator needs to know: a wedged install, a dead transfer and a backend that
+// spins inside LoadModel have different fixes.
+type LoadPhaseTimeoutError struct {
+	// Phase is the load job state that was running (pending, installing,
+	// staging, loading).
+	Phase string
+	// Budget is how long the phase may go without progress.
+	Budget time.Duration
+	// Progressed is true when the phase reported progress before it stopped.
+	Progressed bool
+	// AbsoluteCap is true when the absolute cap ended the load, not the phase
+	// budget.
+	AbsoluteCap bool
+}
+
+func (e *LoadPhaseTimeoutError) Error() string {
+	if e.AbsoluteCap {
+		return fmt.Sprintf("the cold load reached its absolute cap of %s in the %s phase", e.Budget, e.Phase)
+	}
+	if e.Progressed {
+		return fmt.Sprintf("the %s phase made no progress for its budget of %s", e.Phase, e.Budget)
+	}
+	return fmt.Sprintf("the %s phase did not finish within its budget of %s", e.Phase, e.Budget)
+}
+
+// Unwrap keeps errors.Is(err, errLoadDeadlineExpired) true, which is how
+// loadDeadlineContext.Err tells an expiry from a cancel.
+func (e *LoadPhaseTimeoutError) Unwrap() error { return errLoadDeadlineExpired }
+
+// loadTimer and loadClock let the tests drive the deadline without sleeping.
+type loadTimer interface {
+	Stop() bool
+	Reset(d time.Duration) bool
+}
+
+type loadClock interface {
+	Now() time.Time
+	AfterFunc(d time.Duration, f func()) loadTimer
+}
+
+type realLoadClock struct{}
+
+func (realLoadClock) Now() time.Time { return time.Now() }
+
+func (realLoadClock) AfterFunc(d time.Duration, f func()) loadTimer { return time.AfterFunc(d, f) }
+
+// loadDeadline is the mutable expiry behind a loadDeadlineContext.
+//
+// A cold load runs in phases (see the LoadJobState constants), and each phase
+// has its own budget: the clock restarts on every transition (EnterPhase).
+// Inside a phase, Observe() pushes the expiry forward by the phase's progress
+// window, so a phase that reports progress (staging bytes, the load progress of
+// a backend that reports it) runs as long as it moves. The absolute cap and the
+// parent context still bound it.
 type loadDeadline struct {
 	mu          sync.Mutex
-	timer       *time.Timer
+	clock       loadClock
+	timer       loadTimer
 	stall       time.Duration
 	quantum     time.Duration
 	expiry      time.Time
 	hardExpiry  time.Time
+	absoluteMax time.Duration
 	lastObserve time.Time
 	extensions  int
 	stopped     bool
 	cancel      context.CancelCauseFunc
+
+	// stagingStall is the configured stall window. A phase that gives no
+	// budget of its own (staging) uses it.
+	stagingStall time.Duration
+	phase        string
+	phaseBudget  time.Duration
+	phaseStarted time.Time
+	progressed   bool
 }
 
 // loadDeadlineKey retrieves the active loadDeadline from a context chain.
@@ -131,6 +197,10 @@ func (c *loadDeadlineContext) Value(key any) any {
 // or an operator who wants fast failure) doesn't get a stall window wider than
 // the ceiling it was derived from.
 func newLoadDeadlineContext(parent context.Context, base, stall, absoluteMax time.Duration) (context.Context, context.CancelFunc) {
+	return newLoadDeadlineContextWithClock(parent, base, stall, absoluteMax, realLoadClock{})
+}
+
+func newLoadDeadlineContextWithClock(parent context.Context, base, stall, absoluteMax time.Duration, clock loadClock) (context.Context, context.CancelFunc) {
 	if base <= 0 {
 		base = minModelLoadCeiling
 	}
@@ -148,28 +218,32 @@ func newLoadDeadlineContext(parent context.Context, base, stall, absoluteMax tim
 	}
 
 	ctx, cancel := context.WithCancelCause(parent)
-	now := time.Now()
-
-	quantum := stall / loadProgressQuantumDivisor
-	if quantum > loadProgressQuantumMax {
-		quantum = loadProgressQuantumMax
-	}
+	now := clock.Now()
 
 	d := &loadDeadline{
-		stall:      stall,
-		quantum:    quantum,
-		expiry:     now.Add(base),
-		hardExpiry: now.Add(absoluteMax),
-		cancel:     cancel,
+		clock:        clock,
+		stall:        stall,
+		stagingStall: stall,
+		quantum:      progressQuantum(stall),
+		expiry:       now.Add(base),
+		hardExpiry:   now.Add(absoluteMax),
+		absoluteMax:  absoluteMax,
+		cancel:       cancel,
+		phase:        LoadJobStatePending,
+		phaseBudget:  base,
+		phaseStarted: now,
 	}
-	d.timer = time.AfterFunc(base, d.fire)
+	d.timer = clock.AfterFunc(base, d.fire)
 
 	// The absolute cap is a plain one-shot: progress can never move it.
-	hardTimer := time.AfterFunc(absoluteMax, func() {
+	hardTimer := clock.AfterFunc(absoluteMax, func() {
 		xlog.Warn("Cold-load hold hit its absolute cap while still reporting progress; releasing the model lock",
 			"cap", absoluteMax)
+		d.mu.Lock()
+		phase := d.phase
+		d.mu.Unlock()
 		d.stop()
-		cancel(errLoadDeadlineExpired)
+		cancel(&LoadPhaseTimeoutError{Phase: phase, Budget: absoluteMax, AbsoluteCap: true})
 	})
 
 	stopAll := func() {
@@ -180,6 +254,11 @@ func newLoadDeadlineContext(parent context.Context, base, stall, absoluteMax tim
 	return &loadDeadlineContext{Context: ctx, d: d}, stopAll
 }
 
+// progressQuantum is how often Observe may touch the timer for a window.
+func progressQuantum(window time.Duration) time.Duration {
+	return min(window/loadProgressQuantumDivisor, loadProgressQuantumMax)
+}
+
 func (d *loadDeadline) fire() {
 	d.mu.Lock()
 	if d.stopped {
@@ -188,21 +267,25 @@ func (d *loadDeadline) fire() {
 	}
 	// A late-arriving Observe may have pushed the expiry out after this timer
 	// was already scheduled to fire; re-arm instead of cancelling.
-	if remaining := time.Until(d.expiry); remaining > 0 {
+	if remaining := d.expiry.Sub(d.clock.Now()); remaining > 0 {
 		d.timer.Reset(remaining)
 		d.mu.Unlock()
 		return
 	}
 	d.stopped = true
-	extensions := d.extensions
-	stall := d.stall
+	cause := &LoadPhaseTimeoutError{Phase: d.phase, Budget: d.stall, Progressed: d.progressed}
+	if !d.progressed {
+		cause.Budget = d.phaseBudget
+	}
+	if !d.clock.Now().Before(d.hardExpiry) {
+		// The phase expiry was clamped to the cap: say so, or the message
+		// names a budget that never ran out.
+		cause = &LoadPhaseTimeoutError{Phase: d.phase, Budget: d.absoluteMax, AbsoluteCap: true}
+	}
 	d.mu.Unlock()
 
-	if extensions > 0 {
-		xlog.Warn("Cold load stalled: no staging progress within the stall window, releasing the model lock",
-			"stallWindow", stall, "progressExtensions", extensions)
-	}
-	d.cancel(errLoadDeadlineExpired)
+	xlog.Warn("Cold load phase timed out; releasing the model", "phase", cause.Phase, "budget", cause.Budget, "progressed", cause.Progressed)
+	d.cancel(cause)
 }
 
 func (d *loadDeadline) stop() {
@@ -221,7 +304,7 @@ func (d *loadDeadline) Observe() {
 	if d == nil {
 		return
 	}
-	now := time.Now()
+	now := d.clock.Now()
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -230,6 +313,7 @@ func (d *loadDeadline) Observe() {
 	}
 	// Coarsen: the byte callback fires per read, we only need per-quantum.
 	if !d.lastObserve.IsZero() && now.Sub(d.lastObserve) < d.quantum {
+		d.progressed = true
 		return
 	}
 	d.lastObserve = now
@@ -243,45 +327,76 @@ func (d *loadDeadline) Observe() {
 	}
 	d.expiry = next
 	d.extensions++
-	d.timer.Reset(time.Until(next))
+	d.progressed = true
+	d.timer.Reset(next.Sub(now))
 }
 
-// Extend pushes the expiry out to at least now+d, for a phase whose duration is
-// known up front but which reports no progress of its own.
+// EnterPhase starts a new phase of the load: the clock restarts and the phase
+// gets budget, which is also how long it may go without progress once it
+// reported some. A non-positive budget selects the staging stall window.
 //
-// Observe() cannot serve that case: it grants exactly one stall window, so a
-// step that legitimately runs for half an hour in silence — the remote
-// LoadModel reading a 70 GB checkpoint — is cancelled long before it finishes.
-// Extend states the budget once instead of inferring it from a heartbeat that
-// will never arrive. Like Observe it only ever moves the expiry forward and
-// never past the absolute cap, so it cannot be used to escape the hard bound.
-func (d *loadDeadline) Extend(dur time.Duration) {
-	if d == nil || dur <= 0 {
+// Unlike Observe, EnterPhase may pull the expiry in: the budget of the new
+// phase replaces whatever was left of the previous one. A phase that runs for
+// its whole budget in silence is wedged no matter how much budget an earlier
+// phase had left. The absolute cap still bounds it.
+func (d *loadDeadline) EnterPhase(phase string, budget time.Duration) {
+	if d == nil {
 		return
+	}
+	if budget <= 0 {
+		budget = d.stagingStall
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopped {
 		return
 	}
-	next := time.Now().Add(dur)
+	now := d.clock.Now()
+	d.phase = phase
+	d.phaseBudget = budget
+	d.phaseStarted = now
+	d.progressed = false
+	d.extensions = 0
+	d.stall = budget
+	d.quantum = progressQuantum(budget)
+	d.lastObserve = time.Time{}
+	next := now.Add(budget)
 	if next.After(d.hardExpiry) {
 		next = d.hardExpiry
 	}
-	if !next.After(d.expiry) {
-		return
-	}
 	d.expiry = next
-	d.timer.Reset(time.Until(next))
+	d.timer.Reset(next.Sub(now))
 }
 
-// extendLoadDeadline widens the cold-load hold attached to ctx to cover a phase
-// of known duration. A context without a load deadline (single-host paths, tests
-// constructing routers directly) is a no-op.
-func extendLoadDeadline(ctx context.Context, d time.Duration) {
+// Phase returns the running phase, when it started and its budget.
+func (d *loadDeadline) Phase() (phase string, started time.Time, budget time.Duration) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.phase, d.phaseStarted, d.phaseBudget
+}
+
+// enterLoadDeadlinePhase starts a phase on the cold-load hold attached to ctx.
+// A context without a load deadline (tests constructing routers directly) is a
+// no-op.
+func enterLoadDeadlinePhase(ctx context.Context, phase string, budget time.Duration) {
 	if ld, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
-		ld.Extend(d)
+		ld.EnterPhase(phase, budget)
 	}
+}
+
+// hasLoadDeadline reports whether ctx carries a cold-load hold.
+func hasLoadDeadline(ctx context.Context) bool {
+	_, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
+	return ok
+}
+
+// loadPhaseTimeout returns the phase timeout that ended ctx, or nil.
+func loadPhaseTimeout(ctx context.Context) *LoadPhaseTimeoutError {
+	var pe *LoadPhaseTimeoutError
+	if errors.As(context.Cause(ctx), &pe) {
+		return pe
+	}
+	return nil
 }
 
 // observeLoadProgress pushes out the cold-load deadline attached to ctx, if any.

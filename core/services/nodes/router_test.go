@@ -626,6 +626,9 @@ type fakeUnloader struct {
 	// unloadHook, if non-nil, runs at the start of UnloadModelOnNode, so a
 	// spec can change the registry between two unloads of one pass.
 	unloadHook func(nodeID, modelName string)
+	// opProgress, if non-nil, is what OperationControl reports for each
+	// renewed operation.
+	opProgress func(id string) (workerctl.OperationProgress, bool)
 }
 
 // installCall captures the args we care about when asserting that the
@@ -676,7 +679,18 @@ func (f *fakeUnloader) StopLoadOperation(_ context.Context, _ string, req worker
 }
 
 func (f *fakeUnloader) OperationControl(_ string, req workerctl.OperationRequest) (*workerctl.OperationReply, error) {
-	return &workerctl.OperationReply{Renewed: req.Renew, Completed: req.Complete}, nil
+	reply := &workerctl.OperationReply{Renewed: req.Renew, Completed: req.Complete}
+	if f.opProgress != nil {
+		for _, id := range req.Renew {
+			if p, ok := f.opProgress(id); ok {
+				if reply.Progress == nil {
+					reply.Progress = map[string]workerctl.OperationProgress{}
+				}
+				reply.Progress[id] = p
+			}
+		}
+	}
+	return reply, nil
 }
 
 func (f *fakeUnloader) StopModelReplica(_ context.Context, _ string, replica NodeModel, _ bool) (workerctl.ModelStopReply, error) {

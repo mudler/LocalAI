@@ -322,6 +322,12 @@ type LoadJobUpdate struct {
 	StartedAt time.Time
 	// LegacyWorker records that the worker cannot name operations.
 	LegacyWorker bool
+	// PhaseStartedAt and PhaseBudget describe the running phase. Zero leaves
+	// the stored values alone.
+	PhaseStartedAt time.Time
+	PhaseBudget    time.Duration
+	// WeightsRead is the worker's hint that the backend read its weights.
+	WeightsRead bool
 }
 
 // claimRow is a job row together with the database's verdict on its deadlines.
@@ -623,6 +629,17 @@ func (r *NodeRegistry) UpdateLoadJob(ctx context.Context, ref LoadJobRef, u Load
 	}
 	if u.LegacyWorker {
 		fields["legacy_worker"] = true
+	}
+	if !u.PhaseStartedAt.IsZero() {
+		fields["phase_started_at"] = u.PhaseStartedAt
+	}
+	if u.PhaseBudget > 0 {
+		fields["phase_budget_seconds"] = int64(u.PhaseBudget.Seconds())
+	}
+	if u.State != "" {
+		// The hint belongs to the loading phase and is rewritten with every
+		// heartbeat, so a new phase clears it.
+		fields["weights_read"] = u.WeightsRead
 	}
 	return loadJobResult(activeLoadJob(r.ownedLoadJob(ctx, ref)).Updates(fields))
 }
