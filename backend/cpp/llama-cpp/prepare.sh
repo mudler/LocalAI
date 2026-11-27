@@ -123,6 +123,10 @@ cp -r serving_policy_test.cpp llama.cpp/tools/grpc-server/
 # Disk prompt cache policy test (run-unit-tests.sh).
 cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
+# Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
+# and its standalone unit test.
+cp -r load_progress.h llama.cpp/tools/grpc-server/
+cp -r load_progress_test.cpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/nlohmann/json.hpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 
