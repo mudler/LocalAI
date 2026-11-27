@@ -16721,9 +16721,25 @@ definitions:
           LeaseExpiresIn is the seconds left on the owner's lease. It is negative
           when the lease already ran out, which means the owner is gone.
         type: integer
+      load_progress:
+        description: |-
+          LoadProgress is the backend's own load progress in percent while State
+          is `loading`, for a backend that reports it. Absent when it reports
+          none. Progress that advances extends the deadline of the phase.
+        type: number
       model:
         type: string
       node:
+        type: string
+      phase_budget_seconds:
+        description: |-
+          PhaseBudgetSeconds is how long the phase in State may go without
+          progress before the load fails and the model is released.
+        type: integer
+      phase_started_at:
+        description: |-
+          PhaseStartedAt is when the phase in State started. Each phase has its
+          own budget, and its clock restarts on every transition.
         type: string
       progress:
         type: number
@@ -16744,6 +16760,12 @@ definitions:
         type: integer
       total_files:
         type: integer
+      weights_read:
+        description: |-
+          WeightsRead is a hint from the worker, on Linux, that the backend read
+          its weights from storage and then stopped reading: it is initializing.
+          It never extends a deadline.
+        type: boolean
     type: object
   schema.ModelRemoveOldResponse:
     properties:
