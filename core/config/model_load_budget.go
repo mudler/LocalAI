@@ -76,3 +76,17 @@ func ModelLoadTimeoutForSize(bytes int64) time.Duration {
 
 	return min(DefaultModelLoadTimeout+extra, MaxModelLoadTimeout)
 }
+
+// LoadTimeoutDuration returns the model's load_timeout, or zero when it is
+// unset or not a positive duration (Validate reports the latter). It is capped
+// at MaxModelLoadTimeout like the derived budget.
+func (c *ModelConfig) LoadTimeoutDuration() time.Duration {
+	if c.LoadTimeout == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(c.LoadTimeout)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return min(d, MaxModelLoadTimeout)
+}

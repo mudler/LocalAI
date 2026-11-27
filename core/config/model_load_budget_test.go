@@ -51,3 +51,32 @@ var _ = Describe("ModelLoadTimeoutForSize", func() {
 		Expect(config.ModelLoadTimeoutForSize(100_000 * gib)).To(Equal(config.MaxModelLoadTimeout))
 	})
 })
+
+var _ = Describe("per-model load_timeout", func() {
+	It("is unset by default, so the size-derived budget applies", func() {
+		var c config.ModelConfig
+		Expect(c.LoadTimeoutDuration()).To(BeZero())
+		ok, err := c.Validate()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(ok).To(BeTrue())
+	})
+
+	It("parses a Go duration", func() {
+		c := config.ModelConfig{LoadTimeout: "40m"}
+		Expect(c.LoadTimeoutDuration()).To(Equal(40 * time.Minute))
+	})
+
+	It("rejects a value that is not a positive duration", func() {
+		for _, v := range []string{"forty minutes", "-5m", "0s"} {
+			c := config.ModelConfig{LoadTimeout: v}
+			Expect(c.LoadTimeoutDuration()).To(BeZero(), v)
+			_, err := c.Validate()
+			Expect(err).To(MatchError(ContainSubstring("load_timeout")), v)
+		}
+	})
+
+	It("is capped like the derived budget", func() {
+		c := config.ModelConfig{LoadTimeout: "100h"}
+		Expect(c.LoadTimeoutDuration()).To(Equal(config.MaxModelLoadTimeout))
+	})
+})

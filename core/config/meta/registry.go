@@ -47,6 +47,15 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Component:   "textarea",
 			Order:       2,
 		},
+		"load_timeout": {
+			Section:     "general",
+			Label:       "Load Timeout",
+			Description: "Distributed mode: how long the backend may load the model without progress, as a duration such as 40m. Empty derives it from the model size",
+			Component:   "input",
+			Placeholder: "40m",
+			Advanced:    true,
+			Order:       4,
+		},
 		"usage": {
 			Section:     "general",
 			Label:       "Usage",

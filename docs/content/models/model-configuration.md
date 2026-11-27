@@ -86,6 +86,7 @@ LocalAI changes only config files that are inside the models directory. If the f
 | `backend` | string | Backend to use (e.g. `llama-cpp`, `vllm`, `diffusers`, `whisper`) | `llama-cpp` |
 | `description` | string | Human-readable description of the model | `A conversational AI model` |
 | `usage` | string | Usage instructions or notes | `Best for general conversation` |
+| `load_timeout` | duration | Distributed mode only. How long the backend may load the model (the `LoadModel` call) without progress before the load fails and the model is released. It replaces the budget derived from the model size and `LOCALAI_NATS_MODEL_LOAD_TIMEOUT` for this model. Empty derives it from the size. See [Load phases and their deadlines]({{% relref "/administration/distributed-mode#load-phases-and-their-deadlines" %}}) | `40m` |
 
 ### Model File and Downloads
 
