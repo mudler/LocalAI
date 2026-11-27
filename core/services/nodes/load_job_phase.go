@@ -103,15 +103,15 @@ func reportLoadPhase(ctx context.Context, state string, node *BackendNode, repli
 func enterLoadPhase(ctx context.Context, state string, node *BackendNode, replicaIndex int, budget time.Duration) {
 	reportLoadPhase(ctx, state, node, replicaIndex)
 	started, effective := time.Now(), budget
-	ld, hasDeadline := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
-	if hasDeadline {
+	ld := loadDeadlineFrom(ctx)
+	if ld != nil {
 		ld.EnterPhase(state, budget)
 		_, started, effective = ld.Phase()
 	}
 	if p, ok := ctx.Value(loadPhaseKey{}).(*loadPhaseReporter); ok {
 		p.mu.Lock()
 		p.phaseStarted, p.phaseBudget = started, effective
-		if hasDeadline {
+		if ld != nil {
 			p.deadline = ld
 		}
 		p.mu.Unlock()

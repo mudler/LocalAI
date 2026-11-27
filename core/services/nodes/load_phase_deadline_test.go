@@ -89,7 +89,7 @@ func (c *fakeLoadClock) Advance(d time.Duration) {
 }
 
 func deadlineOf(ctx context.Context) *loadDeadline {
-	d, _ := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
+	d := loadDeadlineFrom(ctx)
 	Expect(d).ToNot(BeNil())
 	return d
 }
