@@ -3,6 +3,9 @@ package nodes
 import (
 	"context"
 	"sync"
+	"time"
+
+	"github.com/mudler/LocalAI/core/services/workerctl"
 )
 
 // loadPhaseReporter carries the current phase of a cold load from the code that
@@ -23,6 +26,13 @@ type loadPhaseReporter struct {
 	address string
 	// legacyWorker is set when the node's worker does not track operations.
 	legacyWorker bool
+	// phaseStarted and phaseBudget describe the running phase: when its clock
+	// started and how long it may go without progress.
+	phaseStarted time.Time
+	phaseBudget  time.Duration
+	// weightsRead is the worker's hint that the backend read its weights
+	// (see workerctl.OperationProgress). Informational only.
+	weightsRead bool
 }
 
 type loadPhaseKey struct{}
@@ -41,17 +51,25 @@ func (p *loadPhaseReporter) snapshot() LoadJobUpdate {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return LoadJobUpdate{
-		State:        p.state,
-		NodeID:       p.nodeID,
-		NodeName:     p.nodeName,
-		ReplicaIndex: p.replicaIndex,
-		LegacyWorker: p.legacyWorker,
+		State:          p.state,
+		NodeID:         p.nodeID,
+		NodeName:       p.nodeName,
+		ReplicaIndex:   p.replicaIndex,
+		LegacyWorker:   p.legacyWorker,
+		PhaseStartedAt: p.phaseStarted,
+		PhaseBudget:    p.phaseBudget,
+		WeightsRead:    p.weightsRead,
 	}
 }
 
 func (p *loadPhaseReporter) set(state string, node *BackendNode, replicaIndex int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if state != p.state {
+		p.phaseStarted = time.Now()
+		p.phaseBudget = 0
+		p.weightsRead = false
+	}
 	p.state = state
 	if node != nil {
 		p.nodeID, p.nodeName, p.replicaIndex = node.ID, node.Name, replicaIndex
@@ -66,6 +84,36 @@ func reportLoadPhase(ctx context.Context, state string, node *BackendNode, repli
 	if p, ok := ctx.Value(loadPhaseKey{}).(*loadPhaseReporter); ok {
 		p.set(state, node, replicaIndex)
 	}
+}
+
+// enterLoadPhase starts a phase of a cold load: it records the phase for the
+// job row and restarts the cold-load hold with the phase's budget. A
+// non-positive budget selects the staging stall window (see
+// loadDeadline.EnterPhase). Contexts without a reporter or a hold are no-ops
+// for that part.
+func enterLoadPhase(ctx context.Context, state string, node *BackendNode, replicaIndex int, budget time.Duration) {
+	reportLoadPhase(ctx, state, node, replicaIndex)
+	started, effective := time.Now(), budget
+	if ld, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
+		ld.EnterPhase(state, budget)
+		_, started, effective = ld.Phase()
+	}
+	if p, ok := ctx.Value(loadPhaseKey{}).(*loadPhaseReporter); ok {
+		p.mu.Lock()
+		p.phaseStarted, p.phaseBudget = started, effective
+		p.mu.Unlock()
+	}
+}
+
+// workerProgress records what the worker saw of the load in its renew reply.
+// The I/O hint only describes the load; it never moves a deadline.
+func (p *loadPhaseReporter) workerProgress(wp workerctl.OperationProgress) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.state != LoadJobStateLoading {
+		return
+	}
+	p.weightsRead = wp.WeightsRead
 }
 
 // placement returns where the load runs, once a node was chosen.

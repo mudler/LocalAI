@@ -183,15 +183,38 @@ The per-GiB rate is deliberately pessimistic (it corresponds to reading weights 
 
 The size is measured from the model files on the frontend's disk, over the same set of paths that get staged to the worker. If those files are not present locally (a backend handed a bare HuggingFace repo id fetches its own weights on the worker) there is nothing to measure and the budget stays at the plain 5m default. Pin `LOCALAI_NATS_MODEL_LOAD_TIMEOUT` for those models if their load is slow.
 
-When the budget *is* exceeded, the error names the budget, the checkpoint size it was derived from, and the knob that overrides it, instead of surfacing a bare `context deadline exceeded`.
+A model can set its own budget with `load_timeout` in its config (a duration such as `40m`). It wins over both the derived budget and `LOCALAI_NATS_MODEL_LOAD_TIMEOUT` for that model:
+
+```yaml
+name: big-model
+backend: llama-cpp
+load_timeout: 40m
+```
+
+When the budget *is* exceeded, the error names the phase, the budget, where the budget came from (the model's `load_timeout`, `LOCALAI_NATS_MODEL_LOAD_TIMEOUT` or the checkpoint size) and the settings that change it, instead of surfacing a bare `context deadline exceeded`.
+
+### Load phases and their deadlines
+
+A cold load is judged by its progress, not by one deadline for the whole load. It runs in phases, and each phase has its own budget. The clock restarts when the next phase starts, so the time an earlier phase took never counts against a later one:
+
+| Phase (`state`) | What runs | Budget |
+|---|---|---|
+| `pending` | Node selection and replica allocation. | The starting budget of the load, `max(backend-install-timeout + model-load-timeout + 5m, 25m)`, 25m with the defaults. |
+| `installing` | The worker installs the backend, starts its process and waits for the first gRPC health check. | `LOCALAI_NATS_BACKEND_INSTALL_TIMEOUT` + 1m (16m with the defaults), and never more than the starting budget. The install's own timeout fires first, so its error reaches the caller. |
+| `staging` | Model files go to the worker. | A 5-minute stall window that restarts every time staging does real work (see below). |
+| `loading` | The backend's `LoadModel` call. | The model's `load_timeout`, else `LOCALAI_NATS_MODEL_LOAD_TIMEOUT`, else the budget derived from the checkpoint size (see above). |
+
+When the `LoadModel` call returns, the load is done and the job ends. The phase, when it started and its budget are on the load job, in the `503` body and in `GET /api/models/{id}/load-status` (`state`, `phase_started_at`, `phase_budget_seconds`), and the chat shows them while a reply waits for the model.
+
+When a phase runs out of budget, the load fails with an error that names the phase and its budget (for example `the loading phase did not finish within its budget of 28m20s`). The worker stops the backend process of that load, so a backend that spins inside `LoadModel` does not keep the node busy, and the job is released: a request can then load the model on another node at once, and on the same node after the stop window.
+
+The worker does not use the I/O or the CPU time of the backend process to extend a deadline. Both are unreliable signals: a checkpoint on a network filesystem reads in bursts the worker cannot see, and a thread that spins on the CPU is not progress. The worker reports one hint from the I/O of the process on Linux, `weights_read`, which is true when the process read from storage and then stopped reading for a while. It only helps to read a load that is stuck after its weights were read, and it changes no deadline.
+
+The phase state lives on the load job row in the database, so every frontend reports the same phase (the job row is shared state; the frontend that owns the load writes it).
 
 ### The cold-load lock ceiling
 
-The router also bounds how long a single cold load may hold the per-model advisory lock, so a worker that dies mid-install cannot pin every other replica's request for that model. That bound is **derived**, not configured, and it is based on *progress* rather than on wall-clock time.
-
-The load starts with a base budget of `max(backend-install-timeout + model-load-timeout + 5m, 25m)`, with the defaults, `15m + 5m + 5m = 25m`. That budget covers the steps that report no progress: node selection, backend install, and the remote `LoadModel` call. Raising either timeout widens it in step, so a longer load deadline is never clipped.
-
-That base is the hold's *starting* budget, not its maximum. Because the derived load budget above can exceed it (a 70 GB checkpoint's 28m20s against a 25m base) the hold is widened again as the router enters the load phase, by the derived budget plus the same 5m of slack. Without that step the ceiling would cancel a load that was still comfortably inside its own deadline.
+The router also bounds how long a single cold load may hold the per-model advisory lock, so a worker that dies mid-install cannot pin every other replica's request for that model. That bound is the sum of the phase budgets above, and it is based on *progress* rather than on wall-clock time: no phase can go silent for longer than its budget.
 
 While **model files are staging**, however, the deadline extends every time staging does real work, and expires only once staging has been silent for a 5-minute stall window. Real work means uploaded bytes, and also the resumable-upload verify phase: when a shard is already present on the worker from an earlier attempt, the frontend HEADs it and hashes the local copy to confirm it matches, then skips the transfer. That phase uploads nothing at all, on a 70 GB model resuming with 56 GB already staged it ran for six-plus consecutive minutes at ~45s per shard, so hashing counts as progress too. Otherwise a resumed transfer would be mistaken for a wedged one. Staging time is a function of checkpoint size and available bandwidth, not a constant: a 70 GB model at 26 MB/s needs about 45 minutes, and a 600 GB checkpoint needs hours. A fixed ceiling would therefore be a model-size cliff, every increase just moves the cliff to the next larger model. Extending on progress means a large model transfers for as long as it legitimately needs, while a worker that dies mid-transfer still releases the lock within the stall window.
 

@@ -181,6 +181,10 @@ type backendSupervisor struct {
 	opKillTTL time.Duration
 	opTick    time.Duration
 	readyFn   func(addr string) bool
+	// readBytesFn and pidOf feed the progress sampler (operations_progress.go).
+	// nil means /proc and the process manager's pid.
+	readBytesFn func(pid int) (int64, bool)
+	pidOf       func(bp *backendProcess) int
 	// startTimeout bounds the readiness wait of startBackend. Overridden only
 	// by tests; zero means defaultStartTimeout.
 	startTimeout time.Duration

@@ -38,3 +38,27 @@ var _ = Describe("A model held by a failed load", func() {
 		Expect(body.Loading.JobID).To(Equal("gen-1"))
 	})
 })
+
+// A request whose wait budget ran out while the model is still loading gets the
+// phase of the load and its budget, so a client can tell a slow load from a
+// stuck one.
+var _ = Describe("A model that is still loading", func() {
+	It("answers 503 with the phase, when it started and its budget", func() {
+		started := time.Now().Add(-2 * time.Minute)
+		job := &nodes.ModelLoadJob{TrackingKey: "big-model", Generation: "gen-2", State: nodes.LoadJobStateLoading,
+			NodeName: "worker-1", PhaseStartedAt: &started, PhaseBudgetSeconds: 1700}
+		err := fmt.Errorf("routing: %w", &nodes.ModelLoadingError{Status: nodes.LoadingStatus(job), RetryAfter: 30 * time.Second})
+
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil), rec)
+
+		Expect(respondModelLoading(err, c)).To(BeTrue())
+		Expect(rec.Code).To(Equal(http.StatusServiceUnavailable))
+		var body schema.ModelLoadingResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		Expect(body.Loading).ToNot(BeNil())
+		Expect(body.Loading.State).To(Equal(nodes.LoadJobStateLoading))
+		Expect(body.Loading.PhaseBudgetSeconds).To(Equal(int64(1700)))
+		Expect(body.Loading.PhaseStartedAt).ToNot(BeNil())
+	})
+})

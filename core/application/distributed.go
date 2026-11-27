@@ -592,11 +592,19 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 	var pinnedResolver nodes.PinnedModelResolver
 	var modelFiles func(string) []string
 	var finalizeLoad func(context.Context, string, *pb.ModelOptions) error
+	var modelLoadTimeoutFor func(string) time.Duration
 	if configLoader != nil {
 		// The key of a remote (and an inline proxy api_key) is put into the
 		// options only when a load is sent to a worker; the registry never
 		// stores it.
 		finalizeLoad = backend.LoadOptionsFinalizer(configLoader)
+		modelLoadTimeoutFor = func(modelID string) time.Duration {
+			cfg, ok := configLoader.GetModelConfig(modelID)
+			if !ok {
+				return 0
+			}
+			return cfg.LoadTimeoutDuration()
+		}
 		conflictResolver = configLoader
 		pinnedResolver = configLoader
 		if cfg.SystemState != nil {
@@ -640,6 +648,9 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		// DeadlineExceeded and going looking for a knob. A non-zero value here is
 		// an explicit override and is used verbatim.
 		ModelLoadTimeout: cfg.Distributed.ModelLoadTimeout,
+		// A model's own load_timeout wins over both for that model.
+		ModelLoadTimeoutFor:   modelLoadTimeoutFor,
+		BackendInstallTimeout: cfg.Distributed.BackendInstallTimeoutOrDefault(),
 		// Cap how long a cold load may hold the per-model advisory lock. Derived
 		// from BOTH configured budgets it has to cover, so raising either the
 		// install timeout (slow links pulling multi-GB images) or the model load

@@ -141,4 +141,21 @@ type OperationReply struct {
 	Renewed   []string `json:"renewed,omitempty"`
 	Completed []string `json:"completed,omitempty"`
 	Unknown   []string `json:"unknown,omitempty"`
+	// Progress is what the worker observed of each renewed operation, by
+	// operation id. A worker older than the field sends none.
+	Progress map[string]OperationProgress `json:"progress,omitempty"`
+}
+
+// OperationProgress is what the worker can see of a load in flight without the
+// controller's help.
+type OperationProgress struct {
+	// ReadBytes is how many bytes the backend process read from storage
+	// (read_bytes of /proc/<pid>/io on Linux). Zero when the worker cannot
+	// read it. Informational only: on a network filesystem reads arrive in
+	// bursts the worker does not see, so it never extends a deadline.
+	ReadBytes int64 `json:"read_bytes,omitempty"`
+	// WeightsRead is a hint that the backend read from storage and then
+	// stopped reading for a while: its weights are probably in memory and it
+	// is initializing. Informational only.
+	WeightsRead bool `json:"weights_read,omitempty"`
 }

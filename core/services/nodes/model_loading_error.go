@@ -66,6 +66,9 @@ func LoadingStatus(job *ModelLoadJob) schema.ModelLoadingStatus {
 		status.ETASeconds = int(eta.Seconds())
 	}
 	now := time.Now()
+	status.PhaseStartedAt = job.PhaseStartedAt
+	status.PhaseBudgetSeconds = job.PhaseBudgetSeconds
+	status.WeightsRead = job.WeightsRead
 	status.JobID = job.Generation
 	status.CancelRequested = job.CancelRequested
 	status.LastError = job.LastError

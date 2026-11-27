@@ -52,6 +52,8 @@ type loadOperation struct {
 	// expired is set by the watchdog. A caller still inside the install reads
 	// it to learn that its backend was killed under it.
 	expired bool
+	// progress is what the sampler last saw of the load. Guarded by s.mu.
+	progress operationProgress
 }
 
 func (s *backendSupervisor) killTTL() time.Duration {
@@ -153,6 +155,10 @@ func (s *backendSupervisor) serveOperations(_ context.Context, req workerctl.Ope
 		if op, ok := s.operations[id]; ok {
 			op.lastRenew = now
 			reply.Renewed = append(reply.Renewed, id)
+			if reply.Progress == nil {
+				reply.Progress = map[string]workerctl.OperationProgress{}
+			}
+			reply.Progress[id] = op.progress.report()
 		} else {
 			reply.Unknown = append(reply.Unknown, id)
 		}

@@ -49,7 +49,7 @@ func (b *holdBackend) HealthCheck(_ context.Context) (bool, error) { return true
 func (b *holdBackend) IsBusy() bool { return false }
 
 func (b *holdBackend) LoadModel(ctx context.Context, _ *pb.ModelOptions, _ ...ggrpc.CallOption) (*pb.Result, error) {
-	dl, ok := ctx.Deadline()
+	dl, ok := loadModelDeadline(ctx)
 	b.mu.Lock()
 	b.hadOne = ok
 	if ok {

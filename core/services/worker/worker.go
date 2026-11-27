@@ -318,6 +318,7 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 
 	// The watchdog stops load operations the controller no longer renews.
 	go supervisor.runOperationWatchdog(shutdownCtx)
+	go supervisor.runOperationProgress(shutdownCtx)
 
 	// One prefetcher for every control server, so its requests run one at a
 	// time whichever route delivers them.

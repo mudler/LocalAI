@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	. "github.com/onsi/ginkgo/v2"
@@ -70,6 +71,32 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			Expect(status.Node).To(Equal("nvidia-thor"))
 			Expect(status.Progress).To(BeNumerically("~", 25, 0.01))
 			Expect(status.TotalBytes).To(Equal(int64(4000)))
+		})
+
+		It("reports the phase, when it started and its budget", func() {
+			ctx := context.Background()
+			job, claimed, err := registry.ClaimLoadJobOn(ctx, "spin-model", "", "replica-a")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(claimed).To(BeTrue())
+			started := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
+			Expect(registry.UpdateLoadJob(ctx, job.Ref(), nodes.LoadJobUpdate{
+				State: nodes.LoadJobStateLoading, NodeID: "n1", NodeName: "worker-1",
+				PhaseStartedAt: started, PhaseBudget: 28 * time.Minute,
+			})).To(Succeed())
+
+			rec := get(store(registry), "spin-model")
+			Expect(rec.Code).To(Equal(http.StatusOK))
+
+			var raw map[string]any
+			Expect(json.Unmarshal(rec.Body.Bytes(), &raw)).To(Succeed())
+			Expect(raw).To(HaveKeyWithValue("state", "loading"))
+			Expect(raw).To(HaveKeyWithValue("phase_budget_seconds", BeNumerically("==", 28*60)))
+			Expect(raw).To(HaveKey("phase_started_at"))
+
+			var status schema.ModelLoadingStatus
+			Expect(json.Unmarshal(rec.Body.Bytes(), &status)).To(Succeed())
+			Expect(status.PhaseStartedAt).ToNot(BeNil())
+			Expect(status.PhaseStartedAt.Equal(started)).To(BeTrue())
 		})
 	})
 })
