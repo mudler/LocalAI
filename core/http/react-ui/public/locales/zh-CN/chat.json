@@ -1112,6 +1112,20 @@
     "message_other": "删除 {{project}} 中显示的 {{count}} 个对话？此操作无法撤销。",
     "confirm": "删除显示的"
   },
+  "load": {
+    "phase": {
+      "pending": "正在选择节点",
+      "pendingOn": "正在 {{node}} 上准备",
+      "installing": "正在启动后端",
+      "installingOn": "正在 {{node}} 上启动后端",
+      "staging": "正在复制模型文件",
+      "stagingOn": "正在将模型文件复制到 {{node}}",
+      "loading": "正在加载模型",
+      "loadingOn": "正在 {{node}} 上加载模型",
+      "weightsRead": "权重已读取，后端仍在启动。",
+      "budget": "如果此步骤在 {{time}} 内没有进展，将会停止。"
+    }
+  },
   "plugins": {
     "toolsGroup": "插件",
     "toolsDescribe": "它在此聊天中的连接器：{{names}}。",

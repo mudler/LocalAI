@@ -881,7 +881,19 @@
     "title": "Memuat",
     "bytes": "{{sent}} dari {{total}}",
     "queued": "Pesan Anda masuk antrean dan akan dikirim setelah model siap. Tekan Berhenti untuk membatalkannya.",
-    "cold": "Model ini belum dimuat, jadi balasan pertama akan memakan waktu lebih lama. Pesan Anda akan terkirim begitu siap."
+    "cold": "Model ini belum dimuat, jadi balasan pertama akan memakan waktu lebih lama. Pesan Anda akan terkirim begitu siap.",
+    "phase": {
+      "pending": "Memilih node",
+      "pendingOn": "Menyiapkan di {{node}}",
+      "installing": "Memulai backend",
+      "installingOn": "Memulai backend di {{node}}",
+      "staging": "Menyalin file model",
+      "stagingOn": "Menyalin file model ke {{node}}",
+      "loading": "Memuat model",
+      "loadingOn": "Memuat model di {{node}}",
+      "weightsRead": "Bobot sudah dibaca. Backend masih memulai.",
+      "budget": "Langkah ini berhenti jika tidak ada kemajuan selama {{time}}."
+    }
   },
   "noModel": {
     "title": "Obrolan membutuhkan model bahasa",

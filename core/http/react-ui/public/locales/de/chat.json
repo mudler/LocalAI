@@ -967,6 +967,20 @@
     "message_other": "Die {{count}} angezeigten Chats in {{project}} löschen? Das kann nicht rückgängig gemacht werden.",
     "confirm": "Angezeigte löschen"
   },
+  "load": {
+    "phase": {
+      "pending": "Knoten wird ausgewählt",
+      "pendingOn": "Vorbereitung auf {{node}}",
+      "installing": "Backend wird gestartet",
+      "installingOn": "Backend wird auf {{node}} gestartet",
+      "staging": "Modelldateien werden kopiert",
+      "stagingOn": "Modelldateien werden nach {{node}} kopiert",
+      "loading": "Modell wird geladen",
+      "loadingOn": "Modell wird auf {{node}} geladen",
+      "weightsRead": "Die Gewichte sind gelesen. Das Backend startet noch.",
+      "budget": "Dieser Schritt stoppt, wenn er {{time}} lang keinen Fortschritt macht."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugins",
     "toolsDescribe": "Seine Konnektoren in diesem Chat: {{names}}.",

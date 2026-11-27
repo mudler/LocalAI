@@ -469,7 +469,19 @@
     "title": "Yükleniyor",
     "bytes": "{{total}} içinden {{sent}}",
     "queued": "Mesajın kuyrukta ve model hazır olunca gönderilir. Durdur bunu iptal eder.",
-    "cold": "Bu model henüz yüklü değil, bu yüzden ilk yanıt daha uzun sürer. Mesajın hazır olur olmaz gönderilir."
+    "cold": "Bu model henüz yüklü değil, bu yüzden ilk yanıt daha uzun sürer. Mesajın hazır olur olmaz gönderilir.",
+    "phase": {
+      "pending": "Bir düğüm seçiliyor",
+      "pendingOn": "{{node}} üzerinde hazırlanıyor",
+      "installing": "Arka uç başlatılıyor",
+      "installingOn": "Arka uç {{node}} üzerinde başlatılıyor",
+      "staging": "Model dosyaları kopyalanıyor",
+      "stagingOn": "Model dosyaları {{node}} düğümüne kopyalanıyor",
+      "loading": "Model yükleniyor",
+      "loadingOn": "Model {{node}} üzerinde yükleniyor",
+      "weightsRead": "Ağırlıklar okundu. Arka uç hâlâ başlıyor.",
+      "budget": "Bu adım {{time}} boyunca ilerlemezse durur."
+    }
   },
   "noModel": {
     "title": "Sohbet için bir dil modeli gerekiyor",

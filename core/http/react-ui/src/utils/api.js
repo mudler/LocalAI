@@ -121,6 +121,9 @@ export const modelsApi = {
     options,
   ),
   listV1: () => fetchJSON(API_CONFIG.endpoints.modelsList),
+  // The live cold load of a model in distributed mode: phase, node, progress
+  // and the phase budget. 404 when no load runs.
+  loadStatus: (id) => fetchJSON(API_CONFIG.endpoints.modelLoadStatus(id)),
   listNativeCapabilities: () => fetchJSON('/v1/models/capabilities'),
   listCapabilities: () => fetchJSON(API_CONFIG.endpoints.modelsCapabilities),
   listAliases: () => fetchJSON(API_CONFIG.endpoints.modelsAliases),
