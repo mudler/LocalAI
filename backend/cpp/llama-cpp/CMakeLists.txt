@@ -195,6 +195,13 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(slot_cache_test PRIVATE cxx_std_17)
     add_test(NAME slot_cache_test COMMAND slot_cache_test)
 
+    # Load progress tracker of the LoadProgress RPC (standard library only).
+    add_executable(load_progress_test load_progress_test.cpp load_progress.h)
+    target_include_directories(load_progress_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(load_progress_test PRIVATE Threads::Threads)
+    target_compile_features(load_progress_test PRIVATE cxx_std_17)
+    add_test(NAME load_progress_test COMMAND load_progress_test)
+
     add_executable(model_load_error_test model_load_error_test.cpp model_load_error.h)
     target_include_directories(model_load_error_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(model_load_error_test PRIVATE cxx_std_17)

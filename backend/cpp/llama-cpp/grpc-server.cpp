@@ -84,6 +84,7 @@
 #include "serving_policy.h"
 #include "slot_cache.h"
 #include "prompt_cache_policy.h"
+#include "load_progress.h"
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "option_parse.h"
@@ -3179,6 +3180,9 @@ private:
     // the queue callbacks while the main loop uses them, and replaces the
     // model under it. So one process loads one model, once.
     std::mutex load_model_mutex;
+    // Progress of the load, for the LoadProgress RPC. It has its own mutex:
+    // the RPC must answer while LoadModel holds load_model_mutex.
+    llama_grpc::LoadProgressTracker load_progress;
 
 public:
     BackendServiceImpl(server_context& ctx) : ctx_server(ctx) {}
@@ -3256,6 +3260,18 @@ public:
         if (!auth.ok()) return auth;
         // Implement Health RPC
         reply->set_message("OK");
+        return Status::OK;
+    }
+
+    // LoadProgress answers while LoadModel runs (see load_progress.h). It does
+    // not take load_model_mutex, which the running load holds.
+    grpc::Status LoadProgress(ServerContext* context, const backend::HealthMessage* /*request*/, backend::LoadProgressResponse* response) override {
+        auto auth = checkAuth(context);
+        if (!auth.ok()) return auth;
+        const auto snap = load_progress.snapshot();
+        response->set_reported(snap.reported);
+        response->set_progress(snap.progress);
+        response->set_stage(snap.stage);
         return Status::OK;
     }
 
@@ -3365,6 +3381,35 @@ public:
             }
         }, &error_capture_data);
         
+        // Report the load progress llama.cpp measures. server_context sets
+        // its own progress callback on the model params and forwards each
+        // value through the state callback, so that is where we listen; a
+        // load_progress_callback set on params would be overwritten. The
+        // callback runs on this thread; LoadProgress reads the tracker from
+        // another one.
+        ctx_server.set_state_callback([this](server_state state, json payload) {
+            if (state == SERVER_STATE_READY) {
+                load_progress.finish();
+                return;
+            }
+            if (state != SERVER_STATE_LOADING || !payload.is_object()) {
+                return;
+            }
+            if (payload.contains("value") && payload.contains("current")) {
+                std::vector<std::string> stages;
+                if (payload.contains("stages") && payload["stages"].is_array()) {
+                    for (const auto & st : payload["stages"]) {
+                        if (st.is_string()) {
+                            stages.push_back(st.get<std::string>());
+                        }
+                    }
+                }
+                load_progress.update(stages, payload.value("current", std::string()), payload.value("value", 0.0f));
+            } else if (payload.contains("stage") && payload["stage"].is_string()) {
+                load_progress.enter_stage(payload["stage"].get<std::string>());
+            }
+        });
+
         // load the model
         bool load_success = ctx_server.load_model(params);
         
@@ -3439,6 +3484,7 @@ public:
 #endif
 
         //ctx_server.init();
+        load_progress.finish();
         result->set_message("Loading succeeded");
         result->set_success(true);
         loaded_model = true;
