@@ -44,7 +44,7 @@ func (b *deadlineBackend) LoadModel(ctx context.Context, _ *pb.ModelOptions, _ .
 // which the load phase set to its budget; the gRPC deadline of ctx is only the
 // absolute cap. Without a hold it is the plain gRPC deadline.
 func loadModelDeadline(ctx context.Context) (time.Time, bool) {
-	if d, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
+	if d := loadDeadlineFrom(ctx); d != nil {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		return d.expiry, true

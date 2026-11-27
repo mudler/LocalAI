@@ -375,19 +375,16 @@ func (d *loadDeadline) Phase() (phase string, started time.Time, budget time.Dur
 	return d.phase, d.phaseStarted, d.phaseBudget
 }
 
-// enterLoadDeadlinePhase starts a phase on the cold-load hold attached to ctx.
-// A context without a load deadline (tests constructing routers directly) is a
-// no-op.
-func enterLoadDeadlinePhase(ctx context.Context, phase string, budget time.Duration) {
-	if ld, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
-		ld.EnterPhase(phase, budget)
-	}
+// loadDeadlineFrom returns the cold-load hold attached to ctx, or nil. Observe
+// and EnterPhase are no-ops on nil, so callers that only report need no check.
+func loadDeadlineFrom(ctx context.Context) *loadDeadline {
+	d, _ := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
+	return d
 }
 
 // hasLoadDeadline reports whether ctx carries a cold-load hold.
 func hasLoadDeadline(ctx context.Context) bool {
-	_, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
-	return ok
+	return loadDeadlineFrom(ctx) != nil
 }
 
 // loadPhaseTimeout returns the phase timeout that ended ctx, or nil.
@@ -403,7 +400,5 @@ func loadPhaseTimeout(ctx context.Context) *LoadPhaseTimeoutError {
 // Callers report byte-level movement here; a context without a load deadline
 // (single-host paths, tests constructing stagers directly) is a no-op.
 func observeLoadProgress(ctx context.Context) {
-	if d, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
-		d.Observe()
-	}
+	loadDeadlineFrom(ctx).Observe()
 }
