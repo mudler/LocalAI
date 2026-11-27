@@ -196,7 +196,8 @@ type ModelConfig struct {
 	// LoadTimeout is how long the backend's LoadModel may run without progress
 	// (a Go duration, for example "40m"), in distributed mode. It replaces the
 	// budget derived from the checkpoint size and LOCALAI_NATS_MODEL_LOAD_TIMEOUT
-	// for this model. Empty keeps the derived budget.
+	// for this model. A backend that reports load progress extends it while
+	// the progress moves. Empty keeps the derived budget.
 	LoadTimeout string `yaml:"load_timeout,omitempty" json:"load_timeout,omitempty"`
 	Disabled    *bool  `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 	Pinned      *bool  `yaml:"pinned,omitempty" json:"pinned,omitempty"`

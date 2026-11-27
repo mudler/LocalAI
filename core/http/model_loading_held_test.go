@@ -60,5 +60,21 @@ var _ = Describe("A model that is still loading", func() {
 		Expect(body.Loading.State).To(Equal(nodes.LoadJobStateLoading))
 		Expect(body.Loading.PhaseBudgetSeconds).To(Equal(int64(1700)))
 		Expect(body.Loading.PhaseStartedAt).ToNot(BeNil())
+		Expect(body.Loading.LoadProgress).To(BeNil(), "a backend that reports no progress has none")
+	})
+
+	It("answers 503 with the backend's load progress when it reports one", func() {
+		pct := 63.0
+		job := &nodes.ModelLoadJob{TrackingKey: "big-model", Generation: "gen-3", State: nodes.LoadJobStateLoading,
+			NodeName: "worker-1", LoadProgress: &pct}
+		err := &nodes.ModelLoadingError{Status: nodes.LoadingStatus(job), RetryAfter: 30 * time.Second}
+		Expect(err.Error()).To(ContainSubstring("63%"))
+
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil), rec)
+		Expect(respondModelLoading(err, c)).To(BeTrue())
+		var raw map[string]any
+		Expect(json.Unmarshal(rec.Body.Bytes(), &raw)).To(Succeed())
+		Expect(raw["loading"]).To(HaveKeyWithValue("load_progress", BeNumerically("==", 63)))
 	})
 })

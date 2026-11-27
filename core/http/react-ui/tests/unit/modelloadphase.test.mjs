@@ -24,11 +24,14 @@ test('modelloadphase: staging shows the transfer and its bytes', () => {
   assert.equal(v.total, 40)
 })
 
-test('modelloadphase: loading shows no bar from the finished transfer', () => {
+test('modelloadphase: loading shows the backend progress, or no bar when there is none', () => {
   // The staging percentage of a finished transfer is not load progress.
   const none = loadPhaseView({ state: 'loading', progress: 100, total_bytes: 40 }, now)
   assert.equal(none.progress, 0)
   assert.equal(none.total, 0)
+  const some = loadPhaseView({ state: 'loading', progress: 100, load_progress: 63 }, now)
+  assert.equal(some.progress, 63)
+  assert.equal(loadPhaseView({ state: 'loading', load_progress: 140 }, now).progress, 100)
 })
 
 test('modelloadphase: elapsed time and budget of the phase', () => {

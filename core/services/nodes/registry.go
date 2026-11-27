@@ -532,6 +532,10 @@ type ModelLoadJob struct {
 	// storage and stopped reading: it is initializing. Informational only; it
 	// never extends a deadline.
 	WeightsRead bool `gorm:"not null;default:false" json:"weights_read,omitempty"`
+	// LoadProgress is the backend's own load progress in percent, for a
+	// backend that reports it (the LoadProgress RPC). Nil when it reports
+	// none. An advance extends the loading phase.
+	LoadProgress *float64 `json:"load_progress,omitempty"`
 	// LegacyWorker is true when the load runs on a worker that cannot name
 	// operations. Its stop is by exact address, and its hold is the load
 	// deadline.

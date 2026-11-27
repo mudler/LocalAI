@@ -33,6 +33,13 @@ type loadPhaseReporter struct {
 	// weightsRead is the worker's hint that the backend read its weights
 	// (see workerctl.OperationProgress). Informational only.
 	weightsRead bool
+	// loadProgress is the backend's own load progress (0 to 1) in the loading
+	// phase, valid when loadReported.
+	loadProgress float64
+	loadReported bool
+	// deadline is the cold-load hold of this load, so the backend's load
+	// progress can extend the loading phase. nil without a hold.
+	deadline *loadDeadline
 }
 
 type loadPhaseKey struct{}
@@ -59,6 +66,7 @@ func (p *loadPhaseReporter) snapshot() LoadJobUpdate {
 		PhaseStartedAt: p.phaseStarted,
 		PhaseBudget:    p.phaseBudget,
 		WeightsRead:    p.weightsRead,
+		LoadProgress:   p.loadPercent(),
 	}
 }
 
@@ -69,6 +77,7 @@ func (p *loadPhaseReporter) set(state string, node *BackendNode, replicaIndex in
 		p.phaseStarted = time.Now()
 		p.phaseBudget = 0
 		p.weightsRead = false
+		p.loadReported, p.loadProgress = false, 0
 	}
 	p.state = state
 	if node != nil {
@@ -94,19 +103,28 @@ func reportLoadPhase(ctx context.Context, state string, node *BackendNode, repli
 func enterLoadPhase(ctx context.Context, state string, node *BackendNode, replicaIndex int, budget time.Duration) {
 	reportLoadPhase(ctx, state, node, replicaIndex)
 	started, effective := time.Now(), budget
-	if ld, ok := ctx.Value(loadDeadlineKey{}).(*loadDeadline); ok {
+	ld, hasDeadline := ctx.Value(loadDeadlineKey{}).(*loadDeadline)
+	if hasDeadline {
 		ld.EnterPhase(state, budget)
 		_, started, effective = ld.Phase()
 	}
 	if p, ok := ctx.Value(loadPhaseKey{}).(*loadPhaseReporter); ok {
 		p.mu.Lock()
 		p.phaseStarted, p.phaseBudget = started, effective
+		if hasDeadline {
+			p.deadline = ld
+		}
 		p.mu.Unlock()
 	}
 }
 
 // workerProgress records what the worker saw of the load in its renew reply.
 // The I/O hint only describes the load; it never moves a deadline.
+//
+// The backend's load progress is different: it is the backend's own measure
+// of its load, so an advance counts as progress of the loading phase and
+// pushes its deadline out by the phase budget. A value that does not advance
+// moves nothing, so a load stuck at one value still times out.
 func (p *loadPhaseReporter) workerProgress(wp workerctl.OperationProgress) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -114,6 +132,28 @@ func (p *loadPhaseReporter) workerProgress(wp workerctl.OperationProgress) {
 		return
 	}
 	p.weightsRead = wp.WeightsRead
+	if wp.LoadProgress == nil {
+		return
+	}
+	v := min(max(*wp.LoadProgress, 0), 1)
+	advanced := !p.loadReported || v > p.loadProgress
+	if !advanced {
+		return
+	}
+	p.loadReported, p.loadProgress = true, v
+	if p.deadline != nil {
+		p.deadline.Observe()
+	}
+}
+
+// loadPercent is the backend's load progress in percent, or nil when it
+// reports none.
+func (p *loadPhaseReporter) loadPercent() *float64 {
+	if !p.loadReported {
+		return nil
+	}
+	v := p.loadProgress * 100
+	return &v
 }
 
 // placement returns where the load runs, once a node was chosen.

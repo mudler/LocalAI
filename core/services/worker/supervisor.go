@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	grpc "github.com/mudler/LocalAI/pkg/grpc"
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
 	process "github.com/mudler/go-processmanager"
@@ -185,6 +186,9 @@ type backendSupervisor struct {
 	// nil means /proc and the process manager's pid.
 	readBytesFn func(pid int) (int64, bool)
 	pidOf       func(bp *backendProcess) int
+	// loadProgressFn asks a backend for its load progress. nil means the
+	// LoadProgress RPC over gRPC.
+	loadProgressFn func(ctx context.Context, addr string) (*pb.LoadProgressResponse, error)
 	// startTimeout bounds the readiness wait of startBackend. Overridden only
 	// by tests; zero means defaultStartTimeout.
 	startTimeout time.Duration
