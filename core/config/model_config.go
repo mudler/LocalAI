@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/routing/piipattern"
@@ -200,6 +201,12 @@ type ModelConfig struct {
 
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
 	Usage       string `yaml:"usage,omitempty" json:"usage,omitempty"`
+
+	// LoadTimeout is how long the backend's LoadModel may run without progress
+	// (a Go duration, for example "40m"), in distributed mode. It replaces the
+	// budget derived from the checkpoint size and LOCALAI_NATS_MODEL_LOAD_TIMEOUT
+	// for this model. Empty keeps the derived budget.
+	LoadTimeout string `yaml:"load_timeout,omitempty" json:"load_timeout,omitempty"`
 	Disabled    *bool  `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 	Pinned      *bool  `yaml:"pinned,omitempty" json:"pinned,omitempty"`
 
@@ -2196,6 +2203,11 @@ func (c *ModelConfig) directModelURLError() error {
 }
 
 func (c *ModelConfig) Validate() (bool, error) {
+	if c.LoadTimeout != "" {
+		if d, err := time.ParseDuration(c.LoadTimeout); err != nil || d <= 0 {
+			return false, fmt.Errorf("load_timeout: %q is not a positive duration such as \"40m\"", c.LoadTimeout)
+		}
+	}
 	for _, operation := range c.ThreeDOperations() {
 		for _, parameter := range operation.Parameters {
 			if parameter.Default != "" {
