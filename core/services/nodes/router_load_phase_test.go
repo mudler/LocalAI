@@ -241,4 +241,78 @@ var _ = Describe("phase-based load deadline on the load job", func() {
 		}, 15*time.Second, 100*time.Millisecond).Should(Succeed())
 		Expect(time.Since(start)).To(BeNumerically("<", 10*time.Second))
 	})
+
+	It("extends the loading phase while the backend's load progress advances", func() {
+		var mu sync.Mutex
+		var step float64
+		unloader.opProgress = func(string) (workerctl.OperationProgress, bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			step += 0.05
+			v := step
+			return workerctl.OperationProgress{LoadProgress: &v}, true
+		}
+		// LoadModel takes twice the phase budget, and reports progress all
+		// the way through.
+		backend := &spinBackend{finishAfter: 5 * time.Second}
+		router := NewSmartRouter(registry, SmartRouterOptions{
+			Unloader:         unloader,
+			ClientFactory:    &spinFactory{client: backend},
+			DB:               db,
+			ModelLoadTimeout: 2500 * time.Millisecond,
+			ModelLoadWait:    100 * time.Millisecond,
+		})
+		router.opRenewEvery = 1
+
+		_, _ = router.Route(context.Background(), "spin-model", "models/spin.gguf", "llama-cpp", "",
+			&pb.ModelOptions{Model: "models/spin.gguf"}, false)
+
+		Eventually(func(g Gomega) {
+			job, gerr := registry.GetLoadJob(context.Background(), "spin-model")
+			g.Expect(gerr).ToNot(HaveOccurred())
+			g.Expect(job).ToNot(BeNil())
+			g.Expect(job.LoadProgress).ToNot(BeNil())
+			g.Expect(*job.LoadProgress).To(BeNumerically(">", 0))
+			g.Expect(LoadingStatus(job).LoadProgress).ToNot(BeNil())
+		}, 5*time.Second, 100*time.Millisecond).Should(Succeed())
+
+		// A failed job keeps its row for the stop window, so a job that is
+		// gone finished.
+		Eventually(func(g Gomega) {
+			job, gerr := registry.GetLoadJob(context.Background(), "spin-model")
+			g.Expect(gerr).ToNot(HaveOccurred())
+			if job != nil {
+				g.Expect(job.State).ToNot(Equal(LoadJobStateFailed), job.LastError)
+			}
+			g.Expect(job).To(BeNil())
+		}, 15*time.Second, 100*time.Millisecond).Should(Succeed())
+	})
+
+	It("still times out when the backend's load progress stops advancing", func() {
+		unloader.opProgress = func(string) (workerctl.OperationProgress, bool) {
+			v := 0.4
+			return workerctl.OperationProgress{LoadProgress: &v}, true
+		}
+		router := NewSmartRouter(registry, SmartRouterOptions{
+			Unloader:         unloader,
+			ClientFactory:    &spinFactory{client: &spinBackend{}},
+			DB:               db,
+			ModelLoadTimeout: 2 * time.Second,
+			ModelLoadWait:    100 * time.Millisecond,
+		})
+		router.opRenewEvery = 1
+
+		start := time.Now()
+		_, _ = router.Route(context.Background(), "spin-model", "models/spin.gguf", "llama-cpp", "",
+			&pb.ModelOptions{Model: "models/spin.gguf"}, false)
+
+		Eventually(func(g Gomega) {
+			job, gerr := registry.GetLoadJob(context.Background(), "spin-model")
+			g.Expect(gerr).ToNot(HaveOccurred())
+			g.Expect(job).ToNot(BeNil())
+			g.Expect(job.State).To(Equal(LoadJobStateFailed))
+			g.Expect(job.LastError).To(ContainSubstring("loading phase made no progress"))
+		}, 15*time.Second, 100*time.Millisecond).Should(Succeed())
+		Expect(time.Since(start)).To(BeNumerically("<", 10*time.Second))
+	})
 })

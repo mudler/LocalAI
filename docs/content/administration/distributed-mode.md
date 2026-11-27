@@ -203,7 +203,7 @@ A cold load is judged by its progress, not by one deadline for the whole load. I
 | `pending` | Node selection and replica allocation. | The starting budget of the load, `max(backend-install-timeout + model-load-timeout + 5m, 25m)`, 25m with the defaults. |
 | `installing` | The worker installs the backend, starts its process and waits for the first gRPC health check. | `LOCALAI_NATS_BACKEND_INSTALL_TIMEOUT` + 1m (16m with the defaults), and never more than the starting budget. The install's own timeout fires first, so its error reaches the caller. |
 | `staging` | Model files go to the worker. | A 5-minute stall window that restarts every time staging does real work (see below). |
-| `loading` | The backend's `LoadModel` call. | The model's `load_timeout`, else `LOCALAI_NATS_MODEL_LOAD_TIMEOUT`, else the budget derived from the checkpoint size (see above). |
+| `loading` | The backend's `LoadModel` call. | The model's `load_timeout`, else `LOCALAI_NATS_MODEL_LOAD_TIMEOUT`, else the budget derived from the checkpoint size (see above). A backend that reports load progress extends it while the progress moves; see [Load progress from the backend](#load-progress-from-the-backend). |
 
 When the `LoadModel` call returns, the load is done and the job ends. The phase, when it started and its budget are on the load job, in the `503` body and in `GET /api/models/{id}/load-status` (`state`, `phase_started_at`, `phase_budget_seconds`), and the chat shows them while a reply waits for the model.
 
@@ -213,13 +213,24 @@ The worker does not use the I/O or the CPU time of the backend process to extend
 
 The phase state lives on the load job row in the database, so every frontend reports the same phase (the job row is shared state; the frontend that owns the load writes it).
 
+### Load progress from the backend
+
+A backend can report how far its `LoadModel` has got through the optional `LoadProgress` gRPC call. While a load runs, the worker asks for it every 2 seconds and sends the value to the frontend with each renewal of the load. Progress that advances counts as progress of the `loading` phase: it pushes the deadline out by the full phase budget. Progress that stops moving does not, so a backend that stops at 99% still fails when the phase budget runs out after the last advance. A backend that does not implement the call answers `UNIMPLEMENTED` and keeps working; its load has the plain phase budget.
+
+The value is in `load_progress` (percent) in the `503` body and in `GET /api/models/{id}/load-status`, and the chat shows it as a progress bar while a reply waits for the model.
+
+| Backend | Reports load progress |
+|---|---|
+| `llama-cpp` (and its CPU and GPU variants) | Yes: llama.cpp's own load progress, over the text model, a draft or MTP model and the multimodal projector. |
+| Every other backend | No: the `loading` phase has its budget only. |
+
 ### The cold-load lock ceiling
 
 The router also bounds how long a single cold load may hold the per-model advisory lock, so a worker that dies mid-install cannot pin every other replica's request for that model. That bound is the sum of the phase budgets above, and it is based on *progress* rather than on wall-clock time: no phase can go silent for longer than its budget.
 
 While **model files are staging**, however, the deadline extends every time staging does real work, and expires only once staging has been silent for a 5-minute stall window. Real work means uploaded bytes, and also the resumable-upload verify phase: when a shard is already present on the worker from an earlier attempt, the frontend HEADs it and hashes the local copy to confirm it matches, then skips the transfer. That phase uploads nothing at all, on a 70 GB model resuming with 56 GB already staged it ran for six-plus consecutive minutes at ~45s per shard, so hashing counts as progress too. Otherwise a resumed transfer would be mistaken for a wedged one. Staging time is a function of checkpoint size and available bandwidth, not a constant: a 70 GB model at 26 MB/s needs about 45 minutes, and a 600 GB checkpoint needs hours. A fixed ceiling would therefore be a model-size cliff, every increase just moves the cliff to the next larger model. Extending on progress means a large model transfers for as long as it legitimately needs, while a worker that dies mid-transfer still releases the lock within the stall window.
 
-An absolute cap of 24h ends the hold even if progress keeps arriving, so a degenerate peer trickling a few bytes at a time cannot pin the lock forever. No configuration is needed for either value; both are sized well above any legitimate transfer.
+An absolute cap of 24h ends the hold even if progress keeps arriving, so a degenerate peer trickling a few bytes at a time, or a backend that reports a tiny load progress forever, cannot pin the lock forever. No configuration is needed for either value; both are sized well above any legitimate transfer.
 
 ### Requests for a model that is still loading
 
@@ -228,7 +239,7 @@ A cold load in distributed mode is a long-running background job: install the ba
 So the load does **not** run on the request. The first request for an unloaded model chooses a node, then claims a durable **model load job** for the model on that node (that claim takes milliseconds and is the only part that holds the job's advisory lock), and the job then runs in the background on the frontend replica that claimed it. Every other request for the same model, on any replica, attaches to that job as a waiter:
 
 - It is **served the moment the model is ready**, with no client-side retry. A model already 90% staged usually needs no second request.
-- Load jobs are kept **per model and node**. A slow load on one node never blocks a load of the same model on another node: the replica reconciler skips the nodes that already run or hold a load of the model, chooses a different node for each load it needs, one after the other, and then runs the loads in parallel, up to what `min_replicas` needs, and counts the loads in progress toward the floor. A request waits on the load that is furthest along on a node that matches the model's rule. It starts a load on another matching node only when there is no such load, or when that load made no progress (no new phase, file or bytes) for `LOCALAI_MODEL_LOAD_STALL` (default `5m`). A checkpoint load reports no progress while the backend reads its weights, so a load that stays in `loading` longer than that counts as stalled. When no other node can take the model, the request keeps waiting on the stalled load.
+- Load jobs are kept **per model and node**. A slow load on one node never blocks a load of the same model on another node: the replica reconciler skips the nodes that already run or hold a load of the model, chooses a different node for each load it needs, one after the other, and then runs the loads in parallel, up to what `min_replicas` needs, and counts the loads in progress toward the floor. A request waits on the load that is furthest along on a node that matches the model's rule. It starts a load on another matching node only when there is no such load, or when that load made no progress (no new phase, file or bytes) for `LOCALAI_MODEL_LOAD_STALL` (default `5m`). A checkpoint load reports no progress while the backend reads its weights unless the backend reports load progress (see [Load progress from the backend](#load-progress-from-the-backend)), so a load that stays in `loading` longer than that without it counts as stalled. When no other node can take the model, the request keeps waiting on the stalled load.
 - It is also served by **any ready replica** of the model on a node that matches the model's rule, checked on every poll (every 2 seconds). When another node finishes first (for example a replica the reconciler loaded), the request is served from it and stops waiting; the job it waited on keeps running.
 - It never starts a duplicate load and never blocks on the database lock. (Before this split, concurrent requests blocked on `pg_advisory_lock` for the whole load and were killed by the PostgreSQL role's `statement_timeout` (`SQLSTATE 57014`) so from the operator's seat the model simply never loaded.)
 - If the load fails, the waiter gets the *real* cause (`worker out of disk`), not an anonymous timeout.

@@ -98,5 +98,29 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			Expect(status.PhaseStartedAt).ToNot(BeNil())
 			Expect(status.PhaseStartedAt.Equal(started)).To(BeTrue())
 		})
+
+		It("reports the backend's load progress, and omits it when the backend reports none", func() {
+			ctx := context.Background()
+			job, claimed, err := registry.ClaimLoadJobOn(ctx, "spin-model", "", "replica-a")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(claimed).To(BeTrue())
+			Expect(registry.UpdateLoadJob(ctx, job.Ref(), nodes.LoadJobUpdate{
+				State: nodes.LoadJobStateLoading, NodeID: "n1", NodeName: "worker-1",
+			})).To(Succeed())
+
+			rec := get(store(registry), "spin-model")
+			var raw map[string]any
+			Expect(json.Unmarshal(rec.Body.Bytes(), &raw)).To(Succeed())
+			Expect(raw).ToNot(HaveKey("load_progress"))
+
+			pct := 42.5
+			Expect(registry.UpdateLoadJob(ctx, job.Ref(), nodes.LoadJobUpdate{
+				State: nodes.LoadJobStateLoading, NodeID: "n1", NodeName: "worker-1", LoadProgress: &pct,
+			})).To(Succeed())
+			rec = get(store(registry), "spin-model")
+			raw = map[string]any{}
+			Expect(json.Unmarshal(rec.Body.Bytes(), &raw)).To(Succeed())
+			Expect(raw).To(HaveKeyWithValue("load_progress", BeNumerically("~", 42.5, 0.001)))
+		})
 	})
 })

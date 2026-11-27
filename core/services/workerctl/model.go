@@ -158,4 +158,11 @@ type OperationProgress struct {
 	// stopped reading for a while: its weights are probably in memory and it
 	// is initializing. Informational only.
 	WeightsRead bool `json:"weights_read,omitempty"`
+	// LoadProgress is the fraction of the load done (0 to 1) as the backend
+	// reports it through the LoadProgress RPC, or nil when the backend
+	// reports none (no load started yet, or a backend without the RPC).
+	// Progress that advances extends the deadline of the load phase.
+	LoadProgress *float64 `json:"load_progress,omitempty"`
+	// LoadStage is what the backend says it is loading, for display only.
+	LoadStage string `json:"load_stage,omitempty"`
 }

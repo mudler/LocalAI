@@ -45,6 +45,10 @@ type ModelLoadingStatus struct {
 	// its weights from storage and then stopped reading: it is initializing.
 	// It never extends a deadline.
 	WeightsRead bool `json:"weights_read,omitempty"`
+	// LoadProgress is the backend's own load progress in percent while State
+	// is `loading`, for a backend that reports it. Absent when it reports
+	// none. Progress that advances extends the deadline of the phase.
+	LoadProgress *float64 `json:"load_progress,omitempty"`
 }
 
 // ModelLoadingResponse is the 503 body served while a model is still loading.

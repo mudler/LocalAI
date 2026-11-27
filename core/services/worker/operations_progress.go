@@ -11,6 +11,11 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	grpc "github.com/mudler/LocalAI/pkg/grpc"
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/xlog"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -18,6 +23,11 @@ const (
 	// watches. The controller renews every few seconds and reads the latest
 	// sample from the renew reply.
 	operationProgressInterval = 2 * time.Second
+
+	// loadProgressTimeout bounds one LoadProgress call. A backend busy in
+	// LoadModel must still answer from another thread; one that does not is
+	// asked again on the next sample.
+	loadProgressTimeout = 1500 * time.Millisecond
 
 	// weightsReadQuiet is how long the reads of a backend must stay flat,
 	// after they grew, before the worker hints that the weights are read.
@@ -28,14 +38,31 @@ const (
 // hint for people, never a deadline signal: a checkpoint on a network
 // filesystem reads in bursts the worker cannot see, and a CPU that spins is
 // not progress.
+//
+// The load progress is different: the backend itself reports it (the
+// LoadProgress RPC), and the controller counts an advance as progress of the
+// load phase.
 type operationProgress struct {
 	readBytes   int64
 	readGrewAt  time.Time
 	weightsRead bool
+
+	loadReported bool
+	loadProgress float64
+	loadStage    string
+	// loadUnsupported is set once the backend answered Unimplemented, so
+	// the sampler stops asking it.
+	loadUnsupported bool
 }
 
 func (p operationProgress) report() workerctl.OperationProgress {
-	return workerctl.OperationProgress{ReadBytes: p.readBytes, WeightsRead: p.weightsRead}
+	out := workerctl.OperationProgress{ReadBytes: p.readBytes, WeightsRead: p.weightsRead}
+	if p.loadReported {
+		v := p.loadProgress
+		out.LoadProgress = &v
+		out.LoadStage = p.loadStage
+	}
+	return out
 }
 
 // observeReadBytes updates the hint from one sample of the read counter.
@@ -67,8 +94,12 @@ func (s *backendSupervisor) runOperationProgress(ctx context.Context) {
 // exists. The reads run outside s.mu: they touch the filesystem.
 func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now time.Time) {
 	type target struct {
-		op  *loadOperation
-		pid int
+		op   *loadOperation
+		pid  int
+		addr string
+		// ask is true when the backend should be asked for its load
+		// progress: it answers health checks and did not refuse the RPC.
+		ask bool
 	}
 	var targets []target
 	s.mu.Lock()
@@ -77,12 +108,13 @@ func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now tim
 		if !ok || (op.instance != "" && bp.instance != op.instance) {
 			continue
 		}
-		targets = append(targets, target{op: op, pid: s.processPID(bp)})
+		targets = append(targets, target{op: op, pid: s.processPID(bp), addr: bp.addr,
+			ask: bp.serving && !op.progress.loadUnsupported})
 	}
 	s.mu.Unlock()
 
-	// One goroutine per load: a slow read must not delay the sample of
-	// another.
+	// One goroutine per load: a backend that is slow to answer must not delay
+	// the sample of another.
 	var wg sync.WaitGroup
 	for _, t := range targets {
 		wg.Go(func() {
@@ -93,9 +125,48 @@ func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now tim
 					s.mu.Unlock()
 				}
 			}
+			if t.ask {
+				s.sampleLoadProgress(ctx, t.op, t.addr)
+			}
 		})
 	}
 	wg.Wait()
+}
+
+// sampleLoadProgress asks one backend for its load progress. Unimplemented
+// marks the backend as one that reports none; any other failure keeps the last
+// value, and the next sample asks again.
+func (s *backendSupervisor) sampleLoadProgress(ctx context.Context, op *loadOperation, addr string) {
+	callCtx, cancel := context.WithTimeout(ctx, loadProgressTimeout)
+	defer cancel()
+	resp, err := s.loadProgress(callCtx, addr)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case status.Code(err) == codes.Unimplemented:
+		op.progress.loadUnsupported = true
+	case err != nil:
+		xlog.Debug("Load progress poll failed", "operation", op.id, "error", err)
+	case resp.GetReported():
+		op.progress.loadReported = true
+		op.progress.loadProgress = min(max(float64(resp.GetProgress()), 0), 1)
+		op.progress.loadStage = resp.GetStage()
+	}
+}
+
+func (s *backendSupervisor) loadProgress(ctx context.Context, addr string) (*pb.LoadProgressResponse, error) {
+	if s.loadProgressFn != nil {
+		return s.loadProgressFn(ctx, addr)
+	}
+	client := grpc.NewClientWithToken(addr, false, nil, false, s.cfg.dataToken)
+	defer grpc.CloseBackend(client)
+	lp, ok := client.(interface {
+		LoadProgress(context.Context) (*pb.LoadProgressResponse, error)
+	})
+	if !ok {
+		return nil, status.Error(codes.Unimplemented, "the client cannot ask for load progress")
+	}
+	return lp.LoadProgress(ctx)
 }
 
 func (s *backendSupervisor) processPID(bp *backendProcess) int {
