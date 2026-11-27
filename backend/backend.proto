@@ -43,6 +43,12 @@ service Backend {
   rpc TokenizeString(PredictOptions) returns (TokenizationResponse) {}
   rpc Detokenize(DetokenizeRequest) returns (DetokenizeResponse) {}
   rpc Status(HealthMessage) returns (StatusResponse) {}
+  // LoadProgress reports how far a LoadModel that is running has got. The
+  // worker polls it while the load runs, and progress that advances extends
+  // the deadline of the load. It must answer while LoadModel is still running,
+  // from another thread. A backend that does not support it returns gRPC
+  // UNIMPLEMENTED, and the load then has its plain budget.
+  rpc LoadProgress(HealthMessage) returns (LoadProgressResponse) {}
   rpc Detect(DetectOptions) returns (DetectResponse) {}
   // SoundDetection runs an audio-tagging / sound-event-classification model
   // (e.g. CED over the AudioSet ontology) on a clip and returns scored labels.
@@ -1000,6 +1006,19 @@ message SlotCacheRequest {
   // backend issued for this model. The client never chooses a file name or a
   // path; the backend must refuse any ID it did not issue for this model.
   string id = 4;
+}
+
+// LoadProgressResponse is the progress of the model load in this process.
+message LoadProgressResponse {
+  // reported is false while the backend has no progress to report: no load
+  // started yet, or the backend cannot measure this load.
+  bool reported = 1;
+  // progress is the fraction of the load done, from 0.0 to 1.0. It only grows
+  // during one load.
+  float progress = 2;
+  // stage names what the backend is loading (for example "text_model" or
+  // "mmproj_model"), for display only.
+  string stage = 3;
 }
 
 message SlotCacheResponse {
