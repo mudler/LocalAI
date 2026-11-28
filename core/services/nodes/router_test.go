@@ -1417,8 +1417,9 @@ var _ = Describe("SmartRouter", func() {
 
 		It("returns the input set unchanged when the model has no conflicts", func() {
 			candidates := []string{"n1", "n2", "n3"}
-			out, err := router.narrowByGroupAntiAffinity(ctx, "lonely", candidates)
+			out, planned, err := router.narrowByGroupAntiAffinity(ctx, "lonely", candidates)
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			Expect(out).To(Equal(candidates))
 		})
 
@@ -1427,19 +1428,21 @@ var _ = Describe("SmartRouter", func() {
 			reg.findNodesWithModelByName = map[string][]BackendNode{
 				"a": {{ID: "n1"}},
 			}
-			out, err := router.narrowByGroupAntiAffinity(ctx, "b", []string{"n1", "n2"})
+			out, planned, err := router.narrowByGroupAntiAffinity(ctx, "b", []string{"n1", "n2"})
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			Expect(out).To(ConsistOf("n2"))
 		})
 
-		It("returns the original set unchanged when every candidate has a conflict (soft fallback)", func() {
+		It("returns the original set unchanged when every candidate has a conflict and none can be evicted", func() {
 			resolver.conflicts["b"] = []string{"a"}
 			reg.findNodesWithModelByName = map[string][]BackendNode{
 				"a": {{ID: "n1"}, {ID: "n2"}},
 			}
 			candidates := []string{"n1", "n2"}
-			out, err := router.narrowByGroupAntiAffinity(ctx, "b", candidates)
+			out, planned, err := router.narrowByGroupAntiAffinity(ctx, "b", candidates)
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			Expect(out).To(Equal(candidates))
 		})
 
@@ -1449,8 +1452,9 @@ var _ = Describe("SmartRouter", func() {
 				"a": {{ID: "n1"}},
 				"b": {{ID: "n2"}},
 			}
-			out, err := router.narrowByGroupAntiAffinity(ctx, "c", []string{"n1", "n2", "n3"})
+			out, planned, err := router.narrowByGroupAntiAffinity(ctx, "c", []string{"n1", "n2", "n3"})
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			Expect(out).To(ConsistOf("n3"))
 		})
 
@@ -1459,8 +1463,9 @@ var _ = Describe("SmartRouter", func() {
 			reg.findNodesWithModelByName = map[string][]BackendNode{
 				"a": {{ID: "n1"}, {ID: "n2"}},
 			}
-			out, err := router.narrowByGroupAntiAffinity(ctx, "b", nil)
+			out, planned, err := router.narrowByGroupAntiAffinity(ctx, "b", nil)
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			// nil in → nil out: caller's "any healthy node" semantics preserved.
 			// Hard-narrowing nil would silently exclude every other node.
 			Expect(out).To(BeNil())
@@ -1469,8 +1474,9 @@ var _ = Describe("SmartRouter", func() {
 		It("is a no-op when no resolver is configured", func() {
 			plain := NewSmartRouter(reg, SmartRouterOptions{})
 			candidates := []string{"n1", "n2"}
-			out, err := plain.narrowByGroupAntiAffinity(ctx, "b", candidates)
+			out, planned, err := plain.narrowByGroupAntiAffinity(ctx, "b", candidates)
 			Expect(err).ToNot(HaveOccurred())
+			Expect(planned).To(BeNil())
 			Expect(out).To(Equal(candidates))
 		})
 	})
