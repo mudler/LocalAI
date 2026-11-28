@@ -55,8 +55,10 @@ func freeVRAM(n *BackendNode) uint64 {
 // planned here (see memoryUnknownNodes).
 //
 // The plan prefers the node that needs the fewest evictions, then the one with
-// the most free memory already.
-func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string) (*memoryFitPlan, error) {
+// the most free memory already. evictFirst, when set, is a replica already
+// planned for eviction (a concurrency-group conflict): on its node it is
+// counted first, so the plan does not pick another replica in its place.
+func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
 	if r.db == nil {
 		return nil, nil // no row locks, so no safe eviction
 	}
@@ -114,6 +116,13 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 			Find(&evictable).Error; err != nil {
 			return nil, fmt.Errorf("listing evictable replicas on node %s: %w", n.Name, err)
 		}
+		if evictFirst != nil && evictFirst.NodeID == n.ID {
+			if i := slices.IndexFunc(evictable, func(nm NodeModel) bool { return nm.ID == evictFirst.ID }); i > 0 {
+				first := evictable[i]
+				copy(evictable[1:i+1], evictable[:i])
+				evictable[0] = first
+			}
+		}
 		freed := free
 		var evict []NodeModel
 		for _, nm := range evictable {
@@ -155,8 +164,23 @@ func (r *SmartRouter) makeRoom(ctx context.Context, modelID string, p *replicaPl
 	return r.makeRoomForLimit(ctx, modelID, p)
 }
 
-// runRoomPlan runs the memory and LRU evictions of room on the node of p.
+// runRoomPlan runs the group, memory and LRU evictions of room on the node of p.
 func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replicaPlacement, room roomPlan) error {
+	groupEvicted := ""
+	if room.group != nil {
+		if r.evictReplica(ctx, *room.group) {
+			groupEvicted = room.group.ID
+			xlog.Info("Evicted a model that shares a concurrency group with the one being loaded",
+				"model", modelID, "node", p.node.Name, "evicted", room.group.ModelName)
+			// The memory plan counts the same replica; it is gone now.
+			room.memory = slices.DeleteFunc(room.memory, func(nm NodeModel) bool { return nm.ID == groupEvicted })
+		} else {
+			// It took a request or is gone. Without a memory plan the load
+			// goes ahead beside it, as before.
+			xlog.Info("A conflicting replica chosen for eviction is no longer idle",
+				"model", modelID, "node", p.node.Name, "replica_of", room.group.ModelName)
+		}
+	}
 	if len(room.memory) > 0 && r.stillShortOfMemory(ctx, p) {
 		for _, nm := range room.memory {
 			if !r.evictReplica(ctx, nm) {
@@ -188,13 +212,16 @@ func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replic
 			return fmt.Errorf("determining free replica slot on %s: %w", p.node.Name, err)
 		}
 	}
-	if !r.evictReplica(ctx, *room.lru) {
+	switch {
+	case room.lru.ID == groupEvicted:
+		// Evicted above as the group conflict.
+	case !r.evictReplica(ctx, *room.lru):
 		// The planned replica took a request or is gone. Another idle one on
 		// the same node will do; the load is claimed for this node.
 		if _, err := r.evictLRUAndFreeNodeFrom(ctx, []string{p.node.ID}); err != nil {
 			return fmt.Errorf("no room on %s for %s and eviction failed: %w", p.node.Name, modelID, errors.Join(err, ErrNoAvailableNodes))
 		}
-	} else {
+	default:
 		xlog.Info("Evicted LRU model to free capacity",
 			"node", room.lru.NodeID, "model", room.lru.ModelName, "lastUsed", room.lru.LastUsed, "for", modelID)
 	}
