@@ -1,0 +1,18 @@
++++
+disableToc = true
+title = "Paperless-ngx"
+description = "Let agents search and read the documents of a Paperless-ngx server with your own account. Read only."
+weight = 55
+keywords = ["paperless", "paperless-ngx", "documents", "add-on"]
++++
+
+Chats and saved agents can search and read the documents of a Paperless-ngx server.
+
+## At a glance
+
+| Topic | Detail |
+|---|---|
+| What it adds | Full-text search, the newest documents, the details of a document, its text in parts, its notes, and the tags, document types and correspondents to filter by. It only reads: it cannot upload, file, tag, edit, share, download or delete a document. |
+| Needs | A connection with the API token of your Paperless account and the server address. Paperless-ngx with API version 10. |
+| Install | Not in the official library yet. Build the zip with `make addons-zip ADDON=paperless ADDON_LOCAL_CHECK=1` and install it from the file. |
+| Guide | [Paperless-ngx in Chat apps and connections]({{% relref "/features/chat-apps/accounts#paperless-ngx" %}}) |

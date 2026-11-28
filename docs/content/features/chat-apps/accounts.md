@@ -2,12 +2,12 @@
 url = "/features/chats-connectors/accounts/"
 disableToc = false
 title = "Accounts"
-description = "Connect GitHub, Google Drive, Gmail, Jellyfin and Mail so your agents can use them as tools."
+description = "Connect GitHub, Google Drive, Gmail, Jellyfin, Paperless-ngx and Mail so your agents can use them as tools."
 weight = 10
 devbuild = "addon"
 +++
 
-Connect the accounts that your agents use as tools: GitHub, Google Drive, Gmail, Jellyfin and Mail. Each one is an add-on, and you connect it on the **Accounts** tab of **Connections**. Some log in with OAuth. Each section lists the tools and the limits of its connection.
+Connect the accounts that your agents use as tools: GitHub, Google Drive, Gmail, Jellyfin, Paperless-ngx and Mail. Each one is an add-on, and you connect it on the **Accounts** tab of **Connections**. Some log in with OAuth. Each section lists the tools and the limits of its connection.
 
 ## GitHub
 
@@ -266,6 +266,33 @@ Results are short and bounded: at most 50 items a page with a `next` index, over
 The write mode of the connection works as for GitHub: **Read only** (the default), **Asks you first** and **Acts without asking**, stored with the connection and enforced by LocalAI before the add-on is called. With **Asks you first** each change is a proposal with a card that names the player, its user and what it plays now (for playback), or the item, the user or the playlist, and you confirm it in the approvals. A proposal expires after five minutes. The add-on reads the target again when you confirm: if another item plays on that player now, or the playlist changed, nothing is sent and the card says so. **Acts without asking** lets a chat of yours act at once, which includes pausing or stopping a screen other people are watching; a run without you present still leaves a proposal. The write tools are `control-playback`, `mark-played`, `set-favorite` and `add-to-playlist`.
 
 The connection has a `write_mode` field over the API: `off`, `propose` or `auto`.
+
+## Paperless-ngx
+
+The Paperless-ngx add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) and your chats read a [Paperless-ngx](https://docs.paperless-ngx.com) document server with your own Paperless account: search the documents by words in their text and title, list the newest ones, read the details of a document, read its text in parts, read its notes, and list the tags, document types and correspondents to filter by. It only reads. It cannot upload, file, tag, edit, share, download or delete a document, and it sets or checks no permission: Paperless decides what your account may see, exactly as in its web interface. It needs a Paperless-ngx server that accepts version 10 of its API.
+
+1. The add-on is not in the official library yet. Build the zip in a LocalAI checkout with `make addons-zip ADDON=paperless ADDON_LOCAL_CHECK=1` and install it with **Install from file** on the Add-ons page.
+2. In Paperless, open **My Profile** from the user menu and create or copy your **API token**. The token acts as your account and sees what your account sees; renewing it in Paperless cuts the old one off at once.
+3. On the **Accounts** tab of **Connections**, add a connection of the kind **Paperless-ngx**. Paste the token and write the **server address** as you open Paperless in a browser, for example `https://paperless.example` or `http://192.168.1.20:8000`.
+
+One connection holds one token and one server. Do not share a Paperless connection: a person who may use it reads with your account and sees your documents. Each person adds a connection with the token of their own Paperless account. Documents that have no owner in Paperless are visible to every Paperless account, so give documents an owner (for example with a workflow on consumption) before other people connect.
+
+**The address is the access list.** As for Jellyfin, the server address is the one entry the connection lists, and LocalAI checks it before the add-on is called. The add-on talks to that address and to no other: only `http` and `https`, no user name, password, query or fragment in the address, the token only in the `Authorization: Token …` header, every request with `Accept: application/json; version=10`, the paths built by the add-on, and no redirect followed. A plain `http` address sends the token unencrypted. A server with a self-signed certificate is not supported.
+
+### What the Paperless tools return
+
+| Tool | What it returns |
+|---|---|
+| `search-documents` | The documents that match a full-text query of 2 to 200 characters, optionally of one type, one correspondent or with given tags: number, title, dates, type, correspondent, tags, the matching passage and a link. 10 a page by default, at most 25, with `nextPage`. |
+| `list-recent` | The documents added last, newest first, with the same fields and limits. |
+| `get-document` | The details of one document: title, dates, type, correspondent, tags, archive serial number, page count, file type and a link. |
+| `read-document-text` | The text Paperless recognised in one document, in parts of at most 12,000 characters; `nextOffset` and a sentence say where the next part starts. |
+| `list-notes` | The notes on one document, with who wrote them and when, at most 50, each cut at 2,000 characters. |
+| `list-metadata` | The tags, document types or correspondents with their numbers, at most 100 a page. |
+
+A result never holds a file name, a file path, a download address, the owner or permissions, or the token. The text of documents and notes is written by other people, so every result is marked as untrusted data for the model, and the add-on's skill says the same. The link of a document opens it in the Paperless web interface.
+
+When Paperless refuses the token (401) or the account may not see something (403, 404), the call ends with that status and one sentence for the person; the add-on tries nothing else. A query that is missing, shorter than 2 or longer than 200 characters is refused with a short reason before Paperless is called.
 
 ## Mail (IMAP and SMTP)
 

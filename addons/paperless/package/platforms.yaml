@@ -1,0 +1,23 @@
+# Release platform matrix of the paperless add-on package.
+#
+# The add-on is not packaged by the release workflow yet: it is not in the
+# official library, so no platform is enabled and the library has no entry for
+# it. A zip for a test install is built with
+#   sh scripts/addons/zip.sh --addon paperless --local-check
+# Enable a platform in the change that adds the add-on to the release
+# workflow and shows its native check passing on a runner of that platform.
+schema: 1
+addon: paperless
+executable: paperless
+manifest: addons/paperless/manifest.json
+# The skills laid at the package root as skills/ (skills/paperless/SKILL.md).
+skills: addons/paperless/skills
+platforms:
+  - platform: linux/amd64
+    enabled: false
+    runner: ubuntu-24.04
+    native_check: executable-start
+  - platform: linux/arm64
+    enabled: false
+    runner: ubuntu-24.04-arm
+    native_check: executable-start

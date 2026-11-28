@@ -22,13 +22,13 @@ A binding names exactly one agent. To serve two agents, make two bindings. The b
 
 **Connections** is an item of its own in the sidebar, right after **Agents**. It has three tabs at the top of its pages:
 
-- **Accounts** (`/app/chats/connectors`, the tab it opens on) lists the accounts and tokens that your agents use as tools, such as the Google Drive, Gmail, GitHub, Jellyfin and Mail connections. These are the kinds that need no agent.
+- **Accounts** (`/app/chats/connectors`, the tab it opens on) lists the accounts and tokens that your agents use as tools, such as the Google Drive, Gmail, GitHub, Jellyfin, Paperless-ngx and Mail connections. These are the kinds that need no agent.
 - **Messaging** (`/app/chats/connectors?tab=messaging`) lists the bots that answer messages as one of your agents, such as Telegram, Slack and Discord. An older link with `?kind=<kind>` opens the tab that holds the kind.
 - **MCP servers** (`/app/mcp-connectors`) is the page of your [MCP servers]({{% relref "/features/chat-apps/mcp-servers#mcp-servers" %}}).
 
 The sidebar item is lit on all three tabs. The addresses did not change, so old links keep working.
 
-- A **messaging connector** binds a bot of a platform to one of your agents, so a person can talk to it from that platform. The platform comes from a **connector add-on**: the [Telegram add-on](#telegram), the [Slack add-on](#slack) or the [Discord add-on](#discord) (the [GitHub add-on]({{% relref "/features/chat-apps/accounts#github" %}}), the [Google Drive add-on]({{% relref "/features/chat-apps/accounts#google-drive" %}}), the [Gmail add-on]({{% relref "/features/chat-apps/accounts#gmail" %}}), the [Jellyfin add-on]({{% relref "/features/chat-apps/accounts#jellyfin" %}}) and the [Mail add-on]({{% relref "/features/chat-apps/accounts#mail-imap-and-smtp" %}}) hold a token or a login for your agents instead of carrying messages). These are the first half of this page.
+- A **messaging connector** binds a bot of a platform to one of your agents, so a person can talk to it from that platform. The platform comes from a **connector add-on**: the [Telegram add-on](#telegram), the [Slack add-on](#slack) or the [Discord add-on](#discord) (the [GitHub add-on]({{% relref "/features/chat-apps/accounts#github" %}}), the [Google Drive add-on]({{% relref "/features/chat-apps/accounts#google-drive" %}}), the [Gmail add-on]({{% relref "/features/chat-apps/accounts#gmail" %}}), the [Jellyfin add-on]({{% relref "/features/chat-apps/accounts#jellyfin" %}}), the [Paperless-ngx add-on]({{% relref "/features/chat-apps/accounts#paperless-ngx" %}}) and the [Mail add-on]({{% relref "/features/chat-apps/accounts#mail-imap-and-smtp" %}}) hold a token or a login for your agents instead of carrying messages). These are the first half of this page.
 - An **MCP server** gives your chats and agents more tools. See [MCP servers]({{% relref "/features/chat-apps/mcp-servers#mcp-servers" %}}).
 
 ## Connector add-ons
@@ -493,7 +493,7 @@ The IRC, Matrix and Twitter connectors of the old agents are not rebuilt.
 
 ## Next steps
 
-- [Accounts]({{% relref "/features/chat-apps/accounts" %}}): GitHub, Google Drive, Gmail, Jellyfin and Mail.
+- [Accounts]({{% relref "/features/chat-apps/accounts" %}}): GitHub, Google Drive, Gmail, Jellyfin, Paperless-ngx and Mail.
 - [MCP servers]({{% relref "/features/chat-apps/mcp-servers" %}}): more tools for chats and agents.
 - [How a bot answers]({{% relref "/features/chat-apps/answers" %}}), [Who may use a bot]({{% relref "/features/chat-apps/access" %}}) and [Confirmations, triggers and messages]({{% relref "/features/chat-apps/actions" %}}).
 - [Sharing a connection]({{% relref "/features/chat-apps/sharing" %}}).
