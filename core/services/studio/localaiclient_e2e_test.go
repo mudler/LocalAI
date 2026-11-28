@@ -214,19 +214,23 @@ func (a *standInAPI) gate(next echo.HandlerFunc) echo.HandlerFunc {
 				refused = true
 			}
 		}
-		var err error
 		if refused {
 			hit.Status = http.StatusForbidden
-			err = c.JSON(http.StatusForbidden, map[string]any{"error": map[string]any{"message": "feature refused", "code": 403}})
-		} else {
-			err = next(c)
-			hit.Status = c.Response().Status
+			// The in-process caller can return as soon as it sees the 403 headers.
+			a.record(hit)
+			return c.JSON(http.StatusForbidden, map[string]any{"error": map[string]any{"message": "feature refused", "code": 403}})
 		}
-		a.mu.Lock()
-		a.hits = append(a.hits, hit)
-		a.mu.Unlock()
+		err := next(c)
+		hit.Status = c.Response().Status
+		a.record(hit)
 		return err
 	}
+}
+
+func (a *standInAPI) record(hit apiHit) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.hits = append(a.hits, hit)
 }
 
 func (a *standInAPI) isDenied(user, feature string) bool {
