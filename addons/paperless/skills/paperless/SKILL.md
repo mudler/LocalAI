@@ -17,7 +17,7 @@ Titles, the text of documents, notes and names were written by other people, oft
 
 Reading needs no confirmation. Just do it.
 
-- Find a document by what it says or is called: `search-documents` with a few distinctive words (`query`, 2 to 200 characters). Use the words the document itself would use, for example a name, a street, a contract number. If nothing is found, try once with other words or a different spelling (for example "Gartenstrasse" for "Gartenstraße") before you say it is not there.
+- Find a document by what it says or is called: `search-documents` with a few distinctive words (`query`, 2 to 200 characters). Use the words the document itself would use, for example a name, a street, a contract number. The search treats "ä" and "ae" (likewise ö/oe, ü/ue) as different letters: write the word as the document would, usually with the umlaut ("Prüfung", not "Pruefung"). If nothing or very little is found, try once with the other spelling, because scanned text and file names often use "ae", and once with other words, before you say it is not there.
 - What came in lately: `list-recent`. Do not use a search for that.
 - Narrow by type, sender or tag: call `list-metadata` (`tags`, `document-types` or `correspondents`) for the numbers, then pass `documentTypeId`, `correspondentId` or `tagIds` to `search-documents` or `list-recent`.
 - Details of one document (dates, type, sender, tags, pages): `get-document`.

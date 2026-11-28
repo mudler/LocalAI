@@ -48,7 +48,7 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 200,
-              "description": "The words to look for, 2 to 200 characters."
+              "description": "The words to look for, 2 to 200 characters. Umlauts and their ae/oe/ue spelling are matched as different words."
             },
             "documentTypeId": {
               "type": "integer",
