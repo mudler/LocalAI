@@ -15,6 +15,25 @@ EXTRA_PIP_INSTALL_FLAGS+=" --upgrade"
 if [ "x${USE_PIP:-}" != "xtrue" ]; then
     EXTRA_PIP_INSTALL_FLAGS+=" --index-strategy=unsafe-first-match"
 fi
+
+# ROCm: PyTorch's own index has no ROCm 10.1 wheels, but AMD publishes them on
+# stable.repo.amd.com/rocm/whl-next (the index AMD's ROCm 10 containers carry as
+# PIP_EXTRA_INDEX_URL), with one device package per GPU arch selected through
+# the torch[device-gfx<arch>] extra. Install torch in its own step first: uv
+# aborts on that index's 403-for-missing-package answers, so the PyPI-only
+# packages (trl, peft, datasets, ...) must not be resolved there. PyPI stays as
+# an extra index because the portable CPython 3.10 needs numpy from it.
+# requirements-hipblas.txt pins the same +rocm10.1.0 version, so the --upgrade
+# pass in installRequirements cannot swap it for a PyPI (CUDA) build.
+if [ "x${BUILD_PROFILE}" == "xhipblas" ]; then
+    # Arch from the build (AMDGPU_TARGETS); default gfx1151, the arch this was
+    # validated on. The torch[device-...] extra takes one arch.
+    _gpu_arch="${AMDGPU_TARGETS:-gfx1151}"; _gpu_arch="${_gpu_arch%%;*}"; _gpu_arch="${_gpu_arch%% *}"
+    ensureVenv
+    uv pip install --index-url https://stable.repo.amd.com/rocm/whl-next \
+        --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match \
+        "torch[device-${_gpu_arch}]==2.12.0+rocm10.1.0"
+fi
 installRequirements
 
 # Fetch convert_hf_to_gguf.py and gguf package from the same llama.cpp version
