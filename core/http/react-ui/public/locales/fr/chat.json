@@ -499,6 +499,9 @@
     "openUpdates": "Ouvrir Mises à jour"
   },
   "allChats": {
+    "search": "Rechercher dans toutes les discussions",
+    "results": "Résultats de toutes les discussions",
+    "typeMore": "Saisissez un caractère de plus pour lancer la recherche.",
     "title": "Toutes les conversations",
     "supporting": "Toutes vos conversations. Recherchez, renommez, exportez ou supprimez-les.",
     "loadFailed": "Impossible de charger vos conversations.",

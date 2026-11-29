@@ -501,6 +501,9 @@
     "openUpdates": "Apri Aggiornamenti"
   },
   "allChats": {
+    "search": "Cerca in tutte le chat",
+    "results": "Risultati da tutte le chat",
+    "typeMore": "Digita un altro carattere per cercare.",
     "title": "Tutte le chat",
     "supporting": "Tutte le chat salvate. Cerca, rinomina, esporta o elimina.",
     "loadFailed": "Impossibile caricare le tue chat.",

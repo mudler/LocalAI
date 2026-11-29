@@ -501,6 +501,9 @@
     "openUpdates": "打开更新页面"
   },
   "allChats": {
+    "search": "搜索所有聊天",
+    "results": "所有聊天的搜索结果",
+    "typeMore": "再输入一个字符即可搜索。",
     "title": "全部对话",
     "supporting": "你保存的所有对话。可以搜索、重命名、导出或删除。",
     "loadFailed": "无法加载你的对话。",

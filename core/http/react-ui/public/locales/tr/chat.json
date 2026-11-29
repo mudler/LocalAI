@@ -654,6 +654,9 @@
     }
   },
   "allChats": {
+    "search": "Tüm sohbetlerde ara",
+    "results": "Tüm sohbetlerden sonuçlar",
+    "typeMore": "Aramak için bir karakter daha yazın.",
     "title": "Tüm sohbetler",
     "supporting": "Sakladığın tüm sohbetler. Ara, yeniden adlandır, dışa aktar veya sil.",
     "loadFailed": "Sohbetlerin yüklenemedi.",

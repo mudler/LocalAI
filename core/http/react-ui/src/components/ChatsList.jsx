@@ -20,6 +20,11 @@ import SearchFilters from './chat/SearchFilters'
 // origin and date.
 
 const SEARCH_DELAY_MS = 250
+const EMPTY_ROWS = []
+
+function matchingRanges(title, pattern) {
+  return Array.from((title || '').matchAll(pattern), m => ({ start: m.index, end: m.index + m[0].length }))
+}
 
 // The chat history: a search box, one block per day, the model that answered
 // and the time, with rename, copy, export and delete on each row. A chat that
@@ -49,20 +54,27 @@ export default function ChatsList({
   filtered = false,
   onEscape,
   autoFocus = false,
+  pageSearch,
+  browseOnly = false,
   idPrefix = 'chats',
 }) {
   const { t, i18n } = useTranslation('chat')
   const uiString = useUiString()
-  const [search, setSearch] = useState('')
+  const [localSearch, setLocalSearch] = useState('')
+  const search = pageSearch ? pageSearch.query : localSearch
+  const setSearch = pageSearch?.setQuery || setLocalSearch
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
-  const searchRef = useRef(null)
+  const localRef = useRef(null)
+  const searchRef = pageSearch?.inputRef || localRef
   const listRef = useRef(null)
 
   const query = search.trim()
   const searching = Boolean(onSearch) && query.length >= 2
-  const [filters, setFilters] = useState(noFilters)
+  const [localFilters, setLocalFilters] = useState(noFilters)
+  const filters = pageSearch?.filters || localFilters
+  const setFilters = pageSearch?.setFilters || setLocalFilters
   const fkey = filtersKey(filters)
   const [tries, setTries] = useState(0)
   // What the server found: the answer to the search named by `key`. The rows
@@ -107,11 +119,28 @@ export default function ChatsList({
   // server ranks them.
   const items = useMemo(() => [...chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)), [chats])
   const groups = useMemo(() => (searching ? [] : groupConversations(items)), [items, searching])
-  const flat = useMemo(() => (
-    searching
-      ? found.rows.map((r) => ({ key: r.key, chat: r.chat, hit: r }))
-      : groups.flatMap((g) => g.items.map((c) => ({ key: c.id, chat: c, group: g.key })))
-  ), [searching, found.rows, groups])
+  // Preview loaded titles until the page's ranked response arrives. Let the
+  // server alone decide filtered matches (dates can refer to messages).
+  const loadedChats = pageSearch?.loadedChats
+  const pageTitles = Boolean(loadedChats) && searching
+  const titlePattern = useMemo(() => pageTitles
+    ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null, [pageTitles, query])
+  const pendingPage = Boolean(loadedChats) && searchState === 'loading'
+  const preview = useMemo(() => {
+    if (!pendingPage || filtersActive(filters)) return EMPTY_ROWS
+    return loadedChats.flatMap(chat => {
+      const titleRanges = matchingRanges(chat.name, titlePattern)
+      return titleRanges.length ? [{ key: `${chat.id}:0`, chat, hit: { inTitle: true }, titleRanges }] : []
+    })
+  }, [pendingPage, filters, loadedChats, titlePattern])
+  const flat = useMemo(() => {
+    if (pendingPage) return preview
+    if (!searching) return groups.flatMap(g => g.items.map(c => ({ key: c.id, chat: c, group: g.key })))
+    return found.rows.map(hit => ({
+      key: hit.key, chat: hit.chat, hit,
+      titleRanges: titlePattern && matchingRanges(hit.chat.name, titlePattern),
+    }))
+  }, [pendingPage, preview, searching, found.rows, groups, titlePattern])
 
   const fmtTime = useMemo(() => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), [i18n.language])
   const fmtDay = useMemo(() => new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }), [i18n.language])
@@ -132,12 +161,32 @@ export default function ChatsList({
   }, [])
 
   useEffect(() => { setActiveIdx(0) }, [query, fkey])
-  // A new answer starts on its best hit.
-  useEffect(() => { if (found.status === 'ready') setActiveIdx(0) }, [found])
-
+  const boundedDialog = !pageSearch && !browseOnly
+  const previewSelection = useRef(null)
+  const restoreHit = pageSearch?.restoreHit
   useEffect(() => {
-    listRef.current?.querySelector(`[data-idx="${activeIdx}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [activeIdx])
+    if (searchState !== 'ready') return
+    const idx = restoreHit?.current ? flat.findIndex(row => row.key === restoreHit.current)
+      : previewSelection.current?.key === searchKey ? flat.findIndex(row => row.chat.id === previewSelection.current.id) : -1
+    previewSelection.current = null
+    if (restoreHit) restoreHit.current = null
+    setActiveIdx(Math.max(0, idx))
+    // A new answer selects its first hit. Reset only the bounded pane;
+    // the history page scrolls only for an explicit return or keyboard move.
+    if (boundedDialog && listRef.current) listRef.current.scrollTop = 0
+    if (idx >= 0) listRef.current?.querySelector(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [searchState, flat, restoreHit, boundedDialog, searchKey])
+
+  // Moving the pointer or receiving a server response must not scroll the page.
+  const selectRow = idx => {
+    if (pendingPage && flat[idx]) previewSelection.current = { key: searchKey, id: flat[idx].chat.id }
+    setActiveIdx(idx)
+  }
+  const move = (step) => {
+    const idx = Math.max(0, Math.min(activeIdx + step, flat.length - 1))
+    selectRow(idx)
+    listRef.current?.querySelector(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' })
+  }
 
   // Keep the cursor inside the list when a row goes away.
   useEffect(() => {
@@ -146,20 +195,22 @@ export default function ChatsList({
 
   const choose = useCallback((id, hit) => { onSelect?.(id, hit?.seq ? { seq: hit.seq } : undefined) }, [onSelect])
 
+  const navigationRef = browseOnly ? listRef : searchRef
   const cancelledRef = useRef(false)
   const startRename = (chat) => { cancelledRef.current = false; setEditingId(chat.id); setEditName(chat.name || '') }
   // Esc cancels. The box also loses focus as it goes away, which would save
   // it, so Esc leaves a note for that blur to read.
-  const cancelRename = () => { cancelledRef.current = true; setEditingId(null); searchRef.current?.focus() }
+  const cancelRename = () => { cancelledRef.current = true; setEditingId(null); navigationRef.current?.focus({ preventScroll: true }) }
   const finishRename = () => {
     if (cancelledRef.current) { cancelledRef.current = false; return }
     if (editingId && editName.trim()) onRename?.(editingId, editName.trim())
     setEditingId(null)
-    searchRef.current?.focus()
+    navigationRef.current?.focus({ preventScroll: true })
   }
 
-  const canDelete = chats.length > 0
+  const canDelete = Boolean(onDelete) && chats.length > 0
   const current = flat[activeIdx]
+  const activeOptionId = current ? `${idPrefix}-opt-${current.key}` : undefined
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {
@@ -173,6 +224,7 @@ export default function ChatsList({
         e.stopPropagation()
         setSearch('')
         setFilters(noFilters)
+        searchRef.current?.focus({ preventScroll: true })
       } else if (onEscape) {
         e.preventDefault()
         e.stopPropagation()
@@ -180,13 +232,14 @@ export default function ChatsList({
       }
       return
     }
-    if (editingId) return
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, flat.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, 0)) }
-    else if (e.key === 'PageDown' && e.target === searchRef.current) { e.preventDefault(); setActiveIdx(i => Math.min(i + 5, flat.length - 1)) }
-    else if (e.key === 'PageUp' && e.target === searchRef.current) { e.preventDefault(); setActiveIdx(i => Math.max(i - 5, 0)) }
-    else if (e.key === 'Enter' && e.target === searchRef.current && current) { e.preventDefault(); choose(current.chat.id, current.hit) }
-    else if (e.key === 'F2' && current) { e.preventDefault(); startRename(current.chat) }
+    // Row actions and filters keep their native keyboard behavior.
+    if (editingId || e.target !== navigationRef.current) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); move(1) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
+    else if (e.key === 'PageDown') { e.preventDefault(); move(5) }
+    else if (e.key === 'PageUp') { e.preventDefault(); move(-5) }
+    else if (e.key === 'Enter' && current) { e.preventDefault(); choose(current.chat.id, current.hit) }
+    else if (e.key === 'F2' && onRename && current) { e.preventDefault(); startRename(current.chat) }
     else if (e.key === 'Delete' && current && canDelete && (e.target !== searchRef.current || !search)) {
       e.preventDefault()
       onDelete?.(current.chat)
@@ -195,14 +248,14 @@ export default function ChatsList({
 
   const listId = `${idPrefix}-menu-list`
   const showFilters = searching || (Boolean(onSearch) && filtersActive(filters) && search.trim().length > 0)
-  const meta = searching && found.status === 'ready' ? found.meta : null
+  const meta = searchState === 'ready' ? found.meta : null
 
   // The words under the list while a search runs or ends.
   const statusLine = (() => {
     if (!searching) return ''
     if (searchState === 'loading') return t('menu.find.searching')
     if (searchState === 'error') return ''
-    return flat.length > 0 ? t('menu.find.count', { count: flat.length }) : ''
+    return t('menu.find.count', { count: flat.length })
   })()
 
   const renderRow = (entry, idx, groupKey) => {
@@ -219,12 +272,13 @@ export default function ChatsList({
         role="option"
         aria-selected={selected}
         data-idx={idx}
+        data-browse-chat={!hit ? chat.id : undefined}
         data-seq={hit?.seq || undefined}
         data-current={chat.id === activeChatId || undefined}
         data-testid="chats-row"
         className="cx-row-item"
         onClick={() => !editing && choose(chat.id, hit)}
-        onMouseMove={() => { if (!selected) setActiveIdx(idx) }}
+        onMouseMove={() => { if (!selected) selectRow(idx) }}
       >
         <div className="cx-row-item__title">
           {chat.running && <Icon name="spinner" spin />}
@@ -246,9 +300,9 @@ export default function ChatsList({
           ) : (
             <span
               className="cx-row-item__name"
-              onDoubleClick={(e) => { e.stopPropagation(); startRename(chat) }}
+              onDoubleClick={(e) => { e.stopPropagation(); if (onRename) startRename(chat) }}
             >
-              {chat.name || t('menu.untitled')}
+              {entry.titleRanges?.length ? <SearchSnippet text={chat.name} ranges={entry.titleRanges} /> : chat.name || t('menu.untitled')}
             </span>
           )}
           {chat.projectId && projectNames?.[chat.projectId] && (
@@ -272,7 +326,7 @@ export default function ChatsList({
         )}
         <span className="cx-row-item__model">{chat.model || t('menu.noModel')}</span>
         <span className="cx-row-item__time">{hit ? fmtHit.format(stamp) : when(groupKey, stamp)}</span>
-        <div className="cx-row-item__acts">
+        {!pageSearch && <div className="cx-row-item__acts">
           <button type="button" className="cx-icobtn" onClick={(e) => { e.stopPropagation(); startRename(chat) }} title={t('menu.rename')} aria-label={t('menu.rename')}>
             <Icon name="pencil" />
           </button>
@@ -291,29 +345,29 @@ export default function ChatsList({
               <Icon name="trash" />
             </button>
           )}
-        </div>
+        </div>}
       </div>
     )
   }
 
   return (
     <div className="cx-menu__body" onKeyDown={onKeyDown}>
-      <div className="cx-menu__search">
+      {!browseOnly && <div className="cx-menu__search">
         <Icon name="search" />
         <input
           ref={searchRef}
           type="text"
           role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={current ? `${idPrefix}-opt-${current.key}` : undefined}
+          aria-expanded={!pageSearch || searching}
+          aria-controls={!pageSearch || searching ? listId : undefined}
+          aria-activedescendant={activeOptionId}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('menu.search')}
-          aria-label={t('menu.search')}
+          placeholder={t(pageSearch ? 'allChats.search' : 'menu.search')}
+          aria-label={t(pageSearch ? 'allChats.search' : 'menu.search')}
         />
         {search && (
-          <button type="button" className="cx-icobtn" onClick={() => { setSearch(''); setFilters(noFilters); searchRef.current?.focus() }} aria-label={t('menu.clearSearch')}>
+          <button type="button" className="cx-icobtn" onClick={() => { setSearch(''); setFilters(noFilters); searchRef.current?.focus({ preventScroll: true }) }} aria-label={t('menu.clearSearch')}>
             <Icon name="close" />
           </button>
         )}
@@ -322,7 +376,8 @@ export default function ChatsList({
             <Icon name="plus" /> {uiString('nav.newChat', t('menu.newChat'))}
           </button>
         )}
-      </div>
+      </div>}
+      {pageSearch && query.length === 1 && <p className="cx-find-status" role="status">{t('allChats.typeMore')}</p>}
 
       {showFilters && (
         <SearchFilters
@@ -335,20 +390,24 @@ export default function ChatsList({
       )}
       {searching && (
         <div className="cx-find-status" role="status" aria-live="polite" data-testid="chats-search-status">
+          {pageSearch && <strong>{t('allChats.results')}</strong>}
           {statusLine}
           {meta?.indexing && <span className="cx-find-status__note" data-testid="chats-search-indexing">{t('menu.find.indexing')}</span>}
           {meta?.partial && <span className="cx-find-status__note" data-testid="chats-search-partial">{t('menu.find.partial', { searched: meta.searched, total: meta.total })}</span>}
         </div>
       )}
 
-      <div className="cx-menu__list" ref={listRef} id={listId} role="listbox" aria-label={t('menu.title')} aria-busy={searchState === 'loading' || undefined} data-state={searchState}>
+      {(!pageSearch || searching) && <div className="cx-menu__list" ref={listRef} id={listId} role="listbox"
+        tabIndex={browseOnly ? 0 : undefined}
+        aria-activedescendant={browseOnly ? activeOptionId : undefined}
+        aria-label={t(pageSearch ? 'allChats.results' : 'menu.title')} aria-busy={searchState === 'loading' || undefined} data-state={searchState}>
         {searchState === 'error' && (
           <div className="cx-menu__empty" role="alert" data-testid="chats-search-error">
             <p>{t('menu.find.failed')}</p>
             <button type="button" className="cx-btn" onClick={() => setTries((n) => n + 1)}>{t('menu.find.retry')}</button>
           </div>
         )}
-        {searchState !== 'error' && flat.length === 0 && searchState !== 'loading' && (
+        {!meta?.partial && !meta?.indexing && searchState !== 'error' && flat.length === 0 && searchState !== 'loading' && (
           <div className="cx-menu__empty" data-testid="chats-empty">
             {searching
               ? (filtersActive(filters) ? t('menu.find.noMatchFiltered', { query }) : t('menu.find.noMatchFor', { query }))
@@ -359,7 +418,7 @@ export default function ChatsList({
           <div className="cx-menu__empty" data-testid="chats-loading">{t('menu.find.searching')}</div>
         )}
         {searching && searchState !== 'error' && (
-          <div className="cx-find-list" data-dim={searchState === 'loading' || undefined}>
+          <div className="cx-find-list" data-dim={!pendingPage && searchState === 'loading' || undefined}>
             {flat.map((entry, idx) => renderRow(entry, idx))}
           </div>
         )}
@@ -372,9 +431,9 @@ export default function ChatsList({
             </div>
           ))
         })()}
-      </div>
+      </div>}
 
-      <div className="cx-menu__foot">
+      {!pageSearch && <div className="cx-menu__foot">
         <span><kbd className="dk-kbd">↑</kbd><kbd className="dk-kbd">↓</kbd> {t('menu.keys.move')}</span>
         <span><kbd className="dk-kbd">↵</kbd> {t('menu.keys.open')}</span>
         <span><kbd className="dk-kbd">F2</kbd> {t('menu.keys.rename')}</span>
@@ -391,7 +450,7 @@ export default function ChatsList({
             {filtered ? t('menu.clearShown') : t('menu.clearAll')}
           </button>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

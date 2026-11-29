@@ -583,6 +583,9 @@
     "openUpdates": "Buka Pembaruan"
   },
   "allChats": {
+    "search": "Cari di semua percakapan",
+    "results": "Hasil dari semua percakapan",
+    "typeMore": "Ketik satu karakter lagi untuk mencari.",
     "title": "Semua obrolan",
     "supporting": "Semua obrolan yang disimpan. Cari, ganti nama, ekspor, atau hapus.",
     "loadFailed": "Tidak dapat memuat obrolan Anda.",

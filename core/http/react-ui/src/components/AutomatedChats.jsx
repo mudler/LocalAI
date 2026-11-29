@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Icon from './Icon'
@@ -15,9 +15,8 @@ const SHOWN = 5
 // binding of a connector, a trigger, a job, a page. A group says how many
 // chats it has, when it was last active, whether a turn runs and whether a
 // chat waits for the person, and links to the page of its origin.
-export default function AutomatedChats({ chats, ctx, needsYou, onOpen, onDelete }) {
+export default function AutomatedChats({ chats, ctx, needsYou, open, setOpen, onOpen, onDelete }) {
   const { t, i18n } = useTranslation('chat')
-  const [open, setOpen] = useState({})
   const kinds = useMemo(() => groupByOrigin(chats, ctx, needsYou), [chats, ctx, needsYou])
   const fmt = useMemo(() => new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), [i18n.language])
 
@@ -59,7 +58,7 @@ export default function AutomatedChats({ chats, ctx, needsYou, onOpen, onDelete 
                     {shown.map((c) => {
                       const status = chatStatus(c, needsYou)
                       return (
-                        <li key={c.id} className="ac-row" data-testid="automated-chat" data-status={status}>
+                        <li key={c.id} className="ac-row" data-browse-chat={c.id} data-testid="automated-chat" data-status={status}>
                           <button type="button" className="ac-row__open" onClick={() => onOpen(c.id)}>
                             <span className="ac-row__name">{c.name || t('menu.untitled')}</span>
                             <span className="ac-row__time">{fmt.format(c.updatedAt || c.createdAt || 0)}</span>

@@ -125,11 +125,39 @@ test.describe('Chat search in the Ctrl K dialog', () => {
 })
 
 test.describe('Chat search on the All chats page', () => {
+  test('highlights a loaded title before the server responds, then replaces it with ranked hits', async ({ page }) => {
+    await mockSearch(page)
+    let release
+    const blocked = new Promise(resolve => { release = resolve })
+    await page.route('**/api/chats/search?**', async route => {
+      await blocked
+      await route.fulfill({ json: { hits: [hit(RECENT[1], 8, 'user', 'Morning plans', [])] } })
+    })
+    await page.goto('/app/chats/all')
+    await expect(page.getByTestId('all-chats-list')).toBeVisible()
+    const panel = page.getByTestId('all-chats-search')
+    const field = panel.getByRole('combobox', { name: /search all chats/i })
+    const options = panel.getByRole('listbox').getByRole('option')
+    try {
+      await field.fill('mOrNiNg') // automated title, while browsing personal chats
+      await expect(panel.getByRole('listbox')).toHaveAttribute('aria-busy', 'true')
+      await expect(options).toHaveCount(1)
+      await expect(options.locator('mark')).toHaveText('Morning')
+      await expect(options).toContainText(TRIG.title)
+    } finally {
+      release()
+    }
+    await expect(options).toHaveCount(1)
+    await expect(options).toContainText(RECENT[1].title)
+    await field.press('Enter')
+    await expect(page).toHaveURL(/\/app\/chats\/c2\?seq=8$/)
+  })
+
   test('finds a chat that the list does not hold and opens it at the message', async ({ page }) => {
     await mockSearch(page, { answer: TWO_HITS })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-list')
-    await list.getByRole('combobox', { name: 'Search conversations...' }).fill('qdrant')
+    const list = page.getByTestId('all-chats-search')
+    await list.getByRole('combobox', { name: /search all chats/i }).fill('qdrant')
     const rows = list.getByTestId('chats-row')
     await expect(rows).toHaveCount(2)
     await rows.nth(1).click()
@@ -139,8 +167,8 @@ test.describe('Chat search on the All chats page', () => {
   test('a title-only hit opens the chat without a message', async ({ page }) => {
     await mockSearch(page, { answer: { hits: [{ chat: RECENT[1], in_title: true }] } })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-list')
-    await list.getByRole('combobox', { name: 'Search conversations...' }).fill('plan')
+    const list = page.getByTestId('all-chats-search')
+    await list.getByRole('combobox', { name: /search all chats/i }).fill('plan')
     await expect(list.getByTestId('chats-row')).toContainText('Matches the title')
     await list.getByTestId('chats-row').click()
     await expect(page).toHaveURL(/\/app\/chats\/c2$/)
@@ -149,8 +177,8 @@ test.describe('Chat search on the All chats page', () => {
   test('a chat started by a trigger carries the name of the trigger', async ({ page }) => {
     await mockSearch(page, { answer: { hits: [hit(TRIG, 1, 'assistant', 'The digest has the Qdrant news.', [{ start: 18, end: 24 }])] } })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-list')
-    await list.getByRole('combobox', { name: 'Search conversations...' }).fill('qdrant')
+    const list = page.getByTestId('all-chats-search')
+    await list.getByRole('combobox', { name: /search all chats/i }).fill('qdrant')
     await expect(list.getByTestId('chats-origin-badge')).toHaveText('Morning digest')
   })
 })
