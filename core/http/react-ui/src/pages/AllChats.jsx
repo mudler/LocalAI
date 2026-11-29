@@ -233,7 +233,7 @@ export default function AllChats() {
         <ChatsList
           idPrefix="all-chats-search"
           chats={EMPTY_CHATS}
-          pageSearch={{ query, setQuery: changeQuery, filters, setFilters: changeFilters, inputRef, restoreHit }}
+          pageSearch={{ loadedChats: allVisible, query, setQuery: changeQuery, filters, setFilters: changeFilters, inputRef, restoreHit }}
           onSelect={openHit}
           onSearch={searchAll}
           onNew={() => navigate('/app')}

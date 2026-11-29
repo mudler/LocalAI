@@ -125,6 +125,34 @@ test.describe('Chat search in the Ctrl K dialog', () => {
 })
 
 test.describe('Chat search on the All chats page', () => {
+  test('highlights a loaded title before the server responds, then replaces it with ranked hits', async ({ page }) => {
+    await mockSearch(page)
+    let release
+    const blocked = new Promise(resolve => { release = resolve })
+    await page.route('**/api/chats/search?**', async route => {
+      await blocked
+      await route.fulfill({ json: { hits: [hit(RECENT[1], 8, 'user', 'Morning plans', [])] } })
+    })
+    await page.goto('/app/chats/all')
+    await expect(page.getByTestId('all-chats-list')).toBeVisible()
+    const panel = page.getByTestId('all-chats-search')
+    const field = panel.getByRole('combobox', { name: /search all chats/i })
+    const options = panel.getByRole('listbox').getByRole('option')
+    try {
+      await field.fill('mOrNiNg') // automated title, while browsing personal chats
+      await expect(panel.getByRole('listbox')).toHaveAttribute('aria-busy', 'true')
+      await expect(options).toHaveCount(1)
+      await expect(options.locator('mark')).toHaveText('Morning')
+      await expect(options).toContainText(TRIG.title)
+    } finally {
+      release()
+    }
+    await expect(options).toHaveCount(1)
+    await expect(options).toContainText(RECENT[1].title)
+    await field.press('Enter')
+    await expect(page).toHaveURL(/\/app\/chats\/c2\?seq=8$/)
+  })
+
   test('finds a chat that the list does not hold and opens it at the message', async ({ page }) => {
     await mockSearch(page, { answer: TWO_HITS })
     await page.goto('/app/chats/all')

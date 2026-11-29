@@ -20,6 +20,11 @@ import SearchFilters from './chat/SearchFilters'
 // origin and date.
 
 const SEARCH_DELAY_MS = 250
+const EMPTY_ROWS = []
+
+function matchingRanges(title, pattern) {
+  return Array.from((title || '').matchAll(pattern), m => ({ start: m.index, end: m.index + m[0].length }))
+}
 
 // The chat history: a search box, one block per day, the model that answered
 // and the time, with rename, copy, export and delete on each row. A chat that
@@ -114,11 +119,28 @@ export default function ChatsList({
   // server ranks them.
   const items = useMemo(() => [...chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)), [chats])
   const groups = useMemo(() => (searching ? [] : groupConversations(items)), [items, searching])
-  const flat = useMemo(() => (
-    searching
-      ? found.rows.map((r) => ({ key: r.key, chat: r.chat, hit: r }))
-      : groups.flatMap((g) => g.items.map((c) => ({ key: c.id, chat: c, group: g.key })))
-  ), [searching, found.rows, groups])
+  // Preview loaded titles until the page's ranked response arrives. Let the
+  // server alone decide filtered matches (dates can refer to messages).
+  const loadedChats = pageSearch?.loadedChats
+  const pageTitles = Boolean(loadedChats) && searching
+  const titlePattern = useMemo(() => pageTitles
+    ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null, [pageTitles, query])
+  const pendingPage = Boolean(loadedChats) && searchState === 'loading'
+  const preview = useMemo(() => {
+    if (!pendingPage || filtersActive(filters)) return EMPTY_ROWS
+    return loadedChats.flatMap(chat => {
+      const titleRanges = matchingRanges(chat.name, titlePattern)
+      return titleRanges.length ? [{ key: `${chat.id}:0`, chat, hit: { inTitle: true }, titleRanges }] : []
+    })
+  }, [pendingPage, filters, loadedChats, titlePattern])
+  const flat = useMemo(() => {
+    if (pendingPage) return preview
+    if (!searching) return groups.flatMap(g => g.items.map(c => ({ key: c.id, chat: c, group: g.key })))
+    return found.rows.map(hit => ({
+      key: hit.key, chat: hit.chat, hit,
+      titleRanges: titlePattern && matchingRanges(hit.chat.name, titlePattern),
+    }))
+  }, [pendingPage, preview, searching, found.rows, groups, titlePattern])
 
   const fmtTime = useMemo(() => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), [i18n.language])
   const fmtDay = useMemo(() => new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }), [i18n.language])
@@ -140,22 +162,29 @@ export default function ChatsList({
 
   useEffect(() => { setActiveIdx(0) }, [query, fkey])
   const boundedDialog = !pageSearch && !browseOnly
+  const previewSelection = useRef(null)
   const restoreHit = pageSearch?.restoreHit
   useEffect(() => {
     if (searchState !== 'ready') return
-    const idx = restoreHit?.current ? flat.findIndex(row => row.key === restoreHit.current) : -1
+    const idx = restoreHit?.current ? flat.findIndex(row => row.key === restoreHit.current)
+      : previewSelection.current?.key === searchKey ? flat.findIndex(row => row.chat.id === previewSelection.current.id) : -1
+    previewSelection.current = null
     if (restoreHit) restoreHit.current = null
     setActiveIdx(Math.max(0, idx))
     // A new answer selects its first hit. Reset only the bounded pane;
     // the history page scrolls only for an explicit return or keyboard move.
     if (boundedDialog && listRef.current) listRef.current.scrollTop = 0
     if (idx >= 0) listRef.current?.querySelector(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [searchState, flat, restoreHit, boundedDialog])
+  }, [searchState, flat, restoreHit, boundedDialog, searchKey])
 
   // Moving the pointer or receiving a server response must not scroll the page.
+  const selectRow = idx => {
+    if (pendingPage && flat[idx]) previewSelection.current = { key: searchKey, id: flat[idx].chat.id }
+    setActiveIdx(idx)
+  }
   const move = (step) => {
     const idx = Math.max(0, Math.min(activeIdx + step, flat.length - 1))
-    setActiveIdx(idx)
+    selectRow(idx)
     listRef.current?.querySelector(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' })
   }
 
@@ -219,7 +248,7 @@ export default function ChatsList({
 
   const listId = `${idPrefix}-menu-list`
   const showFilters = searching || (Boolean(onSearch) && filtersActive(filters) && search.trim().length > 0)
-  const meta = searching && found.status === 'ready' ? found.meta : null
+  const meta = searchState === 'ready' ? found.meta : null
 
   // The words under the list while a search runs or ends.
   const statusLine = (() => {
@@ -249,7 +278,7 @@ export default function ChatsList({
         data-testid="chats-row"
         className="cx-row-item"
         onClick={() => !editing && choose(chat.id, hit)}
-        onMouseMove={() => { if (!selected) setActiveIdx(idx) }}
+        onMouseMove={() => { if (!selected) selectRow(idx) }}
       >
         <div className="cx-row-item__title">
           {chat.running && <Icon name="spinner" spin />}
@@ -273,7 +302,7 @@ export default function ChatsList({
               className="cx-row-item__name"
               onDoubleClick={(e) => { e.stopPropagation(); if (onRename) startRename(chat) }}
             >
-              {chat.name || t('menu.untitled')}
+              {entry.titleRanges?.length ? <SearchSnippet text={chat.name} ranges={entry.titleRanges} /> : chat.name || t('menu.untitled')}
             </span>
           )}
           {chat.projectId && projectNames?.[chat.projectId] && (
@@ -389,7 +418,7 @@ export default function ChatsList({
           <div className="cx-menu__empty" data-testid="chats-loading">{t('menu.find.searching')}</div>
         )}
         {searching && searchState !== 'error' && (
-          <div className="cx-find-list" data-dim={searchState === 'loading' || undefined}>
+          <div className="cx-find-list" data-dim={!pendingPage && searchState === 'loading' || undefined}>
             {flat.map((entry, idx) => renderRow(entry, idx))}
           </div>
         )}
