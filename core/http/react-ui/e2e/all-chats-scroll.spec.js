@@ -21,34 +21,79 @@ async function mockBrowse(page, mine, automated) {
   })
 }
 
-// Hit-test a visible row for each gesture. Locator.hover(), click(), or focus()
-// on a later row would scroll it into view even inside an overflow:hidden shell.
+// Inspect the row's actual native scroll owner, not a class name: the personal,
+// automated and search lists may have different wrappers. A scrollable app
+// shell or document is not a history pane.
+function paneState(nodes) {
+  const history = nodes[0]?.closest('[data-testid="all-chats-page"]')
+  let pane = nodes[0]?.parentElement
+  while (pane && pane !== history && history?.contains(pane)) {
+    if (/^(auto|scroll|overlay)$/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight) break
+    pane = pane.parentElement
+  }
+  if (!pane || pane === history || !history?.contains(pane)) return null
+  const paneY = pane.getBoundingClientRect().top + pane.clientTop
+  const top = Math.max(0, paneY), bottom = Math.min(innerHeight, paneY + pane.clientHeight)
+  const visible = nodes.filter(node => {
+    const rect = node.getBoundingClientRect()
+    return rect.bottom > top && rect.top < bottom
+  })
+  const last = nodes[nodes.length - 1].getBoundingClientRect()
+  // Start near the middle of a visible row. elementFromPoint rules out rows
+  // hidden by sticky controls (a bounding rect alone isn't sufficient).
+  let point = null
+  for (const row of visible) {
+    const r = row.getBoundingClientRect()
+    const x = Math.round(r.x + r.width / 2), y = Math.round((Math.max(top, r.top) + Math.min(bottom, r.bottom)) / 2)
+    if (y > top + (bottom - top) / 2 && row.contains(document.elementFromPoint(x, y))) {
+      point = { x, y }
+      break
+    }
+  }
+  return {
+    paneTop: pane.scrollTop, documentTop: document.scrollingElement.scrollTop,
+    firstVisibleId: visible[0]?.dataset.browseChat, point,
+    lastFullyInside: last.top >= top && last.bottom <= bottom,
+  }
+}
+
 async function reachLast(page, list, touch) {
   const last = list.last()
   await expect(last).not.toBeInViewport()
+  const initial = await list.evaluateAll(paneState)
+  expect(initial, 'expected overflowing native pane inside All chats').not.toBeNull()
   const cdp = touch && await page.context().newCDPSession(page)
+  let state = initial
   try {
-    await expect(async () => {
-      const point = await list.evaluateAll(nodes => {
-        for (const node of nodes) {
-          const r = node.getBoundingClientRect()
-          const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2)
-          if (y > innerHeight / 3 && y < innerHeight - 8 && node.contains(document.elementFromPoint(x, y))) return { x, y }
-        }
-      })
-      expect(point, 'gesture must start over a history row').toBeTruthy()
-      const { x, y } = point
+    for (let i = 0; i < 40; i++) {
+      state = await list.evaluateAll(paneState) // touch momentum may still be moving the rows
+      expect(state.documentTop).toBe(initial.documentTop)
+      if (state.lastFullyInside) break
+      expect(state.point, 'gesture must start over a row in the pane').toBeTruthy()
+      const { x, y } = state.point
       if (touch) {
         const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
         await send('touchStart', [{ x, y }])
-        for (let i = 1; i <= 5; i++) await send('touchMove', [{ x, y: y - 40 * i }])
+        for (let step = 1; step <= 5; step++) await send('touchMove', [{ x, y: y - 40 * step }])
         await send('touchEnd', [])
       } else {
         await page.mouse.move(x, y)
         await page.mouse.wheel(0, 680)
       }
-      await expect(last).toBeInViewport({ timeout: 250 })
-    }).toPass({ timeout: 10000, intervals: [50] })
+      // Native input is asynchronous. Observe movement before issuing another
+      // gesture; don't focus, click or scroll the target to make it visible.
+      const previous = state.paneTop
+      await expect.poll(async () => {
+        state = await list.evaluateAll(paneState)
+        return state.paneTop
+      }).toBeGreaterThan(previous)
+      expect(state.documentTop, 'document moved during history scrolling').toBe(initial.documentTop)
+    }
+    expect(state.paneTop).toBeGreaterThan(initial.paneTop)
+    await expect(last).toBeInViewport({ ratio: 1 })
+    const final = await list.evaluateAll(paneState)
+    expect(final.lastFullyInside, 'last row clipped by the pane').toBe(true)
+    expect(final.documentTop).toBe(initial.documentTop)
   } finally {
     if (cdp) await cdp.detach()
   }
@@ -58,7 +103,7 @@ for (const touch of [false, true]) {
   test.describe(touch ? 'Mobile touch' : 'Desktop wheel', () => {
     test.use({ viewport: touch ? { width: 390, height: 844 } : { width: 1100, height: 720 }, isMobile: touch, hasTouch: touch })
     for (const surface of ['My chats', 'expanded automated group', 'global results']) {
-      test(`reaches the last row of ${surface} from over the rows`, async ({ page }) => {
+      test(`scrolls the ${surface} pane from over its rows until the last row is fully visible`, async ({ page }) => {
         const mine = summaries(RECENT[0], 32), automated = summaries(TRIG, 32)
         await mockSearch(page, { answer: { hits: mine.map(chat => hit(chat, 4, 'user', 'A matching passage in the transcript.', [])) } })
         await mockBrowse(page, mine, automated)
@@ -112,10 +157,7 @@ test('deep browse shortcut restores the hit on Back and Forward/Back, then clear
   const browse = browseRows(page)
   await expect(browse).toHaveCount(40)
   await reachLast(page, browse, false)
-  const anchorId = await browse.evaluateAll(nodes => nodes.find(el => {
-    const rect = el.getBoundingClientRect()
-    return rect.bottom > 0 && rect.top < innerHeight
-  })?.dataset.browseChat)
+  const { firstVisibleId: anchorId } = await browse.evaluateAll(paneState)
   expect(anchorId).toBeTruthy()
   const field = search(page)
   await page.keyboard.press('ControlOrMeta+k')
@@ -139,7 +181,7 @@ test('deep browse shortcut restores the hit on Back and Forward/Back, then clear
     await expect(page).toHaveURL(/\/app\/chats\/all$/)
     await expect(field).toHaveValue('qdrant')
     await expect(range).toHaveValue('week')
-    await expect(target).toBeInViewport()
+    await expect(target).toBeInViewport({ ratio: 1 })
   }
   await panel(page).getByRole('button', { name: /clear search/i }).click()
   await expect(field).toHaveValue('')

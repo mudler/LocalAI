@@ -108,10 +108,13 @@ export default function AllChats() {
 
   const rememberBrowse = useCallback(() => {
     if (browseRef.current?.hidden) return
-    const rows = browseRef.current?.querySelectorAll('[data-browse-chat]') || []
+    const pane = browseRef.current?.querySelector('.cx-menu__list, .ac-automated-panel')
+    if (!pane) return
+    const bounds = pane.getBoundingClientRect()
+    const rows = pane.querySelectorAll('[data-browse-chat]')
     const row = Array.from(rows).find(el => {
       const rect = el.getBoundingClientRect()
-      return rect.bottom > 0 && rect.top < window.innerHeight
+      return rect.bottom > bounds.top && rect.top < bounds.bottom
     })
     if (row) browseAnchor.current = row.dataset.browseChat
   }, [])
@@ -121,7 +124,7 @@ export default function AllChats() {
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return
       if (document.querySelector('[aria-modal="true"], dialog[open]')) return
       e.preventDefault()
-      rememberBrowse() // before focus scrolls the heading into view
+      rememberBrowse()
       inputRef.current?.focus()
     }
     window.addEventListener('keydown', shortcut)
@@ -216,7 +219,7 @@ export default function AllChats() {
   })
 
   return (
-    <Page data-testid="all-chats-page">
+    <Page className="ac-page" data-testid="all-chats-page">
       <PageHeader
         title={t('allChats.title')}
         supporting={t('allChats.supporting')}
@@ -237,7 +240,7 @@ export default function AllChats() {
           projectNames={names}
         />
       </div>
-      <div ref={browseRef} hidden={Boolean(query.trim())}>
+      <div className="ac-browse" ref={browseRef} hidden={Boolean(query.trim())}>
         {state.status === 'ready' && showTabs && (
           <Tabs
             className="ac-tabs"
@@ -263,7 +266,7 @@ export default function AllChats() {
           <LoadError title={t('allChats.loadFailed')} error={state.error} onRetry={() => load()} nothingChanged={false} />
         )}
         {state.status === 'ready' && tab === 'automated' && (
-          <div role={showTabs ? 'tabpanel' : undefined} id="all-chats-panel-automated" aria-labelledby="all-chats-tab-automated">
+          <div className="ac-automated-panel" role={showTabs ? 'tabpanel' : undefined} id="all-chats-panel-automated" aria-labelledby="all-chats-tab-automated">
             <AutomatedChats
               chats={automatedChats}
               open={expanded}
