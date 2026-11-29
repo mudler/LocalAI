@@ -29592,6 +29592,9 @@ const docTemplate = `{
         "localai.BrandingResponse": {
             "type": "object",
             "properties": {
+                "default_language": {
+                    "type": "string"
+                },
                 "favicon_url": {
                     "type": "string"
                 },
