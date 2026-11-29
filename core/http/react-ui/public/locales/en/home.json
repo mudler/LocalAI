@@ -107,6 +107,7 @@
     "browseAddons": "Browse add-ons"
   },
   "starters": {
+    "checkingFit": "Checking which models fit your hardware…",
     "title": "Recommended for your machine",
     "tier": {
       "cpu": "CPU only",

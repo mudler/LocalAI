@@ -162,6 +162,7 @@
     "clear": "Borrar"
   },
   "starters": {
+    "checkingFit": "Comprobando qué modelos se ajustan a tu hardware…",
     "title": "Recomendado para tu equipo",
     "tier": {
       "cpu": "Solo CPU",

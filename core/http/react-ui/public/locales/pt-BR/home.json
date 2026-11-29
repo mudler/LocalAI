@@ -97,6 +97,7 @@
     "browseAddons": "Explorar add-ons"
   },
   "starters": {
+    "checkingFit": "Verificando quais modelos são compatíveis com seu hardware…",
     "title": "Recomendado para a sua máquina",
     "tier": {
       "cpu": "Só CPU",

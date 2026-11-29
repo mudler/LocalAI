@@ -162,6 +162,7 @@
     "clear": "Leeren"
   },
   "starters": {
+    "checkingFit": "Es wird geprüft, welche Modelle auf deiner Hardware laufen…",
     "title": "Empfohlen für deinen Rechner",
     "tier": {
       "cpu": "Nur CPU",

@@ -162,6 +162,7 @@
     "clear": "Kosongkan"
   },
   "starters": {
+    "checkingFit": "Memeriksa model yang sesuai dengan perangkat keras Anda…",
     "title": "Disarankan untuk mesin Anda",
     "tier": {
       "cpu": "CPU saja",

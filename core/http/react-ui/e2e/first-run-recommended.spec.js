@@ -20,6 +20,28 @@ const rec = (page) => page.getByTestId('starter-models')
 const primary = (page) => page.getByTestId('starter-primary')
 
 test.describe('First run recommendation, as an administrator', () => {
+  test('shows a status while checking which models fit', async ({ page }) => {
+    await mockHome(page, { loaded: [], models: [], chatModels: [] })
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    await page.route('**/api/models/recommended', async route => {
+      await pending
+      await route.fulfill({ json: recommendedAnswer() })
+    })
+    await page.goto('/app')
+    const status = page.getByTestId('home-first-run').getByRole('status').filter({ hasText: 'Checking which models fit your hardware' })
+    try {
+      await expect(status).toBeVisible()
+      const install = page.getByTestId('home-first-run').getByRole('button', { name: 'Install', exact: true })
+      await expect(install).toBeDisabled()
+      await expect(install).toHaveAttribute('aria-busy', 'true')
+    } finally {
+      release()
+    }
+    await expect(primary(page)).toBeVisible()
+    await expect(status).toHaveCount(0)
+  })
+
   test('shows one primary choice with its size and the window it will get', async ({ page }) => {
     await firstRun(page, recommendedAnswer())
     await expect(rec(page)).toBeVisible({ timeout: 15_000 })
@@ -128,10 +150,24 @@ test.describe('First run recommendation, as an administrator', () => {
 
   test('draws nothing when the server cannot answer', async ({ page }) => {
     await mockHome(page, { loaded: [], models: [], chatModels: [] })
-    await page.route('**/api/models/recommended', (route) => route.fulfill({ status: 500, json: { error: 'boom' } }))
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    await page.route('**/api/models/recommended', async route => {
+      await pending
+      await route.fulfill({ status: 500, json: { error: 'boom' } })
+    })
     await page.goto('/app')
-    await expect(page.getByTestId('home-first-run')).toBeVisible({ timeout: 15_000 })
+    const guide = page.getByTestId('home-first-run')
+    const status = guide.getByText('Checking which models fit your hardware', { exact: false })
+    try {
+      await expect(status).toBeVisible()
+    } finally {
+      release()
+    }
+    await expect(status).toHaveCount(0)
+    await expect(guide.getByRole('button', { name: 'Install', exact: true })).toHaveCount(0)
     await expect(rec(page)).toHaveCount(0)
+    await expect(guide).toBeVisible()
   })
 })
 

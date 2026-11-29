@@ -91,6 +91,7 @@
     "browseAddons": "Parcourir les add-ons"
   },
   "starters": {
+    "checkingFit": "Recherche des modèles adaptés à votre matériel…",
     "title": "Recommandé pour votre machine",
     "tier": {
       "cpu": "CPU seul",

@@ -162,6 +162,7 @@
     "clear": "지우기"
   },
   "starters": {
+    "checkingFit": "하드웨어에 맞는 모델을 확인하는 중…",
     "title": "이 기기에 추천",
     "tier": {
       "cpu": "CPU 전용",
