@@ -70,9 +70,11 @@ and opens again from any browser.
   chats**. When the sidebar is collapsed, only the **All chats** icon shows.
   There is no separate Chats entry: Home is where a chat starts.
 - **All chats** (`/app/chats/all`) is your chat history: open it from the
-  sidebar or from **All chats** next to **Jump back in** on Home. Type to find
-  a chat by its name or by what was said in it (the server search); the line
-  under a match shows where it matched. Open, rename (`F2`), copy, export as
+  sidebar or from **All chats** next to **Jump back in** on Home. Press `Ctrl+K`
+  (`Cmd+K` on macOS) to focus **Search all chats**. Type at least two characters
+  to search titles and messages across both tabs, regardless of the selected
+  project. Select a message match to open the transcript at that message.
+  Press `Escape` to clear the search and return to browsing. Open, rename (`F2`), copy, export as
   Markdown or delete one, clear them all, or import a JSON export. A deleted
   chat can be brought back for a few seconds with **Undo**; then the server
   deletes it.

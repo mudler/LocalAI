@@ -504,6 +504,9 @@
     "openUpdates": "Abrir Atualizações"
   },
   "allChats": {
+    "search": "Pesquisar em todas as conversas",
+    "results": "Resultados de todas as conversas",
+    "typeMore": "Digite mais um caractere para pesquisar.",
     "title": "Todos os chats",
     "supporting": "Todos os chats salvos. Pesquise, renomeie, exporte ou exclua.",
     "loadFailed": "Não foi possível carregar seus chats.",

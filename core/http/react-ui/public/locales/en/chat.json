@@ -654,6 +654,9 @@
     }
   },
   "allChats": {
+    "search": "Search all chats",
+    "results": "Results from all chats",
+    "typeMore": "Type one more character to search.",
     "title": "All chats",
     "supporting": "Every chat you kept. Search, rename, export or delete them.",
     "loadFailed": "Could not load your chats.",

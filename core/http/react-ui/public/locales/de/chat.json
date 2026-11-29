@@ -501,6 +501,9 @@
     "openUpdates": "Updates öffnen"
   },
   "allChats": {
+    "search": "Alle Chats durchsuchen",
+    "results": "Ergebnisse aus allen Chats",
+    "typeMore": "Gib ein weiteres Zeichen ein, um zu suchen.",
     "title": "Alle Chats",
     "supporting": "Alle gespeicherten Chats. Suchen, umbenennen, exportieren oder löschen.",
     "loadFailed": "Deine Chats konnten nicht geladen werden.",
