@@ -48,9 +48,19 @@ export default function StarterModels({ addToast, onInstallStarted }) {
   const [installing, setInstalling] = useState(() => new Set())
   const [more, setMore] = useState(false)
 
-  // Draw nothing while the answer is on its way, and when there is none, rather
-  // than flash content that may be replaced a moment later.
-  if (loading || !primary) return null
+  if (loading) {
+    return (
+      <div className="home-starters-loading">
+        {isAdmin ? (
+          <Button variant="primary" size="sm" icon="download" disabled busy>
+            {t('starters.install')}
+          </Button>
+        ) : <span className="home-spinner" aria-hidden="true" />}
+        <span role="status">{t('starters.checkingFit')}</span>
+      </div>
+    )
+  }
+  if (!primary) return null
 
   const install = async (model) => {
     setInstalling(prev => new Set(prev).add(model.id))

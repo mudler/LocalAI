@@ -162,6 +162,7 @@
     "clear": "清除"
   },
   "starters": {
+    "checkingFit": "正在检查哪些模型适合你的硬件…",
     "title": "为你的机器推荐",
     "tier": {
       "cpu": "仅 CPU",

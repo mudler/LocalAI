@@ -107,6 +107,7 @@
     "browseAddons": "Eklentilere göz at"
   },
   "starters": {
+    "checkingFit": "Donanımınıza uygun modeller kontrol ediliyor…",
     "title": "Makinen için önerilenler",
     "tier": {
       "cpu": "Yalnızca CPU",
