@@ -139,14 +139,18 @@ export default function ChatsList({
   }, [])
 
   useEffect(() => { setActiveIdx(0) }, [query, fkey])
+  const boundedDialog = !pageSearch && !browseOnly
   const restoreHit = pageSearch?.restoreHit
   useEffect(() => {
     if (searchState !== 'ready') return
     const idx = restoreHit?.current ? flat.findIndex(row => row.key === restoreHit.current) : -1
     if (restoreHit) restoreHit.current = null
     setActiveIdx(Math.max(0, idx))
+    // A new answer selects its first hit. Reset only the bounded pane;
+    // the history page scrolls only for an explicit return or keyboard move.
+    if (boundedDialog && listRef.current) listRef.current.scrollTop = 0
     if (idx >= 0) listRef.current?.querySelector(`[data-idx="${idx}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [searchState, flat, restoreHit])
+  }, [searchState, flat, restoreHit, boundedDialog])
 
   // Moving the pointer or receiving a server response must not scroll the page.
   const move = (step) => {
@@ -162,20 +166,22 @@ export default function ChatsList({
 
   const choose = useCallback((id, hit) => { onSelect?.(id, hit?.seq ? { seq: hit.seq } : undefined) }, [onSelect])
 
+  const navigationRef = browseOnly ? listRef : searchRef
   const cancelledRef = useRef(false)
   const startRename = (chat) => { cancelledRef.current = false; setEditingId(chat.id); setEditName(chat.name || '') }
   // Esc cancels. The box also loses focus as it goes away, which would save
   // it, so Esc leaves a note for that blur to read.
-  const cancelRename = () => { cancelledRef.current = true; setEditingId(null); searchRef.current?.focus() }
+  const cancelRename = () => { cancelledRef.current = true; setEditingId(null); navigationRef.current?.focus({ preventScroll: true }) }
   const finishRename = () => {
     if (cancelledRef.current) { cancelledRef.current = false; return }
     if (editingId && editName.trim()) onRename?.(editingId, editName.trim())
     setEditingId(null)
-    searchRef.current?.focus()
+    navigationRef.current?.focus({ preventScroll: true })
   }
 
   const canDelete = Boolean(onDelete) && chats.length > 0
   const current = flat[activeIdx]
+  const activeOptionId = current ? `${idPrefix}-opt-${current.key}` : undefined
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {
@@ -197,12 +203,13 @@ export default function ChatsList({
       }
       return
     }
-    if (editingId || e.target.closest('select, input[type=date]')) return
+    // Row actions and filters keep their native keyboard behavior.
+    if (editingId || e.target !== navigationRef.current) return
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) }
-    else if (e.key === 'PageDown' && e.target === searchRef.current) { e.preventDefault(); move(5) }
-    else if (e.key === 'PageUp' && e.target === searchRef.current) { e.preventDefault(); move(-5) }
-    else if (e.key === 'Enter' && e.target === searchRef.current && current) { e.preventDefault(); choose(current.chat.id, current.hit) }
+    else if (e.key === 'PageDown') { e.preventDefault(); move(5) }
+    else if (e.key === 'PageUp') { e.preventDefault(); move(-5) }
+    else if (e.key === 'Enter' && current) { e.preventDefault(); choose(current.chat.id, current.hit) }
     else if (e.key === 'F2' && onRename && current) { e.preventDefault(); startRename(current.chat) }
     else if (e.key === 'Delete' && current && canDelete && (e.target !== searchRef.current || !search)) {
       e.preventDefault()
@@ -324,7 +331,7 @@ export default function ChatsList({
           role="combobox"
           aria-expanded={!pageSearch || searching}
           aria-controls={!pageSearch || searching ? listId : undefined}
-          aria-activedescendant={current ? `${idPrefix}-opt-${current.key}` : undefined}
+          aria-activedescendant={activeOptionId}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t(pageSearch ? 'allChats.search' : 'menu.search')}
@@ -361,7 +368,10 @@ export default function ChatsList({
         </div>
       )}
 
-      {(!pageSearch || searching) && <div className="cx-menu__list" ref={listRef} id={listId} role="listbox" aria-label={t(pageSearch ? 'allChats.results' : 'menu.title')} aria-busy={searchState === 'loading' || undefined} data-state={searchState}>
+      {(!pageSearch || searching) && <div className="cx-menu__list" ref={listRef} id={listId} role="listbox"
+        tabIndex={browseOnly ? 0 : undefined}
+        aria-activedescendant={browseOnly ? activeOptionId : undefined}
+        aria-label={t(pageSearch ? 'allChats.results' : 'menu.title')} aria-busy={searchState === 'loading' || undefined} data-state={searchState}>
         {searchState === 'error' && (
           <div className="cx-menu__empty" role="alert" data-testid="chats-search-error">
             <p>{t('menu.find.failed')}</p>

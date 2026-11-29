@@ -128,10 +128,23 @@ export default function AllChats() {
     return () => window.removeEventListener('keydown', shortcut)
   }, [rememberBrowse])
 
+  // Back/Forward can revisit the same entry more than once. Only an edit
+  // invalidates its return point; mounting the page must not consume it.
+  const forgetReturn = () => {
+    restoreHit.current = null
+    if (!window.history.state?.allChatsReturn) return
+    const next = { ...window.history.state }
+    delete next.allChatsReturn
+    window.history.replaceState(next, '')
+  }
+  const changeFilters = value => {
+    forgetReturn()
+    setFilters(value)
+  }
   const changeQuery = value => {
     if (!query.trim() && value.trim() && !browseAnchor.current) rememberBrowse()
     if (!value.trim()) setFilters(noFilters)
-    restoreHit.current = null
+    forgetReturn()
     setQuery(value)
   }
 
@@ -147,14 +160,6 @@ export default function AllChats() {
     window.history.replaceState({ ...window.history.state, allChatsReturn: snapshot }, '')
     navigate(chatAddress(id, opts))
   }
-  // Consume the snapshot once. Forward/Back after clearing must not resurrect it.
-  useEffect(() => {
-    if (!saved) return
-    const next = { ...window.history.state }
-    delete next.allChatsReturn
-    window.history.replaceState(next, '')
-  }, [saved])
-
   const rename = async (id, title) => {
     try {
       await chatsApi.update(id, { title })
@@ -225,7 +230,7 @@ export default function AllChats() {
         <ChatsList
           idPrefix="all-chats-search"
           chats={EMPTY_CHATS}
-          pageSearch={{ query, setQuery: changeQuery, filters, setFilters, inputRef, restoreHit }}
+          pageSearch={{ query, setQuery: changeQuery, filters, setFilters: changeFilters, inputRef, restoreHit }}
           onSelect={openHit}
           onSearch={searchAll}
           onNew={() => navigate('/app')}

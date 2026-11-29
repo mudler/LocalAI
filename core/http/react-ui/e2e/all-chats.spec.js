@@ -65,7 +65,7 @@ test.describe('All chats', () => {
     await page.getByTestId('home-all-chats').first().click()
     await expect(page).toHaveURL(/\/app\/chats\/all$/)
     await expect(page.getByRole('heading', { name: 'All chats', level: 1 })).toBeVisible()
-    const list = page.getByTestId('all-chats-page')
+    const list = page.getByTestId('all-chats-search')
     await list.getByRole('combobox', { name: /search all chats/i }).fill(title)
     await expect(list.getByTestId('chats-row')).toHaveCount(1)
     await list.getByTestId('chats-row').click()
