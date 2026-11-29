@@ -212,6 +212,14 @@ div.highlight pre code[data-lang="plaintext"]::before { content: "text"; }
   font-size: .875rem;
 }
 .lai-foot a { text-decoration: underline; text-underline-offset: 2px; }
+.lai-foot a.lai-community {
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  padding: .3em .7em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lai-foot a.lai-community:hover { text-decoration: underline; }
 
 /* ---- 404 ------------------------------------------------------------------ */
 .lai-404 { max-width: 40rem; margin: 3rem auto; text-align: center; }
