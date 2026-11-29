@@ -1,24 +1,7 @@
-# Attaches the Android client app and its update feed to the release of a
-# tag. release.yaml calls it after GoReleaser has made the release, and only
-# while the repository variables ANDROID_PUBLISH and ANDROID_SIGNING are both
-# 'true'.
-#
-# Only stable tags vX.Y.Z get an APK. Any other tag (a release candidate,
-# for example) ends the workflow successfully with nothing built: the app has
-# no RC channel. Such a release then has no android-update.json; an app that
-# reads the stable feed while that release is "latest" gets a 404 and treats
-# it as "no update".
-#
-# Jobs: version (from the tag) -> build (read-only: web, P2P library, signed
-# APK, certificate check, checksum, manifest) -> upload (write, downloads the
-# tested files only, no checkout) -> check-feed (read-only).
-# This workflow never creates, edits or publishes a release, and never
-# deletes an asset.
-#
-# The files it attaches: LocalAI-Android.apk, LocalAI-Android.apk.sha256 and
-# android-update.json (the feed the stable app reads through
-# releases/latest/download/android-update.json).
-#
+# Attach Android assets after GoReleaser, only for stable vX.Y.Z tags.
+# A release-key build supplies the stable update feed. An experimental build
+# uses the dev application ID and an ephemeral debug key, never a manifest.
+# Only upload has write access; it checks out no code and never deletes assets.
 # Secrets (names only): ANDROID_RELEASE_KEYSTORE (base64 of the keystore),
 # ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS,
 # ANDROID_RELEASE_KEY_PASSWORD. Variable: ANDROID_RELEASE_CERT_SHA256 (the
@@ -46,6 +29,10 @@ on:
 permissions:
   contents: read
 
+env:
+  MODE: ${{ vars.ANDROID_SIGNING == 'true' && 'signed' || 'experimental' }}
+  APK_NAME: ${{ vars.ANDROID_SIGNING == 'true' && 'LocalAI-Android.apk' || 'LocalAI-Android-experimental-debug-key.apk' }}
+
 jobs:
   version:
     name: App version from the tag
@@ -60,6 +47,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: refs/tags/${{ inputs.tag }}
           sparse-checkout: |
             launcher/scripts
             android/scripts
@@ -86,7 +74,7 @@ jobs:
           echo "Android app version $v, versionCode $code, from $TAG"
 
   build:
-    name: Signed stable APK
+    name: Build tagged APK
     needs: version
     if: needs.version.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -96,6 +84,7 @@ jobs:
       TAG: ${{ inputs.tag }}
       VERSION: ${{ needs.version.outputs.version }}
       VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      FLAVOR: ${{ vars.ANDROID_SIGNING == 'true' && 'stable' || 'dev' }}
       NDK_VERSION: 30.0.16248370
     defaults:
       run:
@@ -145,6 +134,7 @@ jobs:
           test -s build/p2pmobile.aar
       - run: npx cap sync android
       - name: Decode the release keystore
+        if: env.MODE == 'signed'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
         run: |
@@ -156,6 +146,7 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/android-release.keystore"
       - name: Unit tests and the signed stable release APK
+        if: env.MODE == 'signed'
         working-directory: android/native
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/android-release.keystore
@@ -170,50 +161,49 @@ jobs:
             "-PlocalaiVersionCode=$VERSION_CODE" \
             -PlocalaiRequireSigning=true
       - name: Remove the release keystore
-        if: always()
+        if: always() && env.MODE == 'signed'
         run: rm -f "$RUNNER_TEMP/android-release.keystore"
+      - name: Lint, unit tests and the experimental dev release APK
+        if: env.MODE == 'experimental'
+        working-directory: android/native
+        run: |
+          ./gradlew lintDevDebug testDevDebugUnitTest assembleDevRelease \
+            "-PlocalaiVersionName=$VERSION" \
+            "-PlocalaiVersionCode=$VERSION_CODE" \
+            -PlocalaiSignWithDebug=true
       - name: Check the package and the signing certificate
         env:
-          APK: native/app/build/outputs/apk/stable/release/app-stable-release.apk
           EXPECTED_CERT: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
+          APK="native/app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release.apk"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          app_id=io.localai.client
+          if [ "$FLAVOR" = dev ]; then app_id+=.dev; fi
           tools="$ANDROID_HOME/build-tools/35.0.0"
           expected=$(printf '%s' "$EXPECTED_CERT" | tr -d ': \n' | tr 'A-F' 'a-f')
-          if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+          if [[ "$MODE" = signed ]] && ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
             echo "::error::the ANDROID_RELEASE_CERT_SHA256 variable is not a SHA-256 digest"
             exit 1
           fi
-          badging=$("$tools/aapt2" dump badging "$APK" | head -n 1)
-          echo "$badging"
-          [[ "$badging" == "package: name='io.localai.client' versionCode='$VERSION_CODE' versionName='$VERSION'"* ]] ||
+          badging=$("$tools/aapt2" dump badging "$APK")
+          echo "${badging%%$'\n'*}"
+          [[ "$badging" == "package: name='$app_id' versionCode='$VERSION_CODE' versionName='$VERSION'"* ]] ||
             { echo "::error::unexpected package, versionCode or versionName"; exit 1; }
-          "$tools/aapt2" dump badging "$APK" | grep -Fxq "native-code: 'arm64-v8a'" ||
+          unzip -Z1 "$APK" | grep -Fx 'lib/arm64-v8a/libgojni.so' >/dev/null
+          grep -Fxq "native-code: 'arm64-v8a'" <<<"$badging" ||
             { echo "::error::the APK must carry arm64-v8a native code only, with the P2P library"; exit 1; }
           certs=$("$tools/apksigner" verify --print-certs "$APK")
           echo "$certs"
           mapfile -t digests < <(printf '%s\n' "$certs" | sed -n -E 's/^Signer #[0-9]+ certificate SHA-256 digest: *([0-9a-fA-F]+)$/\1/p' | tr 'A-F' 'a-f')
-          if [ "${#digests[@]}" -ne 1 ] || [ "${digests[0]}" != "$expected" ]; then
+          if [ "${#digests[@]}" -ne 1 ] || [[ "$MODE" = signed && "${digests[0]}" != "$expected" ]]; then
             echo "::error::the APK is not signed by the release certificate alone"
             exit 1
           fi
-      - name: Name the APK and write its checksum and manifest
+      - name: Package the release assets
         env:
           NOTES_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          cp native/app/build/outputs/apk/stable/release/app-stable-release.apk out/LocalAI-Android.apk
-          (cd out && sha256sum LocalAI-Android.apk > LocalAI-Android.apk.sha256 && cat LocalAI-Android.apk.sha256)
-          node scripts/write-manifest.mjs \
-            --app-id io.localai.client \
-            --version-name "$VERSION" \
-            --version-code "$VERSION_CODE" \
-            --apk out/LocalAI-Android.apk \
-            --name LocalAI-Android.apk \
-            --commit "$(git rev-parse HEAD)" \
-            --notes-url "$NOTES_URL" \
-            --out out/android-update.json
+        run: bash scripts/package-tagged-apk.sh
       - uses: actions/upload-artifact@v7
         with:
           name: localai-android-release
@@ -243,13 +233,15 @@ jobs:
         run: |
           set -euo pipefail
           ls -l
-          # Exactly these three files, nothing else.
-          names=$(find . -mindepth 1 -printf '%P\n' | sort | tr '\n' ' ')
-          if [ "$names" != "LocalAI-Android.apk LocalAI-Android.apk.sha256 android-update.json " ]; then
+          want="$APK_NAME $APK_NAME.sha256 "
+          if [ "$MODE" = signed ]; then want+="android-update.json "; fi
+          names=$(find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort | tr '\n' ' ')
+          if [ "$names" != "$want" ]; then
             echo "::error::unexpected files in the artifact: $names"
             exit 1
           fi
-          sha256sum --check --strict LocalAI-Android.apk.sha256
+          sha256sum --check --strict "$APK_NAME.sha256"
+          if [ "$MODE" != signed ]; then exit 0; fi
           m=android-update.json
           test "$(jq -r .applicationId "$m")" = io.localai.client
           test "$(jq -r .apk "$m")" = LocalAI-Android.apk
@@ -266,10 +258,12 @@ jobs:
           set -euo pipefail
           gh release view "$TAG" --json isDraft,isPrerelease \
             --jq '"draft=\(.isDraft) prerelease=\(.isPrerelease)"'
+          files=("$APK_NAME" "$APK_NAME.sha256")
+          if [ "$MODE" = signed ]; then files+=(android-update.json); fi
           upload() {
-            gh release upload "$TAG" LocalAI-Android.apk --clobber &&
-              gh release upload "$TAG" LocalAI-Android.apk.sha256 --clobber &&
-              gh release upload "$TAG" android-update.json --clobber
+            for f in "${files[@]}"; do
+              gh release upload "$TAG" "$f" --clobber || return 1
+            done
           }
           for attempt in 1 2 3 4 5; do
             if upload; then
@@ -284,7 +278,7 @@ jobs:
   check-feed:
     name: Check the attached feed
     needs: [version, upload]
-    if: needs.version.outputs.skip != 'true'
+    if: vars.ANDROID_SIGNING == 'true' && needs.version.outputs.skip != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

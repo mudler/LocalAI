@@ -161,6 +161,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: bash test/package-tagged-apk.sh
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with:
