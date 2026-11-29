@@ -1,0 +1,12 @@
+# torch comes from AMD's ROCm 10.1 index (see install.sh); the pin keeps the
+# --upgrade pass from replacing it with a PyPI build. bitsandbytes is left out:
+# load_in_4bit (QLoRA) is not validated on ROCm, LoRA and full training are.
+--extra-index-url https://stable.repo.amd.com/rocm/whl-next
+torch==2.12.0+rocm10.1.0
+trl
+peft
+datasets>=3.0.0
+transformers>=4.56.2
+accelerate>=1.4.0
+huggingface-hub>=1.3.0
+sentencepiece

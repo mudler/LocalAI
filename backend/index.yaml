@@ -26929,7 +26929,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -26949,7 +26951,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -26972,7 +26976,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -26995,7 +27001,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27018,7 +27026,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27041,7 +27051,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27064,7 +27076,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27087,7 +27101,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27110,7 +27126,9 @@
     - CPU
     - GPU
     - CUDA
+    - ROCm
   capabilities:
+    amd: rocm-trl
     default: cpu-trl
     metal: metal-trl
     nvidia: cuda12-trl
@@ -27119,6 +27137,56 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-trl
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-trl
+- name: rocm-trl
+  alias: trl
+  license: apache-2.0
+  description: |
+    HuggingFace TRL fine-tuning backend. Supports SFT, DPO, GRPO, RLOO, Reward, KTO, ORPO training methods.
+    Works on CPU and GPU.
+  urls:
+    - https://github.com/huggingface/trl
+  tags:
+    - fine-tuning
+    - LLM
+    - CPU
+    - GPU
+    - CUDA
+    - ROCm
+  capabilities:
+    amd: rocm-trl
+    default: cpu-trl
+    metal: metal-trl
+    nvidia: cuda12-trl
+    nvidia-cuda-12: cuda12-trl
+    nvidia-cuda-13: cuda13-trl
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-trl
+  mirrors:
+    - localai/localai-backends:latest-gpu-rocm-hipblas-trl
+- name: rocm-trl-development
+  alias: trl
+  license: apache-2.0
+  description: |
+    HuggingFace TRL fine-tuning backend. Supports SFT, DPO, GRPO, RLOO, Reward, KTO, ORPO training methods.
+    Works on CPU and GPU.
+  urls:
+    - https://github.com/huggingface/trl
+  tags:
+    - fine-tuning
+    - LLM
+    - CPU
+    - GPU
+    - CUDA
+    - ROCm
+  capabilities:
+    amd: rocm-trl
+    default: cpu-trl
+    metal: metal-trl
+    nvidia: cuda12-trl
+    nvidia-cuda-12: cuda12-trl
+    nvidia-cuda-13: cuda13-trl
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-trl
+  mirrors:
+    - localai/localai-backends:master-gpu-rocm-hipblas-trl
 - name: llama-cpp-quantization
   alias: llama-cpp-quantization
   license: mit
