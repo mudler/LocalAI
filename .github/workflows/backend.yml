@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-backends-${{ github.event.pull_request.number || github.sha }}-${{ github.repository }}
+  group: ci-backends-${{ github.ref }}-${{ github.event.pull_request.number || github.sha }}-${{ github.repository }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
