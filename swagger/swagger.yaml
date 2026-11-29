@@ -4010,6 +4010,8 @@ definitions:
     type: object
   localai.BrandingResponse:
     properties:
+      default_language:
+        type: string
       favicon_url:
         type: string
       instance_name:
