@@ -115,7 +115,8 @@ export default function App() {
 
   const layoutClasses = [
     'app-layout',
-    isChatRoute ? 'app-layout-chat' : '',
+    // History shares chat navigation, but the document scrolls its rows.
+    isChatRoute && !/\/chats\/all\/?$/.test(location.pathname) ? 'app-layout-chat' : '',
     sidebarCollapsed ? 'sidebar-is-collapsed' : '',
   ].filter(Boolean).join(' ')
 
