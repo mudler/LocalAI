@@ -128,7 +128,7 @@ test.describe('Chat search on the All chats page', () => {
   test('finds a chat that the list does not hold and opens it at the message', async ({ page }) => {
     await mockSearch(page, { answer: TWO_HITS })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-page')
+    const list = page.getByTestId('all-chats-search')
     await list.getByRole('combobox', { name: /search all chats/i }).fill('qdrant')
     const rows = list.getByTestId('chats-row')
     await expect(rows).toHaveCount(2)
@@ -139,7 +139,7 @@ test.describe('Chat search on the All chats page', () => {
   test('a title-only hit opens the chat without a message', async ({ page }) => {
     await mockSearch(page, { answer: { hits: [{ chat: RECENT[1], in_title: true }] } })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-page')
+    const list = page.getByTestId('all-chats-search')
     await list.getByRole('combobox', { name: /search all chats/i }).fill('plan')
     await expect(list.getByTestId('chats-row')).toContainText('Matches the title')
     await list.getByTestId('chats-row').click()
@@ -149,7 +149,7 @@ test.describe('Chat search on the All chats page', () => {
   test('a chat started by a trigger carries the name of the trigger', async ({ page }) => {
     await mockSearch(page, { answer: { hits: [hit(TRIG, 1, 'assistant', 'The digest has the Qdrant news.', [{ start: 18, end: 24 }])] } })
     await page.goto('/app/chats/all')
-    const list = page.getByTestId('all-chats-page')
+    const list = page.getByTestId('all-chats-search')
     await list.getByRole('combobox', { name: /search all chats/i }).fill('qdrant')
     await expect(list.getByTestId('chats-origin-badge')).toHaveText('Morning digest')
   })

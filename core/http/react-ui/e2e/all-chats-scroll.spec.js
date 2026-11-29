@@ -2,8 +2,10 @@ import { test, expect } from './coverage-fixtures.js'
 import { hit, minutesAgo, mockSearch, RECENT, TRIG, TWO_HITS } from './chats-search.js'
 
 const history = page => page.getByTestId('all-chats-page')
-const search = page => history(page).getByRole('combobox', { name: /search all chats/i })
-const rows = page => history(page).getByTestId('chats-row')
+const panel = page => page.getByTestId('all-chats-search')
+const browseRows = page => page.getByTestId('all-chats-list').getByTestId('chats-row')
+const search = page => panel(page).getByRole('combobox', { name: /search all chats/i })
+const rows = page => panel(page).getByTestId('chats-row')
 
 function summaries(base, count) {
   return Array.from({ length: count }, (_, i) => ({
@@ -61,14 +63,15 @@ for (const touch of [false, true]) {
         await mockSearch(page, { answer: { hits: mine.map(chat => hit(chat, 4, 'user', 'A matching passage in the transcript.', [])) } })
         await mockBrowse(page, mine, automated)
         await page.goto(touch ? '/app/chats/all/' : '/app/chats/all')
-        let list = rows(page)
+        let list = browseRows(page)
         if (surface === 'expanded automated group') {
           await page.getByTestId('all-chats-tab-automated').click()
           await page.getByRole('button', { name: /show all 32/i }).click()
           list = history(page).getByTestId('automated-chat')
         } else if (surface === 'global results') {
+          list = rows(page)
           await search(page).fill('matching')
-          await expect(history(page).getByTestId('chats-snippet')).toHaveCount(32)
+          await expect(panel(page).getByTestId('chats-snippet')).toHaveCount(32)
           await search(page).press('Tab') // leave the field before swiping
         }
         await expect(list).toHaveCount(32)
@@ -93,9 +96,73 @@ test('global search works from a remembered empty automated tab; clear restores 
   await expect(rows(page)).toHaveCount(2)
   expect(requests.at(-1)).toEqual({ q: 'qdrant', limit: '50' })
   await expect(rows(page).nth(1)).toContainText('Backup notes')
-  await expect(history(page).getByRole('button', { name: /^(clear all|clear shown)$/i })).toHaveCount(0)
-  await history(page).getByRole('button', { name: /clear.*search/i }).click()
+  await expect(panel(page).getByRole('button', { name: /^(clear all|clear shown)$/i })).toHaveCount(0)
+  await panel(page).getByRole('button', { name: /clear.*search/i }).click()
   await expect(field).toHaveValue('')
   await expect(field).toBeFocused()
   await expect(page.getByTestId('automated-empty')).toBeVisible()
+})
+
+test('deep browse shortcut restores the hit on Back and Forward/Back, then clear restores the browse row', async ({ page }) => {
+  const mine = summaries(RECENT[0], 40)
+  const hits = [...mine.slice(0, 24).map(chat => hit(chat, 1, 'user', 'Qdrant setup', [])), TWO_HITS.hits[0]]
+  await mockSearch(page, { answer: { hits }, delay: 100 })
+  await mockBrowse(page, mine, [])
+  await page.goto('/app/chats/all')
+  const browse = browseRows(page)
+  await expect(browse).toHaveCount(40)
+  await reachLast(page, browse, false)
+  const anchorId = await browse.evaluateAll(nodes => nodes.find(el => {
+    const rect = el.getBoundingClientRect()
+    return rect.bottom > 0 && rect.top < innerHeight
+  })?.dataset.browseChat)
+  expect(anchorId).toBeTruthy()
+  const field = search(page)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(field).toBeFocused()
+  await field.fill('qdrant')
+  const range = panel(page).getByTestId('chats-filter-range')
+  await range.selectOption('week')
+  await expect(rows(page)).toHaveCount(hits.length)
+  const target = rows(page).filter({ hasText: RECENT[0].title })
+  await reachLast(page, rows(page), false)
+  await target.click()
+  const transcript = /\/app\/chats\/c1\?seq=42$/
+  await expect(page).toHaveURL(transcript)
+  await expect(page.locator('[data-testid="chat-message"][data-index="42"]')).toBeInViewport()
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit) {
+      await page.goForward()
+      await expect(page).toHaveURL(transcript)
+    }
+    await page.goBack()
+    await expect(page).toHaveURL(/\/app\/chats\/all$/)
+    await expect(field).toHaveValue('qdrant')
+    await expect(range).toHaveValue('week')
+    await expect(target).toBeInViewport()
+  }
+  await panel(page).getByRole('button', { name: /clear search/i }).click()
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await expect(page.getByTestId('all-chats-list').locator(`[data-browse-chat="${anchorId}"]`)).toBeInViewport()
+})
+
+test('keyboard opens a My chats browse row without a search', async ({ page }) => {
+  const { requests } = await mockSearch(page, { answer: { hits: [] } })
+  await page.goto('/app/chats/all')
+  await expect(browseRows(page)).toHaveCount(2)
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(search(page)).toBeFocused()
+  const list = page.getByTestId('all-chats-list').getByRole('listbox')
+  // Tab from the empty field through the page controls to the browse list.
+  // Do not focus the list programmatically: it must be a real tab stop.
+  for (let i = 0; i < 12 && !await list.evaluate(el => el === document.activeElement); i++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(list).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(browseRows(page).nth(1)).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/app\/chats\/c2$/)
+  expect(requests).toEqual([])
 })
