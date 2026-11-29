@@ -126,7 +126,7 @@ Pass them with `-P<name>=<value>`. All are optional.
 | `localaiAbis` | `arm64-v8a` | ABIs, comma-separated. Allowed: `arm64-v8a`, `x86_64`. CI test builds add `x86_64` for the emulator. Published APKs are `arm64-v8a` only. |
 | `localaiUpdateBase` | `https://github.com/mudler/LocalAI/releases` | The base URL of the update feed. Must be `https://`. An `http://` feed is accepted only together with `localaiSignWithDebug=true` (see [Test the self-update](#test-the-self-update)). |
 | `localaiRequireSigning` | `false` | `true`: a missing release signing value fails the build. |
-| `localaiSignWithDebug` | `false` | `true`: release builds use the debug key. For test APKs only. Cannot be used with `localaiRequireSigning`. |
+| `localaiSignWithDebug` | `false` | `true`: release builds use the debug key. For experimental and test APKs. Cannot be used with `localaiRequireSigning`. |
 
 A release build reads its key from these environment variables:
 `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
@@ -179,10 +179,14 @@ workflow artifact: `localai-android-pr` (7 days) or `localai-android-dev`
 update over another one.
 
 `.github/workflows/android-client-release.yaml` is a reusable workflow.
-`release.yaml` calls it for a release tag. It builds the signed `stable` APK
-and attaches `LocalAI-Android.apk`, `LocalAI-Android.apk.sha256` and
-`android-update.json` to the release. It does nothing for a tag that is not
-`vX.Y.Z`.
+`release.yaml` calls it after GoReleaser when `ANDROID_PUBLISH` is `true`.
+Only `vX.Y.Z` tags get Android assets; release candidates do not.
+
+- With `ANDROID_SIGNING=true`, the release gets the release-key `stable` APK
+  (`LocalAI-Android.apk`), its `.sha256` and the stable feed (`android-update.json`).
+- Otherwise, the release gets `LocalAI-Android-experimental-debug-key.apk`
+  and its `.sha256` only. This is a `dev` release build signed with the
+  runner's debug key, not a stable app or an in-app update.
 
 ### Publishing
 
@@ -192,7 +196,7 @@ Two repository variables control publishing:
 |---|---|---|
 | not `true` | any | Builds a debug APK as a workflow artifact. Nothing goes to a release. |
 | `true` | not `true` | Builds the `dev` release APK (`arm64-v8a`) signed with a debug key made on the runner, and attaches `LocalAI-Android-dev-debug-key.apk` and its `.sha256` to `dev-master`. No update manifest. |
-| `true` | `true` | Builds the `dev` release APK signed with the development key and attaches `LocalAI-Android-dev.apk`, its `.sha256` and `android-update-dev.json` to `dev-master`. A `vX.Y.Z` tag also gets the signed `stable` APK. |
+| `true` | `true` | Builds the `dev` release APK signed with the development key and attaches `LocalAI-Android-dev.apk`, its `.sha256` and `android-update-dev.json` to `dev-master`. |
 
 The debug key changes on every CI run, and Android installs an update only
 when its signer matches the installed app. So a debug-key APK never updates

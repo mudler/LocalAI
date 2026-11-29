@@ -17,14 +17,14 @@ The app needs Android 8.0 (API level 26) or later on a 64-bit ARM device (`arm64
 The app is not in an app store. You download the APK file from the LocalAI releases and install it yourself ("sideloading").
 
 1. When the app is released, open the [latest release](https://github.com/mudler/LocalAI/releases/latest) in the browser on your phone.
-2. Download `LocalAI-Android.apk`.
+2. Download `LocalAI-Android.apk` for the stable app. If the release offers only `LocalAI-Android-experimental-debug-key.apk`, that is the development app for manual testing. Each build uses a new signing key: to replace a previous development build, uninstall it first. This removes its saved servers and sign-ins but does not affect the stable app.
 3. Open the downloaded file. Android asks if the browser may install unknown apps.
 4. Select **Settings**, turn on **Allow from this source**, and go back.
 5. Select **Install**.
 
 Android asks for the consent in step 4 only once for each browser. The app cannot skip or change this step.
 
-The release also has `LocalAI-Android.apk.sha256`. To check the download on a computer before you copy the file to the phone, run this command in the folder with both files:
+Download the matching `.apk.sha256` file. To check the download on a computer before you copy the file to the phone, run this command in the folder with both files (substitute the experimental filename if needed):
 
 ```bash
 sha256sum --check LocalAI-Android.apk.sha256
