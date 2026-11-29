@@ -72,7 +72,18 @@ describe('server launch', () => {
     const l = buildServerLaunch(c, '/d', { PATH: '/usr/bin', APPIMAGE: '/x.AppImage', ELECTRON_RUN_AS_NODE: '1', LD_LIBRARY_PATH: '/tmp/.mount/usr/lib' }, undefined, {
       env: { LOCALAI_THREADS: '4' },
     })
-    expect(l.env).toEqual({ PATH: '/usr/bin', LOCALAI_THREADS: '4', LOCALAI_BASE_PATH: '/d' })
+    expect(l.env).toEqual({ PATH: '/usr/bin', LOCALAI_THREADS: '4', LOCALAI_BASE_PATH: '/d', LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH: 'true' })
+  })
+
+  it('preserves a host grants opt-out from the environment or Settings', () => {
+    const key = 'LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH'
+    expect(buildServerLaunch(c, '/d', { [key]: 'false' }).env[key]).toBe('false')
+    expect(buildServerLaunch(c, '/d', { [key]: 'true' }, undefined, { env: { [key]: 'false' } }).env[key]).toBe('false')
+  })
+
+  it('keeps the server default for host grants when exposed to the network', () => {
+    const l = buildServerLaunch({ ...c, address: '0.0.0.0:8080' }, '/d', {})
+    expect(l.env.LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH).toBeUndefined()
   })
 
   it('sets the server base folder to the data folder, over an inherited or user value', () => {
