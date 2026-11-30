@@ -100,5 +100,10 @@ func New(opts Options) (*Backend, error) {
 		}
 		*t.dst = p
 	}
+	// An add-on restart (or a crash) leaves the folders of its sandboxes,
+	// with their disk images, behind.
+	if err := sweepOnce(opts.StateDir); err != nil {
+		return nil, err
+	}
 	return b, nil
 }
