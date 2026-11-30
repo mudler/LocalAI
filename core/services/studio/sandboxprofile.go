@@ -339,6 +339,11 @@ func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (Sandb
 	return v, nil
 }
 
+// AddonProfilePreparer schedules a cache warmup on the commands provider.
+type AddonProfilePreparer interface {
+	PrepareProfile(ctx context.Context, user, conv, addon, profile string) error
+}
+
 // SetSandboxProfile sets the profile of a chat. An empty profile goes back to
 // the agent's or the default. The sandbox restarts on the next command: the
 // files stay, running processes and installed packages are lost.
@@ -351,6 +356,7 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 	if rec.Kind == session.KindSubAgent {
 		return ErrSubAgentReadOnly
 	}
+	var prepareAddon string
 	if profile != "" {
 		cat, ok := s.profileCatalogOf(ctx, p)
 		if !ok {
@@ -366,12 +372,26 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 		if !pol.Allows(profile, p, s.profileRole(ctx, p)) {
 			return ErrSandboxProfileNotAllowed
 		}
+		// Prepare only the current release. When pinned, Resolve owns the
+		// choice of the previous digest; do not rotate the cache under it.
+		if !pol.Pinned(profile) {
+			prepareAddon = cat.Addon
+		}
 	}
 	if err := s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
 		st.Profile = profile
 		return nil
 	}); err != nil {
 		return err
+	}
+	if preparer, ok := s.d.AddonTools.(AddonProfilePreparer); ok && prepareAddon != "" {
+		// The same eligibility as the picker: a stored preference does not
+		// authorize work for a disabled, out-of-scope or host commands provider.
+		if cmds, err := s.commandsFor(ctx, p, rec); err == nil && cmds.State == CommandsAvailable && cmds.Provider == prepareAddon && cmds.Isolation == "isolated" {
+			// Best effort: older add-ons prepare on first use. The owner only
+			// acknowledges scheduling; it never waits for the image here.
+			_ = preparer.PrepareProfile(ctx, p, conv, prepareAddon, profile)
+		}
 	}
 	s.publishEgress(p, conv, "")
 	return nil

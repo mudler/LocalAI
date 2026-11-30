@@ -542,6 +542,13 @@ func (c *Chat) onHarnessEvent(e Event) {
 		e.Tool = capTool(e.Tool)
 		c.flushReasoning(ctx, turn)
 		c.flushText(ctx, turn)
+	case KindToolProgress:
+		if len(e.IDs) != 1 || e.IDs[0] == "" || e.Tool == nil {
+			return
+		}
+		// Ephemeral: do not flush text, attach a card or append a transcript line.
+		e = NewToolProgress(e.IDs[0], e.Tool.Progress)
+		e.Turn = turn
 	case KindToolEnd:
 		e.Tool = capTool(e.Tool)
 		if e.Tool != nil {

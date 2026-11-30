@@ -724,6 +724,20 @@ func eventJSON(ev session.Event) schema.ChatsEvent {
 	}
 	if ev.Tool != nil {
 		out.Tool = &schema.ChatsToolEvent{Name: ev.Tool.Name, Summary: ev.Tool.Summary, OK: ev.Tool.OK, Output: ev.Tool.Output, Seq: ev.Tool.Seq}
+		switch ev.Kind {
+		case session.KindToolStart, session.KindToolProgress, session.KindToolEnd:
+			if len(ev.IDs) == 1 {
+				out.Tool.CallID = ev.IDs[0]
+			}
+			out.IDs = nil // tool callers consume call_id, not a second copy in ids
+		}
+		if ev.Kind == session.KindToolProgress {
+			var progress *schema.ChatsToolProgress
+			if p := ev.Tool.Progress; p != nil {
+				progress = &schema.ChatsToolProgress{Message: p.Message, Percent: p.Percent}
+			}
+			out.Tool.Progress = &progress
+		}
 		if ev.Tool.Card != nil {
 			out.Tool.App = appJSON(ev.Tool.Card.App, false)
 			out.Tool.Card = toolCardJSON(ev.Tool.Card)

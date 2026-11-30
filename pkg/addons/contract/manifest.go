@@ -9,6 +9,7 @@ import (
 	"io"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -139,7 +140,8 @@ func (r VersionRange) isHostAPI() bool {
 // through the tool search).
 // Level 12: capabilities.events (event types an add-on reports to watches) and
 // capabilities.connector.kinds[].actions (buttons on a message).
-const HostFeatureLevel uint64 = 12
+// Level 13: optional resource preparation actions and per-invocation progress readers.
+const HostFeatureLevel uint64 = 13
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -178,6 +180,11 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	for _, d := range m.Capabilities.ToolDefinitions {
+		if d.Preparation != nil || d.Progress {
+			return 13
+		}
+	}
 	if len(m.Capabilities.Events) > 0 || m.usesConnectorActions() {
 		return 12
 	}
@@ -638,6 +645,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 		return fmt.Errorf("invalid capabilities")
 	}
 	for _, d := range c.ToolDefinitions {
+		if d.Preparation != nil && slices.Contains(c.AdminTools, d.Name) {
+			return fmt.Errorf("tool %s: an administrator tool cannot serve preparation", d.Name)
+		}
 		if d.Kind == ToolKindAction && !c.Actions {
 			return fmt.Errorf("tool %s is an action tool but the add-on does not declare actions", d.Name)
 		}

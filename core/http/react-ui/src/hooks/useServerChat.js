@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { chatsApi, chatLoopsApi, chatProjectsApi } from '../utils/api'
 import { eventPayload, retryDelay, resumeUrl } from '../utils/streamRetry'
-import { emptyLive, liveSteps, foldMs, reasoningDelta, textDelta, toolStart, toolEnd, cardResult, cardFromMessages, liveCardWanted, consentAsk } from '../utils/chatLive'
+import { emptyLive, liveSteps, foldMs, reasoningDelta, textDelta, toolStart, toolProgress, toolEnd, cardResult, cardFromMessages, liveCardWanted, consentAsk } from '../utils/chatLive'
 import { notifyTurnEnd } from './useWorkspaceFeed'
 import { pushUsage } from '../utils/chatFoot'
 import { inferenceCall } from '../utils/inferenceCall'
@@ -12,7 +12,7 @@ import { rememberIncognitoChat, setIncognitoMarker } from '../utils/incognito'
 
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
-  'turn_start', 'text', 'reasoning', 'tool_start', 'tool_end', 'checkpoint',
+  'turn_start', 'text', 'reasoning', 'tool_start', 'tool_progress', 'tool_end', 'checkpoint',
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
@@ -268,6 +268,7 @@ export function useServerChat({ seed = null } = {}) {
       text: (e) => { piece(); setLive(l => ({ ...textDelta(l, e.text || ''), phase: 'text' })) },
       reasoning: (e) => { piece(); setLive(l => ({ ...reasoningDelta(l, e.text || ''), phase: 'reasoning' })) },
       tool_start: (e) => { newRequest(); setLive(l => ({ ...toolStart(l, e.tool), phase: 'tool' })) },
+      tool_progress: (e) => setLive(l => toolProgress(l, e.tool)),
       tool_end: (e) => {
         setLive(l => ({ ...toolEnd(l, e.tool), phase: 'after-tool' }))
         // The call ended, so a card kept with the chat is answered.

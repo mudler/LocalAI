@@ -37,14 +37,15 @@ var (
 )
 
 type Policy struct {
-	Ceiling           string            `json:"chats_egress_ceiling"`
-	Default           string            `json:"chats_egress_default"`
-	AllowPrivate      bool              `json:"chats_egress_allow_private"`
-	Ports             string            `json:"chats_egress_ports"`
-	ExtraRegistries   string            `json:"chats_egress_extra_registries"`
-	AllowedHosts      string            `json:"chats_egress_allowed_hosts"`
-	ToolProviders     map[string]string `json:"chats_tool_providers"`
-	AutoUpgradeAddons bool              `json:"auto_upgrade_addons"`
+	PreparationDefaults []PreparationDefault `json:"preparation_defaults,omitempty"`
+	Ceiling             string               `json:"chats_egress_ceiling"`
+	Default             string               `json:"chats_egress_default"`
+	AllowPrivate        bool                 `json:"chats_egress_allow_private"`
+	Ports               string               `json:"chats_egress_ports"`
+	ExtraRegistries     string               `json:"chats_egress_extra_registries"`
+	AllowedHosts        string               `json:"chats_egress_allowed_hosts"`
+	ToolProviders       map[string]string    `json:"chats_tool_providers"`
+	AutoUpgradeAddons   bool                 `json:"auto_upgrade_addons"`
 	// ConnectorFilesCeiling is the largest file, in bytes, that a connector
 	// moves in either direction. Zero means contract.DefaultFileCeilingBytes.
 	// A document written before this key existed has none; MarshalJSON always
@@ -103,14 +104,15 @@ type sandboxProfilesWire struct {
 // false clears a boolean; a null provider value deletes that individual pin.
 // Null is invalid for every other field, including the provider map itself.
 type Patch struct {
-	Ceiling           *string            `json:"chats_egress_ceiling,omitempty"`
-	Default           *string            `json:"chats_egress_default,omitempty"`
-	AllowPrivate      *bool              `json:"chats_egress_allow_private,omitempty"`
-	Ports             *string            `json:"chats_egress_ports,omitempty"`
-	ExtraRegistries   *string            `json:"chats_egress_extra_registries,omitempty"`
-	AllowedHosts      *string            `json:"chats_egress_allowed_hosts,omitempty"`
-	ToolProviders     map[string]*string `json:"chats_tool_providers,omitempty"`
-	AutoUpgradeAddons *bool              `json:"auto_upgrade_addons,omitempty"`
+	PreparationDefaults *[]PreparationDefault `json:"preparation_defaults,omitempty"`
+	Ceiling             *string               `json:"chats_egress_ceiling,omitempty"`
+	Default             *string               `json:"chats_egress_default,omitempty"`
+	AllowPrivate        *bool                 `json:"chats_egress_allow_private,omitempty"`
+	Ports               *string               `json:"chats_egress_ports,omitempty"`
+	ExtraRegistries     *string               `json:"chats_egress_extra_registries,omitempty"`
+	AllowedHosts        *string               `json:"chats_egress_allowed_hosts,omitempty"`
+	ToolProviders       map[string]*string    `json:"chats_tool_providers,omitempty"`
+	AutoUpgradeAddons   *bool                 `json:"auto_upgrade_addons,omitempty"`
 	// ConnectorFilesCeiling changes the host ceiling of connector files; zero
 	// clears it to the default.
 	ConnectorFilesCeiling *int64 `json:"connector_files_ceiling_bytes,omitempty"`
@@ -282,6 +284,7 @@ type Snapshot struct {
 }
 
 func clone(s Snapshot) Snapshot {
+	s.Policy.PreparationDefaults = slices.Clone(s.Policy.PreparationDefaults)
 	s.Policy.ToolProviders = maps.Clone(s.Policy.ToolProviders)
 	s.Policy.SandboxProfiles.Access = maps.Clone(s.Policy.SandboxProfiles.Access)
 	s.Policy.SandboxProfiles.PinPrevious = slices.Clone(s.Policy.SandboxProfiles.PinPrevious)
@@ -293,6 +296,9 @@ func validPin(k, v string) bool {
 }
 
 func validate(p Policy) error {
+	if err := validatePreparationDefaults(p.PreparationDefaults); err != nil {
+		return err
+	}
 	for _, s := range []string{p.Ceiling, p.Default, p.Ports, p.ExtraRegistries, p.AllowedHosts} {
 		if len(s) > 8192 {
 			return ErrInvalid
@@ -333,6 +339,9 @@ func confirmedPrivate(phrase *string) bool {
 
 func apply(s Snapshot, p Patch) (Snapshot, error) {
 	s = clone(s)
+	if p.PreparationDefaults != nil {
+		s.Policy.PreparationDefaults = slices.Clone(*p.PreparationDefaults)
+	}
 	for _, f := range []struct {
 		to   *string
 		from *string

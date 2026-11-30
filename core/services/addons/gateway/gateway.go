@@ -166,6 +166,10 @@ func (g *Gateway) Dispatch(ctx context.Context, actor contract.Actor, request co
 // dispatchLocal serves a request on the owner itself, with no forwarding.
 func (g *Gateway) dispatchLocal(ctx context.Context, actor contract.Actor, request contract.Request) (contract.Result, error) {
 	switch request.Action {
+	case ActionCreateProgress, ActionToolProgress:
+		return g.toolProgress(ctx, actor, request)
+	case ActionPrepareResource:
+		return g.prepareSelectedResource(ctx, actor, request)
 	case ActionHostSettingsRead, ActionHostSettingsUpdate:
 		return g.hostSettingsAction(ctx, actor, request)
 	case "catalog-search", "catalog-details", "catalog-sources", "catalog-source-save", "catalog-source-refresh", "addons-installed":

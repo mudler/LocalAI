@@ -23,10 +23,13 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Config is the model endpoint that every chat of a harness uses.
 type Config struct {
+	// WithToolProgress installs the add-on adapter's observer on a tool invocation.
+	WithToolProgress func(context.Context, func(*contract.ToolProgress)) context.Context
 	// LLM, when set, gives the model of a chat: its client, its name and its
 	// context size. nib then uses that client and builds no provider of its own,
 	// so the host can serve the model in process. Provider, BaseURL, APIKey and
@@ -115,7 +118,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	if len(hostTools) > 0 {
 		var tr mcp.Transport
 		var err error
-		if srv, tr, err = newToolServer(hostTools); err != nil {
+		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit); err != nil {
 			return nil, err
 		}
 		transports = append(transports, tr)
@@ -294,17 +297,25 @@ func (h *hsession) baseCallbacks() chat.Callbacks {
 			h.emit(session.Event{Kind: session.KindCompacted, Before: before, After: after})
 		},
 		OnToolStart: func(ts chat.ToolStart) {
-			h.emit(session.Event{Kind: session.KindToolStart, Tool: &session.ToolEvent{
+			h.emit(session.Event{Kind: session.KindToolStart, IDs: toolCallIDs(ts.ID), Tool: &session.ToolEvent{
 				Name: ts.Name, Summary: session.Summarize(json.RawMessage(ts.Arguments)),
 			}})
 		},
 		OnToolResult: func(r chat.ToolResult) {
-			h.emit(session.Event{Kind: session.KindToolEnd, Tool: &session.ToolEvent{
+			h.emit(session.Event{Kind: session.KindToolEnd, IDs: toolCallIDs(r.ID), Tool: &session.ToolEvent{
 				Name: r.Name, Summary: session.Summarize(json.RawMessage(r.Arguments)),
 				OK: toolOK(r), Output: session.CapText(r.Result, 2048),
 			}})
 		},
 	}
+}
+
+// IDs carries the upstream call identity, not the event sequence or transcript seq.
+func toolCallIDs(id string) []string {
+	if id == "" {
+		return nil
+	}
+	return []string{id}
 }
 
 func (h *hsession) Send(ctx context.Context, text string) error {

@@ -1178,6 +1178,8 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 		return ToolResult{}, gateway.ErrUnavailable
 	}
 	request := contract.Request{AddonID: app.ID, ResourceID: resource, OperationID: op, Generation: app.Generation, Arguments: body}
+	stopProgress := watchToolProgress(ctx, t.backend.Dispatch, t.newID, actor, request, def.Kind, app.ToolDefinitions)
+	defer stopProgress()
 	if def.Kind == contract.ToolKindAction {
 		ab, ok := t.backend.(ActBackend)
 		if !ok {

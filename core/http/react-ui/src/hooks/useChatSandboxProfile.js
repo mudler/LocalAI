@@ -17,30 +17,41 @@ export function useChatSandboxProfile(chatId, tick) {
   const [error, setError] = useState('')
   const [own, setOwn] = useState(0)
   const [choice, setChoice] = useState('')
-  const latest = useRef({ state, choice })
-  latest.current = { state, choice }
+  const latest = useRef({ state, choice, chatId })
+  latest.current = { state, choice, chatId }
+  const selectionRevision = useRef(0)
   const polling = needsPolling(state)
 
   useEffect(() => {
     let live = true
+    // A GET started before an accepted PUT must not overwrite its response.
+    const revision = selectionRevision.current
     const read = chatId ? chatSandboxProfileApi.get(chatId) : chatSandboxProfileApi.list().then(draftView)
     read
-      .then((res) => { if (live) { setState({ ...empty, ...res }); setLoaded(true) } })
-      .catch(() => { if (live) { setState(empty); setLoaded(true) } })
+      .then(res => {
+        if (!live || revision !== selectionRevision.current) return
+        setState({ ...empty, ...res }); setLoaded(true)
+      })
+      .catch(() => {
+        if (!live || revision !== selectionRevision.current) return
+        setState(empty); setLoaded(true)
+      })
     return () => { live = false }
   }, [chatId, tick, own])
 
   useEffect(() => {
     if (!polling) return undefined
-    const id = setInterval(() => setOwn(n => n + 1), POLL_MS)
-    return () => clearInterval(id)
-  }, [polling])
+    const id = setTimeout(() => setOwn(n => n + 1), POLL_MS)
+    return () => clearTimeout(id)
+  }, [chatId, polling, state])
 
   const setProfile = useCallback(async (profile) => {
     setError('')
     if (!chatId) { setChoice(profile); return }
     try {
       const res = await chatSandboxProfileApi.set(chatId, profile)
+      if (latest.current.chatId !== chatId) return
+      selectionRevision.current++
       setState({ ...empty, ...res })
     } catch (e) {
       setError(errorKey(e) || 'saveError')
@@ -55,7 +66,13 @@ export function useChatSandboxProfile(chatId, tick) {
     setChoice('')
     if (!id || !profile) return ''
     try {
-      await chatSandboxProfileApi.set(id, profile)
+      const res = await chatSandboxProfileApi.set(id, profile)
+      // createChat may already have switched this hook to the new chat.
+      // Otherwise its first GET on navigation will read the scheduled state.
+      if (latest.current.chatId === id) {
+        selectionRevision.current++
+        setState({ ...empty, ...res })
+      }
       return ''
     } catch (e) {
       return errorKey(e) || 'saveError'

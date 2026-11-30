@@ -35,6 +35,7 @@ protocol: field Startup.Limits contract.Limits "json:\"limits\""
 protocol: field Startup.DataDir string "json:\"dataDir,omitempty\""
 protocol: field Startup.HostEndpoint string "json:\"hostEndpoint,omitempty\""
 protocol: field Startup.HostCredential string "json:\"hostCredential,omitempty\""
+protocol: field Startup.Preparation []contract.PreparationHint "json:\"preparation,omitempty\""
 protocol: method (Startup) GoString() string
 protocol: method (Startup) LogValue() slog.Value
 protocol: method (Startup) String() string
@@ -68,6 +69,9 @@ argutil: func PlainJSON(v any) json.RawMessage
 argutil: func Runes(s string, n int) (string, bool)
 argutil: func SplitArgs(arguments json.RawMessage) (string, map[string]json.RawMessage, error)
 argutil: func Sum64(parts ...string) uint64
+progress: type Store struct
+progress: method (*Store) Begin(env contract.Envelope) (report func(*contract.ToolProgress), finish func())
+progress: method (*Store) Read(env contract.Envelope) (contract.Result, error)
 contract: type Capabilities struct
 contract: field Capabilities.Service bool "json:\"service,omitempty\""
 contract: field Capabilities.Tools []string "json:\"tools,omitempty\""
@@ -121,6 +125,10 @@ contract: field Limits.ArtifactQuotaBytes int64 "json:\"artifactQuotaBytes\""
 contract: field Limits.ArtifactCount int64 "json:\"artifactCount\""
 contract: field Limits.Concurrency int64 "json:\"concurrency\""
 contract: method (Limits) Validate() error
+contract: type PreparationHint struct
+contract: field PreparationHint.Kind string "json:\"kind\""
+contract: field PreparationHint.Default string "json:\"default,omitempty\""
+contract: field PreparationHint.Eligible []string "json:\"eligible\""
 contract: type Preview struct
 contract: field Preview.OperationID string "json:\"operationId\""
 contract: field Preview.Revision contract.Revision "json:\"revision\""
@@ -149,6 +157,10 @@ contract: imethod Runtime.OpenOutput(context.Context, contract.Envelope, string)
 contract: imethod Runtime.Preview(context.Context, contract.Envelope) (contract.Preview, error)
 contract: imethod Runtime.Read(context.Context, contract.Envelope) (contract.Result, error)
 contract: imethod Runtime.Receipt(context.Context, string) (contract.Receipt, error)
+contract: type ToolProgress struct
+contract: field ToolProgress.Message string "json:\"message\""
+contract: field ToolProgress.Percent *int "json:\"percent,omitempty\""
+contract: method (ToolProgress) Valid() bool
 contract: type Authority struct
 contract: field Authority.Actor contract.Actor "json:\"actor\""
 contract: field Authority.Scope string "json:\"scope\""
@@ -238,6 +250,8 @@ contract: field ToolDefinition.InputSchema json.RawMessage "json:\"inputSchema\"
 contract: field ToolDefinition.Approval string "json:\"approval,omitempty\""
 contract: field ToolDefinition.ApprovalOverridable bool "json:\"approvalOverridable,omitempty\""
 contract: field ToolDefinition.UIOnly bool "json:\"uiOnly,omitempty\""
+contract: field ToolDefinition.Progress bool "json:\"progress,omitempty\""
+contract: field ToolDefinition.Preparation *contract.ResourcePreparation "json:\"preparation,omitempty\""
 contract: field ToolDefinition.Deferred bool "json:\"deferred,omitempty\""
 contract: field ToolDefinition.Enumerates bool "json:\"enumerates,omitempty\""
 contract: field ToolDefinition.Shadows string "json:\"shadows,omitempty\""
@@ -387,6 +401,10 @@ contract: type ResourceList struct
 contract: field ResourceList.Tool string "json:\"tool\""
 contract: field ResourceList.Items string "json:\"items,omitempty\""
 contract: method (ResourceList) ItemsKey() string
+contract: type ResourcePreparation struct
+contract: field ResourcePreparation.Kind string "json:\"kind\""
+contract: field ResourcePreparation.Keys []string "json:\"keys\""
+contract: method (ResourcePreparation) AllowsHint(h *contract.PreparationHint) bool
 contract: type SearchFilter struct
 contract: field SearchFilter.ID string "json:\"id\""
 contract: field SearchFilter.Type string "json:\"type\""

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -246,13 +247,46 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref
 	}
 	budget := time.NewTimer(d.o.WaitBudget)
 	defer budget.Stop()
-	select {
-	case <-pl.done:
-		return pl.err
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-budget.C:
-		return fmt.Errorf("it is still being prepared after %d minutes", int(d.o.WaitBudget.Minutes()))
+	// Register the observer only for a live wait. In particular a cache hit,
+	// failure in backoff or a background preparation has no tool indicator.
+	var tick <-chan time.Time
+	observe, _ := ctx.Value(waitObserverKey{}).(func(*contract.ToolProgress))
+	last := -2
+	report := func() {
+		_, total := pl.progress.Bytes()
+		percent := -1
+		if total > 0 {
+			percent = min(int(pl.progress.Fraction()*100), 99)
+		}
+		if percent == last {
+			return
+		}
+		last = percent
+		profile, _ := d.profile(id)
+		w := &contract.ToolProgress{Message: "Preparing the " + profile.Title + " image"}
+		if percent >= 0 {
+			w.Percent = &percent
+		}
+		observe(w)
+	}
+	if observe != nil && ctx.Err() == nil && !isDone(pl) {
+		report()
+		defer observe(nil)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		tick = ticker.C
+	}
+	for {
+		select {
+		case <-pl.done:
+			return pl.err
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-budget.C:
+			return fmt.Errorf("it is still being prepared after %d minutes", int(d.o.WaitBudget.Minutes()))
+		case <-tick:
+			report()
+		}
 	}
 }
 
@@ -335,30 +369,41 @@ func (d *Delivery) noteCurrent(ctx context.Context, cache sandbox.ImageCache, id
 	}
 }
 
-// Prepull gets the new image of each profile this host used before, in the
-// background, so the first call after an upgrade does not wait for it. A
-// profile that was never used is not pulled: it would cost bandwidth and disk
-// for nothing. The pulls run one after the other.
-func (d *Delivery) Prepull(ctx context.Context) {
+// Prepare warms one profile without creating a sandbox or falling back to base.
+// Call from a background worker; a command arriving meanwhile joins the pull.
+func (d *Delivery) Prepare(ctx context.Context, id string) {
+	if _, err := d.resolve(ctx, id, false, Caps{}); err != nil {
+		xlog.Warn("sandbox: could not prepare the image ahead of use", "profile", id, "error", err)
+	}
+}
+
+// Prepull warms the owner's chosen default and refreshes changed images this
+// host used before. A provider with no trusted startup hint does neither.
+func (d *Delivery) Prepull(ctx context.Context, hint *contract.PreparationHint) {
+	if hint == nil {
+		return
+	}
 	cache, err := d.o.Cache()
 	if err != nil || cache == nil {
 		return
 	}
+	def := hint.Default
+	if def != "" && d.Current(def) == "" {
+		def = Base
+	} // release has no image for its default
+	if slices.Contains(hint.Eligible, def) {
+		d.Prepare(ctx, def)
+	}
 	d.mu.Lock()
-	var todo []string
-	for _, p := range d.o.Declared {
-		if ref := d.o.Images[p.ID]; ref != "" && d.rec[p.ID].Current != "" && d.rec[p.ID].Current != ref {
-			todo = append(todo, p.ID)
+	var ids []string
+	for id, r := range d.rec {
+		if id != def && slices.Contains(hint.Eligible, id) && r.Current != "" && d.Current(id) != "" && r.Current != d.Current(id) {
+			ids = append(ids, id)
 		}
 	}
 	d.mu.Unlock()
-	for _, id := range todo {
-		ref := d.o.Images[id]
-		if err := d.ensure(ctx, cache, id, ref); err != nil {
-			xlog.Warn("sandbox: could not pull the new image ahead of use", "profile", id, "error", err)
-			continue
-		}
-		d.noteCurrent(ctx, cache, id, ref)
+	for _, id := range ids {
+		d.Prepare(ctx, id)
 	}
 }
 
