@@ -415,6 +415,7 @@ const (
 	// The life of a write of an add-on that waits for a paired sender to
 	// confirm it in the chat.
 	HostNoteHoldWaiting   = "hold_waiting"
+	NoteHeldSSH           = "confirmed_ssh_result"
 	HostNoteHoldConfirmed = "hold_confirmed"
 	HostNoteHoldCancelled = "hold_cancelled"
 	HostNoteHoldExpired   = "hold_expired"

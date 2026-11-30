@@ -2,7 +2,12 @@ package files_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	chatstore "github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/jsonstore"
 	"log/slog"
 	"strings"
 
@@ -250,4 +255,37 @@ var _ = Describe("the file tools of the model", func() {
 		Expect(err).NotTo(HaveOccurred(), "list_files with no arguments")
 		Expect(out).To(ContainSubstring("secret.txt"))
 	})
+})
+
+var _ = It("charges concurrent retained SSH output to one chat and rolls back short transfers", func() {
+	ctx := context.Background()
+	bs, err := blob.NewFS(GinkgoT().TempDir())
+	Expect(err).NotTo(HaveOccurred())
+	ws, err := jsonstore.New("", bs, jsonstore.Options{Admin: files.AdminPrincipal})
+	Expect(err).NotTo(HaveOccurred())
+	f := files.New(ws, files.WithOutputQuota(12))
+	a := workspace.Actor{Principal: "owner", ChatID: "fixture"}
+	chats, err := chatstore.NewJSON(GinkgoT().TempDir())
+	Expect(err).NotTo(HaveOccurred())
+	Expect(chats.CreateChat(ctx, session.ChatRecord{Principal: a.Principal, ID: a.ChatID})).To(Succeed())
+	f.SetOutputStore(chats)
+	for _, bad := range []string{"short", "longer-than-nine"} {
+		path, err := f.SaveOutput(ctx, a, "stdout.txt", 9, strings.NewReader(bad))
+		Expect(err).To(HaveOccurred())
+		Expect(path).To(BeEmpty())
+		exists, err := bs.Exists(ctx, fmt.Sprintf("%x", sha256.Sum256([]byte(bad))))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exists).To(BeFalse())
+	}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { _, e := f.SaveOutput(ctx, a, "stdout.txt", 9, strings.NewReader("123456789")); results <- e }()
+	}
+	first, second := <-results, <-results
+	Expect((first == nil) != (second == nil)).To(BeTrue())
+	Expect(chats.DeleteChat(ctx, a.Principal, a.ChatID)).To(Succeed())
+	a.ChatID = "replacement"
+	Expect(chats.CreateChat(ctx, session.ChatRecord{Principal: a.Principal, ID: a.ChatID})).To(Succeed())
+	_, err = f.SaveOutput(ctx, a, "stderr.txt", 12, strings.NewReader("123456789012"))
+	Expect(err).NotTo(HaveOccurred())
 })

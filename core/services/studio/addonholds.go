@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/connectortext"
@@ -62,6 +63,8 @@ type AddonHeld struct {
 
 // AddonHeldResult is what a confirmed proposal did.
 type AddonHeldResult struct {
+	// SSHResult is bounded tool-result JSON, for the confirmed chat only.
+	SSHResult string
 	// Applied is false when the add-on refused it at the apply, for example
 	// because the target changed since the preview. Nothing was sent then.
 	Applied bool
@@ -464,7 +467,7 @@ func (c *Connectors) answerHold(ctx context.Context, b connectors.Binding, m con
 	if err != nil || !won {
 		return v.T("hold.closed"), true
 	}
-	res, err := holds.ConfirmHeld(ctx, owner, p.Target, p.Content)
+	res, err := holds.ConfirmHeld(hostops.WithBinding(ctx, hostops.Binding{Principal: owner, ChatID: p.Source.Chat}), owner, p.Target, p.Content)
 	if err == nil && !res.Applied {
 		err = &AddonHoldFailure{Reason: "stale"}
 	}
@@ -483,6 +486,14 @@ func (c *Connectors) answerHold(ctx context.Context, b connectors.Binding, m con
 	c.holdAudit(ctx, proposals.ActionConfirm, p, detail)
 	c.recordHoldEvent(p, OutcomeConfirmed, reasonChatConfirmed, 0, m.SenderID)
 	text := v.T("hold.done", "title", p.Summary)
+	if res.SSHResult != "" {
+		// Keep this as a tool entry (not a truncated, display-only host note).
+		// The next connector message receives it as untrusted tool data.
+		if err := c.svc.RecordSSHResult(context.WithoutCancel(ctx), owner, p.Source.Chat, p.Target, res.SSHResult); err != nil {
+			c.log.Warn("studio: could not record confirmed SSH receipt", "proposal", p.ID)
+		}
+		return text + "\n" + res.SSHResult, true
+	}
 	if res.Link != "" {
 		text += " " + res.Link
 	} else if res.ID != "" {

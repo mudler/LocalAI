@@ -120,15 +120,19 @@ func (s *Service) Tools(x session.Access) []session.Tool {
 				}
 				return b.String(), nil
 			})},
-		{Name: "read_file", Description: "Read a file of the user's: a text file, or the text of a PDF, Word, Excel or PowerPoint file (pages, sheets and slides start with a ## heading). Long files are read in parts with offset (first line, 1-based) and limit (number of lines, at most 2000).",
-			Schema: obj(pathProp+`,"offset":{"type":"integer","minimum":1},"limit":{"type":"integer","minimum":1}`, "path"),
+		{Name: "read_file", Description: "Read a file of the user's: a text file, or the text of a PDF, Word, Excel or PowerPoint file (pages, sheets and slides start with a ## heading). Captured /workspace/output/ files use byteOffset (zero-based). Long files are read in parts with offset (first line, 1-based) and limit (number of lines, at most 2000).",
+			Schema: obj(pathProp+`,"byteOffset":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":1},"limit":{"type":"integer","minimum":1}`, "path"),
 			Run: call(func(ctx context.Context, raw json.RawMessage) (string, error) {
 				in, err := session.DecodeArgs[struct {
 					Path          string
+					ByteOffset    int64
 					Offset, Limit int
 				}](raw)
 				if err != nil {
 					return "", err
+				}
+				if strings.HasPrefix(in.Path, OutputPrefix) {
+					return s.outputPage(ctx, a, in.Path, in.ByteOffset)
 				}
 				t, err := place.Resolve(in.Path)
 				if err != nil {

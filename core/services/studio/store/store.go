@@ -139,6 +139,11 @@ type ResumableTurn struct {
 
 // Store is the studio loop's storage.
 type Store interface {
+	PutOutput(ctx context.Context, user, id, key string, data []byte, quota int64) error
+	ReadOutput(ctx context.Context, user, id, key string) ([]byte, error)
+	AppendSSHOnce(ctx context.Context, user, id, op, text string) error
+	// HeldSSHResult returns the most recent confirmed SSH tool entry if no later user turn consumed it.
+	HeldSSHResult(ctx context.Context, principal, chatID string) (string, error)
 	session.Store
 	// PartialStore keeps the text of the answer being written.
 	session.PartialStore

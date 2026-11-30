@@ -44,6 +44,11 @@ export function addonChange(text) {
     const undoable = a.undoable === true && CHANGE_ID.test(changeId) && RESOURCE_ID.test(resourceId)
     return {
       kind: 'applied',
+      ...(m[1] === 'ssh' && m[2] === 'run' ? { streams: ['stdout','stderr'].flatMap(name => {
+        const path = a.result?.data?.[name + 'Path']
+        const match = typeof path === 'string' && /^\/workspace\/output\/([0-9a-f]{32})\/(stdout|stderr)\.txt$/.exec(path)
+        return match && match[2] === name ? [{ id: match[1], name: name + '.txt' }] : []
+      }) } : {}),
       addonId: m[1],
       action: typeof a.action === 'string' ? a.action : '',
       count: Number.isFinite(a.count) ? a.count : 0,

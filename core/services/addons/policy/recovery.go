@@ -26,7 +26,12 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 		return contract.Receipt{}, err
 	}
 	defer leave()
+	// Snapshot both while claim/release is excluded: even a lookup delayed
+	// across settlement must not pair an old Executing record with live=false.
+	b.mu.Lock()
 	r, ok := b.store.get(operationID)
+	_, live := b.live[operationID]
+	b.mu.Unlock()
 	if !ok || operationID == "" {
 		return contract.Receipt{}, ErrForbidden
 	}
@@ -42,9 +47,11 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 	default:
 		return contract.Receipt{}, ErrProposalClosed
 	}
-	b.mu.Lock()
-	_, live := b.live[operationID]
-	b.mu.Unlock()
+	if live && r.BrowserDelivery {
+		// Only this apply can deliver the full output. Do not query its slim
+		// journal receipt or mutate the proposal on the basis of that lookup.
+		return contract.Receipt{}, ErrUnavailable
+	}
 	instance, err := b.runtime(ctx, r.AddonID)
 	if err != nil {
 		b.markUnknown(r, live, "runtime unavailable for the receipt lookup")
@@ -70,7 +77,11 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 	}
 	switch receipt.State {
 	case contract.ReceiptCommitted:
-		b.settle(operationID, gateway.ProposalApplied, &receipt, reason)
+		deliveryErr := b.deliverBrowserSSH(ctx, r, receipt)
+		b.settleReceipt(operationID, gateway.ProposalApplied, &receipt, reason, deliveryErr == nil)
+		if deliveryErr != nil {
+			return contract.Receipt{}, deliveryErr
+		}
 	case contract.ReceiptRejected:
 		b.settle(operationID, gateway.ProposalRejected, &receipt, reason)
 	default:

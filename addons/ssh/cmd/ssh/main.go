@@ -29,6 +29,6 @@ func (r runtime) Connector(ctx context.Context, req contract.ConnectorRequest) (
 
 func main() {
 	os.Exit(protocol.Run(os.Args, func(st protocol.Startup) contract.Runtime {
-		return runtime{Runtime: tools.New().WithDataDir(st.DataDir)}
+		return runtime{Runtime: tools.New().WithDataDir(st.DataDir).WithOutputLimits(min(16<<20, st.Limits.ArtifactBytes), min(64<<20, st.Limits.ArtifactQuotaBytes))}
 	}))
 }

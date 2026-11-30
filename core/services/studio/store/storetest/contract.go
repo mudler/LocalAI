@@ -55,6 +55,31 @@ func Run(newStore New) {
 	// The loop's own transcript contract.
 	sessiontest.RunStoreSuite(func() session.Store { return newStore() })
 	runSearch(newStore)
+	It("serializes output publication with deletion and suppresses duplicate browser receipts", func() {
+		c := ctx()
+		s := newStore()
+		chat(s, "output-chat", "owner")
+		const key = "0123456789abcdef0123456789abcdef-stdout.txt"
+		done := make(chan error, 8)
+		for range 8 {
+			go func() { done <- s.AppendSSHOnce(c, "owner", "output-chat", "op", "receipt") }()
+		}
+		for range 8 {
+			Expect(<-done).To(Succeed())
+		}
+		entries, err := s.Entries(c, "output-chat", 0, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(entries).To(HaveLen(1))
+		go func() { done <- s.PutOutput(c, "owner", "output-chat", key, []byte("ok"), 16) }()
+		Expect(s.DeleteChat(c, "owner", "output-chat")).To(Succeed())
+		if err := <-done; err != nil {
+			Expect(err).To(MatchError(session.ErrNotFound))
+		}
+		Expect(s.PutOutput(c, "owner", "output-chat", key, []byte("late"), 16)).To(MatchError(session.ErrNotFound))
+		chat(s, "output-chat", "owner")
+		_, err = s.ReadOutput(c, "owner", "output-chat", key)
+		Expect(err).To(MatchError(session.ErrNotFound))
+	})
 
 	It("skill switches round-trip, survive a chat update and belong to the owner", func() {
 		s := newStore()

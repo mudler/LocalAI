@@ -199,3 +199,24 @@ var _ = Describe("a chat's add-on call", func() {
 		Expect(seen).To(Equal([]hostops.Binding{{Principal: "alice", ChatID: "chat1"}}))
 	})
 })
+
+type heldSSHBroker struct{ gateway.ProposalBroker }
+
+func (heldSSHBroker) Confirm(ctx context.Context, a contract.Actor, id, digest string) (gateway.Proposal, error) {
+	b, ok := hostops.BindingOf(ctx)
+	if !ok || b.ChatID != "ssh-chat" || b.Principal != a.UserID || !gateway.ChatConfirmed(ctx) {
+		return gateway.Proposal{}, gateway.ErrForbidden
+	}
+	return gateway.Proposal{ID: id, AddonID: "ssh", State: gateway.ProposalApplied, Receipt: &contract.Receipt{State: contract.ReceiptCommitted, Result: contract.Result{Payload: json.RawMessage(`{"source":"ssh","untrusted":true,"data":{"exitCode":7,"stdout":"example","stdoutPath":"/workspace/output/fixture/stdout.txt"}}`)}}}, nil
+}
+
+var _ = It("returns the SSH receipt from ConfirmHeld rather than a generic confirmation", func() {
+	s := &studioAddons{mode: auth.AddonModeNamedUser, gw: &gateway.Gateway{Proposals: heldSSHBroker{}, Revalidate: func(context.Context, contract.Actor) error { return nil }}}
+	ctx := hostops.WithBinding(context.Background(), hostops.Binding{Principal: "alice", ChatID: "ssh-chat"})
+	r, err := s.ConfirmHeld(ctx, "alice", "op", "digest")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(r.Applied).To(BeTrue())
+	Expect(r.SSHResult).To(ContainSubstring(`"exitCode":7`))
+	Expect(r.SSHResult).To(ContainSubstring(`"stdout":"example"`))
+	Expect(r.SSHResult).To(ContainSubstring(`"stdoutPath":"/workspace/output/fixture/stdout.txt"`))
+})

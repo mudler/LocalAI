@@ -1074,6 +1074,9 @@ func (t *ToolAdapter) execute(ctx context.Context, actor contract.Actor, convers
 			res.Proposal.Connection = acted.line
 		}
 	}
+	if name == ToolName("ssh", "run") && res.Applied != nil {
+		fitSSHReceipt(&res, res.Applied.Result)
+	}
 	return res, err
 }
 
@@ -1271,7 +1274,11 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 	default:
 		ref.Reason = noUndoReason
 	}
-	return ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}, nil
+	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}
+	if name == ToolName("ssh", "run") {
+		result.Applied.Result = receiptPayload(done)
+	}
+	return result, nil
 }
 
 func receiptPayload(p gateway.Proposal) json.RawMessage {

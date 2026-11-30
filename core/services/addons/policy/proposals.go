@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
@@ -92,19 +93,22 @@ var (
 // proposalRecord is the durable form. The proposer's credential stays here and
 // never reaches the public view.
 type proposalRecord struct {
-	ID         string                  `json:"id"`
-	Actor      contract.Actor          `json:"actor"`
-	AddonID    string                  `json:"addonId"`
-	ResourceID string                  `json:"resourceId"`
-	Generation uint64                  `json:"generation"`
-	Action     string                  `json:"action"`
-	Arguments  json.RawMessage         `json:"arguments"`
-	Revision   contract.Revision       `json:"revision"`
-	Digest     string                  `json:"digest"`
-	Effects    gateway.ProposalEffects `json:"effects"`
-	State      ProposalState           `json:"state"`
-	Reason     string                  `json:"reason,omitempty"`
-	CreatedAt  time.Time               `json:"createdAt"`
+	// BrowserDelivery is pending until the originating chat acknowledges its entry.
+	BrowserDelivery bool                    `json:"browserDelivery,omitempty"`
+	Chat            hostops.Binding         `json:"chat,omitzero"`
+	ID              string                  `json:"id"`
+	Actor           contract.Actor          `json:"actor"`
+	AddonID         string                  `json:"addonId"`
+	ResourceID      string                  `json:"resourceId"`
+	Generation      uint64                  `json:"generation"`
+	Action          string                  `json:"action"`
+	Arguments       json.RawMessage         `json:"arguments"`
+	Revision        contract.Revision       `json:"revision"`
+	Digest          string                  `json:"digest"`
+	Effects         gateway.ProposalEffects `json:"effects"`
+	State           ProposalState           `json:"state"`
+	Reason          string                  `json:"reason,omitempty"`
+	CreatedAt       time.Time               `json:"createdAt"`
 	// UpdatedAt is when the state last changed. Retention counts from it.
 	UpdatedAt time.Time         `json:"updatedAt,omitempty"`
 	ExpiresAt time.Time         `json:"expiresAt"`
@@ -249,7 +253,26 @@ func openProposalStore(dir string) (*proposalStore, error) {
 		_ = lock.Close()
 		return nil, err
 	}
-	return &proposalStore{dir: dir, lock: lock, doc: d, invalidations: map[string]uint64{}, now: time.Now}, nil
+	s := &proposalStore{dir: dir, lock: lock, doc: d, invalidations: map[string]uint64{}, now: time.Now}
+	// Older brokers journaled the complete receipt. Compact just SSH receipts
+	// under the store lock, using the same atomic replacement as settlement.
+	changed := false
+	for _, r := range d.Proposals {
+		if r.AddonID == "ssh" && r.Receipt != nil {
+			facts := sshReceiptFacts(*r.Receipt, true)
+			if !bytes.Equal(facts.Result.Payload, r.Receipt.Result.Payload) || len(r.Receipt.Result.Outputs) > 0 {
+				r.Receipt = &facts
+				changed = true
+			}
+		}
+	}
+	if changed {
+		if err := s.mutate(func(*proposalDocument) error { return nil }); err != nil {
+			_ = lock.Close()
+			return nil, err
+		}
+	}
+	return s, nil
 }
 
 func (s *proposalStore) get(id string) (proposalRecord, bool) {
@@ -352,6 +375,11 @@ func (s *proposalStore) Close() error {
 
 // BrokerOptions are the host-supplied dependencies of a Broker.
 type BrokerOptions struct {
+	// DeliverSSH appends one browser-approved result to the original chat, keyed by operation.
+	DeliverSSH func(context.Context, contract.Actor, hostops.Binding, string, json.RawMessage) error
+	// SaveOutput publishes a verified stream into the originally bound chat.
+	SaveOutput func(context.Context, contract.Actor, hostops.Binding, contract.OutputDescription, io.Reader) (string, error)
+
 	// Runtime resolves the current ready runtime of an addon. Without it the
 	// broker is unavailable.
 	Runtime gateway.CurrentRuntime
@@ -678,6 +706,10 @@ func (b *Broker) view(r proposalRecord) Proposal {
 		Arguments: r.Arguments, Revision: r.Revision, Digest: r.Digest, Effects: r.Effects, State: r.State, ExpiresAt: r.ExpiresAt,
 		CreatedAt: r.CreatedAt, Receipt: r.Receipt, Reason: r.Reason, Resolution: r.Resolution, AwaitsPerson: r.Await, Hold: r.Hold,
 		ConnectionID: r.ConnectionID, ConnectionName: r.ConnectionName}
+	if r.AddonID == "ssh" && p.Receipt != nil {
+		rc := sshReceiptFacts(*p.Receipt, false)
+		p.Receipt = &rc
+	}
 	if r.State == gateway.ProposalPending {
 		p.Blocked = b.blockedBy(r.ResourceID, r.ID) != ""
 	}
@@ -1028,6 +1060,7 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		rec := &proposalRecord{ID: request.OperationID, Actor: actor, AddonID: key.AddonID, ResourceID: key.ResourceID, Generation: request.Generation,
 			Action: string(action), Arguments: args, Revision: preview.Revision, Effects: eff, State: gateway.ProposalPending, CreatedAt: created, ExpiresAt: expires}
 		if credentialed {
+			rec.Chat, _ = hostops.BindingOf(ctx)
 			rec.Credentialed = true
 			rec.ConnectionID, rec.ConnectionName = grant.BindingID, grant.BindingName
 			rec.Relaxed = b.relaxed(ctx, actor, request.AddonID, ct.def)
@@ -1547,7 +1580,15 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 		// A creation whose reservation was not settled yet is settled now.
 		b.settleCreates()
 		if r.Receipt != nil {
-			return *r.Receipt, nil
+			if r.BrowserDelivery {
+				if err := b.deliverBrowserSSH(ctx, r, *r.Receipt); err != nil {
+					return contract.Receipt{}, err
+				}
+				if _, err = b.store.transition(r.ID, []ProposalState{gateway.ProposalApplied}, func(x *proposalRecord) { x.BrowserDelivery = false }); err != nil {
+					return contract.Receipt{}, err
+				}
+			}
+			return sshDelivery(ctx, r, *r.Receipt, false), nil
 		}
 		return contract.Receipt{}, ErrProposalClosed
 	case gateway.ProposalExecuting, gateway.ProposalOutcomeUnknown, gateway.ProposalAbandoned:
@@ -1600,7 +1641,7 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 	if err != nil {
 		return contract.Receipt{}, err
 	}
-	return receipt, nil
+	return sshDelivery(ctx, r, receipt, true), nil
 }
 
 // resolveForConfirm answers a repeated confirmation of an unresolved proposal
@@ -1608,7 +1649,7 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 func (b *Broker) resolveForConfirm(ctx context.Context, r proposalRecord) (contract.Receipt, error) {
 	receipt, err := b.Reconcile(ctx, r.ID)
 	if err == nil && (receipt.State == contract.ReceiptCommitted || receipt.State == contract.ReceiptRejected) {
-		return receipt, nil
+		return sshDelivery(ctx, r, receipt, false), nil
 	}
 	return contract.Receipt{}, &gateway.OutcomeUnknown{OperationID: r.ID}
 }
@@ -1685,17 +1726,26 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 			return contract.Receipt{}, ErrForbidden
 		}
 	}
+	_, bound := hostops.BindingOf(ctx)
+	r.BrowserDelivery = r.AddonID == "ssh" && r.Chat.Valid() && !bound && !gateway.ChatConfirmed(ctx) && !gateway.IsChatTurn(ctx)
+	// Claim this ID before making Executing observable. Only the owner of the
+	// claim releases it, including when the durable transition itself fails.
+	b.mu.Lock()
+	if _, claimed := b.live[id]; claimed {
+		b.mu.Unlock()
+		return contract.Receipt{}, ErrProposalClosed
+	}
+	b.live[id] = struct{}{}
+	b.mu.Unlock()
+	defer func() { b.mu.Lock(); delete(b.live, id); b.mu.Unlock() }()
 	if _, err = b.store.transition(id, []ProposalState{gateway.ProposalPending}, func(x *proposalRecord) {
+		x.BrowserDelivery = r.BrowserDelivery
 		x.State = gateway.ProposalExecuting
 		x.Reason = ""
 		x.UnknownSince = b.opts.Now()
 	}); err != nil {
 		return contract.Receipt{}, err
 	}
-	b.mu.Lock()
-	b.live[id] = struct{}{}
-	b.mu.Unlock()
-	defer func() { b.mu.Lock(); delete(b.live, id); b.mu.Unlock() }()
 	if b.hooks.afterExecuting != nil {
 		b.hooks.afterExecuting(id)
 	}
@@ -1722,6 +1772,11 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		}
 		var err error
 		receipt, err = instance.Client.Apply(applyCtx, env, r.Revision)
+		if err == nil && r.AddonID == "ssh" && receipt.State == contract.ReceiptCommitted && len(receipt.Result.Outputs) > 0 {
+			env.Request = wire
+			env.Authority.Scope = "output"
+			b.publishSSH(applyCtx, instance.Client, r.Chat, env, &receipt.Result)
+		}
 		return err
 	}
 	// The apply of a binding shared with the actor runs inside the hold of
@@ -1802,8 +1857,11 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 	}
 	switch receipt.State {
 	case contract.ReceiptCommitted:
-		b.settle(id, gateway.ProposalApplied, &receipt, "")
-		return receipt, nil
+		// Deliver before settlement: if the response is lost, the operation ID
+		// suppresses duplicate chat entries. Never repeat the remote command.
+		deliveryErr := b.deliverBrowserSSH(ctx, r, receipt)
+		b.settleReceipt(id, gateway.ProposalApplied, &receipt, "", deliveryErr == nil)
+		return receipt, deliveryErr
 	case contract.ReceiptRejected:
 		b.settle(id, gateway.ProposalRejected, &receipt, "rejected by the addon")
 		return receipt, nil
@@ -1815,11 +1873,20 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 // settle records the end state of an executed proposal. A failed write leaves
 // the durable executing state, which reconciliation resolves later.
 func (b *Broker) settle(id string, state ProposalState, receipt *contract.Receipt, reason string) {
+	b.settleReceipt(id, state, receipt, reason, false)
+}
+func (b *Broker) settleReceipt(id string, state ProposalState, receipt *contract.Receipt, reason string, delivered bool) {
 	_, _ = b.store.transition(id, []ProposalState{gateway.ProposalExecuting, gateway.ProposalOutcomeUnknown, gateway.ProposalAbandoned}, func(x *proposalRecord) {
+		if delivered {
+			x.BrowserDelivery = false
+		}
 		x.State = state
 		x.Reason = reason
 		if receipt != nil {
 			c := *receipt
+			if x.AddonID == "ssh" {
+				c = sshReceiptFacts(c, true)
+			}
 			x.Receipt = &c
 		}
 	})
@@ -1857,7 +1924,8 @@ func (g gatewayBroker) Confirm(ctx context.Context, a contract.Actor, id, digest
 		// A confirmation names what the human saw; an unbound one is refused.
 		return Proposal{}, ErrProposalChanged
 	}
-	if _, err := g.b.ConfirmBound(ctx, a, id, digest); err != nil {
+	receipt, err := g.b.ConfirmBound(ctx, a, id, digest)
+	if err != nil {
 		return Proposal{}, g.byState(a, id, err)
 	}
 	// The confirmation already proved the caller's identity and ownership of
@@ -1867,7 +1935,11 @@ func (g gatewayBroker) Confirm(ctx context.Context, a contract.Actor, id, digest
 	if !ok {
 		return Proposal{}, ErrUnavailable
 	}
-	return g.b.view(r), nil
+	p := g.b.view(r)
+	if r.AddonID == "ssh" {
+		p.Receipt = &receipt
+	}
+	return p, nil
 }
 
 func (g gatewayBroker) Cancel(ctx context.Context, a contract.Actor, id string) (Proposal, error) {

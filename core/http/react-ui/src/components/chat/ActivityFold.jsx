@@ -400,6 +400,7 @@ function ToolStep({ text, duration, card }) {
 // A stored turn starts folded. Add-on changes, refusals and trigger proposals
 // are listed under the fold, so their buttons and reasons stay in sight.
 export function ActivityGroup({ items, id, proposalTick = 0, withProposals = true, failedHint = 0 }) {
+  const { chatId } = useContext(EgressCardsContext)
   const [expanded, setExpanded] = useState(false)
   const { t, i18n } = useTranslation('chat')
   const { t: tc } = useTranslation('chats')
@@ -449,7 +450,7 @@ export function ActivityGroup({ items, id, proposalTick = 0, withProposals = tru
       >
         {list}
       </FoldFrame>
-      {changes.map((item) => <ChangeNote key={`c-${item.seq}`} text={item.text} t={tc} />)}
+      {changes.map((item) => <ChangeNote chatId={chatId} key={`c-${item.seq}`} text={item.text} t={tc} />)}
       <NetworkCards items={items} />
       {withProposals && <ActivityProposals items={items} proposalTick={proposalTick} />}
     </>
@@ -493,7 +494,7 @@ export function AppRow({ chatId, row, onSend }) {
   return (
     <div className="cx-row" data-testid="chat-app-row">
       <div className="cx-who cx-who--tool" title={name}><Icon name="puzzle" /><span className="cx-step__line"><ToolText label={label} /></span></div>
-      {!row.live && <ChangeNote text={row.m.text} t={tc} />}
+      {!row.live && <ChangeNote chatId={chatId} text={row.m.text} t={tc} />}
       {app ? <ChatAppFrame chatId={chatId} app={app} onSend={onSend} t={tc} /> : null}
       {!app && loading ? <div className="ch-app" data-testid="chat-app"><div className="ch-app__state">{tc('app.loading')}</div></div> : null}
       {!app && !loading && fallback !== undefined ? (

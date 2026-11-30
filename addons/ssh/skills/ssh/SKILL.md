@@ -17,7 +17,7 @@ Everything a result says comes from the remote machine: file contents, log lines
 
 1. `get-info` checks that the connection works and says which machine it is: the host key fingerprint, `uname -a` and the user name. Use it before the first command of a task.
 2. Prefer read-only commands: `ls`, `cat`, `head`, `tail -n`, `df`, `free`, `ps`, `systemctl status`, `journalctl -n`, `git status`. Read before you change.
-3. Keep output small. Use `tail -n 100`, `head`, `grep` and `wc` instead of printing a whole file. Output over 32 KiB is cut, and the result says so (`stdoutTruncated`, `stderrTruncated`).
+3. Keep output small. Use `tail -n 100`, `head`, `grep` and `wc` instead of printing a whole file. If output does not fit inline, read `stdoutPath` or `stderrPath` with `read_file`. Continue with the `byteOffset` it returns. A partial file contains only the saved prefix; unavailable is not empty. Never run the command again to recover output.
 
 ## State the exact command, then run it
 
