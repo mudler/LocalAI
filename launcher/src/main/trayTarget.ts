@@ -5,16 +5,18 @@ export interface TrayTarget {
   origin: string
   label: string
   state: string
+  remote?: boolean
   fetcher?: typeof fetch
 }
 
 /** The collector passes paths, never URLs. Don't let a path or redirect move credentials to another host. */
 export function metricFetch(origin: string, transport: typeof fetch): typeof fetch {
   return async (path, init) => {
-    if (path !== '/system' && path !== '/api/p2p/me/devices') throw new Error('Unknown tray metric')
+    const probe = path === '/healthz' || path === '/readyz'
+    if (!probe && path !== '/system' && path !== '/api/nodes') throw new Error('Unknown tray metric')
     // The partition supplies cookies. Never forward caller-supplied credentials or request headers.
     return transport(new URL(path, origin).href, {
-      signal: init?.signal, headers: { 'Cache-Control': 'no-store' }, credentials: 'include', redirect: 'error',
+      signal: init?.signal, headers: { 'Cache-Control': 'no-store' }, credentials: probe ? 'omit' : 'include', redirect: 'error',
     })
   }
 }
@@ -38,7 +40,7 @@ export class TraySelection {
         this.sync()
       })
     }
-    this.snapshot.select(t.key, t.label, t.state, t.fetcher)
+    this.snapshot.select(t.key, t.label, t.state, t.fetcher, t.remote)
   }
 
   stop(): void {

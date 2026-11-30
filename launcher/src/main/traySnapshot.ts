@@ -1,8 +1,8 @@
-// Main-process only. Keep display strings, never the server's raw payload or device identities.
+// Main-process only. Keep display strings, never the server's raw payload or worker identities.
 const unavailable = 'Server unavailable'
 const signIn = 'Sign in required'
 type Reading = { value: string } | { error: string }
-type Target = { key: string; label: string; state: string; fetcher?: typeof fetch }
+type Target = { key: string; label: string; state: string; remote: boolean; fetcher?: typeof fetch }
 const maxBytes = 512 * 1024
 
 function menuText(text: string): string {
@@ -19,35 +19,77 @@ function models(data: unknown): string {
   return `Loaded models (${list.length}): ${names.join(', ')}`
 }
 
-function devices(data: unknown): string {
-  const list = (data as { devices?: unknown })?.devices
-  if (!Array.isArray(list) || !list.every(d => typeof d?.online === 'boolean')) throw Error()
-  return `P2P online: ${list.filter(d => d.online).length}`
+function workers(data: unknown): string {
+  if (!Array.isArray(data) || !data.every(n => typeof n?.status === 'string' && n.status.trim())) throw Error()
+  return `Workers: ${data.filter(n => n.status === 'healthy').length} healthy / ${data.length} registered`
 }
 
-async function readMetric(fetcher: typeof fetch, path: string, parse: (body: unknown) => string, signal: AbortSignal): Promise<Reading> {
+function discard(res: Response): void {
+  void res.body?.cancel().catch(() => {})
+}
+
+async function boundedJSON(res: Response): Promise<unknown> {
+  if (!res.body || Number(res.headers.get('content-length')) > maxBytes) {
+    discard(res)
+    throw Error()
+  }
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let bytes = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    bytes += value.byteLength
+    if (bytes > maxBytes) {
+      void reader.cancel().catch(() => {})
+      throw Error()
+    }
+    chunks.push(value)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+function httpError(status: number): string {
+  return status === 401 ? signIn : status === 403 ? 'Admin access required' : unavailable
+}
+
+async function readMetric(fetcher: typeof fetch, path: '/system' | '/api/nodes', signal: AbortSignal): Promise<Reading | undefined> {
   try {
-    const res = await fetcher(path, { signal, redirect: 'error', headers: { 'Cache-Control': 'no-store' } })
-    if (!res.ok || !res.body || Number(res.headers.get('content-length')) > maxBytes) {
-      void res.body?.cancel().catch(() => {})
-      return { error: res.status === 401 ? signIn : res.status === 403 && path === '/system' ? 'Admin access required' : unavailable }
-    }
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let bytes = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      bytes += value.byteLength
-      if (bytes > maxBytes) {
-        void reader.cancel().catch(() => {})
-        return { error: unavailable }
+    const res = await fetcher(path, { signal })
+    if (!res.ok) {
+      // Standalone servers do not register the node admin routes.
+      if (path === '/api/nodes' && res.status === 503) {
+        const body = await boundedJSON(res) as { error?: unknown } | null
+        if (body?.error === 'distributed mode not enabled') return undefined
+      } else {
+        discard(res)
+        if (path === '/api/nodes' && res.status === 404) return undefined
       }
-      chunks.push(value)
+      return { error: httpError(res.status) }
     }
-    return { value: parse(JSON.parse(Buffer.concat(chunks).toString('utf8'))) }
+    const body = await boundedJSON(res)
+    return { value: path === '/system' ? models(body) : workers(body) }
   } catch {
     return { error: unavailable }
+  }
+}
+
+async function remoteState(fetcher: typeof fetch, signal: AbortSignal): Promise<string> {
+  try {
+    const health = await fetcher('/healthz', { signal })
+    discard(health)
+    if (!health.ok) return httpError(health.status)
+    const ready = await fetcher('/readyz', { signal })
+    if (ready.status === 503) {
+      const body = await boundedJSON(ready) as { status?: unknown } | null
+      if (body?.status === 'starting') return 'Starting'
+      if (body?.status === 'draining') return 'Draining'
+      return 'Not ready'
+    }
+    discard(ready)
+    return ready.ok ? 'Ready' : httpError(ready.status)
+  } catch {
+    return unavailable
   }
 }
 
@@ -60,6 +102,7 @@ function checkedAt(date: Date): string {
 export class TraySnapshot {
   private target?: Target
   private pending?: AbortController
+  private probedState?: string
   private readings: string[] = []
   private checked?: Date
   private stale = false
@@ -69,26 +112,27 @@ export class TraySnapshot {
   private show(): void {
     const t = this.target
     const last = this.checked ? `Last checked: ${checkedAt(this.checked)}`
-      : this.readings.length ? 'Last checked: no complete sample' : 'Not checked yet'
-    this.publish(t ? [`${menuText(t.label)} · ${t.state}`, ...this.readings,
-      this.stale && this.readings.length ? `${last} · stale` : last] : [])
+      : this.readings.length || this.probedState ? 'Last checked: no complete sample' : 'Not checked yet'
+    this.publish(t ? [`${menuText(t.label)} · ${this.probedState ?? t.state}`, ...this.readings,
+      this.stale && (this.probedState || this.readings.length) ? `${last} · stale` : last] : [])
   }
 
   invalidate(): void {
     this.pending?.abort()
     this.pending = undefined
     this.target = undefined
+    this.probedState = undefined
     this.checked = undefined
     this.readings = []
     this.stale = false
     this.show()
   }
 
-  select(key: string, label: string, state: string, fetcher?: typeof fetch): void {
+  select(key: string, label: string, state: string, fetcher?: typeof fetch, remote = false): void {
     const prior = this.target
-    const changed = prior?.key !== key || !!prior.fetcher !== !!fetcher
+    const changed = prior?.key !== key || !!prior.fetcher !== !!fetcher || prior.remote !== remote
     if (changed) this.invalidate()
-    this.target = { key, label, state, fetcher }
+    this.target = { key, label, state, fetcher, remote }
     if (changed || prior.label !== label || prior.state !== state) this.show()
     if (changed && fetcher) void this.refresh()
   }
@@ -106,22 +150,34 @@ export class TraySnapshot {
     const request = new AbortController()
     this.pending = request
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(5000)])
-    const [model, p2p] = await Promise.all([
-      readMetric(fetcher, '/system', models, signal),
-      readMetric(fetcher, '/api/p2p/me/devices', devices, signal),
+    const state = this.target?.remote ? await remoteState(fetcher, signal) : undefined
+    if (state) {
+      if (this.pending !== request) return
+      if (state !== 'Ready') {
+        this.probedState = state
+        this.pending = undefined
+        this.readings = []
+        this.stale = this.checked !== undefined
+        this.show()
+        return
+      }
+    }
+    const results = await Promise.all([
+      readMetric(fetcher, '/system', signal),
+      readMetric(fetcher, '/api/nodes', signal),
     ])
     if (this.pending !== request) return // Includes A → B → A and a restarted local process.
     this.pending = undefined
-    this.readings = ['value' in model ? model.value : model.error,
-      'value' in p2p ? p2p.value : `P2P online: ${p2p.error === signIn ? signIn : 'unavailable'}`]
-    if ('value' in model && 'value' in p2p) {
-      this.checked = this.now()
-      this.stale = false
-    } else {
-      this.stale = this.checked !== undefined
-      // Date successful partial results without moving the last complete check time.
-      if ('value' in model || 'value' in p2p) this.readings['value' in model ? 0 : 1] += ` · ${checkedAt(this.now())}`
-    }
+    this.probedState = state
+    const complete = results.every(r => !r || 'value' in r)
+    const now = this.now()
+    this.readings = results.flatMap((r, index) => {
+      if (!r) return []
+      if ('value' in r) return [complete ? r.value : `${r.value} · ${checkedAt(now)}`]
+      return [index === 0 ? r.error : `Workers: ${r.error === unavailable ? 'unavailable' : r.error}`]
+    })
+    if (complete) this.checked = now
+    this.stale = !complete && this.checked !== undefined
     this.show()
   }
 }

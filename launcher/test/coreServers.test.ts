@@ -560,7 +560,7 @@ describe('tray snapshot transport', () => {
       webuiSessionFetch: origin => async (url, init) => {
         requests.push({ url: String(url), origin, init })
         if (!signedIn) return new Response(null, { status: 401 })
-        return String(url).endsWith('/system') ? new Response(null, { status: 403 }) : Response.json({ devices: [{ online: true }] })
+        return String(url).endsWith('/system') ? new Response(null, { status: 403 }) : Response.json([{ status: 'healthy' }])
       },
     })
     await r.core.init()
@@ -574,14 +574,14 @@ describe('tray snapshot transport', () => {
     const selection = new TraySelection(new TraySnapshot(result => { rows = result }), () => r.core.trayTarget(),
       (_origin, changed) => { logout = changed; return () => {} })
     selection.sync()
-    await until(() => rows.some(row => row.startsWith('P2P online: 1')))
+    await until(() => rows.some(row => row.startsWith('Workers: 1 healthy / 1 registered')))
     expect(rows).toContain('Admin access required')
     signedIn = false
     logout()
     expect(rows).not.toContain('Admin access required')
-    expect(rows.some(row => row.startsWith('P2P online: 1'))).toBe(false)
+    expect(rows.some(row => row.startsWith('Workers: 1 healthy / 1 registered'))).toBe(false)
     await until(() => rows.includes('Sign in required'))
-    expect(requests.map(req => req.url)).toEqual(Array(2).fill([r.local + '/system', r.local + '/api/p2p/me/devices']).flat())
+    expect(requests.map(req => req.url)).toEqual(Array(2).fill([r.local + '/system', r.local + '/api/nodes']).flat())
     for (const req of requests) {
       expect(req).toMatchObject({ origin: r.local, init: { redirect: 'error', credentials: 'include' } })
       expect(new Headers(req.init?.headers).has('authorization')).toBe(false)
@@ -598,23 +598,27 @@ describe('tray snapshot transport', () => {
     expect(r.core.trayTarget().fetcher).toBeUndefined()
   })
 
-  it('offers remote metrics on reachability, without claiming process readiness', async () => {
-    const requests: string[][] = []
+  it('probes the selected remote without cookies and uses its partition only for metrics', async () => {
+    const requests: string[] = []
     const r = await rig({ remotes: [REMOTE], default_target: REMOTE.id }, {
-      webuiSessionFetch: origin => async url => { requests.push([origin, String(url)]); return new Response('{}') },
+      webuiSessionFetch: origin => async (url, init) => {
+        expect(origin).toBe(REMOTE.url)
+        const path = new URL(String(url)).pathname
+        expect(String(url)).toBe(origin + path)
+        requests.push(path)
+        expect(init?.credentials).toBe(path.endsWith('z') ? 'omit' : 'include')
+        expect(init?.redirect).toBe('error')
+        expect([...new Headers(init?.headers).keys()]).toEqual(['cache-control'])
+        return path.endsWith('z') ? new Response() : Response.json(path === '/system' ? { loaded_models: [] } : [])
+      },
     })
     await r.core.init()
-    expect(r.core.trayTarget().fetcher).toBeUndefined()
-    await r.core.testServer({ id: REMOTE.id })
-    expect(r.core.trayTarget().state).toBe('Reachable')
-    await r.core.trayTarget().fetcher!('/system')
-    r.results.set(REMOTE.url, { status: 'needs-signin' })
-    await r.core.testServer({ id: REMOTE.id })
-    expect(r.core.trayTarget().state).toBe('Reachable')
-    await r.core.trayTarget().fetcher!('/api/p2p/me/devices')
-    expect(requests).toEqual([[REMOTE.url, REMOTE.url + '/system'], [REMOTE.url, REMOTE.url + '/api/p2p/me/devices']])
-    r.results.set(REMOTE.url, { status: 'unreachable', reason: 'refused' })
-    await r.core.testServer({ id: REMOTE.id })
-    expect(r.core.trayTarget().fetcher).toBeUndefined()
+    let rows: string[] = []
+    const selection = new TraySelection(new TraySnapshot(result => { rows = result }), () => r.core.trayTarget(), () => () => {})
+    selection.sync()
+    await until(() => rows.includes('No models loaded'))
+    expect(rows[0]).toMatch(/ · Ready$/)
+    expect(requests).toEqual(['/healthz', '/readyz', '/system', '/api/nodes'])
+    selection.stop()
   })
 })
