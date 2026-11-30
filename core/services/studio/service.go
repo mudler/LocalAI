@@ -1678,8 +1678,8 @@ func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, 
 		// The frontend that ran the turn is gone; so are the waiters of its
 		// cards.
 		s.expireConsents(ctx, r.Principal, r.ChatID, r.RunID)
-		s.bus.Publish(k, session.Event{Kind: session.KindError, Text: "The turn was interrupted."})
-		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd})
+		s.bus.Publish(k, session.Event{Kind: session.KindError, RunID: r.RunID, Text: "The turn was interrupted."})
+		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd, RunID: r.RunID})
 		if s.keepResume(ctx, r.Principal, r.ChatID) {
 			// The sweep goes on with the turn: what waits for its end (a run
 			// record, a goal, a parent) waits for the end of the whole chain.
@@ -1744,41 +1744,37 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 		}
 		s.mu.Unlock()
 	}()
+	// chat opens the pump before startTurn installs the ring. By turn_start
+	// the ring exists, and this event channel belongs to it until close.
+	var ring *eventRing
 	for ev := range evs {
+		if ring == nil && ev.Kind == session.KindTurnStart {
+			ring = s.ringOf(k)
+		}
 		if ev.Kind == session.KindTurnEnd {
 			// The end is recorded before it is announced: a client that reads
 			// the chat when it sees turn_end must not find it still running.
-			next := s.finishTurn(chat, p, conv)
-			s.bus.Publish(k, s.stamp(k, ev))
-			s.expireRing(k)
+			next := s.finishTurn(chat, p, conv, ring)
+			s.bus.Publish(k, ring.stamp(ev))
+			s.expireRing(k, ring)
 			next()
 			continue
 		}
-		ev = s.stamp(k, ev)
+		ev = ring.stamp(ev)
 		s.bus.Publish(k, ev)
-		if ev.Kind == session.KindText || ev.Kind == session.KindToolStart {
-			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.noteFinalText(ev)
-			}
-			s.mu.Unlock()
-		}
 		switch ev.Kind {
-		case session.KindError:
-			// Only the error that ended the turn fails it. A failed save or a
-			// recovered tool panic leaves a turn that finished normally.
-			if !ev.Fatal {
-				break
-			}
+		case session.KindText, session.KindToolStart, session.KindPaused, session.KindError:
 			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.failed = true
-			}
-			s.mu.Unlock()
-		case session.KindPaused:
-			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.paused = true
+			if r := s.runs[k]; ring != nil && r != nil && r.id == ring.run {
+				switch ev.Kind {
+				case session.KindText, session.KindToolStart:
+					r.noteFinalText(ev)
+				case session.KindPaused:
+					r.paused = true
+				case session.KindError:
+					// Recovered errors do not fail the turn.
+					r.failed = r.failed || ev.Fatal
+				}
 			}
 			s.mu.Unlock()
 		}
@@ -1788,7 +1784,7 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 // finishTurn records how the turn ended. It returns what to run once the end
 // is announced: after a normal end only, it starts the next turn from messages
 // that arrived too late for the last request.
-func (s *Service) finishTurn(chat *session.Chat, p, conv string) (next func()) {
+func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing) (next func()) {
 	next = func() {}
 	ctx := context.Background()
 	k := key(p, conv)
@@ -1796,11 +1792,12 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string) (next func()) {
 	defer unlock()
 	s.mu.Lock()
 	r := s.runs[k]
-	delete(s.runs, k)
-	s.mu.Unlock()
-	if r == nil {
+	if r == nil || ring == nil || r.id != ring.run {
+		s.mu.Unlock()
 		return next
 	}
+	delete(s.runs, k)
+	s.mu.Unlock()
 	if r.end != nil {
 		r.end()
 	}
@@ -1991,7 +1988,8 @@ func (s *Service) llmFor(a workspace.Actor) (nibharness.Model, error) {
 	}
 	params := provider.Params{
 		Temperature: set.Temperature, TopP: set.TopP, TopK: set.TopK, ReasoningEffort: set.ReasoningEffort,
-		OnUsage: func(u provider.Usage) { s.reportUsage(a, u, rec.Model, limit) },
+		StartInference: func() provider.InferenceCall { return s.startInference(a) },
+		OnUsage:        func(u provider.Usage) { s.reportUsage(a, u, rec.Model, limit) },
 		// A turn has no event for a model that is loading: it only waits, and
 		// the log says why the turn is slow.
 		OnLoading: func(l provider.Loading) {
@@ -2019,12 +2017,43 @@ func (s *Service) llmFor(a workspace.Actor) (nibharness.Model, error) {
 	return m, nil
 }
 
+// Capture the run and its event queue once. A late finish must not be stamped
+// with the identity of a replacement turn.
+func (s *Service) startInference(a workspace.Actor) provider.InferenceCall {
+	s.mu.Lock()
+	r := s.runs[key(a.Principal, a.ChatID)]
+	s.mu.Unlock()
+	if r == nil {
+		return provider.InferenceCall{}
+	}
+	send := r.chat.ModelEvents()
+	callID := newID()
+	emit := func(kind session.EventKind, node string, success *bool) {
+		send(session.Event{Kind: kind, RunID: r.id, CallID: callID, Node: node, Success: success})
+	}
+	emit(session.KindInferenceStarted, "", nil)
+	return provider.InferenceCall{
+		Routed:   func(node string) { emit(session.KindInferenceRouted, node, nil) },
+		Finished: func(success bool) { emit(session.KindInferenceFinished, "", &success) },
+	}
+}
+
 // reportUsage tells the watchers of the chat what one model request used.
 func (s *Service) reportUsage(a workspace.Actor, u provider.Usage, model string, limit int) {
-	s.bus.Publish(key(a.Principal, a.ChatID), session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
+	ev := session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
 		Used: u.PromptTokens, Limit: limit, Completion: u.CompletionTokens, TokensPerSecond: u.TokensPerSecond,
 		Model: model, Node: u.Node, PromptMillis: u.PromptMillis,
-	}})
+	}}
+	k := key(a.Principal, a.ChatID)
+	s.mu.Lock()
+	r := s.runs[k]
+	s.mu.Unlock()
+	if r != nil {
+		send := r.chat.ModelEvents()
+		send(ev)
+		return
+	}
+	s.bus.Publish(k, ev)
 }
 
 // Delete removes a conversation and its transcript. A running turn is stopped

@@ -14,6 +14,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/failover"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 )
 
 const (
@@ -132,7 +133,15 @@ func (re *RequestExtractor) failoverRetry(h echo.HandlerFunc) echo.HandlerFunc {
 		}
 		tracing := re.applicationConfig != nil && re.applicationConfig.EnableTracing
 		for {
-			w := &failoverWriter{ResponseWriter: orig, active: active}
+			dst := orig
+			if distributedhdr.Holder(req.Context()) != nil {
+				// The outer header writer owns the request slot. Leave it empty:
+				// only the attempt whose bytes reach dst may disclose its worker.
+				holder := distributedhdr.NewHolder()
+				c.SetRequest(req.WithContext(distributedhdr.WithHolder(req.Context(), holder)))
+				dst = &nodeHeaderWriter{ResponseWriter: orig, resolve: func() string { return distributedhdr.Load(holder) }}
+			}
+			w := &failoverWriter{ResponseWriter: dst, active: active}
 			resp.Writer = w
 			c.Set(ContextKeyAdmissionRejected, nil)
 			err := h(c)

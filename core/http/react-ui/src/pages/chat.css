@@ -811,6 +811,7 @@ button.cx-step__head:hover,
 .cx-foot__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 .cx-foot__live { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
 .cx-foot__word { flex: none; font-weight: 500; animation: dk-veil-in var(--dur-fast) var(--ease-out); }
+.cx-foot__node { flex: 0 1 auto; max-width: 44cqi; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cx-foot__detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cx-foot__detail::before { content: "·"; margin-right: 6px; }
 /* A new chat: the state is said by the empty state; the hint can stay. */

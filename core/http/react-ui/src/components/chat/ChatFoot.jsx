@@ -77,6 +77,10 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
       : state.key === 'waiting' ? tc('pending.header', { count: state.count })
         : (state.key === 'failed' || state.key === 'interrupted' || state.key === 'paused') ? status : ''
 
+  const node = chat.inference?.node
+  const nodeHint = !node ? '' : state.key === 'generating' ? t('foot.servingNode', { node })
+    : chat.inference.finished && ['ready', 'thinking', 'answering', 'tool', 'paused'].includes(state.key) ? t('foot.lastServed', { node }) : ''
+
   const n = (v) => new Intl.NumberFormat(i18n.language || undefined).format(v)
   // The line: used / limit, or the percentage where the line is narrow, and
   // what is left. With no known limit only the count used.
@@ -123,6 +127,7 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
           {/* Keyed by the state, so a new state fades in. */}
           <span key={state.key} className="cx-foot__word">{word}</span>
           {detail && <span className="cx-foot__detail" title={detail}>{detail}</span>}
+          {nodeHint && <span className="cx-foot__node" title={nodeHint}> · {nodeHint}</span>}
         </span>
         {onContinue && (
           <button type="button" className="cx-foot__continue" data-testid="chat-continue" title={t('foot.paused.continueTitle')} onClick={onContinue}>

@@ -935,11 +935,17 @@ type ChatsMessageList struct {
 // ChatsEvent is one server-sent event of a conversation. Kind is text,
 // reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error,
 // pending_delivered, sub_agent_started, sub_agent_done, compacted, usage or
-// trigger_proposed.
+// trigger_proposed, inference_started, inference_routed or inference_finished.
 type ChatsEvent struct {
-	Kind string `json:"kind"`
-	Turn int    `json:"turn,omitempty"`
-	Text string `json:"text,omitempty"`
+	// turn_start identifies the run. The inference events also identify the call;
+	// only routed carries a node and only finished carries a success flag.
+	RunID   string `json:"run_id,omitempty"`
+	CallID  string `json:"call_id,omitempty"`
+	Node    string `json:"node,omitempty"`
+	Success *bool  `json:"success,omitempty"`
+	Kind    string `json:"kind"`
+	Turn    int    `json:"turn,omitempty"`
+	Text    string `json:"text,omitempty"`
 	// Tool is set for tool_start and tool_end.
 	Tool *ChatsToolEvent `json:"tool,omitempty"`
 	// IDs names the messages of pending_delivered, the conversation of
