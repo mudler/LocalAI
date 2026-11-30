@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { chatProjectsApi } from '../utils/api'
 import { isProjectsOff } from '../utils/projects'
 
+const CHANGE = 'localai:projects-changed'
+
+export function announceProjectsChanged() {
+  window.dispatchEvent(new Event(CHANGE))
+}
+
 // The projects of the person, for the controls of a chat: the composer chip,
 // the chat header, the chat settings and the All chats filter. The list is
 // best effort. When projects are off or the read fails, `projects` stays null
@@ -33,5 +39,10 @@ export function useProjectList(enabled = true) {
   }, [enabled, round])
 
   const reload = useCallback(() => setRound(n => n + 1), [])
+  useEffect(() => {
+    if (!enabled) return undefined
+    window.addEventListener(CHANGE, reload)
+    return () => window.removeEventListener(CHANGE, reload)
+  }, [enabled, reload])
   return { ...state, shared, reload }
 }

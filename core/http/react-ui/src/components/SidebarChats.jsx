@@ -3,6 +3,8 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Icon from './Icon'
 import { useAutomatedChats, useRecentChats } from '../hooks/useRecentChats'
+import { useProjectList } from '../hooks/useProjectList'
+import { groupRecentChats } from '../utils/groupRecentChats'
 import { attention } from '../utils/originChats'
 import { allChatsDestination } from '../utils/navigationModel'
 import { preloadRoute } from '../router'
@@ -19,10 +21,12 @@ export const RECENT_CHATS = 8
 // In the collapsed rail the titles do not fit, so only the All chats icon
 // stays (sidebar.css); the phone drawer shows the whole list.
 export default function SidebarChats({ onClose, collapsed }) {
-  const { t } = useTranslation('nav')
+  const { t } = useTranslation(['nav', 'projects'])
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const chats = useRecentChats(true, RECENT_CHATS, pathname)
+  const { projects } = useProjectList(chats.some(c => c.projectId))
+  const groups = groupRecentChats(chats, projects)
   // The chats that no person started are not listed here (All chats has them
   // on a tab of their own); the entry only says when one needs the person.
   const automated = useAutomatedChats(true, pathname)
@@ -51,20 +55,27 @@ export default function SidebarChats({ onClose, collapsed }) {
           <Icon name="plus" aria-hidden="true" />
         </button>
       </div>
-      {chats.map(c => (
-        <NavLink
-          key={c.id}
-          to={`/app/chats/${encodeURIComponent(c.id)}`}
-          onClick={onClose}
-          onMouseEnter={preload}
-          onFocus={preload}
-          onTouchStart={preload}
-          className={({ isActive }) => `nav-item nav-item--sub nav-chat${isActive ? ' active' : ''}`}
-          data-testid="sidebar-chat"
-        >
-          <span className="nav-label">{c.name || t('untitledChat')}</span>
-          {c.running && <Icon name="spinner" spin className="nav-chat__busy" aria-label={t('chatRunning')} />}
-        </NavLink>
+      {groups.map(group => (
+        <div key={group.id ?? ''}>
+          {(group.name || !group.id) && (
+            <h3 className="sidebar-section-title">{group.name || t('projects:composer.none')}</h3>
+          )}
+          {group.chats.map(c => (
+            <NavLink
+              key={c.id}
+              to={`/app/chats/${encodeURIComponent(c.id)}`}
+              onClick={onClose}
+              onMouseEnter={preload}
+              onFocus={preload}
+              onTouchStart={preload}
+              className={({ isActive }) => `nav-item nav-item--sub nav-chat${isActive ? ' active' : ''}`}
+              data-testid="sidebar-chat"
+            >
+              <span className="nav-label">{c.name || t('untitledChat')}</span>
+              {c.running && <Icon name="spinner" spin className="nav-chat__busy" aria-label={t('chatRunning')} />}
+            </NavLink>
+          ))}
+        </div>
       ))}
       <NavLink
         to={allChatsDestination.path}
