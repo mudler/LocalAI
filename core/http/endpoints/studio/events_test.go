@@ -10,6 +10,23 @@ import (
 )
 
 var _ = Describe("eventJSON", func() {
+	It("keeps inference IDs call-scoped and sends a false result explicitly", func() {
+		ok := false
+		for _, tc := range []struct {
+			ev      session.Event
+			payload string
+		}{
+			{session.Event{Kind: session.KindInferenceStarted}, `{"kind":"inference_started","run_id":"r","call_id":"c"}`},
+			{session.Event{Kind: session.KindInferenceRouted, Node: "worker"}, `{"kind":"inference_routed","run_id":"r","call_id":"c","node":"worker"}`},
+			{session.Event{Kind: session.KindInferenceFinished, Success: &ok}, `{"kind":"inference_finished","run_id":"r","call_id":"c","success":false}`},
+		} {
+			tc.ev.RunID, tc.ev.CallID = "r", "c"
+			raw, err := json.Marshal(eventJSON(tc.ev))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(raw).To(MatchJSON(tc.payload))
+		}
+	})
+
 	It("carries the model, the node and the prompt time of a usage event", func() {
 		raw, err := json.Marshal(eventJSON(session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
 			Used: 1200, Limit: 8192, Completion: 40, TokensPerSecond: 32.5,

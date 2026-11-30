@@ -696,7 +696,10 @@
     }
   },
   "foot": {
+    "servingNode": "Node: {{node}}",
+    "lastServed": "Last served by: {{node}}",
     "state": {
+      "generating": "Generating",
       "ready": "Ready",
       "nomodel": "No model",
       "sending": "Sending",

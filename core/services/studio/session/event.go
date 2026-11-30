@@ -36,7 +36,10 @@ const (
 	// KindUsage reports what one model request used: Event.Usage holds the
 	// size of the context the request sent, the context limit, and the
 	// generation speed. The interface draws the context meter from it.
-	KindUsage EventKind = "usage"
+	KindUsage             EventKind = "usage"
+	KindInferenceStarted  EventKind = "inference_started"
+	KindInferenceRouted   EventKind = "inference_routed"
+	KindInferenceFinished EventKind = "inference_finished"
 	// KindSubAgentStarted says that a sub-agent run began. Event.IDs holds its
 	// conversation id and Text its title.
 	KindSubAgentStarted EventKind = "sub_agent_started"
@@ -115,7 +118,11 @@ type Event struct {
 	// and after a compaction (compacted only).
 	Before, After int
 	// Steps is the step limit that the turn reached (paused only).
-	Steps int `json:",omitempty"`
+	Steps   int    `json:",omitempty"`
+	RunID   string `json:",omitempty"`
+	CallID  string `json:",omitempty"`
+	Node    string `json:",omitempty"`
+	Success *bool  `json:",omitempty"`
 	// Usage is set on KindUsage.
 	Usage *UsageEvent `json:",omitempty"`
 }

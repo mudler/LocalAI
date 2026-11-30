@@ -1991,7 +1991,8 @@ func (s *Service) llmFor(a workspace.Actor) (nibharness.Model, error) {
 	}
 	params := provider.Params{
 		Temperature: set.Temperature, TopP: set.TopP, TopK: set.TopK, ReasoningEffort: set.ReasoningEffort,
-		OnUsage: func(u provider.Usage) { s.reportUsage(a, u, rec.Model, limit) },
+		StartInference: func() provider.InferenceCall { return s.startInference(a) },
+		OnUsage:        func(u provider.Usage) { s.reportUsage(a, u, rec.Model, limit) },
 		// A turn has no event for a model that is loading: it only waits, and
 		// the log says why the turn is slow.
 		OnLoading: func(l provider.Loading) {
@@ -2019,12 +2020,43 @@ func (s *Service) llmFor(a workspace.Actor) (nibharness.Model, error) {
 	return m, nil
 }
 
+// Capture the run and its event queue once. A late finish must not be stamped
+// with the identity of a replacement turn.
+func (s *Service) startInference(a workspace.Actor) provider.InferenceCall {
+	s.mu.Lock()
+	r := s.runs[key(a.Principal, a.ChatID)]
+	s.mu.Unlock()
+	if r == nil {
+		return provider.InferenceCall{}
+	}
+	send := r.chat.ModelEvents()
+	callID := newID()
+	emit := func(kind session.EventKind, node string, success *bool) {
+		send(session.Event{Kind: kind, RunID: r.id, CallID: callID, Node: node, Success: success})
+	}
+	emit(session.KindInferenceStarted, "", nil)
+	return provider.InferenceCall{
+		Routed:   func(node string) { emit(session.KindInferenceRouted, node, nil) },
+		Finished: func(success bool) { emit(session.KindInferenceFinished, "", &success) },
+	}
+}
+
 // reportUsage tells the watchers of the chat what one model request used.
 func (s *Service) reportUsage(a workspace.Actor, u provider.Usage, model string, limit int) {
-	s.bus.Publish(key(a.Principal, a.ChatID), session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
+	ev := session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
 		Used: u.PromptTokens, Limit: limit, Completion: u.CompletionTokens, TokensPerSecond: u.TokensPerSecond,
 		Model: model, Node: u.Node, PromptMillis: u.PromptMillis,
-	}})
+	}}
+	k := key(a.Principal, a.ChatID)
+	s.mu.Lock()
+	r := s.runs[k]
+	s.mu.Unlock()
+	if r != nil {
+		send := r.chat.ModelEvents()
+		send(ev)
+		return
+	}
+	s.bus.Publish(k, ev)
 }
 
 // Delete removes a conversation and its transcript. A running turn is stopped

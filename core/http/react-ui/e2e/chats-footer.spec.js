@@ -53,6 +53,7 @@ async function open(page, { running = false, lastTurn = 'done', pending = [], me
     await page.goto(path)
   }
   await expect(page.getByTestId('chat-foot')).toBeVisible()
+  return detail
 }
 
 test.describe('Chat status line', () => {
@@ -84,6 +85,88 @@ test.describe('Chat status line', () => {
     await emit(page, 'text', { kind: 'text', text: 'The second ' })
     await expect(state(page)).toHaveAttribute('data-state', 'answering')
     await expect(live(page)).toHaveText('Answering')
+  })
+
+  test('only the current serving call is named; a queued send does not replace it', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    const call = { run_id: 'run', call_id: 'first' }
+    await emit(page, 'turn_start', { run_id: 'run' })
+    await emit(page, 'inference_started', call)
+    await emit(page, 'usage', usage(120, { node: 'previous' }))
+    await emit(page, 'inference_routed', { ...call, run_id: 'stale', node: 'wrong' })
+    await expect(live(page)).not.toContainText('Node:')
+    await emit(page, 'inference_routed', { ...call, node: 'worker-1' })
+    await expect(live(page)).toHaveText('Generating · Node: worker-1')
+    await page.route('**/api/chats/c1/messages', route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      detail.pending = [{ id: 'p1', text: 'Next question', seq: 3 }]
+      return route.fulfill({ json: { started: false, queued: true } })
+    })
+    await page.getByTestId('chat-input').fill('Next question')
+    await page.getByTestId('chat-input').press('Enter')
+    await expect(page.getByTestId('pending-row')).toContainText('Next question')
+    await expect(live(page)).toHaveText('Generating · Node: worker-1')
+    await emit(page, 'inference_finished', { ...call, success: true })
+    await expect(live(page)).toContainText('Last served by: worker-1')
+    const next = { ...call, call_id: 'after-tool' }
+    await emit(page, 'inference_started', next)
+    await emit(page, 'inference_routed', { ...call, node: 'late' })
+    await emit(page, 'inference_finished', { ...call, success: true })
+    await expect(live(page)).toHaveText('Thinking')
+    // Undisclosed call: neither usage nor a successful finish supplies a hint.
+    detail.running = false
+    detail.pending = []
+    await emit(page, 'inference_finished', { ...next, success: true })
+    await emit(page, 'turn_end', {})
+    await expect(live(page)).toHaveText('Ready')
+  })
+
+  test('cancellation and resync discard live metadata, including delayed finishes', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    const a = { run_id: 'run', call_id: 'a' }
+    await emit(page, 'inference_started', a)
+    await emit(page, 'inference_routed', { ...a, node: 'first' })
+    await expect(live(page)).toContainText('Node: first')
+    await emit(page, 'resync', {})
+    await emit(page, 'inference_finished', { ...a, success: true })
+    await expect(live(page)).toHaveText('Thinking')
+    const b = { ...a, call_id: 'b' }
+    await emit(page, 'inference_started', b)
+    await emit(page, 'inference_routed', { ...b, node: 'second' })
+    await expect(live(page)).toContainText('Node: second')
+    await page.route('**/api/chats/c1/stop', route => {
+      detail.running = false
+      detail.last_turn = 'stopped'
+      return route.fulfill({ json: { stopped: true } })
+    })
+    await page.getByTestId('chat-stop').click()
+    await expect(live(page)).toHaveText('Stopped')
+    await emit(page, 'inference_finished', { ...b, success: true })
+    await emit(page, 'turn_end', {})
+    await expect(live(page)).toHaveText('Stopped')
+  })
+
+  test('switching chats ignores a delayed event from the closed stream', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    const call = { run_id: 'r', call_id: 'c' }
+    await emit(page, 'inference_started', call)
+    await emit(page, 'inference_routed', { ...call, node: 'first' })
+    await expect(live(page)).toContainText('Node: first')
+    await page.route('**/api/chats/c2', route => route.fulfill({ json: { ...detail, id: 'c2' } }))
+    await page.route('**/api/chats/c2/messages*', route => route.fulfill({ json: { messages: HISTORY } }))
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/app/chats/c2')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await expect(live(page)).toHaveText('Thinking')
+    // Use colliding call ids so the source guard, not a call mismatch, rejects it.
+    await page.evaluate(call => {
+      const old = window.__sources.findLast(src => src.url.includes('/c1/events') && src.closed)
+      const current = window.__sources.findLast(src => src.url.includes('/c2/events') && !src.closed)
+      for (const fn of current.l.inference_started) fn({ data: JSON.stringify(call) })
+      for (const fn of old.l.inference_routed) fn({ data: JSON.stringify({ ...call, node: 'late' }) })
+    }, call)
+    await expect(live(page)).toHaveText('Thinking')
   })
 
   test('a failed, an interrupted and a stopped turn each have a word and an icon', async ({ page }) => {
@@ -271,3 +354,32 @@ test.describe('Chat status line on a phone', () => {
     await expect(meter(page).locator('.cx-meter__short')).toBeHidden()
   })
 })
+
+for (const width of [1280, 390]) {
+  for (const theme of ['light', 'dark']) {
+    test(`long serving ID leaves room for the meter and Continue (${width}px, ${theme})`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.addInitScript(mode => localStorage.setItem('localai.theme', mode), theme)
+      const detail = await open(page, { running: true })
+      const call = { run_id: 'r', call_id: 'c' }
+      const node = 'worker-' + '0123456789abcdef'.repeat(8)
+      await emit(page, 'usage', usage(12345))
+      await emit(page, 'inference_started', call)
+      await emit(page, 'inference_routed', { ...call, node })
+      const hint = live(page).locator('.cx-foot__node')
+      await expect(hint).toContainText(node)
+      expect(await hint.evaluate(el => el.clientWidth > 0 && el.clientWidth < el.scrollWidth)).toBe(true)
+      await info.attach('generating', { body: await page.screenshot(), contentType: 'image/png' })
+      detail.running = false
+      detail.last_turn = 'paused'
+      await emit(page, 'inference_finished', { ...call, success: true })
+      await emit(page, 'turn_end', {})
+      await expect(hint).toContainText('Last served by: ' + node)
+      const button = page.getByTestId('chat-continue')
+      await expect(button).toBeInViewport()
+      const continuation = await button.boundingBox()
+      const reading = await meter(page).boundingBox()
+      expect(continuation.x + continuation.width).toBeLessThanOrEqual(reading.x)
+    })
+  }
+}

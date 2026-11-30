@@ -24,7 +24,9 @@ func texts(evs []session.Event) string {
 var _ = Describe("eventRing", func() {
 	It("numbers the events of a run from 1", func() {
 		r := newEventRing("run1", 10, 1<<20)
-		Expect(r.Add(session.Event{Kind: session.KindTurnStart}).ID).To(Equal("run1.1"))
+		start := r.Add(session.Event{Kind: session.KindTurnStart})
+		Expect(start.RunID).To(Equal("run1"))
+		Expect(start.ID).To(Equal("run1.1"))
 		Expect(r.Add(delta(1, "a")).ID).To(Equal("run1.2"))
 		Expect(r.Head()).To(Equal("run1.2"))
 	})

@@ -1371,7 +1371,7 @@ function ChatPage() {
   // only while the composer has focus, is empty and the chat is idle.
   const footState = chatFootState({
     activeId, noModel, running: chat.running, sending: busy, lastTurn: chat.lastTurn,
-    pending: chat.pending, live: chat.live, warm: modelWarm, command: contextBusy,
+    pending: chat.pending, live: chat.live, inference: chat.inference, warm: modelWarm, command: contextBusy,
   })
   const footHint = showHint({ focused: composerFocused, empty: !input.trim() && files.length === 0, state: footState })
   const footModel = chat.usage?.model || model
