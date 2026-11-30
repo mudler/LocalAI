@@ -151,12 +151,13 @@ func startMLXRank(ctx context.Context, backendPath string, a p2psplit.Assignment
 }
 
 // superviseProcess runs the command until ctx ends and starts it again when
-// it exits. It keeps the environment that build sets: the llama.cpp RPC
-// server needs LLAMACPP_BINARY from llamaCPPRPCStart. A command with no
-// environment inherits this process's.
+// it exits. The environment that build sets is joined onto this process's,
+// and its values win: the llama.cpp RPC server needs LLAMACPP_BINARY from
+// llamaCPPRPCStart.
 func superviseProcess(ctx context.Context, name string, build func(context.Context) *exec.Cmd) {
 	for ctx.Err() == nil {
 		cmd := build(ctx)
+		cmd.Env = append(os.Environ(), cmd.Env...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		xlog.Info("Starting "+name, "args", cmd.Args[1:])
 		if err := cmd.Run(); err != nil && ctx.Err() == nil {
