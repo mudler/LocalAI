@@ -140,6 +140,30 @@ test.describe('Chat status line', () => {
     await expect(live(page)).toHaveText('Ready · Last served by: worker-B')
   })
 
+  test('after resync, a replayed end for A does not block B without a turn_start', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    const a = { run_id: 'A', call_id: '1' }
+    const b = { ...a, run_id: 'B' }
+    await emit(page, 'inference_started', a)
+    await emit(page, 'inference_routed', { ...a, node: 'worker-A' })
+    await expect(live(page)).toHaveText('Generating · Node: worker-A')
+    await emit(page, 'resync', {})
+    detail.running = false
+    await emit(page, 'turn_end', a)
+    await emit(page, 'inference_started', a)
+    await emit(page, 'inference_routed', { ...a, node: 'stale' })
+    await expect(live(page)).toHaveText('Ready')
+    detail.running = true
+    await emit(page, 'inference_started', b)
+    await emit(page, 'turn_end', a)
+    await emit(page, 'inference_routed', { ...b, node: 'worker-B' })
+    await expect(live(page)).toHaveText('Generating · Node: worker-B')
+    detail.running = false
+    await emit(page, 'inference_finished', { ...b, success: true })
+    await emit(page, 'turn_end', b)
+    await expect(live(page)).toHaveText('Ready · Last served by: worker-B')
+  })
+
   test('cancellation and resync discard live metadata, including delayed finishes', async ({ page }) => {
     const detail = await open(page, { running: true })
     const a = { run_id: 'run', call_id: 'a' }

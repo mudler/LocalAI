@@ -44,3 +44,15 @@ test('failure, stop, lost replay and incomplete turns cannot become retrospectiv
   assert.ok(!finish(inferenceCall(call, 'disconnect')).node)
   assert.ok(!start(failed, b).node)
 })
+
+test('after resync a replayed end closes only its named run', () => {
+  const reset = inferenceCall(route(start(null)), 'resync')
+  const closed = inferenceCall(reset, 'turn_end', a)
+  assert.equal(start(closed, a), closed)
+  const next = { ...a, run_id: 'r2' } // call IDs may repeat in another run
+  assert.equal(route(closed, next), closed)
+  const live = route(start(closed, next), next, 'worker-B')
+  assert.equal(live.node, 'worker-B')
+  assert.equal(inferenceCall(live, 'turn_end', a), live)
+  assert.equal(inferenceCall(finish(live, next), 'turn_end', next).node, 'worker-B')
+})

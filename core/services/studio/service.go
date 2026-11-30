@@ -1744,41 +1744,37 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 		}
 		s.mu.Unlock()
 	}()
+	// chat opens the pump before startTurn installs the ring. By turn_start
+	// the ring exists, and this event channel belongs to it until close.
+	var ring *eventRing
 	for ev := range evs {
+		if ring == nil && ev.Kind == session.KindTurnStart {
+			ring = s.ringOf(k)
+		}
 		if ev.Kind == session.KindTurnEnd {
 			// The end is recorded before it is announced: a client that reads
 			// the chat when it sees turn_end must not find it still running.
-			next := s.finishTurn(chat, p, conv)
-			s.bus.Publish(k, s.stamp(k, ev))
-			s.expireRing(k)
+			next := s.finishTurn(chat, p, conv, ring)
+			s.bus.Publish(k, ring.stamp(ev))
+			s.expireRing(k, ring)
 			next()
 			continue
 		}
-		ev = s.stamp(k, ev)
+		ev = ring.stamp(ev)
 		s.bus.Publish(k, ev)
-		if ev.Kind == session.KindText || ev.Kind == session.KindToolStart {
-			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.noteFinalText(ev)
-			}
-			s.mu.Unlock()
-		}
 		switch ev.Kind {
-		case session.KindError:
-			// Only the error that ended the turn fails it. A failed save or a
-			// recovered tool panic leaves a turn that finished normally.
-			if !ev.Fatal {
-				break
-			}
+		case session.KindText, session.KindToolStart, session.KindPaused, session.KindError:
 			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.failed = true
-			}
-			s.mu.Unlock()
-		case session.KindPaused:
-			s.mu.Lock()
-			if r := s.runs[k]; r != nil {
-				r.paused = true
+			if r := s.runs[k]; ring != nil && r != nil && r.id == ring.run {
+				switch ev.Kind {
+				case session.KindText, session.KindToolStart:
+					r.noteFinalText(ev)
+				case session.KindPaused:
+					r.paused = true
+				case session.KindError:
+					// Recovered errors do not fail the turn.
+					r.failed = r.failed || ev.Fatal
+				}
 			}
 			s.mu.Unlock()
 		}
@@ -1788,7 +1784,7 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 // finishTurn records how the turn ended. It returns what to run once the end
 // is announced: after a normal end only, it starts the next turn from messages
 // that arrived too late for the last request.
-func (s *Service) finishTurn(chat *session.Chat, p, conv string) (next func()) {
+func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing) (next func()) {
 	next = func() {}
 	ctx := context.Background()
 	k := key(p, conv)
@@ -1796,11 +1792,12 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string) (next func()) {
 	defer unlock()
 	s.mu.Lock()
 	r := s.runs[k]
-	delete(s.runs, k)
-	s.mu.Unlock()
-	if r == nil {
+	if r == nil || ring == nil || r.id != ring.run {
+		s.mu.Unlock()
 		return next
 	}
+	delete(s.runs, k)
+	s.mu.Unlock()
 	if r.end != nil {
 		r.end()
 	}
