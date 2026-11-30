@@ -83,14 +83,30 @@ describe('menu bar', () => {
 })
 
 describe('tray menu', () => {
-  it('has the same status bar item, without an accelerator', () => {
-    const on = vi.fn()
-    const menu = trayMenuTemplate({ statusBarVisible: true, onShow: () => {}, onToggleStatusBar: on, onQuit: () => {} })
+  const handlers = () => ({ onShow: vi.fn(), onRefresh: vi.fn(), onToggleStatusBar: vi.fn(), onQuit: vi.fn() })
+
+  it('puts read-only snapshot rows above the actions', () => {
+    const h = handlers()
+    const snapshotRows = ['Server: ready', 'Models: none']
+    const menu = trayMenuTemplate({ ...h, statusBarVisible: true, snapshotRows })
+    expect(menu.slice(0, 2)).toEqual(snapshotRows.map((label) => ({ label, enabled: false })))
+    expect(menu.map((m) => m.label ?? m.type)).toEqual([
+      ...snapshotRows, 'separator', 'Show window', 'Refresh status', 'Show status bar', 'separator', 'Quit',
+    ])
     const item = find(menu, STATUS_BAR_ITEM_ID)!
     expect(item).toMatchObject({ type: 'checkbox', checked: true })
     expect(item.accelerator).toBeUndefined()
+    for (const [label, handler] of [['Show window', h.onShow], ['Refresh status', h.onRefresh], ['Quit', h.onQuit]] as const) {
+      expect(handler).not.toHaveBeenCalled()
+      menu.find((m) => m.label === label)!.click!({ checked: false })
+      expect(handler).toHaveBeenCalledTimes(1)
+    }
     item.click!({ checked: false })
-    expect(on).toHaveBeenCalledWith(false)
-    expect(menu.map((m) => m.label ?? m.type)).toEqual(['Show window', 'Show status bar', 'separator', 'Quit'])
+    expect(h.onToggleStatusBar).toHaveBeenCalledWith(false)
+  })
+
+  it('omits the snapshot separator when there are no rows', () => {
+    const menu = trayMenuTemplate({ ...handlers(), statusBarVisible: false, snapshotRows: [] })
+    expect(menu[0].label).toBe('Show window')
   })
 })

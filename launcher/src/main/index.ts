@@ -1,4 +1,4 @@
-import { app, BaseWindow, clipboard, dialog, ipcMain, safeStorage, session, shell, WebContentsView, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { app, BaseWindow, clipboard, dialog, ipcMain, powerMonitor, safeStorage, session, shell, WebContentsView, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +16,8 @@ import { probeSandbox } from './sandboxProbe'
 import { spawnRunner } from './sandboxSetup'
 import { setAppMenu } from './menu'
 import { menuBarVisible } from './menuModel'
+import { TraySnapshot } from './traySnapshot'
+import { TraySelection } from './trayTarget'
 import { createTray, type LauncherTray } from './tray'
 import { decideClose, shouldStartVisible } from './trayPolicy'
 import { checkForLauncherUpdate, getUpdaterStatus, initSelfUpdate, installLauncherUpdate, setLauncherChannel } from './selfUpdate'
@@ -57,6 +59,9 @@ let dimLayer: DimLayer | undefined
 let lastLayout: Layout | undefined
 let lastLayoutMode: string | undefined
 let tray: LauncherTray | undefined
+let snapshot: TraySnapshot | undefined
+let traySelection: TraySelection | undefined
+const resumeTray = () => snapshot?.resume()
 let trayCreated = false
 let quitRequested = false
 let confirming = false
@@ -66,6 +71,7 @@ let unreadCount = 0
 
 /** Sends an event to the shell view only. The status bar choice also updates both menus; WebUI state changes the layout. */
 function emit<C extends EventChannel>(channel: C, payload: EventContract[C]): void {
+  if (channel === 'launcher:server:event' || channel === 'launcher:servers:event') traySelection?.sync()
   if (channel === 'launcher:status-bar:event') refreshMenus(payload as boolean)
   if (shellView && !shellView.webContents.isDestroyed()) shellView.webContents.send(channel, payload)
   if (channel === 'launcher:webui:event') relayout()
@@ -284,6 +290,12 @@ function createWindow() {
 async function shutdown(code = 0) {
   if (quitRequested) return
   quitRequested = true
+  if (traySelection) {
+    powerMonitor.off('resume', resumeTray)
+    traySelection.stop()
+    traySelection = undefined
+    snapshot = undefined
+  }
   notifier?.stop()
   try {
     await core?.shutdown()
@@ -459,7 +471,7 @@ if (!gotLock) {
       networkInterfaces: () => os.networkInterfaces(),
       webuiCredential,
       notificationTargetsChanged: () => notifier?.sync(),
-      remoteFetch: (origin) => {
+      webuiSessionFetch: (origin) => {
         const ses = session.fromPartition(partitionForOrigin(origin))
         return ((input: string | URL | Request, init?: RequestInit) => ses.fetch(input as string, init)) as typeof fetch
       },
@@ -480,10 +492,25 @@ if (!gotLock) {
         win?.focus()
       },
       onToggleStatusBar: toggleStatusBar,
+      onRefresh: () => void snapshot?.refresh(),
       onQuit: () => void shutdown(),
     })
     trayCreated = tray !== undefined
-    tray?.setUnread(unreadCount)
+    if (tray) {
+      snapshot = new TraySnapshot((rows: string[]) => tray?.setSnapshotRows(rows))
+      traySelection = new TraySelection(snapshot, () => core!.trayTarget(), (origin, changed) => {
+        const cookies = session.fromPartition(partitionForOrigin(origin)).cookies
+        const listener = (_event: Electron.Event, cookie: Electron.Cookie, cause: string) => {
+          if (cause === 'inserted-no-change-overwrite' || cause === 'inserted-no-value-change-overwrite') return
+          if (cookie.name === 'session' || cookie.name === 'token') changed()
+        }
+        cookies.on('changed', listener)
+        return () => cookies.off('changed', listener)
+      })
+      powerMonitor.on('resume', resumeTray)
+      traySelection.sync()
+      tray.setUnread(unreadCount)
+    }
     notifier = new DesktopNotifier({
       core: () => core,
       windowFocused: () => !!win && !win.isDestroyed() && win.isVisible() && win.isFocused(),

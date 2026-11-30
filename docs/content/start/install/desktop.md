@@ -111,6 +111,12 @@ When the server is ready, the window shows the LocalAI web interface. You can us
 
 The status bar shows the state of the server and a server switcher. To hide or show it, use **Show status bar** in the **View** menu, in the tray menu or in Settings, or press Ctrl+Shift+L (Cmd+Shift+L on macOS).
 
+### Check status from the tray
+
+Open the tray menu to see the last snapshot of the selected server. The menu opens from memory without waiting for the server. On desktops that notify the launcher when the menu opens, opening it starts a refresh for the next opening. Linux StatusNotifier hosts do not send this notification for the main tray menu. To get a new snapshot there, choose **Refresh status**, then open the menu again. The launcher does not poll for tray updates.
+
+**Loaded models** lists up to two names from `/system`, followed by a count of any remaining models. **Workers** shows healthy workers out of registered workers, for example `Workers: 3 / 4`. Standalone servers do not show a worker count. A failed request does not mean zero models or workers. **Last checked** shows when the launcher last obtained a complete snapshot.
+
 ## Servers
 
 Open **Settings > Servers** to keep several LocalAI servers. One of them is the default.
