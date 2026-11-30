@@ -25,7 +25,7 @@ type toolServer struct {
 
 // newToolServer returns the server, the client side transport for nib, and
 // nothing else: the tools pass through chat.HostTransport.
-func newToolServer(tools []session.Tool, withWait func(context.Context, func(*contract.ImageWait)) context.Context, emit func(session.Event)) (*toolServer, mcp.Transport, error) {
+func newToolServer(tools []session.Tool, withProgress func(context.Context, func(*contract.ToolProgress)) context.Context, emit func(session.Event)) (*toolServer, mcp.Transport, error) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "session-tools", Version: "v1"}, nil)
 	for _, tl := range tools {
 		if tl.Name == "" || tl.Run == nil {
@@ -40,13 +40,13 @@ func newToolServer(tools []session.Tool, withWait func(context.Context, func(*co
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				// Cogito sets this metadata from ToolChoice.ID on tools/call. Never
 				// infer it from model arguments or from the most recent tool_start.
-				if id, _ := req.Params.Meta[cogito.MCPToolCallIDMetaKey].(string); id != "" && withWait != nil && emit != nil {
-					ctx = withWait(ctx, func(w *contract.ImageWait) {
-						var wait *session.ImageWait
-						if w != nil {
-							wait = &session.ImageWait{Title: w.Title, Percent: w.Percent}
+				if id, _ := req.Params.Meta[cogito.MCPToolCallIDMetaKey].(string); id != "" && withProgress != nil && emit != nil {
+					ctx = withProgress(ctx, func(p *contract.ToolProgress) {
+						var progress *session.ToolProgress
+						if p != nil {
+							progress = &session.ToolProgress{Message: p.Message, Percent: p.Percent}
 						}
-						emit(session.NewToolProgress(id, wait))
+						emit(session.NewToolProgress(id, progress))
 					})
 				}
 				out, err := run(ctx, req.Params.Arguments)

@@ -25,20 +25,20 @@ const exports = {}
 new Function('require', 'exports', compiled)(name => deps[name] || {}, exports)
 const render = state => renderToStaticMarkup(React.createElement(exports.StreamingFlow, { live: state }))
 
-test('a grouped waiter shows picker progress only inside its row, then resumes normal execution', () => {
+test('a grouped search invocation shows progress only inside its row, then resumes normal execution', () => {
   let state = live.emptyLive()
-  for (const id of ['one', 'two', 'three']) state = live.toolStart(state, { name: 'bash', summary: id, call_id: id })
-  const update = wait => { state = live.toolProgress(state, { call_id: 'two', image_wait: wait }) }
-  update({ title: 'Media', percent: 40 })
+  for (const id of ['one', 'two', 'three']) state = live.toolStart(state, { name: 'search', summary: id, call_id: id })
+  const update = wait => { state = live.toolProgress(state, { call_id: 'two', progress: wait }) }
+  update({ message: 'Indexing documents', percent: 40 })
   const rows = render(state).split('data-testid="chat-step"').slice(1)
   assert.equal(rows.length, 3)
   assert.doesNotMatch(rows[0] + rows[2], /<progress/)
-  assert.match(rows[1], /<progress[^>]*value="40"[^>]*aria-label="Preparing the Media image, 40%"/)
-  update({ title: 'Media' })
-  assert.match(render(state), /<progress max="100" aria-label="Preparing the Media image"/)
+  assert.match(rows[1], /<progress[^>]*value="40"[^>]*aria-label="Indexing documents, 40%"/)
+  update({ message: 'Indexing documents' })
+  assert.match(render(state), /<progress max="100" aria-label="Indexing documents"/)
   update(null)
   assert.doesNotMatch(render(state), /<progress/)
-  state = live.toolEnd(state, { name: 'bash', call_id: 'two', ok: false })
-  update({ title: 'Media', percent: 99 })
+  state = live.toolEnd(state, { name: 'search', call_id: 'two', ok: false })
+  update({ message: 'Indexing documents', percent: 99 })
   assert.doesNotMatch(render(state), /<progress/)
 })

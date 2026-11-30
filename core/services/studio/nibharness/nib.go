@@ -28,8 +28,8 @@ import (
 
 // Config is the model endpoint that every chat of a harness uses.
 type Config struct {
-	// WithImageWait installs the add-on adapter's observer on a tool invocation.
-	WithImageWait func(context.Context, func(*contract.ImageWait)) context.Context
+	// WithToolProgress installs the add-on adapter's observer on a tool invocation.
+	WithToolProgress func(context.Context, func(*contract.ToolProgress)) context.Context
 	// LLM, when set, gives the model of a chat: its client, its name and its
 	// context size. nib then uses that client and builds no provider of its own,
 	// so the host can serve the model in process. Provider, BaseURL, APIKey and
@@ -118,7 +118,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	if len(hostTools) > 0 {
 		var tr mcp.Transport
 		var err error
-		if srv, tr, err = newToolServer(hostTools, h.cfg.WithImageWait, env.Emit); err != nil {
+		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit); err != nil {
 			return nil, err
 		}
 		transports = append(transports, tr)

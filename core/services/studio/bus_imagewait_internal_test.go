@@ -50,7 +50,7 @@ func TestOversizedCallIDMatchesAcrossLiveAndReplay(t *testing.T) {
 		t.Helper()
 		ev := session.Event{Kind: kind, IDs: []string{id}, Tool: &session.ToolEvent{Name: "bash"}}
 		if kind == session.KindToolProgress {
-			ev = session.NewToolProgress(id, &session.ImageWait{Title: "Media"})
+			ev = session.NewToolProgress(id, &session.ToolProgress{Message: "Indexing documents"})
 		}
 		if kind == session.KindToolEnd {
 			ev.Tool.Output = strings.Repeat("<", 2048)

@@ -32,6 +32,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
@@ -1285,7 +1286,7 @@ func (s *studioAddons) PrepareProfile(ctx context.Context, user, conv, addon, pr
 	if err != nil {
 		return err
 	}
-	return s.adapter.PrepareProfile(ctx, actor, addontools.NewChatCall(user, conv), addon, profile)
+	return s.adapter.PrepareResource(ctx, actor, addontools.NewChatCall(user, conv), addon, sandboxpolicy.ImageResources, profile)
 }
 
 // CallJobs runs the jobs tool of an add-on for a chat (see

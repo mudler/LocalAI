@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "library",
+  "version": "1.2.3",
+  "executable": "bin/library",
+  "os": "linux",
+  "arch": "amd64",
+  "host": {
+    "min": 1,
+    "max": 2
+  },
+  "api": {
+    "min": 2,
+    "max": 2
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "dataFormat": {
+    "min": 1,
+    "max": 2
+  },
+  "capabilities": {
+    "tools": [
+      "search",
+      "tool-progress"
+    ],
+    "toolDefinitions": [
+      {
+        "name": "search",
+        "kind": "read",
+        "description": "Search documents.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "tool-progress",
+        "description": "Read display progress for one tool invocation.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "invocation": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "invocation"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true,
+        "progress": true
+      }
+    ]
+  },
+  "featureLevel": 13
+}

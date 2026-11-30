@@ -113,3 +113,22 @@ var _ = Describe("a read that names no resource", Label("tools"), func() {
 		Expect(client.reads.Load()).To(Equal(int32(0)))
 	})
 })
+
+var _ = Describe("progress dispatch", func() {
+	It("never invokes a legacy UI read named tool-progress, even if the polling frontend requested it", func() {
+		def := contract.ProgressDefinition()
+		source := capSet{toolSet: toolSet{gen: 1, tools: map[string][]string{"sample": {def.Name}}}, defs: []contract.ToolDefinition{def}}
+		client := &actorClient{}
+		g := &Gateway{Admission: &addonAdmitted{}, Resolver: strictResolver{}, Runtime: currentFixture{client}, Tools: source, Revalidate: func(context.Context, contract.Actor) error { return nil }}
+		ask := func() error {
+			_, err := g.Dispatch(context.Background(), contract.Actor{UserID: "alice", CredentialID: "session", Mode: "named-user"}, contract.Request{AddonID: "sample", Generation: 1, OperationID: "poll", Action: ActionToolProgress, Arguments: json.RawMessage(`{"tool":"tool-progress","invocation":"original"}`)})
+			return err
+		}
+		source.defs[0].Progress = false
+		Expect(ask()).To(MatchError(ErrForbidden))
+		Expect(client.reads.Load()).To(BeZero())
+		source.defs[0].Progress = true
+		Expect(ask()).To(Succeed())
+		Expect(client.reads.Load()).To(Equal(int32(1)))
+	})
+})

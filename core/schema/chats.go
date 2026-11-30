@@ -991,21 +991,21 @@ type ChatsUsage struct {
 	PromptMs float64 `json:"prompt_ms,omitempty"`
 }
 
-// ChatsImageWait describes the image this particular tool call needs.
-type ChatsImageWait struct {
-	Title   string `json:"title"`
+// ChatsToolProgress describes the current work of one tool invocation.
+type ChatsToolProgress struct {
+	Message string `json:"message"`
 	Percent *int   `json:"percent,omitempty"`
 }
 
 // ChatsToolEvent describes a tool call.
 type ChatsToolEvent struct {
 	CallID string `json:"call_id,omitempty"`
-	// Absent on start/end, explicitly null when a tool_progress clears the wait.
-	ImageWait **ChatsImageWait `json:"image_wait,omitempty"`
-	Name      string           `json:"name"`
-	Summary   string           `json:"summary,omitempty"`
-	OK        bool             `json:"ok,omitempty"`
-	Output    string           `json:"output,omitempty"`
+	// Absent on start/end, explicitly null when a tool_progress clears the message.
+	Progress **ChatsToolProgress `json:"progress,omitempty"`
+	Name     string              `json:"name"`
+	Summary  string              `json:"summary,omitempty"`
+	OK       bool                `json:"ok,omitempty"`
+	Output   string              `json:"output,omitempty"`
 	// Seq is the sequence number of the call's transcript line, on tool_end. A
 	// client that wants the app's input and result reads that one line with
 	// GET /api/chats/{id}/messages?after=<seq-1>&limit=1.

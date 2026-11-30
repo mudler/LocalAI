@@ -48,9 +48,9 @@ type Startup struct {
 	DataDir      string          `json:"dataDir,omitempty"`
 	// HostEndpoint and HostCredential are set only for an add-on that the host
 	// setting names. They reach the host operation channel.
-	HostEndpoint   string                  `json:"hostEndpoint,omitempty"`
-	HostCredential string                  `json:"hostCredential,omitempty"`
-	ProfileWarmup  *contract.ProfileWarmup `json:"profileWarmup,omitempty"`
+	HostEndpoint   string                     `json:"hostEndpoint,omitempty"`
+	HostCredential string                     `json:"hostCredential,omitempty"`
+	Preparation    []contract.PreparationHint `json:"preparation,omitempty"`
 }
 
 // redacted returns a copy of the startup object with both credentials masked.

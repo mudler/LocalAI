@@ -250,7 +250,7 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref
 	// Register the observer only for a live wait. In particular a cache hit,
 	// failure in backoff or a background preparation has no tool indicator.
 	var tick <-chan time.Time
-	observe, _ := ctx.Value(waitObserverKey{}).(func(*contract.ImageWait))
+	observe, _ := ctx.Value(waitObserverKey{}).(func(*contract.ToolProgress))
 	last := -2
 	report := func() {
 		_, total := pl.progress.Bytes()
@@ -262,7 +262,8 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref
 			return
 		}
 		last = percent
-		w := &contract.ImageWait{Profile: id}
+		profile, _ := d.profile(id)
+		w := &contract.ToolProgress{Message: "Preparing the " + profile.Title + " image"}
 		if percent >= 0 {
 			w.Percent = &percent
 		}
@@ -378,7 +379,7 @@ func (d *Delivery) Prepare(ctx context.Context, id string) {
 
 // Prepull warms the owner's chosen default and refreshes changed images this
 // host used before. A provider with no trusted startup hint does neither.
-func (d *Delivery) Prepull(ctx context.Context, hint *contract.ProfileWarmup) {
+func (d *Delivery) Prepull(ctx context.Context, hint *contract.PreparationHint) {
 	if hint == nil {
 		return
 	}

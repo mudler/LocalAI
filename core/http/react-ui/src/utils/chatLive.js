@@ -54,19 +54,18 @@ export function toolStart(live, tool, now) {
   }
 }
 
-// Image readiness belongs to the call blocked on delivery, not to the tool
-// name or the chat's selected profile. Ignore unknown or ambiguous identities.
+// Match progress only by call ID, never by tool name or order.
 export function toolProgress(live, tool) {
   const id = tool?.call_id
   if (live.ended || typeof id !== 'string' || !id) return live
   const i = live.tools.findIndex(t => t.callId === id)
   if (i < 0 || live.tools[i].state !== 'running' || live.tools.slice(i + 1).some(t => t.callId === id)) return live
-  const wait = tool.image_wait
-  if (wait !== null && (typeof wait?.title !== 'string' || !wait.title.trim())) return live
-  const percent = wait?.percent
+  const progress = tool.progress
+  if (progress !== null && (typeof progress?.message !== 'string' || !progress.message.trim())) return live
+  const percent = progress?.percent
   const tools = [...live.tools]
-  tools[i] = { ...tools[i], imageWait: wait ? {
-    title: wait.title, percent: Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : undefined,
+  tools[i] = { ...tools[i], progress: progress ? {
+    message: progress.message, percent: Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : undefined,
   } : undefined }
   return { ...live, tools }
 }
@@ -98,7 +97,7 @@ export function toolEnd(live, tool, now) {
       tools[i] = {
         ...tools[i],
         consent: undefined,
-        imageWait: undefined,
+        progress: undefined,
         state: tool?.ok ? 'done' : 'failed',
         endedAt: stamp(now),
         output: tool?.output || '',

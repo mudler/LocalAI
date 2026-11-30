@@ -90,8 +90,8 @@ type Config struct {
 	// declares one in its manifest, a host operation endpoint. Nil means no
 	// add-on gets one.
 	HostOps *HostOps
-	// ProfileWarmup reads the owner's cache hint for the verified package at launch.
-	ProfileWarmup func(context.Context, contract.Manifest) *contract.ProfileWarmup
+	// Preparation resolves owner-authorized launch hints for declared resources.
+	Preparation func(context.Context, contract.Manifest, contract.ResourcePreparation) *contract.PreparationHint
 	// Output receives each line an add-on writes to its standard output
 	// (stream "stdout") or error ("stderr"). Nil sends the lines to the LocalAI
 	// log with the add-on ID as a prefix.
@@ -149,9 +149,9 @@ type Startup struct {
 	// HostEndpoint and HostCredential give an add-on that the host setting
 	// names a loopback endpoint for host operations, with a credential of its
 	// own. Both are absent for every other add-on.
-	HostEndpoint   string                  `json:"hostEndpoint,omitempty"`
-	HostCredential string                  `json:"hostCredential,omitempty"`
-	ProfileWarmup  *contract.ProfileWarmup `json:"profileWarmup,omitempty"`
+	HostEndpoint   string                     `json:"hostEndpoint,omitempty"`
+	HostCredential string                     `json:"hostCredential,omitempty"`
+	Preparation    []contract.PreparationHint `json:"preparation,omitempty"`
 }
 type Instance struct {
 	PID         int
@@ -633,9 +633,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	// The startup object is bounded; write with a deadline so even a child that
 	// never reads its inherited pipe cannot hang the owner.
 	startupObject := Startup{Registration: r, Credential: c.credential, Limits: s.config.Limits, DataDir: dataDir}
-	if s.config.ProfileWarmup != nil {
-		startupObject.ProfileWarmup = s.config.ProfileWarmup(ctx, pkg.Manifest)
-	}
+	startupObject.Preparation = s.config.preparationHints(ctx, pkg.Manifest)
 	if hostListener != nil {
 		startupObject.HostEndpoint, startupObject.HostCredential = "http://"+hostListener.Addr().String(), hostCredential
 	}

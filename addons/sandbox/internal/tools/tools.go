@@ -23,7 +23,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/progress"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
 // Tools are the action tools a model may call in a chat: bash only.
@@ -54,6 +56,7 @@ func Runs(acquire runner.Acquire) []runner.Tool {
 // confirm-host are for the Settings page only (UIOnly), so no model is offered
 // them, and each asks the host whether the caller is an administrator.
 const (
+	ToolPrepareProfile  = "prepare-profile"
 	ToolExecutionStatus = "execution-status"
 	ToolStatus          = "status"
 	ToolSetBackend      = "set-backend"
@@ -62,7 +65,7 @@ const (
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolJob, contract.PrepareProfileTool, contract.ImageWaitTool)
+	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
 }
 
 // JobSchema is the arguments schema of the job tool: contract.JobArgs. The
@@ -127,7 +130,7 @@ type runtime struct {
 	settings  Settings
 	admin     Admin
 	jobs      *jobTable
-	waits     sync.Map // imageWaitKey -> *contract.ImageWait; entries live only while blocked
+	progress  progress.Store
 	preparing sync.Map // profile ID -> active background preparation
 }
 
@@ -172,6 +175,10 @@ func Execution() *contract.ExecutionDescriptor {
 // tools themselves, with the strictness the contract asks of an arguments
 // schema.
 func Definitions() []contract.ToolDefinition {
+	var keys []string
+	for _, p := range profiles.Declared() {
+		keys = append(keys, p.ID)
+	}
 	var out []contract.ToolDefinition
 	for _, t := range Runs(nil) {
 		var schema map[string]any
@@ -218,14 +225,11 @@ func Definitions() []contract.ToolDefinition {
 		Description: "Background jobs of the chat: start, list, read, input, kill. The host's job tool calls it; no model does.",
 		InputSchema: json.RawMessage(JobSchema),
 	}, contract.ToolDefinition{
-		Name: contract.PrepareProfileTool, Kind: contract.ToolKindAction, UIOnly: true,
+		Preparation: &contract.ResourcePreparation{Kind: sandboxpolicy.ImageResources, Keys: keys},
+		Name:        ToolPrepareProfile, Kind: contract.ToolKindAction, UIOnly: true,
 		Description: "Prepare the image of an accepted sandbox profile selection without running a command.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"profile":{"type":"string","maxLength":32}},"required":["profile"],"additionalProperties":false}`),
-	}, contract.ToolDefinition{
-		Name: contract.ImageWaitTool, Kind: contract.ToolKindRead, UIOnly: true,
-		Description: "Read the image wait of one running command.",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"conversation":{"type":"string","maxLength":128},"waitKey":{"type":"string","maxLength":64}},"required":["conversation","waitKey"],"additionalProperties":false}`),
-	})
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"key":{"type":"string","maxLength":32}},"required":["key"],"additionalProperties":false}`),
+	}, contract.ProgressDefinition())
 }
 
 // ExecutionProvider is what the manifest declares under
@@ -241,7 +245,6 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		Tool         string `json:"tool"`
 		Backend      string `json:"backend"`
 		Phrase       string `json:"phrase"`
-		Operation    string `json:"waitKey"`
 		Conversation string `json:"conversation"`
 	}
 	if json.Unmarshal(env.Request.Arguments, &a) != nil {
@@ -256,12 +259,8 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 	if !operationShape.MatchString(op) {
 		return contract.Result{}, protocol.ErrBadRequest
 	}
-	if a.Tool == contract.ImageWaitTool {
-		if env.Authority.Actor.UserID == "" || a.Conversation == "" || !operationShape.MatchString(a.Operation) {
-			return contract.Result{}, protocol.ErrBadRequest
-		}
-		wait, _ := r.waits.Load(imageWaitKey{env.Authority.Actor.UserID, a.Conversation, a.Operation})
-		return contract.Result{Payload: protocol.Payload(map[string]any{"wait": wait})}, nil
+	if a.Tool == contract.ToolProgressTool {
+		return r.progress.Read(env)
 	}
 	refuse := func(msg string) (contract.Result, error) {
 		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": false, "error": msg})}, nil
@@ -368,7 +367,7 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 	if tool == ToolJob {
 		return r.actJob(ctx, env, a)
 	}
-	if tool == contract.PrepareProfileTool {
+	if tool == ToolPrepareProfile {
 		return r.prepareProfile(env, a)
 	}
 	known := false
@@ -392,14 +391,9 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 		delete(a, sandbox.CallArgKey)
 	}
 	args, _ := json.Marshal(a)
-	key := imageWaitKey{user, conv, op}
-	ctx = profiles.WithImageWait(ctx, func(w *contract.ImageWait) {
-		if w == nil {
-			r.waits.Delete(key)
-		} else {
-			r.waits.Store(key, w)
-		}
-	})
+	report, finish := r.progress.Begin(env)
+	defer finish()
+	ctx = profiles.WithImageWait(ctx, report)
 	out, err := r.run.Run(ctx, runner.Request{User: user, Conversation: conv, Operation: op, Tool: tool, Args: bytes.TrimSpace(args), Call: call})
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -433,5 +427,3 @@ func (r *runtime) actJob(ctx context.Context, env contract.Envelope, a map[strin
 	}
 	return r.jobs.act(ctx, user, conv, op, call, a)
 }
-
-type imageWaitKey struct{ user, conversation, operation string }

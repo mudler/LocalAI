@@ -34,12 +34,12 @@ func TestAcceptedSelectionSchedulesWithoutRunningACommand(t *testing.T) {
 	act := rt.(contract.ActRuntime)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	e := env(contract.PrepareProfileTool, "alice", "chat1", map[string]any{"profile": "media"})
+	e := env(tools.ToolPrepareProfile, "alice", "chat1", map[string]any{"key": "media"})
 	if _, err := rt.Read(ctx, e); err == nil {
 		t.Fatal("a read must never prepare an image")
 	}
 	for _, id := range []string{"unknown", "registry:tag", ""} {
-		if _, err := act.Act(ctx, env(contract.PrepareProfileTool, "alice", "chat1", map[string]any{"profile": id})); err == nil {
+		if _, err := act.Act(ctx, env(tools.ToolPrepareProfile, "alice", "chat1", map[string]any{"key": id})); err == nil {
 			t.Fatalf("accepted %q", id)
 		}
 	}
@@ -83,7 +83,7 @@ func TestStatusSeesPreparationBeforeWorkerPulls(t *testing.T) {
 	defer close(p.release)
 	p.states = []profiles.State{{ID: "media", Phase: profiles.PhaseIdle}, {ID: "base", Phase: profiles.PhaseIdle}}
 	rt := tools.New(nil, p, nil)
-	e := env(contract.PrepareProfileTool, "alice", "chat1", map[string]any{"profile": "media"})
+	e := env(tools.ToolPrepareProfile, "alice", "chat1", map[string]any{"key": "media"})
 	if _, err := rt.(contract.ActRuntime).Act(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}

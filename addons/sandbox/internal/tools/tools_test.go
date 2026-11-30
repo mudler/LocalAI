@@ -224,7 +224,7 @@ var _ = Describe("Sandbox tools", func() {
 	// chat's own file tools. Its bash replaces the chat's built-in bash.
 	It("offers bash and the settings tools only, and bash shadows the built-in", func() {
 		Expect(tools.Tools).To(Equal([]string{"bash"}))
-		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "job", "prepare-profile", "image-wait"}))
+		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "job", "prepare-profile", "tool-progress"}))
 		for _, d := range tools.Definitions() {
 			if d.Name == "bash" {
 				Expect(d.Shadows).To(Equal("bash"))
@@ -309,6 +309,7 @@ var _ = Describe("Sandbox tools", func() {
 			Expect(d.Description).To(Equal(want[i].Description), "definition %s differs from the runtime", d.Name)
 			Expect(d.UIOnly).To(Equal(want[i].UIOnly), "definition %s differs from the runtime", d.Name)
 			Expect(d.Shadows).To(Equal(want[i].Shadows), "definition %s differs from the runtime", d.Name)
+			Expect(d.Preparation).To(Equal(want[i].Preparation))
 			Expect(d.Execution).To(Equal(want[i].Execution), "definition %s differs from the runtime", d.Name)
 			Expect(a).To(Equal(b), "definition %s differs from the runtime", d.Name)
 			Expect(contract.ValidateToolSchema(d.InputSchema, d.Kind)).To(Succeed(), "schema of %s", d.Name)
@@ -320,7 +321,7 @@ var _ = Describe("Sandbox tools", func() {
 			case "job":
 				Expect(d.Kind).To(Equal(contract.ToolKindAction), "job runs code as the user")
 				Expect(d.UIOnly).To(BeTrue(), "no model calls the job tool")
-			case "execution-status", "set-backend", "confirm-host", contract.ImageWaitTool:
+			case "execution-status", "set-backend", "confirm-host", contract.ToolProgressTool:
 				Expect(d.Kind).To(Equal(contract.ToolKindRead), "%s must be a read tool for the settings page only", d.Name)
 				Expect(d.UIOnly).To(BeTrue(), "%s must be a read tool for the settings page only", d.Name)
 			default:
@@ -396,7 +397,7 @@ var _ = Describe("Sandbox tools", func() {
 		for _, d := range tools.Definitions() {
 			if d.UIOnly {
 				ui[d.Name] = true
-				if d.Name == tools.ToolJob || d.Name == contract.PrepareProfileTool {
+				if d.Name == tools.ToolJob || d.Name == tools.ToolPrepareProfile {
 					// Only the host dispatches these actions.
 					Expect(d.Kind).To(Equal(contract.ToolKindAction))
 					continue
@@ -406,7 +407,7 @@ var _ = Describe("Sandbox tools", func() {
 		}
 		Expect(ui[tools.ToolSetBackend]).To(BeTrue(), "page-only tools = %v", ui)
 		Expect(ui[tools.ToolConfirmHost]).To(BeTrue(), "page-only tools = %v", ui)
-		Expect(ui[contract.PrepareProfileTool]).To(BeTrue())
+		Expect(ui[tools.ToolPrepareProfile]).To(BeTrue())
 		Expect(ui[tools.ToolStatus]).To(BeFalse(), "page-only tools = %v", ui)
 	})
 

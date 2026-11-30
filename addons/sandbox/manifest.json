@@ -552,41 +552,45 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "profile": {
+            "key": {
               "type": "string",
               "maxLength": 32
             }
           },
           "required": [
-            "profile"
+            "key"
           ],
           "additionalProperties": false
         },
-        "uiOnly": true
+        "uiOnly": true,
+        "preparation": {
+          "kind": "execution-image",
+          "keys": [
+            "base",
+            "media",
+            "office"
+          ]
+        }
       },
       {
-        "name": "image-wait",
-        "description": "Read the image wait of one running command.",
+        "name": "tool-progress",
+        "description": "Read display progress for one tool invocation.",
         "kind": "read",
         "inputSchema": {
           "type": "object",
           "properties": {
-            "conversation": {
-              "type": "string",
-              "maxLength": 128
-            },
-            "waitKey": {
+            "invocation": {
               "type": "string",
               "maxLength": 64
             }
           },
           "required": [
-            "conversation",
-            "waitKey"
+            "invocation"
           ],
           "additionalProperties": false
         },
-        "uiOnly": true
+        "uiOnly": true,
+        "progress": true
       }
     ],
     "tools": [
@@ -597,7 +601,7 @@
       "confirm-host",
       "job",
       "prepare-profile",
-      "image-wait"
+      "tool-progress"
     ],
     "ui": {
       "controls": [

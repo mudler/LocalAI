@@ -146,22 +146,22 @@ type UsageEvent struct {
 	PromptMillis float64
 }
 
-// ImageWait is display-only, for one call blocked on guest-image delivery.
+// ToolProgress is a short display message from one running tool invocation.
 // A nil Percent means the backend cannot measure progress, not zero percent.
-type ImageWait struct {
-	Title   string
+type ToolProgress struct {
+	Message string
 	Percent *int `json:",omitempty"`
 }
 
-// NewToolProgress snapshots one call's wait. A nil wait clears the indicator
-// without ending the tool. A background pull must not emit a tool event.
-func NewToolProgress(callID string, wait *ImageWait) Event {
+// NewToolProgress snapshots the message for one call. Nil clears the indicator
+// without ending the call.
+func NewToolProgress(callID string, progress *ToolProgress) Event {
 	t := &ToolEvent{}
-	if wait != nil {
-		t.ImageWait = &ImageWait{Title: CapText(wait.Title, maxSummary)}
-		if wait.Percent != nil {
-			if n := *wait.Percent; n >= 0 && n <= 100 {
-				t.ImageWait.Percent = &n
+	if progress != nil {
+		t.Progress = &ToolProgress{Message: CapText(progress.Message, maxSummary)}
+		if progress.Percent != nil {
+			if n := *progress.Percent; n >= 0 && n <= 100 {
+				t.Progress.Percent = &n
 			}
 		}
 	}
@@ -170,11 +170,11 @@ func NewToolProgress(callID string, wait *ImageWait) Event {
 
 // ToolEvent describes one tool call.
 type ToolEvent struct {
-	ImageWait *ImageWait `json:",omitempty"` // tool_progress only; nil clears
-	Name      string     // bash, read, write, edit, glob, grep
-	Summary   string     // at most 200 bytes: the command line or the path
-	OK        bool       // tool_end only
-	Output    string     // tool_end only, at most 2 KiB
+	Progress *ToolProgress `json:",omitempty"` // tool_progress only; nil clears
+	Name     string        // bash, read, write, edit, glob, grep
+	Summary  string        // at most 200 bytes: the command line or the path
+	OK       bool          // tool_end only
+	Output   string        // tool_end only, at most 2 KiB
 	// Seq is the sequence number of the transcript entry of this call, on
 	// tool_end. It is 0 when the entry could not be stored. The interface
 	// uses it to read that one entry and to keep the same element for the

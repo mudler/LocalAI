@@ -424,10 +424,11 @@ type RelaxedRun struct {
 // is stored first, shown to a human with its exact effects, and executed only
 // by an explicit confirmation of that stored operation.
 type Broker struct {
-	store  *proposalStore
-	opts   BrokerOptions
-	mu     sync.Mutex
-	policy *Policy
+	createProgress sync.Map // createProgressKey -> provider operation, only during preview/apply
+	store          *proposalStore
+	opts           BrokerOptions
+	mu             sync.Mutex
+	policy         *Policy
 	// live holds proposals whose Apply this process is running. A receipt
 	// lookup must not call such a proposal unknown.
 	live map[string]struct{}
@@ -1185,7 +1186,10 @@ func (b *Broker) proposeCreate(ctx context.Context, p *Policy, actor contract.Ac
 		Request:   contract.Request{AddonID: key.AddonID, ResourceID: key.ResourceID, OperationID: rec.wireOperation(), Generation: request.Generation, Action: rec.wireAction(), Arguments: args},
 		Authority: contract.Authority{Actor: actor, Scope: "preview", ExpiresAt: b.opts.Now().Add(b.opts.Limits.PreviewTimeout)},
 	}
-	preview, err := instance.Client.Preview(ctx, env)
+	preview, err := func() (contract.Preview, error) {
+		defer b.trackCreateProgress(actor, rec)()
+		return instance.Client.Preview(ctx, env)
+	}()
 	if err != nil {
 		// A preview creates nothing, so the reservation is dropped.
 		_ = p.dropReservation(key)
@@ -1721,6 +1725,9 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 			Authority: contract.Authority{Actor: actor, Scope: "apply", ExpiresAt: b.opts.Now().Add(b.opts.Limits.ApplyTimeout)},
 		}
 		var err error
+		if r.Action == createAction {
+			defer b.trackCreateProgress(actor, &r)()
+		}
 		receipt, err = instance.Client.Apply(applyCtx, env, r.Revision)
 		return err
 	}

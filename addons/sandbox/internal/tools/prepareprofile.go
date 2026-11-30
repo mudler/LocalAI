@@ -13,7 +13,7 @@ import (
 
 func (r *runtime) prepareProfile(env contract.Envelope, args map[string]json.RawMessage) (contract.Result, error) {
 	var id string
-	if env.Authority.Actor.UserID == "" || env.Request.ResourceID == "" || !operationShape.MatchString(env.Request.OperationID) || len(args) != 2 || json.Unmarshal(args["profile"], &id) != nil || !contract.ValidProfileID(id) {
+	if env.Authority.Actor.UserID == "" || env.Request.ResourceID == "" || !operationShape.MatchString(env.Request.OperationID) || len(args) != 2 || json.Unmarshal(args["key"], &id) != nil || !contract.ValidProfileID(id) {
 		return contract.Result{}, protocol.ErrBadRequest
 	}
 	if _, known := Execution().ProfileByID(id); !known {

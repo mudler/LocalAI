@@ -244,7 +244,7 @@ func TestAdminPinRunsThePreviousImage(t *testing.T) {
 func TestFreshPrepullWarmsOnlyMediaDefaultAndReusesCache(t *testing.T) {
 	c := newCache()
 	d := newDelivery(t, c, profiles.Images{"base": ref("base1"), "media": ref("media1")}, nil)
-	hint := &contract.ProfileWarmup{Default: "media", Eligible: []string{"base", "media"}}
+	hint := &contract.PreparationHint{Default: "media", Eligible: []string{"base", "media"}}
 	d.Prepull(context.Background(), nil)
 	if len(c.pulls) != 0 {
 		t.Fatal("no startup hint must not pull")
@@ -266,7 +266,7 @@ func TestPrepullPullsOnlyProfilesUsedBefore(t *testing.T) {
 	old := newDelivery(t, c, profiles.Images{"base": ref("base1"), "media": ref("media1")}, func(o *profiles.Options) { o.DataDir = dir })
 	mustResolve(t, old, "base") // media was never used
 	d := newDelivery(t, c, profiles.Images{"base": ref("base2"), "media": ref("media2")}, func(o *profiles.Options) { o.DataDir = dir })
-	d.Prepull(context.Background(), &contract.ProfileWarmup{Eligible: []string{"base", "media"}})
+	d.Prepull(context.Background(), &contract.PreparationHint{Eligible: []string{"base", "media"}})
 	if !c.cached[ref("base2")] {
 		t.Fatal("base was used before, so its new image must be pulled ahead")
 	}
@@ -320,22 +320,22 @@ func TestImageWaitBelongsToTheJoiningCaller(t *testing.T) {
 	defer func() { close(gate); <-warm }()
 	g := NewWithT(t)
 	g.Eventually(func() int { c.mu.Lock(); defer c.mu.Unlock(); return c.pulls[image] }).Should(Equal(1))
-	waits := make(chan *contract.ImageWait, 4)
+	waits := make(chan *contract.ToolProgress, 4)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	ctx = profiles.WithImageWait(ctx, func(w *contract.ImageWait) { waits <- w })
+	ctx = profiles.WithImageWait(ctx, func(w *contract.ToolProgress) { waits <- w })
 	done := make(chan struct{})
 	go func() { defer close(done); _, _ = d.Resolve(ctx, "media", false, profiles.Caps{}) }()
-	var w *contract.ImageWait
+	var w *contract.ToolProgress
 	g.Eventually(waits).Should(Receive(&w))
 	g.Expect(w).NotTo(BeNil())
-	g.Expect(w.Profile).To(Equal("media"))
+	g.Expect(w.Message).To(Equal("Preparing the Media image"))
 	g.Expect(w.Percent).To(BeNil())
 	cancel()
 	g.Eventually(done).Should(BeClosed())
 	g.Expect(waits).To(Receive(BeNil()))
 	g.Expect(waits).NotTo(Receive())
 	g.Expect(warm).NotTo(BeClosed())
-	_, err := d.Resolve(profiles.WithImageWait(context.Background(), func(*contract.ImageWait) { t.Fatal("cache hit reported a wait") }), "base", false, profiles.Caps{})
+	_, err := d.Resolve(profiles.WithImageWait(context.Background(), func(*contract.ToolProgress) { t.Fatal("cache hit reported a wait") }), "base", false, profiles.Caps{})
 	g.Expect(err).NotTo(HaveOccurred())
 }

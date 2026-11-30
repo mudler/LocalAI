@@ -52,18 +52,18 @@ var _ = Describe("eventJSON", func() {
 	})
 })
 
-var _ = Describe("tool wait eventJSON", func() {
+var _ = Describe("tool progress eventJSON", func() {
 	It("preserves identity and distinguishes zero, unknown, and clear from an ordinary tool event", func() {
 		pct := 0
 		for _, tc := range []struct {
 			event session.Event
 			tool  string
 		}{
-			{session.Event{Kind: session.KindToolStart, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "bash"}}, `{"name":"bash","call_id":"op"}`},
-			{session.NewToolProgress("op", &session.ImageWait{Title: "Media", Percent: &pct}), `{"name":"","call_id":"op","image_wait":{"title":"Media","percent":0}}`},
-			{session.NewToolProgress("op", &session.ImageWait{Title: "Media"}), `{"name":"","call_id":"op","image_wait":{"title":"Media"}}`},
-			{session.NewToolProgress("op", nil), `{"name":"","call_id":"op","image_wait":null}`},
-			{session.Event{Kind: session.KindToolEnd, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "bash", OK: true}}, `{"name":"bash","call_id":"op","ok":true}`},
+			{session.Event{Kind: session.KindToolStart, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "search"}}, `{"name":"search","call_id":"op"}`},
+			{session.NewToolProgress("op", &session.ToolProgress{Message: "Indexing documents", Percent: &pct}), `{"name":"","call_id":"op","progress":{"message":"Indexing documents","percent":0}}`},
+			{session.NewToolProgress("op", &session.ToolProgress{Message: "Indexing documents"}), `{"name":"","call_id":"op","progress":{"message":"Indexing documents"}}`},
+			{session.NewToolProgress("op", nil), `{"name":"","call_id":"op","progress":null}`},
+			{session.Event{Kind: session.KindToolEnd, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "search", OK: true}}, `{"name":"search","call_id":"op","ok":true}`},
 		} {
 			wire := eventJSON(tc.event)
 			Expect(wire.IDs).To(BeEmpty())

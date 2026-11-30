@@ -38,6 +38,13 @@ test('owner client dispatches exact immutable CAS payload and same identity on r
   assert.deepEqual(calls[1], calls[2])
 })
 
+test('owner client reads a preparation opt-in without accepting arbitrary policy fields', async () => {
+  const entry = { addon: 'catalog-search', kind: 'search-index', key: 'products' }
+  const read = preparation_defaults => createHostSettingsClient({ api: createAddonsApi({ fetch: async () => reply(dto(2, { preparation_defaults })) }) }).read()
+  assert.deepEqual((await read([entry])).policy.preparation_defaults, [entry])
+  await assert.rejects(read([{ ...entry, path: '/tmp/index' }]))
+})
+
 test('wildcard validator accepts whole-label patterns and rejects malformed or registry globs', () => {
   for (const [raw, entry] of [['*', '*'], ['*.ExAmple.com.:443', '*.example.com:443'], ['*:8443', '*:8443'], ['*.bücher.example', '*.xn--bcher-kva.example']]) assert.deepEqual(checkHost(raw), { entry })
   for (const raw of ['foo*bar.com', '*.*.com', '*.127.0.0.1', '*.foo_bar.com', '*:22', '*:25', '*:65536', '*://x', '*.']) assert.ok(checkHost(raw).error, raw)

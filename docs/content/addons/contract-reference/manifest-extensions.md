@@ -828,3 +828,30 @@ service of its own: when the owner cannot be reached, the person's routes
 answer `503` and the callback ends with the class `unavailable`. An owner
 that predates the calls answers `503` with the reason that it must be
 upgraded.
+
+### Preparing a provider resource (feature level 13)
+
+A provider can mark a page-only action tool with `"preparation": {"kind": "search-index", "keys": ["products", "articles"]}`. The tool name is the provider's choice. Its schema takes one required string, `key`. A provider may declare multiple resource kinds, but only one action per kind. Keys are bounded identifiers, not paths or URLs. Neither an execution provider nor a progress tool is required. See `tests/addons/fixtures/contracts/search-preparation.json` for a complete manifest.
+
+The host feature that accepts a selection checks its own policy before dispatching that action as the actor. On launch an owner may instead pass a `preparation` hint for a declared kind, naming a default key and eligible keys for cache refresh. No hint means no startup preparation. A declaration by itself does not authorize an action or a background download. An older host cannot serve a package requiring level 13; an older provider without a declaration remains usable without preparation.
+
+For non-execution resources the administrator opts in through `POST /api/addons/dispatch`. First read `host-settings-read` to obtain the current revision. Send `host-settings-update` with a fresh operation ID and these arguments (replace `7` with that revision):
+
+```json
+{"expectedRevision":7,"patch":{"preparation_defaults":[{"addon":"catalog-search","kind":"search-index","key":"products"}]}}
+```
+
+This replaces the whole list; `[]` clears it. Each entry authorizes exactly one key per add-on and kind. On the next provider launch the owner supplies that default only if the installed manifest still declares the key. To prepare it immediately without restarting, send the following request to the same endpoint, using the current installed generation and a fresh operation ID:
+
+```json
+{"action":"host-prepare-resource","addonId":"catalog-search","generation":1,"operationId":"warm-products","arguments":{"kind":"search-index","key":"products"}}
+```
+
+The owner checks administrator authority, the persisted choice, and the live declaration before delivering `{"tool":"build-index","key":"products"}` to the add-on. The action does not change policy. `execution-image` is reserved for the sandbox profile policy and cannot be opted in through this list.
+
+A feature-level 13 provider can report progress for a running tool by declaring
+`contract.ProgressDefinition()` (`"progress": true` on the UI-only `tool-progress`
+read). The name alone does not opt in. The read receives the provider's invocation
+ID and returns `{"progress":{"message":"Indexing documents","percent":40}}`;
+omit `percent` when unknown and return `{"progress":null}` to clear. The SDK's
+`progress.Store` scopes these snapshots to the authenticated actor and invocation.

@@ -660,7 +660,7 @@ func New(d Deps) (*Service, error) {
 		if d.Provider == nil {
 			return nil, errors.New("studio: a provider is required without a test harness")
 		}
-		h = nibharness.New(nibharness.Config{LLM: s.llmFor, WithImageWait: addontools.WithImageWait})
+		h = nibharness.New(nibharness.Config{LLM: s.llmFor, WithToolProgress: addontools.WithToolProgress})
 	}
 	if d.Files == nil {
 		d.Files = files.Disabled("")

@@ -11,16 +11,16 @@ import (
 	"github.com/mudler/cogito"
 )
 
-func TestImageWaitOnMCPInvocation(t *testing.T) {
+func TestToolProgressOnMCPInvocation(t *testing.T) {
 	type key struct{}
-	bind := func(ctx context.Context, cb func(*contract.ImageWait)) context.Context {
+	bind := func(ctx context.Context, cb func(*contract.ToolProgress)) context.Context {
 		return context.WithValue(ctx, key{}, cb)
 	}
 	events := make(chan session.Event, 8)
-	tool := session.Tool{Name: "bash", Schema: json.RawMessage(`{"type":"object"}`), Run: func(ctx context.Context, _ json.RawMessage) (string, error) {
-		if cb, ok := ctx.Value(key{}).(func(*contract.ImageWait)); ok {
+	tool := session.Tool{Name: "search", Schema: json.RawMessage(`{"type":"object"}`), Run: func(ctx context.Context, _ json.RawMessage) (string, error) {
+		if cb, ok := ctx.Value(key{}).(func(*contract.ToolProgress)); ok {
 			pct := 40
-			cb(&contract.ImageWait{Title: "Media", Percent: &pct})
+			cb(&contract.ToolProgress{Message: "Indexing documents", Percent: &pct})
 			cb(nil)
 		}
 		return "ok", nil
@@ -37,7 +37,7 @@ func TestImageWaitOnMCPInvocation(t *testing.T) {
 	}
 	defer client.Close()
 	for _, id := range []string{"first", "second", ""} {
-		params := &mcp.CallToolParams{Name: "bash", Arguments: map[string]any{"call_id": "spoofed"}}
+		params := &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"call_id": "spoofed"}}
 		if id != "" {
 			params.Meta = mcp.Meta{cogito.MCPToolCallIDMetaKey: id}
 		}
@@ -54,9 +54,9 @@ func TestImageWaitOnMCPInvocation(t *testing.T) {
 				if e.Kind != session.KindToolProgress || len(e.IDs) != 1 || e.IDs[0] != id || e.Tool == nil {
 					t.Fatalf("wrong call: %+v", e)
 				}
-				w := e.Tool.ImageWait
-				if (w != nil) != waiting || (waiting && (w.Title != "Media" || w.Percent == nil || *w.Percent != 40)) {
-					t.Fatalf("wrong wait: %+v", w)
+				w := e.Tool.Progress
+				if (w != nil) != waiting || (waiting && (w.Message != "Indexing documents" || w.Percent == nil || *w.Percent != 40)) {
+					t.Fatalf("wrong progress: %+v", w)
 				}
 			default:
 				t.Fatal("missing tool progress")

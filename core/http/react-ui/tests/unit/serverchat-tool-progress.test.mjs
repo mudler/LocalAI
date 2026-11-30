@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 import React, { act } from 'react'
 import { createServer } from 'vite'
 
-test('useServerChat delivers image wait SSE only to the active chat and call', async t => {
+test('useServerChat delivers progress SSE only to the active chat and call', async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
   globalThis.window = dom.window
   globalThis.document = dom.window.document
@@ -28,16 +28,16 @@ test('useServerChat delivers image wait SSE only to the active chat and call', a
   const root = createRoot(document.querySelector('#root'))
   t.after(async () => { await act(async () => root.unmount()); dom.window.close() })
   await act(async () => root.render(React.createElement(View)))
-  const a = { name: 'bash', call_id: 'a' }, b = { name: 'bash', call_id: 'b' }
-  const wait = { ...a, image_wait: { title: 'Media', percent: 40 } }
+  const a = { name: 'search', call_id: 'a' }, b = { name: 'search', call_id: 'b' }
+  const wait = { ...a, progress: { message: 'Indexing documents', percent: 40 } }
   await act(async () => { stream.send('tool_start', a); stream.send('tool_start', b); stream.send('tool_progress', wait) })
-  assert.deepEqual(chat.live.tools.map(t => t.imageWait), [wait.image_wait, undefined])
-  await act(async () => stream.send('tool_progress', { ...a, image_wait: null }))
-  assert.equal(chat.live.tools[0].imageWait, undefined)
+  assert.deepEqual(chat.live.tools.map(t => t.progress), [wait.progress, undefined])
+  await act(async () => stream.send('tool_progress', { ...a, progress: null }))
+  assert.equal(chat.live.tools[0].progress, undefined)
   await act(async () => { stream.send('tool_end', a); stream.send('tool_progress', wait) })
-  assert.equal(chat.live.tools[0].imageWait, undefined)
+  assert.equal(chat.live.tools[0].progress, undefined)
   const previous = stream
   await act(async () => chat.select('b'))
   await act(async () => { stream.send('tool_start', a); previous.send('tool_progress', wait) })
-  assert.equal(chat.live.tools[0].imageWait, undefined)
+  assert.equal(chat.live.tools[0].progress, undefined)
 })

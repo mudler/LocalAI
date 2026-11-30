@@ -732,11 +732,11 @@ func eventJSON(ev session.Event) schema.ChatsEvent {
 			out.IDs = nil // tool callers consume call_id, not a second copy in ids
 		}
 		if ev.Kind == session.KindToolProgress {
-			var w *schema.ChatsImageWait
-			if wait := ev.Tool.ImageWait; wait != nil {
-				w = &schema.ChatsImageWait{Title: wait.Title, Percent: wait.Percent}
+			var progress *schema.ChatsToolProgress
+			if p := ev.Tool.Progress; p != nil {
+				progress = &schema.ChatsToolProgress{Message: p.Message, Percent: p.Percent}
 			}
-			out.Tool.ImageWait = &w
+			out.Tool.Progress = &progress
 		}
 		if ev.Tool.Card != nil {
 			out.Tool.App = appJSON(ev.Tool.Card.App, false)

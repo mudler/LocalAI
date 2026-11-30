@@ -547,7 +547,7 @@ func (c *Chat) onHarnessEvent(e Event) {
 			return
 		}
 		// Ephemeral: do not flush text, attach a card or append a transcript line.
-		e = NewToolProgress(e.IDs[0], e.Tool.ImageWait)
+		e = NewToolProgress(e.IDs[0], e.Tool.Progress)
 		e.Turn = turn
 	case KindToolEnd:
 		e.Tool = capTool(e.Tool)
