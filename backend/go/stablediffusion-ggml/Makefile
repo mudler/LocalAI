@@ -8,7 +8,7 @@ JOBS?=$(shell nproc --ignore=1)
 
 # stablediffusion.cpp (ggml)
 STABLEDIFFUSION_GGML_REPO?=https://github.com/leejet/stable-diffusion.cpp
-STABLEDIFFUSION_GGML_VERSION?=b3319c02f7a7cd724fb17aa4463f03ce981aa886
+STABLEDIFFUSION_GGML_VERSION?=0915ceba368f3413fd964639d7a23843795b59a9
 
 CMAKE_ARGS+=-DGGML_MAX_NAME=128
 
