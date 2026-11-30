@@ -35,6 +35,9 @@ type AddonConfig struct {
 	// DedicatedOwner has no implicit legacy policy source. Migration must name
 	// an explicitly selected owner configuration; frontend state is never imported.
 	DedicatedOwner bool
+	// FirstInstall is set only by server startup when it created the data root.
+	// An existing root, even without owner settings, is not a first install.
+	FirstInstall bool `json:"-" yaml:"-"`
 	// MigrateHostSettings selects only this owner process's effective legacy policy.
 	MigrateHostSettings   bool
 	HostSettingsMigration *hostsettings.Migration `json:"-" yaml:"-"`

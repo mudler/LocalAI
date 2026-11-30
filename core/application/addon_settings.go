@@ -43,7 +43,7 @@ func (a *Application) openAddonHostSettings() error {
 	if !c.Addons.DedicatedOwner {
 		// The combined host has one effective configuration, already merged from
 		// startup and runtime settings. There are no frontend candidates to merge.
-		migration = &hostsettings.Migration{Mode: hostsettings.Standalone, Source: "effective-host-config", Version: "1", Candidates: []hostsettings.Policy{legacy}}
+		migration = hostsettings.StandaloneBootstrap(legacy, c.Addons.FirstInstall)
 	} else if migration == nil && c.Addons.MigrateHostSettings {
 		migration = &hostsettings.Migration{Mode: hostsettings.Distributed, OwnerSelected: true, Source: "effective-owner-config", Version: "1", Candidates: []hostsettings.Policy{legacy}}
 	} else if migration == nil && reflect.DeepEqual(legacy, hostsettings.Policy{}) {
