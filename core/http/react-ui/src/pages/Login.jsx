@@ -27,6 +27,9 @@ export default function Login() {
   const [providers, setProviders] = useState([])
   const [hasUsers, setHasUsers] = useState(true)
   const [registrationMode, setRegistrationMode] = useState('open')
+  const [smtpEnabled, setSmtpEnabled] = useState(false)
+  const [resetToken, setResetToken] = useState('')
+  const [infoMessage, setInfoMessage] = useState('')
   const [statusLoading, setStatusLoading] = useState(true)
 
   const [mode, setMode] = useState('login') // 'login' or 'register'
@@ -64,6 +67,7 @@ export default function Login() {
 
   // An OAuth redirect can come back with an error (invite_required).
   useEffect(() => {
+    const tok = searchParams.get('token'); if (tok) { setResetToken(tok); setMode('reset') }
     if (searchParams.get('error') === 'invite_required') setError(t('login.errors.inviteRequired'))
   }, [searchParams, t])
 
@@ -74,6 +78,7 @@ export default function Login() {
         setProviders(data.providers || [])
         setHasUsers(data.hasUsers !== false)
         setRegistrationMode(data.registrationMode || 'open')
+        setSmtpEnabled(Boolean(data.smtpEnabled))
         if (!data.hasUsers) setMode('register')
         setStatusLoading(false)
       })
@@ -92,6 +97,8 @@ export default function Login() {
     setPassword(''); setConfirmPassword('')
   }
 
+  const handleForgotPassword = async (e) => { e.preventDefault(); setError(''); setInfoMessage(''); setSubmitting(true); try { const r = await fetch(apiUrl('/api/auth/forgot-password'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }); const d = await r.json(); if (!r.ok) setError(extractError(d, t('login.errors.resetFailed'))); else setInfoMessage(d.message || t('login.resetLinkSent')) } catch { setError(t('login.errors.networkError')) } finally { setSubmitting(false) } }
+  const handleResetPassword = async (e) => { e.preventDefault(); setError(''); setInfoMessage(''); if (password !== confirmPassword) { setError(t('login.errors.passwordsDoNotMatch')); return }; setSubmitting(true); try { const r = await fetch(apiUrl('/api/auth/reset-password'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: resetToken, password }) }); const d = await r.json(); if (!r.ok) setError(extractError(d, t('login.errors.resetFailed'))); else { setInfoMessage(t('login.resetSuccess')); setResetToken('') } } catch { setError(t('login.errors.networkError')) } finally { setSubmitting(false) } }
   const handleEmailLogin = async (e) => {
     e.preventDefault()
     setError('')
@@ -224,6 +231,7 @@ export default function Login() {
             <button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>
               {submitting ? t('login.signingIn') : t('login.signIn')}
             </button>
+            {smtpEnabled && <button type="button" className="lg-link" onClick={() => goMode('forgot')}>{t('login.forgotPassword')}</button>}
           </form>
         </main>
       </div>
@@ -242,14 +250,14 @@ export default function Login() {
   const githubLoginUrl = inviteCode ? apiUrl(`/api/auth/github/login?invite_code=${encodeURIComponent(inviteCode)}`) : apiUrl('/api/auth/github/login')
   const oidcLoginUrl = inviteCode ? apiUrl(`/api/auth/oidc/login?invite_code=${encodeURIComponent(inviteCode)}`) : apiUrl('/api/auth/oidc/login')
 
-  const title = firstAdmin ? t('login.createAdminTitle')
+  const title = mode === 'forgot' ? t('login.forgotTitle') : mode === 'reset' ? t('login.resetTitle') : firstAdmin ? t('login.createAdminTitle')
     : joining ? t('login.joinTitle', { name: branding.instanceName })
     : mode === 'register' ? t('login.registerTitle') : t('login.title')
-  const lead = firstAdmin ? t('login.createAdminLead')
+  const lead = mode === 'forgot' ? t('login.forgotLead') : mode === 'reset' ? t('login.resetLead') : firstAdmin ? t('login.createAdminLead')
     : joining ? t('login.inviteLead')
     : mode === 'register' ? t('login.registerSubtitle') : t('login.toInstance', { name: branding.instanceName })
   const screen = firstAdmin ? 'first-admin' : joining ? 'invite' : mode === 'register' ? 'register' : 'sign-in'
-  const stepsOn = hasLocal && !showTokenLogin
+  const stepsOn = hasLocal && !showTokenLogin && mode !== 'forgot' && mode !== 'reset'
 
   return (
     <div className="lg" data-screen={screen} data-step={hasLocal ? step : undefined}>
@@ -377,7 +385,10 @@ export default function Login() {
             </p>
           )}
 
-          {/* Token login stays available whatever else is on the screen. */}
+          
+        {hasLocal && mode === 'forgot' && (<form onSubmit={handleForgotPassword}>{infoMessage && <p className="dk-hint">{infoMessage}</p>}<div className="dk-field"><label className="dk-label" htmlFor="lg-f-email">{t('login.email')}</label><input id="lg-f-email" className="dk-input" type="email" value={email} required onChange={(e) => setEmail(e.target.value)} /></div><button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>{submitting ? t('login.sendingResetLink') : t('login.sendResetLink')}</button><button type="button" className="dk-btn dk-btn--ghost lg-full" onClick={() => goMode('login')}>{t('login.backToSignIn')}</button></form>)}
+        {hasLocal && mode === 'reset' && (<form onSubmit={handleResetPassword}>{infoMessage && <p className="dk-hint">{infoMessage}</p>}{resetToken && (<><div className="dk-field"><label className="dk-label" htmlFor="lg-r-pw">{t('login.newPassword')}</label><input id="lg-r-pw" className="dk-input" type="password" value={password} required onChange={(e) => setPassword(e.target.value)} /></div><div className="dk-field"><label className="dk-label" htmlFor="lg-r-pw2">{t('login.confirmNewPassword')}</label><input id="lg-r-pw2" className="dk-input" type="password" value={confirmPassword} required onChange={(e) => setConfirmPassword(e.target.value)} /></div><button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>{submitting ? t('login.resettingPassword') : t('login.resetPasswordAction')}</button></>)}<button type="button" className="dk-btn dk-btn--ghost lg-full" onClick={() => { navigate('/login'); goMode('login') }}>{t('login.backToSignIn')}</button></form>)}
+        {/* Token login stays available whatever else is on the screen. */}
           <div className="lg-token">
             <button type="button" className="lg-link" aria-expanded={showTokenLogin} onClick={() => setShowTokenLogin(!showTokenLogin)}>
               {showTokenLogin ? t('login.hideTokenLogin') : t('login.showTokenLogin')}
