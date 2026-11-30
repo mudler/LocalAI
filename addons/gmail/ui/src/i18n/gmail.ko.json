@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "임시 보관 메일 저장",
-      "send-draft": "이메일 보내기"
+      "send-draft": "이메일 보내기",
+      "create-calendar-event": "캘린더 일정 만들기",
+      "create-task": "할 일 만들기",
+      "complete-task": "할 일 완료"
     },
     "to": "받는 사람",
     "cc": "참조",
@@ -78,6 +81,16 @@
     "text": "본문({{bytes}}바이트)",
     "cut": "여기에 보이는 텍스트는 잘렸습니다. 전체 텍스트 {{bytes}}바이트가 저장됩니다.",
     "draftNote": "내 Gmail에 임시 보관 메일을 저장합니다. 보내지는 않습니다.",
-    "sendNote": "내 Gmail에서 위의 사람들에게 이메일을 보냅니다. 보낸 이메일은 되돌릴 수 없습니다."
-  }
+    "sendNote": "내 Gmail에서 위의 사람들에게 이메일을 보냅니다. 보낸 이메일은 되돌릴 수 없습니다.",
+    "agenda": {
+      "title": "제목",
+      "start": "시작",
+      "end": "종료",
+      "due": "마감일",
+      "taskId": "할 일 ID",
+      "description": "설명",
+      "note": "Google 캘린더 또는 할 일이 변경됩니다."
+    }
+  },
+  "agendaNote": "캘린더와 할 일에는 ALL 항목과 선택적 Google 권한이 필요합니다. ALL은 전체 메일함에 대한 접근 권한을 줍니다. Gmail 라벨은 캘린더나 할 일을 제한하지 않습니다. 쓰기 모드도 이들에 적용됩니다."
 }

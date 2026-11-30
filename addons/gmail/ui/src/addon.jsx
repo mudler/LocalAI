@@ -22,6 +22,7 @@ function GmailFields({ form, setForm, t }) {
         )}
       </Field>
       {hasAll(list) && <Notice tone="warn" role="note" testId="gmail-all-note" className="cn-note">{t('allNote')}</Notice>}
+      <Notice tone="warn" role="note" testId="gmail-agenda-note" className="cn-note">{t('agendaNote')}</Notice>
       <WriteModeField ns="gmail" form={form} setForm={setForm} t={t} modes={WRITE_MODES} modeOf={writeModeOf} />
     </>
   )

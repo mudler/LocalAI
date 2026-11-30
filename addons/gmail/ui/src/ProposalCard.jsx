@@ -11,6 +11,24 @@ import './i18n'
 
 export default function ProposalCard({ tool, effects, arguments: args }) {
   const { t } = useTranslation('gmail')
+  if (tool === 'create-calendar-event' || tool === 'create-task' || tool === 'complete-task') {
+    const a = args && typeof args === 'object' ? args : {}
+    const sample = effects?.sample || {}
+    const text = (value) => typeof value === 'string' ? value : ''
+    return (
+      <ProposalFrame ns="gmail" title={t(`approval.action.${tool}`, { defaultValue: tool })}>
+        <ProposalFacts>
+          <Row label={t('approval.agenda.title')}>{text(a.title) || text(sample.title)}</Row>
+          {a.start && <Row label={t('approval.agenda.start')}>{text(a.start)}</Row>}
+          {a.end && <Row label={t('approval.agenda.end')}>{text(a.end)}</Row>}
+          {a.due && <Row label={t('approval.agenda.due')}>{text(a.due)}</Row>}
+          {a.taskId && <Row label={t('approval.agenda.taskId')}>{text(a.taskId)}</Row>}
+        </ProposalFacts>
+        {a.description && <ProposalText ns="gmail" label={t('approval.agenda.description')}>{text(a.description)}</ProposalText>}
+        <Notice tone="warn" role="note">{t('approval.agenda.note')}</Notice>
+      </ProposalFrame>
+    )
+  }
   const v = proposalView(tool, args, effects?.sample)
   const send = v.tool === 'send-draft'
   return (

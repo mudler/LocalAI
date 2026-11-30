@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Simpan draf",
-      "send-draft": "Kirim email"
+      "send-draft": "Kirim email",
+      "create-calendar-event": "Buat acara kalender",
+      "create-task": "Buat tugas",
+      "complete-task": "Selesaikan tugas"
     },
     "to": "Kepada",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Teks ({{bytes}} byte)",
     "cut": "Teks yang ditampilkan di sini dipotong. Teks lengkap sebesar {{bytes}} byte disimpan.",
     "draftNote": "Ini menyimpan draf di Gmail Anda. Draf tidak dikirim.",
-    "sendNote": "Ini mengirim email dari Gmail Anda kepada orang-orang di atas. Email yang sudah terkirim tidak dapat ditarik kembali."
-  }
+    "sendNote": "Ini mengirim email dari Gmail Anda kepada orang-orang di atas. Email yang sudah terkirim tidak dapat ditarik kembali.",
+    "agenda": {
+      "title": "Judul",
+      "start": "Mulai",
+      "end": "Selesai",
+      "due": "Tanggal jatuh tempo",
+      "taskId": "ID tugas",
+      "description": "Deskripsi",
+      "note": "Ini mengubah Google Kalender atau Tasks Anda."
+    }
+  },
+  "agendaNote": "Kalender dan Tasks memerlukan ALL dan izin Google opsional. ALL memberi akses ke seluruh kotak masuk. Label Gmail tidak membatasi Kalender atau Tasks. Mode tulis juga berlaku untuk keduanya."
 }

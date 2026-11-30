@@ -40,7 +40,7 @@ var _ = Describe("the manifest", func() {
 		Expect(slot.Kind).To(Equal(contract.CredentialKindOAuth2))
 		Expect(slot.OAuth.Validate()).To(Succeed())
 		Expect(slot.OAuth.Scopes.Required).To(ConsistOf(tools.ScopeRead))
-		Expect(slot.OAuth.Scopes.Optional).To(ConsistOf(tools.ScopeWrite))
+		Expect(slot.OAuth.Scopes.Optional).To(ConsistOf(tools.ScopeWrite, tools.ScopeCalendarRead, tools.ScopeCalendarWrite, tools.ScopeTasksRead, tools.ScopeTasksWrite))
 		Expect(slot.ResourceArgument).To(Equal("label"))
 		Expect(string(b)).NotTo(ContainSubstring("gmail.modify"))
 		Expect(string(b)).NotTo(ContainSubstring("mail.google.com/\""))

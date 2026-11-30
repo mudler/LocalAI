@@ -6,7 +6,7 @@ weight = 10
 keywords = ["gmail", "mail", "google", "add-on"]
 +++
 
-Agents can search and read your Gmail. If you allow it, they can also save drafts and send an existing draft.
+Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, and list, create and complete tasks.
 
 ## At a glance
 
@@ -16,4 +16,4 @@ Agents can search and read your Gmail. If you allow it, they can also save draft
 | Needs | A Google OAuth client, which an administrator saves once because LocalAI ships none. Then each person connects their own Google account. |
 | Guide | [Gmail in Chat apps and connections]({{% relref "/features/chat-apps/accounts#gmail" %}}) |
 
-Whatever the agent reads is sent to the chat's model. To keep an agent to one label, set it in the connection.
+Whatever the agent reads is sent to the chat's model. Calendar and Tasks require the `ALL` connection entry, which also grants access to the whole mailbox; Gmail labels do not restrict calendar or task access.

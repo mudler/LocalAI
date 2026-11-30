@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Salva una bozza",
-      "send-draft": "Invia un'e-mail"
+      "send-draft": "Invia un'e-mail",
+      "create-calendar-event": "Crea evento nel calendario",
+      "create-task": "Crea attività",
+      "complete-task": "Completa attività"
     },
     "to": "A",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Testo ({{bytes}} byte)",
     "cut": "Il testo mostrato qui è tagliato. Il testo completo, di {{bytes}} byte, viene salvato.",
     "draftNote": "Questo salva una bozza nel tuo Gmail. Non la invia.",
-    "sendNote": "Questo invia un'e-mail dal tuo Gmail alle persone indicate sopra. Un'e-mail inviata non si può richiamare."
-  }
+    "sendNote": "Questo invia un'e-mail dal tuo Gmail alle persone indicate sopra. Un'e-mail inviata non si può richiamare.",
+    "agenda": {
+      "title": "Titolo",
+      "start": "Inizio",
+      "end": "Fine",
+      "due": "Scadenza",
+      "taskId": "ID attività",
+      "description": "Descrizione",
+      "note": "Questa operazione modifica Google Calendar o Attività."
+    }
+  },
+  "agendaNote": "Calendario e Attività richiedono ALL e autorizzazioni Google facoltative. ALL dà accesso a tutta la posta. Le etichette Gmail non limitano Calendario o Attività. La modalità di scrittura vale anche per questi servizi."
 }

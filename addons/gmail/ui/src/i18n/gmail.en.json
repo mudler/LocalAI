@@ -2,6 +2,7 @@
   "title": "Gmail",
   "intro": "Let your agents read the mail of your Google account. If you allow it, they can also save drafts and send them, after you approve each one unless you choose Allow all.",
   "limits": "Select Connect with Google to add a connection and sign in to your Google account. This page sets the labels and the write mode of each connection. An agent works in your mailbox only when you ask it in a chat.",
+  "agendaNote": "Calendar and Tasks require the ALL entry and optional Google permissions. ALL exposes the whole mailbox. Calendar and Tasks are not restricted by Gmail labels. The write mode also applies to Calendar and Tasks.",
   "edit": "Edit Gmail connection",
   "name": "Name",
   "labels": "Labels the agent may use",
@@ -66,7 +67,19 @@
   "approval": {
     "action": {
       "create-draft": "Save a draft",
-      "send-draft": "Send an e-mail"
+      "send-draft": "Send an e-mail",
+      "create-calendar-event": "Create calendar event",
+      "create-task": "Create task",
+      "complete-task": "Complete task"
+    },
+    "agenda": {
+      "title": "Title",
+      "start": "Start",
+      "end": "End",
+      "due": "Due date",
+      "taskId": "Task ID",
+      "description": "Description",
+      "note": "This changes your Google Calendar or Tasks."
     },
     "to": "To",
     "cc": "Cc",

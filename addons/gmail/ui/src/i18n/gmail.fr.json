@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Enregistrer un brouillon",
-      "send-draft": "Envoyer un e-mail"
+      "send-draft": "Envoyer un e-mail",
+      "create-calendar-event": "Créer un événement",
+      "create-task": "Créer une tâche",
+      "complete-task": "Terminer une tâche"
     },
     "to": "À",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Texte ({{bytes}} octets)",
     "cut": "Le texte affiché ici est coupé. Le texte complet, de {{bytes}} octets, est enregistré.",
     "draftNote": "Cela enregistre un brouillon dans votre Gmail. Cela ne l’envoie pas.",
-    "sendNote": "Cela envoie un e-mail depuis votre Gmail aux personnes ci-dessus. Un e-mail envoyé ne peut pas être rappelé."
-  }
+    "sendNote": "Cela envoie un e-mail depuis votre Gmail aux personnes ci-dessus. Un e-mail envoyé ne peut pas être rappelé.",
+    "agenda": {
+      "title": "Titre",
+      "start": "Début",
+      "end": "Fin",
+      "due": "Échéance",
+      "taskId": "ID de la tâche",
+      "description": "Description",
+      "note": "Cela modifie votre agenda ou vos tâches Google."
+    }
+  },
+  "agendaNote": "Agenda et Tâches nécessitent ALL et des autorisations Google facultatives. ALL donne accès à toute la boîte mail. Les libellés Gmail ne limitent pas Agenda ni Tâches. Le mode écriture s’applique aussi à ces services."
 }

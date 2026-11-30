@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Entwurf speichern",
-      "send-draft": "E-Mail senden"
+      "send-draft": "E-Mail senden",
+      "create-calendar-event": "Kalendertermin erstellen",
+      "create-task": "Aufgabe erstellen",
+      "complete-task": "Aufgabe abschließen"
     },
     "to": "An",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Text ({{bytes}} Bytes)",
     "cut": "Der hier gezeigte Text ist gekürzt. Der ganze Text mit {{bytes}} Bytes wird gespeichert.",
     "draftNote": "Das speichert einen Entwurf in deinem Gmail. Es sendet ihn nicht.",
-    "sendNote": "Das sendet eine E-Mail von deinem Gmail an die oben genannten Personen. Eine gesendete E-Mail lässt sich nicht zurückholen."
-  }
+    "sendNote": "Das sendet eine E-Mail von deinem Gmail an die oben genannten Personen. Eine gesendete E-Mail lässt sich nicht zurückholen.",
+    "agenda": {
+      "title": "Titel",
+      "start": "Beginn",
+      "end": "Ende",
+      "due": "Fälligkeitsdatum",
+      "taskId": "Aufgaben-ID",
+      "description": "Beschreibung",
+      "note": "Dies ändert Ihren Google Kalender oder Ihre Aufgaben."
+    }
+  },
+  "agendaNote": "Kalender und Aufgaben benötigen ALL und optionale Google-Berechtigungen. ALL gibt Zugriff auf das gesamte Postfach. Gmail-Labels begrenzen Kalender und Aufgaben nicht. Der Schreibmodus gilt auch dafür."
 }

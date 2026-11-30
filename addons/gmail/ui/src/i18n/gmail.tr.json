@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Taslak kaydet",
-      "send-draft": "E-posta gönder"
+      "send-draft": "E-posta gönder",
+      "create-calendar-event": "Takvim etkinliği oluştur",
+      "create-task": "Görev oluştur",
+      "complete-task": "Görevi tamamla"
     },
     "to": "Kime",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Metin ({{bytes}} bayt)",
     "cut": "Burada gösterilen metin kısaltıldı. Metnin tamamı, {{bytes}} bayt, kaydedilir.",
     "draftNote": "Bu, Gmail'inde bir taslak kaydeder. Göndermez.",
-    "sendNote": "Bu, Gmail'inden yukarıdaki kişilere bir e-posta gönderir. Gönderilen e-posta geri alınamaz."
-  }
+    "sendNote": "Bu, Gmail'inden yukarıdaki kişilere bir e-posta gönderir. Gönderilen e-posta geri alınamaz.",
+    "agenda": {
+      "title": "Başlık",
+      "start": "Başlangıç",
+      "end": "Bitiş",
+      "due": "Son tarih",
+      "taskId": "Görev kimliği",
+      "description": "Açıklama",
+      "note": "Bu işlem Google Takvim veya Görevlerinizi değiştirir."
+    }
+  },
+  "agendaNote": "Takvim ve Görevler, ALL girdisini ve isteğe bağlı Google izinlerini gerektirir. ALL tüm posta kutusuna erişim verir. Gmail etiketleri Takvim veya Görevleri sınırlamaz. Yazma modu bunlara da uygulanır."
 }

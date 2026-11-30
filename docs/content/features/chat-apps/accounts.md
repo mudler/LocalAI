@@ -128,7 +128,7 @@ A call ends after 30 seconds. A request or a result is at most 1 MiB, and a resu
 
 ## Gmail
 
-The Gmail add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) read the mail of your Google account: search it, read a message or a whole thread, list the labels and read the text of an attachment. If you allow it, they can also save a draft and send a draft that exists. By default every draft and every send waits for your OK; with the write mode **Allow all** a chat of yours saves and sends at once. It never deletes, trashes, labels or forwards mail, and it never changes a setting or a filter.
+The Gmail add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) read the mail of your Google account: search it, read a message or a whole thread, list the labels and read the text of an attachment. With separate Google permissions it can also list and create events on the primary calendar and list, create and complete tasks in the default task list. If you allow it, agents can save a draft and send a draft that exists. By default every write waits for your OK; with **Allow all** your chat writes at once. It never deletes, trashes, labels or forwards mail, and it never changes a setting or a filter.
 
 {{% callout style="warning" %}}
 **A connection reaches the whole mailbox the account can read, unless you list labels.** Mail is the most private text most people have: password resets, bank letters, health, work. Everything the agent reads goes to the model of the chat. Use the label list below to keep an agent to one label, and write `ALL` only for an agent you trust with the whole mailbox. The label list is a limit on what the agent may ask for. It is not a way to hide mail from a model that you give a label to.
@@ -140,7 +140,7 @@ It logs in to Google with OAuth 2.0 (see [Connections that log in with OAuth](#c
 
 The client is made in the same way as for [Google Drive](#create-the-google-client-administrators), and one client can serve both add-ons. In the same Google Cloud project:
 
-1. Turn on the **Gmail API**.
+1. Turn on the **Gmail API** and, if needed, the **Google Calendar API** and **Google Tasks API**.
 2. Add the scope `https://www.googleapis.com/auth/gmail.readonly` to the **OAuth consent screen**, and the scope `https://www.googleapis.com/auth/gmail.compose` if people may write. Publish the app to production, for the reason given in the Drive section (a refresh token in the *Testing* state ends after 7 days).
 3. Use the same client, or create another of the type **Web application** with the same authorized redirect URI (the callback address that the **Settings** tab shows).
 4. On the **Add-ons** page open **Gmail**, select the **Settings** tab, enter the **Client ID** and **Client secret** and select **Approve and save**. Each add-on keeps its own copy of the client.
@@ -153,8 +153,14 @@ The client is made in the same way as for [Google Drive](#create-the-google-clie
 |---|---|---|
 | `gmail.readonly` | all read tools (required) | It reads mail and labels and changes nothing. |
 | `gmail.compose` | `create-draft`, `send-draft` (optional, you tick **Also allow**) | The least scope that creates a draft and sends one. `gmail.send` alone cannot reach drafts. |
+| `calendar.events.readonly` or `calendar.events` | List primary calendar events | Optional; the latter also allows creating events. |
+| `tasks.readonly` or `tasks` | List tasks in the default list | Optional; the latter also allows creating and completing tasks. |
 
-The add-on asks for no other scope. In particular it does not use `gmail.modify` or the full `https://mail.google.com/` scope, so it cannot change labels, move mail to the trash or delete it. Without the optional scope a write tool answers with a message that names `gmail.compose`, so the model can ask you to reconnect.
+Each short scope in the table has the prefix `https://www.googleapis.com/auth/`. Add the scopes you need to the Google consent screen and select them under **Also allow** when connecting or reconnecting. Gmail label restrictions do not apply to Calendar or Tasks: those tools require the connection entry `ALL`, which also grants access to the whole mailbox. The connection's write mode applies to all writes. In particular the add-on does not use `gmail.modify` or the full `https://mail.google.com/` scope, so it cannot change labels, move mail to the trash or delete it.
+
+For a private server without HTTPS, use a tunnel rather than exposing the OAuth callback over the LAN: register `http://localhost:8080/api/chats/connectors/oauth/callback` in the Google web application client and, from the browser's machine, run `ssh -L 8080:127.0.0.1:8080 user@server`. Open `http://localhost:8080` in that browser and complete the login there. The LocalAI server must listen on its loopback port 8080; set `LOCALAI_BASE_URL=http://localhost:8080` if needed. The tunnel protects browser traffic, while Google OAuth and API calls still require outbound HTTPS from the server. Do not send session cookies or OAuth codes over unencrypted LAN HTTP.
+
+To make a Linux x86-64 file for **Install from a file**, build from the source checkout with `sh scripts/addons/zip.sh --addon gmail --platforms linux/amd64`. Transfer the resulting `dist/addons/gmail-*-linux-amd64.zip` and its checksum to the private network, verify the checksum and upload the zip through the tunnel. This makes a package for the host version represented by the checkout; it does not establish compatibility with another release.
 
 ### Connect an account
 
@@ -170,6 +176,11 @@ Every tool takes the argument `label`, the entry of the list that the call works
 
 | Tool | Kind | What it does |
 |---|---|---|
+| `list-calendar-events` | read | Lists primary calendar events, optionally between RFC3339 times. |
+| `create-calendar-event` | write | Creates a timed event on the primary calendar without attendees. |
+| `list-tasks` | read | Lists tasks in the default task list. |
+| `create-task` | write | Creates a task in the default list. Google Tasks keeps only the date of a due time. |
+| `complete-task` | write | Marks a default-list task complete, refusing a stale preview. |
 | `search-messages` | read | Finds mail by sender, recipient, subject, text, a second label, dates, attachment and unread. 30 results per page, up to 50, with a cursor. Each result has sender, subject, date and a snippet. |
 | `get-message` | read | Gives the headers (From, To, Cc, Reply-To, Subject, Date, Message-ID), the text and the list of attachments (name, type, size and `attachmentId`). A text above 64 KiB is cut and read on with `offset`. |
 | `get-thread` | read | Gives the messages of a thread, oldest first, up to 50. Each text is cut so that the result fits, and the result says what was cut. |

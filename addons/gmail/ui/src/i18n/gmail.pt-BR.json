@@ -66,7 +66,10 @@
   "approval": {
     "action": {
       "create-draft": "Salvar um rascunho",
-      "send-draft": "Enviar um e-mail"
+      "send-draft": "Enviar um e-mail",
+      "create-calendar-event": "Criar evento na agenda",
+      "create-task": "Criar tarefa",
+      "complete-task": "Concluir tarefa"
     },
     "to": "Para",
     "cc": "Cc",
@@ -78,6 +81,16 @@
     "text": "Texto ({{bytes}} bytes)",
     "cut": "O texto mostrado aqui está cortado. O texto completo, de {{bytes}} bytes, é salvo.",
     "draftNote": "Isto salva um rascunho no seu Gmail. Não o envia.",
-    "sendNote": "Isto envia um e-mail do seu Gmail para as pessoas acima. Um e-mail enviado não pode ser desfeito."
-  }
+    "sendNote": "Isto envia um e-mail do seu Gmail para as pessoas acima. Um e-mail enviado não pode ser desfeito.",
+    "agenda": {
+      "title": "Título",
+      "start": "Início",
+      "end": "Fim",
+      "due": "Data de vencimento",
+      "taskId": "ID da tarefa",
+      "description": "Descrição",
+      "note": "Isso altera sua Agenda ou Tarefas do Google."
+    }
+  },
+  "agendaNote": "Agenda e Tarefas exigem ALL e permissões opcionais do Google. ALL dá acesso à caixa de entrada inteira. Os marcadores do Gmail não limitam Agenda ou Tarefas. O modo de escrita também se aplica a eles."
 }
