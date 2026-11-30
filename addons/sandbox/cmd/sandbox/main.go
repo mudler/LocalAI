@@ -137,7 +137,7 @@ func main() {
 			sel.Warm()
 			// After an upgrade, the images that changed are pulled before
 			// anybody waits for them.
-			deliv.Prepull(context.Background())
+			deliv.Prepull(context.Background(), s.ProfileWarmup)
 		}()
 		return tools.New(m, settingsAdapter{Selector: sel, m: m, d: deliv}, hostAdmin{client}, opts...)
 	}))

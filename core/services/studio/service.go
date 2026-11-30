@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/privacy"
+	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
@@ -659,7 +660,7 @@ func New(d Deps) (*Service, error) {
 		if d.Provider == nil {
 			return nil, errors.New("studio: a provider is required without a test harness")
 		}
-		h = nibharness.New(nibharness.Config{LLM: s.llmFor})
+		h = nibharness.New(nibharness.Config{LLM: s.llmFor, WithImageWait: addontools.WithImageWait})
 	}
 	if d.Files == nil {
 		d.Files = files.Disabled("")

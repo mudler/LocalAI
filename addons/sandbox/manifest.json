@@ -544,6 +544,49 @@
           "additionalProperties": false
         },
         "uiOnly": true
+      },
+      {
+        "name": "prepare-profile",
+        "description": "Prepare the image of an accepted sandbox profile selection without running a command.",
+        "kind": "action",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
+        "name": "image-wait",
+        "description": "Read the image wait of one running command.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "conversation": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "waitKey": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "conversation",
+            "waitKey"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
       }
     ],
     "tools": [
@@ -552,7 +595,9 @@
       "status",
       "set-backend",
       "confirm-host",
-      "job"
+      "job",
+      "prepare-profile",
+      "image-wait"
     ],
     "ui": {
       "controls": [
@@ -609,7 +654,7 @@
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 6,
+  "featureLevel": 13,
   "host": {
     "max": 1,
     "min": 1

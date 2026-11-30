@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  emptyLive, toolStart, toolEnd, cardResult, cardFromMessages, conversationItems, toolKey, liveCardWanted,
+  emptyLive, toolStart, toolEnd, toolProgress, cardResult, cardFromMessages, conversationItems, toolKey, liveCardWanted,
 } from '../../src/utils/chatLive.js'
 
 const ref = { server: 'connector:a', tool: 'get-time', resource_uri: 'ui://clock/app.html', visibility: ['model', 'app'] }
@@ -109,4 +109,29 @@ test('chat live: the consent card of a job start sits on the running job call an
   let live = toolStart(emptyLive(), { name: 'job', summary: 'start' })
   live = consentAsk(live, 'chat1', 'abc', 'make')
   assert.deepEqual(live.tools[0].consent, { chatId: 'chat1', id: 'abc', command: 'make', job: true })
+})
+
+test('only the identified running call shows its image wait', () => {
+  const a = { name: 'bash', call_id: 'a' }, b = { name: 'bash', call_id: 'b' }
+  const progress = { ...a, image_wait: { title: 'Media', percent: 40 } }
+  let live = toolStart(toolStart(emptyLive(), a), b)
+  for (const id of ['', undefined, 'background']) {
+    assert.equal(toolProgress(live, { ...progress, call_id: id }), live)
+  }
+  live = toolProgress(live, progress)
+  assert.deepEqual(live.tools.map(t => t.imageWait), [progress.image_wait, undefined])
+  live = toolProgress(live, { ...a, image_wait: { title: 'Media' } })
+  assert.equal(live.tools[0].imageWait.percent, undefined)
+  live = toolProgress(live, { ...a, image_wait: null })
+  assert.equal(live.tools[0].imageWait, undefined)
+  assert.equal(live.tools[0].state, 'running')
+  for (const ok of [true, false]) {
+    const ended = toolEnd(toolProgress(live, progress), { ...a, ok })
+    assert.equal(ended.tools[0].state, ok ? 'done' : 'failed')
+    assert.equal(ended.tools[0].imageWait, undefined)
+    assert.equal(ended.tools[1].state, 'running')
+    assert.equal(toolProgress(ended, progress), ended)
+  }
+  const endedTurn = { ...live, ended: true }
+  assert.equal(toolProgress(endedTurn, progress), endedTurn)
 })

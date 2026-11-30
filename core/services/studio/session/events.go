@@ -42,7 +42,9 @@ func newEventBus() *eventBus {
 	return b
 }
 
-func isToolKind(k EventKind) bool { return k == KindToolStart || k == KindToolEnd }
+func isToolKind(k EventKind) bool {
+	return k == KindToolStart || k == KindToolProgress || k == KindToolEnd
+}
 
 // count adds d to the counter of e's kind. The caller holds b.mu.
 func (b *eventBus) count(e Event, d int) {

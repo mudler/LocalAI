@@ -832,6 +832,13 @@ func (l lateStudioAddons) CancelHeld(ctx context.Context, user, id string) error
 	return gateway.ErrUnavailable
 }
 
+func (l lateStudioAddons) PrepareProfile(ctx context.Context, user, conv, addon, profile string) error {
+	if b, ok := l.a.StudioAddonTools().(studio.AddonProfilePreparer); ok {
+		return b.PrepareProfile(ctx, user, conv, addon, profile)
+	}
+	return gateway.ErrUnavailable
+}
+
 // CallJobs runs the jobs tool of an add-on (see studio.AddonJobCaller).
 func (l lateStudioAddons) CallJobs(ctx context.Context, user, conv, addonID string, args contract.JobArgs) (contract.JobReply, error) {
 	b, ok := l.a.StudioAddonTools().(studio.AddonJobCaller)
@@ -1271,6 +1278,14 @@ func (s *studioAddons) Call(ctx context.Context, user, conv, name string, args j
 		return "", err
 	}
 	return studioAddonText(ctx, res), nil
+}
+
+func (s *studioAddons) PrepareProfile(ctx context.Context, user, conv, addon, profile string) error {
+	actor, err := s.actor(user)
+	if err != nil {
+		return err
+	}
+	return s.adapter.PrepareProfile(ctx, actor, addontools.NewChatCall(user, conv), addon, profile)
 }
 
 // CallJobs runs the jobs tool of an add-on for a chat (see

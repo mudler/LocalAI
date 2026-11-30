@@ -22,9 +22,10 @@ import (
 // each bash call and answers the status tool.
 type profileAddons struct {
 	isolatedAddons
-	mu     sync.Mutex
-	opts   []contract.ExecutionCall
-	status string
+	mu       sync.Mutex
+	opts     []contract.ExecutionCall
+	status   string
+	prepared [][4]string
 }
 
 func (p *profileAddons) Call(ctx context.Context, user, conv, name string, args json.RawMessage) (string, error) {
@@ -39,6 +40,11 @@ func (p *profileAddons) Call(ctx context.Context, user, conv, name string, args 
 		p.mu.Unlock()
 	}
 	return p.isolatedAddons.Call(ctx, user, conv, name, args)
+}
+
+func (p *profileAddons) PrepareProfile(_ context.Context, user, conv, addon, profile string) error {
+	p.prepared = append(p.prepared, [4]string{user, conv, addon, profile})
+	return nil
 }
 
 func (p *profileAddons) lastOpts() contract.ExecutionCall {
@@ -158,6 +164,29 @@ var _ = Describe("sandbox profiles", func() {
 		v, _ = r.svc.SandboxProfiles(context.Background(), alice, id)
 		Expect(v.Profile).To(Equal("media"))
 		Expect(v.Source).To(Equal(studio.ProfileFromDefault))
+	})
+
+	It("prepares only an authorized unpinned selection in an isolated chat", func() {
+		ctx := context.Background()
+		r := newProfileRig(nil)
+		id := create(r.svc, alice)
+		_, err := r.svc.SandboxProfiles(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		_, _, _, err = r.svc.SandboxProfileChoices(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		r.setPolicy(sandboxpolicy.Policy{Access: map[string]sandboxpolicy.Access{"heavy": {Roles: []string{"admin"}}}, PinPrevious: []string{"media"}})
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "heavy")).To(MatchError(studio.ErrSandboxProfileNotAllowed))
+		Expect(r.svc.SetSandboxProfile(ctx, "bob", id, "base")).NotTo(Succeed())
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "missing")).NotTo(Succeed())
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "media")).To(Succeed())
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "")).To(Succeed())
+		r.fa.mode = "host"
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "base")).To(Succeed())
+		Expect(r.fa.prepared).To(BeEmpty())
+		r.fa.mode = "isolated"
+		r.setPolicy(sandboxpolicy.Policy{})
+		Expect(r.svc.SetSandboxProfile(ctx, alice, id, "heavy")).To(Succeed())
+		Expect(r.fa.prepared).To(Equal([][4]string{{alice, id, "sandbox", "heavy"}}))
 	})
 
 	It("refuses an unknown profile and a chat of another user", func() {

@@ -1192,6 +1192,8 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 			return ToolResult{}, ErrInvalidArguments
 		}
 		request.ResourceID = toolargs.ActionResourceID(conversationID)
+		stopWait := watchImageWait(ctx, t.backend.Dispatch, t.newID, actor, request, def.Execution, app.ToolDefinitions)
+		defer stopWait()
 		out, err := ab.Act(ctx, actor, request)
 		if err != nil {
 			return refusedResult(name, err)

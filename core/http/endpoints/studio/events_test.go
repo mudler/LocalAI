@@ -51,3 +51,23 @@ var _ = Describe("eventJSON", func() {
 		Expect(string(raw)).ToNot(ContainSubstring(`"model"`))
 	})
 })
+
+var _ = Describe("tool wait eventJSON", func() {
+	It("preserves identity and distinguishes zero, unknown, and clear from an ordinary tool event", func() {
+		pct := 0
+		for _, tc := range []struct {
+			event session.Event
+			tool  string
+		}{
+			{session.Event{Kind: session.KindToolStart, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "bash"}}, `{"name":"bash","call_id":"op"}`},
+			{session.NewToolProgress("op", &session.ImageWait{Title: "Media", Percent: &pct}), `{"name":"","call_id":"op","image_wait":{"title":"Media","percent":0}}`},
+			{session.NewToolProgress("op", &session.ImageWait{Title: "Media"}), `{"name":"","call_id":"op","image_wait":{"title":"Media"}}`},
+			{session.NewToolProgress("op", nil), `{"name":"","call_id":"op","image_wait":null}`},
+			{session.Event{Kind: session.KindToolEnd, IDs: []string{"op"}, Tool: &session.ToolEvent{Name: "bash", OK: true}}, `{"name":"bash","call_id":"op","ok":true}`},
+		} {
+			wire := eventJSON(tc.event)
+			Expect(wire.IDs).To(BeEmpty())
+			Expect(json.Marshal(wire.Tool)).To(MatchJSON(tc.tool))
+		}
+	})
+})

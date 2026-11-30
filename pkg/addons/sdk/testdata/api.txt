@@ -35,6 +35,7 @@ protocol: field Startup.Limits contract.Limits "json:\"limits\""
 protocol: field Startup.DataDir string "json:\"dataDir,omitempty\""
 protocol: field Startup.HostEndpoint string "json:\"hostEndpoint,omitempty\""
 protocol: field Startup.HostCredential string "json:\"hostCredential,omitempty\""
+protocol: field Startup.ProfileWarmup *contract.ProfileWarmup "json:\"profileWarmup,omitempty\""
 protocol: method (Startup) GoString() string
 protocol: method (Startup) LogValue() slog.Value
 protocol: method (Startup) String() string
@@ -128,6 +129,9 @@ contract: field Preview.ExpiresAt time.Time "json:\"expiresAt\""
 contract: field Preview.Summary json.RawMessage "json:\"summary\" swaggertype:\"object\""
 contract: method (*Preview) UnmarshalJSON(b []byte) error
 contract: method (Preview) Validate(now time.Time, l contract.Limits) error
+contract: type ProfileWarmup struct
+contract: field ProfileWarmup.Default string "json:\"default,omitempty\""
+contract: field ProfileWarmup.Eligible []string "json:\"eligible\""
 contract: type Receipt struct
 contract: field Receipt.OperationID string "json:\"operationId\""
 contract: field Receipt.State contract.ReceiptState "json:\"state\""

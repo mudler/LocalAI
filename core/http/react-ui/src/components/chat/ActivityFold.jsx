@@ -9,6 +9,7 @@ import { changeProposalIds } from '../../utils/changeProposal'
 import ChangeProposalCard from './ChangeProposalCard'
 import { toolLabel, formatDuration, runTimes } from '../../utils/toolLabels'
 import Icon from '../Icon'
+import './sandboxprofile.css'
 import { openChatFile } from './chatActions'
 // eslint-disable-next-line no-unused-vars
 import ChangeNote from './ChangeNote'
@@ -77,6 +78,19 @@ function summarise(items, t, lng) {
 function labelText(label, t) {
   const verb = t(`steps.verb.${label.verb}`)
   return [verb, label.verb === 'used' ? label.tool : '', label.arg].filter(Boolean).join(' ')
+}
+
+function ImageWait({ wait }) {
+  const { t } = useTranslation('chats')
+  const label = wait.percent === undefined
+    ? t('sandboxProfile.preparingUnknown', { title: wait.title, defaultValue: 'Preparing the {{title}} image' })
+    : t('sandboxProfile.preparing', { title: wait.title, percent: wait.percent })
+  return (
+    <div className="chat-sandbox-profile__progress">
+      <progress value={wait.percent} max="100" aria-label={label} />
+      <span>{label}</span>
+    </div>
+  )
 }
 
 // The line of a fold: what the run was, and a chevron. The live turn draws it
@@ -278,11 +292,11 @@ function NoteLine({ text }) {
 // as a badge on the line, and the group opens on it. Each call is a step of the
 // group, with the input and the output one click away.
 // eslint-disable-next-line no-unused-vars
-function ToolGroup({ facts, label, live, children, duration }) {
+function ToolGroup({ facts, label, waiting = false, children, duration }) {
   const { t } = useTranslation('chat')
   const [manual, setManual] = useState(null)
   const running = facts.active >= 0
-  const open = manual ?? (facts.failed > 0 && !running)
+  const open = manual ?? (waiting || (facts.failed > 0 && !running))
   const state = running ? 'running' : facts.failed > 0 ? 'failed' : 'done'
   const icon = { running: 'spinner', done: 'check', failed: 'alert-circle' }[state]
   const text = running
@@ -536,6 +550,7 @@ export function StreamingFlow({ live, renderText }) {
         testId="chat-step"
         split={label.file && Boolean(label.arg)}
         defaultOpen={state === 'failed'}
+        after={!ended && state === 'running' && tc.imageWait ? <ImageWait wait={tc.imageWait} /> : null}
         detail={<ToolDetail name={tc.name} summary={tc.summary} output={tc.output} />}
       >
         <ToolText label={label} />
@@ -580,7 +595,7 @@ export function StreamingFlow({ live, renderText }) {
             const activeTool = facts.active >= 0 ? e.tools[facts.active].tool : null
             const label = activeTool ? labelText(toolLabel(activeTool.name, activeTool.summary, ''), t) : ''
             return (
-              <ToolGroup key={e.key} facts={facts} label={label} live duration={facts.total !== null ? fmt(facts.total) : ''}>
+              <ToolGroup key={e.key} facts={facts} label={label} waiting={!ended && e.tools.some(x => x.tool.state === 'running' && x.tool.imageWait)} duration={facts.total !== null ? fmt(facts.total) : ''}>
                 {e.tools.map(toolRow)}
               </ToolGroup>
             )

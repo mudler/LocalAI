@@ -8,9 +8,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/mudler/cogito"
 	"github.com/mudler/nib/chat"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // toolServer serves the session's tools over an in-memory MCP transport.
@@ -23,7 +25,7 @@ type toolServer struct {
 
 // newToolServer returns the server, the client side transport for nib, and
 // nothing else: the tools pass through chat.HostTransport.
-func newToolServer(tools []session.Tool) (*toolServer, mcp.Transport, error) {
+func newToolServer(tools []session.Tool, withWait func(context.Context, func(*contract.ImageWait)) context.Context, emit func(session.Event)) (*toolServer, mcp.Transport, error) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "session-tools", Version: "v1"}, nil)
 	for _, tl := range tools {
 		if tl.Name == "" || tl.Run == nil {
@@ -36,6 +38,17 @@ func newToolServer(tools []session.Tool) (*toolServer, mcp.Transport, error) {
 		run := tl.Run
 		srv.AddTool(&mcp.Tool{Name: tl.Name, Description: tl.Description, InputSchema: schema},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				// Cogito sets this metadata from ToolChoice.ID on tools/call. Never
+				// infer it from model arguments or from the most recent tool_start.
+				if id, _ := req.Params.Meta[cogito.MCPToolCallIDMetaKey].(string); id != "" && withWait != nil && emit != nil {
+					ctx = withWait(ctx, func(w *contract.ImageWait) {
+						var wait *session.ImageWait
+						if w != nil {
+							wait = &session.ImageWait{Title: w.Title, Percent: w.Percent}
+						}
+						emit(session.NewToolProgress(id, wait))
+					})
+				}
 				out, err := run(ctx, req.Params.Arguments)
 				if err != nil {
 					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil

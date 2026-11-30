@@ -139,7 +139,8 @@ func (r VersionRange) isHostAPI() bool {
 // through the tool search).
 // Level 12: capabilities.events (event types an add-on reports to watches) and
 // capabilities.connector.kinds[].actions (buttons on a message).
-const HostFeatureLevel uint64 = 12
+// Level 13: a host-only profile preparation action on a commands provider.
+const HostFeatureLevel uint64 = 13
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -178,6 +179,11 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	for _, d := range m.Capabilities.ToolDefinitions {
+		if IsProfilePreparation(m.Capabilities.ToolDefinitions, d) {
+			return 13
+		}
+	}
 	if len(m.Capabilities.Events) > 0 || m.usesConnectorActions() {
 		return 12
 	}

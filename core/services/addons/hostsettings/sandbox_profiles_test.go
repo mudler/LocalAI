@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -65,6 +67,30 @@ var _ = Describe("The sandbox profile policy", func() {
 		snap, err = s.Update(ctx, patch(`{"sandbox_profiles":{}}`), 2, "clear-profiles")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(snap.Policy.SandboxPolicy().Allows("heavy", "alice", "user")).To(BeTrue())
+	})
+
+	It("derives startup preparation from the current owner snapshot without a chat identity", func() {
+		raw, err := os.ReadFile("../../../../addons/sandbox/manifest.json")
+		Expect(err).NotTo(HaveOccurred())
+		m, err := contract.ParseManifest(raw)
+		Expect(err).NotTo(HaveOccurred())
+		hint := s.ProfileWarmup(ctx, m)
+		Expect(hint).NotTo(BeNil())
+		Expect(hint.Default).To(Equal("media"))
+		_, err = s.Update(ctx, patch(`{"sandbox_profiles":{"default":"office","pin_previous":["media"]}}`), 1, "choose-office")
+		Expect(err).NotTo(HaveOccurred())
+		hint = s.ProfileWarmup(ctx, m)
+		Expect(hint.Default).To(Equal("office"))
+		Expect(hint.Eligible).To(ConsistOf("base", "office"))
+		_, err = s.Update(ctx, patch(`{"sandbox_profiles":{"default":"office","access":{"office":{"users":["alice"]}},"pin_previous":["base"]}}`), 2, "restrict-office")
+		Expect(err).NotTo(HaveOccurred())
+		hint = s.ProfileWarmup(ctx, m)
+		Expect(hint.Default).To(BeEmpty())
+		Expect(hint.Eligible).To(ConsistOf("media"))
+		_, err = s.Update(ctx, patch(`{"chats_tool_providers":{"bash":"other-runner"}}`), 3, "pin-other")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.ProfileWarmup(ctx, m)).To(BeNil())
+		Expect(s.ProfileWarmup(ctx, contract.Manifest{})).To(BeNil())
 	})
 
 	It("leaves the policy alone when a patch names other keys", func() {

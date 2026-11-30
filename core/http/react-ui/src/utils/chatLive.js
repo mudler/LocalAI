@@ -50,8 +50,25 @@ export function toolStart(live, tool, now) {
   const l = closeRound(live, now)
   return {
     ...l,
-    tools: [...l.tools, { name: tool?.name || '', summary: tool?.summary || '', state: 'running', appState: '', startedAt: stamp(now), endedAt: 0 }],
+    tools: [...l.tools, { callId: tool?.call_id, name: tool?.name || '', summary: tool?.summary || '', state: 'running', appState: '', startedAt: stamp(now), endedAt: 0 }],
   }
+}
+
+// Image readiness belongs to the call blocked on delivery, not to the tool
+// name or the chat's selected profile. Ignore unknown or ambiguous identities.
+export function toolProgress(live, tool) {
+  const id = tool?.call_id
+  if (live.ended || typeof id !== 'string' || !id) return live
+  const i = live.tools.findIndex(t => t.callId === id)
+  if (i < 0 || live.tools[i].state !== 'running' || live.tools.slice(i + 1).some(t => t.callId === id)) return live
+  const wait = tool.image_wait
+  if (wait !== null && (typeof wait?.title !== 'string' || !wait.title.trim())) return live
+  const percent = wait?.percent
+  const tools = [...live.tools]
+  tools[i] = { ...tools[i], imageWait: wait ? {
+    title: wait.title, percent: Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : undefined,
+  } : undefined }
+  return { ...live, tools }
 }
 
 // An app whose card can be read: the call worked, has an app and has a transcript entry.
@@ -71,16 +88,17 @@ export function consentAsk(live, chatId, id, command) {
   return live
 }
 
-// Marks the latest running call of that name as ended.
+// Only legacy calls lacking an identity are matched by name.
 export function toolEnd(live, tool, now) {
   const tools = [...live.tools]
   const name = tool?.name || ''
   for (let i = tools.length - 1; i >= 0; i--) {
-    if (tools[i].state === 'running' && tools[i].name === name) {
+    if (tools[i].state === 'running' && (tool?.call_id ? tools[i].callId === tool.call_id : !tools[i].callId && tools[i].name === name)) {
       const hasApp = Boolean(tool?.ok && tool?.app)
       tools[i] = {
         ...tools[i],
         consent: undefined,
+        imageWait: undefined,
         state: tool?.ok ? 'done' : 'failed',
         endedAt: stamp(now),
         output: tool?.output || '',

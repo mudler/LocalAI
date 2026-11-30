@@ -82,7 +82,7 @@ the rest of the machine, so it is never `isolated`.
   background job that was still running in it is gone, as after a refresh. A
   sandbox that runs a background job does not sleep.
   The Mac needs no setting and no manual download for the guest image: the
-  add-on pulls the `linux/arm64` image of each profile on its first use, with the
+  add-on pulls the `linux/arm64` image of each profile when it prepares that profile, with the
   progress shown in the status of the profile, and keeps it in its data
   folder. The `base` image is about 220 MB to download and needs about 0.8 GB
   of disk once converted; `media` is about 370 MB and 1.1 GB; `office` is about 365 MB and 1.4 GB. The first sandbox
@@ -146,7 +146,7 @@ Switching the profile restarts the sandbox at the next command. The user's files
 | `memory_mib`, `disk_mib` | The most memory and disk one sandbox may have, whatever the profile asks. `0` is no cap. |
 | `pin_previous` | The profiles that run their previous image. See below. |
 
-**Images.** An image is pulled and converted on the first use of a profile. The picker shows the progress ("Preparing the Media image, 40%") while the first command waits for it. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
+**Images.** When the Sandbox add-on starts, it prepares the default image in the background. Selecting an optional profile starts its download without running a command. Opening the picker does not start a download. If a command needs an image that is not ready yet, it shares the download. The picker and the waiting tool call show progress (for example, "Preparing the Media image, 40%"). Ordinary chat does not wait. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
 
 If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.
 
