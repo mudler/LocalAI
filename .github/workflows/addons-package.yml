@@ -11,9 +11,8 @@ name: 'add-on packages'
 #   pull_request          validate and build legs, publish nothing, no secrets
 #   push to master        publish the development channel
 #   push to other branch  publish nothing
-#   push of a v<semver> tag  prepare the immutable version, move no alias
-#   release published     build nothing; promote latest to what the tag push
-#                         published, for a stable non-draft release only
+#   push of a v<semver> tag  publish the immutable version and render its catalog
+#   release published     build nothing; finalize when both inputs are ready
 #
 # Every add-on has its own platform file (addons/<id>/package/platforms.yaml)
 # and its own package legs. All add-ons publish to one OCI repository, the
@@ -46,11 +45,8 @@ name: 'add-on packages'
 # one group with cancel-in-progress off: a running publish is never cancelled
 # half-way through pushing images or moving an alias, and a newer queued run
 # replaces an older queued one (GitHub keeps one pending run per group). A pull
-# request groups by its number and cancels its own older runs. A tag push and a
-# release event group by SHA and event name, so they never share the master
-# group and are never replaced. The release event waits for the tag push run of
-# its commit, so the two must not share one group either: the tag push (or a
-# re-run of it) would queue behind that wait.
+# request groups by its number and cancels its own older runs. Tag and release
+# events have separate groups keyed by full ref, even for tags on one commit.
 #
 # Sandbox guest image. The sandbox-image job (sandbox-images.yml) builds the
 # guest images and exposes their references by digest as the outputs "image",
@@ -65,13 +61,9 @@ name: 'add-on packages'
 # Two runs of a release, one build. The tag push builds, publishes and signs
 # every package and renders the release catalog. The release event of the same
 # tag builds and publishes nothing: validate, sandbox-image, package and
-# publish are skipped on it. Its tag-run job waits for a successful tag push run
-# of the same commit. Then promote-release reads <id>-<version> from the
-# registry for each add-on of the plan, checks that it is the index of that
-# add-on, version and commit, signed by this workflow at refs/tags/v<version>
-# (addonpkg verify-published), and moves the aliases to it; release-index
-# attaches the catalog of that tag push run. A release published long after its
-# tag finds the tag push run finished and goes on at once.
+# publish are skipped on it. Either event can finalize once the tag catalog
+# is green and the release is public; neither waits for the other. Only the
+# stable release designated latest may move the shared release aliases.
 #
 # Sandbox on macOS. The darwin/arm64 leg runs on a macOS runner, so the build,
 # the ad hoc signing with the virtualization entitlement (codesign, by
@@ -126,9 +118,7 @@ on:
     types: [published]
 
 concurrency:
-  # The release-event run has its own group. It waits for the tag-push run of
-  # the same commit, so it must not queue behind that run (or block a re-run of it).
-  group: ci-addons-package-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || format('{0}-{1}', github.sha, github.event_name) }}-${{ github.repository }}
+  group: ci-addons-package-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || format('{0}-{1}', github.ref, github.event_name) }}-${{ github.repository }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -138,7 +128,7 @@ jobs:
   validate:
     name: validate package rules
     # The release event builds nothing; the tag push run of its commit, which
-    # it waits for, validated the packages it promotes.
+    # renders the catalog, validated the packages it promotes.
     if: github.event_name != 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -628,77 +618,46 @@ jobs:
           done
 
   tag-run:
-    name: wait for the tag push run
-    # The release event builds nothing. It goes on only with a tag push run of
-    # the same commit that ended green: that run validated, published, signed
-    # and verified every package and rendered the catalog.
-    needs: [plan]
-    if: github.event_name == 'release' && !github.event.release.draft
+    name: resolve the public release and tag catalog
+    needs: [plan, catalog]
+    if: >-
+      !cancelled() && !failure() && needs.plan.outputs.publish == 'true' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      ((github.event_name == 'push' && needs.catalog.result == 'success') ||
+       (github.event_name == 'release' && github.event.action == 'published' && !github.event.release.draft && github.event.release.tag_name == github.ref_name))
     runs-on: ubuntu-24.04
-    # The tag push run takes hours, mostly in the queue, so wait as long as the
-    # job limit of a hosted runner allows. If it still times out, re-run the
-    # failed jobs of this run after the tag push run has finished.
-    timeout-minutes: 355
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read
     outputs:
       run: ${{ steps.find.outputs.run }}
+      release_id: ${{ steps.find.outputs.release_id }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
     steps:
-      - name: Find a successful tag push run of this commit
-        id: find
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-          SHA: ${{ github.sha }}
-        run: |
-          set -eu
-          # This run can start before the tag push run ends, and the tag push
-          # run can be re-run after a failure, so wait for it instead of
-          # failing at once.
-          deadline=$(( $(date +%s) + 340 * 60 ))
-          grace=900
-          failed_at=
-          while :; do
-            runs=$(gh run list --workflow addons-package.yml --event push --branch "$TAG" --limit 50 \
-              --json databaseId,headSha,status,conclusion --jq "[.[] | select(.headSha == \"$SHA\")]")
-            run=$(echo "$runs" | jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')
-            [ -z "$run" ] || break
-            if [ "$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')" -gt 0 ]; then
-              failed_at=
-              echo "the add-on package run for $TAG at $SHA is still running; waiting"
-            elif [ "$(echo "$runs" | jq 'length')" -gt 0 ]; then
-              # Ended without success. Allow a short time for a re-run to start.
-              [ -n "$failed_at" ] || failed_at=$(date +%s)
-              if [ $(( $(date +%s) - failed_at )) -ge "$grace" ]; then
-                echo "the add-on package run for $TAG at $SHA did not succeed: $(echo "$runs" | jq -c '[.[] | {databaseId, conclusion}]')" >&2
-                exit 1
-              fi
-              echo "the add-on package run ended without success; waiting for a re-run"
-            else
-              echo "no add-on package run for $TAG at $SHA yet; waiting"
-            fi
-            [ "$(date +%s)" -lt "$deadline" ] || { echo "timed out waiting for a successful add-on package run for $TAG at $SHA" >&2; exit 1; }
-            sleep 60
-          done
-          echo "tag push run: $run"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: find
+        run: bash scripts/addons/finalize-release.sh resolve
 
   promote-release:
-    name: promote release aliases ${{ matrix.addon }}
-    # A stable release moves latest to the <id>-<version> index that the tag
-    # push run published, after that run ended green. The add-ons are the ones
-    # of the plan: the same platform files at the same commit, so the same set
-    # the tag push published. Nothing is taken from an artifact of this run.
+    name: verify release index and promote eligible aliases ${{ matrix.addon }}
     needs: [plan, tag-run]
-    if: github.event_name == 'release' && needs.plan.outputs.publish == 'true' && needs.plan.outputs.aliases != ''
+    if: >-
+      !cancelled() && !failure() && needs.plan.outputs.publish == 'true' &&
+      needs.tag-run.result == 'success' && needs.tag-run.outputs.run != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # The same group as promote: one promotion at a time per add-on and channel.
+    # All version tags compete for the same alias. Queue contenders instead
+    # of cancelling a pending check (its release still needs a catalog).
     concurrency:
-      group: addons-promote-${{ matrix.addon }}-${{ needs.plan.outputs.channel }}
+      group: addons-promote-${{ matrix.addon }}-latest
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: read
@@ -725,6 +684,7 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           SHA: ${{ github.sha }}
           OWNER_REPO: ${{ github.repository }}
+        shell: bash
         run: |
           set -eu
           go run ./scripts/addons/cmd/addonpkg verify-published --config "addons/$ADDON/package/platforms.yaml" \
@@ -739,11 +699,14 @@ jobs:
           password: ${{ secrets.LOCALAI_REGISTRY_PASSWORD }}
       - name: Move the aliases
         env:
-          ALIASES: ${{ needs.plan.outputs.aliases }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_ID: ${{ needs.tag-run.outputs.release_id }}
           VERSION: ${{ needs.plan.outputs.version }}
           SHA: ${{ github.sha }}
           REF: ${{ github.ref }}
-          EVENT: ${{ github.event_name }}
+          EVENT: release
           DIGEST: ${{ steps.published.outputs.digest }}
         run: |
           set -eu
@@ -751,6 +714,7 @@ jobs:
             sha256:????????????????????????????????????????????????????????????????) ;;
             *) echo "the digest of $ADDON is missing or malformed" >&2; exit 1 ;;
           esac
+          ALIASES=$(bash scripts/addons/finalize-release.sh aliases)
           for alias in $(echo "$ALIASES" | tr ',' ' '); do
             go run ./scripts/addons/cmd/addonpkg promote \
               --repository "$ADDON_OCI_REPOSITORY" --addon "$ADDON" --alias "$alias" \
@@ -827,13 +791,14 @@ jobs:
 
   release-index:
     name: attach the catalog to the release
-    # The release is public from here on, so the asset can be attached whether
-    # or not the release was a draft when the tag was pushed. The catalog is
-    # attached only after every promote-release leg verified its index. A
-    # pre-release skips promote-release, so a skipped job does not stop this
-    # one; a failed or cancelled one does.
     needs: [plan, tag-run, promote-release]
-    if: ${{ !cancelled() && !failure() && github.event_name == 'release' && !github.event.release.draft && needs.tag-run.result == 'success' }}
+    if: >-
+      !cancelled() && !failure() && needs.tag-run.result == 'success' &&
+      needs.tag-run.outputs.run != '' && needs.promote-release.result == 'success'
+    concurrency:
+      group: addons-release-index-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -843,6 +808,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Download the release index of the tag push run
         env:
           RUN: ${{ needs.tag-run.outputs.run }}
@@ -898,5 +866,7 @@ jobs:
           [ "$missing" -eq 0 ]
       - name: Attach the catalog
         env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" index/addons-index.yaml --clobber
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RELEASE_ID: ${{ needs.tag-run.outputs.release_id }}
+        run: bash scripts/addons/finalize-release.sh attach
