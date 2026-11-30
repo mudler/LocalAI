@@ -10,6 +10,14 @@ Use the existing public-host preset for both the installation ceiling and the ne
 
 Administrators can select Off or restrict hosts in Add-ons → Sandbox → Settings. A chat cannot override a server restriction. Show a read-only explanation when host policy prevents network access, instead of hiding the section. A locked administrator policy does not trigger an approval card. Do not expose policy editing to unauthorized users.
 
+## Controls at three levels
+
+- **Add-ons → Host access → Sandbox:** show the network-check permission as granted for a fresh official Sandbox install. Leave blanket host access off.
+- **Sandbox → Settings:** start the administrator ceiling at **Allow all** for public hosts on allowed ports.
+- **Chat → Tools → Network:** keep the existing selector. Each new chat starts at **Allow all** on a fresh install. A user can choose **Off**, **Custom**, or **Allow all** within the administrator ceiling. Changing one chat does not change the default or another chat.
+
+Acceptance: create chats A and B. Switch A to Off. A cannot fetch a public URL; B still can without a prompt. Reopen A and verify Off persists. Restore A to Allow all and verify the next fetch succeeds. Set the administrator ceiling to Off and verify neither chat can override it.
+
 ## Upgrades
 
 Apply new defaults only to new installations. Preserve effective policy on upgrades, including a previous implicit Off when its provenance cannot be distinguished from an administrator choice. Preserve existing chat choices, grant revocations, and deployment deny rules after restart or add-on updates.
