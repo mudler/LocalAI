@@ -76,7 +76,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 FROM ${DEBIAN} AS base-tools
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends bash ca-certificates curl file git jq poppler-utils python3 python3-pip \
+    apt-get install -y --no-install-recommends bash ca-certificates curl file git jq openssh-client poppler-utils python3 python3-pip \
       python3-pypdf python3-pandas python3-numpy python3-packaging python3-dateutil python3-pil ripgrep sqlite3 tree unzip zip; \
     rm -rf /var/lib/apt/lists/*; \
     groupadd --gid 1000 agent; \
