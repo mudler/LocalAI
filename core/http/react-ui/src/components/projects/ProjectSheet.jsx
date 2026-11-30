@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import SideSheet from '../SideSheet'
 import { Button } from '../ui'
+import { announceProjectsChanged } from '../../hooks/useProjectList'
 import { chatProjectsApi } from '../../utils/api'
 import { DESCRIPTION_CONTEXT_CHARS, NAME_COUNTER_FROM, NAME_MAX, cleanAttached, cleanDefaults } from '../../utils/projects'
 import { useProjectToolSources } from '../../hooks/useProjectToolSources'
@@ -32,6 +33,7 @@ export default function ProjectSheet({ project = null, onClose, onSaved }) {
     const body = { name: name.trim(), description: description.trim(), defaults: cleanDefaults(defaults), attached: cleanAttached(attached) }
     try {
       const saved = project ? await chatProjectsApi.update(project.id, body) : await chatProjectsApi.create(body)
+      announceProjectsChanged()
       onSaved(saved)
     } catch (err) {
       setError(err.message || String(err))
