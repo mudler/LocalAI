@@ -113,7 +113,7 @@ The status bar shows the state of the server and a server switcher. To hide or s
 
 ### Check status from the tray
 
-Open the tray menu to see the last snapshot of the selected server. The menu opens from memory without waiting for the server. Opening the menu starts a refresh for the next opening. You can also choose **Refresh status**. The launcher does not poll for tray updates.
+Open the tray menu to see the last snapshot of the selected server. The menu opens from memory without waiting for the server. On desktops that notify the launcher when the menu opens, opening it starts a refresh for the next opening. Linux StatusNotifier hosts do not send this notification for the main tray menu. To get a new snapshot there, choose **Refresh status**, then open the menu again. The launcher does not poll for tray updates.
 
 **Loaded models** lists up to two names from `/system`, followed by a count of any remaining models. **Workers** shows healthy workers out of registered workers, for example `Workers: 3 / 4`. Standalone servers do not show a worker count. A failed request does not mean zero models or workers. **Last checked** shows when the launcher last obtained a complete snapshot.
 
