@@ -86,6 +86,9 @@ type HostApproval struct {
 	// Unpinned says the index gave no digest (a mutable entry), so the
 	// approval is bound to Reviewed only. It is valid only with FromIndex.
 	Unpinned bool `json:",omitempty"`
+	// SandboxDefaults binds a preview with preselected egress to a fresh,
+	// verified official install, including when the index was unpinned.
+	SandboxDefaults bool `json:",omitempty"`
 }
 
 // same reports whether two commands are the same request, for the replay of an
@@ -100,7 +103,7 @@ func (c LifecycleCommand) same(o LifecycleCommand) bool {
 		return a == nil && b == nil
 	}
 	return a.Digest == b.Digest && a.Revision == b.Revision && slices.Equal(a.Ops, b.Ops) &&
-		a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)
+		a.SandboxDefaults == b.SandboxDefaults && a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)
 }
 
 type OperationStatus struct {

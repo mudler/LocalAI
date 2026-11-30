@@ -15,6 +15,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -33,6 +34,7 @@ type grantSim struct {
 	hint      []bool
 	deny      map[string]bool
 	blanket   []string
+	locked    bool
 	stageErr  error
 	onStage   func()
 	reconcil  int
@@ -86,6 +88,10 @@ func (g *grantSim) Reconcile(context.Context, map[string]string, func(string) bo
 	g.reconcil++
 	return nil
 }
+func (g *grantSim) StageInstallDefaults(ctx context.Context, s GrantStage, _ packages.PackageReceipt) error {
+	return g.Stage(ctx, s)
+}
+func (g *grantSim) InstallDefaultsEnabled() bool { return !g.locked }
 func (g *grantSim) Blanket(_ context.Context, q BlanketQuery) ([]string, string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -149,6 +155,85 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		defer r.m.mu.Unlock()
 		return r.m.journal.Operations[id].Status.FailureCode
 	}
+
+	Describe("official Sandbox first-install defaults", func() {
+		var m *Manager
+		var g *grantSim
+		var cmd LifecycleCommand
+		var rc packages.PackageReceipt
+		BeforeEach(func() {
+			m = newUpdateRig(false).m
+			g = newGrantSim(m)
+			cmd = LifecycleCommand{Action: "install", OperationID: "i1", AddonID: "sandbox", SourceID: catalog.OfficialLibraryID}
+			rc = packages.PackageReceipt{SourceID: catalog.OfficialLibraryID, SourceURL: catalog.OfficialLibraryURL, Verification: "sha256+sigstore", Digest: "sha256:abc"}
+			rc.Manifest.ID = "sandbox"
+			rc.Manifest.Capabilities.HostOperations = &contract.HostOperations{Optional: []string{"egress.audit", "egress.check", "workspace.admin"}}
+		})
+		planned := func() []string {
+			GinkgoHelper()
+			ops, blanket, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(blanket).To(BeEmpty())
+			return ops
+		}
+		It("stages exactly the proxy check and audit until the install completes", func() {
+			ops := planned()
+			Expect(ops).To(Equal([]string{"egress.audit", "egress.check"}))
+			Expect(m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, ops, "")).To(Succeed())
+			Expect(g.staged["i1"].Generation).To(Equal(uint64(1)))
+			allowed, _ := g.Allows("sandbox", "egress.check")
+			Expect(allowed).To(BeFalse())
+			m.markCompleted("i1")
+			allowed, _ = g.Allows("sandbox", "egress.check")
+			Expect(allowed).To(BeTrue())
+		})
+		It("does not add an omitted operation to an explicit approval", func() {
+			cmd.Approval = &HostApproval{Digest: rc.Digest, SandboxDefaults: true, Ops: []string{"egress.audit"}}
+			Expect(planned()).To(Equal([]string{"egress.audit"}))
+		})
+		It("never grants undeclared or denied operations or writes under a deployment lock", func() {
+			g.deny["egress.check"] = true
+			Expect(planned()).To(Equal([]string{"egress.audit"}))
+			rc.Manifest.Capabilities.HostOperations.Optional = []string{"egress.check", "workspace.admin"}
+			Expect(planned()).To(BeEmpty())
+			delete(g.deny, "egress.check")
+			g.locked = true
+			Expect(planned()).To(BeEmpty())
+		})
+		It("does not restore a missing grant on upgrade or reinstall", func() {
+			m.journal.Addons["sandbox"] = Status{Generation: 1, Installed: true}
+			cmd.Action = "upgrade"
+			Expect(planned()).To(BeEmpty())
+			m.journal.Addons["sandbox"] = Status{Generation: 1}
+			cmd.Action = "install"
+			Expect(planned()).To(BeEmpty())
+		})
+		It("requires the official source, signature and exact Sandbox ID", func() {
+			rc.SourceURL = "https://example.com/index.yaml"
+			Expect(planned()).To(BeEmpty())
+			rc.SourceURL, rc.Verification = catalog.OfficialLibraryURL, "sha256"
+			Expect(planned()).To(BeEmpty())
+			rc.Verification, rc.SourceID = "sha256+sigstore", "third-party"
+			Expect(planned()).To(BeEmpty())
+			rc.SourceID, rc.Manifest.ID, cmd.AddonID = catalog.OfficialLibraryID, "other", "other"
+			Expect(planned()).To(BeEmpty())
+		})
+		It("does not carry official grants to an approved in-place lookalike", func() {
+			m.journal.Addons["sandbox"] = Status{Installed: true, Generation: 1, Generations: []Generation{{Number: 1, Receipt: rc}}}
+			rc.SourceURL = "https://example.com/index.yaml"
+			cmd.Action, cmd.Approval = "upgrade", &HostApproval{Digest: rc.Digest}
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).To(MatchError(ContainSubstring("uninstall the official Sandbox")))
+		})
+		It("rejects a preselected index approval if the staged receipt is not official", func() {
+			cmd.Approval = &HostApproval{SandboxDefaults: true, FromIndex: true, Unpinned: true, Reviewed: rc.Manifest.Capabilities.HostOperations.Optional, Ops: []string{"egress.check"}}
+			rc.SourceURL = "https://example.com/index.yaml"
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			var stale *ApprovalStaleError
+			Expect(errors.As(err, &stale)).To(BeTrue())
+			Expect(g.staged).To(BeEmpty())
+		})
+	})
 
 	It("refuses an install that needs an operation nobody approved, and says to approve it", func() {
 		r := newUpdateRig(false)

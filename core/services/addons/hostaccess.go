@@ -119,6 +119,7 @@ func (m *Manager) HostAccessInstalled(ctx context.Context) ([]HostAccessInstalle
 type HostAccessRelease struct {
 	AddonID, Title, Version, Digest string
 	Official, Installed             bool
+	InstallDefaults                 []string
 	// Signer is who signed the package, for a source that is not official.
 	Signer             string
 	Required, Optional []string
@@ -168,7 +169,7 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 		m.mu.Unlock()
 		return HostAccessRelease{}, e
 	}
-	installed := m.journal.Addons[addonID].Installed
+	st := m.journal.Addons[addonID]
 	m.mu.Unlock()
 	if sourceID == zipformat.SourceID {
 		// A local file: the version field names the staged file.
@@ -194,7 +195,10 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 	if e != nil {
 		return HostAccessRelease{}, e
 	}
-	out.Installed = installed
+	out.Installed = st.Installed
+	if store := m.grantStore(); store != nil && store.InstallDefaultsEnabled() {
+		out.InstallDefaults = defaultSandboxEgress(out.AddonID, out.Official, st)
+	}
 	return out, nil
 }
 
