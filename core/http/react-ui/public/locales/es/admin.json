@@ -29,6 +29,8 @@
     },
     "loadFailedTitle": "No se pudieron cargar los ajustes.",
     "egress": {
+      "controlUnavailable": "La política del servidor no permite que los comandos aislados accedan a la red. Un chat no puede anular esta restricción.",
+      "publicAccess": "Con acceso a Internet, los comandos pueden enviar datos a sitios públicos además de descargarlos.",
       "title": "Red de los comandos",
       "intro": "Los comandos que se ejecutan aislados llegan a la red solo a través de un proxy que consulta a LocalAI cada conexión. Abajo se fijan el límite, el valor de un chat nuevo, los puertos, los registros adicionales y la retención del registro; cada persona elige el valor de cada chat en su menú Herramientas, hasta el límite, y permite un host bloqueado en una tarjeta.",
       "serves": "Los comandos se ejecutan aislados en el complemento {{name}}",

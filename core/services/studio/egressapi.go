@@ -209,6 +209,7 @@ func (s *Service) SetEgressPreset(ctx context.Context, user, conv string, preset
 	}
 	if err := s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
 		st.Preset = preset
+		st.ExplicitOff = preset == egress.PresetOff
 		return nil
 	}); err != nil {
 		return err

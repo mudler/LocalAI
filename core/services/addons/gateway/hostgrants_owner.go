@@ -94,8 +94,10 @@ type nonceRecord struct {
 // previewReview is what an index-hint preview showed, kept with its nonce so
 // the install is held to it (see addons.HostApproval.FromIndex).
 type previewReview struct {
-	fromIndex, unpinned bool
-	reviewed            []string
+	fromIndex, unpinned, sandboxDefaults bool
+	// lockedDefaults are owner-selected; a locked UI cannot request operations.
+	lockedDefaults []string
+	reviewed       []string
 }
 
 type nonceStore struct {
@@ -175,7 +177,10 @@ func (o *HostGrantsOwner) Serve(ctx context.Context, a contract.Actor, call Host
 			o.refused(a, call, "not_human_surface")
 			return nil, hgErr(403, HostGrantsNotHumanSurface, "This action requires your own browser session")
 		}
-		if o.cfg.Locked {
+		// The no-auth install path may consume a default-only nonce; it
+		// cannot accept any operation names from the caller (see approval).
+		defaultInstall := o.lockedReason() == LockedNoAuth && (call.Op == HostGrantsInstall || call.Op == HostGrantsQueue)
+		if o.cfg.Locked && !defaultInstall {
 			o.refused(a, call, "locked_by_deployment")
 			return nil, hgErr(403, HostGrantsLocked, o.lockedText())
 		}
@@ -495,6 +500,7 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 		Official: rel.Official, Signer: rel.Signer, Revision: doc.Revision, Ops: []HostOpView{}, BlockedReq: xslices.NonNil(plan.BlockedRequired), Added: []string{},
 		Requested: HostRequested{Required: xslices.NonNil(sorted(rel.Required)), Optional: xslices.NonNil(sorted(rel.Optional))}}
 	v.Locked, v.LockedReason = o.cfg.Locked, o.lockedReason()
+	var review previewReview
 	before := unique(installed.Required, installed.Optional)
 	for _, op := range declared {
 		ov := HostOpView{Name: op, Required: req[op], Hint: slices.Contains(hint, op)}
@@ -509,6 +515,13 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 			ov.Source = string(o.cfg.Floor.Decide(doc, c, rel.AddonID, op).Source)
 		default:
 			ov.Status = "not_allowed"
+			if (!v.Locked || v.LockedReason == LockedNoAuth) && slices.Contains(rel.InstallDefaults, op) {
+				ov.Hint = true
+				review.sandboxDefaults = true
+				if v.Locked {
+					review.lockedDefaults = append(review.lockedDefaults, op)
+				}
+			}
 		}
 		o.describe(&ov)
 		v.Ops = append(v.Ops, ov)
@@ -519,9 +532,8 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	v.CanInstall = onlyGrantableMissing(plan, rel.Required)
 	b := o.cfg.Floor.EvaluateBlanket(doc, c, o.cfg.BlanketOverride, hostgrants.BlanketInput{AddonID: rel.AddonID, Official: rel.Official, Required: rel.Required, Optional: rel.Optional})
 	v.Blanket = HostBlanketPreview{Applies: b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
-	var review previewReview
 	if rel.FromIndex {
-		review = previewReview{fromIndex: true, unpinned: rel.Unpinned, reviewed: declared}
+		review.fromIndex, review.unpinned, review.reviewed = true, rel.Unpinned, declared
 		v.FromIndex = true
 	}
 	nonce, exp, err := o.nonces.issue(nonceBind(a, rel.AddonID, v.Digest, doc.Revision), review)
@@ -600,8 +612,14 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, addonI
 	case !ok:
 		return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "The approval expired or does not match; review the package again")
 	}
+	if o.cfg.Locked {
+		if o.lockedReason() != LockedNoAuth || len(ap.Ops) != 0 || !review.sandboxDefaults || len(review.lockedDefaults) == 0 {
+			return HostApproval{}, hgErr(403, HostGrantsLocked, o.lockedText())
+		}
+		ap.Ops = review.lockedDefaults
+	}
 	out := HostApproval{Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
-		FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
+		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
 	if out.FromIndex && out.Reviewed == nil {
 		out.Reviewed = []string{}
 	}

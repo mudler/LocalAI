@@ -18,6 +18,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -36,8 +38,9 @@ var errHostGrantsLocked = errors.New("host grants are locked by the deployment")
 // audit file, the deployment floor and the glue to the add-on manager. Only
 // the owner has one. A frontend never stores or enforces grants.
 type addonHostGrants struct {
-	floor  hostgrants.Floor
-	locked bool
+	firstInstallDefaults bool
+	floor                hostgrants.Floor
+	locked               bool
 	// lockedReason is gateway.LockedByDeployment or gateway.LockedNoAuth.
 	lockedReason string
 	override     string
@@ -98,6 +101,12 @@ func (a *Application) hostGrantsFloorFromConfig() hostgrants.Floor {
 func (a *Application) openAddonHostGrants(root string) {
 	cfg := a.applicationConfig
 	g := &addonHostGrants{floor: a.hostGrantsFloorFromConfig(), override: cfg.AddonHostBlanket}
+	// Migration is immutable. Use the persisted owner decision, not this
+	// process's bootstrap flag or the current (possibly permissive) policy.
+	if a.addonHostSettings != nil {
+		snap, err := a.addonHostSettings.Snapshot(context.Background())
+		g.firstInstallDefaults = err == nil && snap.Migration.Mode == string(hostsettings.Standalone) && snap.Migration.Source == "first-install-defaults"
+	}
 	switch {
 	case cfg.AddonHostUIGrantsLocked:
 		g.locked, g.lockedReason = true, gateway.LockedByDeployment
@@ -346,7 +355,18 @@ func (g *addonHostGrants) auditAppend(e hostgrants.AuditEntry) {
 // An entry that exists keeps working: the new operations carry the ID of the
 // operation, the old ones their own.
 func (g *addonHostGrants) Stage(ctx context.Context, s addons.GrantStage) error {
-	if g.locked {
+	return g.stage(ctx, s, false)
+}
+
+func (g *addonHostGrants) StageInstallDefaults(ctx context.Context, s addons.GrantStage, r packages.PackageReceipt) error {
+	if !addons.VerifiedSandboxDefaults(s, r) || !g.InstallDefaultsEnabled() {
+		return errHostGrantsLocked
+	}
+	return g.stage(ctx, s, true)
+}
+
+func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaults bool) error {
+	if g.locked && !(defaults && g.lockedReason == gateway.LockedNoAuth) {
 		g.auditAppend(hostgrants.AuditEntry{Event: hostgrants.AuditRefused, AddonID: s.AddonID, OperationID: s.OperationID, Reason: "locked_by_deployment", By: s.Actor.UserID})
 		return errHostGrantsLocked
 	}
@@ -374,6 +394,13 @@ func (g *addonHostGrants) Stage(ctx context.Context, s addons.GrantStage) error 
 		snap, err := g.store.Snapshot(ctx)
 		if err != nil {
 			return err
+		}
+		if defaults {
+			for _, op := range s.Ops {
+				if denied, _ := g.floor.Denied(snap, s.AddonID, op); denied {
+					return addons.ErrGrantsConflict
+				}
+			}
 		}
 		prev := snap.Grants[s.AddonID]
 		if prev.Identity == s.Identity && stagedBy(prev, s.OperationID) {
@@ -553,6 +580,10 @@ func (g *addonHostGrants) Reconcile(ctx context.Context, installed map[string]st
 	return err
 }
 
+func (g *addonHostGrants) InstallDefaultsEnabled() bool {
+	return g.firstInstallDefaults && (!g.locked || g.lockedReason == gateway.LockedNoAuth) && g.store != nil && g.store.Usable() == nil
+}
+
 // Blanket says what the blanket switch grants to a package, when it is on and
 // the package is in its scope.
 func (g *addonHostGrants) Blanket(ctx context.Context, q addons.BlanketQuery) ([]string, string) {
@@ -605,12 +636,12 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 		return gateway.ReleaseAccess{}, err
 	}
 	return gateway.ReleaseAccess{AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer,
-		Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
+		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
 	return &addons.HostApproval{Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
-		FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned}
+		SandboxDefaults: ap.SandboxDefaults, FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned}
 }
 
 func (h hostAccessManager) SubmitWithApproval(ctx context.Context, actor contract.Actor, cmd addons.LifecycleCommand, ap gateway.HostApproval) (addons.OperationStatus, error) {

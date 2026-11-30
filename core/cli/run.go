@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http"
 	"github.com/mudler/LocalAI/core/http/tlsconf"
+	"github.com/mudler/LocalAI/core/startup/firstinstall"
 	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/diagnostics"
 	"github.com/mudler/LocalAI/pkg/modelartifacts"
@@ -381,6 +382,11 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	// The VRAM total must be in place before the first detection below
 	// (GetSystemState) so every reading of the host uses it.
 	xsysinfo.ApplyVRAMTotalSetting(r.VRAMTotal)
+
+	// Claim a new local data root before TLS or the add-on carrier creates it.
+	// A new frontend or database connection need not mean a new installation.
+	firstOwnerStart := r.AddonsEnabled && (r.AddonsRole == "" || r.AddonsRole == addonRoleCombined) &&
+		!r.Distributed && r.AuthDatabaseURL == "" && firstinstall.Prepare(r.DataPath, r.LocalaiConfigDir)
 
 	tlsMaterial, err := tlsconf.Resolve(r.TLSCert, r.TLSKey, r.TLSSelfSigned, r.DataPath)
 	if err != nil {
@@ -863,6 +869,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		cancelRun(nil)
 		return fmt.Errorf("--addons-migrate-host-settings requires --addons-role=owner")
 	}
+	addonCfg.FirstInstall = firstOwnerStart
 	addonCfg.MigrateHostSettings = r.AddonsMigrateHostSettings
 	addonCfg.Frontend = r.AddonsRole == addonRoleFrontend
 	if addonCfg.Enabled && r.AddonsRole == addonRoleFrontend && !authEnabled {

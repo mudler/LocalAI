@@ -29,6 +29,8 @@
     },
     "loadFailedTitle": "Impossibile caricare le impostazioni.",
     "egress": {
+      "controlUnavailable": "I criteri dell’host non consentono ai comandi isolati di accedere alla rete. Una chat non può ignorare questa restrizione.",
+      "publicAccess": "Con l’accesso a Internet pubblico, i comandi possono sia inviare dati ai siti pubblici sia scaricarli.",
       "title": "Rete dei comandi",
       "intro": "I comandi eseguiti in isolamento raggiungono la rete solo tramite un proxy che chiede a LocalAI di ogni connessione. Qui sotto imposti il limite, il preset di una nuova chat, le porte, i registri aggiuntivi e la durata del registro; ogni persona sceglie il preset di ogni chat nel suo menu Strumenti, fino al limite, e consente un host bloccato da una scheda.",
       "serves": "I comandi girano isolati nell’add-on {{name}}",

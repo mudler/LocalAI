@@ -29,6 +29,8 @@
     },
     "loadFailedTitle": "Die Einstellungen konnten nicht geladen werden.",
     "egress": {
+      "controlUnavailable": "Die Hostrichtlinie erlaubt isolierten Befehlen hier keinen Netzwerkzugriff. Ein Chat kann diese Einschränkung nicht aufheben.",
+      "publicAccess": "Mit öffentlichem Internetzugang können Befehle Daten an öffentliche Websites senden und von dort herunterladen.",
       "title": "Netzwerk der Befehle",
       "intro": "Isoliert ausgeführte Befehle erreichen das Netzwerk nur über einen Proxy, der LocalAI bei jeder Verbindung fragt. Legen Sie unten das Limit, die Voreinstellung neuer Chats, die Ports, zusätzliche Registries und die Aufbewahrung des Protokolls fest; jede Person wählt die Voreinstellung eines Chats in dessen Tools-Menü bis zum Limit und erlaubt einen blockierten Host über eine Karte.",
       "serves": "Befehle laufen isoliert im Add-on {{name}}",

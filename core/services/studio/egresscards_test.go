@@ -114,6 +114,36 @@ var _ = Describe("the network cards of a chat", func() {
 		rid = toolargs.ActionResourceID(id)
 	})
 
+	It("blocks the next connection without a card only in the chat explicitly set to Off", func() {
+		other := create(svc, alice)
+		check := func(chat, host string) egress.Verdict {
+			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(chat), "op1", tlsTo(host))
+			Expect(err).NotTo(HaveOccurred())
+			return v
+		}
+		for _, chat := range []string{id, other} {
+			Expect(st.UpdateEgress(ctx, alice, chat, func(s *egress.ChatState) error {
+				s.PutRule(egress.Rule{Host: "rule.example", Port: 443, Allow: true})
+				s.AddGrant(egress.Grant{Host: "once.example", Port: 443, Op: "op1", Expires: time.Now().Add(time.Hour)}, time.Now())
+				return nil
+			})).To(Succeed())
+		}
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
+		Expect(check(id, "new.example").Action).To(Equal(egress.Allow))
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetOff)).To(Succeed())
+		for _, host := range []string{"rule.example", "once.example", "new.example"} {
+			Expect(check(id, host)).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonOff}))
+		}
+		rec, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Egress.Cards).To(BeEmpty())
+		// The second chat still uses the implicit Off default and its own approvals.
+		Expect(check(other, "rule.example")).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonRule}))
+		Expect(check(other, "once.example")).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonOnce}))
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetRegistries)).To(Succeed())
+		Expect(check(id, "pypi.org").Action).To(Equal(egress.Allow))
+	})
+
 	It("blocks a background job's host that needs a yes without a card", func() {
 		v, err := svc.EgressCheck(studio.WithUnattendedEgress(ctx), alice, rid, "jobop", tlsTo("example.com"))
 		Expect(err).NotTo(HaveOccurred())

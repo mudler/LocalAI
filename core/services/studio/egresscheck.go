@@ -108,7 +108,7 @@ func (s *Service) egressPolicyOf(ctx context.Context, rec session.ChatRecord, op
 		owner = parent
 		preset = parent.Egress.Preset
 	}
-	if owner.Origin != "" {
+	if owner.Origin != "" && !owner.Egress.ExplicitOff {
 		preset = s.agentNetwork(ctx, owner)
 	}
 	now := s.now()
@@ -121,7 +121,7 @@ func (s *Service) egressPolicyOf(ctx context.Context, rec session.ChatRecord, op
 		owner.Egress = st
 	}
 	return egressPolicy{rec: owner, attended: attended, chat: egress.Chat{
-		Preset: preset, Rules: st.Rules, Once: st.Grants(op, now), Attended: attended, Pending: live,
+		Preset: preset, ExplicitOff: st.ExplicitOff, Rules: st.Rules, Once: st.Grants(op, now), Attended: attended, Pending: live,
 	}}, nil
 }
 
