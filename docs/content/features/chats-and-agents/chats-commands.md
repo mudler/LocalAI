@@ -184,7 +184,8 @@ through a proxy that asks LocalAI about each connection (see [Network
 access]({{% relref "/addons/catalogue/work/sandbox-settings#network-access" %}})). Each chat has a
 **Network** row in its Tools menu with three choices:
 
-- **Off**: commands reach nothing.
+- **Off**: choosing Off blocks the next connection in this chat, even to a
+  previously approved host. No approval card appears.
 - **Custom**: commands reach the package registries (PyPI, npm, Go modules,
   crates.io, RubyGems, Maven Central and GitHub releases), so `pip install`,
   `npm install`, `go get` and `cargo build` work, and also the domains an
@@ -222,7 +223,9 @@ that an administrator manages the list.
 
 The model knows that `curl`, `pip`, `npm` and `git` work in the Sandbox within this setting. It prefers `web_fetch` and `web_search` to read or search web pages when the chat has them, and uses `curl` for APIs, downloads and installs.
 
-When a command asks for a host the chat does not allow but the limit would,
+Unless you have chosen Off for the chat, an Off default still permits
+per-host approvals within the administrator’s limit. When a command asks for a
+host the chat does not allow but the limit would,
 the chat shows a card: *A command in this chat wants to reach* `host:port`,
 with **Allow once** (for the rest of that command), **Allow for this chat**
 and **Deny**. The command waits up to 60 seconds for your answer and goes on
