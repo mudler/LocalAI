@@ -289,29 +289,37 @@ test.describe('Network of the commands', () => {
 async function stubDraft(page, { draftView = view({ applies: false, applies_reason: 'none' }), profiles = true } = {}) {
   await mockAddons(page, { apps: RUNNERS, installed: RUNNERS.map(a => installedAddon({ id: a.id, title: a.title })) })
   const state = { calls: [], puts: [], drafts: 0 }
+  const chats = new Map()
   const list = profiles ? [{ id: 'base', title: 'Base', description: 'The usual tools.', tools: ['jq'], allowed: true, state: { phase: 'ready', percent: 0, error: '' } }] : []
   await page.route('**/api/chats/sandbox-profiles', route => route.fulfill({ json: { addon: profiles ? 'sandbox' : '', default: 'base', profiles: list } }))
   await page.route('**/api/chats/draft/addons*', route => route.fulfill({ json: sandbox }))
   await page.route('**/api/chats/draft/egress*', route => { state.drafts += 1; return route.fulfill({ json: draftView }) })
-  await page.route('**/api/chats/c1/events', route => route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: '' }).catch(() => {}))
-  await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, route => {
+  await page.route('**/api/chats/c*/events', route => route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: '' }).catch(() => {}))
+  await page.route(/\/api\/chats\/c\d+\/messages(\?.*)?$/, route => {
     if (route.request().method() === 'POST') { state.calls.push('send'); return route.fulfill({ json: { started: true } }) }
     return route.fulfill({ json: { messages: [] } })
   })
-  await page.route('**/api/chats/c1/addons', route => route.fulfill({ json: sandbox }))
-  await page.route('**/api/chats/c1/sandbox-profile', route => route.fulfill({ json: { applies: true, profiles: list, profile: 'base', default: 'base' } }))
-  await page.route('**/api/chats/c1/egress', route => {
+  await page.route('**/api/chats/c*/addons', route => route.fulfill({ json: sandbox }))
+  await page.route('**/api/chats/c*/sandbox-profile', route => route.fulfill({ json: { applies: true, profiles: list, profile: 'base', default: 'base' } }))
+  await page.route('**/api/chats/c*/egress', route => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
     if (route.request().method() === 'PUT') {
       const { preset } = route.request().postDataJSON()
       state.calls.push(`network:${preset}`)
       state.puts.push(preset)
-      return route.fulfill({ json: view({ preset, effective: preset }) })
+      chats.set(id, preset)
     }
-    return route.fulfill({ json: view() })
+    const preset = chats.get(id) ?? draftView.preset
+    return route.fulfill({ json: view({ preset, effective: preset, ceiling: draftView.ceiling }) })
   })
-  await page.route('**/api/chats/c1', route => route.fulfill({ json: DETAIL }))
+  await page.route(/\/api\/chats\/c\d+$/, route => route.fulfill({ json: { ...DETAIL, id: new URL(route.request().url()).pathname.split('/').at(-1) } }))
   await page.route(/\/api\/chats(\?.*)?$/, route => {
-    if (route.request().method() === 'POST') { state.calls.push('create'); return route.fulfill({ json: DETAIL }) }
+    if (route.request().method() === 'POST') {
+      const id = `c${chats.size + 1}`
+      chats.set(id, draftView.preset)
+      state.calls.push('create')
+      return route.fulfill({ json: { ...DETAIL, id } })
+    }
     return route.fulfill({ json: { conversations: [], persistent: true, files: true, files_reason: '' } })
   })
   return state
@@ -319,6 +327,33 @@ async function stubDraft(page, { draftView = view({ applies: false, applies_reas
 
 test.describe('Network of a new chat', () => {
   test.beforeEach(async ({ page }) => { await mockChat(page) })
+
+  test('new chats start at All public sites and keep independent network choices', async ({ page }) => {
+    const state = await stubDraft(page, { draftView: view({ applies: false, applies_reason: 'none', preset: 'all', effective: 'all', ceiling: 'all' }) })
+    const openNetwork = () => page.getByTestId('chat-tools-button').click()
+    const selected = preset => expect(page.getByTestId(`chat-network-${preset}`)).toHaveAttribute('aria-checked', 'true')
+    for (const id of ['c1', 'c2']) {
+      await page.goto('/app')
+      await openNetwork()
+      await selected('all')
+      await page.getByTestId('home-input').fill(`Start ${id}`)
+      await page.getByTestId('home-input').press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/app/chats/${id}$`))
+      await openNetwork()
+      await selected('all')
+      if (id === 'c1') {
+        await page.getByTestId('chat-network-off').click()
+        await selected('off')
+        await expect.poll(() => state.puts).toEqual(['off'])
+      }
+    }
+    await page.goto('/app/chats/c1')
+    await openNetwork()
+    await selected('off')
+    await page.getByTestId('chat-network-all').click()
+    await selected('all')
+    await expect.poll(() => state.puts).toEqual(['off', 'all'])
+  })
 
   test('the presets can be picked before the first message, up to the limit', async ({ page }) => {
     const state = await stubDraft(page)

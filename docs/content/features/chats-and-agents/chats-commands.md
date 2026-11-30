@@ -200,13 +200,12 @@ the row is a line saying they use its network; network limits need the Sandbox
 add-on.
 
 A choice above the limit an administrator set (`chats_egress_ceiling`) is
-greyed out with *Limited by your administrator*. When the limit is `off` (the
-default), the row says *Off: the administrator has not allowed network access*
+greyed out with *Limited by your administrator*. When the limit is `off`, the row says *Off: the administrator has not allowed network access*
 and gives an administrator a link to the **Settings** tab of the add-on that runs
 the commands, named by its title;
 anyone else is told to ask one. The model is told the same, so it reports that
 the server's setting blocks the network instead of waiting for an approval. A new chat starts with the
-administrator's default. A fork keeps the choice and the allow rules of the
+administrator's default (**All public sites** on a fresh official Sandbox installation). Changing one chat does not change this default or another chat. A fork keeps the choice and the allow rules of the
 chat it copies. The choice and the rules live with the chat on the server,
 never in your files, so the code that runs in the Sandbox cannot change them.
 **Rules and requests** under the row lists the hosts this chat allowed or

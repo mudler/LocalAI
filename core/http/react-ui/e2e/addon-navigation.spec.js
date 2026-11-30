@@ -199,7 +199,8 @@ test.describe('Add-on navigation', () => {
     await expect(page).toHaveURL(/detail=sandbox&view=settings$/)
     await expect(pane.getByTestId('addon-detail-tab-settings')).toHaveAttribute('aria-selected', 'true')
     const block = pane.getByTestId('host-control-network-policy')
-    await expect(block).toBeVisible()
+    await expect(block.getByText('With public internet access, commands can send data to public sites as well as download from them.')).toBeVisible()
+    await expect(pane.getByTestId('sandbox-network-readonly')).toHaveCount(0)
     await expect(block.locator('[data-field="chats_egress_ceiling"] select')).toHaveValue('registries')
     // The audit retention stays on the Settings page: it is not owner policy.
     await expect(block.locator('[data-field="chats_egress_audit_days"]')).toHaveCount(0)
@@ -212,6 +213,18 @@ test.describe('Add-on navigation', () => {
     await expect(page.getByTestId('addon-detail')).toBeVisible()
     await expect(page.getByTestId('addon-detail-tab-settings')).toHaveCount(0)
     await expect(page.getByTestId('preview-facts')).toBeVisible()
+  })
+
+  test('Sandbox settings explain the network restriction without offering an editor', async ({ page }) => {
+    await setup(page, { pins: [], studio: false, user: ADMIN, apps: [withSettings()], installed: [installedAddon({ id: 'sandbox', title: 'Sandbox' })] })
+    await page.goto('/app/addons?detail=sandbox&view=settings')
+    const pane = page.getByTestId('addon-settings')
+    const notice = pane.getByTestId('sandbox-network-readonly')
+    await expect(notice).toBeVisible()
+    await expect(notice).toContainText('Host policy does not allow network access for isolated commands')
+    await expect(notice).toContainText('A chat cannot override this restriction')
+    await expect(pane.getByTestId('host-control-network-policy')).toHaveCount(0)
+    await expect(pane.locator('[data-field="chats_egress_ceiling"]')).toHaveCount(0)
   })
 
   test('a member gets no Settings tab, even from its address', async ({ page }) => {

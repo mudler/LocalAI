@@ -30,6 +30,8 @@
     },
     "loadFailedTitle": "Could not load the settings.",
     "egress": {
+      "controlUnavailable": "Host policy does not allow network access for isolated commands here. A chat cannot override this restriction.",
+      "publicAccess": "With public internet access, commands can send data to public sites as well as download from them.",
       "title": "Network of commands",
       "intro": "Commands that run in isolation reach the network only through a proxy that asks LocalAI about each connection. Set the limit, the preset of a new chat, the ports, the extra registries and the audit retention below; a person chooses the preset of each chat in its Tools menu, up to the limit, and allows a blocked host on a card.",
       "serves": "Commands run isolated in the {{name}} add-on",
