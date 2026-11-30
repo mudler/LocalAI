@@ -82,6 +82,14 @@ type GrantStore interface {
 	Blanket(ctx context.Context, q BlanketQuery) (ops []string, name string)
 }
 
+// LockHostGrants restricts installs and upgrades to existing host access. The
+// owner calls it at startup before accepting work. There is no runtime unlock.
+func (m *Manager) LockHostGrants() {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	m.grantsLocked = true
+}
+
 // SetGrantStore sets the store of UI grants. The first call wins. Without one,
 // an approval can grant nothing and the deployment's policy is the only source.
 func (m *Manager) SetGrantStore(s GrantStore) {
@@ -228,6 +236,29 @@ func (m *Manager) setPending(id string, ops []string) {
 func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r packages.PackageReceipt) (grant []string, blanket string, err error) {
 	m.setPending(r.Manifest.ID, nil)
 	s := m.requests(r)
+	store := m.grantStore()
+	if (store != nil || m.grantsLocked) && cmd.Approval == nil {
+		// The grants name the add-on ID and the storage, not the package. A
+		// package from another library or signer must not inherit them without
+		// a person looking at it: it is held like an upgrade that asks for more.
+		if prev, ok := currentReceipt(m.journal.Addons[r.Manifest.ID]); ok && (prev.SourceID != r.SourceID || prev.Verification != r.Verification || (m.grantsLocked && (prev.SourceURL != r.SourceURL || prev.Signer != r.Signer))) {
+			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
+		}
+	}
+	if cmd.Approval != nil {
+		ap := cmd.Approval
+		if !approvalMatches(*ap, r) || (m.grantsLocked && (ap.ReviewedSourceID == "" || ap.ReviewedSourceFingerprint == "")) {
+			return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
+		}
+	}
+	if m.grantsLocked {
+		// The review authenticates the package, not a grant. MissingRequired
+		// includes denied and unsupported operations; optional ones stay off.
+		if len(s.MissingRequired) != 0 {
+			return nil, "", &HostRequirementsRefusal{Summary: s}
+		}
+		return nil, "", nil
+	}
 	declared := append(slices.Clone(s.Required), s.Optional...)
 	// A name that is held, denied or unregistered cannot be granted. Missing
 	// holds exactly the declared, registered names that the add-on lacks.
@@ -246,19 +277,7 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		slices.Sort(out)
 		return out
 	}
-	store := m.grantStore()
-	if store != nil && cmd.Approval == nil {
-		// The grants name the add-on ID and the storage, not the package. A
-		// package from another library or signer must not inherit them without
-		// a person looking at it: it is held like an upgrade that asks for more.
-		if prev, ok := currentReceipt(m.journal.Addons[r.Manifest.ID]); ok && (prev.SourceID != r.SourceID || prev.Verification != r.Verification) {
-			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
-		}
-	}
 	if cmd.Approval != nil {
-		if !approvalMatches(*cmd.Approval, r) {
-			return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
-		}
 		if store != nil {
 			grant = grantable(cmd.Approval.Ops)
 		}
@@ -286,6 +305,10 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 // index that lists fewer operations than the package requests is never a
 // grant of the rest.
 func approvalMatches(a HostApproval, r packages.PackageReceipt) bool {
+	if a.ReviewedSourceID != "" && (a.ReviewedSourceID != r.SourceID || a.ReviewedSourceFingerprint != sourceFingerprint(r.SourceURL) ||
+		a.ReviewedSigner != r.Signer || a.ReviewedOfficial != OfficialReceipt(r)) {
+		return false
+	}
 	if a.Unpinned && !a.FromIndex {
 		return false
 	}

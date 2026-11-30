@@ -194,6 +194,9 @@ func (a *Application) closeAddonHostGrants() {
 func (g *addonHostGrants) bind(m *addons.Manager) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.locked {
+		m.LockHostGrants()
+	}
 	g.manager = m
 }
 
@@ -604,12 +607,13 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
-	return gateway.ReleaseAccess{AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer,
+	return gateway.ReleaseAccess{SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer,
 		Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
 	return &addons.HostApproval{Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
+		ReviewedSourceFingerprint: ap.ReviewedSourceFingerprint, ReviewedSourceID: ap.ReviewedSourceID, ReviewedSigner: ap.ReviewedSigner, ReviewedOfficial: ap.ReviewedOfficial,
 		FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned}
 }
 
@@ -642,7 +646,7 @@ func typeApprovalError(err error) error {
 	case errors.As(err, &stale):
 		return gateway.ErrApprovalStale
 	case errors.As(err, &refusal) && refusal.Blocked():
-		return gateway.ErrBlockedByPolicy
+		return &gateway.HostGrantsError{Type: gateway.HostGrantsBlockedByPolicy, Status: 403, Message: refusal.Error(), Operation: refusal.Summary.DeniedRequired[0]}
 	case errors.As(err, &refusal):
 		return gateway.ErrApprovalRequired
 	}

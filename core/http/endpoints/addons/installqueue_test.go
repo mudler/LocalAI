@@ -79,12 +79,13 @@ var _ = Describe("the add-on install queue route", func() {
 		gs  *galleryop.GalleryService
 		oc  *galleryop.OpCache
 	)
-	BeforeEach(func() {
+	setup := func(reason string) {
 		store, err := hostgrants.Open(filepath.Join(GinkgoT().TempDir(), "hostgrants.json"))
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(store.Close)
 		mgr = &queueManager{release: make(chan struct{})}
-		svc, err := gateway.NewHostGrantsOwner(gateway.HostGrantsConfig{Store: store, Manager: mgr,
+		svc, err := gateway.NewHostGrantsOwner(gateway.HostGrantsConfig{Store: store, Manager: mgr, Locked: reason != "", LockedReason: reason,
+			Floor: hostgrants.Floor{Grants: map[string][]string{"allowed": {"workspace."}}, Deny: map[string][]string{"denied": {"workspace."}}},
 			Admin: func(context.Context, contract.Actor) error { return nil }})
 		Expect(err).NotTo(HaveOccurred())
 		gs = galleryop.NewGalleryService(&config.ApplicationConfig{}, nil)
@@ -98,7 +99,8 @@ var _ = Describe("the add-on install queue route", func() {
 		g := e.Group("/api/addons", BrowserProtection())
 		g.POST("/host-grants/preview", PreviewHostGrants(gw, nil, mode))
 		g.POST("/host-grants/queue", QueueWithHostGrants(gw, nil, mode, WithOperationQueue(gs, oc)))
-	})
+	}
+	BeforeEach(func() { setup("") })
 
 	post := func(path, body, confirm string, human bool) (int, map[string]any) {
 		r := httptest.NewRequest("POST", path, strings.NewReader(body))
@@ -130,6 +132,24 @@ var _ = Describe("the add-on install queue route", func() {
 		return string(b)
 	}
 
+	DescribeTable("queues only items that need no new authority", func(reason string) {
+		setup(reason)
+		code, out := post("/api/addons/host-grants/queue", `{"items":[`+item(preview("missing"))+`,`+item(preview("denied"))+`,`+item(preview("allowed"))+`]}`, "queue", true)
+		Expect(code).To(Equal(http.StatusOK))
+		items := out["items"].([]any)
+		missing := items[0].(map[string]any)
+		Expect(missing).NotTo(HaveKey("jobId"))
+		Expect(missing["error"]).To(HaveKeyWithValue("lockedReason", reason))
+		denied := items[1].(map[string]any)
+		Expect(denied).NotTo(HaveKey("jobId"))
+		Expect(denied["error"]).To(HaveKeyWithValue("operation", "workspace.materialize"))
+		Expect(denied["error"]).To(HaveKeyWithValue("type", gateway.HostGrantsBlockedByPolicy))
+		Expect(items[2]).To(HaveKey("jobId"))
+		_, _, accepted := mgr.snapshot()
+		Expect(accepted).To(HaveLen(1))
+		Expect(accepted[0].Ops).To(BeEmpty())
+		close(mgr.release)
+	}, Entry("sign-in off", gateway.LockedNoAuth), Entry("deployment lock", gateway.LockedByDeployment))
 	It("refuses a queue request that is not the administrator's own browser session", func() {
 		p := preview("calendar")
 		code, out := post("/api/addons/host-grants/queue", `{"items":[`+item(p)+`]}`, "queue", false)

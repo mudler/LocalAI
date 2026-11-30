@@ -237,6 +237,18 @@ var _ = Describe("The host access owner service", func() {
 		prev := func(f *hgFixture) HostGrantsPreviewView {
 			return data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})))
 		}
+		It("accepts a reviewed library under the lock without passing grant requests", func() {
+			f := newHGFixture(func(c *HostGrantsConfig) { c.Locked = true })
+			f.mgr.release.Required = nil
+			f.mgr.release.SourceFingerprint = "reviewed-library-fingerprint"
+			v := prev(f)
+			Expect(v.CanInstall).To(BeTrue())
+			_, err := f.svc.Serve(human, admin, call(HostGrantsInstall, "i1", "", req(v, "i1")))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(f.mgr.submitted).To(HaveLen(1))
+			Expect(f.mgr.submitted[0].Approval.Ops).To(BeEmpty())
+			Expect(f.mgr.submitted[0].Approval.ReviewedSourceFingerprint).To(Equal(f.mgr.release.SourceFingerprint))
+		})
 		It("passes the approval to the manager and answers the operation", func() {
 			f := newHGFixture()
 			v := prev(f)

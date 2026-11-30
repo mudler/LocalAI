@@ -866,6 +866,8 @@
       "typeLabel": "Para confirmar, escribe: {{phrase}}",
       "withOptional": "Se incluyen las operaciones opcionales."
     },
+    "requiredNotAllowed": "Falta el permiso necesario para estas operaciones: {{ops}}.",
+    "existingGrants": "Esta instalación solo usa los permisos existentes. No concede nuevos permisos de acceso al host.",
     "cannotInstallBlocked": "Este complemento necesita {{ops}}, que la política del administrador bloquea. No se puede instalar.",
     "cannotInstallUnsupported": "Este complemento necesita {{ops}}, que este LocalAI no admite. No se puede instalar.",
     "chip": "Esperando aprobación",
@@ -905,7 +907,7 @@
       "approval_required": "Este complemento necesita acceso al host. Apruébalo en el cuadro de instalación del navegador.",
       "approval_stale": "El paquete cambió desde que lo viste. Revisa la nueva lista y aprueba de nuevo.",
       "blocked_by_policy": "La política del administrador bloquea una operación que este complemento necesita. No se cambió nada.",
-      "locked_by_deployment": "El despliegue bloqueó el acceso al host. No puedes cambiarlo aquí.",
+      "locked_by_deployment": "El acceso al host está bloqueado. No puedes cambiarlo aquí.",
       "not_human_surface": "Un administrador debe hacer este cambio en este navegador. Una clave de API o una herramienta no pueden.",
       "revision_conflict": "El acceso al host cambió en otro lugar. Se volvió a leer la página. Revísala e inténtalo de nuevo."
     },

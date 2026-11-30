@@ -71,10 +71,17 @@ type LifecycleCommand struct {
 // administrator saw. Nonce proves the preview was shown to this session; the
 // owner does not store it.
 type HostApproval struct {
-	Digest   string
-	Ops      []string
-	Revision uint64
-	Nonce    string `json:"-"`
+	// The owner records the source and signer shown in the preview. A locked
+	// install must match those against the verified receipt, including the URL
+	// fingerprint: the same source ID can point to another library.
+	ReviewedSourceFingerprint string `json:",omitempty"`
+	ReviewedSourceID          string `json:",omitempty"`
+	ReviewedSigner            string `json:",omitempty"`
+	ReviewedOfficial          bool   `json:",omitempty"`
+	Digest                    string
+	Ops                       []string
+	Revision                  uint64
+	Nonce                     string `json:"-"`
 	// FromIndex says the administrator reviewed the host operations that the
 	// library index lists for the release, not those of a staged package.
 	// Reviewed is that list. The owner sets both from its own record of the
@@ -84,7 +91,8 @@ type HostApproval struct {
 	FromIndex bool     `json:",omitempty"`
 	Reviewed  []string `json:",omitempty"`
 	// Unpinned says the index gave no digest (a mutable entry), so the
-	// approval is bound to Reviewed only. It is valid only with FromIndex.
+	// review binds the operations, not the package digest. It is valid only
+	// with FromIndex and does not waive the locked source checks.
 	Unpinned bool `json:",omitempty"`
 }
 
@@ -99,7 +107,9 @@ func (c LifecycleCommand) same(o LifecycleCommand) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return a.Digest == b.Digest && a.Revision == b.Revision && slices.Equal(a.Ops, b.Ops) &&
+	return a.ReviewedSourceFingerprint == b.ReviewedSourceFingerprint && a.ReviewedSourceID == b.ReviewedSourceID &&
+		a.ReviewedSigner == b.ReviewedSigner && a.ReviewedOfficial == b.ReviewedOfficial &&
+		a.Digest == b.Digest && a.Revision == b.Revision && slices.Equal(a.Ops, b.Ops) &&
 		a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)
 }
 

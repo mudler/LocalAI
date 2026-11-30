@@ -12,7 +12,7 @@ import '../../pages/operate.css'
 function refusalWords(error, t) {
   if (error && error.type === 'no_answer') return t('queue.noAnswer')
   if (error && error.type === 'not_in_library') return t('queue.notInLibrary')
-  return describeError(error && typeof error === 'object' && error.kind ? error : { kind: 'invalid', type: error && error.type, message: error && error.message }, t)
+  return describeError(error && typeof error === 'object' && error.kind ? error : { kind: 'invalid', ...error }, t)
 }
 
 // The installs that run in the background: one row per add-on, the same row as

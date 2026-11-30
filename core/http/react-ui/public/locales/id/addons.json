@@ -866,6 +866,8 @@
       "typeLabel": "Untuk mengonfirmasi, ketik: {{phrase}}",
       "withOptional": "Operasi opsional disertakan."
     },
+    "requiredNotAllowed": "Izin yang diperlukan belum diberikan untuk operasi berikut: {{ops}}.",
+    "existingGrants": "Instalasi ini hanya menggunakan izin yang sudah ada. Tidak ada akses host baru yang diberikan.",
     "cannotInstallBlocked": "Add-on ini butuh {{ops}}, yang diblokir oleh kebijakan administrator. Add-on tidak dapat dipasang.",
     "cannotInstallUnsupported": "Add-on ini butuh {{ops}}, yang tidak didukung LocalAI ini. Add-on tidak dapat dipasang.",
     "chip": "Menunggu persetujuan",
@@ -905,7 +907,7 @@
       "approval_required": "Add-on ini butuh akses host. Setujui di dialog instalasi di browser.",
       "approval_stale": "Paket berubah sejak Anda melihatnya. Tinjau daftar baru dan setujui lagi.",
       "blocked_by_policy": "Kebijakan administrator memblokir operasi yang dibutuhkan add-on ini. Tidak ada yang diubah.",
-      "locked_by_deployment": "Deployment mengunci akses host. Anda tidak dapat mengubahnya di sini.",
+      "locked_by_deployment": "Akses host dikunci. Anda tidak dapat mengubahnya di sini.",
       "not_human_surface": "Administrator harus membuat perubahan ini di browser ini. Kunci API atau alat tidak bisa.",
       "revision_conflict": "Akses host berubah di tempat lain. Halaman dibaca ulang. Periksa lalu coba lagi."
     },

@@ -866,6 +866,8 @@
       "typeLabel": "확인하려면 다음을 입력하세요: {{phrase}}",
       "withOptional": "선택 작업도 포함됩니다."
     },
+    "requiredNotAllowed": "필수 호스트 작업에 대한 권한이 없습니다: {{ops}}.",
+    "existingGrants": "이 설치에서는 기존 권한만 사용합니다. 새 호스트 접근 권한은 부여되지 않습니다.",
     "cannotInstallBlocked": "이 애드온은 {{ops}}이(가) 필요하지만 관리자 정책이 차단합니다. 설치할 수 없습니다.",
     "cannotInstallUnsupported": "이 애드온은 {{ops}}이(가) 필요하지만 이 LocalAI가 지원하지 않습니다. 설치할 수 없습니다.",
     "chip": "승인 대기 중",
@@ -905,7 +907,7 @@
       "approval_required": "이 애드온에는 호스트 접근이 필요합니다. 브라우저의 설치 대화 상자에서 승인하세요.",
       "approval_stale": "확인한 뒤 패키지가 바뀌었습니다. 새 목록을 검토하고 다시 승인하세요.",
       "blocked_by_policy": "관리자 정책이 이 애드온에 필요한 작업을 차단합니다. 아무것도 바뀌지 않았습니다.",
-      "locked_by_deployment": "배포 설정이 호스트 접근을 잠갔습니다. 여기서 바꿀 수 없습니다.",
+      "locked_by_deployment": "호스트 액세스가 잠겨 있어 여기에서 변경할 수 없습니다.",
       "not_human_surface": "관리자가 이 브라우저에서 직접 변경해야 합니다. API 키나 도구로는 할 수 없습니다.",
       "revision_conflict": "다른 곳에서 호스트 접근이 바뀌었습니다. 페이지를 다시 읽었습니다. 확인한 뒤 다시 시도하세요."
     },

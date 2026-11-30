@@ -234,3 +234,32 @@ test('hostgrants: an approval that is queued, running or being canceled is not c
   assert.deepEqual(ids, ['a', 'e', 'f'], 'only no operation and a failed one still ask the administrator')
   assert.deepEqual(awaitingApproval(null, () => null), [])
 })
+
+test('locked review uses existing required grants and never requests optional or blanket grants', () => {
+  const p = normalizePreview({ ...PREVIEW, locked: true, canInstall: true,
+    ops: PREVIEW.ops.map(op => PREVIEW.requested.required.includes(op.name) ? { ...op, status: 'allowed' } : op),
+  })
+  assert.equal(installBlock(p), null)
+  assert.deepEqual(approvalBody(p, ['egress.check'], { blanketAck: true }).approve,
+    { digest: p.digest, ops: [], revision: p.revision, nonce: p.nonce })
+  assert.equal(installBlock(normalizePreview({ locked: true, canInstall: true })), null)
+  assert.deepEqual(installBlock(normalizePreview({ ...PREVIEW, locked: true, canInstall: false })),
+    { kind: 'missing', ops: ['workspace.materialize'] })
+  assert.equal(installBlock(normalizePreview({ locked: true, canInstall: false })).kind, 'refused')
+})
+
+test('submit localizes HTTP and queue item refusals using only structured fields', () => {
+  const t = (key, values) => values ? `${key}:${values.ops}` : key
+  for (const [details, expected] of [
+    [{ type: 'locked_by_deployment', lockedReason: 'no_auth' }, 'hostAccess.lockedNoAuth'],
+    [{ type: 'locked_by_deployment', lockedReason: 'deployment' }, 'hostAccess.locked'],
+    [{ type: 'locked_by_deployment', message: 'sign-in is off' }, 'hostAccess.errors.locked_by_deployment'],
+    [{ type: 'locked_by_deployment', lockedReason: 'unknown' }, 'hostAccess.errors.locked_by_deployment'],
+    [{ type: 'blocked_by_policy', operation: 'egress.check' }, 'hostAccess.cannotInstallBlocked:egress.check'],
+    [{ type: 'blocked_by_policy' }, 'hostAccess.errors.blocked_by_policy'],
+  ]) {
+    const http = new AddonsError(classifyHostGrants(403, { error: details }))
+    assert.equal(describeError(http, t), expected)
+    assert.equal(describeError(details, t), expected)
+  }
+})

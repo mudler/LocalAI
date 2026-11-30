@@ -16,7 +16,7 @@ If you want to run LocalAI on a server, in a container or in a cluster, use the 
 This app replaces the older LocalAI launcher. If you used the older launcher, download this app once, as described below. Your models, backends and settings stay in `~/.localai`. See [Move from the older launcher](#move-from-the-older-launcher).
 {{% /callout %}}
 
-When the managed server listens only on loopback, you can approve an add-on’s requested host access without signing in. To keep these changes locked, set `LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH=false` in the app’s environment settings and restart the server. The app does not enable this default when you expose the server to the network.
+With sign-in off, the managed server locks changes to add-on host access by default, even on loopback. You can still review and install a library add-on if existing grants cover all its required operations. Installing from a file requires unlocked UI grants.
 
 ## Install on Linux
 

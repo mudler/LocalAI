@@ -10,12 +10,24 @@ const NEEDS_NEWER_HOST = 'needs_newer_host'
 
 const HOST_REFUSALS = new Set(['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required'])
 
+export function lockWords(reason, t) {
+  if (reason === 'no_auth') return t('hostAccess.lockedNoAuth')
+  if (reason === 'deployment') return t('hostAccess.locked')
+  return t('hostAccess.errors.locked_by_deployment')
+}
+
 // One message per kind of answer, the same on every page. The server's words
 // are never shown as success and never hidden behind a generic "failed". A
 // refusal (403 or 400) shows the server's own reason when the body has one,
 // untranslated, and the generic text only when it has none.
 export function describeError(error, t) {
   const kind = error && error.kind
+  // HTTP exceptions wrap the wire error; a refused queue item carries it directly.
+  const details = error?.details || error
+  if (error?.type === 'locked_by_deployment') return lockWords(details.lockedReason, t)
+  if (error?.type === 'blocked_by_policy' && typeof details.operation === 'string' && details.operation.trim()) {
+    return t('hostAccess.cannotInstallBlocked', { ops: details.operation })
+  }
   // The typed refusals of the host access routes have words of their own.
   if (error && error.type && HOST_REFUSALS.has(error.type)) return t(`hostAccess.errors.${error.type}`)
   if (error && error.type === NEEDS_NEWER_HOST) return t('errors.needsNewerHost')
@@ -35,7 +47,7 @@ export function describeError(error, t) {
 // none: the list on the page shows the new state.
 export function describeOutcome(outcome, t, error) {
   // A failed install or upgrade of an add-on that needs a newer LocalAI says so.
-  if (error && error.type === NEEDS_NEWER_HOST) return describeError(error, t)
+  if (error && (HOST_REFUSALS.has(error.type) || error.type === NEEDS_NEWER_HOST)) return describeError(error, t)
   switch (outcome) {
     case 'completed': return ''
     case 'failed': return t('actions.failed')

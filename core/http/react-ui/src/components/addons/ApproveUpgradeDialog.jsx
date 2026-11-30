@@ -10,8 +10,8 @@ import AddonOpStatus from './AddonOpStatus'
 import HostAccessList from './HostAccessList'
 import HostDialog from './HostDialog'
 import { useHostPreview } from './useHostPreview'
-import { approvalBody, approvalStage, installBlock } from './hostGrantsState'
-import { describeError } from './errors'
+import { approvalBody, approvalStage, installBlock, installBlockWords } from './hostGrantsState'
+import { describeError, lockWords } from './errors'
 import { upgradeFailureWords } from './updateReview'
 
 // The approval of an upgrade that asks for more than the old version holds. The
@@ -69,8 +69,8 @@ export default function ApproveUpgradeDialog({ addon, sourceId, upgrade, onClose
       )}
       {ready && host.preview.official !== true && <UntrustedNotice library={entry.sourceId} signer={signedBy(null, host.preview)} testId="approve-untrusted-source" />}
       {ready && <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} added={added} testId="approve" locked={host.preview.locked} />}
-      {ready && host.preview.locked && <Callout tone="info" testId="approve-locked">{t(host.preview.lockedReason === 'no_auth' ? 'hostAccess.lockedNoAuth' : 'hostAccess.locked')}</Callout>}
-      {block && <Callout tone="error" role="alert" testId="approve-blocked">{t(block.kind === 'blocked' ? 'hostAccess.cannotInstallBlocked' : 'hostAccess.cannotInstallUnsupported', { ops: block.ops.join(', ') })}</Callout>}
+      {ready && host.preview.locked && <Callout tone="info" testId="approve-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
+      {block && <Callout tone="error" role="alert" testId="approve-blocked">{installBlockWords(block, t)}</Callout>}
       {failedOp && !running && <Callout tone="error" role="alert" testId="approve-failed">{upgradeFailureWords(failedOp.errorKey, t)}</Callout>}
       {!failedOp && failure && <Callout tone="error" role="alert" testId="approve-failed">{failure}</Callout>}
     </HostDialog>

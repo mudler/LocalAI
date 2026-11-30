@@ -6,7 +6,7 @@
 import path from 'node:path'
 import type { LauncherConfig } from './config'
 import { buildChildEnv } from './childEnv'
-import { isExposedAddress, normalizeAddress } from './network'
+import { normalizeAddress } from './network'
 import { BASE_PATH_ENV } from './paths'
 import { CREDENTIALS_FILE_ENV } from './credentialsFile'
 import type { UpdateChannel } from '../core/serversConfig'
@@ -121,11 +121,7 @@ export function buildServerLaunch(
     // dropped, the user's variables are applied on top, then the launcher's
     // own. Secrets go here and never into `args`, which any user of the
     // computer can read with ps.
-    env: buildChildEnv({
-      // Only the single-user loopback server should relax the no-sign-in lock.
-      ...(!isExposedAddress(address) ? { LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH: 'true' } : {}),
-      ...processEnv,
-    }, secrets.env ?? {}, {
+    env: buildChildEnv(processEnv, secrets.env ?? {}, {
       ...(secrets.apiKey ? { [API_KEY_ENV]: secrets.apiKey } : {}),
       // The server's base folder is the data folder, as the paths in `args`
       // say. Without it the server would pick a base from the current folder

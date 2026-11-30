@@ -78,6 +78,11 @@ var _ = Describe("host grants on the owner", func() {
 			digests[path] = fmt.Sprintf("sha256:%x", sha256.Sum256(data))
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/moving/library.yaml" {
+				_ = catalog.WriteIndex(w, []catalog.Release{{ID: "sample", Name: "Sample", Version: "1.2.3", OS: "linux", Arch: "amd64",
+					Mutable: true, Artifact: "oci://registry.example/sample:dev", HostOperations: &contract.HostOperations{Required: []string{"workspace.materialize"}, Optional: []string{"egress.check"}}}})
+				return
+			}
 			if data, ok := archives[r.URL.Path]; ok {
 				_, _ = w.Write(data)
 				return
@@ -358,6 +363,69 @@ var _ = Describe("host grants on the owner", func() {
 		Expect(e).NotTo(HaveOccurred())
 		Expect(st.Installed).To(BeFalse())
 	})
+
+	It("refuses a queued unpinned review after the same source ID is pointed at another URL", func() {
+		a, _ := startOwner(func(c *config.ApplicationConfig) {
+			c.AddonHostUIGrantsLocked = true
+			c.AddonHostOps = map[string][]string{"sample": {"workspace."}}
+		})
+		setURL := func(url string) {
+			Expect(a.AddonSources().Save(context.Background(), actor, catalog.Source{ID: "test", Name: "Test", URL: url, Enabled: true, AllowLoopbackHTTP: true})).To(Succeed())
+			_, err := a.AddonSources().Refresh(context.Background(), "test")
+			Expect(err).NotTo(HaveOccurred())
+		}
+		reviewedURL := sourceURL + "/moving/library.yaml"
+		setURL(reviewedURL)
+		pv, err := call(a, gateway.HostGrantsCall{Op: gateway.HostGrantsPreview, Body: body(gateway.HostGrantsPreviewRequest{SourceID: "test", AddonID: "sample", Version: "1.2.3"})})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(pv["digest"]).To(Equal(gateway.UnpinnedDigest))
+		before := revision(a)
+		const op = "queued-before-source-change"
+		req := gateway.HostGrantsQueueRequest{OperationID: op, SourceID: "test", AddonID: "sample", Version: "1.2.3",
+			Approve: gateway.HostGrantsApprove{Digest: gateway.UnpinnedDigest, Revision: before, Nonce: pv["nonce"].(string)}}
+		_, err = call(a, gateway.HostGrantsCall{Op: gateway.HostGrantsQueue, OperationID: op, Body: body(req)})
+		Expect(err).NotTo(HaveOccurred())
+
+		// The accepted operation persists a hash, not the private library URL.
+		journal, err := os.ReadFile(filepath.Join(ownerData, "addons", "journal.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(journal)).To(ContainSubstring(fmt.Sprintf("%x", sha256.Sum256([]byte(reviewedURL)))))
+		Expect(string(journal)).NotTo(ContainSubstring(reviewedURL))
+
+		// The replacement serves a valid package with the same version, signer
+		// and operations. Only its configured library URL differs from the review.
+		setURL(sourceURL)
+		_, err = call(a, gateway.HostGrantsCall{Op: gateway.HostGrantsRunQueued, OperationID: op, Body: body(gateway.HostGrantsQueuedRequest{OperationID: op})})
+		var stale *gateway.HostGrantsError
+		Expect(errors.As(err, &stale)).To(BeTrue())
+		Expect(stale.Type).To(Equal(gateway.HostGrantsApprovalStale))
+		st, err := a.addonManager.Status(context.Background(), "sample")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(st.Installed).To(BeFalse())
+		Expect(revision(a)).To(Equal(before))
+		// A fresh review from the replacement's verified package succeeds.
+		Expect(install(a, "fresh-review", "install", "1.2.3", nil, "")).To(Succeed())
+		Expect(revision(a)).To(Equal(before))
+	})
+
+	DescribeTable("installs a reviewed library with existing policy and leaves UI grants unchanged", func(keys []string) {
+		a, _ := startOwner(func(c *config.ApplicationConfig) {
+			c.ApiKeys = keys
+			c.AddonHostUIGrantsWithoutAuth = false
+			c.AddonHostOps = map[string][]string{"sample": {"workspace."}}
+		})
+		store := a.AddonHostGrantsStore()
+		before, err := store.Snapshot(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		pv, err := call(a, gateway.HostGrantsCall{Op: gateway.HostGrantsPreview, Body: body(gateway.HostGrantsPreviewRequest{SourceID: "test", AddonID: "sample", Version: "1.2.3"})})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(pv["lockedReason"]).To(Equal(gateway.LockedNoAuth))
+		Expect(pv["canInstall"]).To(BeTrue())
+		Expect(install(a, "reviewed", "install", "1.2.3", []string{"workspace.materialize", "egress.check"}, "")).To(Succeed())
+		Expect(store.Snapshot(context.Background())).To(Equal(before))
+		Expect(ask(a, "workspace.materialize")).To(Equal(http.StatusOK))
+		Expect(ask(a, "egress.check")).To(Equal(http.StatusForbidden))
+	}, Entry("without a static key", []string(nil)), Entry("with a configured static key", []string{"test-static-key"}))
 
 	It("locks the UI grants while sign-in is off, and opens them only when the administrator says so", func() {
 		a, stop := startOwner(func(c *config.ApplicationConfig) {
