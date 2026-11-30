@@ -19235,6 +19235,501 @@
   variants:
     - model: inkling-2-mini-q3
     - model: inkling-2-mini-q2
+    - model: inkling-2-mini-apex-i-quality
+    - model: inkling-2-mini-apex-i-balanced
+    - model: inkling-2-mini-apex-i-compact
+    - model: inkling-2-mini-apex-i-mini
+    - model: inkling-2-mini-apex-i-nano
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-apex-i-quality
+  description: Inkling 2 Mini in the APEX I-Quality GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Quality.gguf
+      sha256: dc367e1890421fec606bbc1350d848665a648e7f64fa236bf9ed7cbce6950ea8
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF/resolve/4d610273fb0de8e906d3140d2c6e6735cbc60adc/Inkling-2-Mini-APEX-I-Quality.gguf
+  size: 20066211072B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Quality.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-apex-i-balanced
+  description: Inkling 2 Mini in the APEX I-Balanced GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Balanced.gguf
+      sha256: 41cc9b0bea8b2b67037be78a2c3b64ca7ec502a2b594790c9af5e07244313597
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF/resolve/4d610273fb0de8e906d3140d2c6e6735cbc60adc/Inkling-2-Mini-APEX-I-Balanced.gguf
+  size: 20684174976B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Balanced.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-apex-i-compact
+  description: Inkling 2 Mini in the APEX I-Compact GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Compact.gguf
+      sha256: ffd9a313e10ca93550d8ed9d7033d78159204c663f727c7d4398b55de2e956b9
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF/resolve/4d610273fb0de8e906d3140d2c6e6735cbc60adc/Inkling-2-Mini-APEX-I-Compact.gguf
+  size: 14095601280B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Compact.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-apex-i-mini
+  description: Inkling 2 Mini in the APEX I-Mini GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Mini.gguf
+      sha256: 9ad54b8e9af3ce796610c2684aad4c5c85af6b032c48e9ee7be51774c778326f
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF/resolve/4d610273fb0de8e906d3140d2c6e6735cbc60adc/Inkling-2-Mini-APEX-I-Mini.gguf
+  size: 12361457664B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Mini.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-apex-i-nano
+  description: Inkling 2 Mini in the APEX I-Nano GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Nano.gguf
+      sha256: 328cd64eaa9619389dba2cbc159276ccbaab574290a29e2b86088240410a33a5
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF/resolve/4d610273fb0de8e906d3140d2c6e6735cbc60adc/Inkling-2-Mini-APEX-I-Nano.gguf
+  size: 11339857152B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Nano.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-derisked
+  description: Inkling 2 Mini Derisked in the APEX I-Quality GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    - https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Quality.gguf
+      sha256: 8cf711934cb02daa8f49171eba00baf7d439c2b6c736817dc2ab64a0a0e4d0b6
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF/resolve/4f01670a85d45e4faada9b498ee1e252ee1f7ab7/Inkling-2-Mini-Derisked-APEX-I-Quality.gguf
+  size: 20066211360B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Quality.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+  variants:
+    - model: inkling-2-mini-derisked-apex-i-balanced
+    - model: inkling-2-mini-derisked-apex-i-compact
+    - model: inkling-2-mini-derisked-apex-i-mini
+    - model: inkling-2-mini-derisked-apex-i-nano
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-derisked-apex-i-balanced
+  description: Inkling 2 Mini Derisked in the APEX I-Balanced GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    - https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Balanced.gguf
+      sha256: b19573a2ef6276490ff5a3fa882d5c317525e61c85ffe019aa0e49709218c2ed
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF/resolve/4f01670a85d45e4faada9b498ee1e252ee1f7ab7/Inkling-2-Mini-Derisked-APEX-I-Balanced.gguf
+  size: 20684175264B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Balanced.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-derisked-apex-i-compact
+  description: Inkling 2 Mini Derisked in the APEX I-Compact GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    - https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Compact.gguf
+      sha256: 2dda990ecd23330471b0b157f84b2b2dc4e59fa7f62f9edf8611590b3f78eea7
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF/resolve/4f01670a85d45e4faada9b498ee1e252ee1f7ab7/Inkling-2-Mini-Derisked-APEX-I-Compact.gguf
+  size: 14095601568B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Compact.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-derisked-apex-i-mini
+  description: Inkling 2 Mini Derisked in the APEX I-Mini GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    - https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Mini.gguf
+      sha256: a75b5d230dc007dac4c5150e3e122de8da274099e8d1e1dc11f7236697a38403
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF/resolve/4f01670a85d45e4faada9b498ee1e252ee1f7ab7/Inkling-2-Mini-Derisked-APEX-I-Mini.gguf
+  size: 12361457952B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Mini.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-derisked-apex-i-nano
+  description: Inkling 2 Mini Derisked in the APEX I-Nano GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+    - https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Nano.gguf
+      sha256: c948f3ae8faaa01ab50e60918527a60fcd1b9fc78819fb05f8339a0284dbfc69
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Derisked-APEX-GGUF/resolve/4f01670a85d45e4faada9b498ee1e252ee1f7ab7/Inkling-2-Mini-Derisked-APEX-I-Nano.gguf
+  size: 11339857440B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Nano.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-uncensored
+  description: Inkling 2 Mini Uncensored in the APEX I-Quality GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+    - https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Quality.gguf
+      sha256: 0bfa57c5e095f6650ef863c027fdbba64e60f45122ac193ab8fe0aa277920934
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF/resolve/0939fd01a1d5ff00d08efa4987552624b638abf8/Inkling-2-Mini-Uncensored-APEX-I-Quality.gguf
+  size: 20066211552B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Quality.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+  variants:
+    - model: inkling-2-mini-uncensored-apex-i-balanced
+    - model: inkling-2-mini-uncensored-apex-i-compact
+    - model: inkling-2-mini-uncensored-apex-i-mini
+    - model: inkling-2-mini-uncensored-apex-i-nano
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-uncensored-apex-i-balanced
+  description: Inkling 2 Mini Uncensored in the APEX I-Balanced GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+    - https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Balanced.gguf
+      sha256: de13174736c5f5776120b8d8034d4194289c4ec7ba432b1b79862e5ec5e13c41
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF/resolve/0939fd01a1d5ff00d08efa4987552624b638abf8/Inkling-2-Mini-Uncensored-APEX-I-Balanced.gguf
+  size: 20684175456B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Balanced.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-uncensored-apex-i-compact
+  description: Inkling 2 Mini Uncensored in the APEX I-Compact GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+    - https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Compact.gguf
+      sha256: 1f8c721c21523dd1d693c2269d9073ebeb60c624f00b27ee02d3c9506e622eaf
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF/resolve/0939fd01a1d5ff00d08efa4987552624b638abf8/Inkling-2-Mini-Uncensored-APEX-I-Compact.gguf
+  size: 14095601760B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Compact.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-uncensored-apex-i-mini
+  description: Inkling 2 Mini Uncensored in the APEX I-Mini GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+    - https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Mini.gguf
+      sha256: cbd55ce3f495dccac4a4c12c04f61013a925bec337e15cfe350f0b31e6345a2e
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF/resolve/0939fd01a1d5ff00d08efa4987552624b638abf8/Inkling-2-Mini-Uncensored-APEX-I-Mini.gguf
+  size: 12361458144B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Mini.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: inkling-2-mini-uncensored-apex-i-nano
+  description: Inkling 2 Mini Uncensored in the APEX I-Nano GGUF quantization.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+    - https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - apex
+    - moe
+  files:
+    - filename: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
+      sha256: 29921da0ce62e920345e524c301ebd721418727cbe5e2515c702e3deef411698
+      uri: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF/resolve/0939fd01a1d5ff00d08efa4987552624b638abf8/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
+  size: 11339857632B
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: inkling-2-mini-q3
   description: |
