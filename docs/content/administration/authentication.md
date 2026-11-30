@@ -204,6 +204,13 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_REGISTRATION_MODE` | `approval` | Registration mode: `open`, `approval`, or `invite` |
 | `LOCALAI_DISABLE_LOCAL_AUTH` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only deployments) |
 
+| `LOCALAI_SMTP_HOST` | | Outbound SMTP server hostname for password reset and invite emails |
+| `LOCALAI_SMTP_PORT` | `587` | Outbound SMTP server port |
+| `LOCALAI_SMTP_USER` | | Outbound SMTP authentication username |
+| `LOCALAI_SMTP_PASSWORD` | | Outbound SMTP authentication password |
+| `LOCALAI_SMTP_FROM` | | Sender email address (e.g. `LocalAI <noreply@example.com>`) |
+| `LOCALAI_SMTP_TLS` | `starttls` | Outbound SMTP TLS mode: `starttls`, `tls` (implicit TLS/465), or `none` |
+
 > **Note: network-backed storage.** File-based SQLite relies on POSIX file locking, which is unreliable over network filesystems (SMB/CIFS/NFS, e.g. Azure Files / Azure Container Apps shared volumes). On such storage the auth DB can fail to migrate with `database is locked`. Use PostgreSQL (`LOCALAI_AUTH_DATABASE_URL=postgres://...`) when the data directory lives on shared or network storage, or place `database.db` on a local volume.
 
 ### SQLite storage settings
