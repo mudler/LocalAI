@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/core/services/p2prelay/relayproto"
+	"github.com/mudler/LocalAI/pkg/httpclient"
 )
 
 // RedeemPath is the route of the server that redeems an invite.
@@ -65,7 +67,7 @@ type Request struct {
 	// Platform is the operating system of the device.
 	Platform string
 	// AllowOpenRelay lets the device connect through an open relay that the
-	// link names. Without it a link with an open relay is refused.
+	// link names. Without it only direct and non-open routes are tried.
 	AllowOpenRelay bool
 }
 
@@ -123,13 +125,8 @@ func Redeem(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link, req Request) (
 	if l.Expired(time.Now()) {
 		return nil, ErrExpired
 	}
-	if len(l.Open) > 0 && !req.AllowOpenRelay {
-		return nil, ErrOpenRelay
-	}
-	if l.Pass != "" {
-		usePass(ctx, h, l)
-	}
-	body, err := json.Marshal(map[string]any{"v": 1, "code": l.Code, "name": req.Name, "platform": req.Platform})
+	l = l.WithOpenRelayConsent(req.AllowOpenRelay)
+	body, err := json.Marshal(map[string]any{"v": 1, "code": l.Code, "name": req.Name, "platform": req.Platform, "omit_open_relays": !req.AllowOpenRelay})
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +135,19 @@ func Redeem(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link, req Request) (
 		return nil, err
 	}
 	hr.Header.Set("Content-Type", "application/json")
-	client := h.HTTPClient(l.Peer, append(DialOptions(l), p2pnet.WithPunchWait(punchWait))...)
+	opts := append(DialOptions(l), p2pnet.WithPunchWait(punchWait))
+	if l.Pass != "" {
+		opts = append(opts, p2pnet.BeforeRelay(func(ctx context.Context, selected []p2pnet.AddrInfo) { usePass(ctx, h, l, selected) }))
+	}
+	// This client is for a single redemption. net/http may detach its dial
+	// context from the request deadline to reuse connections; the direct
+	// probe and any pass exchange must share the redemption deadline.
+	transport := httpclient.HardenedTransport()
+	transport.Proxy = nil
+	transport.DialContext = func(_ context.Context, _, _ string) (net.Conn, error) {
+		return h.Dial(ctx, l.Peer, p2pnet.ProtoHTTP, opts...)
+	}
+	client := httpclient.New(httpclient.WithTransport(transport))
 	defer client.CloseIdleConnections()
 	resp, err := client.Do(hr)
 	if err != nil {
@@ -172,22 +181,25 @@ func Redeem(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link, req Request) (
 	return &out, nil
 }
 
-// usePass presents the relay pass of the link. The pass lets this still
-// unknown device through the relay. The link does not say which relay holds
-// it, so every gated relay is tried until one accepts. A failure is not an
-// error: a direct path may still work.
-func usePass(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link) {
-	for i, r := range l.Relays {
-		if slices.Contains(l.Open, i) {
+// The link does not identify which gated carrier holds the pass. Try only
+// selected gated carriers, using the policy addresses rather than invite
+// addresses. Never present a pass to an open relay (even if listed twice).
+func usePass(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link, selected []p2pnet.AddrInfo) {
+	for _, r := range selected {
+		if ctx.Err() != nil {
+			return
+		}
+		if slices.ContainsFunc(l.Open, func(i int) bool { return i >= 0 && i < len(l.Relays) && l.Relays[i].ID == r.ID }) {
 			continue
 		}
 		cctx, cancel := context.WithTimeout(ctx, passConnectTimeout)
-		err := h.Libp2p().Connect(cctx, r)
-		cancel()
-		if err != nil {
-			continue
+		control, err := h.RelayControl(cctx, r)
+		if err == nil {
+			_, err = relayproto.UsePass(p2pnet.ExistingRelayConn(cctx), control, r.ID, l.Pass)
+			_ = control.Close()
 		}
-		if _, err := relayproto.UsePass(ctx, h.Libp2p(), r.ID, l.Pass); err == nil {
+		cancel()
+		if err == nil {
 			return
 		}
 	}

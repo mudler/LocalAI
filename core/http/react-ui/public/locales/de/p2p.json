@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} Min."
   },
   "share": {
+    "allowOpenRelay": "Offene Relays für diese Einladung zulassen",
+    "allowOpenRelayHint": "Scheitert die direkte Verbindung, kann ein offenes Relay den verschlüsselten Verkehr weiterleiten, sofern Einladung und Servereinstellungen dies erlauben. Das Relay sieht, welche Geräte sich verbinden.",
+    "relayHintOnly": "Bei dieser Einladung kann ein offenes Relay nur beim Aufbau einer direkten Verbindung helfen. Es sieht die beteiligten Geräte, leitet aber keine Nutzdaten weiter.",
     "open": "Diese Instanz teilen…",
     "title": "Diese Instanz teilen",
     "intro": "Erstellen Sie einen Einladungslink für die einmalige Nutzung. Die Gegenseite fügt ihn ein oder scannt seinen QR-Code.",
@@ -297,7 +300,6 @@
       "expires": "Läuft ab",
       "expiresAt": "{{when}} · einmalige Nutzung"
     },
-    "openRelay": "Der Link nennt ein offenes Relay. Jeder kann es nutzen, und es kann die Geschwindigkeit jeder Verbindung begrenzen.",
     "connect": "Verbinden",
     "connecting": "Verbindung wird hergestellt…",
     "connected": "Verbunden",

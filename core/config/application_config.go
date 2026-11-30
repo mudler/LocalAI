@@ -211,6 +211,9 @@ type ApplicationConfig struct {
 	ApiKeys                  []string
 	// P2P configures the P2P layer (p2pnet): mode, discovery, relays.
 	P2P P2PSettings
+	// P2PRelayOverrides replaces the configured relay list at startup. Nil leaves it
+	// unchanged; ["none"] selects direct connections only.
+	P2PRelayOverrides []string
 
 	// ExternalBaseURL is the externally visible base URL of this instance
 	// (scheme+host[:port]), set via LOCALAI_BASE_URL. When non-empty it is

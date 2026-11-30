@@ -15,6 +15,7 @@ import { nodeConnections } from '../../utils/workerRoster'
 import { P2P_SETTINGS_PATH } from '../p2p/P2PTabs'
 import { Button, Callout, Segmented, StatusChip, Tabs } from '../ui'
 import Icon from '../Icon'
+import InviteRelayConsent from '../p2p/InviteRelayConsent'
 import CommandBlock from './CommandBlock'
 import ConnectionChips from './ConnectionChips'
 import NodeState from './NodeState'
@@ -70,8 +71,8 @@ function WayCard({ way, checked, onToggle, info, weight }) {
   )
 }
 
-export function ChooseStep({ settings, p2pMode, ways, onWays, onContinue, onSplit }) {
-  const { t } = useTranslation('cluster')
+export function ChooseStep({ settings, p2pMode, ways, onWays, allowOpenRelay, onAllowOpenRelay, inviteBusy, onContinue, onSplit }) {
+  const { t } = useTranslation(['cluster', 'p2p'])
   const weights = Object.fromEntries(chosenWeights(WAYS, settings).map(entry => [entry.way, entry.weight]))
   const toggle = way => onWays(ways.includes(way) ? ways.filter(w => w !== way) : [...ways, way])
   return (
@@ -83,9 +84,10 @@ export function ChooseStep({ settings, p2pMode, ways, onWays, onContinue, onSpli
           <WayCard key={way} way={way} checked={ways.includes(way)} onToggle={toggle} info={availability(way, settings, p2pMode)} weight={weights[way]} />
         ))}
       </div>
+      {needsInvite(ways) && <InviteRelayConsent checked={allowOpenRelay} onChange={onAllowOpenRelay} disabled={inviteBusy} />}
       <div className="aw-foot">
         {ways.length === 0 && <span className="aw-foot__note" role="status">{t('add.choose.none')}</span>}
-        <Button variant="primary" iconEnd="arrow-right" disabled={ways.length === 0} onClick={onContinue} data-testid="add-continue">{t('add.continue')}</Button>
+        <Button variant="primary" iconEnd="arrow-right" disabled={ways.length === 0 || inviteBusy} onClick={onContinue} data-testid="add-continue">{t('add.continue')}</Button>
       </div>
       <div className="aw-split">
         <Icon name="boxes" />

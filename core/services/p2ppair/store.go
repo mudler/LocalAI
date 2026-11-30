@@ -21,6 +21,7 @@ type IssueFunc func(ctx context.Context, tx Tx, inv Invite, dev Device) (clientK
 
 // RedeemParams is what a store needs to redeem a code.
 type RedeemParams struct {
+	OmitOpenRelays bool
 	// Code is the plaintext code as the caller sent it.
 	Code string
 	// Peer is the authenticated peer ID of the caller.

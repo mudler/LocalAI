@@ -37,6 +37,26 @@ func fullLink() *p2ppair.Link {
 }
 
 var _ = Describe("Link", func() {
+	It("narrows by identity without changing old invites or promoting their hints", func() {
+		l := fullLink()
+		l.Relays = append(l.Relays, l.Relays[1])
+		l.Hints = []peer.AddrInfo{relayInfo("/ip4/127.0.0.1/tcp/1")}
+		original := l.String()
+		restricted := l.WithOpenRelayConsent(false)
+		Expect(restricted.Relays).To(Equal(l.Relays[:1]))
+		Expect(restricted.Hints).To(BeEmpty())
+		Expect(restricted.Open).To(BeEmpty())
+		Expect(restricted.Addrs).To(Equal(l.Addrs))
+		Expect(restricted.Pass).To(Equal(l.Pass))
+		Expect(l.String()).To(Equal(original))
+		l.Open = nil
+		l.Relays = nil
+		legacy, err := p2ppair.ParseLink(l.String())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(legacy.WithOpenRelayConsent(true).Relays).To(BeEmpty())
+		Expect(legacy.WithOpenRelayConsent(true).Hints).To(HaveLen(1))
+		Expect(legacy.WithOpenRelayConsent(false).Hints).To(BeEmpty())
+	})
 	It("round trips every field", func() {
 		l := fullLink()
 		got, err := p2ppair.ParseLink(l.String())

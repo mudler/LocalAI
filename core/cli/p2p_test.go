@@ -328,6 +328,10 @@ var _ = Describe("local-ai p2p pair", func() {
 
 		link := &p2ppair.Link{V: 1, Kind: p2ppair.KindDevice, Peer: server.ID(), Code: "ABCDEFGHJK", Expires: time.Now().Add(time.Hour), Label: "x"}
 		link.Addrs = append(link.Addrs, server.Libp2p().Addrs()...)
+		open, err := p2pnet.ParseAddrInfo("/ip4/127.0.0.1/tcp/1/p2p/" + newPeerIDText())
+		Expect(err).NotTo(HaveOccurred())
+		link.Relays = []p2pnet.AddrInfo{open}
+		link.Open = []int{0}
 
 		out, err := runP2P("pair", "--invite", link.String(), "--name", "laptop")
 		Expect(err).ToNot(HaveOccurred())
@@ -342,6 +346,9 @@ var _ = Describe("local-ai p2p pair", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(out).To(ContainSubstring(`"phrase":"red fox lamp tide"`))
 		rec := filepath.Join(dir, "p2p", "pairs", server.ID().String()+".json")
+		data, err := os.ReadFile(rec)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).NotTo(ContainSubstring(open.ID.String()))
 		st, err := os.Stat(rec)
 		Expect(err).ToNot(HaveOccurred())
 		if runtime.GOOS != "windows" {
@@ -352,16 +359,6 @@ var _ = Describe("local-ai p2p pair", func() {
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	It("refuses an invite that names an open relay unless told otherwise", func() {
-		link := validLink(func(l *p2ppair.Link) {
-			ai, err := p2pnet.ParseAddrInfo("/ip4/203.0.113.7/tcp/4001/p2p/" + newPeerIDText())
-			Expect(err).ToNot(HaveOccurred())
-			l.Relays = append(l.Relays, ai)
-			l.Open = []int{0}
-		})
-		_, err := runP2P("pair", "--invite", link)
-		Expect(err).To(MatchError(ContainSubstring("--allow-open-relay")))
-	})
 })
 
 var _ = Describe("local-ai p2p forward", func() {

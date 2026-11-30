@@ -56,6 +56,14 @@ type relayManagerConfig struct {
 // are named without a pass.
 func (rt *p2pRuntime) Relays(context.Context) []p2ppair.Relay {
 	var out []p2ppair.Relay
+	for _, ai := range rt.openCarriers {
+		// The v1 link carries one transport per relay. A host with fixed
+		// relay settings uses all of its own transports for this peer ID.
+		addr, err := p2pnet.ParseMultiaddr(ai.Addrs[0].String() + "/p2p/" + ai.ID.String())
+		if err == nil {
+			out = append(out, p2ppair.Relay{ID: ai.ID.String(), Addr: addr, Open: true})
+		}
+	}
 	for _, r := range rt.relayList() {
 		if rt.relays != nil && r.Mode != "gated" && r.Mode != "open" {
 			continue
@@ -64,7 +72,7 @@ func (rt *p2pRuntime) Relays(context.Context) []p2ppair.Relay {
 		if err != nil {
 			continue
 		}
-		out = append(out, p2ppair.Relay{ID: r.ID, Label: r.Label, Addr: addr, Open: r.Mode == "open"})
+		out = append(out, p2ppair.Relay{ID: r.ID, Label: r.Label, Addr: addr, Open: r.Mode != "gated"})
 	}
 	return out
 }

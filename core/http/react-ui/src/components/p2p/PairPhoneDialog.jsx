@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import InviteRelayConsent from './InviteRelayConsent'
 import Dialog from '../Dialog'
 import { Button, Callout } from '../ui'
 import Segmented from '../ui/Segmented'
@@ -14,7 +15,7 @@ const POLL_MS = 3000
 // "Pair a phone": a user makes a one-time invite for their own phone, shows
 // its QR code, and waits for the phone to pair. The phone then signs in as
 // the user. The kind, the relays and the rest come from the policy of the
-// administrator, so the dialog asks only for a name and a life.
+// administrator, and a user can further restrict open relays for this invite.
 //
 //   me         GET /api/p2p/me, for the limits
 //   isAdmin    the user is an administrator: the phone gets an admin session
@@ -26,6 +27,7 @@ export default function PairPhoneDialog({ me, isAdmin, onChanged, onClose, addTo
   const labelId = useId()
   const choices = userTtlChoices(me?.limits?.max_ttl_seconds)
   const [label, setLabel] = useState('')
+  const [allowOpenRelay, setAllowOpenRelay] = useState(true)
   const [ttl, setTtl] = useState(choices[0].id)
   const [busy, setBusy] = useState('')
   const [failure, setFailure] = useState(null)
@@ -43,7 +45,7 @@ export default function PairPhoneDialog({ me, isAdmin, onChanged, onClose, addTo
       const before = await myP2PApi.devices().catch(() => null)
       known.current = new Set((before?.devices || []).map(d => d.id))
       const seconds = Number(ttl)
-      const res = await myP2PApi.mintInvite(label.trim(), seconds)
+      const res = await myP2PApi.mintInvite(label.trim(), seconds, allowOpenRelay)
       setMinted({ ...res, label: label.trim(), ttl: seconds })
       setPaired(null)
       onChanged?.()
@@ -113,7 +115,7 @@ export default function PairPhoneDialog({ me, isAdmin, onChanged, onClose, addTo
     }
   }
 
-  const again = () => { setMinted(null); setPaired(null); setFailure(null) }
+  const again = () => { setAllowOpenRelay(true); setMinted(null); setPaired(null); setFailure(null) }
   const close = () => { if (!busy) onClose() }
   const adminNote = isAdmin && (
     <Callout tone="warn" title={t('my.admin.title')} testId="pair-admin-warning">{t('my.admin.body')}</Callout>
@@ -228,6 +230,7 @@ export default function PairPhoneDialog({ me, isAdmin, onChanged, onClose, addTo
             />
             <p className="dk-hint">{t('share.singleUseHint')}</p>
           </div>
+          <InviteRelayConsent checked={allowOpenRelay} onChange={setAllowOpenRelay} disabled={busy === 'mint'} />
         </div>
         {adminNote}
         {failureNote}

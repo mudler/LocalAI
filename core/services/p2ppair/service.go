@@ -74,7 +74,7 @@ type Config struct {
 	Relays RelaySource
 	// Hints returns the public relays on which the server holds a
 	// reservation, each with one transport address. A link names at most
-	// maxLinkHints of them, unless the request sets OmitRelayHints; relays
+	// maxLinkHints of them with AllowOpenRelay and without OmitRelayHints; relays
 	// that Relays lists are left out, because they go in the link as
 	// carriers. May be nil: links carry no hints.
 	Hints func() []peer.AddrInfo
@@ -136,7 +136,7 @@ type MintRequest struct {
 	Relays RelayMode
 	// RelayIDs names the relays for RelayExplicit.
 	RelayIDs []string
-	// AllowOpenRelay lets the invite name open relays.
+	// AllowOpenRelay lets the invite name open carriers and public relay hints.
 	AllowOpenRelay bool
 	// OmitLANAddrs keeps the local network addresses of the server out of
 	// the link. They reveal the layout of that network to whoever holds the
@@ -211,23 +211,19 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (*Minted, error) {
 	inv := Invite{
 		ID: uuid.NewString(), OwnerID: req.OwnerID, Kind: req.Kind, Label: req.Label,
 		Scope: req.Scope, ExpiresAt: now.Add(ttl).Truncate(time.Second), CreatedBy: req.CreatedBy, CreatedAt: now,
-		OmitLANAddrs: req.OmitLANAddrs, SignIn: req.SignIn,
+		OmitOpenRelays: !req.AllowOpenRelay,
+		OmitLANAddrs:   req.OmitLANAddrs, SignIn: req.SignIn,
 	}
 	for _, r := range relays {
 		inv.RelayIDs = append(inv.RelayIDs, r.ID)
+		if r.Open {
+			inv.OpenRelayIDs = append(inv.OpenRelayIDs, r.ID)
+		}
 	}
 
 	pass, passRelay, reason := s.registerPass(ctx, inv, code, ttl, relays)
 	if pass != "" {
 		inv.PassRelayID = passRelay.ID
-	}
-	if err := s.st.CreateInvite(ctx, inv, code); err != nil {
-		if pass != "" {
-			// The store error is the one the caller needs; cancelPass logs
-			// its own failure and the pass expires with its TTL anyway.
-			_ = s.cancelPass(ctx, passRelay, inv.ID)
-		}
-		return nil, err
 	}
 
 	link := &Link{
@@ -238,14 +234,26 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (*Minted, error) {
 	link.Addrs, public = s.directAddrs(req.OmitLANAddrs)
 	var warns []Warning
 	link.Relays, link.Open = relayInfos(relays)
-	if !req.OmitRelayHints {
-		link.Hints = s.relayHints(ctx, link.Relays)
+	if req.AllowOpenRelay && !req.OmitRelayHints {
+		link.Hints = s.relayHints(ctx, link.Relays, nil)
+		for _, h := range link.Hints {
+			inv.HintPeerIDs = append(inv.HintPeerIDs, h.ID.String())
+		}
 	}
+	if err := s.st.CreateInvite(ctx, inv, code); err != nil {
+		if pass != "" {
+			// The store error is the one the caller needs; cancelPass logs
+			// its own failure and the pass expires with its TTL anyway.
+			_ = s.cancelPass(ctx, passRelay, inv.ID)
+		}
+		return nil, err
+	}
+
 	info := PassInfo{Registered: pass != "", Reason: reason}
 	if pass != "" {
 		info.RelayID, info.Label, info.Open = passRelay.ID, passRelay.Label, passRelay.Open
 	}
-	if len(link.Open) > 0 {
+	if link.RequiresOpenRelayConsent() {
 		warns = append(warns, WarnOpenRelay)
 	}
 	if len(link.Relays) == 0 {
@@ -298,10 +306,11 @@ func relayInfos(relays []Relay) (infos []peer.AddrInfo, open []int) {
 
 // relayHints returns the hints a link carries: at most maxLinkHints relays
 // from Config.Hints, each with its first address. It leaves out the server,
-// the carriers of the link, every relay the relay source knows (a gated
-// relay admits a device only with a pass, so it is a carrier or nothing),
-// repeats, and addresses too long for the link.
-func (s *Service) relayHints(ctx context.Context, carriers []peer.AddrInfo) []peer.AddrInfo {
+// carriers, duplicates and overlong addresses. At mint (permitted == nil),
+// known relay candidates aren't hints. On refresh, an originally named
+// hint may still coordinate a punch even if it is now an open candidate;
+// a newly gated relay, however, requires admission and cannot be a hint.
+func (s *Service) relayHints(ctx context.Context, carriers []peer.AddrInfo, permitted []string) []peer.AddrInfo {
 	if s.cfg.Hints == nil {
 		return nil
 	}
@@ -311,7 +320,7 @@ func (s *Service) relayHints(ctx context.Context, carriers []peer.AddrInfo) []pe
 	}
 	if s.cfg.Relays != nil {
 		for _, r := range s.cfg.Relays.Relays(ctx) {
-			if ai, err := peer.AddrInfoFromP2pAddr(r.Addr); err == nil {
+			if ai, err := peer.AddrInfoFromP2pAddr(r.Addr); err == nil && !(r.Open && slices.Contains(permitted, ai.ID.String())) {
 				skip[ai.ID] = true
 			}
 		}
@@ -321,7 +330,7 @@ func (s *Service) relayHints(ctx context.Context, carriers []peer.AddrInfo) []pe
 		if len(out) >= maxLinkHints {
 			break
 		}
-		if h.ID == "" || skip[h.ID] || len(h.Addrs) == 0 {
+		if (permitted != nil && !slices.Contains(permitted, h.ID.String())) || h.ID == "" || skip[h.ID] || len(h.Addrs) == 0 {
 			continue
 		}
 		one := peer.AddrInfo{ID: h.ID, Addrs: []ma.Multiaddr{h.Addrs[0]}}
@@ -445,6 +454,8 @@ func validLabel(l string) bool {
 
 // RedeemRequest is the body of a redeem call.
 type RedeemRequest struct {
+	// OmitOpenRelays narrows the invite routes for future reconnects.
+	OmitOpenRelays bool `json:"omit_open_relays,omitempty"`
 	// V is the protocol version; it must be 1.
 	V    int    `json:"v"`
 	Code string `json:"code"`
@@ -500,7 +511,8 @@ func (s *Service) Redeem(ctx context.Context, from peer.ID, req RedeemRequest) (
 		return nil, err
 	}
 	params := RedeemParams{
-		Code: req.Code, Peer: from, Label: req.Name, Now: s.cfg.Now(), DeviceID: uuid.NewString(),
+		OmitOpenRelays: req.OmitOpenRelays,
+		Code:           req.Code, Peer: from, Label: req.Name, Now: s.cfg.Now(), DeviceID: uuid.NewString(),
 		CredentialHash: hashCredential(credential, s.cfg.HMACSecret),
 	}
 	if s.cfg.DeviceLimit != nil {

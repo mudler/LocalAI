@@ -73,7 +73,7 @@ export async function pair(
   input: { link: string; identity: string; name: string; allowOpenRelay: boolean },
 ): Promise<PairOutcome> {
   const args = ['p2p', 'pair', '--invite', input.link, '--identity', input.identity, '--name', input.name, '--json']
-  if (input.allowOpenRelay) args.push('--allow-open-relay')
+  args.push(`--allow-open-relay=${input.allowOpenRelay}`)
   const out = await run(binary, args, 150_000)
   if (out.code !== 0) {
     const lines = out.stderr.trim().split('\n').filter((l) => l.trim() !== '')

@@ -26,7 +26,7 @@ import type {
 } from '../shared/types'
 import type { ConfigStore } from './configStore'
 import type { LauncherConfig } from './configTypes'
-import { linkRoutes, readInvite, type P2PRoutes, type P2PTarget, type PairOutcome } from './p2pInvite'
+import { linkRoutes, readInvite, relayPeer, type P2PRoutes, type P2PTarget, type PairOutcome } from './p2pInvite'
 import { RemoteMonitor, REMOTE_RETRY_MS } from './remoteMonitor'
 import {
   addP2PRemote,
@@ -40,6 +40,7 @@ import {
   updateRemote,
   withDefaultTarget,
   withP2PRoutes,
+  withKnownRelayConsent,
   type RemoteServer,
 } from './serversConfig'
 import { isInsecureRemote, type TestResult } from './testClassify'
@@ -376,9 +377,18 @@ export class RemoteServers {
   async addServerByInvite(input: AddServerByInviteInput): Promise<AddServerByInviteResult> {
     const inv = readInvite(input.link, this.d.now())
     if (!inv.ok) return { ok: false, reason: inv.reason }
-    if (inv.info.openRelay && !input.allowOpenRelay) return { ok: false, reason: 'open-relay' }
+    const routes = linkRoutes(input.link, input.allowOpenRelay === true)
     const known = remotes(this.d.store.get()).find((r) => r.p2p?.peer === inv.info.peer)
-    if (known) return this.updateRoutesByInvite(known, input.link)
+    if (known) {
+      if (input.allowOpenRelay === false || inv.info.openRelay) {
+        const gated = input.allowOpenRelay === true ? undefined : routes.relays
+        const config = await this.d.store.update(c => withKnownRelayConsent(c, known.id, gated))
+        const updated = remotes(config).find(r => r.id === known.id)
+        if (!updated) return { ok: false, reason: 'duplicate' }
+        return this.updateRoutesByInvite(updated, routes)
+      }
+      return this.updateRoutesByInvite(known, routes)
+    }
     if (!this.d.p2p.available()) return { ok: false, reason: 'no-binary' }
     this.d.log('servers: pairing with a server over P2P')
     const paired = await this.d.p2p.pair({
@@ -392,7 +402,7 @@ export class RemoteServers {
     }
     const at = this.d.p2p.allocate ? await this.d.p2p.allocate() : { port: await this.d.p2p.allocatePort() }
     const name = [input.name, paired.result.serverName, inv.info.label, 'LocalAI'].map((x) => (x ?? '').trim()).find((x) => x !== '') ?? 'LocalAI'
-    const target: P2PTarget = { peer: paired.result.peer, port: at.port, ...linkRoutes(input.link), ...(at.host !== undefined ? { host: at.host } : {}) }
+    const target: P2PTarget = { peer: paired.result.peer, port: at.port, ...routes, ...(at.host !== undefined ? { host: at.host } : {}) }
     const idGen = () => this.newId()
     let added: RemoteServer | undefined
     let failure: AddServerByInviteResult | undefined
@@ -430,9 +440,9 @@ export class RemoteServers {
    * invite stays pending on the server, so the person asks its owner to
    * cancel it.
    */
-  private async updateRoutesByInvite(known: RemoteServer, link: string): Promise<AddServerByInviteResult> {
+  private async updateRoutesByInvite(known: RemoteServer, routes: P2PRoutes): Promise<AddServerByInviteResult> {
     if (!known.p2p) return { ok: false, reason: 'duplicate' }
-    const target = withTrialRoutes(known.p2p, linkRoutes(link))
+    const target = withTrialRoutes(known.p2p, routes)
     const running = this.tunnelTargets.get(known.id)
     const changed = !running || !sameRoutes(running, target)
     this.d.log(`servers: ${changed ? 'trying the routes of an invite' : 'the routes of an invite are tried already'} for a server over P2P; the invite was not used`)
@@ -598,11 +608,13 @@ export function withTrialRoutes(saved: P2PTarget, link: { addrs?: string[]; rela
   // The same check as a saved route: a multiaddr, never something a forwarder could read as a flag.
   const ok = (x: string) => x.length > 0 && x.length <= 300 && x.startsWith('/')
   const merge = (a: string[] = [], b: string[] = []) => [...new Set([...a.filter(ok), ...b])]
-  const hints = merge(link.hints, saved.hints)
+  const allowed = saved.gatedRelayPeers
+  const hints = allowed ? [] : merge(link.hints, saved.hints)
+  const relays = merge(link.relays, saved.relays)
   return {
     ...saved,
     addrs: merge(link.addrs, saved.addrs),
-    relays: merge(link.relays, saved.relays),
+    relays: allowed ? relays.filter(addr => allowed.includes(relayPeer(addr))) : relays,
     ...(hints.length > 0 ? { hints } : {}),
   }
 }

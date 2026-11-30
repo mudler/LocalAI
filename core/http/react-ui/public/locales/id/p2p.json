@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} mnt"
   },
   "share": {
+    "allowOpenRelay": "Izinkan relai terbuka dalam undangan ini",
+    "allowOpenRelayHint": "Jika koneksi langsung gagal, relai terbuka yang diizinkan oleh undangan dan pengaturan server dapat meneruskan lalu lintas terenkripsi. Relai dapat melihat perangkat yang terhubung.",
+    "relayHintOnly": "Undangan ini hanya mengizinkan relai terbuka untuk membantu membangun koneksi langsung. Relai dapat melihat perangkat yang terhubung, tetapi tidak dapat meneruskan lalu lintasnya.",
     "open": "Bagikan instans ini…",
     "title": "Bagikan instans ini",
     "intro": "Buat tautan undangan sekali pakai. Pihak lain menempelkannya atau memindai kode QR-nya.",
@@ -297,7 +300,6 @@
       "expires": "Kedaluwarsa",
       "expiresAt": "{{when}} · sekali pakai"
     },
-    "openRelay": "Tautan ini menyebut relay terbuka. Siapa pun dapat memakainya, dan relay itu mungkin membatasi kecepatan setiap koneksi.",
     "connect": "Hubungkan",
     "connecting": "Menghubungkan…",
     "connected": "Terhubung",

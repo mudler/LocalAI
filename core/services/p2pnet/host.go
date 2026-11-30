@@ -16,6 +16,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/libp2p/go-libp2p/core/routing"
+	"github.com/libp2p/go-libp2p/p2p/host/autorelay"
 	"github.com/libp2p/go-libp2p/p2p/net/connmgr"
 	"github.com/libp2p/go-libp2p/p2p/protocol/holepunch"
 	"github.com/mudler/xlog"
@@ -73,6 +74,12 @@ type Config struct {
 	// StaticRelays are the relays the host keeps a reservation on, so that
 	// peers behind a NAT can reach it.
 	StaticRelays []peer.AddrInfo
+	// FixedRelays makes StaticRelays the entire relay policy, with no DHT
+	// candidate fallback. Without carriers or FixedHints, circuits are disabled.
+	FixedRelays bool
+	// FixedHints adds punch-only peers to a fixed dial policy. These IDs are
+	// never passed to AutoRelay or used as implicit carriers.
+	FixedHints []peer.ID
 	// RelayRetry is how long the host waits before it asks a relay again for
 	// a reservation after a failure, and the shortest time between two
 	// searches for relay candidates. Zero means DefaultRelayRetry. The
@@ -116,6 +123,10 @@ type Host struct {
 	// redial is nil when the gate cannot name the paired peers.
 	redial *redialer
 
+	inviteFinder *autorelay.AutoRelay // protected by mu
+	inviteIDs    []peer.ID
+	fixedHints   []peer.ID
+	fixedRelays  bool
 	static       []peer.AddrInfo
 	privateHints bool
 
@@ -160,6 +171,8 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		punch:        newPunchTracer(),
 		hints:        newHintRelays(),
 		static:       cfg.StaticRelays,
+		fixedRelays:  cfg.FixedRelays,
+		fixedHints:   cfg.FixedHints,
 		privateHints: cfg.PrivateHints,
 		ctx:          hctx,
 		cancel:       cancel,
@@ -170,17 +183,28 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		cancel()
 		return nil, fmt.Errorf("p2pnet: connection manager: %w", err)
 	}
+	var selected map[peer.ID]bool
+	if cfg.FixedRelays {
+		selected = make(map[peer.ID]bool, len(n.static))
+		for _, id := range cfg.FixedHints {
+			selected[id] = true
+		}
+		for _, r := range n.static {
+			selected[r.ID] = true
+		}
+	}
 	opts := []libp2p.Option{
 		libp2p.Identity(key),
 		libp2p.UserAgent(ua),
 		libp2p.ConnectionManager(cm),
-		libp2p.ConnectionGater(connGater{gate: gate, hints: n.hints}),
-		// The relay transport dials and accepts relayed connections.
-		// AutoRelay needs it set before the libp2p defaults are applied.
-		libp2p.EnableRelay(),
-		libp2p.EnableHolePunching(holepunch.WithTracer(n.punch)),
+		libp2p.ConnectionGater(connGater{gate: gate, hints: n.hints, selected: selected}),
 		libp2p.EnableNATService(),
 		libp2p.EnableAutoNATv2(),
+	}
+	if cfg.FixedRelays && len(cfg.StaticRelays) == 0 && len(cfg.FixedHints) == 0 {
+		opts = append(opts, libp2p.DisableRelay())
+	} else {
+		opts = append(opts, libp2p.EnableRelay(), libp2p.EnableHolePunching(holepunch.WithTracer(n.punch)))
 	}
 	if len(listen) == 0 {
 		opts = append(opts, libp2p.NoListenAddrs)
@@ -190,7 +214,9 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 	if cfg.PortMapping {
 		opts = append(opts, libp2p.NATPortMap())
 	}
-	if !cfg.NoReservations && (len(cfg.StaticRelays) > 0 || cfg.PublicDHT) {
+	if !cfg.NoReservations && cfg.FixedRelays && len(cfg.StaticRelays) > 0 {
+		opts = append(opts, libp2p.EnableAutoRelayWithStaticRelays(cfg.StaticRelays, autoRelayOptions(cfg)...))
+	} else if !cfg.NoReservations && !cfg.FixedRelays && (len(cfg.StaticRelays) > 0 || cfg.PublicDHT) {
 		opts = append(opts, libp2p.EnableAutoRelayWithPeerSource(n.relayCandidates, autoRelayOptions(cfg)...))
 	}
 	if cfg.PublicDHT {
@@ -254,7 +280,9 @@ func (n *Host) start(cfg Config, boot []peer.AddrInfo) error {
 	// Start-up does not wait for bootstrap peers or relays: a slow or dead
 	// peer must not delay the server.
 	n.connectAll(boot)
-	n.connectAll(cfg.StaticRelays)
+	if !cfg.FixedRelays {
+		n.connectAll(cfg.StaticRelays)
+	}
 	if cfg.MDNS {
 		// mDNS only finds peers on the local network, so a host that cannot
 		// start it still works. A host with no listen address has no address
@@ -346,6 +374,9 @@ func (n *Host) Close() error {
 		return nil
 	}
 	n.closed = true
+	if n.inviteFinder != nil {
+		_ = n.inviteFinder.Close()
+	}
 	ls := make([]*listener, 0, len(n.listeners))
 	for _, l := range n.listeners {
 		ls = append(ls, l)

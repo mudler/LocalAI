@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} min"
   },
   "share": {
+    "allowOpenRelay": "Permitir relés abiertos en esta invitación",
+    "allowOpenRelayHint": "Si falla la conexión directa, un relé abierto permitido por esta invitación y por la configuración del servidor puede transmitir el tráfico cifrado. El relé ve qué dispositivos se conectan.",
+    "relayHintOnly": "Esta invitación solo permite que el relé abierto ayude a establecer la conexión directa. Puede ver qué dispositivos se conectan, pero no transmitir su tráfico.",
     "open": "Compartir esta instancia…",
     "title": "Compartir esta instancia",
     "intro": "Crea un enlace de invitación de un solo uso. El otro lado lo pega o escanea su código QR.",
@@ -297,7 +300,6 @@
       "expires": "Caduca",
       "expiresAt": "{{when}} · un solo uso"
     },
-    "openRelay": "El enlace indica un relay abierto. Cualquiera puede usarlo, y puede limitar la velocidad de cada conexión.",
     "connect": "Conectar",
     "connecting": "Conectando…",
     "connected": "Conectado",

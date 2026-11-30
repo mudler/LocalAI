@@ -37,6 +37,14 @@ describe('readInvite', () => {
     expect(linkRoutes(link(`&a=${a}&r=${r}`))).toEqual({ addrs: ['/ip4/192.0.2.1/tcp/4001'], relays: [`/ip4/192.0.2.9/tcp/4001/p2p/${PEER}`], hints: [] })
   })
 
+  it('filters every address of a declined open peer but keeps the gated carrier and direct address', () => {
+    const addr = '/ip4/127.0.0.1/tcp/4001'
+    const relay = (n: number, peer: string) => `/ip4/192.0.2.${n}/tcp/4001/p2p/${peer}`
+    const gated = relay(2, 'gated')
+    const l = link(`&a=${addr}&r=${relay(1, PEER)}&r=${gated}&r=${relay(3, PEER)}&o=0&h=${relay(4, 'hint')}`)
+    expect(linkRoutes(l, false)).toEqual({ addrs: [addr], relays: [gated], hints: [] })
+  })
+
   it('reads the relay hints of a link apart from its relays, at most two', () => {
     const hint = (n: number) => `/ip4/198.51.100.${n}/tcp/4001/p2p/${PEER}`
     const r = encodeURIComponent(`/ip4/192.0.2.9/tcp/4001/p2p/${PEER}`)
@@ -45,8 +53,8 @@ describe('readInvite', () => {
     expect(linkRoutes(link(`&h=${encodeURIComponent(hint(1))}`))).toEqual({ addrs: [], relays: [], hints: [hint(1)] })
   })
 
-  it('does not take a relay hint for an open relay', () => {
-    expect(readInvite(link(`&h=${encodeURIComponent(`/ip4/198.51.100.1/tcp/4001/p2p/${PEER}`)}`), NOW)).toMatchObject({ ok: true, info: { openRelay: false } })
+  it('asks about public hints without promoting them to carriers', () => {
+    expect(readInvite(link(`&h=${encodeURIComponent(`/ip4/198.51.100.1/tcp/4001/p2p/${PEER}`)}`), NOW)).toMatchObject({ ok: true, info: { openRelay: true } })
   })
 })
 
@@ -61,9 +69,9 @@ describe('pair', () => {
     }))
     const r = await pair(run, '/bin/local-ai', input)
     expect(r).toEqual({ ok: true, result: { kind: 'device', phrase: 'apple river stone cloud', serverName: 'Studio', peer: PEER } })
-    expect(run.mock.calls[0][1]).toEqual(['p2p', 'pair', '--invite', link(), '--identity', '/id/identity.key', '--name', 'laptop', '--json'])
+    expect(run.mock.calls[0][1]).toEqual(['p2p', 'pair', '--invite', link(), '--identity', '/id/identity.key', '--name', 'laptop', '--json', '--allow-open-relay=false'])
     await pair(run, '/bin/local-ai', { ...input, allowOpenRelay: true })
-    expect(run.mock.calls[1][1]).toContain('--allow-open-relay')
+    expect(run.mock.calls[1][1]).toContain('--allow-open-relay=true')
   })
 
   it('returns the last line of a failure', async () => {
