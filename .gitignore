@@ -152,3 +152,5 @@ addons/internal/uibuild/test/*/dist
 # Add-on zip files and the scratch of scripts/addons/zip.sh
 dist/addons/
 .cache/addons/zip/
+.env
+cache/

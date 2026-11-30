@@ -647,6 +647,20 @@ type AuthConfig struct {
 	DisableLocalAuth    bool   // disable local email/password registration and login
 	APIKeyHMACSecret    string // HMAC secret for API key hashing; auto-generated if empty
 	DefaultAPIKeyExpiry string // default expiry duration for API keys (e.g. "90d"); empty = no expiry
+	SMTP                SMTPConfig
+}
+
+type SMTPConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	From     string
+	TLS      string
+}
+
+func (c SMTPConfig) Enabled() bool {
+	return strings.TrimSpace(c.Host) != "" && strings.TrimSpace(c.From) != ""
 }
 
 // CollectionsConfig holds the configuration of the collections service.
@@ -2055,3 +2069,12 @@ func WithDefaultLanguage(lang string) AppOption {
 		o.Branding.DefaultLanguage = lang
 	}
 }
+
+func WithSMTPHost(v string) AppOption { return func(o *ApplicationConfig) { o.Auth.SMTP.Host = v } }
+func WithSMTPPort(v int) AppOption    { return func(o *ApplicationConfig) { o.Auth.SMTP.Port = v } }
+func WithSMTPUser(v string) AppOption { return func(o *ApplicationConfig) { o.Auth.SMTP.User = v } }
+func WithSMTPPassword(v string) AppOption {
+	return func(o *ApplicationConfig) { o.Auth.SMTP.Password = v }
+}
+func WithSMTPFrom(v string) AppOption { return func(o *ApplicationConfig) { o.Auth.SMTP.From = v } }
+func WithSMTPTLS(v string) AppOption  { return func(o *ApplicationConfig) { o.Auth.SMTP.TLS = v } }

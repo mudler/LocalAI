@@ -204,6 +204,13 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_REGISTRATION_MODE` | `approval` | Registration mode: `open`, `approval`, or `invite` |
 | `LOCALAI_DISABLE_LOCAL_AUTH` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only deployments) |
 
+| `LOCALAI_SMTP_HOST` | | Outbound SMTP server hostname for password reset and invite emails |
+| `LOCALAI_SMTP_PORT` | `587` | Outbound SMTP server port |
+| `LOCALAI_SMTP_USER` | | Outbound SMTP authentication username |
+| `LOCALAI_SMTP_PASSWORDWORD` | | Outbound SMTP authentication password |
+| `LOCALAI_SMTP_FROM` | | Sender email address (e.g. `LocalAI <noreply@example.com>`) |
+| `LOCALAI_SMTP_TLS` | `starttls` | Outbound SMTP TLS mode: `starttls`, `tls` (implicit TLS/465), or `none` |
+
 > **Note: network-backed storage.** File-based SQLite relies on POSIX file locking, which is unreliable over network filesystems (SMB/CIFS/NFS, e.g. Azure Files / Azure Container Apps shared volumes). On such storage the auth DB can fail to migrate with `database is locked`. Use PostgreSQL (`LOCALAI_AUTH_DATABASE_URL=postgres://...`) when the data directory lives on shared or network storage, or place `database.db` on a local volume.
 
 ### SQLite storage settings
@@ -673,3 +680,19 @@ go build ./cmd/local-ai
 
 The `auth` build tag is only left on some tests. The pure-Go driver reads and
 writes the file format of SQLite, so an existing `database.db` opens as it is.
+
+## Outbound SMTP & Password Reset
+
+LocalAI supports outbound SMTP delivery for self-service password reset links (`/api/auth/forgot-password` and `/api/auth/reset-password`) and user invitation emails. When SMTP is configured, `/api/auth/status` returns `"smtpEnabled": true` and the sign-in screen enables the password recovery flow.
+
+### SMTP Environment Variables
+
+| Variable | CLI Flag | Description | Example |
+| :--- | :--- | :--- | :--- |
+| `LOCALAI_SMTP_HOST` | `--smtp-host` | Hostname or IP of the outbound SMTP server | `172.17.0.1` |
+| `LOCALAI_SMTP_PORT` | `--smtp-port` | SMTP server port (`25`, `465`, `587`, or `1025`) | `1025` |
+| `LOCALAI_SMTP_USER` | `--smtp-user` | Username for SMTP authentication (optional) | `user@example.com` |
+| `LOCALAI_SMTP_PASSWORD` | `--smtp-password` | Password for SMTP authentication (optional) | `secret` |
+| `LOCALAI_SMTP_FROM` | `--smtp-from` | Sender address shown on outgoing emails | `LocalAI <noreply@secure-transaction.co>` |
+| `LOCALAI_SMTP_TLS` | `--smtp-tls` | TLS mode (`starttls`, `tls`, or `none`) | `none` |
+| `LOCALAI_BASE_URL` | `--base-url` | Public base URL used to generate reset and invite links | `https://secure-transaction.co` |

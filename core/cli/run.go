@@ -242,6 +242,12 @@ type RunCMD struct {
 	DisableLocalAuth     bool   `env:"LOCALAI_DISABLE_LOCAL_AUTH" default:"false" help:"Disable local email/password registration and login (use with OAuth/OIDC-only setups)" group:"auth"`
 	AuthAPIKeyHMACSecret string `env:"LOCALAI_AUTH_HMAC_SECRET" help:"HMAC secret for API key hashing (auto-generated if empty)" group:"auth"`
 	DefaultAPIKeyExpiry  string `env:"LOCALAI_DEFAULT_API_KEY_EXPIRY" help:"Default expiry for API keys (e.g. 90d, 1y; empty = no expiry)" group:"auth"`
+	SMTPHost             string `env:"LOCALAI_SMTP_HOST" help:"Outbound SMTP server hostname for auth emails" group:"auth"`
+	SMTPPort             int    `env:"LOCALAI_SMTP_PORT" default:"587" help:"Outbound SMTP server port" group:"auth"`
+	SMTPUser             string `env:"LOCALAI_SMTP_USER" help:"Outbound SMTP username" group:"auth"`
+	SMTPPassword         string `env:"LOCALAI_SMTP_PASSWORD" help:"Outbound SMTP password" group:"auth"`
+	SMTPFrom             string `env:"LOCALAI_SMTP_FROM" help:"Sender email address for outbound auth emails" group:"auth"`
+	SMTPTLS              string `env:"LOCALAI_SMTP_TLS" default:"starttls" help:"Outbound SMTP TLS mode: starttls, tls, or none" group:"auth"`
 
 	// Distributed / Horizontal Scaling
 	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
@@ -920,6 +926,42 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if r.ExternalBaseURL != "" {
 		opts = append(opts, config.WithExternalBaseURL(r.ExternalBaseURL))
+	}
+	if r.SMTPHost != "" {
+		opts = append(opts, config.WithSMTPHost(r.SMTPHost))
+	}
+	if r.SMTPPort > 0 {
+		opts = append(opts, config.WithSMTPPort(r.SMTPPort))
+	}
+	if r.SMTPUser != "" {
+		opts = append(opts, config.WithSMTPUser(r.SMTPUser))
+	}
+	if r.SMTPPassword != "" {
+		opts = append(opts, config.WithSMTPPassword(r.SMTPPassword))
+	}
+	if r.SMTPFrom != "" {
+		opts = append(opts, config.WithSMTPFrom(r.SMTPFrom))
+	}
+	if r.SMTPTLS != "" {
+		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
+	}
+	if r.SMTPHost != "" {
+		opts = append(opts, config.WithSMTPHost(r.SMTPHost))
+	}
+	if r.SMTPPort > 0 {
+		opts = append(opts, config.WithSMTPPort(r.SMTPPort))
+	}
+	if r.SMTPUser != "" {
+		opts = append(opts, config.WithSMTPUser(r.SMTPUser))
+	}
+	if r.SMTPPassword != "" {
+		opts = append(opts, config.WithSMTPPassword(r.SMTPPassword))
+	}
+	if r.SMTPFrom != "" {
+		opts = append(opts, config.WithSMTPFrom(r.SMTPFrom))
+	}
+	if r.SMTPTLS != "" {
+		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
 	}
 
 	if idleWatchDog || busyWatchDog {
