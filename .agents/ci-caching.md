@@ -464,8 +464,9 @@ invariants. Host CSS does not trigger package publishing; the package workflow
 retains its original add-on inputs plus shared build and documentation inputs.
 Package pushes run on master, not every feature branch. Tags remain exempt
 from GitHub path filtering. A release event builds and publishes nothing: it
-waits for the tag push run of its commit, verifies the published indexes,
-promotes them and attaches the catalog. PR cancellation does not cancel master runs or
+can finalize an available catalog without polling. If publication comes first,
+the tag run finalizes after rendering its catalog. Only the current latest stable
+release can advance the stable aliases. PR cancellation does not cancel master runs or
 replace the per-channel publishing locks.
 
 **Maintenance rule:** when adding or moving source, generated inputs, fixtures,

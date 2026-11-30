@@ -132,8 +132,8 @@ place that decides what an event may publish. Its output is what the workflow us
 | Push to `master` | `sha-<12 hex of the commit>` | `development` |
 | Push to another branch | none | none: a branch push never publishes, whatever its name |
 | Push of a `v<semver>` tag | `<semver>` | none: a tag alone never advances `latest` |
-| Published, stable, non-draft release | `<semver>`, the index of the tag push; nothing is built | `latest`, after complete publication |
-| Published pre-release | `<semver>`, the index of the tag push; nothing is built | none |
+| Current latest stable, non-draft release | `<semver>`, the index of the tag push; nothing is built | `latest`, after complete publication |
+| Other published release (older stable or pre-release) | `<semver>`, the index of the tag push; nothing is built | none |
 
 The names in this table are the part after the add-on id. The registry tag is `<id>-<name>`,
 for example `tables-sha-4edf30cda051` or `voice-development`.
@@ -164,13 +164,19 @@ The workflow `.github/workflows/addons-package.yml` has these jobs.
 | `package` | Needs `plan` and `validate`. One native runner for each enabled platform of each add-on: builds the executable and UI, runs `package.sh` and the native runtime check, uploads the layout. | none |
 | `publish` | One leg for each add-on. Needs `plan`, `validate` and every package leg. Joins the legs of the add-on, pushes platform digests and the index by digest to the repository of the add-on, tags the immutable version, signs by digest (keyless, OCI 1.1 referrers, new bundle format) and verifies with the exact identity of this workflow. | registry login and `id-token: write` |
 | `promote` | One leg for each add-on. Needs `publish`, and through it `validate`. Moves the aliases of a push, serialized by add-on and channel. | registry login |
-| `tag-run` | Release event only. Waits for a successful run of this workflow for the tag push of the same commit. | `actions: read` |
-| `promote-release` | Release event only, one leg for each add-on of the plan. Needs `tag-run`. Reads `<id>-<version>` from the registry, checks with `addonpkg verify-published` that it is a complete index of that add-on, version and commit, signed (index and every platform image) by this workflow at `refs/tags/v<version>`, then moves `latest` to it. | registry login |
 
-A release builds its packages once. The tag push builds, publishes and signs them; the
-release event of the same tag runs no `validate`, `sandbox-image`, `package` or
-`publish` job, so it never pushes an index or a guest image. It promotes and attaches
-what the tag push published, after that run ended green.
+Release finalization needs two things: a public release and the pinned catalog from
+its matching tag push. If the tag build finishes first, the release event uses its
+artifact. If the release is already public when the tag run renders the catalog,
+that run can finish the release. Neither path polls for the other or rebuilds on
+the release event. A draft gets no catalog. Before attachment, the registry must
+serve the pinned package digests and Sandbox guest images.
+
+Each public release gets its own `addons-index.yaml`. Retrying with identical bytes
+is safe; a different existing catalog is an error, never an invitation to overwrite
+it. Only the current latest stable release can advance `<id>-latest`.
+`addonpkg verify-published` verifies the immutable add-on index, its revision and
+platform images against the signing identity of the tag before promotion.
 
 An add-on with no enabled platform gets no legs. On a pull request or a branch push this
 fails nothing. On an event that publishes, the plan fails for that add-on and nothing is

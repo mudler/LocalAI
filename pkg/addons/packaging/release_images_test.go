@@ -2,7 +2,6 @@
 package packaging
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -255,15 +254,15 @@ var _ = Describe("the release runs of the add-on package workflow", func() {
 		Expect(script).To(ContainSubstring("--adopt-existing"))
 		Expect(doc.Jobs["publish"].Timeout).To(Equal(60))
 		Expect(doc.Jobs["publish"].Concurrency["group"]).NotTo(ContainSubstring("github.event_name"))
-		// The release event waits for the tag push run, so the two runs of a
+		// The events may run concurrently, so the two runs of a
 		// release must not share the group of the workflow.
 		Expect(doc.Concurrency["group"]).To(ContainSubstring("github.event_name"))
 	})
 
-	It("promotes on the release event the index the tag push published, after checking it in the registry", func() {
+	It("verifies the tag-signed index before either event can move an alias", func() {
 		doc := parse()
 		pr := doc.Jobs["promote-release"]
-		Expect(pr.If).To(ContainSubstring("github.event_name == 'release'"))
+		Expect(pr.If).To(ContainSubstring("needs.tag-run.outputs.run != ''"))
 		Expect(pr.Needs).To(ConsistOf("plan", "tag-run"))
 		Expect(doc.Jobs["promote"].If).To(ContainSubstring("github.event_name != 'release'"))
 		verified, promoted := -1, -1
@@ -284,78 +283,12 @@ var _ = Describe("the release runs of the add-on package workflow", func() {
 		// The catalog comes from the same green tag push run.
 		ri := doc.Jobs["release-index"]
 		Expect(ri.Needs).To(ContainElements("tag-run", "promote-release"))
-		// A pre-release skips promote-release and still gets its catalog; a
+		// A pre-release still verifies its indexes and gets its catalog; a
 		// failed verification stops the catalog.
 		Expect(ri.If).To(ContainSubstring("!cancelled() && !failure()"))
 		Expect(ri.If).To(ContainSubstring("needs.tag-run.result == 'success'"))
 		Expect(workflowStepScript(workflow, "release-index", "Download the release index of the tag push run")).To(ContainSubstring(`gh run download "$RUN"`))
 		Expect(doc.Jobs["tag-run"].Outputs).To(HaveKey("run"))
-	})
-
-	Describe("the wait for the tag push run", func() {
-		const sha = "0123456789abcdef0123456789abcdef01234567"
-		// fakeGh answers `gh run list ... --jq <expr>` from FAKE_RUNS.
-		const fakeGh = `#!/bin/sh
-expr=
-while [ $# -gt 0 ]; do
-  [ "$1" = --jq ] && expr=$2
-  shift
-done
-printf '%s' "$FAKE_RUNS" | jq -c "$expr"
-`
-		// fakeDate advances the clock by DATE_STEP seconds on every call, so
-		// the grace period and the deadline pass without waiting.
-		const fakeDate = `#!/bin/sh
-n=$(cat "$CLOCK" 2>/dev/null || echo 1000000)
-n=$((n + DATE_STEP))
-echo "$n" > "$CLOCK"
-echo "$n"
-`
-		find := func(runs string, step int) (string, string, error) {
-			GinkgoHelper()
-			dir := GinkgoT().TempDir()
-			bin := filepath.Join(dir, "bin")
-			Expect(os.MkdirAll(bin, 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGh), 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(bin, "sleep"), []byte("#!/bin/sh\nexit 0\n"), 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(bin, "date"), []byte(fakeDate), 0o755)).To(Succeed())
-			output := filepath.Join(dir, "out")
-			Expect(os.WriteFile(output, nil, 0o644)).To(Succeed())
-			cmd := exec.Command("sh", "-c", workflowStepScript(workflow, "tag-run", "find"))
-			cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"TAG=v1.2.3", "SHA="+sha, "GITHUB_OUTPUT="+output, "FAKE_RUNS="+runs,
-				"CLOCK="+filepath.Join(dir, "clock"), fmt.Sprintf("DATE_STEP=%d", step))
-			log, err := cmd.CombinedOutput()
-			b, rerr := os.ReadFile(output)
-			Expect(rerr).NotTo(HaveOccurred())
-			return string(b), string(log), err
-		}
-		BeforeEach(func() {
-			if _, err := exec.LookPath("jq"); err != nil {
-				Skip("jq is not installed")
-			}
-		})
-		It("takes only a successful run of the same commit", func() {
-			out, log, err := find(`[{"databaseId":1,"headSha":"ffffffffffffffffffffffffffffffffffffffff","status":"completed","conclusion":"success"},`+
-				`{"databaseId":2,"headSha":"`+sha+`","status":"completed","conclusion":"failure"},`+
-				`{"databaseId":3,"headSha":"`+sha+`","status":"completed","conclusion":"success"}]`, 1)
-			Expect(err).NotTo(HaveOccurred(), log)
-			Expect(out).To(Equal("run=3\n"))
-		})
-		It("waits the grace period for a re-run of a failed run, then fails", func() {
-			out, log, err := find(`[{"databaseId":2,"headSha":"`+sha+`","status":"completed","conclusion":"failure"}]`, 300)
-			Expect(err).To(HaveOccurred())
-			Expect(log).To(ContainSubstring("waiting for a re-run"))
-			Expect(log).To(ContainSubstring("did not succeed"))
-			Expect(out).To(BeEmpty())
-		})
-		It("fails at the deadline when no tag push run ends", func() {
-			out, log, err := find(`[{"databaseId":2,"headSha":"`+sha+`","status":"in_progress","conclusion":""}]`, 600)
-			Expect(err).To(HaveOccurred())
-			Expect(log).To(ContainSubstring("still running"))
-			Expect(log).To(ContainSubstring("timed out waiting"))
-			Expect(out).To(BeEmpty())
-		})
 	})
 
 	It("pins the release catalog to the digests in the registry", func() {
@@ -382,7 +315,7 @@ echo "$n"
 				Expect(st.Run).To(ContainSubstring("sandbox-guest-images.txt"))
 				Expect(st.Run).To(ContainSubstring("imagetools inspect"))
 			}
-			if strings.Contains(st.Run, "gh release upload") {
+			if strings.Contains(st.Run, "bash scripts/addons/finalize-release.sh attach") {
 				upload = i
 			}
 		}

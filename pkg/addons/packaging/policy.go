@@ -62,6 +62,9 @@ func checkWorkflow(data []byte) []string {
 	if _, ok := on["pull_request_target"]; ok || strings.Contains(lower, "pull_request_target") {
 		add("P_PR_TARGET", "pull_request_target must not appear: it runs untrusted code with repository credentials")
 	}
+	if _, ok := on["workflow_run"]; ok {
+		add("P_TRIGGERS", "release finalization must run in this workflow, not on workflow_run")
+	}
 	for _, t := range []string{"push", "pull_request", "release"} {
 		if _, ok := on[t]; !ok {
 			add("P_TRIGGERS", "trigger %s is required", t)
@@ -400,10 +403,8 @@ func cmdPolicy(args []string) error {
 	return nil
 }
 
-// checkReleaseEvent applies the rules of the release event: it builds and
-// publishes nothing, and it moves an alias only to the index that a green tag
-// push run of the same commit published, after it checked that index and its
-// signature in the registry.
+// checkReleaseEvent keeps builds on the tag push and gates both finalization
+// paths on a public release with a successful catalog for that tag and SHA.
 func checkReleaseEvent(job func(string) map[string]any, needs func(string) map[string]bool, text func(any) string) []string {
 	var out []string
 	add := func(code, format string, a ...any) { out = append(out, code+": "+fmt.Sprintf(format, a...)) }
@@ -412,36 +413,46 @@ func checkReleaseEvent(job func(string) map[string]any, needs func(string) map[s
 			add("P_RELEASE_BUILD", "%s must not run on the release event: the tag push run builds and publishes a release once", n)
 		}
 	}
-	// The gate: a successful tag push run of the same commit.
-	gate := text(job("tag-run"))
-	for _, need := range []string{"--event push", `select(.headSha == \"$SHA\")`, `.conclusion == "success"`, "run=$run"} {
-		if !strings.Contains(gate, need) {
-			add("P_RELEASE_GATE", "tag-run must find a successful tag push run of the same commit; it lacks %q", need)
+	// Both event orders enter the same resolver. A deferred resolver succeeds
+	// with no run output; success alone must not authorize any writes.
+	conditions := map[string]string{
+		"tag-run":         `!cancelled() && !failure() && needs.plan.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v') && ((github.event_name == 'push' && needs.catalog.result == 'success') || (github.event_name == 'release' && github.event.action == 'published' && !github.event.release.draft && github.event.release.tag_name == github.ref_name))`,
+		"promote-release": `!cancelled() && !failure() && needs.plan.outputs.publish == 'true' && needs.tag-run.result == 'success' && needs.tag-run.outputs.run != ''`,
+		"release-index":   `!cancelled() && !failure() && needs.tag-run.result == 'success' && needs.tag-run.outputs.run != '' && needs.promote-release.result == 'success'`,
+	}
+	for n, cond := range conditions {
+		if strings.Join(strings.Fields(fmt.Sprint(job(n)["if"])), " ") != cond {
+			add("P_RELEASE_GATE", "%s must enforce its finalization readiness condition", n)
 		}
 	}
-	for _, n := range []string{"promote-release", "release-index"} {
-		if !needs(n)["tag-run"] || !needs(n)["plan"] {
-			add("P_RELEASE_GATE", "%s must need plan and tag-run: it acts only after the tag push run ended green", n)
+	for n, deps := range map[string][]string{
+		"tag-run": {"plan", "catalog"}, "catalog": {"publish", "sandbox-image"},
+		"promote-release": {"plan", "tag-run"}, "release-index": {"plan", "tag-run", "promote-release"},
+	} {
+		for _, dep := range deps {
+			if !needs(n)[dep] {
+				add("P_RELEASE_GATE", "%s must need %s", n, dep)
+			}
 		}
 	}
-	if !needs("release-index")["promote-release"] {
-		add("P_RELEASE_GATE", "release-index must need promote-release: the catalog is attached only after the indexes were verified")
+	for n, command := range map[string]string{"tag-run": "resolve", "release-index": "attach"} {
+		if !strings.Contains(text(job(n)), "bash scripts/addons/finalize-release.sh "+command) {
+			add("P_RELEASE_GATE", "%s must use the shared %s check", n, command)
+		}
+	}
+	// Run discovery relies on this job being green only for a version tag,
+	// not for a push to a branch with the same short name.
+	if job("catalog")["if"] != "needs.plan.outputs.publish == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')" {
+		add("P_RELEASE_GATE", "catalog must render only on version tag pushes")
+	}
+	catalogLock, _ := job("release-index")["concurrency"].(map[string]any)
+	if catalogLock["group"] != "addons-release-index-${{ github.ref }}" || catalogLock["cancel-in-progress"] != false || catalogLock["queue"] != "max" {
+		add("P_CONCURRENCY", "catalog attachment must queue per tag across event types")
+	}
+	if strings.Contains(text(job("release-index")), "--clobber") {
+		add("P_RELEASE_GATE", "catalog uploads must not replace an existing asset")
 	}
 	pr := job("promote-release")
-	if pr == nil {
-		return out
-	}
-	cond := fmt.Sprint(pr["if"])
-	for _, need := range []string{"github.event_name == 'release'", "needs.plan.outputs.publish == 'true'", "needs.plan.outputs.aliases != ''"} {
-		if !strings.Contains(cond, need) {
-			add("P_TRUSTED_GATE", "promote-release must run only on %s", need)
-		}
-	}
-	for _, bad := range []string{"always()", "cancelled()", "failure()"} {
-		if strings.Contains(cond, bad) {
-			add("P_TRUSTED_GATE", "promote-release must not use %s: it would run without a green tag push run", bad)
-		}
-	}
 	if c, ok := pr["continue-on-error"]; ok && fmt.Sprint(c) != "false" {
 		add("P_TRUSTED_GATE", "promote-release must not set continue-on-error")
 	}
@@ -455,8 +466,8 @@ func checkReleaseEvent(job func(string) map[string]any, needs func(string) map[s
 		add("P_FAIL_FAST", "promote-release must set strategy.fail-fast: false")
 	}
 	conc, _ := pr["concurrency"].(map[string]any)
-	if !strings.Contains(fmt.Sprint(conc["group"]), "needs.plan.outputs.channel") || conc["cancel-in-progress"] != false {
-		add("P_CONCURRENCY", "promote-release must serialize per channel with cancel-in-progress: false")
+	if conc["group"] != "addons-promote-${{ matrix.addon }}-latest" || conc["cancel-in-progress"] != false || conc["queue"] != "max" {
+		add("P_CONCURRENCY", "all stable alias decisions must queue under the same per-add-on lock")
 	}
 	t := text(pr)
 	if !strings.Contains(t, "sha256:????????????????????????????????????????????????????????????????)") || !strings.Contains(t, "missing or malformed") {
@@ -485,6 +496,9 @@ func checkReleaseEvent(job func(string) map[string]any, needs func(string) map[s
 		}
 		if strings.Contains(r, "addonpkg promote") && promoted < 0 {
 			promoted = i
+			if !strings.Contains(r, "ALIASES=$(bash scripts/addons/finalize-release.sh aliases)") || !strings.Contains(r, `--alias "$alias"`) {
+				add("P_RELEASE_GATE", "promote-release must recheck alias eligibility under its lock")
+			}
 			env, _ := st["env"].(map[string]any)
 			if fmt.Sprint(env["DIGEST"]) != "${{ steps.published.outputs.digest }}" {
 				add("P_DIGEST", "promote-release must promote the digest that verify-published printed (steps.published.outputs.digest), not %q", fmt.Sprint(env["DIGEST"]))

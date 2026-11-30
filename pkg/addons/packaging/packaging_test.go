@@ -1359,12 +1359,17 @@ var _ = Describe("workflow policy", func() {
 		expect(mutate("    if: needs.plan.outputs.publish == 'true' && github.event_name != 'release'\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60", "    if: needs.plan.outputs.publish == 'true'\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60"), "P_RELEASE_BUILD")
 		expect(mutate("    # The release event stamps no package, so it needs no guest image.\n    if: github.event_name != 'release'\n", ""), "P_RELEASE_BUILD")
 	})
-	It("rejects a release promotion that does not wait for a green tag push run of the same commit", func() {
-		expect(mutate("    needs: [plan, tag-run]\n    if: github.event_name == 'release' && needs.plan.outputs.publish", "    needs: [plan]\n    if: github.event_name == 'release' && needs.plan.outputs.publish"), "P_RELEASE_GATE")
-		expect(mutate(`select(.status == "completed" and .conclusion == "success")`, `select(.status == "completed")`), "P_RELEASE_GATE")
-		expect(mutate(`select(.headSha == \"$SHA\")`, `select(.headSha != \"\")`), "P_RELEASE_GATE")
-		expect(mutate("    if: github.event_name == 'release' && needs.plan.outputs.publish == 'true' && needs.plan.outputs.aliases != ''", "    if: always() && github.event_name == 'release' && needs.plan.outputs.publish == 'true' && needs.plan.outputs.aliases != ''"), "P_TRUSTED_GATE")
-		expect(mutate("    needs: [plan, tag-run, promote-release]", "    needs: [plan, promote-release]"), "P_RELEASE_GATE")
+	It("rejects bypassing either event gate or using a deferred catalog", func() {
+		expect(mutate("  release:\n", "  workflow_run: {}\n  release:\n"), "P_TRIGGERS")
+		expect(mutate("    needs: [plan, catalog]", "    needs: [plan]"), "P_RELEASE_GATE")
+		expect(mutate("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", "github.event_name == 'push'"), "P_RELEASE_GATE")
+		expect(mutate("needs.catalog.result == 'success'", "true"), "P_RELEASE_GATE")
+		expect(mutate("github.event.action == 'published'", "true"), "P_RELEASE_GATE")
+		expect(mutate("needs.tag-run.outputs.run != ''", "true"), "P_RELEASE_GATE")
+	})
+	It("rejects promotion without a fresh alias decision and catalog clobbering", func() {
+		expect(mutate("ALIASES=$(bash scripts/addons/finalize-release.sh aliases)", "ALIASES=$ALIAS"), "P_RELEASE_GATE")
+		expect(mutate("bash scripts/addons/finalize-release.sh attach", `gh release upload "$TAG" index/addons-index.yaml --clobber`), "P_RELEASE_GATE")
 	})
 	It("rejects a release promotion of a digest that verify-published did not print", func() {
 		expect(mutate("          DIGEST: ${{ steps.published.outputs.digest }}", "          DIGEST: ${{ needs.plan.outputs.digest }}"), "P_DIGEST")
