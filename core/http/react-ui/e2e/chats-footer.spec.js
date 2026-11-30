@@ -121,6 +121,25 @@ test.describe('Chat status line', () => {
     await expect(live(page)).toHaveText('Ready')
   })
 
+  test('a tool follow-up can change workers before any usage arrives', async ({ page }) => {
+    await open(page, { running: true })
+    const first = { run_id: 'turn', call_id: 'before-tool' }
+    const next = { run_id: 'turn', call_id: 'after-tool' }
+    await emit(page, 'turn_start', { run_id: 'turn' })
+    await emit(page, 'inference_started', first)
+    await emit(page, 'inference_routed', { ...first, node: 'worker-A' })
+    await expect(live(page)).toHaveText('Generating · Node: worker-A')
+    await emit(page, 'inference_finished', { ...first, success: true })
+    await emit(page, 'tool_start', { tool: { name: 'read', summary: 'notes' } })
+    await emit(page, 'tool_end', { tool: { name: 'read', ok: true, seq: 2 } })
+    await emit(page, 'inference_started', next)
+    await expect(live(page)).not.toContainText('worker-A')
+    await emit(page, 'inference_routed', { ...next, node: 'worker-B' })
+    await expect(live(page)).toHaveText('Generating · Node: worker-B')
+    await emit(page, 'inference_finished', { ...next, success: true })
+    await expect(live(page)).toContainText('Last served by: worker-B')
+  })
+
   test('late error and end from A cannot fail or close run B', async ({ page }) => {
     const detail = await open(page, { running: true })
     await page.evaluate(() => {
