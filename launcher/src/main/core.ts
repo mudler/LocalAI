@@ -76,6 +76,7 @@ import type { EventContract } from '../shared/ipc'
 import { dataPath, defaultConfigPath, type LauncherConfig } from './config'
 import { API_KEY_VARS, envNameProblem, MAX_ENV_VALUE, MAX_ENV_VARS } from '../shared/envVars'
 import { snippet } from '../shared/connectSnippets'
+import { metricFetch, type TrayTarget } from './trayTarget'
 import { apiKeyHint, generateApiKey, RevealLimiter } from './apiKey'
 import { exposedAddress, isExposedAddress, lanAddresses, loopbackAddress, splitAddress } from './network'
 import {
@@ -230,8 +231,8 @@ export interface CoreDeps {
   webuiCredential?: (origin: string, key: string | undefined) => Promise<void>
   /** Called when the servers to watch for notifications may have changed (see notificationTargets). */
   notificationTargetsChanged?: () => void
-  /** A `fetch` that signs in to a remote server with the cookies of its WebUI session. */
-  remoteFetch?: (origin: string) => typeof fetch
+  /** A `fetch` that sends requests to one server with the cookies of its WebUI session. */
+  webuiSessionFetch?: (origin: string) => typeof fetch
   /** Random bytes for keys and plan ids. Default: the OS CSPRNG. */
   randomBytes?: (n: number) => Buffer
   /** Milliseconds since the epoch, for the reveal limit and plan expiry. */
@@ -534,6 +535,31 @@ export class LauncherCore {
 
   serversView(): ServersView {
     return this.servers.serversView()
+  }
+
+  /** Main-process only: the selected target and transport must come from the same server. */
+  trayTarget(): TrayTarget {
+    const row = this.serversView().rows.find(r => r.isCurrent)!
+    const local = row.kind === 'local'
+    const origin = local ? this.localOrigin() : row.origin!
+    const target = { key: JSON.stringify([row.id, origin]), label: row.name, origin }
+    let state: string
+    if (local) {
+      const processState = this.supervisor.state
+      state = processState === 'stopped' && !this.binaryInstalled() ? 'Not installed'
+        : processState[0].toUpperCase() + processState.slice(1)
+    } else if (row.p2p && row.p2p.state !== 'ready' && row.p2p.state !== 'up') {
+      state = row.p2p.state === 'starting' ? 'Starting' : 'Unavailable'
+    } else {
+      // The public connection probe sends no cookies. A sign-in challenge means the server
+      // is reachable; the metric requests themselves use the selected WebUI session.
+      if (row.checkedAt === undefined || row.status === 'checking') state = 'Checking'
+      else if (row.status === 'needs-signin' || row.status === 'connected') state = 'Reachable'
+      else state = 'Unavailable'
+    }
+    if (state !== 'Ready' && state !== 'Reachable') return { ...target, state }
+    const sessionFetch = this.d.webuiSessionFetch?.(origin)
+    return { ...target, state, fetcher: sessionFetch && metricFetch(origin, sessionFetch) }
   }
 
   private emitServers(): void {
@@ -1683,7 +1709,7 @@ export class LauncherCore {
         },
       })
     }
-    for (const r of list) targets.push({ id: r.id, name: r.name, origin: r.url, ...(this.d.remoteFetch ? { fetch: this.d.remoteFetch(r.url) } : {}) })
+    for (const r of list) targets.push({ id: r.id, name: r.name, origin: r.url, ...(this.d.webuiSessionFetch ? { fetch: this.d.webuiSessionFetch(r.url) } : {}) })
     return { enabled: desktopNotifications(c), targets, all: 1 + list.length }
   }
 

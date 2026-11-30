@@ -111,6 +111,12 @@ When the server is ready, the window shows the LocalAI web interface. You can us
 
 The status bar shows the state of the server and a server switcher. To hide or show it, use **Show status bar** in the **View** menu, in the tray menu or in Settings, or press Ctrl+Shift+L (Cmd+Shift+L on macOS).
 
+### Check status from the tray
+
+Open the tray menu to see the last check of the selected server. The server label shows its launcher state. **Last checked** dates the last successful check of both metrics. The loaded models row lists up to two names from `/system`, followed by a count of any remaining models. The P2P row counts online peers visible to the caller, not every peer on the network.
+
+Choose **Refresh status**, then open the menu again to see the result. The launcher does not poll for tray updates. If the server cannot be reached or a status request fails, the affected information is unavailable; a failed check does not mean that no models are loaded or no peers are online.
+
 ## Servers
 
 Open **Settings > Servers** to keep several LocalAI servers. One of them is the default.

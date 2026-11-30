@@ -37,6 +37,7 @@ export interface MenuSpec {
   label?: string
   role?: string
   type?: 'normal' | 'separator' | 'submenu' | 'checkbox'
+  enabled?: boolean
   checked?: boolean
   accelerator?: string
   submenu?: MenuSpec[]
@@ -111,6 +112,8 @@ export function appMenuTemplate(o: AppMenuOptions): MenuSpec[] {
 }
 
 export interface TrayMenuOptions {
+  snapshotRows: string[]
+  onRefresh(): void
   statusBarVisible: boolean
   onShow(): void
   onToggleStatusBar(visible: boolean): void
@@ -119,7 +122,10 @@ export interface TrayMenuOptions {
 
 export function trayMenuTemplate(o: TrayMenuOptions): MenuSpec[] {
   return [
+    ...o.snapshotRows.map((label) => ({ label, enabled: false })),
+    ...(o.snapshotRows.length ? [{ type: 'separator' } as const] : []),
     { label: 'Show window', click: () => o.onShow() },
+    { label: 'Refresh status', click: () => o.onRefresh() },
     // No accelerator in the tray: a tray menu does not show or use one on every desktop.
     statusBarItem(o, false),
     { type: 'separator' },

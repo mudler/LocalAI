@@ -24,6 +24,7 @@ function probeStatusNotifierHost(): Promise<boolean | undefined> {
 export interface TrayHandlers {
   iconPath: string
   statusBarVisible: boolean
+  onRefresh(): void
   onShow(): void
   onToggleStatusBar(visible: boolean): void
   onQuit(): void
@@ -31,6 +32,7 @@ export interface TrayHandlers {
 
 export interface LauncherTray {
   tray: Tray
+  setSnapshotRows(rows: string[]): void
   /** Rebuilds the menu so its "Show status bar" item matches the saved choice. */
   setStatusBarVisible(visible: boolean): void
   /** Shows the unread notification count in the tooltip (and beside the icon on macOS). */
@@ -55,14 +57,23 @@ export async function createTray(h: TrayHandlers): Promise<LauncherTray | undefi
   }
   if (!tray || !trayWasCreated(constructed, true)) return undefined
   const t = tray
-  const setMenu = (statusBarVisible: boolean) =>
-    t.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate({ ...h, statusBarVisible }) as MenuItemConstructorOptions[]))
+  let statusBarVisible = h.statusBarVisible
+  let snapshotRows: string[] = []
+  const setMenu = () =>
+    t.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate({ ...h, statusBarVisible, snapshotRows }) as MenuItemConstructorOptions[]))
   t.setToolTip('LocalAI Launcher')
-  setMenu(h.statusBarVisible)
+  setMenu()
   t.on('click', h.onShow)
   return {
     tray: t,
-    setStatusBarVisible: setMenu,
+    setStatusBarVisible: (visible) => {
+      statusBarVisible = visible
+      setMenu()
+    },
+    setSnapshotRows: (rows) => {
+      snapshotRows = [...rows]
+      setMenu()
+    },
     setUnread: (n) => {
       t.setToolTip(unreadTooltip(n))
       if (process.platform === 'darwin') t.setTitle(n > 0 ? String(n) : '')
