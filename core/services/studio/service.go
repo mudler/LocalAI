@@ -1678,8 +1678,8 @@ func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, 
 		// The frontend that ran the turn is gone; so are the waiters of its
 		// cards.
 		s.expireConsents(ctx, r.Principal, r.ChatID, r.RunID)
-		s.bus.Publish(k, session.Event{Kind: session.KindError, Text: "The turn was interrupted."})
-		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd})
+		s.bus.Publish(k, session.Event{Kind: session.KindError, RunID: r.RunID, Text: "The turn was interrupted."})
+		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd, RunID: r.RunID})
 		if s.keepResume(ctx, r.Principal, r.ChatID) {
 			// The sweep goes on with the turn: what waits for its end (a run
 			// record, a goal, a parent) waits for the end of the whole chain.

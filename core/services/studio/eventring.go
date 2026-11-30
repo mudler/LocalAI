@@ -87,7 +87,8 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 	defer r.mu.Unlock()
 	r.last++
 	ev.ID = eventID(r.run, r.last)
-	if ev.Kind == session.KindTurnStart {
+	switch ev.Kind {
+	case session.KindTurnStart, session.KindError, session.KindTurnEnd:
 		ev.RunID = r.run
 	}
 	size := eventSize(ev)

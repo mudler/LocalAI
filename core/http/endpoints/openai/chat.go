@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cloudproxy"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	"github.com/mudler/LocalAI/pkg/functions"
 	reason "github.com/mudler/LocalAI/pkg/reasoning"
 
@@ -462,6 +463,17 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				xlog.Debug("Add-on tools injected", "count", len(addonFuncs))
 			}
 		}
+		hasMCPTools := mcpExecutor != nil && mcpExecutor.HasTools()
+		if hasMCPTools {
+			// One HTTP response can include several inference calls on different
+			// workers. Do not attribute it to the first (or last) tool iteration.
+			if holder := distributedhdr.Holder(c.Request().Context()); holder != nil {
+				holder.Store("")
+				private := distributedhdr.NewHolder()
+				c.SetRequest(c.Request().WithContext(distributedhdr.WithHolder(c.Request().Context(), private)))
+				input.Context = distributedhdr.WithHolder(input.Context, private)
+			}
+		}
 		// Before compression, which may summarise away numbers the client sent.
 		evidence := newEvidenceGate(config, input.Messages)
 		require := newToolRequirement(config, input, serverTools && !assistantMode, shouldUseFn)
@@ -634,7 +646,6 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			if config.Agent.MaxIterations > 0 {
 				mcpStreamMaxIterations = config.Agent.MaxIterations
 			}
-			hasMCPToolsStream := mcpExecutor != nil && mcpExecutor.HasTools()
 
 			for mcpStreamIter := 0; mcpStreamIter <= mcpStreamMaxIterations; mcpStreamIter++ {
 				// Re-template on MCP iterations
@@ -685,7 +696,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 					if len(ev.Choices[0].Delta.ToolCalls) > 0 {
 						toolsCalled = true
 						// Collect and merge tool call deltas for MCP execution
-						if hasMCPToolsStream {
+						if hasMCPTools {
 							collectedToolCalls = mergeToolCallDeltas(collectedToolCalls, ev.Choices[0].Delta.ToolCalls)
 						}
 					}
@@ -710,7 +721,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 					// We collect the RAW (unfiltered) content so the model's tool-call
 					// markup keeps parsing correctly even when PII redaction would mask
 					// substrings.
-					if (hasMCPToolsStream || config.FunctionsConfig.AutomaticToolParsingFallback || evidence != nil) && haveContent {
+					if (hasMCPTools || config.FunctionsConfig.AutomaticToolParsingFallback || evidence != nil) && haveContent {
 						collectedContent.WriteString(rawContent)
 					}
 					// OpenAI echoes the tier that applied in every chunk.
@@ -820,7 +831,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				}
 
 				// MCP streaming tool execution: if we collected MCP tool calls, execute and loop
-				if hasMCPToolsStream && toolsCalled && len(collectedToolCalls) > 0 {
+				if hasMCPTools && toolsCalled && len(collectedToolCalls) > 0 {
 					var hasMCPCalls bool
 					for _, tc := range collectedToolCalls {
 						if mcpExecutor != nil && mcpExecutor.IsTool(tc.FunctionCall.Name) {
@@ -1001,7 +1012,6 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			if config.Agent.MaxIterations > 0 {
 				mcpMaxIterations = config.Agent.MaxIterations
 			}
-			hasMCPTools := mcpExecutor != nil && mcpExecutor.HasTools()
 
 			for mcpIteration := 0; mcpIteration <= mcpMaxIterations; mcpIteration++ {
 				// Re-template on each MCP iteration since messages may have changed

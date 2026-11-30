@@ -111,6 +111,8 @@ export function useServerChat({ seed = null } = {}) {
   const attemptRef = useRef(0)
   // The id of the last event of the open chat's stream, {chat, id}: a reconnect asks for what follows it.
   const lastEventRef = useRef(null)
+  // Read synchronously: SSE handlers can run before React renders a turn_start.
+  const runRef = useRef(null)
   // Counts the turns started, so that the end of one turn does not clear the
   // live view of the next.
   const epochRef = useRef(0)
@@ -220,7 +222,10 @@ export function useServerChat({ seed = null } = {}) {
 
   const connect = useCallback((id, resume = false) => {
     closeStream()
-    if (!resume) lastEventRef.current = null
+    if (!resume) {
+      lastEventRef.current = null
+      runRef.current = null
+    }
     const source = new EventSource(resumeUrl(chatsApi.eventsUrl(id), lastEventRef.current, id))
     sourceRef.current = source
 
@@ -228,12 +233,18 @@ export function useServerChat({ seed = null } = {}) {
     let turnFailed = false
     const track = (kind, payload) => setInference(s => inferenceCall(s, kind, payload))
     const on = {
-      inference_started: e => track('inference_started', e),
+      inference_started: e => {
+        // A subscriber may join after turn_start.
+        if (!runRef.current && e.run_id && e.call_id) runRef.current = e.run_id
+        track('inference_started', e)
+      },
       inference_routed: e => track('inference_routed', e),
       inference_finished: e => track('inference_finished', e),
       turn_start: (e, eventId) => {
         // Stamped SSE ids are <run>.<sequence>.
-        track('turn_start', { run_id: e.run_id || eventId?.match(/^(.+)\.\d+$/)?.[1] })
+        runRef.current = e.run_id || eventId?.match(/^(.+)\.\d+$/)?.[1] || null
+        track('turn_start', { run_id: runRef.current })
+        turnFailed = false
         epochRef.current++
         if (e.turn) setStartedTurn({ chat: id, turn: e.turn })
         setError('')
@@ -261,7 +272,7 @@ export function useServerChat({ seed = null } = {}) {
       },
       pending_delivered: () => refreshChat(id),
       // The server cannot give the events that were missed: read the record.
-      resync: () => { track('resync'); refreshChat(id) },
+      resync: () => { runRef.current = null; track('resync'); refreshChat(id) },
       // A compaction during a turn is the chat's own and shows as a note; one
       // the person asked for (/compact) runs with no turn and is a line of the
       // transcript. Either way the meter shows the smaller context.
@@ -343,11 +354,15 @@ export function useServerChat({ seed = null } = {}) {
     for (const kind of EVENT_KINDS) {
       source.addEventListener(kind, (ev) => {
         if (activeRef.current !== id || sourceRef.current !== source) return
-        if (ev.lastEventId) lastEventRef.current = { chat: id, id: ev.lastEventId }
         // The browser fires its own "error" event when the connection breaks:
         // it has no data and is not the server's error event.
         const payload = eventPayload(ev)
-        if (payload) on[kind]?.(payload, ev.lastEventId)
+        if (!payload) return
+        // A reaper or remote owner can announce an older run after a new one
+        // starts. Ignore it before updating the replay cursor, sounds or UI.
+        if ((kind === 'turn_end' || kind === 'error') && payload.run_id && runRef.current && payload.run_id !== runRef.current) return
+        if (ev.lastEventId) lastEventRef.current = { chat: id, id: ev.lastEventId }
+        on[kind]?.(payload, ev.lastEventId)
       })
     }
     source.onopen = () => {

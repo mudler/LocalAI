@@ -31,6 +31,20 @@ var _ = Describe("eventRing", func() {
 		Expect(r.Head()).To(Equal("run1.2"))
 	})
 
+	It("scopes error and end events to the run, including on replay", func() {
+		r := newEventRing("ordinary", 10, 1<<20)
+		start := r.Add(session.Event{Kind: session.KindTurnStart})
+		for _, kind := range []session.EventKind{session.KindError, session.KindTurnEnd} {
+			Expect(r.Add(session.Event{Kind: kind}).RunID).To(Equal(start.RunID))
+		}
+		events, ok := r.After(start.ID)
+		Expect(ok).To(BeTrue())
+		Expect(events).To(HaveLen(2))
+		for _, event := range events {
+			Expect(event.RunID).To(Equal("ordinary"))
+		}
+	})
+
 	It("parses ids whose run holds dots, and refuses bad ones", func() {
 		run, n, ok := parseEventID("a.b.12")
 		Expect([]any{run, n, ok}).To(Equal([]any{"a.b", 12, true}))

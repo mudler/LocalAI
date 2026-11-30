@@ -121,6 +121,25 @@ test.describe('Chat status line', () => {
     await expect(live(page)).toHaveText('Ready')
   })
 
+  test('late error and end from A cannot fail or close run B', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    await page.evaluate(() => {
+      const send = window.__emit
+      send('turn_start', { run_id: 'A' })
+      send('turn_start', { run_id: 'B' })
+      send('inference_started', { run_id: 'B', call_id: '1' })
+      send('error', { run_id: 'A', text: 'Late interruption of A', code: 'unknown' })
+      send('turn_end', { run_id: 'A' })
+      send('inference_routed', { run_id: 'B', call_id: '1', node: 'worker-B' })
+    })
+    await expect(live(page)).toHaveText('Generating · Node: worker-B')
+    await expect(page.getByText('Late interruption of A', { exact: false })).toHaveCount(0)
+    detail.running = false
+    await emit(page, 'inference_finished', { run_id: 'B', call_id: '1', success: true })
+    await emit(page, 'turn_end', { run_id: 'B' })
+    await expect(live(page)).toHaveText('Ready · Last served by: worker-B')
+  })
+
   test('cancellation and resync discard live metadata, including delayed finishes', async ({ page }) => {
     const detail = await open(page, { running: true })
     const a = { run_id: 'run', call_id: 'a' }
