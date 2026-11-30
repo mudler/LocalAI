@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { mockChat } from './chat-fixtures.js'
+import { mockUser } from './home-fixtures.js'
 import { galleryItem, snapshotOf } from './updates-fixtures.js'
 
 // The chats page with the API stubbed, so the moments that are too quick to
@@ -74,6 +75,17 @@ function newChatsApi(page, initial) {
 }
 
 test.describe('Chats page with a stubbed API', () => {
+  test('hides the composer Add-on actions button for an empty registry', async ({ page }) => {
+    await mockUser(page, { chats: true, addons: true })
+    await newChatsApi(page, { running: false, pending: [] }).install()
+    await page.route('**/api/addons/apps', route => route.fulfill({ json: { apps: [] } }))
+    const registry = page.waitForResponse('**/api/addons/apps')
+    await page.goto('/app/chats/c1')
+    await (await registry).finished()
+    await expect(composer(page)).toBeVisible()
+    await expect(page.getByTestId('addon-composer-menu')).toHaveCount(0)
+  })
+
   test.beforeEach(async ({ page }) => {
     await mockChat(page)
   })
