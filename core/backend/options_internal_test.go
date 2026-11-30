@@ -418,6 +418,23 @@ var _ = Describe("gRPCPredictOpts chat_template_kwargs metadata", func() {
 		opts := gRPCPredictOpts(baseCfg(), "/tmp/models")
 		Expect(opts.Metadata).ToNot(HaveKey("chat_template_kwargs"))
 	})
+
+	It("forwards response_format metadata only when ResponseFormatGrammar is set, ignoring client spoofing", func() {
+		cfg := baseCfg()
+		cfg.ResponseFormatMap = map[string]any{"type": "json_object"}
+		cfg.ResponseFormatGrammar = true
+		cfg.RequestMetadata = map[string]string{"response_format": "{\"type\":\"text\"}"}
+
+		opts := gRPCPredictOpts(cfg, "/tmp/models")
+		Expect(opts.Metadata).To(HaveKey("response_format"))
+		var rf map[string]any
+		Expect(json.Unmarshal([]byte(opts.Metadata["response_format"]), &rf)).To(Succeed())
+		Expect(rf).To(HaveKeyWithValue("type", "json_object"))
+
+		cfg.ResponseFormatGrammar = false
+		optsNoRF := gRPCPredictOpts(cfg, "/tmp/models")
+		Expect(optsNoRF.Metadata).ToNot(HaveKey("response_format"))
+	})
 })
 
 var _ = Describe("EffectiveContextSize", func() {
