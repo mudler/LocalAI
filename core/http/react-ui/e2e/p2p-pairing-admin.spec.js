@@ -76,8 +76,8 @@ test.describe('User pairing, admin side', () => {
     await section.getByTestId('p2p-users-relays').selectOption('none')
     await expect.poll(() => state.puts.length).toBe(1)
     expect(state.puts[0]).toEqual({ relays: 'none' })
-    // Open relays mean nothing without relays.
-    await expect(section.getByTestId('p2ps-users-open-switch')).toBeDisabled()
+    // Even without a carrier, the invite may include public relay hints.
+    await expect(section.getByTestId('p2ps-users-open-switch')).toBeEnabled()
     await section.getByTestId('p2ps-users-lan-switch').click()
     await expect.poll(() => state.puts.length).toBe(2)
     expect(state.puts[1]).toEqual({ omit_lan_addrs: true })

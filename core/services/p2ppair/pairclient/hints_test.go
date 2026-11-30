@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"path/filepath"
 	"sync/atomic"
@@ -25,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/core/services/p2ppair/pairclient"
+	"github.com/mudler/LocalAI/core/services/p2prelay/relayproto"
 )
 
 // fakeServer is a server host in this process that serves the redeem route
@@ -127,6 +129,13 @@ var _ = Describe("Redeem with hint relays", func() {
 		Expect(server.redeems.Load()).To(Equal(int32(1)))
 	})
 
+	It("refuses a hint-only invite before touching the host without consent", func() {
+		l := link(unusedID())
+		l.Hints = []peer.AddrInfo{{ID: unusedID()}}
+		_, err := pairclient.Redeem(context.Background(), nil, l, pairclient.Request{})
+		Expect(err).To(MatchError(pairclient.ErrOpenRelay))
+	})
+
 	It("returns ErrNeedsRelay and sends no code when no direct path opens", func() {
 		hint := startRelay()
 		server := startFakeServer([]string{}, hint.info())
@@ -137,7 +146,7 @@ var _ = Describe("Redeem with hint relays", func() {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		_, err := pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "phone"})
+		_, err := pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "phone", AllowOpenRelay: true})
 		Expect(err).To(MatchError(pairclient.ErrNeedsRelay))
 		Expect(err).To(MatchError(pairclient.ErrUnreachable))
 		Expect(errors.Is(err, p2pnet.ErrNoDirectPath)).To(BeTrue(), "%v", err)
@@ -174,7 +183,7 @@ var _ = Describe("Redeem with hint relays", func() {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		out, err := pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "phone"})
+		out, err := pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "phone", AllowOpenRelay: true})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(out.DeviceID).To(Equal("dev-1"))
 		Expect(server.redeems.Load()).To(Equal(int32(1)))
@@ -200,9 +209,95 @@ var _ = Describe("DialOptions", func() {
 		l.Hints = []peer.AddrInfo{*hint}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		_, err = pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "x"})
+		_, err = pairclient.Redeem(ctx, device, l, pairclient.Request{Name: "x", AllowOpenRelay: true})
 		Expect(err).To(MatchError(pairclient.ErrUnreachable))
 		Expect(err).ToNot(MatchError(pairclient.ErrNoRoute))
 		Expect(err).ToNot(MatchError(pairclient.ErrNeedsRelay))
+	})
+})
+
+var _ = Describe("invite carrier policy", func() {
+	It("does not borrow a static route for an empty or filtered carrier list", func() {
+		relay := startRelay()
+		server := startFakeServer([]string{}, relay.info())
+		relay.waitReserved(server.host.ID())
+		device := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{relay.info()}, NoReservations: true})
+		l := link(server.host.ID())
+		for _, carriers := range [][]peer.AddrInfo{nil, {{ID: unusedID()}}} {
+			l.Relays = carriers
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			_, err := pairclient.Redeem(ctx, device, l, pairclient.Request{})
+			cancel()
+			Expect(err).To(MatchError(pairclient.ErrUnreachable))
+			Expect(server.redeems.Load()).To(BeZero())
+			Expect(relay.h.Network().ConnsToPeer(device.ID())).To(BeEmpty())
+		}
+	})
+	It("falls back within the redemption deadline when a direct handshake stalls", func() {
+		relay := startRelay()
+		hidden := startFakeServer([]string{}, relay.info())
+		relay.waitReserved(hidden.host.ID())
+		device := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{relay.info()}, NoReservations: true})
+		stall, err := net.Listen("tcp4", "127.0.0.1:0")
+		Expect(err).NotTo(HaveOccurred())
+		defer stall.Close()
+		accepted := make(chan net.Conn, 1)
+		go func() {
+			if c, err := stall.Accept(); err == nil {
+				accepted <- c
+			}
+		}()
+		addr, err := ma.NewMultiaddr(fmt.Sprintf("/ip4/127.0.0.1/tcp/%d", stall.Addr().(*net.TCPAddr).Port))
+		Expect(err).NotTo(HaveOccurred())
+		l := link(hidden.host.ID())
+		l.Addrs = []ma.Multiaddr{addr}
+		l.Relays = []peer.AddrInfo{relay.info()}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_, err = pairclient.Redeem(ctx, device, l, pairclient.Request{})
+		Expect(err).NotTo(HaveOccurred())
+		var c net.Conn
+		Expect(accepted).To(Receive(&c))
+		_ = c.Close()
+		Expect(hidden.redeems.Load()).To(Equal(int32(1)))
+	})
+	It("presents no pass on direct success; on fallback uses only the selected relay transport", func() {
+		selected, excluded := startRelay(), startRelay()
+		record := func(r *testRelay) *atomic.Int32 {
+			var count atomic.Int32
+			r.h.SetStreamHandler(relayproto.PassID, func(s network.Stream) {
+				defer s.Close()
+				var req relayproto.PassRequest
+				if relayproto.Read(s, &req) == nil && req.Code == "test-pass" {
+					count.Add(1)
+				}
+				_ = relayproto.Write(s, relayproto.PassResponse{OK: true})
+			})
+			return &count
+		}
+		used, other := record(selected), record(excluded)
+		device := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{selected.info()}, NoReservations: true})
+		named := selected.info()
+		named.Addrs = excluded.h.Addrs()
+		carriers := []peer.AddrInfo{excluded.info(), named}
+		redeem := func(server *fakeServer, addrs []ma.Multiaddr) {
+			l := link(server.host.ID())
+			l.Pass = "test-pass"
+			l.Addrs = addrs
+			l.Relays = carriers
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, err := pairclient.Redeem(ctx, device, l, pairclient.Request{})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		direct := startFakeServer(nil)
+		redeem(direct, direct.host.Libp2p().Addrs())
+		Expect(used.Load()).To(BeZero())
+		Expect(other.Load()).To(BeZero())
+		hidden := startFakeServer([]string{}, selected.info())
+		selected.waitReserved(hidden.host.ID())
+		redeem(hidden, nil)
+		Expect(used.Load()).To(Equal(int32(1)))
+		Expect(other.Load()).To(BeZero())
 	})
 })

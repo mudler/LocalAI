@@ -53,7 +53,7 @@ export function useRemoteInvite({ onDone } = {}) {
       }
       const label = parsed.link.label || `LocalAI ${shortPeer(parsed.link.peer)}`
       // The step warns about an open relay before Connect, so Connect accepts it.
-      const openRelay = parsed.link.relays.some(r => r.open)
+      const openRelay = parsed.link.requiresOpenRelayConsent
       const res = await remotesApi.create({
         kind: 'localai', name: label, invite: link.trim(), ...(openRelay ? { allow_open_relay: true } : {}),
       })

@@ -73,10 +73,14 @@ type Link struct {
 	// Hints are public relays on which the server holds a reservation (at
 	// most 2), written like Relays. A device uses one only to reach the
 	// server and coordinate a hole punch: it never carries data, never gets
-	// the pass and is never open. A separate key keeps older clients, which
-	// try the pass on every relay of r, from treating a hint as a carrier.
+	// the pass. A separate key keeps older clients from treating a hint as a
+	// carrier. Public hints still require open-relay consent.
 	Hints []peer.AddrInfo
 }
+
+// RequiresOpenRelayConsent reports whether the invite names an open carrier
+// or a public relay for hole punching. Open indexes only carriers on the wire.
+func (l *Link) RequiresOpenRelayConsent() bool { return len(l.Open) > 0 || len(l.Hints) > 0 }
 
 // Expired reports whether the link has expired at now.
 func (l *Link) Expired(now time.Time) bool { return !now.Before(l.Expires) }

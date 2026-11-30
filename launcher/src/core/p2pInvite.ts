@@ -36,7 +36,7 @@ export function readInvite(text: string, now: number): { ok: true; info: InviteI
   // browser. A remote invite works too: its key is simply not used here.
   if (kind !== 'device' && kind !== 'remote') return { ok: false, reason: 'invite-kind' }
   if (expires <= now) return { ok: false, reason: 'invite-expired' }
-  return { ok: true, info: { kind, peer, label: q.get('n') ?? '', expires, openRelay: (q.get('o') ?? '') !== '' } }
+  return { ok: true, info: { kind, peer, label: q.get('n') ?? '', expires, openRelay: !!q.get('o') || q.has('h') } }
 }
 
 /** A saved server over P2P: how the forwarder reaches it. */

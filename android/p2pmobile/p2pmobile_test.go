@@ -135,6 +135,17 @@ var _ = Describe("PairJSON", func() {
 		Expect(a.Code).To(Equal(CodeOpenRelay))
 	})
 
+	It("refuses a public relay hint before writing the identity", func() {
+		l := testLink(time.Now().Add(time.Hour))
+		hint, err := p2pnet.ParseAddrInfo("/ip4/192.0.2.1/tcp/4001/p2p/" + newPeerID())
+		Expect(err).NotTo(HaveOccurred())
+		l.Hints = append(l.Hints, hint)
+		id := filepath.Join(GinkgoT().TempDir(), "id.key")
+		_, err = Pair(id, l.String(), "phone", false)
+		Expect(err).To(MatchError(pairclient.ErrOpenRelay))
+		Expect(id).NotTo(BeAnExistingFile())
+	})
+
 	It("answers no_route for a link with no address, relay or hint", func() {
 		a := pairJSON(testLink(time.Now().Add(time.Hour)).String(), false)
 		Expect(a.OK).To(BeFalse())

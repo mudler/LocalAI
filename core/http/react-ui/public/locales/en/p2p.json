@@ -46,6 +46,8 @@
     "minutes_other": "{{count}} min"
   },
   "share": {
+    "allowOpenRelay": "Allow open relays in this invite",
+    "allowOpenRelayHint": "An open relay can carry encrypted traffic or help the device connect directly. In either case, it can see which peers connect.",
     "open": "Share this instance…",
     "title": "Share this instance",
     "intro": "Make a one-time invite link. The other side pastes it or scans its QR code.",
@@ -176,7 +178,7 @@
       },
       "openRelay": {
         "title": "This invite names an open relay.",
-        "body": "Anyone can use {{relay}}, and it may limit the speed of each connection."
+        "body": "An open relay can carry encrypted traffic or help establish a direct connection. In either case it can see which devices connect."
       },
       "noPublic": {
         "title": "This server has no public address.",
@@ -297,7 +299,7 @@
       "expires": "Expires",
       "expiresAt": "{{when}} · single use"
     },
-    "openRelay": "The link names an open relay. Anyone can use it, and it may limit the speed of each connection.",
+    "openRelay": "Choosing Connect allows the open relay in this invite to carry encrypted traffic or help establish a direct connection. In either case the relay can see which devices connect.",
     "connect": "Connect",
     "connecting": "Connecting…",
     "connected": "Connected",

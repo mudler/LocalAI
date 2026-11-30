@@ -44,7 +44,8 @@ export default function AddWorkerFlow({ nodes, addToast, onApproved, initialMeth
   const [ways, setWays] = useState(null)
   const [uses, setUses] = useState(1)
   const [ttl, setTtl] = useState(600)
-  const invite = useWorkerInvite({ active: step !== 'choose' && needsInvite(ways || []) })
+  const [allowOpenRelay, setAllowOpenRelay] = useState(false)
+  const invite = useWorkerInvite({ allowOpenRelay, active: step !== 'choose' && needsInvite(ways || []) })
 
   // The roster at the moment the page opened. Anything else is new.
   const baseline = useRef(null)
@@ -54,6 +55,7 @@ export default function AddWorkerFlow({ nodes, addToast, onApproved, initialMeth
   const token = useJoinToken({ ways: chosen, uses, ttl, enabled: step !== 'choose' })
   const again = () => {
     baseline.current = new Set((nodes || []).map(node => node.id))
+    setAllowOpenRelay(false)
     setStep('choose')
   }
 
@@ -85,6 +87,7 @@ export default function AddWorkerFlow({ nodes, addToast, onApproved, initialMeth
       {step === 'choose' && (
         <ChooseStep
           settings={settings.data} p2pMode={invite.mode} ways={chosen} onWays={setWays}
+          allowOpenRelay={allowOpenRelay} onAllowOpenRelay={setAllowOpenRelay} inviteBusy={invite.busy}
           onContinue={() => setStep('run')} onSplit={() => setMethod('shard')}
         />
       )}

@@ -8,6 +8,7 @@ import { useImageSelector } from '../ImageSelector'
 import { clock, secondsLeft, shortPeer } from '../../utils/p2p'
 import { P2P_SETTINGS_PATH } from '../p2p/P2PTabs'
 import { Button, Callout, Segmented, StatusChip, useLoad } from '../ui'
+import InviteRelayConsent from '../p2p/InviteRelayConsent'
 import CommandBlock from './CommandBlock'
 import RelayLimitsDialog from '../p2psettings/RelayLimitsDialog'
 import SplitServerSetup from './SplitServerSetup'
@@ -40,6 +41,7 @@ export default function AddSplitWorker({ Step, first, addToast }) {
   const [node, setNode] = useState('')
   const [engine, setEngine] = useState('llama')
   const [name, setName] = useState('')
+  const [allowOpenRelay, setAllowOpenRelay] = useState(false)
   const [invite, setInvite] = useState(null)
   const [used, setUsed] = useState(false)
   const [minting, setMinting] = useState(false)
@@ -65,7 +67,8 @@ export default function AddSplitWorker({ Step, first, addToast }) {
       // An explicit empty node keeps the worker on this instance; no node
       // lets the server choose its only split server.
       const labels = node === THIS_SERVER ? { engine, node: '' } : node ? { engine, node } : { engine }
-      const res = await p2pNetApi.mintInvite({ kind: 'split', label: name.trim(), ttl_seconds: INVITE_TTL, labels })
+      const res = await p2pNetApi.mintInvite({ kind: 'split', label: name.trim(), ttl_seconds: INVITE_TTL, labels, allow_open_relay: allowOpenRelay })
+      setAllowOpenRelay(false)
       setInvite(res)
       setUsed(false)
     } catch (err) {
@@ -139,6 +142,7 @@ export default function AddSplitWorker({ Step, first, addToast }) {
 
       <Step n={next()} id="sw-split-invite" title={t('split.add.inviteTitle')}>
         <div className="sw-split-invite">
+          {!invite && <InviteRelayConsent checked={allowOpenRelay} onChange={setAllowOpenRelay} disabled={minting} />}
           {!invite && (
             <div className="sw-split-invite__row">
               <label className="sw-split-invite__field">

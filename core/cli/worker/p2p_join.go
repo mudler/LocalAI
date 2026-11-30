@@ -23,7 +23,7 @@ import (
 type P2PJoinFlags struct {
 	Join              string   `name:"join" env:"LOCALAI_P2P_JOIN" help:"Invite link of kind model-split worker (localai://pair?...) from the server this worker lends its memory to. The worker pairs once and keeps the pairing in --p2p-state-dir, so it can start again with the same link" group:"p2p"`
 	P2PName           string   `name:"p2p-name" env:"LOCALAI_P2P_NAME" help:"Name of this worker on the server (default: the host name)" group:"p2p"`
-	P2PAllowOpenRelay bool     `name:"p2p-allow-open-relay" env:"LOCALAI_P2P_ALLOW_OPEN_RELAY" help:"Connect through an open relay that the invite names. Anyone can use an open relay; the traffic is encrypted end to end, but the relay sees who talks to whom" group:"p2p"`
+	P2PAllowOpenRelay bool     `name:"p2p-allow-open-relay" env:"LOCALAI_P2P_ALLOW_OPEN_RELAY" help:"Allow an open relay to carry traffic or help establish a direct connection. Traffic stays encrypted, but the relay sees which peers connect" group:"p2p"`
 	P2PListen         []string `name:"p2p-listen" env:"LOCALAI_P2P_LISTEN_MADDRS" help:"Listen multiaddrs of the P2P host (default: TCP and QUIC on every interface, random ports). A fixed, open port gives the server a direct path" group:"p2p"`
 	P2PBootstrap      []string `name:"p2p-bootstrap" env:"LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS" help:"Bootstrap peers of the P2P host, multiaddrs that end in /p2p/<peer ID> (default: the public bootstrap peers while the public DHT is on)" group:"p2p"`
 	P2PNoPublicDHT    bool     `name:"p2p-no-public-dht" env:"LOCALAI_P2P_NO_PUBLIC_DHT" help:"Do not use the public DHT, which finds public relays that coordinate hole punching" group:"p2p"`
@@ -63,9 +63,6 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 	if link.Kind != p2ppair.KindSplit {
 		return nil, fmt.Errorf("%w (it is of kind %s)", errNotSplitInvite, link.Kind)
 	}
-	if err := os.MkdirAll(stateDir, 0o700); err != nil {
-		return nil, err
-	}
 	name := f.P2PName
 	if name == "" {
 		name, _ = os.Hostname()
@@ -78,13 +75,15 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 	if reuse && rec.Engine != "" && rec.Engine != engine {
 		return nil, fmt.Errorf("the pairing in %s is for the %s engine; use another --p2p-state-dir for this engine", stateDir, rec.Engine)
 	}
-	if !reuse {
-		if link.Expired(time.Now()) {
-			return nil, pairclient.ErrExpired
-		}
-		if len(link.Open) > 0 && !f.P2PAllowOpenRelay {
-			return nil, fmt.Errorf("%w; pass --p2p-allow-open-relay to connect through it anyway", pairclient.ErrOpenRelay)
-		}
+	if !reuse && link.Expired(time.Now()) {
+		return nil, pairclient.ErrExpired
+	}
+	// A saved pairing skips redemption, but still dials routes from this link.
+	if link.RequiresOpenRelayConsent() && !f.P2PAllowOpenRelay {
+		return nil, fmt.Errorf("%w; pass --p2p-allow-open-relay to use it", pairclient.ErrOpenRelay)
+	}
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return nil, err
 	}
 
 	cfg := p2pnet.Config{

@@ -32,7 +32,7 @@ The error codes of `PairJSON`:
 |---|---|
 | `invalid_link` | The text is not an invite link. |
 | `expired` | The invite has expired. |
-| `open_relay` | The link names an open relay, and `allowOpenRelay` is false. |
+| `open_relay` | The link names an open carrier or a public relay hint, and `allowOpenRelay` is false. |
 | `gone` | The server refused the code: it was used, cancelled or expired. |
 | `too_many_tries` | The server saw too many wrong codes from this device or its relay. |
 | `wrong_server` | Another peer answered than the one of the link. |

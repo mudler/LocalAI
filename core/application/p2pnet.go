@@ -73,6 +73,7 @@ type p2pNet struct {
 	// relayFactory builds the relay manager; nil when this build has none
 	// (relay operations then answer 503).
 	relayFactory func(relayManagerConfig) (relayManager, error)
+	newHost      func(context.Context, p2pnet.Config) (*p2pnet.Host, error)
 	// reloadInterval overrides p2pReloadInterval in tests.
 	reloadInterval time.Duration
 	// isLANAddr overrides p2pnet.IsLANAddr in tests, which have no private
@@ -95,14 +96,15 @@ type p2pRuntime struct {
 	mode config.P2PMode
 	cfg  config.P2PSettings
 
-	host   *p2pnet.Host
-	gate   *p2pnet.Allowlist
-	pair   *p2ppair.Service
-	relays relayManager
-	split  *p2psplit.Manager
-	srv    *http.Server
-	sub    messaging.Subscription
-	limit  *globalLimiter
+	manageRelays bool
+	host         *p2pnet.Host
+	gate         *p2pnet.Allowlist
+	pair         *p2ppair.Service
+	relays       relayManager
+	split        *p2psplit.Manager
+	srv          *http.Server
+	sub          messaging.Subscription
+	limit        *globalLimiter
 	// signInLimit counts wrong device credentials per peer only. A paired
 	// peer's identity is proven by the connection, so a source bucket
 	// (shared by every peer behind one relay or NAT) would only let one
@@ -137,7 +139,7 @@ type p2pRuntime struct {
 
 func (a *Application) p2p() *p2pNet {
 	a.p2pNetOnce.Do(func() {
-		a.p2pNet = &p2pNet{app: a, relayFactory: newRelayManager}
+		a.p2pNet = &p2pNet{app: a, relayFactory: newRelayManager, newHost: p2pnet.New}
 		a.p2pNet.tunnels.n = a.p2pNet
 	})
 	return a.p2pNet
@@ -262,16 +264,12 @@ func (n *p2pNet) runtime() (*p2pRuntime, config.P2PMode) {
 
 // p2pHostConfig is the host configuration of a mode other than off. In mode
 // share it also returns the allowlist of the host.
-func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string) (p2pnet.Config, *p2pnet.Allowlist, error) {
+func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, overrides []string) (p2pnet.Config, *p2pnet.Allowlist, error) {
 	boot, err := p2pnet.ParsePeerAddrs(s.BootstrapPeers)
 	if err != nil {
 		return p2pnet.Config{}, nil, fmt.Errorf("p2p_bootstrap_peers: %w", err)
 	}
-	var relayAddrs []string
-	for _, r := range s.Relays {
-		relayAddrs = append(relayAddrs, r.Addr)
-	}
-	static, err := p2pnet.ParsePeerAddrs(relayAddrs)
+	static, err := selectedRelayPeers(overrides, s.Relays)
 	if err != nil {
 		return p2pnet.Config{}, nil, fmt.Errorf("p2p_relays: %w", err)
 	}
@@ -280,6 +278,7 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string) (p2
 		PublicDHT:      !s.DisablePublicDHT,
 		BootstrapPeers: boot,
 		StaticRelays:   static,
+		FixedRelays:    true,
 		MDNS:           !s.DisableMDNS,
 		UserAgent:      "localai/" + internal.Version,
 	}
@@ -317,18 +316,28 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 	if err != nil {
 		return nil, mode, err
 	}
-	pc, gate, err := p2pHostConfig(mode, s, idPath)
+	pc, gate, err := p2pHostConfig(mode, s, idPath, appCfg.P2PRelayOverrides)
 	if err != nil {
 		return nil, mode, err
 	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(appContext(appCfg)))
-	host, err := p2pnet.New(ctx, pc)
+	host, err := n.newHost(ctx, pc)
 	if err != nil {
 		cancel()
 		return nil, mode, err
 	}
+	// Startup overrides shadow the managed setting without rewriting it.
+	// Never let the manager probe or sync relays from a shadowed source.
+	managed := appCfg.P2PRelayOverrides == nil && len(pc.StaticRelays) != 0
+	if !managed {
+		s.Relays = nil
+	}
+	if len(pc.StaticRelays) == 0 {
+		s.NoRelayPaired = true
+	}
 	rt := &p2pRuntime{
-		net: n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel,
+		manageRelays: managed,
+		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
 	}
 	if mode == config.P2PModeShare {
@@ -372,10 +381,13 @@ func (rt *p2pRuntime) startShare() error {
 		pcfg.OwnerName = app.p2pOwnerName
 		pcfg.DeviceLimit = app.p2pDeviceLimit
 	}
-	if rt.net.relayFactory != nil {
+	if rt.manageRelays && rt.net.relayFactory != nil {
 		rm, err := rt.net.relayFactory(relayManagerConfig{
-			Host: rt.host, LoadRelays: app.p2pRelays, SaveRelays: app.saveP2PRelays, PairedPeers: rt.pairedPeerStrings,
-			NodePeers: rt.splitNodePeers,
+			Host:        rt.host,
+			LoadRelays:  func() []config.P2PRelay { return slices.Clone(rt.cfg.Relays) },
+			SaveRelays:  app.saveP2PRelays,
+			PairedPeers: rt.pairedPeerStrings,
+			NodePeers:   rt.splitNodePeers,
 		})
 		if err != nil {
 			return fmt.Errorf("p2p: relay manager: %w", err)
@@ -480,8 +492,7 @@ const maxRelayHints = 2
 // relayHints are the public relays on which the host holds a reservation,
 // for the h key of an invite: at most maxRelayHints, one address each. The
 // relays of the settings are left out, because an invite names them as
-// carriers. With the public DHT off, AutoRelay finds no public relay, and
-// there are none.
+// carriers. Static reservations do not depend on public DHT discovery.
 func (rt *p2pRuntime) relayHints() []p2pnet.AddrInfo {
 	return rt.publicReservations(maxRelayHints)
 }
@@ -490,9 +501,6 @@ func (rt *p2pRuntime) relayHints() []p2pnet.AddrInfo {
 // that are not relays of the settings, at most limit of them (all when limit
 // is zero or less).
 func (rt *p2pRuntime) publicReservations(limit int) []p2pnet.AddrInfo {
-	if rt.cfg.DisablePublicDHT {
-		return nil
-	}
 	carriers := map[string]bool{}
 	for _, r := range rt.relayList() {
 		carriers[r.ID] = true

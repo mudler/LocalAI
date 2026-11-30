@@ -578,7 +578,7 @@ describe('invite preview', () => {
     type('Invite link', invite({ open: true }))
     expect(within(screen.getByTestId('invite-open-relay')).getByText('The link names an open relay')).toBeTruthy()
     expect((screen.getByTestId('invite-submit') as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Connect through the open relay that the link names' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allow the open relay in this invite' }))
     expect((screen.getByTestId('invite-submit') as HTMLButtonElement).disabled).toBe(false)
   })
 

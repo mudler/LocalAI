@@ -113,6 +113,9 @@ func (e *NoDirectPathError) Is(target error) bool { return target == ErrNoDirect
 type DialOption func(*dialOptions)
 
 type dialOptions struct {
+	explicitCarriers bool
+	beforeRelay      func(context.Context, []peer.AddrInfo)
+
 	addrs     []ma.Multiaddr
 	relays    []peer.AddrInfo
 	hints     []peer.AddrInfo
@@ -136,9 +139,19 @@ func WithAddrs(addrs ...ma.Multiaddr) DialOption {
 
 // WithRelays adds relays through which the peer may be reached. Dial adds a
 // circuit address through each relay; it does no lookup. These relays may
-// carry application data, also when they limit the connection.
+// carry application data, also when they limit the connection. An explicitly
+// empty list permits no carrier, even if the host has a static fallback.
 func WithRelays(relays ...peer.AddrInfo) DialOption {
-	return func(o *dialOptions) { o.relays = append(o.relays, relays...) }
+	return func(o *dialOptions) {
+		o.explicitCarriers = true
+		o.relays = append(o.relays, relays...)
+	}
+}
+
+// BeforeRelay runs after the direct attempt fails, before a carrier is
+// tried. Only named carriers allowed by this host are passed to prepare.
+func BeforeRelay(prepare func(context.Context, []AddrInfo)) DialOption {
+	return func(o *dialOptions) { o.beforeRelay = prepare }
 }
 
 // WithHints adds hint relays: public relays on which the peer holds a
@@ -187,6 +200,27 @@ func WithNeed(n Need) DialOption {
 // failed, or at once when the caller gave hints and no address or relay.
 func (n *Host) Dial(ctx context.Context, p peer.ID, proto protocol.ID, opts ...DialOption) (net.Conn, error) {
 	o := newDialOptions(opts)
+	hadHints := len(o.hints) > 0
+	if n.fixedRelays {
+		// Use the operator's transports even when an invite names the same
+		// relay with a different address. Keep hints as hints: they never
+		// grant permission to carry application streams.
+		selectNamed := func(named []peer.AddrInfo) []peer.AddrInfo {
+			var selected []peer.AddrInfo
+			for _, relay := range n.static {
+				if slices.ContainsFunc(named, func(r peer.AddrInfo) bool { return r.ID == relay.ID }) {
+					selected = append(selected, relay)
+				}
+			}
+			return selected
+		}
+		o.relays = selectNamed(o.relays)
+		// Keep the hint addresses from the invite for the existing public-IP
+		// filter. A DNS address supplied by an invite is not a trusted hint.
+		o.hints = slices.DeleteFunc(o.hints, func(h peer.AddrInfo) bool {
+			return !slices.ContainsFunc(n.static, func(r peer.AddrInfo) bool { return r.ID == h.ID })
+		})
+	}
 	ps := n.h.Peerstore()
 	if len(o.addrs) > 0 {
 		ps.AddAddrs(p, o.addrs, peerstore.TempAddrTTL)
@@ -204,14 +238,41 @@ func (n *Host) Dial(ctx context.Context, p peer.ID, proto protocol.ID, opts ...D
 	}
 	// A hint guards the peer even when none of its addresses is usable: the
 	// link said that the peer's relays are public.
-	n.hints.note(p, carriers, len(named) > 0)
+	n.hints.note(p, carriers, o.explicitCarriers || len(named) > 0 || (n.fixedRelays && hadHints))
 	hints := usableHints(named, n.privateHints)
+	if n.fixedRelays || o.explicitCarriers || o.beforeRelay != nil {
+		implicit := n.fixedRelays && !o.explicitCarriers && !hadHints && len(n.static) > 0
+		fallback := implicit || len(carriers) > 0 || len(hints) > 0
+		direct := network.WithForceDirectDial(ctx, "prefer direct P2P")
+		if fallback {
+			var cancel context.CancelFunc
+			direct, cancel = directAttemptContext(direct)
+			defer cancel()
+		}
+		s, err := n.h.NewStream(direct, p, proto)
+		if err == nil {
+			return n.checkDialRoute(s, o, carriers)
+		}
+		if !fallback || ctx.Err() != nil {
+			return nil, err
+		}
+		if implicit {
+			// These routes are not invite-authorized carriers. Do not mark
+			// them as such for a peer previously guarded by a hint.
+			if _, err := n.addCircuits(p, n.static); err != nil {
+				return nil, err
+			}
+		}
+		if o.beforeRelay != nil && len(carriers) > 0 {
+			o.beforeRelay(ctx, slices.DeleteFunc(slices.Clone(o.relays), func(r peer.AddrInfo) bool { return !slices.Contains(carriers, r.ID) }))
+		}
+	}
 
 	var firstErr error
-	if len(hints) == 0 || len(o.addrs) > 0 || len(carriers) > 0 {
+	if len(hints) == 0 || (!o.explicitCarriers && len(o.addrs) > 0) || len(carriers) > 0 {
 		s, err := n.openStream(ctx, p, proto, o.punchWait)
 		if err == nil {
-			return n.checkNeed(s, o.need)
+			return n.checkDialRoute(s, o, carriers)
 		}
 		if len(hints) == 0 || ctx.Err() != nil {
 			return nil, err
@@ -225,7 +286,26 @@ func (n *Host) Dial(ctx context.Context, p peer.ID, proto protocol.ID, opts ...D
 		}
 		return nil, err
 	}
+	return n.checkDialRoute(s, o, carriers)
+}
+
+// A previously opened circuit can survive changes to the peerstore or a
+// different invite for the same peer. Check the actual stream before use.
+func (n *Host) checkDialRoute(s network.Stream, o dialOptions, carriers []peer.ID) (net.Conn, error) {
+	if addr := s.Conn().RemoteMultiaddr(); o.explicitCarriers && isRelayed(addr) && !slices.Contains(carriers, relayOf(addr)) {
+		_ = s.Reset()
+		return nil, &NoDirectPathError{Peer: s.Conn().RemotePeer(), Relay: relayOf(addr)}
+	}
 	return n.checkNeed(s, o.need)
+}
+
+// Reserve at least half the caller's remaining budget for the fallback.
+func directAttemptContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	budget := 3 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(deadline)/2)
+	}
+	return context.WithTimeout(ctx, budget)
 }
 
 // usableHints returns hints with only the addresses that Dial may use, one

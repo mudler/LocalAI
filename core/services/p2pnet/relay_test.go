@@ -131,3 +131,42 @@ var _ = Describe("Need", func() {
 		Entry("any need on unknown limits", p2pnet.Need{Bytes: 1}, p2pnet.Path{Limited: true}, false),
 	)
 })
+
+var _ = Describe("fixed relay policy", func() {
+	It("dials directly before a selected relay and uses it only on failure", func() {
+		relay := newTestRelay(relayv2.DefaultResources())
+		gate := p2pnet.NewAllowlist()
+		server := newHost(p2pnet.Config{Gate: gate})
+		client := newHost(p2pnet.Config{StaticRelays: []peer.AddrInfo{relay.info()}, FixedRelays: true, NoReservations: true})
+		pair(server, client)
+		ln, err := server.Listen(protoTest, nil)
+		Expect(err).NotTo(HaveOccurred())
+		serve(ln, echo)
+		c, err := client.Dial(dialCtx(), server.ID(), protoTest)
+		Expect(err).NotTo(HaveOccurred())
+		_ = c.Close()
+		Expect(relay.h.Network().ConnsToPeer(client.ID())).To(BeEmpty())
+		hidden := newHost(p2pnet.Config{ListenAddrs: noListen, StaticRelays: []peer.AddrInfo{relay.info()}, FixedRelays: true, Gate: gate})
+		Eventually(func() bool { return relay.reserved(hidden.ID()) }, 10*time.Second).Should(BeTrue())
+		ln, err = hidden.Listen(protoTest, nil)
+		Expect(err).NotTo(HaveOccurred())
+		serve(ln, echo)
+		c, err = client.Dial(dialCtx(), hidden.ID(), protoTest)
+		Expect(err).NotTo(HaveOccurred())
+		_ = c.Close()
+		Expect(client.Path(hidden.ID()).Relay).To(Equal(relay.info().ID))
+	})
+	It("never tries an unselected invite relay, including in direct-only mode", func() {
+		excluded := newTestRelay(relayv2.DefaultResources())
+		unavailable := newTestRelay(relayv2.DefaultResources())
+		selected := unavailable.info()
+		unavailable.stop()
+		target := newHost(p2pnet.Config{ListenAddrs: noListen})
+		for _, relays := range [][]peer.AddrInfo{nil, {selected}} {
+			client := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: relays, NoReservations: true})
+			_, err := client.Dial(dialCtx(), target.ID(), protoTest, p2pnet.WithRelays(selected, excluded.info()))
+			Expect(err).To(HaveOccurred())
+			Expect(excluded.h.Network().ConnsToPeer(client.ID())).To(BeEmpty())
+		}
+	})
+})

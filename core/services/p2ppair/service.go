@@ -74,7 +74,7 @@ type Config struct {
 	Relays RelaySource
 	// Hints returns the public relays on which the server holds a
 	// reservation, each with one transport address. A link names at most
-	// maxLinkHints of them, unless the request sets OmitRelayHints; relays
+	// maxLinkHints of them with AllowOpenRelay and without OmitRelayHints; relays
 	// that Relays lists are left out, because they go in the link as
 	// carriers. May be nil: links carry no hints.
 	Hints func() []peer.AddrInfo
@@ -136,7 +136,7 @@ type MintRequest struct {
 	Relays RelayMode
 	// RelayIDs names the relays for RelayExplicit.
 	RelayIDs []string
-	// AllowOpenRelay lets the invite name open relays.
+	// AllowOpenRelay lets the invite name open carriers and public relay hints.
 	AllowOpenRelay bool
 	// OmitLANAddrs keeps the local network addresses of the server out of
 	// the link. They reveal the layout of that network to whoever holds the
@@ -238,14 +238,14 @@ func (s *Service) Mint(ctx context.Context, req MintRequest) (*Minted, error) {
 	link.Addrs, public = s.directAddrs(req.OmitLANAddrs)
 	var warns []Warning
 	link.Relays, link.Open = relayInfos(relays)
-	if !req.OmitRelayHints {
+	if req.AllowOpenRelay && !req.OmitRelayHints {
 		link.Hints = s.relayHints(ctx, link.Relays)
 	}
 	info := PassInfo{Registered: pass != "", Reason: reason}
 	if pass != "" {
 		info.RelayID, info.Label, info.Open = passRelay.ID, passRelay.Label, passRelay.Open
 	}
-	if len(link.Open) > 0 {
+	if link.RequiresOpenRelayConsent() {
 		warns = append(warns, WarnOpenRelay)
 	}
 	if len(link.Relays) == 0 {

@@ -30,6 +30,13 @@ func newP2PTestApp(mode string, dataPath string, db *gorm.DB) *Application {
 		ListenAddrs: []string{"/ip4/127.0.0.1/tcp/0"},
 	}
 	a := &Application{applicationConfig: cfg, authDB: db}
+	// Exercise manager/admin lifecycle without ever resolving the public relay.
+	a.p2p().newHost = func(ctx context.Context, pc p2pnet.Config) (*p2pnet.Host, error) {
+		if len(pc.StaticRelays) == 1 && pc.StaticRelays[0].ID.String() == publicRelayID {
+			pc.StaticRelays = nil
+		}
+		return p2pnet.New(ctx, pc)
+	}
 	a.p2p().reloadInterval = 200 * time.Millisecond
 	DeferCleanup(a.StopP2PNet)
 	return a
@@ -39,6 +46,11 @@ var _ = Describe("P2P layer lifecycle", func() {
 	It("runs nothing in mode off", func() {
 		dir := GinkgoT().TempDir()
 		a := newP2PTestApp("off", dir, nil)
+		a.ApplicationConfig().P2PRelayOverrides = []string{"/dns4/relay.localai.io/tcp/4001/p2p/" + publicRelayID}
+		a.p2p().newHost = func(context.Context, p2pnet.Config) (*p2pnet.Host, error) {
+			Fail("off mode attempted to start networking")
+			return nil, nil
+		}
 		Expect(a.StartP2PNet()).To(Succeed())
 		rt, mode := a.p2p().runtime()
 		Expect(rt).To(BeNil())
@@ -92,14 +104,14 @@ var _ = Describe("P2P layer lifecycle", func() {
 
 	It("runs no mDNS and holds no relay reservation in mode connect", func() {
 		s := config.P2PSettings{Relays: []config.P2PRelay{{Addr: "/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}}}
-		pc, gate, err := p2pHostConfig(config.P2PModeConnect, s, "id.key")
+		pc, gate, err := p2pHostConfig(config.P2PModeConnect, s, "id.key", nil)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(gate).To(BeNil())
 		Expect(pc.MDNS).To(BeFalse(), "nobody dials this host, so it announces nothing on the local network")
 		Expect(pc.NoReservations).To(BeTrue())
 		Expect(pc.ListenAddrs).To(BeNil(), "a hole punch still needs a listener")
 
-		pc, gate, err = p2pHostConfig(config.P2PModeShare, s, "id.key")
+		pc, gate, err = p2pHostConfig(config.P2PModeShare, s, "id.key", nil)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(gate).ToNot(BeNil())
 		Expect(pc.MDNS).To(BeTrue())

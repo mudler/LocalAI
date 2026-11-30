@@ -352,16 +352,22 @@ var _ = Describe("local-ai p2p pair", func() {
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	It("refuses an invite that names an open relay unless told otherwise", func() {
+	DescribeTable("requires consent before writing the identity", func(hint bool) {
 		link := validLink(func(l *p2ppair.Link) {
 			ai, err := p2pnet.ParseAddrInfo("/ip4/203.0.113.7/tcp/4001/p2p/" + newPeerIDText())
 			Expect(err).ToNot(HaveOccurred())
-			l.Relays = append(l.Relays, ai)
-			l.Open = []int{0}
+			if hint {
+				l.Hints = append(l.Hints, ai)
+			} else {
+				l.Relays = append(l.Relays, ai)
+				l.Open = []int{0}
+			}
 		})
-		_, err := runP2P("pair", "--invite", link)
+		dir := GinkgoT().TempDir()
+		_, err := runP2P("pair", "--invite", link, "--data-path", dir)
 		Expect(err).To(MatchError(ContainSubstring("--allow-open-relay")))
-	})
+		Expect(filepath.Join(dir, "p2p", "identity.key")).NotTo(BeAnExistingFile())
+	}, Entry("open carrier", false), Entry("public hint", true))
 })
 
 var _ = Describe("local-ai p2p forward", func() {

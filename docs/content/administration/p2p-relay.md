@@ -11,8 +11,7 @@ A **relay** is a small server on the public internet. It passes the traffic of
 two machines that cannot connect directly. Use one when both machines are
 behind routers that block direct connections. See [P2P]({{% relref "/administration/p2p" %}}).
 
-The project does not run public relays, so you run your own. A relay needs no
-models and no web UI. A small virtual machine is enough.
+LocalAI provides an open relay at `relay.localai.io`. To control who can use a relay, run your own gated relay instead. A relay needs no models or web UI.
 
 LocalAI relays follow the libp2p
 [circuit relay v2](https://github.com/libp2p/specs/blob/master/relay/circuit-v2.md)

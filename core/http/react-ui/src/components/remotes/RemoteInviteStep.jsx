@@ -75,7 +75,7 @@ export default function RemoteInviteStep({ invite }) {
             <dd>{t('invite.preview.expiresAt', { when: relativeTime(link.expiresAt, i18n.language) })}</dd>
           </dl>
         )}
-        {link && !problem && link.relays.some(r => r.open) && (
+        {link && !problem && link.requiresOpenRelayConsent && (
           <Callout tone="warn" testId="remote-invite-open-relay">{t('invite.openRelay')}</Callout>
         )}
 

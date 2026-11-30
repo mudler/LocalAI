@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/cli/removedoptions"
 	"github.com/mudler/LocalAI/core/config"
@@ -50,4 +51,22 @@ func (r *RunCMD) resolveP2PMode() error {
 	}
 	xlog.Info(msg)
 	return nil
+}
+
+func (r *RunCMD) resolveP2PRelayOverrides() ([]string, error) {
+	entries := r.P2PRelay
+	source := "--p2p-relay"
+	if entries == nil {
+		source = "LOCALAI_P2P_RELAYS"
+		raw, set := os.LookupEnv(source)
+		if !set {
+			return nil, nil
+		}
+		entries = strings.Split(raw, ",")
+	}
+	addrs, err := config.ParseP2PRelayOverrides(entries)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", source, err)
+	}
+	return addrs, nil
 }

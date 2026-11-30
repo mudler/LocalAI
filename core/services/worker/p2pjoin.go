@@ -106,7 +106,7 @@ func joinP2P(ctx context.Context, cfg *Config) (*p2pJoin, error) {
 		if link.Expired(time.Now()) {
 			return nil, pairclient.ErrExpired
 		}
-		if len(link.Open) > 0 && !cfg.AllowOpenRelay {
+		if link.RequiresOpenRelayConsent() && !cfg.AllowOpenRelay {
 			return nil, fmt.Errorf("%w; pass --allow-open-relay to connect through it anyway", pairclient.ErrOpenRelay)
 		}
 	}

@@ -64,7 +64,7 @@ func (rt *p2pRuntime) Relays(context.Context) []p2ppair.Relay {
 		if err != nil {
 			continue
 		}
-		out = append(out, p2ppair.Relay{ID: r.ID, Label: r.Label, Addr: addr, Open: r.Mode == "open"})
+		out = append(out, p2ppair.Relay{ID: r.ID, Label: r.Label, Addr: addr, Open: r.Mode != "gated"})
 	}
 	return out
 }

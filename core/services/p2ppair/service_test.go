@@ -296,14 +296,20 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 				withHints(func() []peer.AddrInfo { return hints })
 			})
 
+			It("omits public hints without open-relay consent", func() {
+				m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone})
+				Expect(m.Link.Hints).To(BeEmpty())
+				Expect(m.Warnings).To(Equal([]p2ppair.Warning{p2ppair.WarnNoRelay}))
+			})
+
 			It("puts at most two in the link, which parses with them", func() {
-				m := mint(p2ppair.MintRequest{})
+				m := mint(p2ppair.MintRequest{AllowOpenRelay: true})
 				Expect(hintIDs(m.Link)).To(Equal([]peer.ID{hints[0].ID, hints[1].ID}))
 				parsed, err := p2ppair.ParseLink(m.Link.String())
 				Expect(err).NotTo(HaveOccurred())
 				Expect(parsed.HintAddrStrings()).To(Equal(m.Link.HintAddrStrings()))
 				Expect(m.Link.Pass).To(Equal("pass-g1"), "the pass stays on the gated relay")
-				Expect(m.Invite.RelayIDs).To(Equal([]string{"g1", "g2"}), "the invite row never keeps a hint")
+				Expect(m.Invite.RelayIDs).To(Equal([]string{"g1", "g2", "open"}), "the invite row never keeps a hint")
 			})
 
 			It("leaves out a relay the server knows, the server itself and a repeat", func() {
@@ -318,7 +324,7 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 					hints[0], hints[0],
 					{ID: newPeer()},
 				}
-				m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone})
+				m := mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone})
 				Expect(hintIDs(m.Link)).To(Equal([]peer.ID{hints[3].ID}),
 					"a gated or open relay of the settings goes in r with its pass, never as a hint")
 				_, err = p2ppair.ParseLink(m.Link.String())
@@ -326,40 +332,41 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 			})
 
 			It("keeps the hints in mode none, and drops them when the request says so", func() {
-				m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone})
+				m := mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone})
 				Expect(m.Link.Relays).To(BeEmpty())
 				Expect(m.Link.Hints).To(HaveLen(2))
-				m = mint(p2ppair.MintRequest{OmitRelayHints: true})
+				m = mint(p2ppair.MintRequest{AllowOpenRelay: true, OmitRelayHints: true})
 				Expect(m.Link.Hints).To(BeEmpty())
 				Expect(m.Link.String()).NotTo(ContainSubstring("&h="))
 			})
 
 			It("has none when the source is nil or empty", func() {
 				withHints(nil)
-				Expect(mint(p2ppair.MintRequest{}).Link.Hints).To(BeEmpty())
+				Expect(mint(p2ppair.MintRequest{AllowOpenRelay: true}).Link.Hints).To(BeEmpty())
 				withHints(func() []peer.AddrInfo { return nil })
-				Expect(mint(p2ppair.MintRequest{}).Link.Hints).To(BeEmpty())
+				Expect(mint(p2ppair.MintRequest{AllowOpenRelay: true}).Link.Hints).To(BeEmpty())
 			})
 
 			It("warns punch_only instead of no_relay when the link has hints and no carrier", func() {
-				m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone})
-				Expect(m.Warnings).To(Equal([]p2ppair.Warning{p2ppair.WarnPunchOnly}))
+				m := mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone})
+				Expect(m.Warnings).To(ConsistOf(p2ppair.WarnPunchOnly, p2ppair.WarnOpenRelay))
 				addrs = nil
-				m = mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone})
-				Expect(m.Warnings).To(ConsistOf(p2ppair.WarnPunchOnly, p2ppair.WarnNoPublicAddr))
-				m = mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone, OmitRelayHints: true})
+				m = mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone})
+				Expect(m.Warnings).To(ConsistOf(p2ppair.WarnPunchOnly, p2ppair.WarnNoPublicAddr, p2ppair.WarnOpenRelay))
+				m = mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone, OmitRelayHints: true})
 				Expect(m.Warnings).To(ConsistOf(p2ppair.WarnNoRelay, p2ppair.WarnNoPublicAddr))
 			})
 
-			It("does not change the warnings when a carrier relay is in the link", func() {
+			It("warns about open hints alongside a gated carrier", func() {
 				addrs = nil
-				m := mint(p2ppair.MintRequest{})
+				req := p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayExplicit, RelayIDs: []string{"g1", "g2"}}
+				m := mint(req)
 				Expect(m.Link.Hints).To(HaveLen(2))
-				Expect(m.Warnings).To(BeEmpty())
+				Expect(m.Warnings).To(Equal([]p2ppair.Warning{p2ppair.WarnOpenRelay}))
 				reg.fail["g1"] = errors.New("down")
 				reg.fail["g2"] = errors.New("down")
-				m = mint(p2ppair.MintRequest{})
-				Expect(m.Warnings).To(Equal([]p2ppair.Warning{p2ppair.WarnRelayUnreachable}))
+				m = mint(req)
+				Expect(m.Warnings).To(ConsistOf(p2ppair.WarnOpenRelay, p2ppair.WarnRelayUnreachable))
 			})
 		})
 

@@ -34,6 +34,15 @@ var _ = Describe("joining a model-split worker over P2P", func() {
 		Expect(dir).ToNot(BeADirectory())
 	})
 
+	It("requires consent for a public hint even when reusing a pairing", func() {
+		dir := GinkgoT().TempDir()
+		Expect(writeJoinRecord(dir, &joinRecord{ServerPeer: serverPeer, DeviceID: "d1", Engine: "llama"})).To(Succeed())
+		f := P2PJoinFlags{Join: inviteLink(p2ppair.KindSplit) + "&h=/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}
+		_, err := f.join(context.Background(), dir, "llama")
+		Expect(err).To(MatchError(ContainSubstring("--p2p-allow-open-relay")))
+		Expect(filepath.Join(dir, "identity.key")).NotTo(BeAnExistingFile())
+	})
+
 	It("refuses a link that is not an invite", func() {
 		f := P2PJoinFlags{Join: "https://example.org"}
 		_, err := f.join(context.Background(), GinkgoT().TempDir(), "llama")
