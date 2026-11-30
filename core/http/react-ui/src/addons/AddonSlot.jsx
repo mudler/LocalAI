@@ -130,7 +130,7 @@ function ComposerButton({ items, props, label, busy, run }) {
   }
 
   return (
-    <span className="ad-menu" ref={rootRef} data-addon={first.addonId} data-testid="addon-composer"
+    <span className="ad-menu" ref={rootRef} data-testid="addon-composer"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false) }}>
       <button
         ref={buttonRef}
