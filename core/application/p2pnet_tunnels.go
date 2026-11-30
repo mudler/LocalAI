@@ -126,14 +126,13 @@ func (t *p2pTunnels) startLocked(tn remotes.Tunnel) (int, error) {
 	if err != nil {
 		return fail(err)
 	}
-	dial := []p2pnet.DialOption{p2pnet.WithNeed(remoteNeed)}
-	if len(tn.Relays) > 0 {
-		o, err := p2pnet.RelaysOption(tn.Relays)
-		if err != nil {
-			return fail(err)
-		}
-		dial = append(dial, o)
+	// A saved tunnel inherits the invite's carrier policy. An empty list
+	// explicitly forbids carriers, even on a fresh host with static relays.
+	carriers, err := p2pnet.RelaysOption(tn.Relays)
+	if err != nil {
+		return fail(err)
 	}
+	dial := []p2pnet.DialOption{p2pnet.WithNeed(remoteNeed), carriers}
 	if len(tn.Addrs) > 0 {
 		o, err := p2pnet.AddrsOption(tn.Addrs)
 		if err != nil {
