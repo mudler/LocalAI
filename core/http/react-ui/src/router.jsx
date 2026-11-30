@@ -376,6 +376,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
   },
   {
+    path: '/reset-password',
+    element: <Login />,
+    errorElement: <RouteError />,
+  },
+  {
     path: '/app',
     element: <RequireAuth><AddonRegistryProvider><NavigationProvider><App /></NavigationProvider></AddonRegistryProvider></RequireAuth>,
     errorElement: <RouteError />,

@@ -241,6 +241,13 @@ The collections service is the knowledge base that the chats search. The old
 | `--auth-registration-mode` | `open` | Registration mode: `open`, `approval`, or `invite` | `$LOCALAI_REGISTRATION_MODE` |
 | `--disable-local-auth` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only setups) | `$LOCALAI_DISABLE_LOCAL_AUTH` |
 
+| `--smtp-host` | | Outbound SMTP server hostname for auth emails | `$LOCALAI_SMTP_HOST` |
+| `--smtp-port` | `587` | Outbound SMTP server port | `$LOCALAI_SMTP_PORT` |
+| `--smtp-user` | | Outbound SMTP username | `$LOCALAI_SMTP_USER` |
+| `--smtp-password` | | Outbound SMTP password | `$LOCALAI_SMTP_PASSWORD` |
+| `--smtp-from` | | Sender email address for outbound auth emails | `$LOCALAI_SMTP_FROM` |
+| `--smtp-tls` | `starttls` | Outbound SMTP TLS mode (`starttls`, `tls`, or `none`) | `$LOCALAI_SMTP_TLS` |
+
 See [Authentication & Authorization]({{%relref "/administration/authentication" %}}) for full documentation.
 
 ## Chats Flags
