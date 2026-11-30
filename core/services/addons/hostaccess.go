@@ -3,6 +3,8 @@ package addons
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"sort"
@@ -14,6 +16,16 @@ import (
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
 )
+
+// sourceFingerprint binds a review to the exact configured library URL without
+// copying potentially private registry or repository names into the approval.
+func sourceFingerprint(url string) string {
+	if url == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(url))
+	return hex.EncodeToString(sum[:])
+}
 
 // OfficialReceipt reports whether a package came from the official add-on
 // library that LocalAI ships and carries the official signature. The source ID
@@ -117,6 +129,7 @@ func (m *Manager) HostAccessInstalled(ctx context.Context) ([]HostAccessInstalle
 
 // HostAccessRelease is what the verified, staged package of a release asks for.
 type HostAccessRelease struct {
+	SourceFingerprint               string
 	AddonID, Title, Version, Digest string
 	Official, Installed             bool
 	// Signer is who signed the package, for a source that is not official.
@@ -136,7 +149,7 @@ const previewKeep = 10 * time.Minute
 // previewMax bounds the answers kept.
 const previewMax = 32
 
-type previewKey struct{ source, addon, version, digest, artifact string }
+type previewKey struct{ source, sourceURL, addon, version, digest, artifact string }
 
 type previewEntry struct {
 	rel  HostAccessRelease
@@ -189,7 +202,7 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 		// A moving tag names no fixed bytes: always read it.
 		out, e = m.stagePreview(ctx, r)
 	} else {
-		out, e = m.previews.get(ctx, previewKey{sourceID, addonID, version, r.Digest, r.Artifact}, func() (HostAccessRelease, error) { return m.stagePreview(ctx, r) })
+		out, e = m.previews.get(ctx, previewKey{sourceID, r.SourceURL, addonID, version, r.Digest, r.Artifact}, func() (HostAccessRelease, error) { return m.stagePreview(ctx, r) })
 	}
 	if e != nil {
 		return HostAccessRelease{}, e
@@ -283,7 +296,7 @@ func indexHint(r catalog.Release) (HostAccessRelease, bool) {
 		return HostAccessRelease{}, false
 	}
 	out := HostAccessRelease{AddonID: r.ID, Title: r.ID, Version: r.Version, FromIndex: true,
-		Official: r.Official && r.Policy.RequireSignature, Signer: r.Signer,
+		SourceFingerprint: sourceFingerprint(r.SourceURL), Official: r.Official && r.Policy.RequireSignature, Signer: r.Signer,
 		Required: slices.Clone(r.HostOperations.Required), Optional: slices.Clone(r.HostOperations.Optional)}
 	if r.Mutable {
 		out.Unpinned = true
@@ -313,7 +326,7 @@ func (m *Manager) stagePreview(ctx context.Context, r catalog.Release) (HostAcce
 		return HostAccessRelease{}, e
 	}
 	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
-		Official: OfficialReceipt(rc), Signer: rc.Signer}
+		SourceFingerprint: sourceFingerprint(rc.SourceURL), Official: OfficialReceipt(rc), Signer: rc.Signer}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 		out.Title = u.Title.Default()
 	}

@@ -91,7 +91,7 @@ func (o *HostGrantsOwner) fileCall(ctx context.Context, a contract.Actor, call H
 	// deployment locks them (sign-in off, or a policy file that is the only
 	// source), nothing can be staged either, and the answer says why.
 	if call.Op == HostGrantsFileBegin && o.cfg.Locked {
-		return nil, hgErr(403, HostGrantsLocked, o.lockedText())
+		return nil, o.lockedError()
 	}
 	switch call.Op {
 	case HostGrantsFileBegin:

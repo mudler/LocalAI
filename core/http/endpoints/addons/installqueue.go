@@ -163,7 +163,7 @@ func installStatus(p managerpkg.InstallProgress) *galleryop.OpStatus {
 func queueError(e error) *AddonError {
 	var he *gateway.HostGrantsError
 	if errors.As(e, &he) {
-		return &AddonError{Type: he.Type, Code: he.Status, Message: he.Message}
+		return &AddonError{Type: he.Type, Code: he.Status, Message: he.Message, LockedReason: he.LockedReason, Operation: he.Operation}
 	}
 	if errors.Is(e, managerpkg.ErrConflict) {
 		return &AddonError{Type: "addon_error", Code: 409, Message: "The add-on is installed already or another operation on it is in progress"}

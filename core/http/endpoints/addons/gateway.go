@@ -22,6 +22,8 @@ import (
 
 // AddonError is the error object of every failure response of the addon endpoints.
 type AddonError struct {
+	LockedReason string `json:"lockedReason,omitempty"`
+	Operation    string `json:"operation,omitempty"`
 	// Type is addon_error, outcome_unknown when a mutation may have run,
 	// proposal_unavailable when a proposal call could not be served and the
 	// same call can be repeated by the same proposal ID after reading it, or

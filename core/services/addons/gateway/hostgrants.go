@@ -109,9 +109,11 @@ const (
 // envelope with status 200, because typedError would map several of these
 // to other statuses than the routes answer.
 type HostGrantsError struct {
-	Type    string `json:"type"`
-	Message string `json:"message"`
-	Status  int    `json:"status"`
+	LockedReason string `json:"lockedReason,omitempty"`
+	Operation    string `json:"operation,omitempty"`
+	Type         string `json:"type"`
+	Message      string `json:"message"`
+	Status       int    `json:"status"`
 }
 
 func (e *HostGrantsError) Error() string { return e.Message }
@@ -203,10 +205,12 @@ func strictBody(raw json.RawMessage, dst any) bool {
 // owner recomputes everything it names; the manager grants only
 // approved, declared by the verified manifest and registered operations.
 type HostApproval struct {
-	Digest   string
-	Ops      []string
-	Revision uint64
-	Nonce    string
+	ReviewedSourceID, ReviewedSourceFingerprint, ReviewedSigner string
+	ReviewedOfficial                                            bool
+	Digest                                                      string
+	Ops                                                         []string
+	Revision                                                    uint64
+	Nonce                                                       string
 	// FromIndex, Reviewed and Unpinned come from the owner's record of the
 	// preview, never from the request: see addons.HostApproval.
 	FromIndex bool
@@ -216,6 +220,7 @@ type HostApproval struct {
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
 type ReleaseAccess struct {
+	SourceFingerprint       string
 	AddonID, Title, Version string
 	// Digest is the digest of the staged package.
 	Digest string
