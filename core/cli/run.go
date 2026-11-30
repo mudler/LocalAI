@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http"
 	"github.com/mudler/LocalAI/core/http/tlsconf"
+	"github.com/mudler/LocalAI/core/startup/firstinstall"
 	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/diagnostics"
 	"github.com/mudler/LocalAI/pkg/modelartifacts"
@@ -385,7 +386,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	// Claim a new local data root before TLS or the add-on carrier creates it.
 	// A new frontend or database connection need not mean a new installation.
 	firstOwnerStart := r.AddonsEnabled && (r.AddonsRole == "" || r.AddonsRole == addonRoleCombined) &&
-		!r.Distributed && r.AuthDatabaseURL == "" && claimFirstInstall(r.DataPath, r.LocalaiConfigDir)
+		!r.Distributed && r.AuthDatabaseURL == "" && firstinstall.Prepare(r.DataPath, r.LocalaiConfigDir)
 
 	tlsMaterial, err := tlsconf.Resolve(r.TLSCert, r.TLSKey, r.TLSSelfSigned, r.DataPath)
 	if err != nil {

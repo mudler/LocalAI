@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
+	"github.com/mudler/LocalAI/core/startup/firstinstall"
 )
 
 // Reject symlinks in every existing ancestor before creating owner state.
@@ -39,11 +40,19 @@ func (a *Application) openAddonHostSettings() error {
 		ExtraRegistries: c.ChatsEgressExtraRegistries, AllowedHosts: c.ChatsEgressAllowedHosts,
 		ToolProviders: c.ChatsToolProviders, AutoUpgradeAddons: c.AutoUpgradeAddons,
 	}
+	pending := c.Addons.FirstInstall && !c.Addons.DedicatedOwner && firstinstall.Pending(c.DataPath, c.DynamicConfigsDir)
 	migration := c.Addons.HostSettingsMigration
 	if !c.Addons.DedicatedOwner {
 		// The combined host has one effective configuration, already merged from
 		// startup and runtime settings. There are no frontend candidates to merge.
-		migration = hostsettings.StandaloneBootstrap(legacy, c.Addons.FirstInstall)
+		// A settings file supplied between attempts (even an unreadable or
+		// invalid one) is not proof of an untouched egress configuration.
+		fresh := false
+		if pending {
+			_, err := os.Lstat(filepath.Join(c.DynamicConfigsDir, "runtime_settings.json"))
+			fresh = os.IsNotExist(err)
+		}
+		migration = hostsettings.StandaloneBootstrap(legacy, fresh)
 	} else if migration == nil && c.Addons.MigrateHostSettings {
 		migration = &hostsettings.Migration{Mode: hostsettings.Distributed, OwnerSelected: true, Source: "effective-owner-config", Version: "1", Candidates: []hostsettings.Policy{legacy}}
 	} else if migration == nil && reflect.DeepEqual(legacy, hostsettings.Policy{}) {
@@ -54,6 +63,12 @@ func (a *Application) openAddonHostSettings() error {
 	store, err := hostsettings.Open(filepath.Join(c.Addons.Root, "host-settings.json"), migration)
 	if err != nil {
 		return err
+	}
+	if pending {
+		if err := firstinstall.Finish(c.DataPath, c.DynamicConfigsDir); err != nil {
+			_ = store.Close()
+			return err
+		}
 	}
 	var once sync.Once
 	a.addonHostSettings = store
