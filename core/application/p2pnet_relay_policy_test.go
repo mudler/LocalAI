@@ -1,10 +1,13 @@
 package application
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/p2pnet"
+	"github.com/mudler/LocalAI/core/services/p2ppair"
 )
 
 func TestSelectedRelayPeers(t *testing.T) {
@@ -50,4 +53,64 @@ func TestSelectedRelayPeers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Exercise the real mint/parse boundary without starting a host or doing DNS.
+func TestMintSelectedOpenCarrier(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		overrides []string
+		allow     bool
+		want      string
+	}{
+		{"built-in", nil, true, "/dns4/relay.localai.io/tcp/4001/p2p/" + publicRelayID},
+		{"creator off", nil, false, ""}, {"operator none", []string{"none"}, true, ""},
+		{"operator transport", []string{"/ip4/127.0.0.1/tcp/1/p2p/" + publicRelayID}, true, "/ip4/127.0.0.1/tcp/1/p2p/" + publicRelayID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			peers, err := selectedRelayPeers(tc.overrides, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := p2ppair.NewJSONStore("", "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc, err := p2ppair.NewService(store, p2ppair.Config{ServerPeer: testIdentity(t), Relays: &p2pRuntime{openCarriers: peers}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := svc.Mint(context.Background(), p2ppair.MintRequest{Kind: p2ppair.KindDevice, AllowOpenRelay: tc.allow})
+			if err != nil {
+				t.Fatal(err)
+			}
+			l, err := p2ppair.ParseLink(m.Link.String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var addrs []string
+			var open []int
+			if tc.want != "" {
+				addrs = []string{tc.want}
+				open = []int{0}
+			}
+			if !slices.Equal(l.RelayAddrStrings(), addrs) || !slices.Equal(l.Open, open) || len(l.Hints) != 0 {
+				t.Fatalf("carriers=%v open=%v hints=%v", l.Relays, l.Open, l.Hints)
+			}
+		})
+	}
+}
+
+func testIdentity(t *testing.T) p2pnet.ID {
+	t.Helper()
+	key := t.TempDir() + "/key"
+	_, err := p2pnet.LoadOrCreateIdentity(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := p2pnet.IdentityPeerID(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

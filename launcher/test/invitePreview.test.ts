@@ -27,6 +27,7 @@ describe('invitePreview', () => {
       expiresAt: (Math.floor(NOW / 1000) + 581) * 1000,
       secondsLeft: 581,
       openRelay: false,
+      hintOnly: false,
       peer: PEER,
       peerShort: '12D3KooWQ6…JGm',
       routes: { addrs: 2, relays: 1 },
@@ -39,7 +40,7 @@ describe('invitePreview', () => {
   })
 
   it('asks for open-relay consent for a hint-only invite', () => {
-    expect(invitePreview(`${link()}&h=/dns4/relay.example.com/tcp/4001/p2p/12D3KooWQYhTNQdmr3ArTeUHRYzFg94BKyTkoWBDWez9kSCVe2Xo`, NOW)).toMatchObject({ openRelay: true })
+    expect(invitePreview(`${link()}&h=/dns4/relay.example.com/tcp/4001/p2p/12D3KooWQYhTNQdmr3ArTeUHRYzFg94BKyTkoWBDWez9kSCVe2Xo`, NOW)).toMatchObject({ openRelay: true, hintOnly: true })
   })
 
   it('names the problem of a link it refuses', () => {

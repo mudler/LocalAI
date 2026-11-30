@@ -218,7 +218,7 @@ func (n *Host) Dial(ctx context.Context, p peer.ID, proto protocol.ID, opts ...D
 		// Keep the hint addresses from the invite for the existing public-IP
 		// filter. A DNS address supplied by an invite is not a trusted hint.
 		o.hints = slices.DeleteFunc(o.hints, func(h peer.AddrInfo) bool {
-			return !slices.ContainsFunc(n.static, func(r peer.AddrInfo) bool { return r.ID == h.ID })
+			return !slices.Contains(n.fixedHints, h.ID) && !slices.ContainsFunc(n.static, func(r peer.AddrInfo) bool { return r.ID == h.ID })
 		})
 	}
 	ps := n.h.Peerstore()

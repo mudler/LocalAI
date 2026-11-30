@@ -317,6 +317,7 @@ func (t *p2pTunnels) Pair(ctx context.Context, link string, allowOpenRelay bool)
 	if name == "" {
 		name = "LocalAI"
 	}
+	l = l.WithOpenRelayConsent(allowOpenRelay)
 	res, err := pairclient.Redeem(ctx, rt.host, l, pairclient.Request{Name: name, Platform: runtime.GOOS, AllowOpenRelay: allowOpenRelay})
 	if err != nil {
 		return remotes.Pairing{}, pairError(err)

@@ -41,7 +41,7 @@ export default function AddSplitWorker({ Step, first, addToast }) {
   const [node, setNode] = useState('')
   const [engine, setEngine] = useState('llama')
   const [name, setName] = useState('')
-  const [allowOpenRelay, setAllowOpenRelay] = useState(false)
+  const [allowOpenRelay, setAllowOpenRelay] = useState(true)
   const [invite, setInvite] = useState(null)
   const [used, setUsed] = useState(false)
   const [minting, setMinting] = useState(false)
@@ -68,7 +68,7 @@ export default function AddSplitWorker({ Step, first, addToast }) {
       // lets the server choose its only split server.
       const labels = node === THIS_SERVER ? { engine, node: '' } : node ? { engine, node } : { engine }
       const res = await p2pNetApi.mintInvite({ kind: 'split', label: name.trim(), ttl_seconds: INVITE_TTL, labels, allow_open_relay: allowOpenRelay })
-      setAllowOpenRelay(false)
+      setAllowOpenRelay(true)
       setInvite(res)
       setUsed(false)
     } catch (err) {

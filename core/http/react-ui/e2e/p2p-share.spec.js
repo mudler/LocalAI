@@ -101,11 +101,11 @@ test.describe('Share this instance', () => {
     await expect(dialog.getByRole('radio', { name: /Device/ })).toBeChecked()
     await expect(dialog.getByTestId('share-kind-note')).toContainText('P2P admission only.')
     await dialog.getByTestId('share-label').fill("Alex's laptop")
-    await expect(dialog.getByRole('checkbox', { name: 'Allow open relays in this invite' })).not.toBeChecked()
+    await expect(dialog.getByRole('checkbox', { name: 'Allow open relays in this invite' })).toBeChecked()
     await dialog.getByTestId('share-ttl-3600').click()
     await dialog.getByTestId('share-mint').click()
     const mint = state.calls.find(c => c.method === 'POST')
-    expect(mint.body).toEqual({ kind: 'device', label: "Alex's laptop", ttl_seconds: 3600, relays: 'auto', allow_open_relay: false })
+    expect(mint.body).toEqual({ kind: 'device', label: "Alex's laptop", ttl_seconds: 3600, relays: 'auto', allow_open_relay: true })
     const result = page.getByTestId('share-result')
     await expect(result).toContainText("Invite for Alex's laptop")
     await expect(result.getByTestId('share-link')).toContainText('localai://pair?v=1&k=device')
@@ -138,10 +138,10 @@ test.describe('Share this instance', () => {
     await expect(models.getByRole('radio', { name: 'All models' })).toBeChecked()
     await expect(models).toContainText('also the models you add later')
     await expect(models.getByTestId('share-models-list')).toHaveCount(0)
-    await dialog.getByRole('checkbox', { name: 'Allow open relays in this invite' }).check()
+    await dialog.getByRole('checkbox', { name: 'Allow open relays in this invite' }).uncheck()
     await dialog.getByTestId('share-mint').click()
     const mint = state.calls.find(c => c.method === 'POST')
-    expect(mint.body).toEqual({ kind: 'remote', label: '', ttl_seconds: 600, relays: 'auto', all_models: true, allow_open_relay: true })
+    expect(mint.body).toEqual({ kind: 'remote', label: '', ttl_seconds: 600, relays: 'auto', all_models: true, allow_open_relay: false })
     await expect(page.getByTestId('share-granted')).toHaveText('All models')
   })
 
@@ -357,6 +357,7 @@ test.describe('Share this instance', () => {
 
 test.describe('First run: connect a remote with an invite link', () => {
   async function firstRun(page, { create, mode = 'off' } = {}) {
+    await mockAdmin(page)
     await mockHome(page, { loaded: [], models: [], chatModels: [] })
     await mockRecommended(page, recommendedAnswer())
     const remotes = await mockRemotes(page, { create, adopt: null })
@@ -392,7 +393,7 @@ test.describe('First run: connect a remote with an invite link', () => {
     await expect(page.getByTestId('remote-invite-switched')).toContainText('Connect only')
     expect(settings).toEqual([{ p2p_mode: 'connect' }])
     const create = remotes.calls.find(c => c.method === 'POST' && c.path === '/')
-    expect(create.body).toEqual({ kind: 'localai', name: 'Branch LocalAI', invite: link })
+    expect(create.body).toEqual({ kind: 'localai', name: 'Branch LocalAI', invite: link, allow_open_relay: false })
     await expect(page.getByTestId('remote-count')).toContainText('5')
     await page.getByTestId('remote-connect').click()
     await expect.poll(() => remotes.calls.filter(c => c.path === '/remotes-p2p/adopt').length).toBe(1)
@@ -407,15 +408,17 @@ test.describe('First run: connect a remote with an invite link', () => {
     expect(settings).toEqual([])
   })
 
-  test('warns about an open relay and accepts it on Connect', async ({ page }) => {
+  for (const allow of [true, false]) test(`connects with open relay consent set to ${allow}`, async ({ page }) => {
     const { remotes } = await firstRun(page, { mode: 'connect', create: ({ body }) => saved(body) })
     const link = `${remoteInviteLink()}&o=0`
     await page.getByTestId('remote-invite-link').fill(link)
-    await expect(page.getByTestId('remote-invite-open-relay')).toBeVisible()
+    const consent = page.getByTestId('remote-invite-open-relay').getByRole('checkbox')
+    await expect(consent).toBeChecked()
+    if (!allow) await consent.uncheck()
     await page.getByTestId('remote-invite-connect').click()
     await expect(page.getByTestId('remote-invite-ok')).toBeVisible()
     const create = remotes.calls.find(c => c.method === 'POST' && c.path === '/')
-    expect(create.body).toEqual({ kind: 'localai', name: 'Branch LocalAI', invite: link, allow_open_relay: true })
+    expect(create.body).toEqual({ kind: 'localai', name: 'Branch LocalAI', invite: link, allow_open_relay: allow })
   })
 
   test('refuses a link of another kind before sending anything', async ({ page }) => {

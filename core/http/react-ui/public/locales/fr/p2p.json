@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} min"
   },
   "share": {
+    "allowOpenRelay": "Autoriser les relais ouverts pour cette invitation",
+    "allowOpenRelayHint": "Si la connexion directe échoue, un relais ouvert autorisé par cette invitation et les paramètres du serveur peut acheminer le trafic chiffré. Il voit quels appareils se connectent.",
+    "relayHintOnly": "Cette invitation permet seulement au relais ouvert de faciliter la connexion directe. Il voit quels appareils se connectent, mais ne peut pas acheminer leur trafic.",
     "open": "Partager cette instance…",
     "title": "Partager cette instance",
     "intro": "Créez un lien d'invitation à usage unique. L'autre côté le colle ou scanne son code QR.",
@@ -297,7 +300,6 @@
       "expires": "Expire",
       "expiresAt": "{{when}} · usage unique"
     },
-    "openRelay": "Le lien désigne un relais ouvert. N'importe qui peut l'utiliser, et il peut limiter le débit de chaque connexion.",
     "connect": "Connecter",
     "connecting": "Connexion…",
     "connected": "Connecté",

@@ -67,7 +67,7 @@ type Request struct {
 	// Platform is the operating system of the device.
 	Platform string
 	// AllowOpenRelay lets the device connect through an open relay that the
-	// link names. Without it a link with an open relay is refused.
+	// link names. Without it only direct and non-open routes are tried.
 	AllowOpenRelay bool
 }
 
@@ -125,10 +125,8 @@ func Redeem(ctx context.Context, h *p2pnet.Host, l *p2ppair.Link, req Request) (
 	if l.Expired(time.Now()) {
 		return nil, ErrExpired
 	}
-	if l.RequiresOpenRelayConsent() && !req.AllowOpenRelay {
-		return nil, ErrOpenRelay
-	}
-	body, err := json.Marshal(map[string]any{"v": 1, "code": l.Code, "name": req.Name, "platform": req.Platform})
+	l = l.WithOpenRelayConsent(req.AllowOpenRelay)
+	body, err := json.Marshal(map[string]any{"v": 1, "code": l.Code, "name": req.Name, "platform": req.Platform, "omit_open_relays": !req.AllowOpenRelay})
 	if err != nil {
 		return nil, err
 	}

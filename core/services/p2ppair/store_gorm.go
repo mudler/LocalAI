@@ -14,14 +14,17 @@ import (
 
 // inviteRow is one row of p2p_invites.
 type inviteRow struct {
-	ID          string `gorm:"primaryKey;size:64"`
-	OwnerID     string `gorm:"index;size:64"`
-	Kind        string `gorm:"size:16;not null"`
-	Label       string `gorm:"size:255"`
-	CodeHash    string `gorm:"uniqueIndex;size:64;not null"`
-	Scope       string `gorm:"type:text"`
-	RelayIDs    string `gorm:"type:text"`
-	PassRelayID string `gorm:"size:64"`
+	ID             string `gorm:"primaryKey;size:64"`
+	OwnerID        string `gorm:"index;size:64"`
+	Kind           string `gorm:"size:16;not null"`
+	Label          string `gorm:"size:255"`
+	CodeHash       string `gorm:"uniqueIndex;size:64;not null"`
+	Scope          string `gorm:"type:text"`
+	HintPeerIDs    string `gorm:"type:text"`
+	OpenRelayIDs   string `gorm:"type:text"`
+	RelayIDs       string `gorm:"type:text"`
+	PassRelayID    string `gorm:"size:64"`
+	OmitOpenRelays bool   `gorm:"not null;default:false"`
 	// OmitLANAddrs is the invite's choice to leave LAN addresses out.
 	OmitLANAddrs bool `gorm:"not null;default:false"`
 	ExpiresAt    time.Time
@@ -59,7 +62,8 @@ type deviceRow struct {
 	// NodeID is the backend node a split device is attached to.
 	NodeID string `gorm:"size:64"`
 	// NodeNote is why a split device was detached from its node.
-	NodeNote string `gorm:"size:255"`
+	NodeNote       string `gorm:"size:255"`
+	OmitOpenRelays bool   `gorm:"not null;default:false"`
 	// OmitLANAddrs comes from the invite: the routes leave LAN addresses out.
 	OmitLANAddrs bool `gorm:"not null;default:false"`
 	// SignIn comes from the invite: the device holds a sign-in credential.
@@ -114,10 +118,12 @@ func (r inviteRow) invite() Invite {
 		ID: r.ID, OwnerID: r.OwnerID, Kind: Kind(r.Kind), Label: r.Label,
 		PassRelayID: r.PassRelayID, ExpiresAt: r.ExpiresAt, UsedAt: r.UsedAt,
 		UsedByPeer: r.UsedByPeer, DeviceID: r.DeviceID, CreatedBy: r.CreatedBy,
-		CanceledAt: r.CanceledAt, CreatedAt: r.CreatedAt, OmitLANAddrs: r.OmitLANAddrs,
+		CanceledAt: r.CanceledAt, CreatedAt: r.CreatedAt, OmitLANAddrs: r.OmitLANAddrs, OmitOpenRelays: r.OmitOpenRelays,
 		SignIn: r.SignIn,
 	}
 	_ = json.Unmarshal([]byte(r.Scope), &inv.Scope)
+	_ = json.Unmarshal([]byte(r.HintPeerIDs), &inv.HintPeerIDs)
+	_ = json.Unmarshal([]byte(r.OpenRelayIDs), &inv.OpenRelayIDs)
 	_ = json.Unmarshal([]byte(r.RelayIDs), &inv.RelayIDs)
 	return inv
 }
@@ -128,7 +134,7 @@ func (r deviceRow) device() Device {
 		PeerID: r.PeerID, ClientKeyID: r.ClientKeyID, InviteID: r.InviteID,
 		CreatedAt: r.CreatedAt, LastSeenAt: r.LastSeenAt, LastPath: r.LastPath,
 		RevokedAt: r.RevokedAt, RevokedBy: r.RevokedBy, AllowSlowPath: r.AllowSlowPath,
-		NodeID: r.NodeID, NodeNote: r.NodeNote, OmitLANAddrs: r.OmitLANAddrs,
+		NodeID: r.NodeID, NodeNote: r.NodeNote, OmitLANAddrs: r.OmitLANAddrs, OmitOpenRelays: r.OmitOpenRelays,
 		SignIn: r.SignIn,
 	}
 	if r.CredentialHash != nil {
@@ -145,7 +151,7 @@ func deviceToRow(d Device) deviceRow {
 		Scope: marshalJSON(d.Scope), CreatedAt: d.CreatedAt, LastSeenAt: d.LastSeenAt,
 		LastPath: d.LastPath, RevokedAt: d.RevokedAt, RevokedBy: d.RevokedBy,
 		AllowSlowPath: d.AllowSlowPath, NodeID: d.NodeID, NodeNote: d.NodeNote,
-		OmitLANAddrs: d.OmitLANAddrs, SignIn: d.SignIn, CredentialHash: nullable(d.CredentialHash),
+		OmitLANAddrs: d.OmitLANAddrs, OmitOpenRelays: d.OmitOpenRelays, SignIn: d.SignIn, CredentialHash: nullable(d.CredentialHash),
 	}
 }
 
@@ -161,7 +167,9 @@ func (s *gormStore) CreateInvite(ctx context.Context, inv Invite, code string) e
 	row := inviteRow{
 		ID: inv.ID, OwnerID: inv.OwnerID, Kind: string(inv.Kind), Label: inv.Label,
 		CodeHash: hashCode(code, s.secret), Scope: marshalJSON(inv.Scope),
-		RelayIDs: marshalJSON(inv.RelayIDs), PassRelayID: inv.PassRelayID, OmitLANAddrs: inv.OmitLANAddrs,
+		HintPeerIDs:  marshalJSON(inv.HintPeerIDs),
+		OpenRelayIDs: marshalJSON(inv.OpenRelayIDs),
+		RelayIDs:     marshalJSON(inv.RelayIDs), PassRelayID: inv.PassRelayID, OmitLANAddrs: inv.OmitLANAddrs, OmitOpenRelays: inv.OmitOpenRelays,
 		ExpiresAt: inv.ExpiresAt.UTC(), CreatedBy: inv.CreatedBy, CreatedAt: inv.CreatedAt.UTC(),
 		SignIn: inv.SignIn,
 	}
@@ -264,7 +272,7 @@ func (s *gormStore) Redeem(ctx context.Context, p RedeemParams) (Invite, Device,
 		dev = Device{
 			ID: p.DeviceID, OwnerID: inv.OwnerID, Kind: inv.Kind, Label: label,
 			PeerID: p.Peer.String(), InviteID: inv.ID, Scope: inv.Scope, CreatedAt: now,
-			NodeID: inv.Scope.Labels[NodeLabel], OmitLANAddrs: inv.OmitLANAddrs,
+			OmitOpenRelays: inv.OmitOpenRelays || p.OmitOpenRelays, NodeID: inv.Scope.Labels[NodeLabel], OmitLANAddrs: inv.OmitLANAddrs,
 			SignIn: inv.SignIn,
 		}
 		if inv.SignIn {

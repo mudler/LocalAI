@@ -65,9 +65,7 @@ func (c *P2PPairCMD) Run(cctx *cliContext.Context) error {
 	if link.Expired(time.Now()) {
 		return pairclient.ErrExpired
 	}
-	if link.RequiresOpenRelayConsent() && !c.AllowOpenRelay {
-		return fmt.Errorf("%w; pass --allow-open-relay to connect through it anyway", pairclient.ErrOpenRelay)
-	}
+	link = link.WithOpenRelayConsent(c.AllowOpenRelay)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 

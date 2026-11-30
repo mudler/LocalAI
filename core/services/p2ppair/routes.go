@@ -2,6 +2,7 @@ package p2ppair
 
 import (
 	"context"
+	"slices"
 
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
@@ -16,8 +17,7 @@ type Routes struct {
 	// as in a link.
 	Addrs []ma.Multiaddr
 	// Relays are the relays that carry data for a paired device: the gated
-	// relays the server knows. Open relays are left out, as a link minted
-	// with relays "auto" leaves them out.
+	// relays the server knows and any still-authorized open invite carriers.
 	Relays []peer.AddrInfo
 	// Hints are public relays for hole punch coordination, as in a link.
 	Hints []peer.AddrInfo
@@ -31,7 +31,7 @@ type Routes struct {
 // local network addresses are left out when the invite of the device left
 // them out (MintRequest.OmitLANAddrs).
 func (s *Service) Routes(ctx context.Context, p peer.ID) (Routes, error) {
-	omitLAN, err := s.omitsLANAddrs(ctx, p)
+	device, err := s.routePolicy(ctx, p)
 	if err != nil {
 		return Routes{}, err
 	}
@@ -39,24 +39,46 @@ func (s *Service) Routes(ctx context.Context, p peer.ID) (Routes, error) {
 	if err != nil {
 		return Routes{}, err
 	}
+	// Refresh may change a transport, but must not turn a hint or an old
+	// invite into authorization for a new open carrier.
+	var permittedHints []string
+	if !device.OmitOpenRelays && device.InviteID != "" {
+		inv, err := s.st.GetInvite(ctx, device.InviteID)
+		if err != nil {
+			return Routes{}, err
+		}
+		if !inv.OmitOpenRelays {
+			permittedHints = inv.HintPeerIDs
+		}
+		if !inv.OmitOpenRelays && s.cfg.Relays != nil {
+			for _, c := range s.cfg.Relays.Relays(ctx) {
+				if len(relays) >= maxLinkRelays {
+					break
+				}
+				if c.Open && slices.Contains(inv.OpenRelayIDs, c.ID) {
+					relays = append(relays, c)
+				}
+			}
+		}
+	}
 	var r Routes
-	r.Addrs, _ = s.directAddrs(omitLAN)
+	r.Addrs, _ = s.directAddrs(device.OmitLANAddrs)
 	r.Relays, _ = relayInfos(relays)
-	r.Hints = s.relayHints(ctx, r.Relays)
+	if len(permittedHints) > 0 {
+		r.Hints = s.relayHints(ctx, r.Relays, permittedHints)
+	}
 	return r, nil
 }
 
-// omitsLANAddrs reports whether the active device of p was paired with an
-// invite that left the local network addresses out.
-func (s *Service) omitsLANAddrs(ctx context.Context, p peer.ID) (bool, error) {
+func (s *Service) routePolicy(ctx context.Context, p peer.ID) (Device, error) {
 	devs, err := s.st.ListDevices(ctx)
 	if err != nil {
-		return false, err
+		return Device{}, err
 	}
 	for _, d := range devs {
 		if d.PeerID == p.String() && d.Status() == DeviceActive {
-			return d.OmitLANAddrs, nil
+			return d, nil
 		}
 	}
-	return false, nil
+	return Device{}, nil
 }

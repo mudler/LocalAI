@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/mudler/xlog"
@@ -31,12 +32,13 @@ type P2PJoinFlags struct {
 
 // joinRecord is the pairing a split worker keeps next to its identity.
 type joinRecord struct {
-	ServerPeer string   `json:"server_peer"`
-	ServerName string   `json:"server_name,omitempty"`
-	DeviceID   string   `json:"device_id"`
-	Engine     string   `json:"engine"`
-	Addrs      []string `json:"addrs,omitempty"`
-	Relays     []string `json:"relays,omitempty"`
+	ServerPeer     string   `json:"server_peer"`
+	ServerName     string   `json:"server_name,omitempty"`
+	DeviceID       string   `json:"device_id"`
+	Engine         string   `json:"engine"`
+	Addrs          []string `json:"addrs,omitempty"`
+	OmitOpenRelays bool     `json:"omit_open_relays,omitempty"`
+	Relays         []string `json:"relays,omitempty"`
 }
 
 // joined is a P2P host paired with a server.
@@ -79,8 +81,15 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 		return nil, pairclient.ErrExpired
 	}
 	// A saved pairing skips redemption, but still dials routes from this link.
-	if link.RequiresOpenRelayConsent() && !f.P2PAllowOpenRelay {
-		return nil, fmt.Errorf("%w; pass --p2p-allow-open-relay to use it", pairclient.ErrOpenRelay)
+	allowOpen := f.P2PAllowOpenRelay && !(reuse && rec.OmitOpenRelays)
+	link = link.WithOpenRelayConsent(allowOpen)
+	if reuse && !allowOpen && !rec.OmitOpenRelays {
+		rec.OmitOpenRelays = true
+		allowed := link.RelayAddrStrings()
+		rec.Relays = slices.DeleteFunc(rec.Relays, func(addr string) bool { return !slices.Contains(allowed, addr) })
+		if err := writeJoinRecord(stateDir, rec); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return nil, err
@@ -100,9 +109,7 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 		return nil, fmt.Errorf("--p2p-bootstrap: %w", err)
 	}
 	cfg.BootstrapPeers = boot
-	// The worker keeps a reservation on the relays of the invite, so the
-	// server can reach it when it cannot dial it directly.
-	cfg.StaticRelays = link.Relays
+	setInviteRelays(&cfg, link)
 	h, err := p2pnet.New(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -115,12 +122,12 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 
 	rctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	out, err := pairclient.Redeem(rctx, h, link, pairclient.Request{Name: name, Platform: runtime.GOOS, AllowOpenRelay: f.P2PAllowOpenRelay})
+	out, err := pairclient.Redeem(rctx, h, link, pairclient.Request{Name: name, Platform: runtime.GOOS, AllowOpenRelay: allowOpen})
 	if err != nil {
 		_ = h.Close()
 		return nil, err
 	}
-	rec = &joinRecord{ServerPeer: link.Peer.String(), ServerName: out.Server.Name, DeviceID: out.DeviceID, Engine: engine}
+	rec = &joinRecord{OmitOpenRelays: !allowOpen, ServerPeer: link.Peer.String(), ServerName: out.Server.Name, DeviceID: out.DeviceID, Engine: engine}
 	for _, a := range link.Addrs {
 		rec.Addrs = append(rec.Addrs, a.String())
 	}
@@ -141,6 +148,19 @@ func (f *P2PJoinFlags) join(ctx context.Context, stateDir string, engine string)
 	fmt.Printf("Confirmation phrase: %s\n", out.Phrase)
 	fmt.Println("Check that the server shows the same four words. If they differ, the link was swapped: revoke this worker on the server.")
 	return j, nil
+}
+
+func setInviteRelays(cfg *p2pnet.Config, link *p2ppair.Link) {
+	// The worker keeps a reservation on the relays of the invite, so the
+	// server can reach it when it cannot dial it directly.
+	cfg.StaticRelays = link.Relays
+	// Do not reserve at unrelated DHT candidates. Hints coordinate a
+	// punch, but are never worker reservation candidates.
+	cfg.NoReservations = len(link.Relays) == 0
+	cfg.FixedRelays = true
+	for _, h := range link.Hints {
+		cfg.FixedHints = append(cfg.FixedHints, h.ID)
+	}
 }
 
 func readJoinRecord(dir string) (*joinRecord, error) {

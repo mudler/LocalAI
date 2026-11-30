@@ -237,6 +237,19 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 			Expect(reg.registers).NotTo(ContainElement("open"), "no pass is registered on an open relay")
 		})
 
+		DescribeTable("refreshes only consented open invite carriers", func(creator, recipient bool) {
+			m := mint(p2ppair.MintRequest{AllowOpenRelay: creator})
+			p := newPeer()
+			_, err := svc.Redeem(ctx, p, p2ppair.RedeemRequest{V: 1, Code: m.Link.Code, OmitOpenRelays: !recipient})
+			Expect(err).NotTo(HaveOccurred())
+			r, err := svc.Routes(ctx, p)
+			Expect(err).NotTo(HaveOccurred())
+			n := 2
+			if creator && recipient {
+				n++
+			}
+			Expect(r.Relays).To(HaveLen(n))
+		}, Entry("both allow", true, true), Entry("creator opts out", false, true), Entry("recipient opts out", true, false), Entry("both opt out", false, false))
 		It("never registers a pass when only open relays are named", func() {
 			m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayExplicit, RelayIDs: []string{"open"}, AllowOpenRelay: true})
 			Expect(reg.registers).To(BeEmpty())
@@ -309,9 +322,46 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(parsed.HintAddrStrings()).To(Equal(m.Link.HintAddrStrings()))
 				Expect(m.Link.Pass).To(Equal("pass-g1"), "the pass stays on the gated relay")
-				Expect(m.Invite.RelayIDs).To(Equal([]string{"g1", "g2", "open"}), "the invite row never keeps a hint")
+				Expect(m.Invite.RelayIDs).To(Equal([]string{"g1", "g2", "open"}), "the carrier list never keeps a hint")
 			})
 
+			DescribeTable("refreshes only the originally emitted hint identities", func(omit, recipientOff bool) {
+				m := mint(p2ppair.MintRequest{Relays: p2ppair.RelayNone, AllowOpenRelay: true, OmitRelayHints: omit})
+				inv, err := svc.GetInvite(ctx, m.Invite.ID)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(inv.OpenRelayIDs).To(BeEmpty())
+				if omit {
+					Expect(inv.HintPeerIDs).To(BeEmpty())
+				} else {
+					Expect(inv.HintPeerIDs).To(Equal([]string{hints[0].ID.String(), hints[1].ID.String()}))
+				}
+				p := newPeer()
+				_, err = svc.Redeem(ctx, p, p2ppair.RedeemRequest{V: 1, Code: m.Link.Code, OmitOpenRelays: recipientOff})
+				Expect(err).NotTo(HaveOccurred())
+				updated := hint("/ip4/127.0.0.1/tcp/42", hints[0].ID)
+				hints = []peer.AddrInfo{hints[2], hint("/ip4/127.0.0.1/tcp/3", newPeer()), updated}
+				r, err := svc.Routes(ctx, p)
+				Expect(err).NotTo(HaveOccurred())
+				if omit || recipientOff {
+					Expect(r.Hints).To(BeEmpty())
+				} else {
+					Expect(r.Hints).To(Equal([]peer.AddrInfo{updated}))
+				}
+			}, Entry("only retained peer, current transport", false, false), Entry("creator omitted hints", true, false), Entry("recipient opted out", false, true))
+			It("does not infer hints from a legacy invite without stored hint IDs", func() {
+				st := newStore()
+				inv := invite("old", time.Hour)
+				Expect(st.CreateInvite(ctx, inv, testCode)).To(Succeed())
+				params := redeemParams(testCode, "device")
+				_, _, err := st.Redeem(ctx, params)
+				Expect(err).NotTo(HaveOccurred())
+				svc, err = p2ppair.NewService(st, p2ppair.Config{ServerPeer: server, Hints: func() []peer.AddrInfo { return hints }})
+				Expect(err).NotTo(HaveOccurred())
+				routes, err := svc.Routes(ctx, params.Peer)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(routes.Hints).To(BeEmpty())
+				Expect(routes.Relays).To(BeEmpty())
+			})
 			It("leaves out a relay the server knows, the server itself and a repeat", func() {
 				g1, err := peer.AddrInfoFromP2pAddr(relays[0].Addr)
 				Expect(err).NotTo(HaveOccurred())
@@ -395,7 +445,11 @@ func serviceSpecs(newStore func() p2ppair.Store) {
 				})
 				Expect(err).NotTo(HaveOccurred())
 
-				r, err := svc.Routes(ctx, newPeer())
+				m := mint(p2ppair.MintRequest{AllowOpenRelay: true, Relays: p2ppair.RelayNone})
+				p := newPeer()
+				_, err = redeem(m, p)
+				Expect(err).NotTo(HaveOccurred())
+				r, err := svc.Routes(ctx, p)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(r.Addrs).To(Equal([]ma.Multiaddr{addrs[0], lan}))
 				var relayIDs []peer.ID

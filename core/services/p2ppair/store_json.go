@@ -300,7 +300,7 @@ func (s *jsonStore) Redeem(ctx context.Context, p RedeemParams) (Invite, Device,
 	dev := Device{
 		ID: p.DeviceID, OwnerID: found.OwnerID, Kind: found.Kind, Label: label,
 		PeerID: p.Peer.String(), InviteID: found.ID, Scope: found.Scope, CreatedAt: now,
-		NodeID: found.Scope.Labels[NodeLabel], OmitLANAddrs: found.OmitLANAddrs,
+		OmitOpenRelays: found.OmitOpenRelays || p.OmitOpenRelays, NodeID: found.Scope.Labels[NodeLabel], OmitLANAddrs: found.OmitLANAddrs,
 		SignIn: found.SignIn,
 	}
 	if found.SignIn {

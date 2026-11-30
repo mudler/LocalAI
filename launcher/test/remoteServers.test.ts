@@ -153,11 +153,53 @@ describe('RemoteServers with no local server', () => {
   it('saves the hints of the invite with the server and starts the forwarder with them', async () => {
     const r = await rig()
     const hint = '/ip4/192.0.2.7/udp/4001/quic-v1/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGo'
-    const res = await r.servers.addServerByInvite({ link: `${invite()}&h=${encodeURIComponent(hint)}` })
+    const res = await r.servers.addServerByInvite({ allowOpenRelay: true, link: `${invite()}&h=${encodeURIComponent(hint)}` })
     expect(res.ok).toBe(true)
     const saved = remotes(r.store.get())[0]
     expect(saved.p2p?.hints).toEqual([hint])
     expect(r.p2p.starts[0]?.target.hints).toEqual([hint])
+  })
+
+  it('drops open routes when pairing directly and when refreshing routes by invite', async () => {
+    const r = await rig()
+    const link = `${invite()}&a=/ip4/127.0.0.1/tcp/4100&r=/dns4/open.example/p2p/open&o=0&h=/dns4/hint.example/p2p/hint`
+    for (let i = 0; i < 2; i++) {
+      expect((await r.servers.addServerByInvite({ link, allowOpenRelay: false })).ok).toBe(true)
+      expect(r.p2p.starts.at(-1)?.target.relays).toEqual([])
+      expect(r.p2p.starts.at(-1)?.target.hints ?? []).toEqual([])
+    }
+    expect(r.p2p.pairs).toEqual([{ link, name: 'Phone', allowOpenRelay: false }])
+  })
+
+  it('persists a known-server opt-out across trial, route reports and restart without redeeming again', async () => {
+    const r = await rig()
+    const addr = '/ip4/192.0.2.1/tcp/4100'
+    const trialAddr = '/ip4/192.0.2.2/tcp/4100'
+    const relay = (host: string, suffix: string) => `/dns4/${host}/tcp/4001/p2p/${PEER.slice(0, -1)}${suffix}`
+    const open = relay('open', 'a'), gated = relay('gated', 'b'), hint = relay('hint', 'c')
+    const first = await r.servers.addServerByInvite({ link: `${invite()}&a=${addr}&r=${open}&r=${gated}&o=0&h=${hint}`, allowOpenRelay: true })
+    if (!first.ok) throw new Error('pairing failed')
+    expect(r.p2p.starts[0].target).toMatchObject({ relays: [open, gated], hints: [hint] })
+
+    const otherOpen = relay('alternate', 'a')
+    const trial = `${invite()}&a=${trialAddr}&r=${otherOpen}&r=${gated}&o=0&h=${hint}`
+    expect(await r.servers.addServerByInvite({ link: trial, allowOpenRelay: false })).toMatchObject({ routesUpdated: true })
+    expect(r.p2p.pairs).toHaveLength(1)
+    expect(r.p2p.starts.at(-1)?.target).toMatchObject({ addrs: [trialAddr, addr], relays: [gated] })
+    expect(r.p2p.starts.at(-1)?.target.hints ?? []).toEqual([])
+    const saved = remotes(r.store.get())[0].p2p!
+    expect(saved).toMatchObject({ addrs: [addr], relays: [gated] })
+    expect(saved.hints ?? []).toEqual([])
+
+    // The known-server path never redeemed this invite. The server may still
+    // report the original routes, including a new transport for an open peer.
+    const freshGated = relay('new-gated', 'b')
+    await r.servers.updateP2PRoutes(first.id, { addrs: [addr], relays: [otherOpen, freshGated], hints: [hint] })
+    const restarted = await rig({ config: () => JSON.parse(JSON.stringify(r.store.get())) })
+    restarted.servers.startTunnels()
+    expect(restarted.p2p.starts[0].target).toMatchObject({ addrs: [addr], relays: [freshGated] })
+    expect(restarted.p2p.starts[0].target.hints ?? []).toEqual([])
+    expect(await restarted.servers.updateP2PRoutes(first.id, { addrs: [addr], relays: [open, freshGated], hints: [hint] })).toBe(false)
   })
 
   it('startTunnels does nothing while P2P is not available', async () => {

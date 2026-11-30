@@ -15,6 +15,7 @@ export interface InvitePreviewView {
   /** Milliseconds since the epoch. */
   expiresAt: number
   secondsLeft: number
+  hintOnly: boolean
   openRelay: boolean
   /** The server peer ID, to recognise a server that is already saved. */
   peer: string
@@ -36,6 +37,7 @@ export function invitePreview(link: string, now: number): InvitePreviewView | { 
     kind: info.kind === 'remote' ? 'remote' : 'device',
     expiresAt: info.expires,
     secondsLeft: Math.max(0, Math.ceil((info.expires - now) / 1000)),
+    hintOnly: info.openRelay && !new URL(link.trim()).searchParams.get('o'),
     openRelay: info.openRelay,
     peer: info.peer,
     peerShort: info.peer.length > 13 ? `${info.peer.slice(0, 10)}…${info.peer.slice(-3)}` : info.peer,

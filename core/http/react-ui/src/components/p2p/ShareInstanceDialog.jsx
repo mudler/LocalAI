@@ -32,7 +32,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
   const labelId = useId()
   const [kind, setKind] = useState('device')
   const { enabled: distributed } = useDistributedMode()
-  const [allowOpenRelay, setAllowOpenRelay] = useState(false)
+  const [allowOpenRelay, setAllowOpenRelay] = useState(true)
   const [label, setLabel] = useState('')
   const [ttl, setTtl] = useState(TTL_CHOICES[0].id)
   // The models of a remote invite: every model, or the ones picked.
@@ -124,7 +124,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
   }
 
   const blocked = mintBlockedReason(kind, modelScope, picked)
-  const again = () => { setAllowOpenRelay(false); setMinted(null); setUsed(null); setError('') }
+  const again = () => { setAllowOpenRelay(true); setMinted(null); setUsed(null); setError('') }
 
   const name = minted?.label || (minted ? t(`kinds.${minted.kind}.title`) : '')
   const close = () => { if (!busy) onClose() }

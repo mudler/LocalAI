@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import InviteRelayConsent from '../p2p/InviteRelayConsent'
 import Button from '../ui/Button'
 import Callout from '../ui/Callout'
 import { copyToClipboard } from '../../utils/clipboard'
@@ -28,7 +29,7 @@ export default function RemoteInviteStep({ invite }) {
     e.preventDefault()
     invite.connect()
   }
-  const relay = link?.relays[0]
+  const relay = link?.relays.find(r => !r.open || invite.allowOpenRelay)
   const relayName = relay?.host || shortPeer(relay?.addr)
   const path = relay
     ? t('invite.preview.pathRelay', { relay: relayName })
@@ -76,7 +77,9 @@ export default function RemoteInviteStep({ invite }) {
           </dl>
         )}
         {link && !problem && link.requiresOpenRelayConsent && (
-          <Callout tone="warn" testId="remote-invite-open-relay">{t('invite.openRelay')}</Callout>
+          <div data-testid="remote-invite-open-relay">
+            <InviteRelayConsent checked={invite.allowOpenRelay} onChange={invite.setAllowOpenRelay} hintOnly={!link.relays.some(r => r.open)} />
+          </div>
         )}
 
         <div className="remotes-actions">

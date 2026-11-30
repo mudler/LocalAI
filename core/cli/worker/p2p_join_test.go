@@ -34,13 +34,23 @@ var _ = Describe("joining a model-split worker over P2P", func() {
 		Expect(dir).ToNot(BeADirectory())
 	})
 
-	It("requires consent for a public hint even when reusing a pairing", func() {
+	It("fixes reservations to invite carriers even with a DHT and hints", func() {
+		carrier := p2pnet.AddrInfo{ID: "carrier"}
+		hint := p2pnet.AddrInfo{ID: "hint"}
+		cfg := p2pnet.Config{PublicDHT: true}
+		setInviteRelays(&cfg, &p2ppair.Link{Relays: []p2pnet.AddrInfo{carrier}, Hints: []p2pnet.AddrInfo{hint}})
+		Expect(cfg.FixedRelays).To(BeTrue())
+		Expect(cfg.StaticRelays).To(Equal([]p2pnet.AddrInfo{carrier}))
+		Expect(cfg.FixedHints).To(Equal([]p2pnet.ID{hint.ID}))
+		Expect(cfg.NoReservations).To(BeFalse())
+	})
+	It("ignores a public hint without consent when reusing a pairing", func() {
 		dir := GinkgoT().TempDir()
 		Expect(writeJoinRecord(dir, &joinRecord{ServerPeer: serverPeer, DeviceID: "d1", Engine: "llama"})).To(Succeed())
-		f := P2PJoinFlags{Join: inviteLink(p2ppair.KindSplit) + "&h=/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}
-		_, err := f.join(context.Background(), dir, "llama")
-		Expect(err).To(MatchError(ContainSubstring("--p2p-allow-open-relay")))
-		Expect(filepath.Join(dir, "identity.key")).NotTo(BeAnExistingFile())
+		f := P2PJoinFlags{P2PNoPublicDHT: true, P2PListen: []string{"/ip4/127.0.0.1/tcp/0"}, Join: inviteLink(p2ppair.KindSplit) + "&h=/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}
+		joined, err := f.join(context.Background(), dir, "llama")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(joined.host.Close)
 	})
 
 	It("refuses a link that is not an invite", func() {

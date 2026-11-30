@@ -139,7 +139,7 @@ To replace the default, use one of these settings, in order of precedence:
 
 LocalAI uses the entire list from the first source you set. If those relays are unreachable, it does not try the built-in relay. To use direct connections only, pass `--p2p-relay none` or set `LOCALAI_P2P_RELAYS=none`. Do not combine `none` with an address.
 
-Selecting an open relay does not grant permission to include it as a data relay in an invite.
+New invites have **Allow open relays** checked by default. LocalAI tries a direct connection first. If it fails and both people leave the box checked, the open relay named in the invite can carry their encrypted traffic. Clear the box when creating or accepting the invite to exclude open relays while still allowing direct connections. Accepting an older invite does not add routes to it.
 
 **Public relays in the link.** With `allow_open_relay` enabled, an invite can include up to two public relay hints for hole punching. A hint helps the device establish a direct connection; it does not authorize the relay to carry application data. Set `omit_relay_hints` to `true` to leave hints out of an invite even when open relays are allowed.
 

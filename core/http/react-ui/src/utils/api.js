@@ -996,7 +996,7 @@ export const p2pNetApi = {
 // limit_reached at a limit, 400 for a life over the cap.
 export const myP2PApi = {
   me: () => fetchJSON(API_CONFIG.endpoints.p2pMe),
-  mintInvite: (label, ttlSeconds) => postJSON(API_CONFIG.endpoints.p2pMyInvites, { label, ttl_seconds: ttlSeconds }),
+  mintInvite: (label, ttlSeconds, allowOpenRelay) => postJSON(API_CONFIG.endpoints.p2pMyInvites, { label, ttl_seconds: ttlSeconds, allow_open_relay: allowOpenRelay }),
   invites: () => fetchJSON(API_CONFIG.endpoints.p2pMyInvites),
   cancelInvite: (id) => fetchJSON(API_CONFIG.endpoints.p2pMyInvite(id), { method: 'DELETE' }),
   devices: () => fetchJSON(API_CONFIG.endpoints.p2pMyDevices),

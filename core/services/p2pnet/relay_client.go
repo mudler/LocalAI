@@ -3,6 +3,7 @@ package p2pnet
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/libp2p/go-libp2p/core/event"
 	"github.com/libp2p/go-libp2p/core/host"
@@ -35,6 +36,56 @@ func autoRelayOptions(cfg Config) []autorelay.Option {
 		opts = append(opts, autorelay.WithMinCandidates(n), autorelay.WithNumRelays(n))
 	}
 	return opts
+}
+
+// SetInviteReservations reconciles a share host's reservations with the
+// carriers named by pending invites and active pairings. Hosts using this
+// method disable the startup finder. Never accept transports supplied by a
+// client; only this host's selected peers may become candidates.
+func (n *Host) SetInviteReservations(wanted []AddrInfo) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.closed {
+		return nil
+	}
+	var peers []AddrInfo
+	var ids []peer.ID
+	for _, r := range n.static {
+		if slices.ContainsFunc(wanted, func(w AddrInfo) bool { return w.ID == r.ID }) {
+			peers = append(peers, r)
+			ids = append(ids, r.ID)
+		}
+	}
+	if slices.Equal(ids, n.inviteIDs) {
+		return nil
+	}
+	if n.inviteFinder != nil {
+		_ = n.inviteFinder.Close()
+		// Circuit v2 has no cancel-reservation message. Disconnect from
+		// removed candidates to release their slots rather than waiting for TTL.
+		for _, id := range n.inviteIDs {
+			if !slices.Contains(ids, id) {
+				_ = n.h.Network().ClosePeer(id)
+			}
+		}
+		n.inviteFinder = nil
+		n.inviteIDs = nil
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	opts := append([]autorelay.Option{autorelay.WithStaticRelays(peers)}, autoRelayOptions(Config{StaticRelays: peers})...)
+	finder, err := autorelay.NewAutoRelay(n.h, opts...)
+	if err != nil {
+		return err
+	}
+	n.inviteFinder = finder
+	n.inviteIDs = ids
+	finder.Start()
+	if n.Reachability() == network.ReachabilityUnknown {
+		return kickAutoRelay(n.h)
+	}
+	return nil
 }
 
 // relayCandidates is the AutoRelay peer source: the static relays first,

@@ -49,6 +49,9 @@ test.describe('My devices', () => {
     await expect(dialog.getByTestId('pair-ttl-86400')).toHaveCount(0)
     await dialog.getByTestId('pair-label').fill('Pixel 9')
     await dialog.getByTestId('pair-ttl-3600').click()
+    const consent = dialog.getByRole('checkbox', { name: 'Allow open relays in this invite' })
+    await expect(consent).toBeChecked()
+    await consent.uncheck()
     await dialog.getByTestId('pair-mint').click()
 
     const result = page.getByTestId('pair-result')
@@ -59,7 +62,7 @@ test.describe('My devices', () => {
     const punch = result.getByTestId('share-warn-punch_only')
     await expect(punch).toContainText('Ask your administrator to add a relay.')
     await expect(punch.getByRole('link')).toHaveCount(0)
-    expect(state.calls.find(c => c.method === 'POST')).toMatchObject({ path: '/invites', body: { label: 'Pixel 9', ttl_seconds: 3600 } })
+    expect(state.calls.find(c => c.method === 'POST')).toMatchObject({ path: '/invites', body: { label: 'Pixel 9', ttl_seconds: 3600, allow_open_relay: false } })
 
     await expect(page.getByTestId('pair-done')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('pair-done')).toContainText('Pixel 9 is paired')

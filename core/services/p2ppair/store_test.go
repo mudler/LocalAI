@@ -71,6 +71,19 @@ func storeContract(newStore func() p2ppair.Store) {
 		Expect(errors.Is(err, p2ppair.ErrNotFound)).To(BeTrue())
 	})
 
+	DescribeTable("persists either side's open relay opt-out on the device", func(creatorOff, recipientOff bool) {
+		inv := invite("a", time.Hour)
+		inv.OmitOpenRelays = creatorOff
+		Expect(s.CreateInvite(ctx, inv, testCode)).To(Succeed())
+		params := redeemParams(testCode, "device")
+		params.OmitOpenRelays = recipientOff
+		_, _, err := s.Redeem(ctx, params)
+		Expect(err).NotTo(HaveOccurred())
+		device, err := s.GetDevice(ctx, "device")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(device.OmitOpenRelays).To(Equal(creatorOff || recipientOff))
+	}, Entry("creator", true, false), Entry("recipient", false, true), Entry("both", true, true), Entry("neither", false, false))
+
 	It("does not keep the code in the clear", func() {
 		Expect(s.CreateInvite(ctx, invite("a", time.Hour), testCode)).To(Succeed())
 		got, err := s.GetInvite(ctx, "a")

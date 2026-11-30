@@ -82,6 +82,29 @@ type Link struct {
 // or a public relay for hole punching. Open indexes only carriers on the wire.
 func (l *Link) RequiresOpenRelayConsent() bool { return len(l.Open) > 0 || len(l.Hints) > 0 }
 
+// WithOpenRelayConsent returns the routes the recipient may use or save.
+// Consent never adds a route or promotes a hint. Match by peer ID because
+// a link may list more than one transport for the same open carrier.
+func (l *Link) WithOpenRelayConsent(allow bool) *Link {
+	if allow || !l.RequiresOpenRelayConsent() {
+		return l
+	}
+	open := make(map[peer.ID]bool, len(l.Open))
+	for _, i := range l.Open {
+		if i >= 0 && i < len(l.Relays) {
+			open[l.Relays[i].ID] = true
+		}
+	}
+	copy := *l
+	copy.Open, copy.Hints, copy.Relays = nil, nil, nil
+	for _, r := range l.Relays {
+		if !open[r.ID] {
+			copy.Relays = append(copy.Relays, r)
+		}
+	}
+	return &copy
+}
+
 // Expired reports whether the link has expired at now.
 func (l *Link) Expired(now time.Time) bool { return !now.Before(l.Expires) }
 

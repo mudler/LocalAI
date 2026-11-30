@@ -491,11 +491,10 @@ describe('a server added by invite link', () => {
     expect(r.core.serversView().rows.some((x) => x.p2p)).toBe(false)
   })
 
-  it('refuses a bad link, an open relay without consent and a failed pairing', async () => {
+  it('refuses a bad link and reports a failed pairing', async () => {
     const r = await rig({}, { runCommand: async () => ({ code: 1, stdout: '', stderr: 'cannot reach the server named in the invite\n' }) })
     await r.core.init()
     expect(await r.core.addServerByInvite({ link: 'https://studio.example.com' })).toEqual({ ok: false, reason: 'invite-invalid' })
-    expect(await r.core.addServerByInvite({ link: `${invite()}&o=0` })).toEqual({ ok: false, reason: 'open-relay' })
     expect(await r.core.addServerByInvite({ link: invite() })).toEqual({ ok: false, reason: 'pair-failed', detail: 'cannot reach the server named in the invite' })
     expect(r.core.serversView().rows.filter((x) => x.kind === 'remote')).toEqual([])
   })

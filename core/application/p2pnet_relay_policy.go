@@ -2,9 +2,11 @@ package application
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
+	"github.com/mudler/LocalAI/core/services/p2ppair"
 )
 
 const publicRelayID = "12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp"
@@ -30,6 +32,9 @@ func selectedRelayPeers(overrides []string, configured []config.P2PRelay) ([]p2p
 	var peers []p2pnet.AddrInfo
 	index := map[p2pnet.ID]int{}
 	for _, a := range addrs {
+		if err := p2pnet.ValidateRelayAddr(a); err != nil {
+			return nil, err
+		}
 		ai, err := p2pnet.ParsePeerAddr(a)
 		if err != nil {
 			return nil, err
@@ -45,4 +50,28 @@ func selectedRelayPeers(overrides []string, configured []config.P2PRelay) ([]p2p
 		}
 	}
 	return peers, nil
+}
+
+// Only restore reservations with explicit evidence. Historical rows that
+// stored neither the h entries nor their IDs cannot distinguish a hint-only
+// invite from direct-only: choosing a relay for them would widen consent.
+func inviteReservationPeers(candidates []p2pnet.AddrInfo, invites []p2ppair.Invite, active map[string]bool, now time.Time) []p2pnet.AddrInfo {
+	wanted := make(map[string]bool)
+	for _, inv := range invites {
+		if !inv.OmitOpenRelays && (inv.Status(now) == p2ppair.InvitePending || active[inv.ID]) {
+			for _, id := range inv.HintPeerIDs {
+				wanted[id] = true
+			}
+			for _, id := range inv.OpenRelayIDs {
+				wanted[id] = true
+			}
+		}
+	}
+	var selected []p2pnet.AddrInfo
+	for _, ai := range candidates {
+		if wanted[ai.ID.String()] {
+			selected = append(selected, ai)
+		}
+	}
+	return selected
 }

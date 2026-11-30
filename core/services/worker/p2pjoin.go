@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/mudler/xlog"
@@ -95,6 +96,7 @@ func joinP2P(ctx context.Context, cfg *Config) (*p2pJoin, error) {
 	if link.Kind != p2ppair.KindWorker {
 		return nil, fmt.Errorf("the invite of --join is a %s invite: ask for a worker invite (Add a node, P2P invite)", link.Kind)
 	}
+	link = link.WithOpenRelayConsent(cfg.AllowOpenRelay)
 	identity := cfg.identityPath()
 	recPath := filepath.Join(filepath.Dir(identity), "pairs", link.Peer.String()+".json")
 	rec, err := readJoinRecord(recPath)
@@ -102,12 +104,19 @@ func joinP2P(ctx context.Context, cfg *Config) (*p2pJoin, error) {
 		return nil, err
 	}
 	redeem := rec == nil || (rec.Invite != "" && rec.Invite != inviteHash(link))
-	if redeem {
-		if link.Expired(time.Now()) {
-			return nil, pairclient.ErrExpired
-		}
-		if link.RequiresOpenRelayConsent() && !cfg.AllowOpenRelay {
-			return nil, fmt.Errorf("%w; pass --allow-open-relay to connect through it anyway", pairclient.ErrOpenRelay)
+	if redeem && link.Expired(time.Now()) {
+		return nil, pairclient.ErrExpired
+	}
+	if !redeem && !cfg.AllowOpenRelay {
+		// Old records do not distinguish gated and open carriers. Keep only
+		// recorded addresses that this invite still permits, never add one.
+		allowed := link.RelayAddrStrings()
+		before := len(rec.Relays)
+		rec.Relays = slices.DeleteFunc(rec.Relays, func(addr string) bool { return !slices.Contains(allowed, addr) })
+		if len(rec.Relays) != before {
+			if err := writeJoinRecord(recPath, rec); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -120,6 +129,7 @@ func joinP2P(ctx context.Context, cfg *Config) (*p2pJoin, error) {
 	defer cancel()
 	gate := p2pnet.NewAllowlist(link.Peer)
 	h, err := p2pnet.New(ctx, p2pnet.Config{
+		NoReservations: true, // A tunnel-only worker dials out.
 		IdentityPath:   identity,
 		ListenAddrs:    cfg.P2PListen,
 		PublicDHT:      true,

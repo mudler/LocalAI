@@ -96,6 +96,8 @@ type p2pRuntime struct {
 	mode config.P2PMode
 	cfg  config.P2PSettings
 
+	// Unmanaged (built-in or flag/env) candidates have no gating metadata.
+	openCarriers []p2pnet.AddrInfo
 	manageRelays bool
 	host         *p2pnet.Host
 	gate         *p2pnet.Allowlist
@@ -284,6 +286,9 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 	}
 	var gate *p2pnet.Allowlist
 	if mode == config.P2PModeShare {
+		// Unmanaged candidates have no gating metadata. Start their reservations
+		// only for invites that actually name them as open carriers.
+		pc.NoReservations = overrides != nil || len(s.Relays) == 0
 		gate = p2pnet.NewAllowlist()
 		pc.Gate = gate
 		pc.ListenAddrs = s.ListenAddrs
@@ -339,6 +344,9 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 		manageRelays: managed,
 		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
+	}
+	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
+		rt.openCarriers = pc.StaticRelays
 	}
 	if mode == config.P2PModeShare {
 		if err := rt.startShare(); err != nil {
@@ -489,12 +497,16 @@ func (rt *p2pRuntime) linkAddrs() []p2pnet.Multiaddr {
 // coordination; the pairing service applies the same cap to its links.
 const maxRelayHints = 2
 
-// relayHints are the public relays on which the host holds a reservation,
-// for the h key of an invite: at most maxRelayHints, one address each. The
-// relays of the settings are left out, because an invite names them as
-// carriers. Static reservations do not depend on public DHT discovery.
+// The pairing service filters by invite and caps the result. Include the
+// unmanaged reservations here: today's open carrier can still be an older
+// pairing's punch-only hint. Managed relays (including unknown mode) are
+// never discovered as hints.
 func (rt *p2pRuntime) relayHints() []p2pnet.AddrInfo {
-	return rt.publicReservations(maxRelayHints)
+	managed := map[string]bool{}
+	for _, r := range rt.relayList() {
+		managed[r.ID] = true
+	}
+	return pickRelayHints(rt.host.Addrs(), managed, 0)
 }
 
 // publicReservations lists the relays of the circuit addresses of the host
@@ -502,6 +514,9 @@ func (rt *p2pRuntime) relayHints() []p2pnet.AddrInfo {
 // is zero or less).
 func (rt *p2pRuntime) publicReservations(limit int) []p2pnet.AddrInfo {
 	carriers := map[string]bool{}
+	for _, ai := range rt.openCarriers {
+		carriers[ai.ID.String()] = true
+	}
 	for _, r := range rt.relayList() {
 		carriers[r.ID] = true
 	}
@@ -619,6 +634,7 @@ func (rt *p2pRuntime) reload() {
 		return
 	}
 	next := make(map[p2pnet.ID]struct{}, len(devices))
+	activeOpenInvites := map[string]bool{}
 	workers := map[p2pnet.ID]struct{}{}
 	reservers := map[p2pnet.ID]struct{}{}
 	for _, d := range devices {
@@ -630,6 +646,9 @@ func (rt *p2pRuntime) reload() {
 			continue
 		}
 		next[p] = struct{}{}
+		if !d.OmitOpenRelays {
+			activeOpenInvites[d.InviteID] = true
+		}
 		if d.Kind == p2ppair.KindWorker {
 			workers[p] = struct{}{}
 		}
@@ -669,6 +688,12 @@ func (rt *p2pRuntime) reload() {
 	if err != nil {
 		xlog.Warn("P2P: could not load the invites", "error", err)
 		return
+	}
+	if len(rt.openCarriers) > 0 {
+		selected := inviteReservationPeers(rt.openCarriers, invites, activeOpenInvites, time.Now())
+		if err := rt.host.SetInviteReservations(selected); err != nil {
+			xlog.Warn("P2P: update invite relay reservations", "error", err)
+		}
 	}
 	pending := 0
 	now := time.Now()

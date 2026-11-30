@@ -35,6 +35,16 @@ var _ = Describe("Relays", func() {
 		Eventually(func() bool { return relay.reserved(server.ID()) }, 15*time.Second, 50*time.Millisecond).Should(BeTrue())
 	})
 
+	It("reserves for an authorized invite but not at startup or for an opt-out", func() {
+		relay := newTestRelay(relayv2.DefaultResources())
+		server := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{relay.info()}, NoReservations: true, ListenAddrs: noListen})
+		Expect(server.SetInviteReservations(nil)).To(Succeed())
+		Consistently(func() int { return len(relay.h.Network().ConnsToPeer(server.ID())) }, 300*time.Millisecond).Should(BeZero())
+		Expect(server.SetInviteReservations([]peer.AddrInfo{relay.info()})).To(Succeed())
+		Eventually(func() bool { return relay.reserved(server.ID()) }, 10*time.Second).Should(BeTrue())
+		Expect(server.SetInviteReservations(nil)).To(Succeed())
+		Eventually(func() bool { return relay.reserved(server.ID()) }, 3*time.Second).Should(BeFalse())
+	})
 	It("holds no reservation with NoReservations, also with a static relay", func() {
 		relay := newTestRelay(relayv2.DefaultResources())
 		h := newHost(p2pnet.Config{

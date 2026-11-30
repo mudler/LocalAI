@@ -129,12 +129,30 @@ var _ = Describe("Redeem with hint relays", func() {
 		Expect(server.redeems.Load()).To(Equal(int32(1)))
 	})
 
-	It("refuses a hint-only invite before touching the host without consent", func() {
-		l := link(unusedID())
-		l.Hints = []peer.AddrInfo{{ID: unusedID()}}
-		_, err := pairclient.Redeem(context.Background(), nil, l, pairclient.Request{})
-		Expect(err).To(MatchError(pairclient.ErrOpenRelay))
-	})
+	DescribeTable("without recipient consent never contacts the open carrier or hint", func(direct bool) {
+		relay, hint := startRelay(), startRelay()
+		server := startFakeServer(nil)
+		device := newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{relay.info(), hint.info()}, NoReservations: true})
+		l := link(server.host.ID())
+		l.Relays = []peer.AddrInfo{relay.info()}
+		l.Open = []int{0}
+		l.Hints = []peer.AddrInfo{hint.info()}
+		if direct {
+			l.Addrs = server.host.Libp2p().Addrs()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_, err := pairclient.Redeem(ctx, device, l, pairclient.Request{})
+		if direct {
+			Expect(err).NotTo(HaveOccurred())
+			Expect(server.redeems.Load()).To(Equal(int32(1)))
+		} else {
+			Expect(err).To(MatchError(pairclient.ErrNoRoute))
+			Expect(server.redeems.Load()).To(BeZero())
+		}
+		Expect(relay.h.Network().ConnsToPeer(device.ID())).To(BeEmpty())
+		Expect(hint.h.Network().ConnsToPeer(device.ID())).To(BeEmpty())
+	}, Entry("direct success", true), Entry("direct failure", false))
 
 	It("returns ErrNeedsRelay and sends no code when no direct path opens", func() {
 		hint := startRelay()
@@ -252,14 +270,16 @@ var _ = Describe("invite carrier policy", func() {
 		l := link(hidden.host.ID())
 		l.Addrs = []ma.Multiaddr{addr}
 		l.Relays = []peer.AddrInfo{relay.info()}
+		l.Open = []int{0}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_, err = pairclient.Redeem(ctx, device, l, pairclient.Request{})
+		_, err = pairclient.Redeem(ctx, device, l, pairclient.Request{AllowOpenRelay: true})
 		Expect(err).NotTo(HaveOccurred())
 		var c net.Conn
 		Expect(accepted).To(Receive(&c))
 		_ = c.Close()
 		Expect(hidden.redeems.Load()).To(Equal(int32(1)))
+		Expect(device.Path(hidden.host.ID()).Relay).To(Equal(relay.h.ID()))
 	})
 	It("presents no pass on direct success; on fallback uses only the selected relay transport", func() {
 		selected, excluded := startRelay(), startRelay()
