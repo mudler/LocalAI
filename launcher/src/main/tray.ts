@@ -59,8 +59,11 @@ export async function createTray(h: TrayHandlers): Promise<LauncherTray | undefi
   const t = tray
   let statusBarVisible = h.statusBarVisible
   let snapshotRows: string[] = []
-  const setMenu = () =>
-    t.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate({ ...h, statusBarVisible, snapshotRows }) as MenuItemConstructorOptions[]))
+  const setMenu = () => {
+    const menu = Menu.buildFromTemplate(trayMenuTemplate({ ...h, statusBarVisible, snapshotRows }) as MenuItemConstructorOptions[])
+    menu.on('menu-will-show', h.onRefresh)
+    t.setContextMenu(menu)
+  }
   t.setToolTip('LocalAI Launcher')
   setMenu()
   t.on('click', h.onShow)
