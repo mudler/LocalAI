@@ -113,9 +113,9 @@ The status bar shows the state of the server and a server switcher. To hide or s
 
 ### Check status from the tray
 
-Open the tray menu to see the last check of the selected server. The server label shows its launcher state. **Last checked** dates the last successful check of both metrics. The loaded models row lists up to two names from `/system`, followed by a count of any remaining models. The P2P row counts online peers visible to the caller, not every peer on the network.
+Open the tray menu to see the last snapshot of the selected server. The menu opens from memory without waiting for the server. On desktops that notify the launcher when the menu opens, opening it starts a refresh for the next opening. Linux StatusNotifier hosts do not send this notification for the main tray menu. To get a new snapshot there, choose **Refresh status**, then open the menu again. The launcher does not poll for tray updates.
 
-Choose **Refresh status**, then open the menu again to see the result. The launcher does not poll for tray updates. If the server cannot be reached or a status request fails, the affected information is unavailable; a failed check does not mean that no models are loaded or no peers are online.
+**Loaded models** lists up to two names from `/system`, followed by a count of any remaining models. **Workers** shows healthy workers out of registered workers, for example `Workers: 3 / 4`. Standalone servers do not show a worker count. A failed request does not mean zero models or workers. **Last checked** shows when the launcher last obtained a complete snapshot.
 
 ## Servers
 

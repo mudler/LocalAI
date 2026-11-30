@@ -542,7 +542,7 @@ export class LauncherCore {
     const row = this.serversView().rows.find(r => r.isCurrent)!
     const local = row.kind === 'local'
     const origin = local ? this.localOrigin() : row.origin!
-    const target = { key: JSON.stringify([row.id, origin]), label: row.name, origin }
+    const target = { key: JSON.stringify([row.id, origin]), label: row.name, origin, remote: !local }
     let state: string
     if (local) {
       const processState = this.supervisor.state
@@ -551,13 +551,11 @@ export class LauncherCore {
     } else if (row.p2p && row.p2p.state !== 'ready' && row.p2p.state !== 'up') {
       state = row.p2p.state === 'starting' ? 'Starting' : 'Unavailable'
     } else {
-      // The public connection probe sends no cookies. A sign-in challenge means the server
-      // is reachable; the metric requests themselves use the selected WebUI session.
-      if (row.checkedAt === undefined || row.status === 'checking') state = 'Checking'
-      else if (row.status === 'needs-signin' || row.status === 'connected') state = 'Reachable'
-      else state = 'Unavailable'
+      // Discovery identifies a server but does not establish readiness. Probe on each
+      // snapshot, even if a previous connection check failed and it has since recovered.
+      state = 'Checking'
     }
-    if (state !== 'Ready' && state !== 'Reachable') return { ...target, state }
+    if (state !== 'Ready' && state !== 'Checking') return { ...target, state }
     const sessionFetch = this.d.webuiSessionFetch?.(origin)
     return { ...target, state, fetcher: sessionFetch && metricFetch(origin, sessionFetch) }
   }
