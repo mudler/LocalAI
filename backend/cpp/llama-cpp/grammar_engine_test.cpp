@@ -55,6 +55,11 @@ int main() {
     check(grammar_max_repetition("0", nullptr) == "100000", "0 is not a limit");
     check(grammar_max_repetition("abc", nullptr) == "100000", "garbage is ignored");
 
+    // response_format metadata delegates to template pipeline only when use_jinja is on.
+    check(use_template_response_format(true, "{\"type\":\"json_object\"}"), "use_jinja with response_format delegates");
+    check(!use_template_response_format(false, "{\"type\":\"json_object\"}"), "non-jinja keeps Go grammar");
+    check(!use_template_response_format(true, ""), "empty metadata keeps Go grammar");
+
     if (failures == 0) {
         std::printf("grammar_engine_test: all checks passed\n");
         return 0;

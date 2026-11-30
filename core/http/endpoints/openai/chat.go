@@ -509,6 +509,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		// If we are using a response format, we need to generate a grammar for it
+		responseFormatGrammar := false
 		if config.ResponseFormatMap != nil {
 			d := schema.ChatCompletionResponseFormat{}
 			dat, err := json.Marshal(config.ResponseFormatMap)
@@ -523,6 +524,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			switch d.Type {
 			case "json_object":
 				input.Grammar = functions.JSONBNF
+				responseFormatGrammar = true
 			case "json_schema":
 				d := schema.JsonSchemaRequest{}
 				dat, err := json.Marshal(config.ResponseFormatMap)
@@ -539,6 +541,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				g, err := config.SchemaGrammar(*fs)
 				if err == nil {
 					input.Grammar = g
+					responseFormatGrammar = true
 				} else {
 					xlog.Error("Failed generating grammar", "error", err)
 				}
@@ -546,6 +549,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		config.Grammar = input.Grammar
+		config.ResponseFormatGrammar = responseFormatGrammar
 
 		if shouldUseFn {
 			xlog.Debug("Response needs to process functions")
@@ -590,6 +594,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			g, err := config.SchemaGrammar(jsStruct)
 			if err == nil {
 				config.Grammar = g
+				config.ResponseFormatGrammar = false
 			} else {
 				xlog.Error("Failed generating grammar", "error", err)
 			}
@@ -600,6 +605,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			g, err := config.SchemaGrammar(*input.JSONFunctionGrammarObject)
 			if err == nil {
 				config.Grammar = g
+				config.ResponseFormatGrammar = false
 			} else {
 				xlog.Error("Failed generating grammar", "error", err)
 			}
@@ -1047,7 +1053,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				var cbRawResult, cbReasoning string
 
 				tokenCallback := func(s string, c *[]schema.Choice) {
-					reasoning, s := reason.ExtractReasoningWithConfig(s, thinkingStartToken, config.ReasoningConfig)
+					reasoning, s := reason.ExtractReasoningComplete(s, thinkingStartToken, config.ReasoningConfig)
 
 					if !shouldUseFn {
 						stopReason := FinishReasonStop

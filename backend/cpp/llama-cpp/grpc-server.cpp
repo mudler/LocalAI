@@ -237,6 +237,29 @@ static constexpr bool built_with_llguidance = true;
 static constexpr bool built_with_llguidance = false;
 #endif
 
+// When the Jinja template pipeline is active and the Go layer forwarded the
+// serialized response_format metadata (because Grammar was derived from
+// response_format), delegate response_format to oaicompat_chat_params_parse
+// instead of enforcing the raw JSON grammar from token 0, so thinking-enabled
+// models can close reasoning before JSON constraints engage.
+static bool apply_template_response_format(
+        const google::protobuf::Map<std::string, std::string> & metadata,
+        bool use_jinja,
+        json & data) {
+    const auto it = metadata.find(llama_grpc::response_format_metadata_key);
+    if (it == metadata.end() || !llama_grpc::use_template_response_format(use_jinja, it->second)) {
+        return false;
+    }
+    try {
+        data["response_format"] = json::parse(it->second);
+        data.erase("grammar");
+        return true;
+    } catch (const std::exception & e) {
+        SRV_WRN("failed to parse response_format metadata: %s\n", e.what());
+        return false;
+    }
+}
+
 // Completion requests that run now. backend_sampling:auto counts them as the
 // active slots, since a request holds a slot while it generates.
 static std::atomic<int> completions_in_flight{0};
@@ -3516,6 +3539,9 @@ public:
                 bool has_grammar_from_go = data.contains("grammar") &&
                     data["grammar"].is_string() &&
                     !data["grammar"].get<std::string>().empty();
+                if (apply_template_response_format(request->metadata(), ctx_server.impl->chat_params.use_jinja, data)) {
+                    has_grammar_from_go = false;
+                }
 
                 SRV_INF("[TOOLS DEBUG] PredictStream: has_grammar_from_go=%d, data.contains(\"tools\")=%d, data.contains(\"grammar\")=%d\n",
                         has_grammar_from_go ? 1 : 0,
@@ -4125,6 +4151,9 @@ public:
                 bool has_grammar_from_go = data.contains("grammar") &&
                     data["grammar"].is_string() &&
                     !data["grammar"].get<std::string>().empty();
+                if (apply_template_response_format(request->metadata(), ctx_server.impl->chat_params.use_jinja, data)) {
+                    has_grammar_from_go = false;
+                }
 
                 SRV_INF("[TOOLS DEBUG] Predict: has_grammar_from_go=%d, data.contains(\"tools\")=%d, data.contains(\"grammar\")=%d\n",
                         has_grammar_from_go ? 1 : 0,

@@ -138,6 +138,9 @@ type ModelConfig struct {
 	functionCallString, functionCallNameString string         `yaml:"-" json:"-"`
 	ResponseFormat                             string         `yaml:"-" json:"-"`
 	ResponseFormatMap                          map[string]any `yaml:"-" json:"-"`
+	// ResponseFormatGrammar reports whether Grammar was compiled from
+	// ResponseFormatMap rather than supplied explicitly or generated for tools.
+	ResponseFormatGrammar                      bool           `yaml:"-" json:"-"`
 
 	// MediaMarker is the runtime-discovered multimodal marker the backend expects
 	// in the prompt (e.g. "<__media__>" or a random "<__media_<rand>__>" picked by

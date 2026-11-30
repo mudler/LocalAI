@@ -794,7 +794,7 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 	// reaches every backend through these standalone string keys (Python backends
 	// read them directly). The reserved blob key is server-owned and skipped.
 	for k, v := range c.RequestMetadata {
-		if k == "chat_template_kwargs" || k == llguidanceGrammarMetadataKey {
+		if k == "chat_template_kwargs" || k == llguidanceGrammarMetadataKey || k == responseFormatMetadataKey {
 			continue
 		}
 		metadata[k] = v
@@ -816,6 +816,17 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 	if llg := c.LLGuidanceGrammar(); llg != "" {
 		metadata[llguidanceGrammarMetadataKey] = llg
 	}
+	// Forward serialized response_format when Grammar was built from it so backends
+	// whose Jinja chat templates generate thinking-aware output constraints (llama-cpp)
+	// can preserve reasoning before applying the JSON constraint.
+	if c.ResponseFormatGrammar && c.ResponseFormatMap != nil {
+		b, err := json.Marshal(c.ResponseFormatMap)
+		if err != nil {
+			xlog.Warn("failed to marshal response_format", "error", err)
+		} else {
+			metadata[responseFormatMetadataKey] = string(b)
+		}
+	}
 	pbOpts.Metadata = metadata
 
 	// Logprobs and TopLogprobs are set by the caller if provided
@@ -825,6 +836,10 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 // llguidanceGrammarMetadataKey is the PredictOptions metadata key of the
 // llguidance form of the grammar (backend/cpp/llama-cpp/grammar_engine.h).
 const llguidanceGrammarMetadataKey = "llguidance_grammar"
+
+// responseFormatMetadataKey carries the serialized OpenAI response_format map
+// when Grammar was derived from it (backend/cpp/llama-cpp/grammar_engine.h).
+const responseFormatMetadataKey = "response_format"
 
 // mmapOption returns the mmap value to send to a backend and whether LocalAI
 // chose it (the model config leaves mmap unset) rather than the user.
