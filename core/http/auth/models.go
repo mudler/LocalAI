@@ -221,3 +221,14 @@ type UserPermission struct {
 	UpdatedAt     time.Time
 	User          User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
 }
+
+// PasswordResetToken stores a single-use, time-limited password reset token hash.
+type PasswordResetToken struct {
+	ID        string `gorm:"primaryKey;size:36"`
+	UserID    string `gorm:"size:36;index"`
+	TokenHash string `gorm:"size:64;uniqueIndex"`
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+	User      User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
+}

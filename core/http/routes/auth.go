@@ -1358,7 +1358,8 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		}
 
 		var body struct {
-			ExpiresInHours int `json:"expiresInHours"`
+			ExpiresInHours int    `json:"expiresInHours"`
+			Email          string `json:"email"`
 		}
 		_ = c.Bind(&body)
 		if body.ExpiresInHours <= 0 {
@@ -1384,11 +1385,30 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create invite"})
 		}
 
+		emailSent := false
+		recipient := strings.ToLower(strings.TrimSpace(body.Email))
+		if recipient != "" {
+			if _, err := mail.ParseAddress(recipient); err != nil {
+				return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid email address"})
+			}
+			mailer := auth.NewSMTPMailer(appConfig.Auth.SMTP)
+			if mailer.Enabled() {
+				baseURL := resolveAuthBaseURL(c, appConfig.ExternalBaseURL)
+				inviteURL := baseURL + "/invite/" + plaintext
+				if err := mailer.SendInviteEmail(recipient, inviteURL, invite.ExpiresAt); err != nil {
+					xlog.Warn("failed to send invite email", "email", recipient, "error", err)
+				} else {
+					emailSent = true
+				}
+			}
+		}
+
 		return c.JSON(http.StatusCreated, map[string]any{
 			"id":        invite.ID,
 			"code":      plaintext,
 			"expiresAt": invite.ExpiresAt,
 			"createdAt": invite.CreatedAt,
+			"emailSent": emailSent,
 		})
 	}, adminMw)
 
@@ -1442,8 +1462,173 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		return c.JSON(http.StatusOK, map[string]string{"message": "invite revoked"})
 	}, adminMw)
 
+	// POST /api/auth/forgot-password - public, sends password reset link if SMTP is configured
+	e.POST("/api/auth/forgot-password", func(c echo.Context) error {
+		if appConfig.Auth.DisableLocalAuth {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "local authentication is disabled"})
+		}
+		mailer := auth.NewSMTPMailer(appConfig.Auth.SMTP)
+		if !mailer.Enabled() {
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "SMTP is not configured on this instance"})
+		}
+
+		var body struct {
+			Email string `json:"email"`
+		}
+		if err := c.Bind(&body); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		}
+		email := strings.ToLower(strings.TrimSpace(body.Email))
+		if email == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "email is required"})
+		}
+		if _, err := mail.ParseAddress(email); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid email address"})
+		}
+
+		// Always return a generic 200 response to prevent user enumeration.
+		genericOK := map[string]string{"message": "If an active local account exists for that email, a password reset link has been sent."}
+
+		var user auth.User
+		if err := db.Where("LOWER(email) = ? AND provider = ? AND status = ?", email, auth.ProviderLocal, auth.StatusActive).First(&user).Error; err != nil {
+			return c.JSON(http.StatusOK, genericOK)
+		}
+
+		tokenBytes := make([]byte, 32)
+		if _, err := rand.Read(tokenBytes); err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to generate reset token"})
+		}
+		plaintext := hex.EncodeToString(tokenBytes)
+		tokenHash := auth.HashAPIKey(plaintext, appConfig.Auth.APIKeyHMACSecret)
+
+		resetToken := &auth.PasswordResetToken{
+			ID:        uuid.New().String(),
+			UserID:    user.ID,
+			TokenHash: tokenHash,
+			ExpiresAt: time.Now().Add(time.Hour),
+		}
+		if err := db.Create(resetToken).Error; err != nil {
+			xlog.Error("failed to store password reset token", "user", user.ID, "error", err)
+			return c.JSON(http.StatusOK, genericOK)
+		}
+
+		baseURL := resolveAuthBaseURL(c, appConfig.ExternalBaseURL)
+		resetURL := baseURL + "/reset-password?token=" + plaintext
+		if err := mailer.SendPasswordResetEmail(user.Email, resetURL); err != nil {
+			xlog.Error("failed to send password reset email", "user", user.ID, "error", err)
+		}
+
+		return c.JSON(http.StatusOK, genericOK)
+	}, authRateLimitMw)
+
+	// POST /api/auth/reset-password - public, redeems a single-use password reset token
+	e.POST("/api/auth/reset-password", func(c echo.Context) error {
+		if appConfig.Auth.DisableLocalAuth {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "local authentication is disabled"})
+		}
+
+		var body struct {
+			Token                   string `json:"token"`
+			Password                string `json:"password"`
+			AcknowledgeWeakPassword bool   `json:"acknowledge_weak_password"`
+		}
+		if err := c.Bind(&body); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		}
+
+		token := strings.TrimSpace(body.Token)
+		if token == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "reset token is required"})
+		}
+		if err := auth.ValidatePasswordStrength(body.Password, auth.PasswordPolicy{AllowWeak: body.AcknowledgeWeakPassword}); err != nil {
+			return c.JSON(http.StatusBadRequest, auth.PasswordError(err))
+		}
+
+		tokenHash := auth.HashAPIKey(token, appConfig.Auth.APIKeyHMACSecret)
+		var resetToken auth.PasswordResetToken
+		if err := db.Where("token_hash = ?", tokenHash).First(&resetToken).Error; err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid or expired reset token"})
+		}
+		now := time.Now()
+		if resetToken.UsedAt != nil || !resetToken.ExpiresAt.After(now) {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid or expired reset token"})
+		}
+
+		var user auth.User
+		if err := db.First(&user, "id = ?", resetToken.UserID).Error; err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid or expired reset token"})
+		}
+		if user.Provider != auth.ProviderLocal || user.Status != auth.StatusActive {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "password reset is only available for active local accounts"})
+		}
+
+		hash, err := auth.HashPassword(body.Password)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to hash password"})
+		}
+
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&auth.PasswordResetToken{}).Where("id = ?", resetToken.ID).Update("used_at", now).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(&auth.User{}).Where("id = ?", user.ID).Update("password_hash", hash).Error; err != nil {
+				return err
+			}
+			return nil
+		}); err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update password"})
+		}
+
+		auth.DeleteUserSessions(db, user.ID)
+		return c.JSON(http.StatusOK, map[string]string{"message": "password has been reset successfully"})
+	}, authRateLimitMw)
+
+	// POST /api/auth/admin/smtp/test - admin-only SMTP connectivity test
+	e.POST("/api/auth/admin/smtp/test", func(c echo.Context) error {
+		admin := auth.GetUser(c)
+		var body struct {
+			To string `json:"to"`
+		}
+		_ = c.Bind(&body)
+		to := strings.TrimSpace(body.To)
+		if to == "" && admin != nil {
+			to = admin.Email
+		}
+		if to == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "recipient email address is required"})
+		}
+		mailer := auth.NewSMTPMailer(appConfig.Auth.SMTP)
+		if !mailer.Enabled() {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "SMTP is not configured"})
+		}
+		if err := mailer.SendTestEmail(to); err != nil {
+			xlog.Warn("admin SMTP test failed", "admin", admin.ID, "to", to, "error", err)
+			return c.JSON(http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("SMTP delivery failed: %v", err)})
+		}
+		return c.JSON(http.StatusOK, map[string]string{"message": "test email sent to " + to})
+	}, adminMw)
+
 	// Note: GET /api/auth/invite/:code/check endpoint removed (#5) —
 	// invite codes are validated only during registration.
+}
+
+func resolveAuthBaseURL(c echo.Context, configured string) string {
+	if u := strings.TrimRight(strings.TrimSpace(configured), "/"); u != "" {
+		return u
+	}
+	proto := c.Request().Header.Get("X-Forwarded-Proto")
+	if proto == "" {
+		if c.Request().TLS != nil {
+			proto = "https"
+		} else {
+			proto = "http"
+		}
+	}
+	host := c.Request().Header.Get("X-Forwarded-Host")
+	if host == "" {
+		host = c.Request().Host
+	}
+	return strings.TrimRight(proto+"://"+host, "/")
 }
 
 // isValidLegacyKey checks if the key matches any configured API key

@@ -40,6 +40,9 @@ func DeleteUserCascade(db *gorm.DB, userID string) error {
 		// Explicit deletes for the CASCADE-backed children too — they're cheap
 		// and keep behaviour identical across SQLite (FKs may be OFF) and
 		// PostgreSQL.
+		if err := tx.Where("user_id = ?", userID).Delete(&PasswordResetToken{}).Error; err != nil {
+			return fmt.Errorf("delete password reset tokens: %w", err)
+		}
 		if err := tx.Where("user_id = ?", userID).Delete(&Session{}).Error; err != nil {
 			return fmt.Errorf("delete sessions: %w", err)
 		}

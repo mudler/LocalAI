@@ -32,6 +32,8 @@ var publicRouteRegistry = []publicRouteRule{
 	{Method: http.MethodPost, Path: "/api/auth/token-login"},
 	{Method: http.MethodPost, Path: "/api/auth/register"},
 	{Method: http.MethodPost, Path: "/api/auth/login"},
+	{Method: http.MethodPost, Path: "/api/auth/forgot-password"},
+	{Method: http.MethodPost, Path: "/api/auth/reset-password"},
 	{Method: http.MethodGet, Path: "/api/auth/github/login"},
 	{Method: http.MethodGet, Path: "/api/auth/github/callback"},
 	{Method: http.MethodGet, Path: "/api/auth/oidc/login"},
@@ -63,6 +65,7 @@ var publicRouteRegistry = []publicRouteRule{
 	{Method: http.MethodGet, Path: "/browse"},
 	{Method: http.MethodGet, Path: "/browse/", Prefix: true},
 	{Method: http.MethodGet, Path: "/login"},
+	{Method: http.MethodGet, Path: "/reset-password"},
 	{Method: http.MethodGet, Path: "/invite/", Prefix: true},
 
 	// Assets.
