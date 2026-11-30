@@ -164,3 +164,27 @@ var _ = Describe("the authority of a client call", func() {
 		Expect(err).To(MatchError(ErrNotSent))
 	})
 })
+
+var _ = It("preserves a committed opt-in receipt on malformed output without changing legacy validation", func() {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"operationId":"operation","state":"committed","revision":{"schema":1},"result":{"status":{"rows":7},"outputs":[{"handle":"../bad","name":"report.txt","size":2,"mediaType":"text/plain"}]}}`))
+	}))
+	DeferCleanup(s.Close)
+	for _, opt := range []bool{false, true} {
+		reg := Registration{AddonID: "sample", Generation: 1, Incarnation: "inc", Endpoint: s.URL, Capabilities: contract.Capabilities{ToolDefinitions: []contract.ToolDefinition{{Name: "generate", Kind: "write", ChatOutputs: opt}}}}
+		client, err := newClient(reg, strings.Repeat("a", 64), contract.DefaultLimits())
+		Expect(err).NotTo(HaveOccurred())
+		client.accept = true
+		v := envelope("apply")
+		v.Request.Arguments = json.RawMessage(`{"tool":"generate"}`)
+		r, err := client.Apply(context.Background(), v, contract.Revision{Schema: 1})
+		if !opt {
+			Expect(err).To(HaveOccurred())
+			continue
+		}
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r.State).To(Equal(contract.ReceiptCommitted))
+		Expect(string(r.Result.Status)).To(MatchJSON(`{"rows":7}`))
+		Expect(r.Result.Outputs).To(Equal([]contract.OutputDescription{{}}))
+	}
+})

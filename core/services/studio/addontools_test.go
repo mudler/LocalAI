@@ -37,7 +37,7 @@ type fakeAddons struct {
 	held          *addontools.HeldProposal
 	heldTool      string
 	heldState     map[string]string
-	sshResult     string
+	outputResult  string
 	confirmedChat string
 	heldErr       *studio.AddonHoldFailure
 	confirmed     []string
@@ -69,10 +69,10 @@ func (f *fakeAddons) ConfirmHeld(ctx context.Context, _, id, digest string) (stu
 	}
 	f.heldState[id] = "applied"
 	f.confirmed = append(f.confirmed, id)
-	if f.sshResult != "" {
+	if f.outputResult != "" {
 		b, _ := hostops.BindingOf(ctx)
 		f.confirmedChat = b.ChatID
-		return studio.AddonHeldResult{Applied: true, SSHResult: f.sshResult}, nil
+		return studio.AddonHeldResult{Applied: true, OutputResult: f.outputResult}, nil
 	}
 	return studio.AddonHeldResult{Applied: true, Link: "https://example.test/issues/7", ID: "#7"}, nil
 }

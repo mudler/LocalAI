@@ -242,7 +242,18 @@ func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract
 	if len(b) > 512 || res.StdoutTruncated || res.StderrTruncated {
 		for i, x := range []*outputStage{out, errout} {
 			if x.buf.Len() > 0 {
-				full.Result.Outputs = append(full.Result.Outputs, x.publish([]string{"stdout", "stderr"}[i]))
+				name := []string{"stdout", "stderr"}[i]
+				o := x.publish(name)
+				text, _ := data[name].(string)
+				n := min(len(text), contract.MaxOutputPreview)
+				for !utf8.ValidString(text[:n]) {
+					n--
+				}
+				o.Preview = text[:n]
+				o.PreviewTruncated = int64(n) < o.Size
+				o.Partial = data[name+"State"] == "partial"
+				o.Reason, _ = data[name+"Reason"].(string)
+				full.Result.Outputs = append(full.Result.Outputs, o)
 			}
 		}
 	}
@@ -250,8 +261,19 @@ func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract
 	// text of the machine and can be large.
 	kept := plainJSON(map[string]any{"source": SourceName, "untrusted": true, "data": map[string]any{
 		"exitCode": res.ExitCode, "timedOut": res.TimedOut, "cancelled": res.Cancelled, "stdoutState": "unavailable", "stderrState": "unavailable", "note": "The command ran. Its output is not kept after the answer was given."}})
+	status := map[string]any{"exitCode": res.ExitCode, "timedOut": res.TimedOut, "cancelled": res.Cancelled}
+	for _, name := range []string{"stdout", "stderr"} {
+		status[name+"State"] = data[name+"State"]
+		if reason := data[name+"Reason"]; reason != nil {
+			status[name+"Reason"] = reason
+		}
+		if n := data[name+"SavedBytes"]; n != nil {
+			status[name+"SavedBytes"] = n
+		}
+	}
+	full.Result.Status = plainJSON(status)
 	slim := full
-	slim.Result = contract.Result{Payload: kept}
+	slim.Result = contract.Result{Payload: kept, Status: full.Result.Status}
 	if len(b) > MaxPayload {
 		// Not reachable with the output caps; kept so a limit change cannot
 		// turn a command that ran into an error.

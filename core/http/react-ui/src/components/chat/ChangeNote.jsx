@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { addonChange, toolRefusal } from '../../utils/addonChange'
+import { addonChange, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
 import { runUndo, undoMessageKey } from '../../utils/addonUndo'
@@ -15,7 +15,7 @@ export default function ChangeNote({ text, t, chatId }) {
   return (
     <div className="cx-change">
       {c.count > 0 ? t('tool.applied', { addon: c.addonId, count: c.count }) : t('tool.appliedNone', { addon: c.addonId })}
-      {chatId && c.streams?.map(f => <a key={f.id} download={f.name} href={apiUrl(`/api/chats/${encodeURIComponent(chatId)}/output/${f.id}/${f.name}`)}> {f.name}</a>)}
+      {chatId && c.files?.map(f => <a key={f.id} download={f.name} href={apiUrl(outputDownloadPath(chatId, f))}> {f.name}</a>)}
       {' '}
       {c.undoable
         ? <UndoChange change={c} t={t} />

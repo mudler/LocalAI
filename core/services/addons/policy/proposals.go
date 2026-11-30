@@ -93,6 +93,7 @@ var (
 // proposalRecord is the durable form. The proposer's credential stays here and
 // never reaches the public view.
 type proposalRecord struct {
+	ChatOutputs bool `json:"chatOutputs,omitempty"`
 	// BrowserDelivery is pending until the originating chat acknowledges its entry.
 	BrowserDelivery bool                    `json:"browserDelivery,omitempty"`
 	Chat            hostops.Binding         `json:"chat,omitzero"`
@@ -254,12 +255,12 @@ func openProposalStore(dir string) (*proposalStore, error) {
 		return nil, err
 	}
 	s := &proposalStore{dir: dir, lock: lock, doc: d, invalidations: map[string]uint64{}, now: time.Now}
-	// Older brokers journaled the complete receipt. Compact just SSH receipts
+	// Drop transient fields from opted-in receipts
 	// under the store lock, using the same atomic replacement as settlement.
 	changed := false
 	for _, r := range d.Proposals {
-		if r.AddonID == "ssh" && r.Receipt != nil {
-			facts := sshReceiptFacts(*r.Receipt, true)
+		if r.ChatOutputs && r.Receipt != nil {
+			facts := outputReceiptFacts(*r.Receipt, true)
 			if !bytes.Equal(facts.Result.Payload, r.Receipt.Result.Payload) || len(r.Receipt.Result.Outputs) > 0 {
 				r.Receipt = &facts
 				changed = true
@@ -375,8 +376,8 @@ func (s *proposalStore) Close() error {
 
 // BrokerOptions are the host-supplied dependencies of a Broker.
 type BrokerOptions struct {
-	// DeliverSSH appends one browser-approved result to the original chat, keyed by operation.
-	DeliverSSH func(context.Context, contract.Actor, hostops.Binding, string, json.RawMessage) error
+	// DeliverOutput appends one browser-approved result to the original chat, keyed by operation.
+	DeliverOutput func(context.Context, contract.Actor, hostops.Binding, string, string, string, string, json.RawMessage) error
 	// SaveOutput publishes a verified stream into the originally bound chat.
 	SaveOutput func(context.Context, contract.Actor, hostops.Binding, contract.OutputDescription, io.Reader) (string, error)
 
@@ -702,12 +703,12 @@ func effects(summary json.RawMessage) (gateway.ProposalEffects, error) {
 }
 
 func (b *Broker) view(r proposalRecord) Proposal {
-	p := Proposal{ID: r.ID, OperationID: r.ID, AddonID: r.AddonID, ResourceID: r.ResourceID, Generation: r.Generation, Action: r.Action,
+	p := Proposal{ChatOutputs: r.ChatOutputs, ID: r.ID, OperationID: r.ID, AddonID: r.AddonID, ResourceID: r.ResourceID, Generation: r.Generation, Action: r.Action,
 		Arguments: r.Arguments, Revision: r.Revision, Digest: r.Digest, Effects: r.Effects, State: r.State, ExpiresAt: r.ExpiresAt,
 		CreatedAt: r.CreatedAt, Receipt: r.Receipt, Reason: r.Reason, Resolution: r.Resolution, AwaitsPerson: r.Await, Hold: r.Hold,
 		ConnectionID: r.ConnectionID, ConnectionName: r.ConnectionName}
-	if r.AddonID == "ssh" && p.Receipt != nil {
-		rc := sshReceiptFacts(*p.Receipt, false)
+	if r.ChatOutputs && p.Receipt != nil {
+		rc := outputReceiptFacts(*p.Receipt, false)
 		p.Receipt = &rc
 	}
 	if r.State == gateway.ProposalPending {
@@ -1059,8 +1060,11 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		}
 		rec := &proposalRecord{ID: request.OperationID, Actor: actor, AddonID: key.AddonID, ResourceID: key.ResourceID, Generation: request.Generation,
 			Action: string(action), Arguments: args, Revision: preview.Revision, Effects: eff, State: gateway.ProposalPending, CreatedAt: created, ExpiresAt: expires}
-		if credentialed {
+		rec.ChatOutputs = ct.def.ChatOutputs
+		if rec.ChatOutputs {
 			rec.Chat, _ = hostops.BindingOf(ctx)
+		}
+		if credentialed {
 			rec.Credentialed = true
 			rec.ConnectionID, rec.ConnectionName = grant.BindingID, grant.BindingName
 			rec.Relaxed = b.relaxed(ctx, actor, request.AddonID, ct.def)
@@ -1581,14 +1585,14 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 		b.settleCreates()
 		if r.Receipt != nil {
 			if r.BrowserDelivery {
-				if err := b.deliverBrowserSSH(ctx, r, *r.Receipt); err != nil {
+				if err := b.deliverBrowserOutput(ctx, r, *r.Receipt); err != nil {
 					return contract.Receipt{}, err
 				}
 				if _, err = b.store.transition(r.ID, []ProposalState{gateway.ProposalApplied}, func(x *proposalRecord) { x.BrowserDelivery = false }); err != nil {
 					return contract.Receipt{}, err
 				}
 			}
-			return sshDelivery(ctx, r, *r.Receipt, false), nil
+			return outputDelivery(ctx, r, *r.Receipt, false), nil
 		}
 		return contract.Receipt{}, ErrProposalClosed
 	case gateway.ProposalExecuting, gateway.ProposalOutcomeUnknown, gateway.ProposalAbandoned:
@@ -1641,7 +1645,7 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 	if err != nil {
 		return contract.Receipt{}, err
 	}
-	return sshDelivery(ctx, r, receipt, true), nil
+	return outputDelivery(ctx, r, receipt, true), nil
 }
 
 // resolveForConfirm answers a repeated confirmation of an unresolved proposal
@@ -1649,7 +1653,7 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 func (b *Broker) resolveForConfirm(ctx context.Context, r proposalRecord) (contract.Receipt, error) {
 	receipt, err := b.Reconcile(ctx, r.ID)
 	if err == nil && (receipt.State == contract.ReceiptCommitted || receipt.State == contract.ReceiptRejected) {
-		return sshDelivery(ctx, r, receipt, false), nil
+		return outputDelivery(ctx, r, receipt, false), nil
 	}
 	return contract.Receipt{}, &gateway.OutcomeUnknown{OperationID: r.ID}
 }
@@ -1727,7 +1731,7 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		}
 	}
 	_, bound := hostops.BindingOf(ctx)
-	r.BrowserDelivery = r.AddonID == "ssh" && r.Chat.Valid() && !bound && !gateway.ChatConfirmed(ctx) && !gateway.IsChatTurn(ctx)
+	r.BrowserDelivery = r.ChatOutputs && r.Chat.Valid() && !bound && !gateway.ChatConfirmed(ctx) && !gateway.IsChatTurn(ctx)
 	// Claim this ID before making Executing observable. Only the owner of the
 	// claim releases it, including when the durable transition itself fails.
 	b.mu.Lock()
@@ -1772,10 +1776,10 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		}
 		var err error
 		receipt, err = instance.Client.Apply(applyCtx, env, r.Revision)
-		if err == nil && r.AddonID == "ssh" && receipt.State == contract.ReceiptCommitted && len(receipt.Result.Outputs) > 0 {
+		if err == nil && r.ChatOutputs && receipt.State == contract.ReceiptCommitted {
 			env.Request = wire
 			env.Authority.Scope = "output"
-			b.publishSSH(applyCtx, instance.Client, r.Chat, env, &receipt.Result)
+			b.publishOutputs(applyCtx, instance.Client, r.Chat, env, &receipt.Result)
 		}
 		return err
 	}
@@ -1859,10 +1863,13 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 	case contract.ReceiptCommitted:
 		// Deliver before settlement: if the response is lost, the operation ID
 		// suppresses duplicate chat entries. Never repeat the remote command.
-		deliveryErr := b.deliverBrowserSSH(ctx, r, receipt)
+		deliveryErr := b.deliverBrowserOutput(ctx, r, receipt)
 		b.settleReceipt(id, gateway.ProposalApplied, &receipt, "", deliveryErr == nil)
 		return receipt, deliveryErr
 	case contract.ReceiptRejected:
+		if r.ChatOutputs {
+			receipt.Result = contract.Result{}
+		}
 		b.settle(id, gateway.ProposalRejected, &receipt, "rejected by the addon")
 		return receipt, nil
 	}
@@ -1884,8 +1891,8 @@ func (b *Broker) settleReceipt(id string, state ProposalState, receipt *contract
 		x.Reason = reason
 		if receipt != nil {
 			c := *receipt
-			if x.AddonID == "ssh" {
-				c = sshReceiptFacts(c, true)
+			if x.ChatOutputs {
+				c = outputReceiptFacts(c, true)
 			}
 			x.Receipt = &c
 		}
@@ -1936,7 +1943,7 @@ func (g gatewayBroker) Confirm(ctx context.Context, a contract.Actor, id, digest
 		return Proposal{}, ErrUnavailable
 	}
 	p := g.b.view(r)
-	if r.AddonID == "ssh" {
+	if r.ChatOutputs {
 		p.Receipt = &receipt
 	}
 	return p, nil

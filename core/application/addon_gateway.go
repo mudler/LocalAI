@@ -416,19 +416,19 @@ func (a *Application) startAddonGateway() error {
 	// broker is the policy's proposal invalidator, so a revocation cancels the
 	// pending proposals of that user before it is acknowledged.
 	brokerOpts := policy.BrokerOptions{}
-	brokerOpts.DeliverSSH = func(ctx context.Context, actor contract.Actor, b hostops.Binding, op string, payload json.RawMessage) error {
+	brokerOpts.DeliverOutput = func(ctx context.Context, actor contract.Actor, b hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
 		svc := a.StudioService()
 		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
 			return gateway.ErrForbidden
 		}
-		return svc.RecordSSHResult(ctx, b.Principal, b.ChatID, op, addontools.HeldSSHResult(op, payload))
+		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.HeldOutputResult(addon, tool, op, resource, payload))
 	}
 	brokerOpts.SaveOutput = func(ctx context.Context, actor contract.Actor, b hostops.Binding, o contract.OutputDescription, src io.Reader) (string, error) {
 		svc := a.StudioService()
 		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
 			return "", gateway.ErrForbidden
 		}
-		return svc.SaveCommandOutput(ctx, b.Principal, b.ChatID, o.Name, o.Size, src)
+		return svc.SaveChatOutput(ctx, b.Principal, b.ChatID, o.Name, o.Size, src)
 	}
 	if a.addonManager != nil {
 		brokerOpts.Runtime = a.addonManager
@@ -1331,13 +1331,14 @@ func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string)
 	}
 	res := studio.AddonHeldResult{Applied: p.State == gateway.ProposalApplied}
 	if p.Receipt != nil {
-		if p.AddonID == "ssh" && res.Applied {
-			res.SSHResult = addontools.HeldSSHResult(p.ID, p.Receipt.Result.Payload)
+		n, _ := contract.ParseUndoNote(p.Receipt.Result.Payload)
+		res.Undoable = n.Available
+		if p.ChatOutputs && res.Applied {
+			tool, _ := gateway.NamedTool(p.Arguments)
+			res.OutputResult = addontools.HeldOutputResult(p.AddonID, tool, p.ID, p.ResourceID, p.Receipt.Result.Payload)
 			return res, nil
 		}
 		res.Link, res.ID = safeReceiptRef(p.Receipt.Result.Payload)
-		n, _ := contract.ParseUndoNote(p.Receipt.Result.Payload)
-		res.Undoable = n.Available
 	}
 	return res, nil
 }

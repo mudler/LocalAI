@@ -5,18 +5,17 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	chatstore "github.com/mudler/LocalAI/core/services/studio/store"
-	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
-	"github.com/mudler/LocalAI/core/services/studio/workspace/jsonstore"
 	"log/slog"
 	"strings"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
-
 	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	chatstore "github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/jsonstore"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 // toolBox runs the model's file tools for one user in one chat.
@@ -257,7 +256,7 @@ var _ = Describe("the file tools of the model", func() {
 	})
 })
 
-var _ = It("charges concurrent retained SSH output to one chat and rolls back short transfers", func() {
+var _ = It("charges concurrent retained add-on output to one chat and rolls back short transfers", func() {
 	ctx := context.Background()
 	bs, err := blob.NewFS(GinkgoT().TempDir())
 	Expect(err).NotTo(HaveOccurred())
@@ -270,7 +269,7 @@ var _ = It("charges concurrent retained SSH output to one chat and rolls back sh
 	Expect(chats.CreateChat(ctx, session.ChatRecord{Principal: a.Principal, ID: a.ChatID})).To(Succeed())
 	f.SetOutputStore(chats)
 	for _, bad := range []string{"short", "longer-than-nine"} {
-		path, err := f.SaveOutput(ctx, a, "stdout.txt", 9, strings.NewReader(bad))
+		path, err := f.SaveOutput(ctx, a, "report.txt", 9, strings.NewReader(bad))
 		Expect(err).To(HaveOccurred())
 		Expect(path).To(BeEmpty())
 		exists, err := bs.Exists(ctx, fmt.Sprintf("%x", sha256.Sum256([]byte(bad))))
@@ -279,13 +278,41 @@ var _ = It("charges concurrent retained SSH output to one chat and rolls back sh
 	}
 	results := make(chan error, 2)
 	for range 2 {
-		go func() { _, e := f.SaveOutput(ctx, a, "stdout.txt", 9, strings.NewReader("123456789")); results <- e }()
+		go func() { _, e := f.SaveOutput(ctx, a, "report.txt", 9, strings.NewReader("123456789")); results <- e }()
 	}
 	first, second := <-results, <-results
 	Expect((first == nil) != (second == nil)).To(BeTrue())
 	Expect(chats.DeleteChat(ctx, a.Principal, a.ChatID)).To(Succeed())
 	a.ChatID = "replacement"
 	Expect(chats.CreateChat(ctx, session.ChatRecord{Principal: a.Principal, ID: a.ChatID})).To(Succeed())
-	_, err = f.SaveOutput(ctx, a, "stderr.txt", 12, strings.NewReader("123456789012"))
+	_, err = f.SaveOutput(ctx, a, "notes.txt", 12, strings.NewReader("123456789012"))
 	Expect(err).NotTo(HaveOccurred())
+})
+
+// A whole-file fetch here would turn sequential read_file paging quadratic.
+type pagesOnly struct{ files.OutputStore }
+
+func (pagesOnly) ReadOutput(context.Context, string, string, string) ([]byte, error) {
+	return nil, fmt.Errorf("unexpected whole-file fetch")
+}
+
+var _ = It("pages multibyte output without calling the whole-file reader", func() {
+	ctx := context.Background()
+	f := newFiles()
+	s, err := chatstore.NewJSON(GinkgoT().TempDir())
+	Expect(err).NotTo(HaveOccurred())
+	a := workspace.Actor{Principal: "owner", ChatID: "fixture"}
+	Expect(s.CreateChat(ctx, session.ChatRecord{Principal: a.Principal, ID: a.ChatID})).To(Succeed())
+	f.SetOutputStore(pagesOnly{s})
+	prefix := strings.Repeat("q", session.OutputPageBytes-1)
+	text := prefix + "€last"
+	path, err := f.SaveOutput(ctx, a, "report.txt", int64(len(text)), strings.NewReader(text))
+	Expect(err).NotTo(HaveOccurred())
+	box := newToolBox(f, a.Principal, a.ChatID)
+	page, err := box.run("read_file", map[string]any{"path": path})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(page).To(Equal(fmt.Sprintf("%s\n[continue with byteOffset %d]", prefix, len(prefix))))
+	page, err = box.run("read_file", map[string]any{"path": path, "byteOffset": len(prefix)})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(page).To(Equal("€last"))
 })

@@ -14,16 +14,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
-	. "github.com/onsi/gomega/gstruct"
-
 	"github.com/mudler/LocalAI/core/services/studio/bgjob"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/session/sessiontest"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	. "github.com/onsi/gomega/gstruct"
 )
 
 // New returns an empty store for one spec. Clean up with DeferCleanup.
@@ -55,14 +54,32 @@ func Run(newStore New) {
 	// The loop's own transcript contract.
 	sessiontest.RunStoreSuite(func() session.Store { return newStore() })
 	runSearch(newStore)
+	It("reads only the requested range of a scoped output", func() {
+		s := newStore()
+		c := ctx()
+		chat(s, "output-chat", "owner")
+		const key = "0123456789abcdef0123456789abcdef-report.txt"
+		data := []byte(strings.Repeat("€", 10000) + "END")
+		Expect(s.PutOutput(c, "owner", "output-chat", key, data, 1<<20)).To(Succeed())
+		for _, off := range []int64{0, 7, 30000, int64(len(data))} {
+			b, size, err := s.ReadOutputPage(c, "owner", "output-chat", key, off)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(size).To(Equal(int64(len(data))))
+			Expect(string(b)).To(Equal(string(data[off:min(size, off+session.OutputPageBytes)])))
+		}
+		_, _, err := s.ReadOutputPage(c, "another", "output-chat", key, 0)
+		Expect(err).To(MatchError(session.ErrNotFound))
+		_, _, err = s.ReadOutputPage(c, "owner", "output-chat", key, int64(len(data)+1))
+		Expect(err).To(MatchError(session.ErrInvalid))
+	})
 	It("serializes output publication with deletion and suppresses duplicate browser receipts", func() {
 		c := ctx()
 		s := newStore()
 		chat(s, "output-chat", "owner")
-		const key = "0123456789abcdef0123456789abcdef-stdout.txt"
+		const key = "0123456789abcdef0123456789abcdef-report.txt"
 		done := make(chan error, 8)
 		for range 8 {
-			go func() { done <- s.AppendSSHOnce(c, "owner", "output-chat", "op", "receipt") }()
+			go func() { done <- s.AppendOutputOnce(c, "owner", "output-chat", "op", "receipt") }()
 		}
 		for range 8 {
 			Expect(<-done).To(Succeed())

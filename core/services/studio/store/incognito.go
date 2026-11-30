@@ -342,10 +342,10 @@ func (s *Incognito) Turn(ctx context.Context, principal, chatID string) (TurnInf
 	return s.pick(chatID).Turn(ctx, principal, chatID)
 }
 
-func (s *Incognito) HeldSSHResult(ctx context.Context, principal, id string) (string, error) {
-	return s.pick(id).HeldSSHResult(ctx, principal, id)
+func (s *Incognito) HeldOutputResult(ctx context.Context, principal, id string) (string, error) {
+	return s.pick(id).HeldOutputResult(ctx, principal, id)
 }
 
-func (s *Incognito) AppendSSHOnce(ctx context.Context, user, id, op, text string) error {
-	return s.pick(id).AppendSSHOnce(ctx, user, id, op, text)
+func (s *Incognito) AppendOutputOnce(ctx context.Context, user, id, op, text string) error {
+	return s.pick(id).AppendOutputOnce(ctx, user, id, op, text)
 }

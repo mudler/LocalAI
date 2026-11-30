@@ -16,17 +16,17 @@ import (
 // A command output is private chat data, not a versioned workspace blob.
 // Keep the verified bytes and their identity in a single atomic object: a
 // database row, or a generated private file in the single-owner JSON store.
-var outputKey = regexp.MustCompile(`^[a-f0-9]{32}-(stdout|stderr)\.txt$`)
+var outputKey = regexp.MustCompile(`^[a-f0-9]{32}-[a-zA-Z0-9][a-zA-Z0-9._-]{0,47}$`)
 var errOutputLimit = errors.New("chat output limit reached")
 
-type commandOutput struct {
+type chatOutput struct {
 	ChatID string `gorm:"primaryKey;size:128"`
-	Key    string `gorm:"primaryKey;size:64"`
+	Key    string `gorm:"primaryKey;size:81"`
 	Bytes  []byte
 	Size   int64
 }
 
-func (commandOutput) TableName() string { return "studio_command_outputs" }
+func (chatOutput) TableName() string { return "studio_chat_outputs" }
 func (s *gormStore) PutOutput(ctx context.Context, user, id, key string, data []byte, quota int64) error {
 	if !outputKey.MatchString(key) {
 		return session.ErrInvalid
@@ -42,13 +42,13 @@ func (s *gormStore) PutOutput(ctx context.Context, user, id, key string, data []
 			return session.ErrNotFound
 		}
 		var usage struct{ Count, Total int64 }
-		if err := tx.Model(&commandOutput{}).Where("chat_id = ?", id).Select("count(*) as count, coalesce(sum(size),0) as total").Scan(&usage).Error; err != nil {
+		if err := tx.Model(&chatOutput{}).Where("chat_id = ?", id).Select("count(*) as count, coalesce(sum(size),0) as total").Scan(&usage).Error; err != nil {
 			return err
 		}
 		if usage.Count >= 128 || int64(len(data)) > quota-usage.Total {
 			return errOutputLimit
 		}
-		return tx.Create(&commandOutput{ChatID: id, Key: key, Bytes: data, Size: int64(len(data))}).Error
+		return tx.Create(&chatOutput{ChatID: id, Key: key, Bytes: data, Size: int64(len(data))}).Error
 	})
 }
 
@@ -81,7 +81,7 @@ func outputTransaction(db *gorm.DB, write func(*gorm.DB) error) error {
 	})
 }
 func (s *gormStore) ReadOutput(ctx context.Context, user, id, key string) ([]byte, error) {
-	var r commandOutput
+	var r chatOutput
 	db := s.db.WithContext(ctx)
 	q := db.Where("chat_id IN (?) AND key = ?", db.Model(&chatRow{}).Select("id").Where("id = ? AND principal = ?", id, user), key).Limit(1).Find(&r)
 	if q.Error != nil {
@@ -182,4 +182,80 @@ func (s *Incognito) PutOutput(ctx context.Context, user, id, key string, data []
 }
 func (s *Incognito) ReadOutput(ctx context.Context, user, id, key string) ([]byte, error) {
 	return s.pick(id).ReadOutput(ctx, user, id, key)
+}
+
+func (s *gormStore) ReadOutputPage(ctx context.Context, user, id, key string, offset int64) ([]byte, int64, error) {
+	if offset < 0 || offset > 64<<20 {
+		return nil, 0, session.ErrInvalid
+	}
+	db := s.db.WithContext(ctx)
+	var page struct {
+		Bytes []byte
+		Size  int64
+	}
+	q := db.Model(&chatOutput{}).Select("substr(bytes, ?, ?) AS bytes, size", offset+1, session.OutputPageBytes).Where("chat_id IN (?) AND key = ?", db.Model(&chatRow{}).Select("id").Where("id = ? AND principal = ?", id, user), key).Take(&page)
+	if errors.Is(q.Error, gorm.ErrRecordNotFound) {
+		return nil, 0, session.ErrNotFound
+	}
+	if q.Error != nil {
+		return nil, 0, q.Error
+	}
+	if offset > page.Size {
+		return nil, 0, session.ErrInvalid
+	}
+	return page.Bytes, page.Size, nil
+}
+func (s *jsonStore) ReadOutputPage(ctx context.Context, user, id, key string, offset int64) ([]byte, int64, error) {
+	if !outputKey.MatchString(key) {
+		return nil, 0, session.ErrNotFound
+	}
+	if offset < 0 {
+		return nil, 0, session.ErrInvalid
+	}
+	c, unlock, err := s.get(user, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	if s.dir == "" {
+		data, ok := c.outputs[key]
+		if !ok {
+			return nil, 0, session.ErrNotFound
+		}
+		size := int64(len(data))
+		if offset > size {
+			return nil, 0, session.ErrInvalid
+		}
+		n := min(int64(session.OutputPageBytes), size-offset)
+		return append([]byte(nil), data[offset:offset+n]...), size, nil
+	}
+	f, err := os.Open(filepath.Join(s.file(id, ".outputs"), key))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, session.ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, 0, err
+	}
+	size := st.Size()
+	if offset > size {
+		return nil, 0, session.ErrInvalid
+	}
+	b := make([]byte, min(int64(session.OutputPageBytes), size-offset))
+	if len(b) > 0 {
+		if _, err = f.ReadAt(b, offset); err != nil {
+			return nil, 0, err
+		}
+	}
+	return b, size, nil
+}
+func (s *Incognito) ReadOutputPage(ctx context.Context, user, id, key string, offset int64) ([]byte, int64, error) {
+	return s.pick(id).ReadOutputPage(ctx, user, id, key, offset)
 }

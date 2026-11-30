@@ -44,10 +44,9 @@ export function addonChange(text) {
     const undoable = a.undoable === true && CHANGE_ID.test(changeId) && RESOURCE_ID.test(resourceId)
     return {
       kind: 'applied',
-      ...(m[1] === 'ssh' && m[2] === 'run' ? { streams: ['stdout','stderr'].flatMap(name => {
-        const path = a.result?.data?.[name + 'Path']
-        const match = typeof path === 'string' && /^\/workspace\/output\/([0-9a-f]{32})\/(stdout|stderr)\.txt$/.exec(path)
-        return match && match[2] === name ? [{ id: match[1], name: name + '.txt' }] : []
+      ...(a.chatOutputs === true && Array.isArray(a.result?.files) ? { files: a.result.files.flatMap(f => {
+        const match = typeof f?.path === 'string' && /^\/workspace\/output\/([0-9a-f]{32})\/([a-zA-Z0-9][a-zA-Z0-9._-]{0,47})$/.exec(f.path)
+        return match && match[2] === f.name ? [{ id: match[1], name: match[2] }] : []
       }) } : {}),
       addonId: m[1],
       action: typeof a.action === 'string' ? a.action : '',
@@ -78,4 +77,9 @@ export function toolRefusal(text) {
   const first = typeof text === 'string' ? text.split('\n')[0] : ''
   const m = NAME.exec(first.split(':')[0] || '')
   return { code: doc.code, addonId: m ? m[1] : '', message }
+}
+
+// Only call with files validated by addonChange; the chat is the current view.
+export function outputDownloadPath(chatId, file) {
+  return `/api/chats/${encodeURIComponent(chatId)}/output/${file.id}/${encodeURIComponent(file.name)}`
 }

@@ -30,7 +30,7 @@ func (s *Service) AddonAccess(ctx context.Context, user, conv string) (session.A
 	return s.mgr.PersonAccess(ctx, userChatActor(p, ""))
 }
 
-func (s *Service) SaveCommandOutput(ctx context.Context, user, chat, name string, size int64, src io.Reader) (string, error) {
+func (s *Service) SaveChatOutput(ctx context.Context, user, chat, name string, size int64, src io.Reader) (string, error) {
 	if chat == "" {
 		return "", session.ErrNotFound
 	}
@@ -42,13 +42,4 @@ func (s *Service) SaveCommandOutput(ctx context.Context, user, chat, name string
 		return "", err
 	}
 	return s.d.Files.SaveOutput(ctx, x.Actor(), name, size, src)
-}
-
-// RecordSSHResult routes a confirmed operation to its original chat. The store
-// checks membership, deduplicates and appends under the chat deletion lock.
-func (s *Service) RecordSSHResult(ctx context.Context, user, chat, op, result string) error {
-	if result == "" || len(result) > 2048 || chat == "" || op == "" {
-		return session.ErrInvalid
-	}
-	return s.d.Store.AppendSSHOnce(ctx, user, chat, op, "addon__ssh__run: confirmed\n"+result)
 }

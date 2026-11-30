@@ -136,6 +136,7 @@ contract: field Receipt.Result contract.Result "json:\"result\""
 contract: method (*Receipt) UnmarshalJSON(b []byte) error
 contract: method (Receipt) Validate(l contract.Limits) error
 contract: type Result struct
+contract: field Result.Status json.RawMessage "json:\"status,omitempty\" swaggertype:\"object\""
 contract: field Result.Payload json.RawMessage "json:\"payload,omitempty\" swaggertype:\"object\""
 contract: field Result.Outputs []contract.OutputDescription "json:\"outputs,omitempty\""
 contract: method (*Result) UnmarshalJSON(b []byte) error
@@ -197,6 +198,10 @@ contract: field NetworkCapability.Title string "json:\"title,omitempty\""
 contract: field NetworkCapability.Presets []contract.NetworkPreset "json:\"presets,omitempty\""
 contract: method (*NetworkCapability) PresetTitle(id string, fallback string) string
 contract: type OutputDescription struct
+contract: field OutputDescription.Preview string "json:\"preview,omitempty\""
+contract: field OutputDescription.PreviewTruncated bool "json:\"previewTruncated,omitempty\""
+contract: field OutputDescription.Partial bool "json:\"partial,omitempty\""
+contract: field OutputDescription.Reason string "json:\"reason,omitempty\""
 contract: field OutputDescription.Handle string "json:\"handle\""
 contract: field OutputDescription.Name string "json:\"name\""
 contract: field OutputDescription.MediaType string "json:\"mediaType\""
@@ -231,6 +236,7 @@ contract: field SkillDefinition.Name string "json:\"name\""
 contract: field SkillDefinition.Shadows string "json:\"shadows,omitempty\""
 contract: field SkillDefinition.Slot *contract.SlotDefinition "json:\"slot,omitempty\""
 contract: type ToolDefinition struct
+contract: field ToolDefinition.ChatOutputs bool "json:\"chatOutputs,omitempty\""
 contract: field ToolDefinition.Name string "json:\"name\""
 contract: field ToolDefinition.Description string "json:\"description\""
 contract: field ToolDefinition.Kind string "json:\"kind\""

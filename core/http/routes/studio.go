@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
-
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
@@ -372,7 +371,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/:id/fork", h.Fork)
 	e.GET(base+"/:id/export", h.Export)
 	e.GET(base+"/:id/files", h.ChatFiles)
-	e.GET(base+"/:id/output/:file/:stream", h.CommandOutput)
+	e.GET(base+"/:id/output/:file/:name", h.ChatOutput)
 	e.GET(base+"/:id/agents", h.SubAgents)
 	e.GET(base+"/:id/agents/:agent_id/messages", h.SubAgentMessages)
 	e.POST(base+"/:id/agents/:agent_id/stop", h.StopSubAgent)

@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -9,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -63,8 +63,8 @@ type AddonHeld struct {
 
 // AddonHeldResult is what a confirmed proposal did.
 type AddonHeldResult struct {
-	// SSHResult is bounded tool-result JSON, for the confirmed chat only.
-	SSHResult string
+	// OutputResult is bounded tool-result JSON, for the confirmed chat only.
+	OutputResult string
 	// Applied is false when the add-on refused it at the apply, for example
 	// because the target changed since the preview. Nothing was sent then.
 	Applied bool
@@ -486,13 +486,13 @@ func (c *Connectors) answerHold(ctx context.Context, b connectors.Binding, m con
 	c.holdAudit(ctx, proposals.ActionConfirm, p, detail)
 	c.recordHoldEvent(p, OutcomeConfirmed, reasonChatConfirmed, 0, m.SenderID)
 	text := v.T("hold.done", "title", p.Summary)
-	if res.SSHResult != "" {
+	if res.OutputResult != "" {
 		// Keep this as a tool entry (not a truncated, display-only host note).
 		// The next connector message receives it as untrusted tool data.
-		if err := c.svc.RecordSSHResult(context.WithoutCancel(ctx), owner, p.Source.Chat, p.Target, res.SSHResult); err != nil {
-			c.log.Warn("studio: could not record confirmed SSH receipt", "proposal", p.ID)
+		if err := c.svc.RecordOutputResult(context.WithoutCancel(ctx), owner, p.Source.Chat, p.Target, res.OutputResult); err != nil {
+			c.log.Warn("studio: could not record confirmed add-on receipt", "proposal", p.ID)
 		}
-		return text + "\n" + res.SSHResult, true
+		return text + "\n" + res.OutputResult, true
 	}
 	if res.Link != "" {
 		text += " " + res.Link
@@ -532,4 +532,20 @@ func (c *Connectors) holdLapsed(ctx context.Context, p contract.ChangeProposal) 
 	c.recordHoldEvent(p, OutcomeExpired, reasonHoldExpired, 0, "")
 	v := c.voiceOf(ctx, p.Source.ID, "", "")
 	c.noteHold(ctx, p, session.HostNoteHoldExpired, v.T("hold.note_expired", "title", p.Summary))
+}
+
+// RecordOutputResult routes a confirmed operation to its original chat. The store
+// checks membership, deduplicates and appends under the chat deletion lock.
+func (s *Service) RecordOutputResult(ctx context.Context, user, chat, op, result string) error {
+	if result == "" || len(result) > 2048 || chat == "" || op == "" {
+		return session.ErrInvalid
+	}
+	var card struct{ Tool string }
+	if json.Unmarshal([]byte(result), &card) != nil {
+		return session.ErrInvalid
+	}
+	if _, _, ok := addontools.ParseToolName(card.Tool); !ok {
+		return session.ErrInvalid
+	}
+	return s.d.Store.AppendOutputOnce(ctx, user, chat, op, card.Tool+": confirmed\n"+result)
 }

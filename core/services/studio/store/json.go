@@ -1323,7 +1323,7 @@ func (s *jsonStore) Turn(_ context.Context, principal, id string) (TurnInfo, err
 	return info, nil
 }
 
-func (s *jsonStore) HeldSSHResult(_ context.Context, principal, id string) (string, error) {
+func (s *jsonStore) HeldOutputResult(_ context.Context, principal, id string) (string, error) {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
 		return "", err
@@ -1335,7 +1335,7 @@ func (s *jsonStore) HeldSSHResult(_ context.Context, principal, id string) (stri
 		case session.RoleUser, session.RoleCleared:
 			return "", nil
 		case session.RoleTool:
-			if e.Note == session.NoteHeldSSH || strings.HasPrefix(e.Note, session.NoteHeldSSH+":") {
+			if e.Note == session.NoteHeldOutput || strings.HasPrefix(e.Note, session.NoteHeldOutput+":") {
 				return e.Text, nil
 			}
 		}
@@ -1343,13 +1343,13 @@ func (s *jsonStore) HeldSSHResult(_ context.Context, principal, id string) (stri
 	return "", nil
 }
 
-func (s *jsonStore) AppendSSHOnce(_ context.Context, user, id, op, text string) error {
+func (s *jsonStore) AppendOutputOnce(_ context.Context, user, id, op, text string) error {
 	c, unlock, err := s.get(user, id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	note := session.NoteHeldSSH + ":" + op
+	note := session.NoteHeldOutput + ":" + op
 	for _, e := range c.entries {
 		if e.Role == session.RoleTool && e.Note == note {
 			return nil

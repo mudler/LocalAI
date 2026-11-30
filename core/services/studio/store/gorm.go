@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mudler/xlog"
-	"gorm.io/gorm"
-
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/xlog"
+	"gorm.io/gorm"
 )
 
 // chatRow is the stored form of a chat record and its turn state. NextEntry and
@@ -207,7 +206,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("studio store: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&commandOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}); err != nil {
+	if err := db.AutoMigrate(&chatOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}); err != nil {
 		return nil, fmt.Errorf("studio store: migrate: %w", err)
 	}
 	s := &gormStore{db: db}
@@ -1003,7 +1002,7 @@ func (s *gormStore) DeleteChat(ctx context.Context, principal, id string) error 
 		if res.RowsAffected == 0 {
 			return session.ErrNotFound
 		}
-		if err := tx.Where("chat_id = ?", id).Delete(&commandOutput{}).Error; err != nil {
+		if err := tx.Where("chat_id = ?", id).Delete(&chatOutput{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("chat_id = ?", id).Delete(&entryRow{}).Error; err != nil {
@@ -1594,17 +1593,17 @@ func (s *gormStore) ReapTurns(ctx context.Context, idle time.Duration) ([]Reaped
 	return out, nil
 }
 
-func (s *gormStore) HeldSSHResult(ctx context.Context, principal, id string) (string, error) {
+func (s *gormStore) HeldOutputResult(ctx context.Context, principal, id string) (string, error) {
 	var r entryRow
 	db := s.db.WithContext(ctx)
-	err := db.Where("chat_id IN (?)", db.Model(&chatRow{}).Select("id").Where("principal = ? AND id = ?", principal, id)).Where("role IN ? OR (role = ? AND (note = ? OR substr(note,1,?) = ?))", []string{session.RoleUser, session.RoleCleared}, session.RoleTool, session.NoteHeldSSH, len(session.NoteHeldSSH)+1, session.NoteHeldSSH+":").Order("seq DESC").Limit(1).Find(&r).Error
+	err := db.Where("chat_id IN (?)", db.Model(&chatRow{}).Select("id").Where("principal = ? AND id = ?", principal, id)).Where("role IN ? OR (role = ? AND (note = ? OR substr(note,1,?) = ?))", []string{session.RoleUser, session.RoleCleared}, session.RoleTool, session.NoteHeldOutput, len(session.NoteHeldOutput)+1, session.NoteHeldOutput+":").Order("seq DESC").Limit(1).Find(&r).Error
 	if err != nil || r.Role != session.RoleTool {
 		return "", err
 	}
 	return r.Text, nil
 }
 
-func (s *gormStore) AppendSSHOnce(ctx context.Context, user, id, op, text string) error {
+func (s *gormStore) AppendOutputOnce(ctx context.Context, user, id, op, text string) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		q := tx.Model(&chatRow{}).Where("id = ? AND principal = ?", id, user).UpdateColumn("next_entry", gorm.Expr("next_entry"))
 		if q.Error != nil {
@@ -1613,7 +1612,7 @@ func (s *gormStore) AppendSSHOnce(ctx context.Context, user, id, op, text string
 		if q.RowsAffected != 1 {
 			return session.ErrNotFound
 		}
-		note := session.NoteHeldSSH + ":" + op
+		note := session.NoteHeldOutput + ":" + op
 		var n int64
 		if err := tx.Model(&entryRow{}).Where("chat_id = ? AND role = ? AND note = ?", id, session.RoleTool, note).Count(&n).Error; err != nil || n != 0 {
 			return err

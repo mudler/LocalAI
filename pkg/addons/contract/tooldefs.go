@@ -84,6 +84,8 @@ const (
 // served by the host from the verified manifest: the model sees this schema
 // and nothing the add-on process says at run time.
 type ToolDefinition struct {
+	// ChatOutputs opts a write tool into chat-scoped publication of Result.Outputs.
+	ChatOutputs bool `json:"chatOutputs,omitempty"`
 	// Name is one of capabilities.tools.
 	Name string `json:"name"`
 	// Description is plain text for the model.
@@ -307,6 +309,9 @@ func validateToolDefinitionsFor(defs []ToolDefinition, tools []string, credentia
 		total += len(d.InputSchema) + len(d.Description)
 		if total > MaxToolDefinitionBytes {
 			return fmt.Errorf("tool definitions are too large")
+		}
+		if d.ChatOutputs && d.Kind != ToolKindWrite {
+			return fmt.Errorf("chatOutputs requires a write tool")
 		}
 		if d.Approval != "" && (d.Approval != ApprovalAlways || d.Kind != ToolKindWrite) {
 			return fmt.Errorf("tool %s: approval is %q for a write tool only", d.Name, ApprovalAlways)

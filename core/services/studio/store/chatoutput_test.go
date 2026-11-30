@@ -15,8 +15,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/store"
 )
 
-const firstOutput = "0123456789abcdef0123456789abcdef-stdout.txt"
-const failedOutput = "1123456789abcdef0123456789abcdef-stdout.txt"
+const firstOutput = "0123456789abcdef0123456789abcdef-report.txt"
+const failedOutput = "1123456789abcdef0123456789abcdef-report.txt"
 
 func TestOutputPublicationHelper(t *testing.T) {
 	path := os.Getenv("LOCALAI_TEST_OUTPUT_DB")
@@ -88,7 +88,7 @@ func TestOutputDeleteAcrossProcesses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int64
-	if err = db.Table("studio_command_outputs").Count(&n).Error; err != nil || n != 0 {
+	if err = db.Table("studio_chat_outputs").Count(&n).Error; err != nil || n != 0 {
 		t.Fatalf("retained %d rows: %v", n, err)
 	}
 }
@@ -110,7 +110,7 @@ func TestOutputFailedCommitPreservesIdenticalContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Fail after INSERT, at COMMIT, using a deferred SQLite foreign key.
-	for _, sql := range []string{"CREATE TABLE output_parent (id INTEGER PRIMARY KEY)", "CREATE TABLE output_child (parent INTEGER REFERENCES output_parent(id) DEFERRABLE INITIALLY DEFERRED)", "CREATE TRIGGER reject_output AFTER INSERT ON studio_command_outputs BEGIN INSERT INTO output_child VALUES(77); END"} {
+	for _, sql := range []string{"CREATE TABLE output_parent (id INTEGER PRIMARY KEY)", "CREATE TABLE output_child (parent INTEGER REFERENCES output_parent(id) DEFERRABLE INITIALLY DEFERRED)", "CREATE TRIGGER reject_output AFTER INSERT ON studio_chat_outputs BEGIN INSERT INTO output_child VALUES(77); END"} {
 		if err = db.Exec(sql).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -131,7 +131,7 @@ func TestOutputFailedCommitPreservesIdenticalContent(t *testing.T) {
 		t.Fatalf("prior content lost: %v", err)
 	}
 	var n int64
-	if err = db.Table("studio_command_outputs").Count(&n).Error; err != nil || n != 1 {
+	if err = db.Table("studio_chat_outputs").Count(&n).Error; err != nil || n != 1 {
 		t.Fatalf("unexpected rows: %d %v", n, err)
 	}
 }

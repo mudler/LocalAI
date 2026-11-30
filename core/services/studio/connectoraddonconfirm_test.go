@@ -103,17 +103,17 @@ var _ = Describe("a held write of an add-on in a messaging chat", func() {
 		Expect(sh.addons.confirmed).To(BeEmpty())
 	})
 
-	It("delivers the confirmed SSH receipt to the messaging chat and its next turn", func() {
+	It("delivers the confirmed add-on receipt to the messaging chat and its next turn", func() {
 		setup()
-		path := "/workspace/output/0123456789abcdef0123456789abcdef/stdout.txt"
-		payload, _ := json.Marshal(map[string]any{"source": "ssh", "untrusted": true, "data": map[string]any{"exitCode": 7, "stdout": strings.Repeat("preview", 600), "stdoutPath": path}})
-		sh.addons.sshResult = addontools.HeldSSHResult("op1", payload)
+		path := "/workspace/output/0123456789abcdef0123456789abcdef/report.txt"
+		payload, _ := json.Marshal(map[string]any{"untrusted": true, "status": map[string]int{"rows": 7}, "files": []map[string]string{{"name": "report.txt", "path": path, "preview": strings.Repeat("preview", 600)}}})
+		sh.addons.outputResult = addontools.HeldOutputResult("reports", "generate", "op1", "resource", payload)
 		sayIn(asker, "open", 2)
 		reply := sayIn(paired, "yes", 1)[0]
 		Expect(reply).To(ContainSubstring(path))
-		Expect(reply).To(ContainSubstring(`"exitCode":7`))
+		Expect(reply).To(ContainSubstring(`"rows":7`))
 		Expect(reply).To(ContainSubstring("preview"))
-		Expect(len(sh.addons.sshResult)).To(BeNumerically("<=", 2048))
+		Expect(len(sh.addons.outputResult)).To(BeNumerically("<=", 2048))
 		chat := sh.addons.confirmedChat
 		Expect(chat).NotTo(BeEmpty())
 		sayIn(asker, "read the output", 1)

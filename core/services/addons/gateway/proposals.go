@@ -65,6 +65,7 @@ type ProposalEffects struct {
 // Proposal is the public view of a stored proposal. It never carries the
 // credential that proposed it.
 type Proposal struct {
+	ChatOutputs bool `json:"chatOutputs,omitempty"`
 	// ID is the proposal identifier. It is the operation identifier of the
 	// stored operation, so a lost reply is always resolved by the same ID.
 	ID          string `json:"id"`

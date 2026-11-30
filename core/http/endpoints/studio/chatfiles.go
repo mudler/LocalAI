@@ -1,14 +1,12 @@
 package studio
 
 import (
-	"github.com/mudler/LocalAI/core/services/studio/files"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
-
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
@@ -47,22 +45,16 @@ func homePath(guest string) string {
 	return strings.TrimPrefix(guest, session.GuestRoot+"/"+session.GuestHome)
 }
 
-// CommandOutput downloads one published stream as data, never inline HTML.
-func (h *Handlers) CommandOutput(c echo.Context) error {
+// ChatOutput downloads one published stream as data, never inline HTML.
+func (h *Handlers) ChatOutput(c echo.Context) error {
 	ctx := c.Request().Context()
 	x, err := h.svc.ChatAccess(ctx, userID(c), c.Param("id"))
 	if err != nil {
 		return failFor(c, err)
 	}
-	r, n, err := h.svc.Files().OpenOutput(ctx, x.Actor(), files.OutputPrefix+c.Param("file")+"/"+c.Param("stream"))
-	if err != nil {
+	err = h.svc.Files().DownloadOutput(ctx, x.Actor(), files.OutputPrefix+c.Param("file")+"/"+c.Param("name"), c.Response())
+	if err != nil && !c.Response().Committed {
 		return failFor(c, session.ErrNotFound)
 	}
-	defer r.Close()
-	headers := c.Response().Header()
-	headers.Set("Cache-Control", "private, no-store")
-	headers.Set("X-Content-Type-Options", "nosniff")
-	headers.Set("Content-Disposition", `attachment; filename="`+n.Name+`"`)
-	headers.Set("Content-Length", strconv.FormatInt(n.Size, 10))
-	return c.Stream(http.StatusOK, "text/plain; charset=utf-8", r)
+	return err
 }

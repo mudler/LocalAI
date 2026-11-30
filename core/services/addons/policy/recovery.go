@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -77,12 +78,20 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 	}
 	switch receipt.State {
 	case contract.ReceiptCommitted:
-		deliveryErr := b.deliverBrowserSSH(ctx, r, receipt)
+		if r.ChatOutputs {
+			// Reconciliation is a journal lookup, not a new output admission.
+			// No current connection grant is held; do not ingest or republish.
+			b.publishOutputs(ctx, nil, hostops.Binding{}, contract.Envelope{}, &receipt.Result)
+		}
+		deliveryErr := b.deliverBrowserOutput(ctx, r, receipt)
 		b.settleReceipt(operationID, gateway.ProposalApplied, &receipt, reason, deliveryErr == nil)
 		if deliveryErr != nil {
 			return contract.Receipt{}, deliveryErr
 		}
 	case contract.ReceiptRejected:
+		if r.ChatOutputs {
+			receipt.Result = contract.Result{}
+		}
 		b.settle(operationID, gateway.ProposalRejected, &receipt, reason)
 	default:
 		b.markUnknown(r, live, "receipt is not final")
