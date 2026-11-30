@@ -693,7 +693,10 @@
     }
   },
   "foot": {
+    "servingNode": "Düğüm: {{node}}",
+    "lastServed": "Son yanıtı veren: {{node}}",
     "state": {
+      "generating": "Üretiliyor",
       "ready": "Hazır",
       "nomodel": "Model yok",
       "sending": "Gönderiliyor",

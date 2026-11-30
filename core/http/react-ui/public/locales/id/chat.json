@@ -622,7 +622,10 @@
     }
   },
   "foot": {
+    "servingNode": "Simpul: {{node}}",
+    "lastServed": "Terakhir dilayani oleh: {{node}}",
     "state": {
+      "generating": "Menghasilkan",
       "ready": "Siap",
       "nomodel": "Tidak ada model",
       "sending": "Mengirim",

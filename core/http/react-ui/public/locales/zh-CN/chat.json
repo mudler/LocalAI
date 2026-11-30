@@ -540,7 +540,10 @@
     }
   },
   "foot": {
+    "servingNode": "节点： {{node}}",
+    "lastServed": "上次提供服务的节点： {{node}}",
     "state": {
+      "generating": "正在生成",
       "ready": "就绪",
       "nomodel": "没有模型",
       "sending": "发送中",

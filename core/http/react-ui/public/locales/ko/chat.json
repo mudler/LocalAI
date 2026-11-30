@@ -540,7 +540,10 @@
     }
   },
   "foot": {
+    "servingNode": "노드: {{node}}",
+    "lastServed": "마지막 응답 노드: {{node}}",
     "state": {
+      "generating": "생성 중",
       "ready": "준비됨",
       "nomodel": "모델 없음",
       "sending": "보내는 중",

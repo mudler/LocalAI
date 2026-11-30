@@ -354,12 +354,13 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		_ = pr.CloseWithError(ctx.Err())
 		return nil, ctx.Err()
 	}
+	stop := context.AfterFunc(ctx, func() { _ = pr.CloseWithError(ctx.Err()) })
 	return &http.Response{
 		Status:     fmt.Sprintf("%d %s", w.status, http.StatusText(w.status)),
 		StatusCode: w.status,
 		Proto:      "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
 		Header:  w.snapshot,
-		Body:    &body{r: pr, cancel: cancel},
+		Body:    &body{r: pr, cancel: func() { stop(); cancel() }},
 		Request: req,
 	}, nil
 }

@@ -540,7 +540,10 @@
     }
   },
   "foot": {
+    "servingNode": "Knoten: {{node}}",
+    "lastServed": "Zuletzt bedient von: {{node}}",
     "state": {
+      "generating": "Generiert",
       "ready": "Bereit",
       "nomodel": "Kein Modell",
       "sending": "Wird gesendet",

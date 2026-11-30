@@ -131,6 +131,10 @@ The chat page (`/app/chats/<id>`) shows one chat.
 - **Under the message box** the foot shows the context meter and the speed of
   the last model request (from the `usage` events). It turns amber above 80
   percent of the window and red above 90.
+  When the server discloses a worker ID (`--expose-node-header`), the footer
+  shows `Node: <id>` while that worker generates a response. After a successful
+  call it shows `Last served by: <id>`. The next model call clears the ID,
+  even within the same turn. With disclosure off, no worker ID appears.
 - **Tools, Skills and Sub-agents** menus over the message box switch tools and
   skills for this chat (see [Tools in a chat]({{% relref "/features/chats-and-agents/chats-tools#switch-tools-off-for-one-chat" %}}); a skill is switched by its `id`, and the Skills menu has Select all, Disable all and a search), and list
   the sub-agents of the chat with their transcript and a **Stop** for a

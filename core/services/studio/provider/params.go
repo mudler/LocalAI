@@ -51,6 +51,8 @@ type Params struct {
 	// OnUsage, when set, is called once for each model request that reports
 	// token counts. It asks the route for stream usage and timings.
 	OnUsage func(Usage)
+	// StartInference opens a call, including any internal loading retries.
+	StartInference func() InferenceCall
 	// OnLoading, when set, is called each time a request finds the model
 	// still loading, before the client waits and asks again.
 	OnLoading func(Loading)
@@ -107,11 +109,14 @@ func (p *Provider) LLMWith(user *auth.User, model string, params Params) cogito.
 	}
 	client.Transport = &paramsTransport{next: client.Transport, params: params}
 	llm.SetHTTPClient(client)
+	if params.StartInference != nil {
+		return &inferenceClient{LocalAIClient: llm, start: params.StartInference}
+	}
 	return llm
 }
 
 func (p Params) isZero() bool {
-	return p.Privacy == privacy.Normal && p.Priority == priority.Default && p.Temperature == nil && p.TopP == nil && p.TopK == nil && p.ReasoningEffort == "" && p.OnUsage == nil && p.TakeVideos == nil && !p.OnlyLastImages && !p.PreserveThinking
+	return p.Privacy == privacy.Normal && p.Priority == priority.Default && p.Temperature == nil && p.TopP == nil && p.TopK == nil && p.ReasoningEffort == "" && p.OnUsage == nil && p.StartInference == nil && p.TakeVideos == nil && !p.OnlyLastImages && !p.PreserveThinking
 }
 
 type paramsTransport struct {
@@ -151,10 +156,16 @@ func (t *paramsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	start := time.Now()
 	resp, err := t.next.RoundTrip(req)
-	if err != nil || t.params.OnUsage == nil || resp.StatusCode/100 != 2 {
+	if err != nil || resp.StatusCode/100 != 2 {
 		return resp, err
 	}
 	node := resp.Header.Get(nodeHeader)
+	if routed, ok := req.Context().Value(routeKey{}).(func(string)); ok && node != "" && req.Context().Err() == nil {
+		routed(node)
+	}
+	if t.params.OnUsage == nil {
+		return resp, nil
+	}
 	report := t.params.OnUsage
 	resp.Body = &usageBody{rc: resp.Body, start: start, report: func(u Usage) {
 		u.Node = node

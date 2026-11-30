@@ -71,7 +71,7 @@ func mergeable(prev, ev session.Event) bool {
 }
 
 func eventSize(ev session.Event) int {
-	n := 64 + len(ev.Text) + len(ev.Detail)
+	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node)
 	if ev.Tool != nil {
 		n += len(ev.Tool.Name) + len(ev.Tool.Summary) + len(ev.Tool.Output)
 	}
@@ -87,6 +87,10 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 	defer r.mu.Unlock()
 	r.last++
 	ev.ID = eventID(r.run, r.last)
+	switch ev.Kind {
+	case session.KindTurnStart, session.KindError, session.KindTurnEnd:
+		ev.RunID = r.run
+	}
 	size := eventSize(ev)
 	if n := len(r.entries); n > 0 && mergeable(r.entries[n-1].ev, ev) {
 		e := &r.entries[n-1]
