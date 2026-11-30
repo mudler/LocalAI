@@ -2,6 +2,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../components/Icon'
+import { AppIcon } from '../components/addons/AddonBits'
 import { RegistryContext } from './registryContext'
 import { useAuth } from '../context/AuthContext'
 import { useSlotContributions } from './useAddonRegistry'
@@ -78,13 +79,27 @@ function InlineActions({ items, props, label }) {
   )
 }
 
-// chat.composer.actions: a host-owned overflow button next to the attach
-// buttons. The menu holds the actions as menu items and the components in
-// their own roots; it is dismissed with Escape or a click outside.
-function ComposerMenu({ items, props, label, openLabel }) {
+// Keep each add-on's actions together, in registry order.
+function ComposerActions({ items, props, label }) {
   const registry = useContext(RegistryContext)
   const { busy, run } = useActionRunner(registry)
-  const [open, setOpen] = useState(false)
+  const groups = new Map()
+  for (const c of items) {
+    if (!groups.has(c.addonId)) groups.set(c.addonId, [])
+    groups.get(c.addonId).push(c)
+  }
+  return Array.from(groups, ([id, group]) => (
+    <ComposerButton key={id} items={group} props={props} label={label} busy={busy} run={run} />
+  ))
+}
+
+function ComposerButton({ items, props, label, busy, run }) {
+  const first = items[0]
+  const direct = items.length === 1 && first.kind === 'action'
+  const title = first.addonTitle || first.addonId
+  const openLabel = direct ? `${title}: ${first.label}` : title
+  const [expanded, setExpanded] = useState(false)
+  const open = expanded && !direct && !props.disabled
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
   const panelRef = useRef(null)
@@ -92,7 +107,7 @@ function ComposerMenu({ items, props, label, openLabel }) {
   useEffect(() => {
     if (!open) return undefined
     panelRef.current?.querySelector('[role="menuitem"]')?.focus()
-    const away = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false) }
+    const away = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setExpanded(false) }
     document.addEventListener('mousedown', away)
     return () => document.removeEventListener('mousedown', away)
   }, [open])
@@ -101,7 +116,7 @@ function ComposerMenu({ items, props, label, openLabel }) {
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      setOpen(false)
+      setExpanded(false)
       buttonRef.current?.focus()
       return
     }
@@ -115,20 +130,22 @@ function ComposerMenu({ items, props, label, openLabel }) {
   }
 
   return (
-    <span className="ad-menu" ref={rootRef} data-testid="addon-composer">
+    <span className="ad-menu" ref={rootRef} data-addon={first.addonId} data-testid="addon-composer"
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false) }}>
       <button
         ref={buttonRef}
         type="button"
         className="home-attach-btn"
-        data-testid="addon-composer-menu"
-        aria-haspopup="menu"
-        aria-expanded={open}
+        data-testid={direct ? "addon-action" : "addon-composer-menu"}
+        data-addon-action={direct ? first.id : undefined}
+        aria-haspopup={direct ? undefined : "menu"}
+        aria-expanded={direct ? undefined : open}
         aria-label={openLabel}
         title={openLabel}
-        disabled={props.disabled === true}
-        onClick={() => setOpen(v => !v)}
+        disabled={props.disabled === true || (direct && Boolean(busy))}
+        onClick={() => direct ? run(first, props) : setExpanded(v => !v)}
       >
-        <Icon name="puzzle" />
+        <AppIcon key={first.appIcon} src={first.appIcon} id={first.addonId} name={title} size={20} />
       </button>
       {open && (
         <div className="ad-menu__panel" role="menu" aria-label={openLabel} ref={panelRef} onKeyDown={onKeyDown}>
@@ -141,7 +158,7 @@ function ComposerMenu({ items, props, label, openLabel }) {
               data-testid="addon-action"
               data-addon-action={c.id}
               disabled={busy !== ''}
-              onClick={() => { setOpen(false); run(c, props) }}
+              onClick={() => { setExpanded(false); run(c, props) }}
             >
               <ActionIcon c={c} />
               <span>{c.label}</span>
@@ -225,7 +242,7 @@ export default function AddonSlot({ slot, context, enabled = true }) {
   const label = t('slots.unavailable')
   switch (SLOTS[slot].render) {
     case 'inline': return <InlineActions items={items} props={props} label={label} />
-    case 'menu-item': return <ComposerMenu items={items} props={props} label={label} openLabel={t('slots.composerMore')} />
+    case 'menu-item': return <ComposerActions items={items} props={props} label={label} />
     case 'section': return <Sections items={items} props={props} label={label} own={Boolean(only)} />
     case 'nav': return <NavEntries items={items} props={props} label={label} />
     case 'preview': return <Preview items={items} props={props} label={label} />
