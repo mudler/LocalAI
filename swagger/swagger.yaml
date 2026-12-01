@@ -1823,14 +1823,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -2441,6 +2441,12 @@ definitions:
     type: object
   functions.Item:
     properties:
+      $defs:
+        additionalProperties: {}
+        description: |-
+          Defs carries a schema's `$defs` so properties that use `$ref` still
+          resolve once the item is re-marshalled for the grammar converter.
+        type: object
       properties:
         additionalProperties: {}
         type: object
@@ -17268,6 +17274,12 @@ definitions:
         type: integer
       prompt_tokens:
         type: integer
+      prompt_tokens_details:
+        allOf:
+        - $ref: '#/definitions/schema.PromptTokensDetails'
+        description: |-
+          PromptTokensDetails is omitted when the backend reports no cache hit
+          so uncached responses keep the historical usage shape.
       timing_prompt_processing:
         description: Extra timing data, disabled by default as is't not a part of
           OpenAI specification
@@ -17811,6 +17823,11 @@ definitions:
         type: string
       path:
         type: string
+    type: object
+  schema.PromptTokensDetails:
+    properties:
+      cached_tokens:
+        type: integer
     type: object
   schema.RemovedRouteResponse:
     properties:

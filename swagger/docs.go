@@ -27089,14 +27089,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -27876,6 +27876,11 @@ const docTemplate = `{
         "functions.Item": {
             "type": "object",
             "properties": {
+                "$defs": {
+                    "description": "Defs carries a schema's ` + "`" + `$defs` + "`" + ` so properties that use ` + "`" + `$ref` + "`" + ` still\nresolve once the item is re-marshalled for the grammar converter.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
                 "properties": {
                     "type": "object",
                     "additionalProperties": {}
@@ -47102,6 +47107,14 @@ const docTemplate = `{
                 "prompt_tokens": {
                     "type": "integer"
                 },
+                "prompt_tokens_details": {
+                    "description": "PromptTokensDetails is omitted when the backend reports no cache hit\nso uncached responses keep the historical usage shape.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.PromptTokensDetails"
+                        }
+                    ]
+                },
                 "timing_prompt_processing": {
                     "description": "Extra timing data, disabled by default as is't not a part of OpenAI specification",
                     "type": "number"
@@ -47800,6 +47813,14 @@ const docTemplate = `{
                 },
                 "path": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.PromptTokensDetails": {
+            "type": "object",
+            "properties": {
+                "cached_tokens": {
+                    "type": "integer"
                 }
             }
         },
