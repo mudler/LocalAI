@@ -161,12 +161,13 @@ export function useServerChat({ seed = null } = {}) {
   if (bufferRef.current === null) {
     bufferRef.current = createTokenBuffer({
       onFlush: (delta) => {
+        const phase = phaseRef.current
         setLive(l => {
           let next = l
           if (delta.reasoning) next = reasoningDelta(next, delta.reasoning)
           if (delta.text) next = textDelta(next, delta.text)
           next = { ...next }
-          if (phaseRef.current) next.phase = phaseRef.current
+          if (phase) next.phase = phase
           return next
         })
       },
@@ -299,8 +300,11 @@ export function useServerChat({ seed = null } = {}) {
         setDetail(d => (d ? { ...d, running: true } : d))
         refreshChat(id)
       },
-      text: (e) => { piece(); phaseRef.current = 'text'; buffer.push('text', e.text || '') },
-      reasoning: (e) => { piece(); phaseRef.current = 'reasoning'; buffer.push('reasoning', e.text || '') },
+      // The buffer keeps one text and one reasoning, not their order. Reasoning
+      // after text closes a round (reasoningDelta), so a change of kind hands
+      // over what came before it first.
+      text: (e) => { piece(); if (phaseRef.current !== 'text') buffer.flush(); phaseRef.current = 'text'; buffer.push('text', e.text || '') },
+      reasoning: (e) => { piece(); if (phaseRef.current !== 'reasoning') buffer.flush(); phaseRef.current = 'reasoning'; buffer.push('reasoning', e.text || '') },
       // Every handler that changes the shape of the live turn flushes first, so
       // the words that came before it are not drawn after it.
       tool_start: (e) => { buffer.flush(); newRequest(); setLive(l => ({ ...toolStart(l, e.tool), phase: 'tool' })) },

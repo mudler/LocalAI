@@ -55,4 +55,11 @@ export const chatLoopsApi = {}, chatProjectsApi = {}`
   await act(async () => sleep(80))
   assert.match(chat.live.text, /second/)
 
+  // Pieces of both kinds inside one frame keep their order: reasoning after
+  // text closes the round, so the text before it is a note, not the answer.
+  await act(async () => { stream.send('text', { text: ' note' }); stream.send('reasoning', { text: 'think' }); stream.send('text', { text: 'answer' }) })
+  await act(async () => sleep(80))
+  assert.equal(chat.live.beats.at(-1).note, 'second note')
+  assert.equal(chat.live.reasoning, 'think')
+  assert.equal(chat.live.text, 'answer')
 })
