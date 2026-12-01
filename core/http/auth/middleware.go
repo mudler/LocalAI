@@ -244,10 +244,10 @@ func GetUser(c echo.Context) *User {
 //
 // The e-mail alone is not proof: an OAuth provider may report an address it
 // has not verified, and e-mail addresses are not unique across identities.
-// The owner must therefore also hold the admin role, which LocalAI only grants
-// on a verified e-mail (or to the first account / LOCALAI_ADMIN_EMAIL on local
-// registration). An unverified identity that claims the owner's address keeps
-// its own storage area.
+// The owner must therefore also hold the admin role, which LocalAI grants only
+// to the first account, to a verified OAuth/OIDC e-mail that matches
+// LOCALAI_ADMIN_EMAIL, or through an existing administrator. An unverified
+// identity that claims the owner's address keeps its own storage area.
 func IsLegacyOwner(user *User, legacyOwnerEmail string) bool {
 	owner := strings.TrimSpace(legacyOwnerEmail)
 	return user != nil && owner != "" && user.Role == RoleAdmin &&
