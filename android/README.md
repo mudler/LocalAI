@@ -16,7 +16,7 @@ done by Kotlin plugins.
 |---|---|
 | `src/main.tsx` | The entry point. Renders the launcher `App` with the Android bridge. |
 | `src/bridge/` | `androidBridge.ts` (the `CoreApi & ServersApi` bridge) and `backButton.ts`. |
-| `src/core/` | `clientCore.ts` (config, servers, WebUI model, monitor), `configIO.ts` (the config file in the app data folder), `apkUpdate.ts` (update policy), `androidUpdater.ts` (update flow), `p2pTunnels.ts` (P2P forwarders), `events.ts`. |
+| `src/core/` | `clientCore.ts` (config, servers, WebUI model, monitor), `configIO.ts` (the config file in the app data folder), `apkUpdate.ts` (update policy), `androidUpdater.ts` (update flow), `p2pTunnels.ts` (P2P forwarders), `serverAlerts.ts` (which server the phone notifications follow), `events.ts`. |
 | `src/plugins/` | `definitions.ts` (the TypeScript contract of every native plugin), `index.ts` (registration), `nativeTransport.ts` (the HTTP transport of the connection test). |
 | `src/mobile.css` | All phone CSS. Every rule is under `html.lnr-mobile`, so the desktop gets none of it. |
 | `test/` | vitest tests and fakes of the plugins. |
@@ -35,6 +35,7 @@ Native plugins (Kotlin package `io.localai.client`):
 | `Updater` | `update` | Download, checksum and signer check, install with `PackageInstaller`. |
 | `Scanner` | `scan` | The QR scanner (zxing-android-embedded). |
 | `AppLinks` | `links` | `localai://pair` links and shared text. |
+| `ServerAlerts` | `alerts` | Phone notifications of model install results (opt-in). Reads the inbox of the default server (`/api/auth/status`, `/api/notifications`, `/api/notifications/events`) with the cookie of that server's WebUI profile, so no credential reaches the web layer. Keeps a checkpoint per server and account, posts one entry per operation with local words only (`VISIBILITY_PRIVATE`, generic public version), and gives a tap to the launcher as a saved server id and an in-app path. No service. |
 
 ## Shared code with the launcher
 

@@ -272,6 +272,8 @@ export const S = {
     browserNote: 'This window then shows only the launcher screens.',
     notifications: 'Desktop notifications',
     notificationsNote: 'Show a notification when a server adds an item to your inbox, such as a finished run.',
+    phoneNotifications: 'Phone notifications',
+    phoneNotificationsNote: 'Notify me when a model install I started on my default server finishes or fails. Works while the app is open or in the background; the phone may pause it.',
     permissions: 'Reset permissions for this server',
     permissionsNote: (origin: string) => `Microphone, camera and clipboard choices for ${origin}`,
     noPermissions: 'Nothing allowed',

@@ -274,3 +274,46 @@ The packages under `pkg/addons/sdk` are the public helpers of an add-on:
 Together with `pkg/addons/contract`, they follow the manifest `api` range. As long as your manifest declares the `api` version that you built against, a new LocalAI version with the same `api` version keeps your add-on working. A change that breaks a caller of these packages needs a new `api` version. Adding a function or a type is not a break. A test records the exported names of these packages, so a breaking change fails CI.
 
 These packages never import `core/` or an `internal` path, so they work from another module. Other helper packages under `addons/internal`, such as the connector and the UI build tools, are not part of the SDK. You cannot import them.
+
+## Return a file from a chat write tool
+
+Set `"chatOutputs": true` on the **write tool definition** that returns files.
+This changes how Studio handles its committed receipt, not who may run or approve
+it. Read-tool exports and tools without the flag keep their existing behavior.
+No host code, filename registration, or UI renderer is needed.
+
+Return the usual `contract.Result` from `Apply`, for example:
+
+```go
+result := contract.Result{
+    Status: json.RawMessage(`{"rows":42}`),
+    Outputs: []contract.OutputDescription{{
+        Handle: handle, Name: "report.txt", MediaType: "text/plain",
+        Size: int64(len(report)), Preview: "First row of the report",
+        PreviewTruncated: true,
+    }},
+}
+```
+
+Generate an opaque handle (not a path or URL), bind it to the producing
+operation, principal, resource and generation, and check those bindings and the
+`output` scope in `OpenOutput`. Return a reader for exactly `Size` retained
+bytes. Release staging when the reader closes and expire unclaimed handles.
+Scrub secrets **before** staging or creating previews. Set `Partial` and a short
+`Reason` such as `quota` if capture stopped early; a shortened preview alone
+does not mean the file is partial.
+
+A receipt can publish up to three files. Names start with an ASCII letter or
+digit, followed by letters, digits, `.`, `_` or `-` (48 bytes total). Optional
+`Status` is compact non-sensitive JSON for replay (up to 256 serialized bytes).
+`Payload` is your own JSON: Studio includes it whole when it fits, otherwise
+marks it omitted. An oversized payload is omitted on the owner before forwarding.
+The standard validated `undo` note is retained independently, so a change can
+both return files and offer undo. Do not put credentials, output handles or download URLs in
+it. Studio reserves room for verified file references before sizing previews.
+
+Read `applied.result.files` in the chat result. A successful entry has a host-
+generated `path` usable by `read_file` for text and a download on the tool
+card. Missing or failed transfers have no path and do not undo the operation.
+Paths belong to the invoking chat and stop working when it is deleted. Do not
+repeat a write to recover a file or a lost preview.

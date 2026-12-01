@@ -14,7 +14,7 @@ import type { AppSelf } from './core/apkUpdate'
 import { ClientCore } from './core/clientCore'
 import { capacitorFileApi } from './core/configIO'
 import { startLifecycle } from './lifecycle'
-import { AppLinks, NativeHttp, P2P, Scanner, Updater, WebuiView } from './plugins'
+import { AppLinks, NativeHttp, P2P, Scanner, ServerAlerts, Updater, WebuiView } from './plugins'
 import { nativeServerChecks } from './plugins/nativeTransport'
 
 // The phone layout classes go on before anything renders.
@@ -36,6 +36,7 @@ async function main(): Promise<void> {
     ...nativeServerChecks(NativeHttp),
     webui: WebuiView,
     p2p: P2P,
+    alerts: ServerAlerts,
     openExternal: (url) => Browser.open({ url }),
     now: () => Date.now(),
     randomBytes: webRandomBytes,

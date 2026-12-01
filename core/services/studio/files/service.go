@@ -32,8 +32,11 @@ var ErrUnavailable = errors.New("files are off")
 
 // Service gives each user a personal folder in a workspace store.
 type Service struct {
-	ws     workspace.Store
-	reason string
+	outputMu    sync.Mutex // serializes retained-output quota admission on the designated add-on owner
+	outputs     OutputStore
+	outputQuota int64
+	ws          workspace.Store
+	reason      string
 
 	mu    sync.Mutex
 	homes map[string]bool // principals whose home is known to exist

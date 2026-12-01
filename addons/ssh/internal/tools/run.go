@@ -173,7 +173,18 @@ func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract
 		return contract.Receipt{}, translate(err)
 	}
 	defer conn.Close()
-	res, err := conn.Run(ctx, p.command, p.timeout, func() error { return j.Begin(op, r.now()) }, p.call.cred.Scrub)
+	out, errout := r.stage(env), r.stage(env)
+	defer func() {
+		for _, x := range []*outputStage{out, errout} {
+			if x.handle == "" {
+				x.release()
+			}
+		}
+	}()
+	stdout, stderr := p.call.cred.Stream(out), p.call.cred.Stream(errout)
+	res, err := conn.RunCaptured(ctx, p.command, p.timeout, func() error { return j.Begin(op, r.now()) }, p.call.cred.Scrub, stdout, stderr)
+	_ = stdout.Close()
+	_ = stderr.Close()
 	switch {
 	case errors.Is(err, sshclient.ErrNoSession):
 		j.Forget(op)
@@ -191,23 +202,78 @@ func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract
 		"stdout": res.Stdout, "stderr": res.Stderr, "stdoutTruncated": res.StdoutTruncated, "stderrTruncated": res.StderrTruncated,
 		"timedOut": res.TimedOut, "durationMs": res.Duration.Milliseconds(),
 	}
+	if res.Cancelled {
+		data["cancelled"] = true
+		data["note"] = "The connection was closed after cancellation. The command may still be running."
+	}
 	if res.Signal != "" {
 		data["signal"] = res.Signal
 	}
 	if res.TimedOut {
 		data["note"] = "The command did not finish in time and the connection was closed. It may still be running on the host."
 	}
+	for i, x := range []*outputStage{out, errout} {
+		name := []string{"stdout", "stderr"}[i]
+		state := "complete"
+		switch {
+		case x.partial:
+			state = "partial"
+			data[name+"Reason"] = "quota"
+			data[name+"SavedBytes"] = x.buf.Len()
+			if x.buf.Len() == 0 {
+				state = "unavailable"
+			}
+		case res.Cancelled:
+			state = "partial"
+			data[name+"Reason"] = "cancelled"
+		case res.TimedOut:
+			state = "partial"
+			data[name+"Reason"] = "interrupted"
+		case x.buf.Len() == 0:
+			state = "empty"
+		}
+		data[name+"State"] = state
+	}
 	b, err := json.Marshal(wrapped{Source: SourceName, Untrusted: true, Notice: noticeText, Data: data})
 	if err != nil {
 		return contract.Receipt{}, err
 	}
 	full := contract.Receipt{OperationID: op, State: contract.ReceiptCommitted, Revision: rev, Result: contract.Result{Payload: b}}
+	if len(b) > 512 || res.StdoutTruncated || res.StderrTruncated {
+		for i, x := range []*outputStage{out, errout} {
+			if x.buf.Len() > 0 {
+				name := []string{"stdout", "stderr"}[i]
+				o := x.publish(name)
+				text, _ := data[name].(string)
+				n := min(len(text), contract.MaxOutputPreview)
+				for !utf8.ValidString(text[:n]) {
+					n--
+				}
+				o.Preview = text[:n]
+				o.PreviewTruncated = int64(n) < o.Size
+				o.Partial = data[name+"State"] == "partial"
+				o.Reason, _ = data[name+"Reason"].(string)
+				full.Result.Outputs = append(full.Result.Outputs, o)
+			}
+		}
+	}
 	// The journal keeps the fact and the exit code, not the output: output is
 	// text of the machine and can be large.
 	kept := plainJSON(map[string]any{"source": SourceName, "untrusted": true, "data": map[string]any{
-		"exitCode": res.ExitCode, "timedOut": res.TimedOut, "note": "The command ran. Its output is not kept after the answer was given."}})
+		"exitCode": res.ExitCode, "timedOut": res.TimedOut, "cancelled": res.Cancelled, "stdoutState": "unavailable", "stderrState": "unavailable", "note": "The command ran. Its output is not kept after the answer was given."}})
+	status := map[string]any{"exitCode": res.ExitCode, "timedOut": res.TimedOut, "cancelled": res.Cancelled}
+	for _, name := range []string{"stdout", "stderr"} {
+		status[name+"State"] = data[name+"State"]
+		if reason := data[name+"Reason"]; reason != nil {
+			status[name+"Reason"] = reason
+		}
+		if n := data[name+"SavedBytes"]; n != nil {
+			status[name+"SavedBytes"] = n
+		}
+	}
+	full.Result.Status = plainJSON(status)
 	slim := full
-	slim.Result = contract.Result{Payload: kept}
+	slim.Result = contract.Result{Payload: kept, Status: full.Result.Status}
 	if len(b) > MaxPayload {
 		// Not reachable with the output caps; kept so a limit change cannot
 		// turn a command that ran into an error.

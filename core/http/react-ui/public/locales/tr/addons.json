@@ -866,6 +866,8 @@
       "typeLabel": "Onaylamak için şunu yaz: {{phrase}}",
       "withOptional": "İsteğe bağlı işlemler dahil."
     },
+    "requiredNotAllowed": "Şu işlemler için gerekli izin verilmemiş: {{ops}}.",
+    "existingGrants": "Bu kurulum yalnızca mevcut izinleri kullanır. Yeni ana makine erişimi vermez.",
     "cannotInstallBlocked": "Bu eklenti, yönetici politikanın engellediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
     "cannotInstallUnsupported": "Bu eklenti, bu LocalAI'nin desteklemediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
     "chip": "Onay bekliyor",
@@ -905,7 +907,9 @@
       "approval_required": "Bu eklenti ana makine erişimi gerektiriyor. Tarayıcıdaki kurulum penceresinde onayla.",
       "approval_stale": "Paket, baktığından bu yana değişti. Yeni listeyi incele ve yeniden onayla.",
       "blocked_by_policy": "Yönetici politikası, bu eklentinin ihtiyaç duyduğu bir işlemi engelliyor. Hiçbir şey değişmedi.",
-      "locked_by_deployment": "Dağıtım ana makine erişimini kilitledi. Burada değiştiremezsin.",
+      "locked_by_deployment": "Ana makine erişimi kilitli. Buradan değiştiremezsiniz.",
+      "install_locked_deployment": "Kurulum kuyruğa alınmadı. Sunucu yöneticisi tarayıcıdan ana makine izni değişikliklerini devre dışı bıraktı.",
+      "install_locked_no_auth": "Kurulum kuyruğa alınmadı. Kullanıcı girişi kapalı olduğundan bu sunucu, tarayıcıdan ana makine izni değişikliklerine izin vermiyor.",
       "not_human_surface": "Bu değişikliği bir yönetici bu tarayıcıda yapmalı. Bir API anahtarı veya araç yapamaz.",
       "revision_conflict": "Ana makine erişimi başka bir yerde değişti. Sayfa yeniden okundu. Kontrol et ve yeniden dene."
     },

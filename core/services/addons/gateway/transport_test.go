@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -17,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -152,4 +154,40 @@ var _ = Describe("real owner transport", func() {
 		e := cs["front-a"].Relay(context.Background(), contract.Actor{UserID: "u", CredentialID: "k", Mode: "named-user"}, RelayRequest{Request: contract.Request{OperationID: "op"}, Kind: "file"}, httptest.NewRecorder())
 		Expect(e).To(HaveOccurred())
 	})
+})
+
+type publishedProposal struct {
+	ProposalBroker
+	receipt contract.Receipt
+}
+
+func (p publishedProposal) Confirm(context.Context, contract.Actor, string, string) (Proposal, error) {
+	return Proposal{ID: "op", ChatOutputs: true, State: ProposalApplied, Receipt: &p.receipt}, nil
+}
+
+var _ = It("carries a published report receipt when the original payload barely fits the SDK limit", func() {
+	raw, _ := json.Marshal(map[string]any{"padding": strings.Repeat("a", (1<<20)-128), "undo": contract.UndoNote{Available: true, ID: "change-one"}})
+	input := contract.Result{Payload: raw, Status: json.RawMessage(`{"rows":7}`)}
+	Expect(input.Validate(contract.DefaultLimits())).To(Succeed())
+	doc := NewChatOutputResult(input)
+	doc.Files = []PublishedFile{{State: "complete", Name: "report.txt", Path: "/workspace/output/0123456789abcdef0123456789abcdef/report.txt", Preview: strings.Repeat("r", 2048), SavedBytes: 2048}}
+	payload, err := json.Marshal(doc)
+	Expect(err).NotTo(HaveOccurred())
+	rc := contract.Receipt{OperationID: "op", State: contract.ReceiptCommitted, Revision: contract.Revision{Schema: 1}, Result: contract.Result{Payload: payload}}
+	check := func(context.Context, contract.Actor) error { return nil }
+	_, cs := carrierFixture(func(c *Carrier) http.Handler {
+		h, err := c.OwnerHandler(&Gateway{Proposals: publishedProposal{receipt: rc}, Revalidate: check})
+		Expect(err).NotTo(HaveOccurred())
+		return h
+	})
+	front := Gateway{Forward: cs["front-a"], Revalidate: check}
+	p, err := front.ConfirmProposal(context.Background(), contract.Actor{UserID: "u", Mode: "named-user", CredentialID: "session:u"}, "op", "digest")
+	Expect(err).NotTo(HaveOccurred())
+	var got ChatOutputResult
+	Expect(json.Unmarshal(p.Receipt.Result.Payload, &got)).To(Succeed())
+	Expect(got.Payload).To(BeEmpty())
+	Expect(got.PayloadOmitted).To(BeTrue())
+	Expect(got.Files).To(Equal(doc.Files))
+	Expect(got.Status).To(MatchJSON(`{"rows":7}`))
+	Expect(got.Undo.ID).To(Equal("change-one"))
 })

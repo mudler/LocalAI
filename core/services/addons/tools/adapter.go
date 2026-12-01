@@ -345,6 +345,7 @@ type ProposalRef struct {
 // chat with a button, and the model cannot, because the undo route accepts the
 // person's own browser session only. When it kept none, Reason says why.
 type AppliedRef struct {
+	ChatOutputs bool `json:"chatOutputs,omitempty"`
 	// ID is the operation ID of the change.
 	ID         string          `json:"id"`
 	AddonID    string          `json:"addonId"`
@@ -1074,6 +1075,9 @@ func (t *ToolAdapter) execute(ctx context.Context, actor contract.Actor, convers
 			res.Proposal.Connection = acted.line
 		}
 	}
+	if res.Applied != nil && res.Applied.ChatOutputs {
+		fitOutputReceipt(&res, res.Applied.Result)
+	}
 	return res, err
 }
 
@@ -1262,8 +1266,18 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 	if done.Receipt != nil && len(done.Receipt.Result.Payload) <= MaxAppliedBytes {
 		ref.Result = done.Receipt.Result.Payload
 	}
+	note := applyUndoNote(&ref, receiptPayload(done))
+	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}
+	if done.ChatOutputs {
+		result.Applied.ChatOutputs = true
+		result.Applied.Result = receiptPayload(done)
+	}
+	return result, nil
+}
+
+func applyUndoNote(ref *AppliedRef, payload json.RawMessage) string {
 	note := AppliedNote
-	n, _ := contract.ParseUndoNote(receiptPayload(done))
+	n, _ := contract.ParseUndoNote(payload)
 	switch {
 	case n.Available:
 		ref.Undoable, ref.ChangeID, ref.Undo = true, n.ID, n.Summary
@@ -1273,7 +1287,7 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 	default:
 		ref.Reason = noUndoReason
 	}
-	return ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}, nil
+	return note
 }
 
 func receiptPayload(p gateway.Proposal) json.RawMessage {

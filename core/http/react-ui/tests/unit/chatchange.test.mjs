@@ -68,3 +68,13 @@ test('chat change: an entry named tool_call never passes for an add-on tool, so 
   assert.equal(addonChange(entry('tool_call', applied)), null)
   assert.equal(addonChange(`tool_call: {"name":"addon__notes__add-note"}\n${JSON.stringify(applied)}`), null)
 })
+
+test('output card uses only owner-published file references', () => {
+  const id = 'ab'.repeat(16)
+  const file = { name: 'report.txt', path: `/workspace/output/${id}/report.txt` }
+  const show = applied => addonChange(entry('addon__reports__generate', { kind: 'applied', applied })).files
+  assert.deepEqual(show({chatOutputs:true, result:{files:[file]}}), [{id,name:'report.txt'}])
+  assert.deepEqual(show({chatOutputs:true, result:{files:[{...file,path:'https://remote.test/file'}]}}), [])
+  assert.equal(show({result:{files:[file]}}), undefined)
+  assert.equal(show({chatOutputs:true,result:{payload:{files:[file]}}}), undefined)
+})

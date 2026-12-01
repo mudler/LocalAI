@@ -118,3 +118,28 @@ export interface AppLinksPlugin {
   takeInitial(): Promise<{ text?: string }>
   addListener(e: 'link', cb: (x: { text: string }) => void): Promise<PluginListenerHandle>
 }
+
+/** A tap on a server alert: the saved server's id and an in-app path (`/app/...`), never an address. */
+export interface ServerAlertOpen { serverId: string; path: string }
+
+/**
+ * Server alerts in the notification shade. Kotlin reads the inbox of one
+ * saved server with the cookie of its WebUI profile (no credential reaches
+ * this side) and posts alerts with local words. Nothing here marks an inbox
+ * item read.
+ */
+export interface ServerAlertsPlugin {
+  /** Follows the inbox of the saved server `serverId`, which answers at `origin` now. Replaces the server followed before. */
+  watch(o: { serverId: string; origin: string; profile: string }): Promise<void>
+  /** Stops following. Alerts already posted stay. */
+  unwatch(): Promise<void>
+  /** The server was removed: its alerts and checkpoints go. */
+  forgetServer(o: { serverId: string }): Promise<void>
+  /** Alerts were turned off: every alert and checkpoint goes, so turning them on again starts from the inbox as it is then. */
+  disable(): Promise<void>
+  /** Asks for POST_NOTIFICATIONS (Android 13+). */
+  requestPermission(): Promise<{ granted: boolean }>
+  /** The alert tap the app was started with, once. */
+  takeOpen(): Promise<Partial<ServerAlertOpen>>
+  addListener(e: 'open', cb: (x: ServerAlertOpen) => void): Promise<PluginListenerHandle>
+}

@@ -42,6 +42,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import io.localai.client.R
+import io.localai.client.alerts.SignOuts
 import io.localai.client.p2p.P2PRuntime
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -505,6 +506,7 @@ class WebuiHost(
     internal fun signOutRequested(view: WebView, origin: String) {
         main.post {
             if (view !== webView || serverOrigin != origin) return@post
+            SignOuts.signedOut(origin)
             val peer = P2PGuard.forwardOf(origin, P2PRuntime.forwards)?.peer ?: return@post
             val store = P2PRuntime.credentials ?: return@post
             // A server without a credential has no automatic sign-in to stop.

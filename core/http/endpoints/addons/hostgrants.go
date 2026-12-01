@@ -45,7 +45,7 @@ func hostGrantsAdmin(c echo.Context, db *gorm.DB, s settings) (contract.Actor, e
 func hostGrantsFailure(c echo.Context, e error) error {
 	var he *gateway.HostGrantsError
 	if errors.As(e, &he) {
-		return c.JSON(he.Status, AddonErrorResponse{Error: AddonError{Type: he.Type, Code: he.Status, Message: he.Message}})
+		return c.JSON(he.Status, AddonErrorResponse{Error: AddonError{Type: he.Type, Code: he.Status, Message: he.Message, LockedReason: he.LockedReason, Operation: he.Operation}})
 	}
 	var ue *gateway.UnavailableError
 	if errors.As(e, &ue) {

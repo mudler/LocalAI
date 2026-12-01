@@ -139,6 +139,13 @@ type ResumableTurn struct {
 
 // Store is the studio loop's storage.
 type Store interface {
+	PutOutput(ctx context.Context, user, id, key string, data []byte, quota int64) error
+	ReadOutput(ctx context.Context, user, id, key string) ([]byte, error)
+	// ReadOutputPage returns at most one page and the full byte size under the same authorization.
+	ReadOutputPage(ctx context.Context, user, id, key string, offset int64) ([]byte, int64, error)
+	AppendOutputOnce(ctx context.Context, user, id, op, text string) error
+	// HeldOutputResult returns the most recent confirmed add-on tool entry if no later user turn consumed it.
+	HeldOutputResult(ctx context.Context, principal, chatID string) (string, error)
 	session.Store
 	// PartialStore keeps the text of the answer being written.
 	session.PartialStore

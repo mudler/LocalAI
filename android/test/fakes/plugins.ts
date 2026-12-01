@@ -5,7 +5,7 @@ import type { PluginListenerHandle } from '@capacitor/core'
 import type { HttpAnswer, HttpGet, TestResult } from '@launcher/core/testClassify'
 import type { FileApi } from '../../src/core/configIO'
 import type { ClientPlatform } from '../../src/core/clientCore'
-import type { P2PForwardInput, P2PPlugin, WebuiViewPlugin } from '../../src/plugins/definitions'
+import type { P2PForwardInput, P2PPlugin, ServerAlertOpen, ServerAlertsPlugin, WebuiViewPlugin } from '../../src/plugins/definitions'
 
 export interface Call {
   name: string
@@ -261,4 +261,43 @@ export function fakePlatform(o: { files?: Record<string, string>; answers?: Reco
 /** Lets queued promises (plugin calls, config saves) run. */
 export async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0))
+}
+
+/** A ServerAlerts plugin that records calls. `granted` is the permission answer; `initial` the opening tap. */
+export interface FakeAlerts extends ServerAlertsPlugin {
+  calls: Call[]
+  granted: boolean
+  initial: Partial<ServerAlertOpen>
+  emit(event: 'open', data: ServerAlertOpen): void
+}
+
+export function fakeAlerts(): FakeAlerts {
+  const calls: Call[] = []
+  const listeners = new Set<(x: ServerAlertOpen) => void>()
+  const a = {
+    calls,
+    granted: true,
+    initial: {} as Partial<ServerAlertOpen>,
+    watch: async (o: unknown) => void calls.push({ name: 'watch', args: [o] }),
+    unwatch: async () => void calls.push({ name: 'unwatch', args: [] }),
+    forgetServer: async (o: unknown) => void calls.push({ name: 'forgetServer', args: [o] }),
+    disable: async () => void calls.push({ name: 'disable', args: [] }),
+    requestPermission: async () => {
+      calls.push({ name: 'requestPermission', args: [] })
+      return { granted: a.granted }
+    },
+    takeOpen: async () => {
+      const x = a.initial
+      a.initial = {}
+      return x
+    },
+    addListener(_e: 'open', cb: (x: ServerAlertOpen) => void): Promise<PluginListenerHandle> {
+      listeners.add(cb)
+      return Promise.resolve({ remove: async () => void listeners.delete(cb) })
+    },
+    emit(_e: 'open', data: ServerAlertOpen) {
+      for (const cb of listeners) cb(data)
+    },
+  }
+  return a as unknown as FakeAlerts
 }

@@ -44,6 +44,10 @@ export function addonChange(text) {
     const undoable = a.undoable === true && CHANGE_ID.test(changeId) && RESOURCE_ID.test(resourceId)
     return {
       kind: 'applied',
+      ...(a.chatOutputs === true && Array.isArray(a.result?.files) ? { files: a.result.files.flatMap(f => {
+        const match = typeof f?.path === 'string' && /^\/workspace\/output\/([0-9a-f]{32})\/([a-zA-Z0-9][a-zA-Z0-9._-]{0,47})$/.exec(f.path)
+        return match && match[2] === f.name ? [{ id: match[1], name: match[2] }] : []
+      }) } : {}),
       addonId: m[1],
       action: typeof a.action === 'string' ? a.action : '',
       count: Number.isFinite(a.count) ? a.count : 0,
@@ -73,4 +77,9 @@ export function toolRefusal(text) {
   const first = typeof text === 'string' ? text.split('\n')[0] : ''
   const m = NAME.exec(first.split(':')[0] || '')
   return { code: doc.code, addonId: m ? m[1] : '', message }
+}
+
+// Only call with files validated by addonChange; the chat is the current view.
+export function outputDownloadPath(chatId, file) {
+  return `/api/chats/${encodeURIComponent(chatId)}/output/${file.id}/${encodeURIComponent(file.name)}`
 }

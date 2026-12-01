@@ -48,6 +48,16 @@ at a time. You can queue several add-ons at once:
    verifying, downloading, checking, committing), a progress bar with the bytes
    downloaded, and **Cancel** while the install can still stop.
 
+When UI grants are locked, review still works for library installs. You can
+queue an add-on that needs no host access or whose required operations are
+already allowed. The review cannot grant missing operations, even with blanket
+approval on. Optional operations without a grant stay off. A refused install
+says that it was not queued and whether sign-in being off or the administrator
+locked the changes. The server checks
+the verified package against policy; if a required operation is denied, the
+refusal names it when the server supplies its name. This exception for library
+installs does not apply to unsigned files.
+
 The queue does not turn an add-on on. When its install ends, the add-on shows in
 **My add-ons** as off: turn it on there. The notification center tells you when
 an install ends, fails, or needs you.

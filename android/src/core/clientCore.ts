@@ -15,10 +15,11 @@ import { remember, resetPermissions, type PermissionChoice } from '@launcher/cor
 import { WebuiModel, type WebuiEffect, type WebuiEvent } from '@launcher/core/webuiState'
 import type { RemoteStatusView, ServersView, SwitchResult, UpdaterStatus, WebuiViewState, WindowSettingsView } from '@launcher/shared/types'
 import { MOBILE_BAR_HEIGHT } from '../mobileShell'
-import type { P2PPlugin, WebuiViewPlugin } from '../plugins/definitions'
+import type { P2PPlugin, ServerAlertOpen, ServerAlertsPlugin, WebuiViewPlugin } from '../plugins/definitions'
 import { clientConfigIO, type FileApi } from './configIO'
 import type { ClientEvent } from './events'
 import { androidP2PTunnels, type AndroidTunnels } from './p2pTunnels'
+import { alertUrl, ServerAlerts, serverAlertsOn, withServerAlerts } from './serverAlerts'
 
 export type { ClientEvent } from './events'
 
@@ -36,6 +37,8 @@ export interface ClientPlatform {
   appVersion: string
   /** The name this device gives a server when it pairs. Read once at open. */
   deviceName?(): Promise<string>
+  /** The ServerAlerts plugin. Without it (a web preview, older tests) the setting is hidden. */
+  alerts?: ServerAlertsPlugin
   log?(message: string, level?: 'info' | 'warn'): void
 }
 
@@ -73,6 +76,7 @@ export class ClientCore {
   private keyboardOpen = false
   /** The last listening verdict of the P2P server on show, to act on its changes only. */
   private gate: { origin: string; listening: boolean } | undefined
+  private readonly alerts: ServerAlerts | undefined
 
   private constructor(
     private readonly p: ClientPlatform,
@@ -94,6 +98,7 @@ export class ClientCore {
       serverUpdate: false,
       startedHidden: false,
     })
+    this.alerts = p.alerts ? new ServerAlerts({ plugin: p.alerts, profileOf: (o) => this.profileOf(o), log: (m, l) => this.log(m, l) }) : undefined
     this.tunnels = androidP2PTunnels({
       plugin: p.p2p,
       store: () => store.get(),
@@ -167,6 +172,50 @@ export class ClientCore {
     this.servers.startTunnels()
     this.servers.openDefaultRemote()
     this.syncState(true)
+    this.syncAlerts()
+    await this.listenForAlertTaps()
+  }
+
+  /** Alert taps: the one that started the app, then every later one. */
+  private async listenForAlertTaps(): Promise<void> {
+    const a = this.p.alerts
+    if (!a) return
+    this.handles.push(a.addListener('open', (x) => void this.openAlert(x)))
+    try {
+      const first = await a.takeOpen()
+      if (first.serverId) void this.openAlert(first)
+    } catch (e) {
+      this.log(`alerts: could not read the opening tap: ${e instanceof Error ? e.message : String(e)}`, 'warn')
+    }
+  }
+
+  /**
+   * A tap on an alert: opens the saved server it names (its address as saved
+   * now, never one carried by the alert) and then the alert's page. The
+   * server opens with the same checks as a pick in the server list; a
+   * server that was removed opens nothing.
+   */
+  async openAlert(open: Partial<ServerAlertOpen>): Promise<boolean> {
+    const t = alertUrl(open, remotes(this.store.get()))
+    if (!t) return false
+    const r = await this.openServer(t.serverId)
+    if (!r.ok) return false
+    this.webuiDispatch({ type: 'deep-link', url: t.url })
+    return true
+  }
+
+  /**
+   * The default server is the one followed, while the setting is on; a P2P
+   * server only while this app's forwarder holds its address.
+   */
+  private syncAlerts(): void {
+    // RemoteServers may publish while it is being made.
+    if (!this.alerts || !this.servers) return
+    const c = this.store.get()
+    const list = remotes(c)
+    const def = list.find((r) => r.id === this.servers.serversView().defaultId)
+    const target = def && this.p2pListening(def.url) !== false ? { serverId: def.id, origin: def.url } : undefined
+    void this.alerts.sync(serverAlertsOn(c), target, list.map((r) => r.id))
   }
 
   on(cb: (e: ClientEvent) => void): () => void {
@@ -227,6 +276,7 @@ export class ClientCore {
   private publishServers(view: ServersView): void {
     // Fill the profile map early, so a later `show` finds it ready.
     for (const r of view.rows) if (r.origin) void this.profileOf(r.origin)
+    this.syncAlerts()
     this.emit({ kind: 'servers', view })
   }
 
@@ -374,10 +424,33 @@ export class ClientCore {
     const c = this.store.get()
     return {
       openInBrowser: openWebuiInBrowser(c),
-      // Server notifications are later work on Android.
-      desktopNotifications: false,
+      // On Android the switch is "Phone notifications": server alerts, off by default.
+      desktopNotifications: serverAlertsOn(c),
       anyRemembered: Object.keys(webuiPermissions(c)).length > 0,
     }
+  }
+
+  /** True when the platform can post server alerts (the plugin is there). */
+  serverAlertsAvailable(): boolean {
+    return this.alerts !== undefined
+  }
+
+  /**
+   * Turns server alerts on or off. On asks for the notification permission
+   * first; a refusal leaves the setting off.
+   */
+  async setServerAlerts(on: boolean): Promise<WindowSettingsView> {
+    const a = this.alerts
+    if (!a) return this.windowSettings()
+    if (on && !(await a.enable())) {
+      this.log('alerts: notifications are not allowed; the setting stays off')
+      return this.windowSettings()
+    }
+    await this.store.update((c) => withServerAlerts(c, on))
+    if (!on) await a.disable()
+    this.syncAlerts()
+    this.log(`alerts: phone notifications ${on ? 'on' : 'off'}`)
+    return this.windowSettings()
   }
 
   async setOpenInBrowser(on: boolean): Promise<WindowSettingsView> {

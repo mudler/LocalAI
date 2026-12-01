@@ -534,6 +534,16 @@ func (c *Client) Apply(ctx context.Context, v contract.Envelope, revision contra
 	if revision.Schema == 0 {
 		return r, ErrNotSent
 	}
+	if c.chatOutputTool(v.Request.Arguments) {
+		var wire chatApplyReceipt
+		if err := c.call(ctx, "/apply", &v, ApplyRequest{v, revision}, &wire, c.limits.ApplyTimeout); err != nil {
+			return r, err
+		}
+		if wire.OperationID != v.Request.OperationID {
+			return r, ErrRuntime
+		}
+		return wire.receipt(c.limits)
+	}
 	e := c.call(ctx, "/apply", &v, ApplyRequest{v, revision}, &r, c.limits.ApplyTimeout)
 	if e == nil {
 		e = r.Validate(c.limits)
