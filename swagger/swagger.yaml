@@ -24523,6 +24523,37 @@ paths:
       summary: Edit a message you sent and run the chat again from it.
       tags:
       - chats
+  /api/chats/{id}/output/{file}/{name}:
+    get:
+      description: Downloads one output that an add-on published to the chat. The
+        response is application/octet-stream with an attachment disposition, never
+        inline HTML. An output that does not exist gets 404.
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: output id
+        in: path
+        name: file
+        required: true
+        type: string
+      - description: file name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: The output
+          schema:
+            type: file
+      summary: Download a chat output.
+      tags:
+      - chats
   /api/chats/{id}/pending/{pid}:
     delete:
       parameters:

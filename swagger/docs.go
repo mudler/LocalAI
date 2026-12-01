@@ -14186,6 +14186,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/{id}/output/{file}/{name}": {
+            "get": {
+                "description": "Downloads one output that an add-on published to the chat. The response is application/octet-stream with an attachment disposition, never inline HTML. An output that does not exist gets 404.",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Download a chat output.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "output id",
+                        "name": "file",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "file name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The output",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/{id}/pending/{pid}": {
             "delete": {
                 "tags": [

@@ -46,6 +46,15 @@ func homePath(guest string) string {
 }
 
 // ChatOutput downloads one published stream as data, never inline HTML.
+// @Summary Download a chat output.
+// @Description Downloads one output that an add-on published to the chat. The response is application/octet-stream with an attachment disposition, never inline HTML. An output that does not exist gets 404.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Param file path string true "output id"
+// @Param name path string true "file name"
+// @Produce octet-stream
+// @Success 200 {file} binary "The output"
+// @Router /api/chats/{id}/output/{file}/{name} [get]
 func (h *Handlers) ChatOutput(c echo.Context) error {
 	ctx := c.Request().Context()
 	x, err := h.svc.ChatAccess(ctx, userID(c), c.Param("id"))
