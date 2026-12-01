@@ -26,9 +26,10 @@ const PATHS = [
   ['POST', '/api/collections/{name}/search', 'search'],
   ['GET', '/api/collections/{name}/sources', 'sources'],
   ['POST', '/api/collections/{name}/reset', 'reset'],
+  ['DELETE', '/api/collections/{name}', 'delete'],
 ]
 
-export default function CollectionPane({ t, name, userId, users, status, agents, busy, addToast, onBack, onReset, onAdd, onRemove, onTry, setConfirmDialog, shared, onShare, shareLine }) {
+export default function CollectionPane({ t, name, userId, users, status, agents, busy, addToast, onBack, onReset, onDelete, onAdd, onRemove, onTry, setConfirmDialog, shared, onShare, shareLine }) {
   // A collection shared with the user is read only, except that an editor
   // adds and removes files. Sources, reset and sharing stay the owner's.
   const own = !userId && !shared
@@ -238,6 +239,11 @@ export default function CollectionPane({ t, name, userId, users, status, agents,
           {ownerOnly && (
             <Button variant="danger-ghost" size="sm" icon="eraser" onClick={onReset} title={t('collections:actions.resetCollection')}>
               {t('collections:actions.reset')}
+            </Button>
+          )}
+          {ownerOnly && onDelete && (
+            <Button variant="danger-ghost" size="sm" icon="trash" onClick={onDelete} title={t('collections:actions.deleteCollection')} data-testid="collection-delete">
+              {t('collections:actions.delete')}
             </Button>
           )}
         </div>

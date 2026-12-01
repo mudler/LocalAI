@@ -142,6 +142,27 @@ var _ = Describe("sharing connector bindings and collections", func() {
 		Expect(mine).To(BeEmpty(), "nothing was made under the grantee")
 	})
 
+	It("lets only the owner delete a collection, and revokes its share first", func() {
+		ref := shareCollection("manuals")
+		Expect(p.SetGrantRef(ctx, hostActor(alice), ref, bob, policy.RoleEditor)).To(Succeed())
+
+		Expect(a.DeleteCollection(ctx, bob, "manuals")).To(MatchError(ErrCollectionRole), "an editor may not delete")
+		Expect(a.DeleteCollection(ctx, carol, "manuals")).To(MatchError(ErrCollectionNotFound), "a stranger sees no collection")
+		Expect(entries(alice, "manuals")).To(HaveLen(1), "a refused delete keeps the data")
+
+		Expect(a.DeleteCollection(ctx, alice, "manuals")).To(Succeed())
+		names, err := svc.ListForUser(alice)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(names).To(BeEmpty())
+		Expect(a.SharedCollections(ctx, bob, nil)).To(BeEmpty(), "the grant went with the collection")
+		Expect(a.DeleteCollection(ctx, alice, "manuals")).To(MatchError(ErrCollectionNotFound))
+
+		// A new collection under the same name is not shared with the old grantees.
+		Expect(svc.CreateForUser(alice, "manuals")).To(Succeed())
+		Expect(a.SharedCollections(ctx, bob, nil)).To(BeEmpty())
+		Expect(a.CollectionShares(ctx, alice, []string{"manuals"})).To(BeEmpty())
+	})
+
 	It("keeps the sources of a shared collection the owner's, whatever the role", func() {
 		ref := shareCollection("manuals")
 		for _, role := range []policy.Role{policy.RoleViewer, policy.RoleEditor} {

@@ -120,6 +120,38 @@ func (a *Application) EnsureCollectionShare(ctx context.Context, user, name stri
 	return ref.ResourceID, nil
 }
 
+// DeleteCollection deletes a collection of the user with its entries, their
+// files, its index and the sources it follows. Only the owner may: a
+// collection shared with the user is ErrCollectionRole, whatever the role, and
+// a name the user does not know is ErrCollectionNotFound. The share of the
+// collection goes first, so every grant is revoked and the work of every
+// grantee has stopped before the data goes, and a later collection under the
+// same name starts with no grant.
+func (a *Application) DeleteCollection(ctx context.Context, user, name string) error {
+	svc := a.CollectionsService()
+	if svc == nil {
+		return ErrCollectionNotFound
+	}
+	own, err := svc.ListForUser(user)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(own, name) {
+		if _, shared := a.sharedCollection(ctx, user, own, name); shared {
+			return ErrCollectionRole
+		}
+		return ErrCollectionNotFound
+	}
+	if p := a.hostSharing(); p != nil && user != "" {
+		if v, ok := a.ownedRefs(ctx, KindCollection, user)[name]; ok {
+			if err := p.ForgetRef(ctx, hostActor(user), v.Ref); err != nil {
+				return err
+			}
+		}
+	}
+	return svc.DeleteForUser(user, name)
+}
+
 var errSharingOff = errors.New("sharing is not available on this server")
 
 // ErrSharingOff is the answer when this process does not share collections.

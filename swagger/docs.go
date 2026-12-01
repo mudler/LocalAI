@@ -15045,6 +15045,50 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/collections/{name}": {
+            "delete": {
+                "description": "Deletes the collection with its entries, their files, its index and the sources it follows. It cannot be undone. Only the owner may delete a collection: a collection shared with the caller gets 403, whatever the role, and an unknown one 404. The share of the collection is removed first, so a new collection under the same name is not shared with anyone. A collection that followed a source can be created again under the same name only after a restart.",
+                "tags": [
+                    "collections"
+                ],
+                "summary": "Delete a collection.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Collection name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted",
+                        "schema": {
+                            "$ref": "#/definitions/schema.CollectionStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "The collection is shared with the caller",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Collection not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/collections/{name}/entries": {
             "get": {
                 "tags": [

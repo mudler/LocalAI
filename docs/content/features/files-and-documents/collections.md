@@ -57,7 +57,7 @@ A person can receive it when their account may use collections.
 | **Can view** (`viewer`) | Search it and read its entries and files. |
 | **Can edit** (`editor`) | Also add and remove entries. |
 
-Sources, reset and sharing stay with the owner. A person with either role cannot
+Sources, reset, delete and sharing stay with the owner. A person with either role cannot
 list the sources either (`GET /{name}/sources` answers `403`): a source URL can
 carry a credential. A shared collection is listed under **Shared with you** with the
 owner's name and the role.
@@ -76,6 +76,11 @@ answers, and the next call answers `404`, as for a collection that does not exis
 download of an entry file (`GET /{name}/entries-raw/{entry}`) runs under the share
 too: a lowering or a revocation stops it, and answers only once no more bytes of the
 file are sent. A call that the role does not allow answers `403`.
+
+When the owner deletes a collection, its share goes with it: every person loses
+access, and a new collection under the same name is not shared with anyone. A
+collection that followed a source can be created again under the same name only
+after a restart, because a fetch that is still running cannot be stopped.
 
 ## Use a collection in an agent
 
@@ -101,6 +106,7 @@ When collections are off, the paths do not exist.
 | `POST /{name}/search` | `{"query": "...", "max_results": 5}` | `{"results": [...], "count": n}` |
 | `DELETE /{name}/entry/delete` | `{"entry": "file.pdf"}` | `{"remaining_entries": [...], "count": n}` |
 | `POST /{name}/reset` | | Deletes every entry and keeps the collection and its sources. `{"status": "ok"}` |
+| `DELETE /{name}` | | Only the owner. Deletes the collection with its entries, their files, its index and its sources, and removes its share. It cannot be undone. `{"status": "ok", "name": "docs"}`. A collection shared with you answers `403`. |
 | `GET /{name}/sources` | | `{"sources": [...], "count": n}` |
 | `POST /{name}/sources` | `{"url": "https://...", "update_interval": 60}` | Follows the URL. `{"status": "ok"}` |
 | `DELETE /{name}/sources` | `{"url": "https://..."}` | Stops following the URL |

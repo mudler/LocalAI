@@ -292,6 +292,18 @@ func (s *Service) ResetForUser(userID, collection string) error {
 	return nil
 }
 
+// DeleteForUser deletes a collection: its entries, their files, its index and
+// the sources it follows. The name is free again afterwards, except for a
+// collection that ever followed a source: a fetch that is still running cannot
+// be stopped, so the name can be used again only after a restart.
+func (s *Service) DeleteForUser(userID, collection string) error {
+	b, err := s.Backend(userID)
+	if err != nil {
+		return err
+	}
+	return b.Reset(collection)
+}
+
 // DeleteEntryForUser deletes an entry and returns the entries left.
 func (s *Service) DeleteEntryForUser(userID, collection, entry string) ([]string, error) {
 	b, err := s.Backend(userID)

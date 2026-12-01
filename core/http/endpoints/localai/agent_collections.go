@@ -304,6 +304,28 @@ func ResetCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 	}
 }
 
+// DeleteCollectionEndpoint handles /api/collections/{name} (DELETE).
+// @Summary Delete a collection.
+// @Description Deletes the collection with its entries, their files, its index and the sources it follows. It cannot be undone. Only the owner may delete a collection: a collection shared with the caller gets 403, whatever the role, and an unknown one 404. The share of the collection is removed first, so a new collection under the same name is not shared with anyone. A collection that followed a source can be created again under the same name only after a restart.
+// @Tags collections
+// @Param name path string true "Collection name"
+// @Success 200 {object} schema.CollectionStatus "Deleted"
+// @Failure 403 {object} map[string]string "The collection is shared with the caller"
+// @Failure 404 {object} map[string]string "Collection not found"
+// @Router /api/collections/{name} [delete]
+func DeleteCollectionEndpoint(app *application.Application) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		name := decodedParam(c, "name")
+		if err := app.DeleteCollection(c.Request().Context(), effectiveUserID(c), name); err != nil {
+			if handled, herr := collectionDenied(c, err); handled {
+				return herr
+			}
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		}
+		return c.JSON(http.StatusOK, map[string]string{"status": "ok", "name": name})
+	}
+}
+
 // DeleteCollectionEntryEndpoint handles /api/collections/{name}/entry/delete (DELETE).
 // @Summary Delete one entry of a collection.
 // @Tags collections

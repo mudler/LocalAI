@@ -220,6 +220,27 @@ export default function Collections() {
     })
   }
 
+  // Only the owner deletes a collection; the server refuses anyone else.
+  const handleDelete = (name, userId) => {
+    setConfirmDialog({
+      title: t('collections:deleteDialog.title'),
+      message: t('collections:deleteDialog.message', { name }),
+      confirmLabel: t('collections:deleteDialog.confirm'),
+      danger: true,
+      onConfirm: async () => {
+        setConfirmDialog(null)
+        try {
+          await agentCollectionsApi.remove(name, userId)
+          addToast(t('collections:toasts.deleted', { name }), 'success')
+          if (routeName === name) go('')
+          fetchCollections()
+        } catch (err) {
+          addToast(t('collections:toasts.deleteFailed', { message: err.message }), 'error')
+        }
+      },
+    })
+  }
+
   // ---- Attach and detach -------------------------------------------------
   const saveFor = async (agent, next) => {
     setBusy(true)
@@ -306,6 +327,7 @@ export default function Collections() {
     ...(sharing ? [{ key: 'share', icon: 'share', label: t('collections:share.label'), onClick: () => openShare(c) }] : []),
     { divider: true },
     { key: 'reset', icon: 'eraser', danger: true, label: t('collections:actions.reset'), onClick: () => handleReset(c, undefined, () => setPaneNonce(n => n + 1)) },
+    { key: 'delete', icon: 'trash', danger: true, label: t('collections:actions.delete'), onClick: () => handleDelete(c) },
   ]
   const sortOptions = SORTS.map(id => ({ id, label: t(`collections:sort.${id}`), disabled: !known && (id === 'used' || id === 'unused') })).filter(o => !o.disabled)
   const usageOptions = ['all', 'used', 'unused'].map(f => ({ id: f, label: t(`collections:filter.${f}`), count: known ? counts[f] : undefined, disabled: f !== 'all' && !known }))
@@ -545,6 +567,7 @@ export default function Collections() {
                 addToast={addToast}
                 onBack={() => go('')}
                 onReset={() => handleReset(selectedName, selectedUser)}
+                onDelete={sharedEntry ? null : () => handleDelete(selectedName, selectedUser)}
                 onAdd={(agent) => addToAgent(selectedName, agent)}
                 onRemove={(agent) => removeFromAgent(selectedName, agent)}
                 onTry={() => setSim({ seed: { kind: 'collection', name: selectedName } })}
