@@ -1,5 +1,14 @@
---extra-index-url https://download.pytorch.org/whl/cu121
-torch
+# Pin the CUDA 12 PyTorch stack. install.sh sets UV_INDEX_STRATEGY=unsafe-best-match,
+# so an unpinned torch resolves to the newest PyPI wheel, which is a CUDA 13
+# build, and the cuda12 backend then generates noise instead of speech
+# (mudler/LocalAI#12356). The +cu128 local versions exist only on the cu128
+# index, so the resolver cannot pick a PyPI build. torchcodec 0.7 is the release
+# for torch 2.8, and transformers stays on the 4.x line VoxCPM 2 was verified with.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+torchaudio==2.8.0+cu128
+torchcodec==0.7.0
+transformers==4.57.3
 soundfile
 numpy
 voxcpm

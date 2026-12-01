@@ -90,6 +90,8 @@ installRequirements
 
 Most Python backends already do this — check `backend/python/transformers/install.sh` or similar for reference.
 
+`unsafe-best-match` (and `UV_INDEX_STRATEGY=unsafe-best-match`) works the other way: uv takes the newest version from any index. An unpinned `torch` then resolves to the newest PyPI wheel, which is a CUDA 13 build, even when `requirements-cublas12.txt` adds a CUDA 12 PyTorch index (#12356). In that mode pin `torch` (and `torchaudio`) to a `+cu12x` local version, for example `torch==2.8.0+cu128`, which only the CUDA 12 index carries. `scripts/build/python-cuda12-torch-pin_test.sh` checks this.
+
 ## Rebuilding
 
 ### Rebuild a single backend
