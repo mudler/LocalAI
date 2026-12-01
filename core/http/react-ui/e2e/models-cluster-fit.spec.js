@@ -105,8 +105,15 @@ test.describe("Models gallery - cluster-aware fit", () => {
     await railReady(page);
     // 80 GB is the cluster's best node; 8 GB is this pod's own RAM and must
     // not be what the page advertises.
-    await expect(page.locator(".zero-pane__title")).toContainText("80 GB");
-    await expect(page.locator(".zero-pane__title")).not.toContainText("8.00 GB");
+    // The host summary is in Your host, which the host chip opens.
+    await page.getByTestId("disk-strip").click();
+    const gpu = page.getByTestId("host-fact-gpu");
+    await expect(gpu).toContainText("80 GB");
+    await expect(gpu).toContainText("dgx-01");
+    await expect(gpu).not.toContainText("8.00 GB");
+    // The pod's RAM is not a line of its own either.
+    await expect(page.getByTestId("host-popover")).not.toContainText("8.00 GB");
+    await expect(page.getByTestId("host-fact-memory")).toHaveCount(0);
   });
 
   // Single-node behavior is the fallback every degradation path lands on, so

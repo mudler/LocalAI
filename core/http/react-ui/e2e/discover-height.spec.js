@@ -35,9 +35,9 @@ test.describe('Models Explore - the view scrolls, not the page', () => {
     await page.setViewportSize({ width: 1400, height: 900 })
     await page.goto('/app/models')
     await expect(page.locator('[data-testid="discover-rail-item"]').first()).toBeVisible({ timeout: 10_000 })
-    // Resources load independently of the gallery; the fits toggle takes a
-    // row from the rail, so include it before measuring selection's effect.
-    await expect(page.getByText('Fits in GPU', { exact: true })).toBeVisible()
+    // Resources load independently of the gallery; the fit basis line under
+    // the toolbar waits for them, so measure after it shows.
+    await expect(page.getByTestId('fit-basis')).toBeVisible()
 
     const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight)
     const railHeight = () => page.evaluate(
@@ -91,6 +91,9 @@ test.describe('Models Explore - the view scrolls, not the page', () => {
     await page.setViewportSize({ width: 700, height: 800 })
     await page.goto('/app/models')
     await expect(page.locator('[data-testid="discover-rail-item"]').first()).toBeVisible({ timeout: 10_000 })
+    // The pane shows only with a model selected.
+    await page.locator('[data-testid="discover-rail-item"]').first().click()
+    await expect(page.locator('.ledger__pane')).toBeVisible()
 
     const overflow = await page.evaluate(() => {
       const el = document.querySelector('.ledger__pane')

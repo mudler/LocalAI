@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger } from './ledger-fixtures.js'
+import { mockLedger, openFilters, closeFilters } from './ledger-fixtures.js'
 
 // The sources of the online model search. Hugging Face is built in; another
 // source comes from an add-on and declares typed filters that the page draws.
@@ -53,33 +53,50 @@ const shot = async (page, name) => {
   if (process.env.SHOTS_DIR) await page.waitForTimeout(500)
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png`, fullPage: false })
 }
+// The sources are items of the library menu; Sources opens the panel from
+// the same menu. The source filters are in the Filters popover.
 const chip = (page, id) => page.getByTestId(`source-chip-${id}`)
+async function openLibraryMenu(page) {
+  await page.getByTestId('models-library-menu').click()
+  await expect(page.getByRole('menu', { name: 'Libraries' })).toBeVisible()
+}
+async function closeMenu(page) {
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+}
+async function openSourcesPanel(page) {
+  await openLibraryMenu(page)
+  await page.getByTestId('model-sources-open').click()
+}
 
 test.describe('model search sources', () => {
-  test('with only Hugging Face on, the panel has its chip and no source controls', async ({ page }) => {
+  test('with only Hugging Face on, the menu has its item and no source controls', async ({ page }) => {
     await mockLedger(page)
     await mockSources(page, { sources: [HF_SOURCE], enabled: ['huggingface'] })
     await page.goto('/app/models')
+    await openLibraryMenu(page)
     await expect(chip(page, 'huggingface')).toContainText('Hugging Face')
     await expect(page.getByTestId('model-sources-open')).toHaveCount(0)
     await expect(page.getByTestId('source-hint')).toHaveCount(0)
     await chip(page, 'huggingface').click()
     await page.getByTestId('models-search').fill('qwen')
     await expect(page.locator('[data-entity="huggingface:acme/Tiny-GGUF"]')).toBeVisible()
-    await expect(page.getByTestId('source-filters')).toHaveCount(0)
+    await expect((await openFilters(page)).getByTestId('source-filters')).toHaveCount(0)
     await shot(page, 'hf-only')
   })
 
-  test('two sources on: the chip of the add-on source draws its filters and sends them', async ({ page }) => {
+  test('two sources on: the item of the add-on source draws its filters and sends them', async ({ page }) => {
     await mockLedger(page)
     const seen = await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'peer'] })
     await page.goto('/app/models')
+    await openLibraryMenu(page)
     await expect(chip(page, 'peer')).toContainText('Peer Index')
     await chip(page, 'peer').click()
     await page.getByTestId('models-search').fill('peer')
     await expect(page.locator('[data-entity="peer:acme/Peer-7B"]')).toBeVisible()
-    for (const id of ['kind', 'fresh', 'seeds']) await expect(page.getByTestId(`source-filter-peer-${id}`)).toBeVisible()
     await expect(page.getByTestId('remote-dropped')).toContainText('1 result skipped')
+    await openFilters(page)
+    for (const id of ['kind', 'fresh', 'seeds']) await expect(page.getByTestId(`source-filter-peer-${id}`)).toBeVisible()
     await shot(page, 'two-sources-filter')
 
     seen.search.length = 0
@@ -141,7 +158,7 @@ test.describe('model search sources', () => {
     await shot(page, 'gallery-and-online-mixed')
   })
 
-  test('online-only results: the All chip and the counter count the rows of the list', async ({ page }) => {
+  test('online-only results: the All facet and the counter count the rows of the list', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1500 })
     await mockLedger(page)
     await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'peer'] })
@@ -150,8 +167,9 @@ test.describe('model search sources', () => {
     await expect(page.locator('[data-entity="peer:acme/Peer-7B"]')).toBeVisible()
     // Two rows from each online source, none from the gallery.
     await expect(page.getByTestId('row-origin')).toHaveCount(4)
+    await expect(page.getByTestId('models-count')).toHaveText('4 of 4')
+    await openFilters(page)
     await expect(page.getByTestId('facet-all').locator('.ledger-facet__count')).toHaveText('4')
-    await expect(page.locator('.models-tabsrow__count')).toHaveText('4 of 4')
     await shot(page, 'counters-online-only')
   })
 
@@ -166,8 +184,9 @@ test.describe('model search sources', () => {
     const gallery = await page.locator('[data-testid="row-origin"][data-origin="gallery"]').count()
     expect(gallery).toBeGreaterThan(0)
     // Every gallery match is on the first page here, so the list length is the count.
+    await expect(page.getByTestId('models-count')).toHaveText(`${rows} of ${rows}`)
+    await openFilters(page)
     await expect(page.getByTestId('facet-all').locator('.ledger-facet__count')).toHaveText(String(rows))
-    await expect(page.locator('.models-tabsrow__count')).toHaveText(`${rows} of ${rows}`)
   })
 
   test('the counters do not count online rows that are still loading', async ({ page }) => {
@@ -179,8 +198,9 @@ test.describe('model search sources', () => {
     })
     await page.goto('/app/models')
     await page.getByTestId('models-search').fill('zzz-no-such-gallery-model')
-    await expect(page.locator('.models-tabsrow__count')).toHaveText('0 of 0')
-    await expect(page.locator('.models-tabsrow__count')).toHaveText('1 of 1')
+    await expect(page.getByTestId('models-count')).toHaveText('0 of 0')
+    await expect(page.getByTestId('models-count')).toHaveText('1 of 1')
+    await openFilters(page)
     await expect(page.getByTestId('facet-all').locator('.ledger-facet__count')).toHaveText('1')
   })
 
@@ -198,9 +218,10 @@ test.describe('model search sources', () => {
     await mockLedger(page)
     const seen = await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'peer'] })
     await page.goto('/app/models')
+    await expect(page.getByTestId('source-hint')).toHaveCount(0)
+    await openLibraryMenu(page)
     await expect(chip(page, 'huggingface')).toBeVisible()
     await expect(chip(page, 'peer')).toBeVisible()
-    await expect(page.getByTestId('source-hint')).toHaveCount(0)
     await page.getByTestId('model-sources-open').click()
     await expect(page.getByTestId('source-switch-huggingface')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('source-switch-peer')).toHaveAttribute('aria-checked', 'true')
@@ -212,24 +233,34 @@ test.describe('model search sources', () => {
     await mockLedger(page)
     const seen = await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'peer'] })
     await page.goto('/app/models')
-    await page.getByTestId('model-sources-open').click()
+    await openSourcesPanel(page)
     const peerSwitch = page.getByTestId('source-switch-peer')
-    // Off: the chip and the filters of a source that is not on are gone.
+    // Off: the menu item and the filters of a source that is not on are gone.
     await peerSwitch.click()
     await expect.poll(() => seen.put.length).toBe(1)
     expect(seen.put[0]).toEqual(['huggingface'])
     await expect(peerSwitch).toHaveAttribute('aria-checked', 'false')
-    await expect(chip(page, 'peer')).toHaveCount(0)
-    await expect(page.getByTestId('source-filter-peer-kind')).toHaveCount(0)
     await shot(page, 'sources-panel-off')
+    await page.keyboard.press('Escape')
+    await expect(peerSwitch).toHaveCount(0)
+    await openLibraryMenu(page)
+    await expect(chip(page, 'peer')).toHaveCount(0)
+    await closeMenu(page)
+    await expect((await openFilters(page)).getByTestId('source-filter-peer-kind')).toHaveCount(0)
+    await closeFilters(page)
 
-    // On again: the chip and the filters of the source are back.
-    await peerSwitch.click()
+    // On again: the menu item and the filters of the source are back.
+    await openSourcesPanel(page)
+    await page.getByTestId('source-switch-peer').click()
     await expect.poll(() => seen.put.length).toBe(2)
     expect(seen.put[1]).toEqual(['huggingface', 'peer'])
-    await expect(peerSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('source-switch-peer')).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('source-switch-peer')).toHaveCount(0)
+    await openLibraryMenu(page)
     await expect(chip(page, 'peer')).toBeVisible()
-    await expect(page.getByTestId('source-filter-peer-kind')).toBeVisible()
+    await closeMenu(page)
+    await expect((await openFilters(page)).getByTestId('source-filter-peer-kind')).toBeVisible()
     await shot(page, 'sources-panel')
   })
 
@@ -238,7 +269,7 @@ test.describe('model search sources', () => {
     const seen = await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'ghost'], missing: ['ghost'] })
     await page.goto('/app/models')
     await expect(page.getByTestId('source-hint')).toContainText('ghost')
-    await page.getByTestId('model-sources-open').click()
+    await openSourcesPanel(page)
     await expect(page.getByTestId('source-missing-ghost')).toBeVisible()
     await page.getByTestId('source-switch-peer').click()
     await expect.poll(() => seen.put.length).toBe(1)
@@ -251,6 +282,7 @@ test.describe('model search sources', () => {
     await mockSources(page, { sources: [HF_SOURCE], enabled: [] })
     await page.goto('/app/models')
     await expect(page.getByTestId('source-hint')).toContainText('No source is turned on')
+    await openLibraryMenu(page)
     await expect(chip(page, 'huggingface')).toHaveCount(0)
   })
 })

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openFilters, pickLibraryItem } from './ledger-fixtures.js'
 
 // The "GGUF only" switch of the Explore tab. Each source answers by the format
 // the page sends, as the host does, so the specs check that the switch asks
@@ -42,15 +43,15 @@ for (const [source, gguf, other] of [['huggingface', 'acme/Tiny-GGUF', 'acme/Tin
   test(`GGUF only filters the ${source} list and widens it when turned off`, async ({ page }) => {
     const seen = await mockSources(page)
     await page.goto('/app/models')
-    await page.getByTestId(`source-chip-${source}`).click()
+    await pickLibraryItem(page, `source-chip-${source}`)
     await page.getByTestId('models-search').fill('tiny')
     await expect.poll(() => names(page)).toEqual([gguf])
 
-    await page.getByTestId('remote-gguf-only').click()
+    await (await openFilters(page)).getByTestId('remote-gguf-only').click()
     await expect.poll(() => names(page)).toEqual([gguf, other])
     expect(seen.at(-1).get('format')).toBe('any')
 
-    await page.getByTestId('remote-gguf-only').click()
+    await (await openFilters(page)).getByTestId('remote-gguf-only').click()
     await expect.poll(() => names(page)).toEqual([gguf])
     expect(seen.at(-1).get('format')).toBe('gguf')
   })
@@ -64,7 +65,7 @@ test('GGUF only under All asks every source again and follows their answers', as
   expect(await names(page)).not.toContain('acme/Tiny')
   seen.length = 0
 
-  await page.getByTestId('remote-gguf-only').click()
+  await (await openFilters(page)).getByTestId('remote-gguf-only').click()
   await expect.poll(() => names(page)).toEqual(expect.arrayContaining(['acme/Tiny', 'acme/Peer']))
   expect(seen.map(q => q.get('providers')).sort()).toEqual(['huggingface', 'pirateface'])
   expect(seen.every(q => q.get('format') === 'any')).toBe(true)

@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, GALLERY, PROFILES, withDisk, GB } from './ledger-fixtures.js'
+import { mockLedger, GALLERY, PROFILES, withDisk, GB, openFilters, openContext } from './ledger-fixtures.js'
 
 // The Explore ledger: one dense table where every row carries its own fit,
 // facets with counts, search, selection, density, the disk strip and the
@@ -68,9 +68,12 @@ test.describe('Models ledger - fit on this machine', () => {
 
   test('no GPU: the budget is memory, nothing spills and the page says so', async ({ page }) => {
     await open(page, { profile: 'nogpu' })
-    await expect(page.getByTestId('fit-basis')).toContainText('No GPU found')
-    await expect(page.getByText('Fits in memory')).toBeVisible()
-    await expect(page.getByText('Fits in GPU')).toHaveCount(0)
+    // The basis is one short line; the full sentence is its title.
+    await expect(page.getByTestId('fit-basis')).toContainText('Fit for 32 GB of memory')
+    await expect(page.getByTestId('fit-basis')).toHaveAttribute('title', /No GPU found/)
+    const filters = await openFilters(page)
+    await expect(filters.getByText('Fits in memory')).toBeVisible()
+    await expect(filters.getByText('Fits in GPU')).toHaveCount(0)
     await expect(row(page, 'qwen3-32b-instruct').locator('[data-fit]')).toHaveAttribute('data-fit', 'fits')
     const big = row(page, 'gpt-oss-120b').locator('[data-fit]')
     await expect(big).toHaveAttribute('data-fit', 'over')
@@ -82,7 +85,7 @@ test.describe('Models ledger - fit on this machine', () => {
     await open(page)
     await expect(page.getByRole('columnheader', { name: /Fit at 8K/ })).toBeVisible()
     await expect(row(page, 'qwen3-32b-instruct').locator('[data-fit]')).toHaveAttribute('data-fit', 'fits')
-    await page.locator('#models-context-size').fill('2')
+    await (await openContext(page)).fill('2')
     await expect(page.getByRole('columnheader', { name: /Fit at 32K/ })).toBeVisible()
     // At a 32K context the same model no longer fits in the card.
     await expect(row(page, 'qwen3-32b-instruct').locator('[data-fit]')).toHaveAttribute('data-fit', 'spill')
@@ -91,7 +94,7 @@ test.describe('Models ledger - fit on this machine', () => {
   test('Fits in GPU hides the rows that do not fit and keeps the ones with no estimate', async ({ page }) => {
     await open(page)
     await expect(row(page, 'llama-3.3-70b-instruct-iq2')).toBeVisible()
-    await page.getByRole('switch', { name: 'Fits in GPU' }).click()
+    await (await openFilters(page)).getByRole('switch', { name: 'Fits in GPU' }).click()
     await expect(row(page, 'llama-3.3-70b-instruct-iq2')).toHaveCount(0)
     await expect(row(page, 'qwen3-4b-instruct')).toBeVisible()
   })
@@ -119,6 +122,7 @@ test.describe('Models ledger - facets and search', () => {
   test('capability chips carry the server counts', async ({ page }) => {
     await open(page)
     const count = (key) => collapsed.filter((e) => e.facets.includes(key)).length
+    await openFilters(page)
     await expect(page.getByTestId('facet-all')).toContainText(String(collapsed.length))
     await expect(page.getByTestId('facet-chat')).toContainText(String(count('chat')))
     await expect(page.getByTestId('facet-tts')).toContainText(String(count('tts')))
@@ -128,6 +132,7 @@ test.describe('Models ledger - facets and search', () => {
 
   test('a facet filters on the server and the chip says it is pressed', async ({ page }) => {
     const state = await open(page)
+    await openFilters(page)
     await page.getByTestId('facet-tts').click()
     await expect(page.getByTestId('facet-tts')).toHaveAttribute('aria-pressed', 'true')
     const tts = collapsed.filter((e) => e.facets.includes('tts'))
@@ -139,8 +144,11 @@ test.describe('Models ledger - facets and search', () => {
 
   test('a search narrows the counts and drops the facets nothing matches', async ({ page }) => {
     await open(page)
+    await openFilters(page)
     await expect(page.getByTestId('facet-chat')).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.getByTestId('models-search').fill('whisper')
+    await openFilters(page)
     await expect(page.getByTestId('facet-transcript')).toContainText('2', { timeout: 10_000 })
     await expect(page.getByTestId('facet-chat')).toHaveCount(0)
     await expect(page.getByTestId('facet-all')).toContainText('2')
@@ -270,14 +278,15 @@ test.describe('Models ledger - density', () => {
     const tall = (await row(page, 'qwen3-4b-instruct').boundingBox()).height
     await page.keyboard.press('d')
     await expect(table).toHaveClass(/dk-table--compact/)
-    await expect(page.getByTestId('density-compact')).toHaveAttribute('aria-pressed', 'true')
+    // One density button: pressed means compact.
+    await expect(page.getByTestId('density-toggle')).toHaveAttribute('aria-pressed', 'true')
     const short = (await row(page, 'qwen3-4b-instruct').boundingBox()).height
     expect(short).toBeLessThan(tall)
 
     await page.reload()
     await expect(rows(page).first()).toBeVisible()
     await expect(page.locator('table.ledger-table')).toHaveClass(/dk-table--compact/)
-    await page.getByTestId('density-comfortable').click()
+    await page.getByTestId('density-toggle').click()
     await expect(page.locator('table.ledger-table')).not.toHaveClass(/dk-table--compact/)
   })
 
@@ -328,20 +337,29 @@ test.describe('Models ledger - disk strip', () => {
     await expect(strip(page)).toHaveAttribute('data-low', 'true')
   })
 
-  test('it is hidden when the server reports no disk', async ({ page }) => {
+  // With no disk reading the chip names the memory instead, and Your host has
+  // no disk line and no cleanup.
+  test('it shows the memory when the server reports no disk', async ({ page }) => {
     const { disk, ...noDisk } = PROFILES.gpu24
     void disk
     await open(page, { resources: noDisk })
-    await expect(strip(page)).toHaveCount(0)
+    await expect(strip(page)).toContainText('24 GB of GPU memory')
+    await strip(page).click()
+    await expect(page.getByTestId('host-fact-disk')).toHaveCount(0)
+    await expect(page.getByTestId('host-cleanup')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     // The rest of the page does not care.
     await expect(row(page, 'qwen3-4b-instruct')).toBeVisible()
   })
 
-  test('it is hidden on a cluster controller, whose own disk says nothing about the workers', async ({ page }) => {
+  test('it shows no disk on a cluster controller, whose own disk says nothing about the workers', async ({ page }) => {
     await open(page, {
       resources: { ...PROFILES.gpu24, cluster: { enabled: true, node_name: 'w1', node_count: 2, total_memory: 80 * GB, is_gpu: true } },
     })
-    await expect(strip(page)).toHaveCount(0)
+    await expect(strip(page)).not.toContainText('free')
+    await strip(page).click()
+    await expect(page.getByTestId('host-fact-disk')).toHaveCount(0)
+    await expect(page.getByTestId('host-cleanup')).toHaveCount(0)
   })
 
   test('an install that does not fit on the disk says so in words', async ({ page }) => {
@@ -354,6 +372,7 @@ test.describe('Models ledger - disk strip', () => {
   test('it opens the cleanup review', async ({ page }) => {
     await open(page)
     await strip(page).click()
+    await page.getByTestId('host-cleanup').click()
     await expect(page.getByRole('dialog', { name: 'Disk and cleanup' })).toBeVisible()
   })
 })
@@ -484,10 +503,11 @@ test.describe('Models ledger - phone', () => {
     await expect(r).toBeFocused()
   })
 
-  test('the disk strip spans the width and is a tap target', async ({ page }) => {
+  // The chip shares the header line with the title and "+", so it is no
+  // longer full width; it stays a thumb-sized target.
+  test('the disk chip is a tap target', async ({ page }) => {
     await open(page)
     const box = await strip(page).boundingBox()
-    expect(box.width).toBeGreaterThan(300)
-    expect(box.height).toBeGreaterThanOrEqual(40)
+    expect(box.height).toBeGreaterThanOrEqual(44)
   })
 })

@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, GALLERY, GB } from './ledger-fixtures.js'
+import { mockLedger, GALLERY, GB, openFilters } from './ledger-fixtures.js'
 
 // The Installed tab in the ledger's own vocabulary: the same table, state
 // filters with counts, a state per row, Load or Stop on the row, the row menu,
@@ -23,6 +23,8 @@ test.describe('Installed ledger - table', () => {
   test('every installed model is a row, with state filters that carry counts', async ({ page }) => {
     await open(page)
     await expect(rows(page)).toHaveCount(13)
+    // The state filter sits in the Filters popover.
+    await openFilters(page)
     const tab = (name) => page.getByTestId('ledger-states').getByRole('button', { name: new RegExp(`^${name}`) })
     await expect(tab('All')).toContainText('13')
     await expect(tab('Running')).toContainText('2')
@@ -159,9 +161,11 @@ test.describe('Installed ledger - inspector and keys', () => {
     await expect(page.getByRole('textbox', { name: 'Search installed models' })).toBeFocused()
   })
 
+  // Free up space moved from the Installed toolbar into Your host.
   test('Free up space opens the cleanup review', async ({ page }) => {
     await open(page)
-    await page.getByTestId('installed-cleanup').click()
+    await page.getByTestId('disk-strip').click()
+    await page.getByTestId('host-cleanup').click()
     await expect(page.getByRole('dialog', { name: 'Disk and cleanup' })).toBeVisible()
   })
 })

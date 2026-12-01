@@ -1,4 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
+import { openFilters } from './ledger-fixtures.js'
 
 const installedModels = [
   {
@@ -146,7 +147,10 @@ test.describe('Models lifecycle', () => {
 
     const search = page.getByRole('textbox', { name: 'Search installed models' })
     await search.fill('beta')
+    // The state filter is in the Filters popover.
+    await openFilters(page)
     await page.getByTestId('ledger-states').getByRole('button', { name: /^Idle/ }).click()
+    await page.keyboard.press('Escape')
     await page.locator('[data-entity="beta"]').click()
 
     await expect(page).toHaveURL(/[?&]q=beta/)
@@ -157,7 +161,10 @@ test.describe('Models lifecycle', () => {
     await page.goBack()
     await expect(page).not.toHaveURL(/[?&]model=beta/)
     await expect(search).toHaveValue('beta')
+    await expect(page.getByTestId('active-filter-state-idle')).toBeVisible()
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Idle/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
 
     await page.goForward()
     await expect(page).toHaveURL(/[?&]model=beta/)
@@ -168,7 +175,10 @@ test.describe('Models lifecycle', () => {
     await page.goto('/app/models?view=installed&q=remote&state=distributed&model=remote-model')
 
     await expect(page.getByRole('textbox', { name: 'Search installed models' })).toHaveValue('remote')
+    await expect(page.getByTestId('active-filter-state-distributed')).toBeVisible()
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Distributed/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
     await expect(installedPane(page)).toContainText('remote-model')
     await expect(installedPane(page)).toContainText('Worker one')
   })

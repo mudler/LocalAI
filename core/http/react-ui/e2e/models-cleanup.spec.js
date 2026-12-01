@@ -1,7 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import { mockLedger, GALLERY, PROFILES, withDisk, GB } from './ledger-fixtures.js'
 
-// The cleanup review: a sheet from the disk strip that ranks installed models
+// The cleanup review: a sheet from the host chip that ranks installed models
 // by how safe they are to remove, from what the API really reports. The API
 // records no last-used time or use count, so the sheet says so and ranks on
 // structure only. Removal waits out an undo window in the browser; nothing is
@@ -18,10 +18,17 @@ async function openSheet(page, options = {}, { url = '/app/models', clock = fals
   const state = await mockLedger(page, options)
   await page.goto(url)
   await expect(strip(page)).toBeVisible({ timeout: 15_000 })
-  await strip(page).click()
+  await openCleanup(page)
   await expect(sheet(page)).toBeVisible()
   await expect(sheet(page).locator('.dk-sheet-body')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 })
   return state
+}
+
+// The cleanup review opens from the host chip: the chip opens "Your host",
+// and its Free up space button opens the sheet.
+async function openCleanup(page) {
+  await page.getByTestId('disk-strip').click()
+  await page.getByTestId('host-cleanup').click()
 }
 
 const selectSafe = (page) => tier(page, 'safe').getByRole('button', { name: 'Select all' }).click()
@@ -154,7 +161,7 @@ test.describe('Cleanup sheet - what it knows and what it does not', () => {
       return route.fulfill({ json: { agents: [] } })
     })
     await page.goto('/app/models')
-    await strip(page).click()
+    await openCleanup(page)
     await expect(page.getByTestId('cleanup-loading')).toBeVisible()
     await expect(sheet(page).locator('.dk-sheet-body')).toHaveAttribute('aria-busy', 'true')
     await expect(tier(page, 'safe')).toBeVisible({ timeout: 10_000 })
@@ -364,14 +371,19 @@ test.describe('Cleanup sheet - removal with an undo window', () => {
 })
 
 test.describe('Cleanup sheet - where the disk strip is not offered', () => {
+  // Without a disk reading the host chip names the memory instead, and Your
+  // host has no disk line and no Free up space button.
   test('without a disk reading there is no strip, and no Free up space button either', async ({ page }) => {
     const { disk, ...noDisk } = PROFILES.gpu24
     void disk
     await mockLedger(page, { resources: noDisk })
     await page.goto('/app/models?view=installed')
     await expect(page.locator('[data-testid="installed-models-rail-item"]').first()).toBeVisible({ timeout: 15_000 })
-    await expect(strip(page)).toHaveCount(0)
-    await expect(page.getByTestId('installed-cleanup')).toHaveCount(0)
+    await expect(strip(page)).toHaveText(/24 GB of GPU memory/)
+    await strip(page).click()
+    await expect(page.getByTestId('host-popover')).toBeVisible()
+    await expect(page.getByTestId('host-fact-disk')).toHaveCount(0)
+    await expect(page.getByTestId('host-cleanup')).toHaveCount(0)
   })
 })
 

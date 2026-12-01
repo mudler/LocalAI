@@ -31,7 +31,9 @@ async function openSheet(page, options = {}) {
   const state = await mockLedger(page, { storage: storageSpec(), ...options })
   await page.goto('/app/models')
   await expect(strip(page)).toBeVisible({ timeout: 15_000 })
+  // The host chip opens Your host; its Free up space opens the review.
   await strip(page).click()
+  await page.getByTestId('host-cleanup').click()
   await expect(sheet(page)).toBeVisible()
   await expect(sheet(page).locator('.dk-sheet-body')).toHaveAttribute('aria-busy', 'false', { timeout: 15_000 })
   return state
