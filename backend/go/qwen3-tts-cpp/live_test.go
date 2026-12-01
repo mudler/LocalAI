@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	"io"
 	"reflect"
+	"strings"
 	"unsafe"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -64,6 +65,62 @@ var _ = Describe("TTSLiveAdapter", func() {
 		})
 		if !errors.Is(err, boom) {
 			Fail(fmt.Sprint(err))
+		}
+	})
+})
+
+var _ = Describe("TTSLive reference transcript", func() {
+	var old func(lang, instruct, speaker string, refSamples unsafe.Pointer, refN int,
+		refText string, seed int64, temperature float32, topK int, topP, repPen float32, maxNew int,
+		nextText, audio, user uintptr) int
+	var calls int
+	var gotRefText string
+	BeforeEach(func() {
+		old = CppTTSLive
+		calls, gotRefText = 0, "unset"
+		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, refText string, _ int64, _ float32, _ int, _, _ float32, _ int, _, _, _ uintptr) int {
+			calls++
+			gotRefText = refText
+			return 0
+		}
+	})
+	AfterEach(func() { CppTTSLive = old })
+
+	run := func(q *Qwen3TtsCpp, params map[string]string) error {
+		sent := false
+		return q.TTSLive(context.Background(), func() (*pb.TTSRequest, error) {
+			if sent {
+				return nil, io.EOF
+			}
+			sent = true
+			return &pb.TTSRequest{Text: "hi", Params: params}, nil
+		}, func([]byte) error { return nil })
+	}
+
+	It("fails with a transcript by default and names the option", func() {
+		err := run(&Qwen3TtsCpp{}, map[string]string{"ref_text": "reference words"})
+		if err == nil || !strings.Contains(err.Error(), "live_reference_mode:speaker_embedding") {
+			Fail(fmt.Sprint(err))
+		}
+		if calls != 0 {
+			Fail("native synthesis must not run")
+		}
+	})
+	It("drops the transcript in speaker_embedding mode", func() {
+		q := &Qwen3TtsCpp{opts: loadOptions{liveReferenceMode: liveReferenceSpeakerEmbedding}}
+		if err := run(q, map[string]string{"ref_text": "reference words"}); err != nil {
+			Fail(fmt.Sprint(err))
+		}
+		if calls != 1 || gotRefText != "" {
+			Fail(fmt.Sprintf("calls=%d refText=%q", calls, gotRefText))
+		}
+	})
+	It("runs unchanged without a transcript", func() {
+		if err := run(&Qwen3TtsCpp{}, nil); err != nil {
+			Fail(fmt.Sprint(err))
+		}
+		if calls != 1 || gotRefText != "" {
+			Fail(fmt.Sprintf("calls=%d refText=%q", calls, gotRefText))
 		}
 	})
 })

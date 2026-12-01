@@ -17,7 +17,20 @@ type loadOptions struct {
 	// batchWarmup attempts staggered concurrent synthesis at load to reduce
 	// graph initialization delays (see warmupBatch).
 	batchWarmup bool
+	// liveReferenceMode selects how TTSLive handles a reference transcript.
+	// qwentts.cpp rejects ICL references (ref_text/ref_codes) in incremental
+	// mode, so the default fails the request; liveReferenceSpeakerEmbedding
+	// drops the transcript and clones from the reference audio's speaker
+	// embedding only, trading cloning fidelity for live synthesis.
+	liveReferenceMode string
 }
+
+// Values of the live_reference_mode option. The default ("") rejects a
+// reference transcript on the live path.
+const (
+	liveReferenceDefault          = ""
+	liveReferenceSpeakerEmbedding = "speaker_embedding"
+)
 
 // sampling holds per-request generation parameters with qt defaults applied.
 type sampling struct {
@@ -66,6 +79,12 @@ func parseOptions(opts []string) loadOptions {
 			}
 		case "max_batch_warmup":
 			o.batchWarmup = parseBool(value)
+		case "live_reference_mode":
+			// Unknown values keep the default so a typo fails loudly at
+			// request time instead of silently lowering cloning fidelity.
+			if strings.ToLower(value) == liveReferenceSpeakerEmbedding {
+				o.liveReferenceMode = liveReferenceSpeakerEmbedding
+			}
 		}
 	}
 	return o

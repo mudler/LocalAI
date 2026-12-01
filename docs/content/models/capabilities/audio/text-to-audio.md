@@ -767,6 +767,17 @@ At load the backend attempts concurrent warmup to reduce graph initialization de
 
 Incremental synthesis (`TTSLive`, used by a realtime pipeline with `streaming.tts: true`) requires `max_batch:1`. On ROCm before 10.1 with RDNA4 (gfx1201), batched requests can hang the GPU in hipBLASLt (fixed in ROCm 10.1 by ROCm/rocm-libraries#8909); on those stacks add `env: {ROCBLAS_USE_HIPBLASLT: "0"}` to the model configuration.
 
+##### Voice profiles in live realtime sessions
+
+Incremental synthesis cannot use a reference transcript (`ref_text`): qwentts.cpp does not support transcript-based (ICL) cloning in incremental mode. Saved voice profiles always include a transcript, so by default a live realtime session that uses a profile fails with an error. To use saved profiles in live sessions, set this option:
+
+```yaml
+options:
+  - live_reference_mode:speaker_embedding
+```
+
+With `live_reference_mode:speaker_embedding`, the live path ignores the transcript and clones the voice from the speaker embedding of the reference audio only. Cloning fidelity is lower than with transcript-based cloning: the timbre is kept, but the prosody can be more generic. Standard `/v1/audio/speech` requests and the clause path still use the transcript. If the option is not set, or has a different value, a live request with a transcript fails, and the error message names this option.
+
 #### llama.cpp gallery variants
 
 llama.cpp gained native Qwen3-TTS support in [ggml-org/llama.cpp#26254](https://github.com/ggml-org/llama.cpp/pull/26254), so the `llama-cpp` backend can serve it on the same accelerator matrix it already uses for text generation: CUDA, ROCm, SYCL, Vulkan and Metal.

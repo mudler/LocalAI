@@ -138,7 +138,12 @@ retried because consumed text and emitted speech cannot be replayed safely.
 This requires the incremental-input native fork. Its initial implementation uses
 one native batch slot and commits whitespace-delimited words or individual CJK, Kana and
 Hangul characters. Incomplete words remain buffered until a stable boundary. Reference audio without `ref_text` is supported; transcript-based ICL
-cloning is rejected for incremental sessions. Other TTS backends retain their
+cloning is rejected for incremental sessions. Set the model option
+`live_reference_mode:speaker_embedding` to accept requests with `ref_text`
+(for example saved voice profiles) on the live path: the transcript is ignored
+and the voice is cloned from the reference audio speaker embedding only, with
+lower cloning fidelity than transcript-based cloning. The unary and streaming
+`TTS` paths keep using the transcript. Other TTS backends retain their
 existing whole-text or clause synthesis paths. The standard speech HTTP request
 continues to accept a complete JSON input.
 

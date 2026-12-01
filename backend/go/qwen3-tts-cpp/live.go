@@ -10,6 +10,7 @@ import (
 
 	"github.com/ebitengine/purego"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/xlog"
 )
 
 var CppTTSLive func(lang, instruct, speaker string, refSamples unsafe.Pointer, refN int,
@@ -66,6 +67,26 @@ func sendLiveAudio(samples *float32, n int32, _ uintptr) uintptr {
 	return 1
 }
 
+// liveRefText returns the reference transcript to pass to incremental
+// synthesis. qwentts.cpp rejects ICL references in incremental mode, so a
+// transcript is an error unless the model opts into speaker-embedding cloning
+// with live_reference_mode:speaker_embedding, in which case it is dropped and
+// only the reference audio is used. The non-live paths keep the transcript.
+func liveRefText(refText, mode string) (string, error) {
+	if refText == "" {
+		return "", nil
+	}
+	if mode == liveReferenceSpeakerEmbedding {
+		xlog.Debug("qwen3-tts: live input ignores ref_text; cloning from the reference audio speaker embedding",
+			"option", "live_reference_mode:speaker_embedding")
+		return "", nil
+	}
+	return "", fmt.Errorf("qwen3-tts: incremental input does not support ref_text; " +
+		"use a speaker or reference audio without a transcript, or set the model option " +
+		"live_reference_mode:speaker_embedding to ignore the transcript on the live path " +
+		"(lower cloning fidelity)")
+}
+
 func (q *Qwen3TtsCpp) TTSLive(ctx context.Context, recv func() (*pb.TTSRequest, error), send func([]byte) error) error {
 	req, err := recv()
 	if err != nil {
@@ -75,8 +96,9 @@ func (q *Qwen3TtsCpp) TTSLive(ctx context.Context, recv func() (*pb.TTSRequest, 
 	if err != nil {
 		return err
 	}
-	if refText != "" {
-		return fmt.Errorf("qwen3-tts: incremental input does not support ref_text; use speaker or reference audio without transcription")
+	refText, err = liveRefText(refText, q.opts.liveReferenceMode)
+	if err != nil {
+		return err
 	}
 	if CppTTSLive == nil {
 		return fmt.Errorf("qwen3-tts: incremental synthesis unavailable in native library")

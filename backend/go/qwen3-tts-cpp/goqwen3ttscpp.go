@@ -92,6 +92,10 @@ func (q *Qwen3TtsCpp) Load(opts *pb.ModelOptions) error {
 		return fmt.Errorf("qwen3-tts: failed to load model (rc=%d)", rc)
 	}
 	q.maxBatch.Store(int32(q.opts.maxBatch))
+	if q.opts.liveReferenceMode == liveReferenceSpeakerEmbedding {
+		xlog.Info("qwen3-tts: live input ignores ref_text and clones from the reference audio speaker embedding",
+			"option", "live_reference_mode:speaker_embedding")
+	}
 	if q.opts.maxBatch > 1 && q.opts.batchWarmup {
 		if err := warmupBatch(q.opts.maxBatch); err != nil {
 			xlog.Warn("qwen3-tts batch warmup incomplete", "error", err)

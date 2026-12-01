@@ -294,3 +294,38 @@ var _ = Describe("batch warmup", func() {
 		Expect(texts).To(ConsistOf("Hello there.", "Hello there. Hello there.", "Hello there. Hello there. Hello there."))
 	})
 })
+
+var _ = Describe("live_reference_mode", func() {
+	It("defaults to rejecting a reference transcript", func() {
+		Expect(parseOptions(nil).liveReferenceMode).To(Equal(liveReferenceDefault))
+	})
+	It("parses speaker_embedding", func() {
+		Expect(parseOptions([]string{"live_reference_mode:speaker_embedding"}).liveReferenceMode).
+			To(Equal(liveReferenceSpeakerEmbedding))
+		Expect(parseOptions([]string{"live_reference_mode: Speaker_Embedding "}).liveReferenceMode).
+			To(Equal(liveReferenceSpeakerEmbedding))
+	})
+	It("keeps the default for unknown values", func() {
+		Expect(parseOptions([]string{"live_reference_mode:icl"}).liveReferenceMode).To(Equal(liveReferenceDefault))
+	})
+})
+
+var _ = Describe("liveRefText", func() {
+	It("rejects a transcript by default and names the option", func() {
+		_, err := liveRefText("hello there", liveReferenceDefault)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("live_reference_mode:speaker_embedding"))
+	})
+	It("drops the transcript in speaker_embedding mode", func() {
+		got, err := liveRefText("hello there", liveReferenceSpeakerEmbedding)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(got).To(BeEmpty())
+	})
+	It("leaves requests without a transcript unchanged", func() {
+		for _, mode := range []string{liveReferenceDefault, liveReferenceSpeakerEmbedding} {
+			got, err := liveRefText("", mode)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got).To(BeEmpty())
+		}
+	})
+})
