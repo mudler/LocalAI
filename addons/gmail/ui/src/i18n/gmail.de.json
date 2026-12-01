@@ -69,7 +69,8 @@
       "send-draft": "E-Mail senden",
       "create-calendar-event": "Kalendertermin erstellen",
       "create-task": "Aufgabe erstellen",
-      "complete-task": "Aufgabe abschließen"
+      "complete-task": "Aufgabe abschließen",
+      "set-agenda-assignees": "Teamzuweisungen festlegen"
     },
     "to": "An",
     "cc": "Cc",
@@ -88,6 +89,9 @@
       "end": "Ende",
       "due": "Fälligkeitsdatum",
       "taskId": "Aufgaben-ID",
+      "itemId": "Element-ID",
+      "members": "LocalAI-Benutzer-IDs",
+      "assignmentNote": "Dies ändert nur lokale Zuweisungen. Es werden keine Einladungen oder Benachrichtigungen gesendet.",
       "description": "Beschreibung",
       "note": "Dies ändert Ihren Google Kalender oder Ihre Aufgaben."
     }

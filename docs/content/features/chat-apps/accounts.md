@@ -172,6 +172,58 @@ Gmail is a tool-only connection, not a listening bot. Use it through the chat's 
 
 The list is checked by LocalAI before the add-on is called, so an agent is refused any label that is not on it. The add-on then checks that each message it returns carries the label, and refuses one that does not; a thread shows only the messages with the label; a search is made inside the label. Spam and trash are never searched. A label that does not exist is refused, so a typo never widens the reach. With `ALL` there is no such check.
 
+### Team assignments
+
+Version 0.1.3 can keep a local roster and assign multiple LocalAI user IDs to a
+Google task or event. The Google account's primary email scopes the roster and
+assignments; connections to the same account share them, and connections to
+other accounts do not. LocalAI user IDs are identifiers, not display names or
+aliases. Agents may map aliases to IDs, but aliases are not authenticated.
+`GET /api/auth/admin/users` lets an administrator find user IDs. The add-on
+does not validate the IDs against the LocalAI user database.
+
+An administrator manages the roster on the server using the executable from
+the add-on ZIP and the add-on's **actual data directory** (shown in add-on
+management). Run it as the LocalAI operating-system user. For example:
+
+```sh
+unzip gmail-0.1.3-linux-amd64.zip gmail
+chmod u+x gmail
+./gmail team -data-dir /absolute/path/to/addon/data/gmail -account team@example.com -principal LOCALAI_USER_ID add
+./gmail team -data-dir /absolute/path/to/addon/data/gmail -account team@example.com list
+./gmail team -data-dir /absolute/path/to/addon/data/gmail -account team@example.com -principal LOCALAI_USER_ID assignments
+./gmail team -data-dir /absolute/path/to/addon/data/gmail -account team@example.com -principal LOCALAI_USER_ID remove
+```
+
+Remove existing assignments before removing a member. The local SQLite file
+`team.sqlite` lives in that data directory; restrict access and include it in
+backups. To back up consistently, stop LocalAI and the roster command first.
+The roster and assignments are keyed by the Google profile email, so an account
+email change requires an administrator to migrate the matching rows. Do not
+delete the data directory when upgrading.
+
+An agent can use `list-team-members`, pass `principals` when creating a task or
+event, or use `set-agenda-assignees` to replace the assignees of an existing
+item (an empty array clears them). Listing tasks or events with
+`includeAssignments` adds `assignedPrincipals`; `principal` filters results to
+one member. Filtering applies to each Google page, so an empty page may still
+have a `nextCursor`. All these tools require `ALL`; the write mode and relevant
+Google permissions apply to assignment changes too.
+
+Assignments exist only in LocalAI: they do not create Google Calendar attendees,
+Google Tasks assignments, Telegram messages or notifications. They do not
+restrict who can read the shared mailbox or verify a Telegram sender. Set up
+Telegram access and report delivery separately. If a Google create succeeds but
+saving its local assignments fails, do not repeat the create: find the existing
+item in Google and set its assignees using `set-agenda-assignees`.
+
+The `assignments` command also lists locally assigned items deleted in Google.
+For such an item, `team -data-dir ... -account ... -kind task -item ITEM_ID show`
+prints its current IDs, and `team -data-dir ... -account ... -kind task -item
+ITEM_ID -principals ID1,ID2 assign` replaces them without contacting Google.
+Use `-principals ''` to clear them. This administrative recovery command bypasses
+the add-on's approval workflow, so restrict operating-system access accordingly.
+
 ### Tools
 
 Every tool takes the argument `label`, the entry of the list that the call works under.
@@ -183,6 +235,8 @@ Every tool takes the argument `label`, the entry of the list that the call works
 | `list-tasks` | read | Lists tasks in the default task list. |
 | `create-task` | write | Creates a task in the default list. Google Tasks keeps only the date of a due time. |
 | `complete-task` | write | Marks a default-list task complete, refusing a stale preview. |
+| `list-team-members` | read | Lists LocalAI user IDs registered for this Google account. |
+| `set-agenda-assignees` | write | Replaces the local assignees of a task or event. |
 | `search-messages` | read | Finds mail by sender, recipient, subject, text, a second label, dates, attachment and unread. 30 results per page, up to 50, with a cursor. Each result has sender, subject, date and a snippet. |
 | `get-message` | read | Gives the headers (From, To, Cc, Reply-To, Subject, Date, Message-ID), the text and the list of attachments (name, type, size and `attachmentId`). A text above 64 KiB is cut and read on with `offset`. |
 | `get-thread` | read | Gives the messages of a thread, oldest first, up to 50. Each text is cut so that the result fits, and the result says what was cut. |

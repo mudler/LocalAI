@@ -6,7 +6,7 @@ weight = 10
 keywords = ["gmail", "mail", "google", "add-on"]
 +++
 
-Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, and list, create and complete tasks.
+Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, list, create and complete tasks, and keep local team assignments.
 
 ## At a glance
 

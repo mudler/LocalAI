@@ -69,7 +69,8 @@
       "send-draft": "Envoyer un e-mail",
       "create-calendar-event": "Créer un événement",
       "create-task": "Créer une tâche",
-      "complete-task": "Terminer une tâche"
+      "complete-task": "Terminer une tâche",
+      "set-agenda-assignees": "Définir les affectations de l'équipe"
     },
     "to": "À",
     "cc": "Cc",
@@ -88,6 +89,9 @@
       "end": "Fin",
       "due": "Échéance",
       "taskId": "ID de la tâche",
+      "itemId": "ID de l'élément",
+      "members": "ID utilisateur LocalAI",
+      "assignmentNote": "Seules les affectations locales changent. Aucune invitation ou notification n'est envoyée.",
       "description": "Description",
       "note": "Cela modifie votre agenda ou vos tâches Google."
     }

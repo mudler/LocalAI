@@ -69,7 +69,8 @@
       "send-draft": "发送电子邮件",
       "create-calendar-event": "创建日历活动",
       "create-task": "创建任务",
-      "complete-task": "完成任务"
+      "complete-task": "完成任务",
+      "set-agenda-assignees": "设置团队分配"
     },
     "to": "收件人",
     "cc": "抄送",
@@ -88,6 +89,9 @@
       "end": "结束",
       "due": "截止日期",
       "taskId": "任务 ID",
+      "itemId": "项目 ID",
+      "members": "LocalAI 用户 ID",
+      "assignmentNote": "只更改本地分配，不发送邀请或通知。",
       "description": "说明",
       "note": "这会更改您的 Google 日历或任务。"
     }
