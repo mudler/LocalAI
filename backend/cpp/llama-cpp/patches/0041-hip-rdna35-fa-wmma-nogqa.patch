@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: HIP on RDNA3.5, prompt flash attention without GQA on the WMMA kernel.
 
 Upstream runs flash attention on the RDNA WMMA kernel only when the GQA

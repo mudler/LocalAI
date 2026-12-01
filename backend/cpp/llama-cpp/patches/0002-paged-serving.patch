@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI paged serving hooks for llama.cpp's server.
 
 Admission, preemption with resume by recompute, and a decode-first prefill

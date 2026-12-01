@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 Gemma 4: with thinking off, close the thought channel after a tool result.
 
 The Gemma 4 template writes an empty, closed thought channel

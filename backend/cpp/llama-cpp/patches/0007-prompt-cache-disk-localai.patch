@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 diff --git a/common/common.h b/common/common.h
 index b67e6100a..ec290879b 100644
 --- a/common/common.h

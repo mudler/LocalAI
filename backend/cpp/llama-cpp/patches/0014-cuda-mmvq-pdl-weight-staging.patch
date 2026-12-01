@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: CUDA MMVQ reads its weight rows before the PDL wait.
 
 With programmatic dependent launch (Hopper and newer), a quantized mat-vec

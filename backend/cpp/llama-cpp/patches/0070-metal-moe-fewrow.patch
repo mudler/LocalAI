@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: Metal MUL_MAT_ID for few tokens with Q8_0 experts.
 
 With 8 to 31 tokens (speculative verify windows, a few parallel slots), the

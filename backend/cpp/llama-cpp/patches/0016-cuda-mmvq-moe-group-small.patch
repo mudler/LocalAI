@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: CUDA MUL_MAT_ID mat-vec for 2-8 tokens reads each expert once.
 
 The upstream multi-token MMVQ MoE kernel gives each (token, slot) pair its

@@ -1,3 +1,7 @@
+Upstream-Author: Jimmy (@asadfgglie)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32219
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (the server sources only, on the pin)
+
 Backport of ggml-org/llama.cpp#32219 ("server: add request priority"),
 server sources only. server_task::priority (higher is served first) and the
 deferred-queue pick by priority. LocalAI sets the priority from

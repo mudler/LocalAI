@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: Metal decode flash attention reads each K/V block once per GQA group.
 
 For single-token decode over 4096 or more KV cells with Q8_0 K/V (head size

@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 Make the limit of the GBNF repetition check configurable. The check
 multiplies the size of a repeated group by its repetition count and fails
 above 2000, which the grammar of a large tool set exceeds: one group with

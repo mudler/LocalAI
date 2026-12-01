@@ -1,3 +1,7 @@
+Upstream-Author: Xuan-Son Nguyen (@ngxson)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32303
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased on the pin (server_prompt::lora instead of lora_changed; the startup lora config is server_prompt_cache::lora_disk); the tests, README and Python test of the pull request are left out)
+
 diff --git a/common/arg.cpp b/common/arg.cpp
 index c322b5c0f..eb25abe0e 100644
 --- a/common/arg.cpp

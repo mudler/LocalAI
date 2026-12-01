@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 Run the grammars that llama.cpp generates (chat-template tool calls, a
 response format next to tools) on llguidance when
 common_params_sampling::grammar_llguidance is set. The GBNF is translated to

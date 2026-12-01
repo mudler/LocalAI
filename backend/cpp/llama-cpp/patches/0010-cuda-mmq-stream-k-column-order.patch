@@ -1,3 +1,7 @@
+Upstream-Author: Aman Gupta (@am17an), Pratik Narola (@pratiknarola-t)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32921
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out)
+
 Backport of ggml-org/llama.cpp#32921 at 5bc67fe5d273edad9a854b3cc08f26fcf7789710
 ("CUDA: walk MMQ stream-k column tiles outermost"): when the MMQ stream-k
 grid has more tiles than CUDA blocks (NVIDIA, dense, J == 128), the column

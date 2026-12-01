@@ -1,3 +1,7 @@
+Upstream-Author: issi (@issixx)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33427
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out)
+
 Backport of ggml-org/llama.cpp#33427 at c95078ebf606ac3a5f32d05561dddb1d21a1eb05
 ("CUDA: optimize f16 conversion when using kv_rows"): with a unified KV
 cache (kv_rows) and a quantized K/V type, the CUDA flash attention path

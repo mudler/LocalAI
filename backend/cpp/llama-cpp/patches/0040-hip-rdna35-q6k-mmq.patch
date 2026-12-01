@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI: HIP on RDNA3.5, Q6_K matrix multiplications with 257 to 512 columns on MMQ.
 
 Upstream sends Q6_K weights with more than 256 columns to dequantize + hipBLAS

@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI adaptive speculative draft length (spec_adaptive).
 
 Each step, the server asks draft_policy.h for the draft length of every

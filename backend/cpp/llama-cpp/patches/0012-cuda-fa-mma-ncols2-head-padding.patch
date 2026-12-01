@@ -1,3 +1,7 @@
+Upstream-Author: Ilyas Mallah (@ilyas-mallah)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/31641
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out)
+
 Backport of ggml-org/llama.cpp#31641 at 1d54320b0fa87ae2351db120d460704e87dc90ec
 ("CUDA: pick the FA MMA ncols2 with the least head padding for large
 batches"): from 32 tokens up, the MMA flash attention kernel picks the ncols2

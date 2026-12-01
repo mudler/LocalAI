@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI admission ordering for paged serving.
 
 Orders waiting requests by class (request priority, with aging), then fewest

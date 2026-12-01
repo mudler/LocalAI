@@ -8,6 +8,18 @@ the build, so a llama.cpp bump fails loudly on the bump pull request.
 This file is for the maintainer who bumps llama.cpp and has to keep the
 patches alive. Other files in `patches/` are not applied.
 
+## Patch headers
+
+Every patch file starts with an author block, then a blank line, then the
+description. `patch` ignores all of it.
+
+- A patch we wrote: `Author: Ettore Di Giacinto <mudler@localai.io>`.
+- A backport of an upstream pull request: `Upstream-Author:` (every commit
+  author of the pull request, with the GitHub login), `Upstream-PR:` (the
+  URL) and, because we rebased, trimmed or changed it, `Adapted-by:` with our
+  name and what we changed. The original author is always listed, and so are
+  we when we reworked it.
+
 ## The patches
 
 | Patch | What it does |

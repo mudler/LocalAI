@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 diff --git a/common/common.cpp b/common/common.cpp
 index de140a2..d39eaa8 100644
 --- a/common/common.cpp
