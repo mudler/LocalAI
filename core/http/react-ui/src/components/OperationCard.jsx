@@ -6,6 +6,7 @@ import { cssVars } from '../utils/modelLedger'
 import Icon from './Icon'
 import { Button } from './ui'
 import { isAddonInstallOp, needsApproval } from '../utils/addonQueue'
+import { fileOf } from '../utils/opsActivity'
 
 const phaseKeys = {
   resolving: 'activity.phase.resolving',
@@ -96,6 +97,10 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
     : ''
   // A queued operation has not started: the verb says all there is.
   const phaseKey = operation.isQueued ? '' : operation.isAddon ? `activity.addonStage.${operation.stage || operation.phase}` : phaseKeys[operation.phase]
+  // For a model with several files, the file it is on ("File 2 of 3: x.gguf").
+  // It replaces the raw server message, which names the same file by its path
+  // on the server.
+  const fileLabel = fileOf(operation, t)
   const etaLabel = formatEta(operation.etaSeconds)
   const rateLabel = Number.isFinite(operation.bytesPerSecond) && operation.bytesPerSecond > 0
     ? `${formatBytes(operation.bytesPerSecond)}/s`
@@ -157,7 +162,8 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
                 server's own message is the only detail those jobs have. It is
                 skipped while queued because there it is just "queued", which
                 the line below already says in the user's language. */}
-            {!failed && !phaseKey && !operation.isQueued && operation.message && (
+            {!failed && fileLabel && <span className="operation-card__message" data-testid="operation-file">{fileLabel}</span>}
+            {!failed && !phaseKey && !fileLabel && !operation.isQueued && operation.message && (
               <span className="operation-card__message" title={operation.message}>{operation.message}</span>
             )}
             {!failed && byteLabel && (

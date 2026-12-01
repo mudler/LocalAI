@@ -182,6 +182,12 @@ has finished, so a failed download never leaves a config pointing at
 files that do not exist. A configuration that only references files
 already on disk is written immediately, as before.
 
+The import is listed in **Activity** while it runs. The files are downloaded
+one after the other, and for a configuration with several `download_files`
+entries the job says which file it is on, for example `File 2 of 3:
+model.gguf`. `GET /api/operations` gives the same as `fileName`, `fileIndex`
+and `fileCount`.
+
 A queued import runs through the same installer as a gallery
 installation, so it differs from an immediate write in two ways:
 

@@ -491,6 +491,32 @@ var _ = Describe("/api/operations with node-scoped backend ops", func() {
 			"hiding Cancel here strands the removal behind whatever is installing")
 	})
 
+	It("says which file of a model with several files is downloading, by name and not by server path", func() {
+		state, err := system.GetSystemState(system.WithModelPath(GinkgoT().TempDir()))
+		Expect(err).NotTo(HaveOccurred())
+		appCfg := &config.ApplicationConfig{SystemState: state}
+		galleryService := galleryop.NewGalleryService(appCfg, nil)
+		opcache := galleryop.NewOpCache(galleryService)
+
+		jobID := "job-import-files"
+		opcache.Set("my-model", jobID)
+		galleryService.UpdateStatus(jobID, &galleryop.OpStatus{
+			Message:            "processing file: /models/my-model/b.gguf.partial. Total: 1.0 GiB. Current: 10 MiB",
+			FileName:           "/models/my-model/b.gguf.partial",
+			FileIndex:          2,
+			FileCount:          3,
+			Progress:           40,
+			GalleryElementName: "my-model",
+			Cancellable:        true,
+		})
+
+		found := operationByJobID(appCfg, galleryService, opcache, jobID)
+		Expect(found).ToNot(BeNil())
+		Expect(found["fileName"]).To(Equal("b.gguf"))
+		Expect(found["fileIndex"]).To(BeEquivalentTo(2))
+		Expect(found["fileCount"]).To(BeEquivalentTo(3))
+	})
+
 	It("does not offer cancel once a removal is running", func() {
 		state, err := system.GetSystemState(system.WithModelPath(GinkgoT().TempDir()))
 		Expect(err).NotTo(HaveOccurred())

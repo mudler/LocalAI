@@ -110,9 +110,15 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		operationCtx = context.Background()
 	}
 	operationCtx = modelartifacts.WithProgressSink(operationCtx, coalescer.Sink)
+	var knownFiles []gallery.File
+	if op.GalleryElement != nil {
+		knownFiles = op.GalleryElement.Files
+	}
+	positions := newFilePositions(knownFiles)
 	legacyCoalescer := newLegacyProgressCoalescer(250*time.Millisecond, func(update legacyProgressUpdate) {
 		percentage := bridge.ClampLegacy(update.percentage)
 		status := &OpStatus{Message: fmt.Sprintf(processingMessage, update.fileName, update.total, update.current), FileName: update.fileName, Progress: percentage, TotalFileSize: update.total, DownloadedFileSize: update.current, Cancellable: true}
+		status.FileIndex, status.FileCount = positions.of(update.fileName)
 		if currentBytes, ok := parseDisplayedBytes(update.current); ok {
 			if totalBytes, totalOK := parseDisplayedBytes(update.total); totalOK {
 				status.CurrentBytes = currentBytes

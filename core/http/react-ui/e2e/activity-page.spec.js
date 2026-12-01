@@ -581,3 +581,28 @@ test('shows the empty state when nothing has run', async ({ page }) => {
   await expect(page.locator('.page-title')).toBeVisible()
   await expect(page.locator('.ui-empty')).toBeVisible()
 })
+
+test('says which file of a model with several files is downloading, without the server path', async ({ page }) => {
+  await stub(page, {
+    operations: [{
+      id: 'my-import',
+      name: 'my-import',
+      jobID: 'job-import',
+      progress: 40,
+      taskType: 'installation',
+      isBackend: false,
+      isQueued: false,
+      isDeletion: false,
+      cancellable: true,
+      message: 'processing file: /models/my-import/b.gguf.partial. Total: 1.0 GiB. Current: 10 MiB',
+      fileName: 'b.gguf',
+      fileIndex: 2,
+      fileCount: 3,
+    }],
+  })
+  await page.goto('/app/activity')
+
+  const card = page.locator('.operation-card').filter({ hasText: 'my-import' })
+  await expect(card.getByTestId('operation-file')).toHaveText('File 2 of 3: b.gguf')
+  await expect(card).not.toContainText('/models/')
+})

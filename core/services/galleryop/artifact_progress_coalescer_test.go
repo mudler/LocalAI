@@ -73,6 +73,19 @@ func (m *legacyModelOperationProgressManager) InstallModel(_ context.Context, _ 
 
 func (m *legacyModelOperationProgressManager) DeleteModel(string) error { return nil }
 
+// filesModelOperationProgressManager reports progress on the second of two
+// files, under the path the downloader writes to.
+type filesModelOperationProgressManager struct {
+	err error
+}
+
+func (m *filesModelOperationProgressManager) InstallModel(_ context.Context, _ *ManagementOp[gallery.GalleryModel, gallery.ModelConfig], progress ProgressCallback) error {
+	progress("/models/sub/second.gguf.partial", "10 B", "100 B", 55)
+	return m.err
+}
+
+func (m *filesModelOperationProgressManager) DeleteModel(string) error { return nil }
+
 type recordingProgressClient struct {
 	mu      sync.Mutex
 	updates []*OpStatus
@@ -219,6 +232,27 @@ var _ = Describe("artifact progress coalescer", func() {
 		Expect(status.CurrentBytes).To(Equal(int64(50)))
 		Expect(status.TotalBytes).To(Equal(int64(100)))
 		Expect(status.DownloadedFileSize).To(Equal("50 B"))
+	})
+
+	It("says which file of the operation a legacy download is on", func() {
+		installErr := errors.New("stop after file progress")
+		service := NewGalleryService(&config.ApplicationConfig{}, nil)
+		service.modelManager = &filesModelOperationProgressManager{err: installErr}
+		op := &ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+			ID:                 "files-model-operation",
+			GalleryElementName: "model",
+			Context:            context.Background(),
+			GalleryElement: &gallery.ModelConfig{Name: "model", Files: []gallery.File{
+				{Filename: "first.gguf", URI: "https://example.com/first.gguf"},
+				{Filename: "sub/second.gguf", URI: "https://example.com/second.gguf"},
+			}},
+		}
+
+		Expect(service.modelHandler(op, nil, nil)).To(MatchError(installErr))
+		status := service.GetStatus(op.ID)
+		Expect(status).NotTo(BeNil())
+		Expect(status.FileIndex).To(Equal(2))
+		Expect(status.FileCount).To(Equal(2))
 	})
 
 	It("forwards only the latest legacy callback update on each tick", func() {

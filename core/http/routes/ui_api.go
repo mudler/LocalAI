@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -280,6 +281,19 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			}
 			if totalBytes > 0 {
 				opData["totalBytes"] = totalBytes
+			}
+			// The file a download is on, for a model with several files: its
+			// name (not the server path the downloader writes to) and its
+			// place, "file 2 of 3". fileCount is absent when the operation
+			// does not know its files ahead.
+			if status != nil && !status.Processed && !isQueued && status.FileName != "" {
+				opData["fileName"] = strings.TrimSuffix(filepath.Base(status.FileName), ".partial")
+				if status.FileIndex > 0 {
+					opData["fileIndex"] = status.FileIndex
+				}
+				if status.FileCount > 0 {
+					opData["fileCount"] = status.FileCount
+				}
 			}
 			if status != nil && status.Error != nil {
 				opData["error"] = status.Error.Error()

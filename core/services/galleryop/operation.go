@@ -114,7 +114,13 @@ type OpStatus struct {
 	// difference for its wording and for what Retry has to call.
 	Upgrade  bool   `json:"upgrade,omitempty"`
 	FileName string `json:"file_name"`
-	Error    error  `json:"-"` // see MarshalJSON: serialized to "error" as a string
+	// FileIndex and FileCount place the file being downloaded in the files of
+	// the operation: file FileIndex (from 1) of FileCount. FileCount is 0 when
+	// the operation does not know its files ahead (a gallery install resolves
+	// them as it runs); FileIndex is then the order the files started in.
+	FileIndex int   `json:"file_index,omitempty"`
+	FileCount int   `json:"file_count,omitempty"`
+	Error     error `json:"-"` // see MarshalJSON: serialized to "error" as a string
 	// ErrorKey is the stable code of a failed backend upgrade (the string
 	// of a gallery.UpgradeFailureCode), next to the text of the failure. It
 	// is empty for every other outcome. Readers branch on it, never on the
@@ -161,6 +167,8 @@ type opStatusWire struct {
 	Deletion           bool           `json:"deletion"`
 	Upgrade            bool           `json:"upgrade,omitempty"`
 	FileName           string         `json:"file_name"`
+	FileIndex          int            `json:"file_index,omitempty"`
+	FileCount          int            `json:"file_count,omitempty"`
 	ErrorMessage       string         `json:"error,omitempty"`
 	ErrorKey           string         `json:"error_key,omitempty"`
 	RolledBack         bool           `json:"rolled_back,omitempty"`
@@ -184,6 +192,8 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 		Deletion:           o.Deletion,
 		Upgrade:            o.Upgrade,
 		FileName:           o.FileName,
+		FileIndex:          o.FileIndex,
+		FileCount:          o.FileCount,
 		Processed:          o.Processed,
 		Message:            o.Message,
 		Progress:           o.Progress,
@@ -214,6 +224,8 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	o.Deletion = w.Deletion
 	o.Upgrade = w.Upgrade
 	o.FileName = w.FileName
+	o.FileIndex = w.FileIndex
+	o.FileCount = w.FileCount
 	o.Processed = w.Processed
 	o.Message = w.Message
 	o.Progress = w.Progress

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import i18next from 'i18next'
 import {
   isFailedOp, splitOps, meanProgress, ringOf, openingTab, verbOf, titleOf, failedTitleOf, reasonOf, detailOf,
-  canCancel, recentRecords, recentTitle, RECENT_MAX,
+  canCancel, recentRecords, recentTitle, RECENT_MAX, fileOf,
 } from '../../src/utils/opsActivity.js'
 
 const LOCALES = readdirSync(new URL('../../public/locales', import.meta.url)).sort()
@@ -222,4 +222,15 @@ test('ops activity: no language falls back to English for a string of the tab', 
       }
     }
   }
+})
+
+test('ops activity: a download of a model with several files says which file it is on, by name', async () => {
+  const t = await translator('en')
+  const running = op({ message: 'processing file: /models/m/b.gguf.partial. Total: 1 GiB. Current: 1 MiB', fileName: 'b.gguf', fileIndex: 2, fileCount: 3 })
+  assert.equal(fileOf(running, t), 'File 2 of 3: b.gguf')
+  assert.equal(detailOf(running, t), 'File 2 of 3: b.gguf', 'the file line replaces the raw message with its server path')
+  assert.equal(fileOf(op({ fileName: 'x.bin', fileIndex: 1 }), t), 'File: x.bin', 'no count: the name only')
+  assert.equal(fileOf(op({ fileName: 'x.bin', fileIndex: 1, fileCount: 1 }), t), 'File: x.bin', 'one file needs no count')
+  assert.equal(fileOf(op({ fileName: 'x.bin', isQueued: true }), t), '')
+  assert.equal(detailOf(op({ message: 'processing model: m' }), t), 'processing model: m', 'no file: the message as before')
 })
