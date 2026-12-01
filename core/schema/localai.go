@@ -236,6 +236,32 @@ type MemoryFit struct {
 	ContextRequested int `json:"context_requested"`
 	// Devices lists the GPUs in order.
 	Devices []MemoryFitDevice `json:"devices,omitempty"`
+
+	// The fields below come from fit_stream, the host-memory part of the
+	// fit (llama.cpp option fit_stream). They are absent when the backend
+	// has no fit_stream.
+
+	// FitStream is "off", "auto" or "on".
+	FitStream string `json:"fit_stream,omitempty"`
+	// MoECacheMiB is the GPU cache for MoE experts in host memory, in MiB;
+	// MoECacheAuto is true when fit_stream sized it.
+	MoECacheMiB  int64 `json:"moe_cache_mib,omitempty"`
+	MoECacheAuto bool  `json:"moe_cache_auto,omitempty"`
+	// LoadMode, Repack and NoHost say how the weights were loaded.
+	LoadMode string `json:"load_mode,omitempty"`
+	Repack   *bool  `json:"repack,omitempty"`
+	NoHost   *bool  `json:"no_host,omitempty"`
+	// HostWeightsMiB is what the load needs in host memory (weights,
+	// context and compute buffers); RAMAvailMiB is the RAM available to the
+	// backend (the smaller of MemAvailable and its cgroup's headroom). -1 or
+	// absent: not measured or unknown.
+	HostWeightsMiB *int64 `json:"host_weights_mib,omitempty"`
+	RAMAvailMiB    *int64 `json:"ram_avail_mib,omitempty"`
+	// Streaming is true when the host weights do not fit in RAM and are
+	// read on demand from the mapped model file.
+	Streaming bool `json:"streaming,omitempty"`
+	// StreamReasons says why fit_stream changed what it changed.
+	StreamReasons []string `json:"stream_reasons,omitempty"`
 }
 
 // MemoryFitDevice is one GPU of a memory fit report. Layers and

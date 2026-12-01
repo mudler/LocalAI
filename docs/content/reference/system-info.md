@@ -69,6 +69,16 @@ and returns what it decided. `memory_fit` has these fields:
 | `context_size` | `integer` | Context of the loaded model, in tokens |
 | `context_requested` | `integer` | Context LocalAI asked for (`0`: the model's own) |
 | `devices` | `array` | The GPUs in order: `name`, and `layers` and `expert_host_layers` per GPU when the split across GPUs is known |
+| `fit_stream` | `string` | The disk streaming mode in force: `auto`, `on` or `off` (the model option, else `LOCALAI_FIT_STREAM`, else `auto`). `streaming` says whether it is active. The fields below are present when the backend has it |
+| `moe_cache_mib` | `integer` | MoE expert cache on the GPUs, in MiB |
+| `moe_cache_auto` | `boolean` | `true` when `fit_stream` sized the MoE cache |
+| `load_mode` | `string` | How the weights were loaded: `auto`, `none`, `mmap`, `mlock`, `mmap+mlock` or `dio` |
+| `repack` | `boolean` | Whether weights in system memory are repacked for the CPU |
+| `no_host` | `boolean` | Whether weights in system memory skip the GPU backend's pinned buffer |
+| `host_weights_mib` | `integer` | Weights, context and buffers in system memory (on an integrated GPU, everything), in MiB. `-1`: not measured |
+| `ram_avail_mib` | `integer` | RAM available to the backend, in MiB. `-1`: unknown |
+| `streaming` | `boolean` | `true` when the weights in system memory are read from the mapped model file as needed (disk streaming is active). With `fit_stream` `off` it is never `true`; a model that does not fit is not loaded, so it is not listed |
+| `stream_reasons` | `array` | Why `fit_stream` changed what it changed |
 
 A short form for a UI is "Auto: `gpu_layers`/`total_layers` layers on GPU,
 experts of `expert_host_layers` layers in RAM".

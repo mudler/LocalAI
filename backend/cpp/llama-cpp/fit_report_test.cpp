@@ -192,6 +192,77 @@ int main() {
         EXPECT(!j["devices"][0].contains("layers"));
     }
 
+    // fit_stream option values.
+    EXPECT(llama_grpc::parse_fit_stream("off") == 0);
+    EXPECT(llama_grpc::parse_fit_stream("auto") == 1);
+    EXPECT(llama_grpc::parse_fit_stream("on") == 2);
+    EXPECT(llama_grpc::parse_fit_stream("true") == 2);
+    EXPECT(llama_grpc::parse_fit_stream("0") == 0);
+    EXPECT(!llama_grpc::parse_fit_stream("yes").has_value());
+    EXPECT(!llama_grpc::parse_fit_stream("").has_value());
+
+    // The model option wins over the instance default (LOCALAI_FIT_STREAM).
+    {
+        bool bad = false;
+        EXPECT(llama_grpc::resolve_fit_stream(0, "on", &bad) == 0);
+        EXPECT(llama_grpc::resolve_fit_stream(2, "off", &bad) == 2);
+        EXPECT(llama_grpc::resolve_fit_stream(std::nullopt, "off", &bad) == 0);
+        EXPECT(llama_grpc::resolve_fit_stream(std::nullopt, "on", &bad) == 2);
+        EXPECT(llama_grpc::resolve_fit_stream(std::nullopt, "auto", &bad) == 1);
+        EXPECT(!llama_grpc::resolve_fit_stream(std::nullopt, nullptr, &bad).has_value());
+        EXPECT(!llama_grpc::resolve_fit_stream(std::nullopt, "", &bad).has_value());
+        EXPECT(!bad);
+        EXPECT(!llama_grpc::resolve_fit_stream(std::nullopt, "sometimes", &bad).has_value());
+        EXPECT(bad);
+    }
+
+    // Without fit_stream in the tree, no stream fields.
+    {
+        const auto j = build_fit_report(one_gpu(40));
+        EXPECT(!j.contains("fit_stream"));
+        EXPECT(!j.contains("streaming"));
+    }
+
+    // fit_stream decided to stream: the fields are there and the status says
+    // that the load changed, even when the GPU placement did not.
+    {
+        auto in = one_gpu(40);
+        in.devices.clear();
+        in.split.clear();
+        in.stream.present          = true;
+        in.stream.fit_stream       = "auto";
+        in.stream.load_mode        = "mmap";
+        in.stream.repack           = false;
+        in.stream.no_host          = true;
+        in.stream.host_weights_mib = 38000;
+        in.stream.ram_avail_mib    = 24000;
+        in.stream.streaming        = true;
+        in.stream.reasons          = {"host memory needs 38000 MiB"};
+        const auto j = build_fit_report(in);
+        EXPECT(j["status"] == "adjusted");
+        EXPECT(j["fit_stream"] == "auto");
+        EXPECT(j["streaming"] == true);
+        EXPECT(j["repack"] == false);
+        EXPECT(j["no_host"] == true);
+        EXPECT(j["load_mode"] == "mmap");
+        EXPECT(j["host_weights_mib"] == 38000);
+        EXPECT(j["ram_avail_mib"] == 24000);
+        EXPECT(j["stream_reasons"].size() == 1);
+    }
+
+    // fit_stream sized the MoE cache.
+    {
+        auto in = one_gpu(40);
+        in.stream.present        = true;
+        in.stream.fit_stream     = "auto";
+        in.stream.moe_cache_mib  = 2048;
+        in.stream.moe_cache_auto = true;
+        const auto j = build_fit_report(in);
+        EXPECT(j["status"] == "adjusted");
+        EXPECT(j["moe_cache_mib"] == 2048);
+        EXPECT(j["streaming"] == false);
+    }
+
     if (failures > 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

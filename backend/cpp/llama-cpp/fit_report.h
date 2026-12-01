@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,56 @@ struct fit_override {
     bool        host = false;
 };
 
+// The host-memory part of the fit (fit_stream, patches/0061).
+struct fit_stream_input {
+    bool        present          = false; // the llama.cpp tree has fit_stream
+    std::string fit_stream;               // off, auto or on
+    int64_t     moe_cache_mib    = 0;
+    bool        moe_cache_auto   = false;
+    std::string load_mode;
+    bool        repack           = true;
+    bool        no_host          = false;
+    int64_t     host_weights_mib = -1;
+    int64_t     ram_avail_mib    = -1;
+    bool        streaming        = false;
+    std::vector<std::string> reasons;
+};
+
+// parse_fit_stream reads the fit_stream model option: off, auto or on
+// (0 off, 1 auto, 2 on, as common_params::localai_fit_stream).
+inline std::optional<int> parse_fit_stream(const std::string & value) {
+    if (value == "off" || value == "false" || value == "0") {
+        return 0;
+    }
+    if (value == "auto") {
+        return 1;
+    }
+    if (value == "on" || value == "true" || value == "1") {
+        return 2;
+    }
+    return std::nullopt;
+}
+
+// resolve_fit_stream picks the fit_stream mode of a load: the model option when
+// it is set, else the instance default from the environment variable
+// LOCALAI_FIT_STREAM, else nothing (llama.cpp's default, auto). An invalid
+// environment value is ignored; the caller can tell it from "unset" with
+// env_invalid.
+inline std::optional<int> resolve_fit_stream(const std::optional<int> & option, const char * env, bool * env_invalid = nullptr) {
+    if (option) {
+        return option;
+    }
+    if (env != nullptr && *env != '\0') {
+        if (const auto v = parse_fit_stream(env)) {
+            return v;
+        }
+        if (env_invalid != nullptr) {
+            *env_invalid = true;
+        }
+    }
+    return std::nullopt;
+}
+
 struct fit_report_input {
     bool        fit_ran          = false; // the fit ran (fit_params on, the patch present)
     int         fit_status       = -1;    // common_params_fit_status: 0 success, 1 failure, 2 error
@@ -51,6 +102,7 @@ struct fit_report_input {
     std::vector<std::string> devices;     // GPU devices of the model, in order
     std::vector<float>       split;       // tensor_split per device (layer counts after a fit)
     std::vector<fit_override> overrides;  // the tensor buffer type overrides in use
+    fit_stream_input stream;
 };
 
 // layer_of_pattern returns the layer index of a "blk\.N\." or "blk.N." pattern,
@@ -125,6 +177,15 @@ inline int device_of_layer(uint32_t il, uint32_t n_total, uint32_t n_gpu,
 //                       one asked for (0 = from the model)
 //   devices             per GPU: name, layers, expert_host_layers (layers is
 //                       left out when the split is not known)
+// With fit_stream (patches/0061) also:
+//   fit_stream          off, auto or on
+//   moe_cache_mib       MoE cache in use; moe_cache_auto when fit_stream sized it
+//   load_mode, repack, no_host   how the weights are loaded after fit_stream
+//   host_weights_mib    weights, context and compute buffers in host memory
+//                       (-1 when not measured)
+//   ram_avail_mib       RAM available to the process (-1 when unknown)
+//   streaming           host weights read on demand from the mapped file
+//   stream_reasons      why fit_stream changed what it changed
 inline nlohmann::json build_fit_report(const fit_report_input & in) {
     nlohmann::json out = nlohmann::json::object();
 
@@ -206,6 +267,22 @@ inline nlohmann::json build_fit_report(const fit_report_input & in) {
         devices.push_back(dev);
     }
     out["devices"] = devices;
+
+    if (in.stream.present) {
+        out["fit_stream"]       = in.stream.fit_stream;
+        out["moe_cache_mib"]    = in.stream.moe_cache_mib;
+        out["moe_cache_auto"]   = in.stream.moe_cache_auto;
+        out["load_mode"]        = in.stream.load_mode;
+        out["repack"]           = in.stream.repack;
+        out["no_host"]          = in.stream.no_host;
+        out["host_weights_mib"] = in.stream.host_weights_mib;
+        out["ram_avail_mib"]    = in.stream.ram_avail_mib;
+        out["streaming"]        = in.stream.streaming;
+        out["stream_reasons"]   = in.stream.reasons;
+        if (status == "unchanged" && (in.stream.streaming || in.stream.moe_cache_auto)) {
+            out["status"] = "adjusted";
+        }
+    }
     return out;
 }
 

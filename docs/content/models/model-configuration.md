@@ -1557,6 +1557,40 @@ memory of each GPU, and changes only what the model config leaves open:
   layers and experts around that context and never shrinks it. Only a context of
   `0` would let the fit choose the context.
 
+Upstream's fit looks only at GPU memory. The backend adds a step for system
+memory, `fit_stream`, with three modes:
+
+- **`auto`** (the default): when the weights, context and buffers that stay in
+  system memory do not fit in the RAM available to the backend (the smaller of
+  the system's available memory and the container's memory limit, less 2 GiB),
+  it loads those weights from the mapped model file instead of copying them
+  into memory. The model then loads and runs, reading the experts it needs from
+  disk, instead of running out of memory. This is much slower than having the
+  model in memory and reads the disk all the time, so it works best from a fast
+  local disk. It also applies to a host without a GPU. An `mmap: false` model is
+  switched to a mapped load in this case; a model with `mmlock` or direct I/O
+  keeps its load mode and does not stream. A model that fits is not changed.
+- **`on`**: always loads the weights that stay in system memory from the mapped
+  file, even when they fit.
+- **`off`**: no streaming, and no paging from disk either. A model whose
+  weights in system memory do not fit in the available RAM is not loaded: the
+  load fails with "model does not fit in memory and disk streaming is disabled".
+  Use it to keep a model from loading when it would put the SSD under load. A
+  model that fits loads as without `fit_stream`.
+
+Set the mode of one model with the `fit_stream` option (`fit_stream:off`). Set
+the default of the whole instance with the environment variable
+`LOCALAI_FIT_STREAM` (`off`, `auto` or `on`) in the environment of LocalAI (or of
+the worker, in distributed mode); the option of a model wins over it. Streaming
+only reads the model file: it writes no file to disk.
+
+With `auto` or `on`, when expert weights stay in system memory and
+`moe_cache_mib` is not set, the backend also reserves a
+[MoE cache](#keep-moe-experts-on-cpu) (a quarter of the expert weights in
+system memory, at most 4 GiB) and runs the fit again, which then keeps fewer
+experts on the GPU to make room for it. A model with a draft model or MTP keeps
+no automatic cache.
+
 Set `fit_params:false` in `options` to turn the fit off; the backend then
 offloads every layer when `gpu_layers` is unset. With `split_mode:tensor` the
 fit does not run (see [tensor split]({{%relref "/models/gpu-acceleration#llama-cpp-tensor-split" %}})).

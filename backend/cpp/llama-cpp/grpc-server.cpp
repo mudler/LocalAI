@@ -865,6 +865,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // model did not say: decided after the passthrough flags, from the
     // drafter types (serving_policy::resolve_spec_adaptive).
     std::optional<bool> spec_adaptive;
+    int fit_stream = -1; // unset: the llama.cpp default (auto)
     // Order of waiting requests and the per-request prefill cap (serving_policy.h).
     std::optional<bool> admission_order;
     std::optional<int> prefill_cap;
@@ -1102,6 +1103,13 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 spec_max_streams = *n;
             } else {
                 SRV_WRN("spec_max_streams: ignoring invalid value '%s' (expected a non-negative integer)\n", optval_str.c_str());
+            }
+        } else if (!strcmp(optname, "fit_stream")) {
+            // Host-memory part of the memory fit (patches/0061): auto, on or off.
+            if (const auto v = llama_grpc::parse_fit_stream(optval_str)) {
+                fit_stream = *v;
+            } else {
+                SRV_WRN("fit_stream: ignoring invalid value '%s' (expected auto, on or off)\n", optval_str.c_str());
             }
         } else if (!strcmp(optname, "spec_adaptive")) {
             if (const auto v = llama_grpc::parse_switch(optval_str)) {
@@ -2333,6 +2341,26 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     (void) lazy_idle_save;
 #endif
 
+    // fit_stream: the model option, else the instance default LOCALAI_FIT_STREAM (off, auto
+    // or on), else llama.cpp's default (auto).
+    {
+        bool env_invalid = false;
+        const auto mode = llama_grpc::resolve_fit_stream(
+            fit_stream >= 0 ? std::optional<int>(fit_stream) : std::nullopt, std::getenv("LOCALAI_FIT_STREAM"), &env_invalid);
+        if (env_invalid) {
+            SRV_WRN("LOCALAI_FIT_STREAM: ignoring invalid value '%s' (expected auto, on or off)\n", std::getenv("LOCALAI_FIT_STREAM"));
+        }
+#if LOCALAI_HAS_FIT_STREAM
+        if (mode) {
+            params.localai_fit_stream = *mode;
+        }
+#else
+        if (mode) {
+            SRV_WRN("%s", "fit_stream: this llama.cpp build has no fit_stream, ignoring\n");
+        }
+#endif
+    }
+
 #if LOCALAI_HAS_SPEC_ADAPTIVE
     {
         // A --spec-adaptive / --no-spec-adaptive passthrough flag has already
@@ -3302,6 +3330,19 @@ public:
         in.n_ctx_fit       = fit.ran ? fit.n_ctx           : uint32_t(params.n_ctx);
         in.n_ctx           = fit.n_ctx_loaded > 0 ? fit.n_ctx_loaded : uint32_t(params.n_ctx);
         in.n_layer         = uint32_t(llama_model_n_layer(model));
+#if LOCALAI_HAS_FIT_STREAM
+        in.stream.present          = !fit.fit_stream.empty();
+        in.stream.fit_stream       = fit.fit_stream;
+        in.stream.moe_cache_mib    = fit.moe_cache_mib;
+        in.stream.moe_cache_auto   = fit.moe_cache_auto;
+        in.stream.load_mode        = fit.load_mode;
+        in.stream.repack           = fit.repack;
+        in.stream.no_host          = fit.no_host;
+        in.stream.host_weights_mib = fit.host_weights_mib;
+        in.stream.ram_avail_mib    = fit.ram_avail_mib;
+        in.stream.streaming        = fit.streaming;
+        in.stream.reasons          = fit.reasons;
+#endif
         const int n_dev = llama_model_n_devices(model);
         for (int i = 0; i < n_dev; i++) {
             in.devices.push_back(ggml_backend_dev_name(llama_model_get_device(model, i)));
@@ -3479,6 +3520,12 @@ public:
             // Add captured error details if available
             {
                 std::lock_guard<std::mutex> lock(error_capture_data.error_mutex);
+#if LOCALAI_HAS_FIT_STREAM
+                if (!params.localai_fit.refusal.empty()) {
+                    // fit_stream off: the model does not fit in memory and streaming is disabled
+                    error_msg += ". Error: " + params.localai_fit.refusal;
+                } else
+#endif
                 if (!error_capture_data.captured_error.empty()) {
                     error_msg += ". Error: " +
                                  localai::model_load_error_with_hint(error_capture_data.captured_error);

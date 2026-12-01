@@ -161,6 +161,19 @@ var _ = Describe("SystemInformations memory fit", func() {
 		Expect(got).ToNot(HaveKey("loading"))
 	})
 
+	It("passes the fit_stream decision through", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetMemoryFit([]byte(`{"status":"adjusted","auto_layers":false,"gpu_layers":0,"total_layers":49,"expert_host_layers":0,"context_size":4096,"context_requested":4096,"fit_stream":"auto","moe_cache_mib":0,"moe_cache_auto":false,"load_mode":"mmap","repack":false,"no_host":true,"host_weights_mib":18000,"ram_avail_mib":10000,"streaming":true,"stream_reasons":["host memory needs 18000 MiB"]}`))
+		got := fits(nil, local)["local"]
+		Expect(got).To(HaveKeyWithValue("streaming", true))
+		Expect(got).To(HaveKeyWithValue("repack", false))
+		Expect(got).To(HaveKeyWithValue("no_host", true))
+		Expect(got).To(HaveKeyWithValue("load_mode", "mmap"))
+		Expect(got).To(HaveKeyWithValue("host_weights_mib", BeNumerically("==", 18000)))
+		Expect(got).To(HaveKeyWithValue("ram_avail_mib", BeNumerically("==", 10000)))
+		Expect(got["stream_reasons"]).To(HaveLen(1))
+	})
+
 	It("leaves the field out when there is no report or it does not decode", func() {
 		local := model.NewModel("local", "", &process.Process{})
 		Expect(fits(nil, local)["local"]).To(BeNil())

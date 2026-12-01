@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 LocalAI record of the memory fit's decisions (--fit, common/fit.cpp).
 
 common_fit_apply() fills the new common_params::localai_fit with what the

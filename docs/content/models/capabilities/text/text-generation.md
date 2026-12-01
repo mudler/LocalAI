@@ -722,6 +722,7 @@ The `llama.cpp` backend supports additional configuration options that can be sp
 | `grpc_servers` or `rpc_servers` | string | Comma-separated list of gRPC server addresses for distributed inference. Allows distributing workload across multiple llama.cpp workers. | `grpc_servers:localhost:50051,localhost:50052` |
 | `fit_params` or `fit` | boolean | Enable auto-adjustment of model/context parameters to fit available device memory. Default: `true`. | `fit_params:true` |
 | `fit_params_target` or `fit_target` | integer | Target margin per device in MiB when using fit_params. Default: `1024` (1GB). | `fit_target:2048` |
+| `fit_stream` | string | What to do when the weights that stay in system memory do not fit in the available RAM: `auto` (default) loads them from the mapped model file as needed (slow, reads the disk, but runs), `on` always does, `off` refuses the load ("model does not fit in memory and disk streaming is disabled") instead of paging from disk. With `auto` or `on` the backend also reserves a MoE expert cache and fits again when experts stay in system memory and `moe_cache_mib` is not set. The default of the instance is the environment variable `LOCALAI_FIT_STREAM`; this option wins over it. See [GPU auto-fit]({{%relref "/models/model-configuration#gpu-auto-fit-mode" %}}). | `fit_stream:off` |
 | `fit_params_min_ctx` or `fit_ctx` | integer | Minimum context size that can be set by fit_params. Default: `4096`. | `fit_ctx:2048` |
 | `n_cpu_ffn` | integer | Keep the dense FFN weights of the first N layers on the CPU (upstream `--n-cpu-ffn`), the counterpart of `n_cpu_moe` for dense models. Default: `0`. | `n_cpu_ffn:12` |
 | `yarn_orig_ctx` | integer | Original context size of the model for YaRN scaling (upstream `--yarn-orig-ctx`). `0` uses the model's training context size. | `yarn_orig_ctx:32768` |
@@ -782,6 +783,8 @@ options:
 ```
 
 **Note:** The `parallel` option can also be set via the `LLAMACPP_PARALLEL` environment variable, and `grpc_servers` can be set via the `LLAMACPP_GRPC_SERVERS` environment variable. Options specified in the YAML file take precedence over environment variables.
+
+`fit_stream` can be set for the whole instance with the environment variable `LOCALAI_FIT_STREAM` (`off`, `auto` or `on`); the option of a model wins.
 
 An explicit `parallel: 1` (or `n_parallel: 1`) in the model options takes precedence over `LLAMACPP_PARALLEL`, like any other value. The environment variable is only used when neither option is set; if it is missing or not a number, the backend uses 8 slots with [paged serving](#paged-serving) (the default) and one slot without it.
 

@@ -42,6 +42,7 @@ description. `patch` ignores all of it.
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
+| `0061-fit-auto.patch` | fit_stream, the host-memory part of the memory fit: sizes the MoE cache from the GPU memory the fit left free, and when the host weights do not fit in the available RAM, loads them from the mapped file (mmap, no repack, no pinned host buffer) with random access advice and expert-keyed read-ahead instead of running out of memory. Model option `fit_stream` (auto by default), `LLAMA_LOCALAI_FIT_STREAM`. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -341,6 +342,172 @@ Upstream invariants it relies on. Check them after a bump:
 Drop 0060 when upstream returns the fit's decisions to the caller (probe: a
 result struct or out-parameter of `common_fit_params()` or
 `common_fit_apply()`), and read that instead.
+
+## Rules for 0061 (fit_stream)
+
+Upstream's fit (`common/fit.cpp`) compares the model with the free memory of
+the GPUs only and treats host memory as unlimited. It never sets the MoE
+cache, the load mode or repacking. With `--repack` (on by default) and the
+pinned host buffer of a GPU backend (unless `--no-host`), the host weights are
+copied to ordinary memory: only tensors in the default CPU buffer type stay
+backed by the mapping (`llama-model.cpp`, the `buffer_from_host_ptr` branch
+where the weight buffers are created). So a MoE model larger than RAM runs out of memory instead of
+reading its experts from the file.
+
+0061 runs after the fit, in `common_fit_apply()`, from
+`common/localai-fit-auto.cpp`:
+
+1. It skips everything when the fit left every layer on a GPU and no tensor
+   override points to host memory (a model that fits keeps upstream's path and
+   load time; `on` still streams), and when the fit reported an error.
+2. It measures the model again with the fitted parameters
+   (`common_get_device_memory_data()`, a `no_alloc` load).
+3. MoE cache: when expert weights stay in host memory and `moe_cache_size` is
+   0 (and there is no draft or MTP model), it reserves a cache of a quarter of
+   the host weights, at most 4 GiB, in steps of 256 MiB, and runs the fit again
+   with the cache set: the cache is part of the memory of the context, so the
+   fit gives it room by keeping fewer experts on the GPU. It halves the cache
+   up to twice when that does not fit, and goes back to the first fit when no
+   size works. (Sizing the cache from the memory the fit left free finds almost
+   none: the fit fills each GPU up to its margin.)
+4. Host memory: when the weights, context and compute buffers in host memory
+   (plus everything on an integrated GPU, which shares the RAM) exceed the
+   available RAM less 2 GiB, it streams: load mode `mmap` (from `auto` or
+   `none`), no repack, no host buffer. A load mode the user set to `mlock`,
+   `mmap+mlock` or `dio` is kept, with a warning, and nothing streams. The
+   available RAM is `MemAvailable`, capped by the headroom of the process's
+   cgroup v2 and of each parent with a `memory.max` (file cache counts as free).
+   A CPU-only load, where the fit gives up, takes the same path.
+5. While streaming, the loader maps the expert tensors with random access
+   advice and without `MAP_POPULATE` (`src/localai-stream.h`), and the CPU
+   `MUL_MAT_ID` asks the kernel to read the experts the op selected, all at
+   once, in 128 KiB steps (`ggml/src/ggml-cpu/localai-expert-readahead.h`).
+6. It records what it did in `common_params::localai_fit` (0060), which the
+   `memory_fit` report returns.
+
+The no-repack and no-host step sits behind one function,
+`localai_fit_stream_plain_mmap_path()`, which returns true today. A
+disk-backed host MoE cache (upstream #33248) keeps the experts out of the host
+buffers and uploads faster from pinned memory, so a backport of it makes that
+function return false while its cache is on.
+
+Switches: `common_params::localai_fit_stream` (0 off, 1 auto, 2 on, -1 unset;
+model option `fit_stream`). The field wins; unset, the environment variable
+`LLAMA_LOCALAI_FIT_STREAM=off|auto|on` gives the default, then auto.
+`grpc-server.cpp` sets the field from the model option, else from the instance
+default `LOCALAI_FIT_STREAM` (an invalid value is ignored with a warning), so
+that the option of a model wins.
+
+Modes. `auto` streams only when the host weights do not fit in the available
+RAM; `on` always streams. `off` is not upstream's behaviour: a load whose host
+weights do not fit in the available RAM would otherwise be paged in from disk
+by the kernel (a plain mmap), so `off` refuses it. `localai_fit_auto_apply()`
+sets `common_params::localai_fit.refusal`, and `common_init_result` stops
+before it loads the model; `grpc-server.cpp` puts the message in the load error
+("model does not fit in memory and disk streaming is disabled (fit_stream:
+off): it needs N MiB of host memory and M MiB are available"). With `off` it
+does no MoE cache reservation and no mapping change. A model that fits, or that
+the fit left entirely on the GPUs, takes the upstream path. Nothing in
+`fit_stream` writes to disk: no usage profile, sidecar file or trace exists. A
+feature that writes would be a separate switch, off by default. For A/B tests:
+`LLAMA_LOCALAI_STREAM_MADV=0` keeps upstream's mapping advice while streaming,
+`LLAMA_LOCALAI_EXPERT_READAHEAD=0` turns the read-ahead off (fit_stream sets it
+to 1 when it streams, unless it is set).
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| F1 | `localai_fit_stream` in `common.h` | The switch field. |
+| F2 | `localai_fit_auto_apply` in `common.cpp` | Runs fit_stream after `common_fit_params()`; the include. |
+| F2b | `localai_fit.refusal` in `common.cpp` | `common_init_result` stops before loading when `fit_stream` off refused the load. |
+| F3 | `localai-fit-auto.cpp` in `common/CMakeLists.txt`, `localai-stream.cpp` in `src/CMakeLists.txt` | Build the new files. |
+| F4 | `localai_stream_active` in `llama-model-loader.cpp` | `init_mappings()` adds the expert tensor ranges to the ranges it gives `llama_mmap` (random advice, no populate) while streaming. |
+| F5 | `localai_expert_readahead` in `ggml-cpu.c` | After `MUL_MAT_ID` groups the rows by expert (thread 0), the read-ahead of the selected experts. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `common_fit_apply()` gets the `llama_model_params` and
+   `llama_context_params` that `common_init_result` then loads with.
+2. `common_get_device_memory_data()` returns one entry per device of the
+   model, then the host, each with model, context and compute bytes.
+3. `llama_mmap` maps a "lazy" range with `POSIX_MADV_RANDOM` and leaves out
+   `MAP_POPULATE` when any such range exists; the WILLNEED prefetch covers the
+   rest of the file.
+4. Host tensors in the default CPU buffer type are backed by the mapping when
+   the load mode maps the file (`buffer_from_host_ptr`).
+5. In `ggml_compute_forward_mul_mat_id`, thread 0 fills `matrix_row_counts`
+   before the barrier, and expert `e` of `src0` is `nb[2]` bytes at
+   `e * nb[2]`.
+
+Measured on a 16-core x86 host without a GPU, Qwen3-30B-A3B Q4_K_M (17.3
+GiB file, 18396 MiB in host memory with a 4096 context), 16 threads, varied
+token ids (a repeated token selects the same experts every step and hides the
+cost of streaming), page cache dropped before each run, two runs each:
+
+| Setting | Memory limit | Load | pp64 or pp256 t/s | tg t/s | Major faults |
+|---|---|---|---|---|---|
+| fit_stream off | none | 6.2 s | 297, 291 (pp256) | 20.0, 19.9 | 18 |
+| fit_stream auto (does not stream) | none | 6.4 s | 291, 289 (pp256) | 19.8, 19.9 | 13 |
+| fit_stream off | cgroup 10 GiB | killed (out of memory) after 8 s | - | - | - |
+| auto: mmap, no repack, no host, random advice, read-ahead | cgroup 10 GiB | 1.0 s | 182, 189 (pp64) | 11.7, 11.6 | 800 |
+| same without the read-ahead | cgroup 10 GiB | 3.9 s | 202, 202 (pp64) | 6.1, 6.1 | 2.55 M |
+| same with upstream's advice (populate, sequential) and no read-ahead | cgroup 10 GiB | 12.0 s | 6.3, 6.3 (pp64) | 0.14, 0.15 | 120 k |
+| auto (streams) | cgroup 6 GiB | 0.9 s | 15.8, 16.4 (pp64) | 5.6, 5.6 | 2.4 k, 3.0 k |
+| fit_stream on (streams although RAM is enough) | none | 1.0 s | 375, 386 (pp256) | 17.2, 17.5 | 353, 118 |
+
+The random advice is what makes streaming usable (upstream's
+`MAP_POPULATE` and sequential read-ahead thrash once the file does not fit),
+and the read-ahead doubles decode on top of it. When the model fits, streaming
+costs about 13% of decode on this host (no repacked kernels), which is why
+`auto` streams only when the host weights do not fit. Without a memory limit
+fit_stream measures once more at load (about 0.2 s) and changes nothing.
+Turning repacking off changes the CPU kernels used for the host weights, so
+streamed output is not bit-identical with a repacked load; the advice and the
+read-ahead are only hints.
+
+Through LocalAI's `llama-cpp` grpc-server (CPU build, same model, a
+`LoadModel` and one 128-token `Predict` with a 73-token prompt): without a
+limit and with `fit_stream` auto, the load result carries `memory_fit` with
+`status` `unchanged`, `streaming` false, and decode runs at 18.4 tokens per
+second (18.6 with an explicit `gpu_layers: 999`, `auto_layers` false). Under a
+10 GiB cgroup limit, auto reports `status` `adjusted`, `streaming` true,
+`load_mode` `mmap`, `repack` false, `no_host` true, 18167 MiB needed against
+10170 MiB available, and decodes at 10.8 tokens per second; with
+`fit_stream:off` the backend is killed and the load fails. `fit_stream:on`
+without a limit streams as well (14.1 tokens per second).
+
+MoE cache on NVIDIA Thor (sm_110, unified memory, `llama-bench`-like probe
+with 512 prompt and 128 generated tokens of varied token ids), Ornith 1.5
+35B-A3B Q8_0 (37.8 GB), context 8192, fit target 90 GiB so that the fit must
+keep experts in host memory (9 layers without a cache; no real out-of-memory
+case exists on this 122 GB host):
+
+| Setting | Layers with experts in host memory | Decode t/s (3 runs) |
+|---|---|---|
+| no cache (`fit_stream` off) | 9 | 26.2, 26.8, 26.4 |
+| `fit_stream` auto: reserves 1536 MiB and fits again | 11 | 33.6, 33.6, 32.2 |
+| explicit `moe_cache_mib` 2048 | 12 | 38.5, 42.3 |
+| explicit `moe_cache_mib` 8192 | 19 | 38.4, 38.2 |
+
+A cache set after the fit, from the memory the fit left free, would be almost
+empty: the fit fills each GPU up to its margin (233 MiB left here). That is
+why 0061 reserves the cache and fits again. A model that fits (Qwen3-8B
+Q4_K_M, 37 of 37 layers on the GPU) is not touched by `auto`: same layers,
+prompt 1277 and decode 40.0 t/s with `fit_stream` off, 1279 and 40.2 with auto
+(3 runs each, within 1%).
+
+The three modes on a model that does not fit, with `LLAMA_LOCALAI_RAM_MIB=20000`
+(a 20000 MiB RAM budget) for the 37.8 GB model on Thor, 64 prompt and 16
+generated tokens:
+
+| Mode | CPU only | With the GPU (experts of 11 layers in host memory, 1536 MiB cache) |
+|---|---|---|
+| `off` | load refused: "model does not fit in memory and disk streaming is disabled (fit_stream: off): it needs 35834 MiB of host memory and 20000 MiB are available (2048 MiB are kept free)" | load refused (needs 35850 MiB) |
+| `auto` | streams (mmap, no repack, no host buffer): 6.7 t/s | streams: 27.5 t/s |
+| `on` | streams: 10.3 t/s | streams: 22.3 t/s |
+
+Not done: reading ahead the experts of layer l+1 from the choices of the
+previous token, the read-ahead in the MoE cache copy callback, a contiguous
+per-expert file layout and #33248 itself.
 
 ## Rules for 0008
 
