@@ -26,4 +26,22 @@ var _ = Describe("estimateModelVRAM", func() {
 
 		Expect(est).To(BeNumerically(">=", uint64(4*gib)))
 	})
+
+	It("sizes the KV cache with the model's cache types", func() {
+		const gib = int64(1) << 30
+		path := filepath.Join(GinkgoT().TempDir(), "model.gguf")
+		f, err := os.Create(path)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(f.Truncate(4 * gib)).To(Succeed())
+		Expect(f.Close()).To(Succeed())
+
+		router := NewSmartRouter(&fakeModelRouter{}, SmartRouterOptions{})
+		f16 := router.estimateModelVRAM(context.Background(), &pb.ModelOptions{ModelFile: path, ContextSize: 32768})
+		q4 := router.estimateModelVRAM(context.Background(), &pb.ModelOptions{
+			ModelFile: path, ContextSize: 32768, CacheTypeKey: "q4_0", CacheTypeValue: "q4_0",
+		})
+
+		Expect(q4).To(BeNumerically(">", 0))
+		Expect(q4).To(BeNumerically("<", f16))
+	})
 })

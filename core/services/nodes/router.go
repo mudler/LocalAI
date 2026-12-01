@@ -1515,6 +1515,12 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 			estimatedVRAM = r.estimateModelVRAM(ctx, modelOpts)
 		}
 	}
+	// An estimate read from a local weight file is advisory: it picks a node
+	// with that much free memory when there is one, but it does not refuse
+	// the load or evict for memory. The GGUF estimate is too high for some
+	// models (hybrid and shared-KV layouts, embeddings kept on the host), and
+	// a strict fit would refuse loads that fit.
+	advisoryEstimate := estimatedVRAM > 0 && hasLocalModelFile(modelOpts)
 
 	// Check for scheduling constraints (node selector). If a selector is set,
 	// we restrict the candidate pool to matching nodes; otherwise nil means
@@ -1623,6 +1629,9 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 				selectErr = selErr
 				return nil
 			}
+			if advisoryEstimate {
+				return r.selectByLoad(ctx, candidateNodeIDs, &selectErr)
+			}
 			plan, perr := r.planMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict)
 			if perr != nil {
 				xlog.Warn("Could not plan an eviction to make room for a model", "model", modelID, "error", perr)
@@ -1645,23 +1654,7 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 			candidateNodeIDs = unknown
 		}
 
-		if candidate == nil {
-			if candidateNodeIDs != nil {
-				candidate, selErr = r.registry.FindIdleNodeFromSet(ctx, candidateNodeIDs)
-				if selErr != nil {
-					candidate, selErr = r.registry.FindLeastLoadedNodeFromSet(ctx, candidateNodeIDs)
-				}
-			} else {
-				candidate, selErr = r.registry.FindIdleNode(ctx)
-				if selErr != nil {
-					candidate, selErr = r.registry.FindLeastLoadedNode(ctx)
-				}
-			}
-			if candidate == nil {
-				selectErr = selErr
-			}
-		}
-		return candidate
+		return r.selectByLoad(ctx, candidateNodeIDs, &selectErr)
 	}
 
 	// A node whose only route is a data-limited public relay is a last resort
@@ -1893,6 +1886,39 @@ func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, 
 	return diskCandidates, nil
 }
 
+// selectByLoad picks an idle node, else the least loaded one, from
+// candidateNodeIDs (any node when nil). When it finds none it stores the
+// lookup error in selectErr.
+func (r *SmartRouter) selectByLoad(ctx context.Context, candidateNodeIDs []string, selectErr *error) *BackendNode {
+	var candidate *BackendNode
+	var selErr error
+	if candidateNodeIDs != nil {
+		candidate, selErr = r.registry.FindIdleNodeFromSet(ctx, candidateNodeIDs)
+		if selErr != nil {
+			candidate, selErr = r.registry.FindLeastLoadedNodeFromSet(ctx, candidateNodeIDs)
+		}
+	} else {
+		candidate, selErr = r.registry.FindIdleNode(ctx)
+		if selErr != nil {
+			candidate, selErr = r.registry.FindLeastLoadedNode(ctx)
+		}
+	}
+	if candidate == nil {
+		*selectErr = selErr
+	}
+	return candidate
+}
+
+// hasLocalModelFile reports whether the model file of opts exists on this
+// frontend, so the size estimate is read from it.
+func hasLocalModelFile(opts *pb.ModelOptions) bool {
+	if opts == nil || opts.ModelFile == "" {
+		return false
+	}
+	_, err := os.Stat(opts.ModelFile)
+	return err == nil
+}
+
 // estimateModelVRAM estimates the VRAM required for a model using the unified estimator.
 func (r *SmartRouter) estimateModelVRAM(ctx context.Context, opts *pb.ModelOptions) uint64 {
 	estCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -1906,16 +1932,18 @@ func (r *SmartRouter) estimateModelVRAM(ctx context.Context, opts *pb.ModelOptio
 	input := vram.ModelEstimateInput{
 		Options: vram.EstimateOptions{
 			GPULayers: int(opts.NGPULayers),
+			// The cache types change the KV cache size: without them the
+			// estimate assumes f16 and is too high for a quantized cache.
+			CacheTypeK: opts.CacheTypeKey,
+			CacheTypeV: opts.CacheTypeValue,
 		},
 	}
 
 	// Try model file as a local file for GGUF metadata estimation. The
 	// estimator reads local files only through a file:// URI; a bare path is
 	// an unsupported scheme and the estimate silently comes out as 0.
-	if opts.ModelFile != "" {
-		if _, err := os.Stat(opts.ModelFile); err == nil {
-			input.Files = append(input.Files, vram.FileInput{URI: "file://" + opts.ModelFile, Size: 0})
-		}
+	if hasLocalModelFile(opts) {
+		input.Files = append(input.Files, vram.FileInput{URI: "file://" + opts.ModelFile, Size: 0})
 	}
 
 	// Try HF repo from model name (e.g. "org/model")
