@@ -8,6 +8,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/services/workerctl"
 )
 
 // fakeLoadClock drives a loadDeadline without sleeping. Timers fire
@@ -296,5 +298,54 @@ var _ = Describe("phase-based cold-load deadline", func() {
 		d.EnterPhase(LoadJobStateLoading, time.Hour)
 		clock.Advance(2 * time.Hour)
 		Expect(ctx.Err()).To(MatchError(context.Canceled))
+	})
+})
+
+var _ = Describe("backend load progress on the loading phase", func() {
+	var (
+		clock    *fakeLoadClock
+		ctx      context.Context
+		cancel   context.CancelFunc
+		d        *loadDeadline
+		reporter *loadPhaseReporter
+	)
+
+	BeforeEach(func() {
+		clock = newFakeLoadClock()
+		ctx, cancel = newLoadDeadlineContextWithClock(context.Background(), time.Hour, time.Minute, 24*time.Hour, clock)
+		DeferCleanup(func() { cancel() })
+		reporter = newLoadPhaseReporter()
+		ctx = withLoadPhaseReporter(ctx, reporter)
+		d = deadlineOf(ctx)
+		enterLoadPhase(ctx, LoadJobStateLoading, nil, 0, 5*time.Minute)
+	})
+
+	report := func(v float64) {
+		reporter.workerProgress(workerctl.OperationProgress{LoadProgress: &v})
+	}
+
+	It("takes a first report of 0% as the baseline, not as an advance", func() {
+		clock.Advance(4 * time.Minute)
+		report(0)
+		Expect(reporter.loadPercent()).ToNot(BeNil(), "0% is still shown")
+		clock.Advance(2 * time.Minute)
+		Expect(ctx.Err()).To(MatchError(context.DeadlineExceeded), "0% is not progress")
+	})
+
+	It("counts a first report above 0% as an advance", func() {
+		clock.Advance(4 * time.Minute)
+		report(0.1)
+		clock.Advance(2 * time.Minute)
+		Expect(ctx.Err()).ToNot(HaveOccurred())
+		Expect(d).ToNot(BeNil())
+	})
+
+	It("counts an increase over the baseline as an advance", func() {
+		clock.Advance(time.Minute)
+		report(0)
+		clock.Advance(3 * time.Minute)
+		report(0.2)
+		clock.Advance(4 * time.Minute)
+		Expect(ctx.Err()).ToNot(HaveOccurred())
 	})
 })
