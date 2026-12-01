@@ -69,8 +69,7 @@
       "send-draft": "이메일 보내기",
       "create-calendar-event": "캘린더 일정 만들기",
       "create-task": "할 일 만들기",
-      "complete-task": "할 일 완료",
-      "set-agenda-assignees": "팀 할당 설정"
+      "complete-task": "할 일 완료"
     },
     "to": "받는 사람",
     "cc": "참조",
@@ -89,9 +88,6 @@
       "end": "종료",
       "due": "마감일",
       "taskId": "할 일 ID",
-      "itemId": "항목 ID",
-      "members": "LocalAI 사용자 ID",
-      "assignmentNote": "로컬 할당만 변경합니다. 초대 또는 알림은 전송하지 않습니다.",
       "description": "설명",
       "note": "Google 캘린더 또는 할 일이 변경됩니다."
     }

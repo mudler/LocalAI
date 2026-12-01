@@ -69,8 +69,7 @@
       "send-draft": "একটি ইমেইল পাঠান",
       "create-calendar-event": "ক্যালেন্ডার ইভেন্ট তৈরি",
       "create-task": "টাস্ক তৈরি",
-      "complete-task": "টাস্ক সম্পূর্ণ",
-      "set-agenda-assignees": "দলের কাজের দায়িত্ব নির্ধারণ"
+      "complete-task": "টাস্ক সম্পূর্ণ"
     },
     "to": "প্রতি",
     "cc": "সিসি",
@@ -89,9 +88,6 @@
       "end": "শেষ",
       "due": "শেষ তারিখ",
       "taskId": "টাস্ক আইডি",
-      "itemId": "আইটেম আইডি",
-      "members": "LocalAI ব্যবহারকারী আইডি",
-      "assignmentNote": "শুধু স্থানীয় দায়িত্ব পরিবর্তন হয়। কোনো আমন্ত্রণ বা বিজ্ঞপ্তি পাঠানো হয় না।",
       "description": "বিবরণ",
       "note": "এতে আপনার Google Calendar বা Tasks পরিবর্তিত হবে।"
     }

@@ -30,9 +30,6 @@ func (r runtime) Connector(ctx context.Context, req contract.ConnectorRequest) (
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "team" {
-		os.Exit(teamCommand(os.Args[2:]))
-	}
 	os.Exit(protocol.Run(os.Args, func(st protocol.Startup) contract.Runtime {
 		api := gmailapi.New()
 		return runtime{Runtime: tools.New(api).WithDataDir(st.DataDir), platform: platform.Platform{API: api}}

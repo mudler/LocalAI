@@ -11,7 +11,7 @@ import './i18n'
 
 export default function ProposalCard({ tool, effects, arguments: args }) {
   const { t } = useTranslation('gmail')
-  if (tool === 'create-calendar-event' || tool === 'create-task' || tool === 'complete-task' || tool === 'set-agenda-assignees') {
+  if (tool === 'create-calendar-event' || tool === 'create-task' || tool === 'complete-task') {
     const a = args && typeof args === 'object' ? args : {}
     const sample = effects?.sample || {}
     const text = (value) => typeof value === 'string' ? value : ''
@@ -23,11 +23,9 @@ export default function ProposalCard({ tool, effects, arguments: args }) {
           {a.end && <Row label={t('approval.agenda.end')}>{text(a.end)}</Row>}
           {a.due && <Row label={t('approval.agenda.due')}>{text(a.due)}</Row>}
           {a.taskId && <Row label={t('approval.agenda.taskId')}>{text(a.taskId)}</Row>}
-          {a.itemId && <Row label={t('approval.agenda.itemId')}>{text(a.itemType)}: {text(a.itemId)}</Row>}
-          {Array.isArray(a.principals) && <Row label={t('approval.agenda.members')}>{a.principals.filter((p) => typeof p === 'string').join(', ') || t('approval.none')}</Row>}
         </ProposalFacts>
         {a.description && <ProposalText ns="gmail" label={t('approval.agenda.description')}>{text(a.description)}</ProposalText>}
-        <Notice tone="warn" role="note">{t(tool === 'set-agenda-assignees' ? 'approval.agenda.assignmentNote' : 'approval.agenda.note')}</Notice>
+        <Notice tone="warn" role="note">{t('approval.agenda.note')}</Notice>
       </ProposalFrame>
     )
   }

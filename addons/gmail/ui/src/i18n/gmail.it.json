@@ -69,8 +69,7 @@
       "send-draft": "Invia un'e-mail",
       "create-calendar-event": "Crea evento nel calendario",
       "create-task": "Crea attività",
-      "complete-task": "Completa attività",
-      "set-agenda-assignees": "Imposta assegnazioni del team"
+      "complete-task": "Completa attività"
     },
     "to": "A",
     "cc": "Cc",
@@ -89,9 +88,6 @@
       "end": "Fine",
       "due": "Scadenza",
       "taskId": "ID attività",
-      "itemId": "ID elemento",
-      "members": "ID utente LocalAI",
-      "assignmentNote": "Modifica solo le assegnazioni locali. Non invia inviti o notifiche.",
       "description": "Descrizione",
       "note": "Questa operazione modifica Google Calendar o Attività."
     }

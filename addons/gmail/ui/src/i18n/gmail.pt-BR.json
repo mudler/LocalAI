@@ -69,8 +69,7 @@
       "send-draft": "Enviar um e-mail",
       "create-calendar-event": "Criar evento na agenda",
       "create-task": "Criar tarefa",
-      "complete-task": "Concluir tarefa",
-      "set-agenda-assignees": "Definir atribuições da equipe"
+      "complete-task": "Concluir tarefa"
     },
     "to": "Para",
     "cc": "Cc",
@@ -89,9 +88,6 @@
       "end": "Fim",
       "due": "Data de vencimento",
       "taskId": "ID da tarefa",
-      "itemId": "ID do item",
-      "members": "IDs de usuário do LocalAI",
-      "assignmentNote": "Altera apenas as atribuições locais. Não envia convites ou notificações.",
       "description": "Descrição",
       "note": "Isso altera sua Agenda ou Tarefas do Google."
     }

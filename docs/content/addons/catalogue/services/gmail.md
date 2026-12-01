@@ -6,7 +6,10 @@ weight = 10
 keywords = ["gmail", "mail", "google", "add-on"]
 +++
 
-Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, list, create and complete tasks, and keep local team assignments.
+Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, and list, create and complete tasks.
+
+An administrator can also configure a local team member mapping for agents to
+resolve names and aliases. It does not send Telegram messages or enforce access.
 
 ## At a glance
 

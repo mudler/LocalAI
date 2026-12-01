@@ -69,8 +69,7 @@
       "send-draft": "Kirim email",
       "create-calendar-event": "Buat acara kalender",
       "create-task": "Buat tugas",
-      "complete-task": "Selesaikan tugas",
-      "set-agenda-assignees": "Atur penugasan tim"
+      "complete-task": "Selesaikan tugas"
     },
     "to": "Kepada",
     "cc": "Cc",
@@ -89,9 +88,6 @@
       "end": "Selesai",
       "due": "Tanggal jatuh tempo",
       "taskId": "ID tugas",
-      "itemId": "ID item",
-      "members": "ID pengguna LocalAI",
-      "assignmentNote": "Hanya mengubah penugasan lokal. Tidak mengirim undangan atau notifikasi.",
       "description": "Deskripsi",
       "note": "Ini mengubah Google Kalender atau Tasks Anda."
     }

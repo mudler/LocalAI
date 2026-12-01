@@ -69,8 +69,7 @@
       "send-draft": "Enviar un correo",
       "create-calendar-event": "Crear evento de calendario",
       "create-task": "Crear tarea",
-      "complete-task": "Completar tarea",
-      "set-agenda-assignees": "Establecer asignaciones del equipo"
+      "complete-task": "Completar tarea"
     },
     "to": "Para",
     "cc": "Cc",
@@ -89,9 +88,6 @@
       "end": "Fin",
       "due": "Fecha de vencimiento",
       "taskId": "ID de tarea",
-      "itemId": "ID del elemento",
-      "members": "IDs de usuario de LocalAI",
-      "assignmentNote": "Solo cambia las asignaciones locales. No envía invitaciones ni notificaciones.",
       "description": "Descripción",
       "note": "Esto modifica Google Calendar o Tareas."
     }

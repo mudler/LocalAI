@@ -70,8 +70,7 @@
       "send-draft": "Send an e-mail",
       "create-calendar-event": "Create calendar event",
       "create-task": "Create task",
-      "complete-task": "Complete task",
-      "set-agenda-assignees": "Set team assignments"
+      "complete-task": "Complete task"
     },
     "agenda": {
       "title": "Title",
@@ -79,9 +78,6 @@
       "end": "End",
       "due": "Due date",
       "taskId": "Task ID",
-      "itemId": "Item ID",
-      "members": "LocalAI user IDs",
-      "assignmentNote": "This changes local assignments only. It sends no invitations or notifications.",
       "description": "Description",
       "note": "This changes your Google Calendar or Tasks."
     },

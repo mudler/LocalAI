@@ -69,8 +69,7 @@
       "send-draft": "E-posta gönder",
       "create-calendar-event": "Takvim etkinliği oluştur",
       "create-task": "Görev oluştur",
-      "complete-task": "Görevi tamamla",
-      "set-agenda-assignees": "Ekip atamalarını ayarla"
+      "complete-task": "Görevi tamamla"
     },
     "to": "Kime",
     "cc": "Cc",
@@ -89,9 +88,6 @@
       "end": "Bitiş",
       "due": "Son tarih",
       "taskId": "Görev kimliği",
-      "itemId": "Öğe kimliği",
-      "members": "LocalAI kullanıcı kimlikleri",
-      "assignmentNote": "Yalnızca yerel atamalar değişir. Davet veya bildirim gönderilmez.",
       "description": "Açıklama",
       "note": "Bu işlem Google Takvim veya Görevlerinizi değiştirir."
     }
