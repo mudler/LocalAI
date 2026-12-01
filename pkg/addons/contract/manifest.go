@@ -147,7 +147,9 @@ func (r VersionRange) isHostAPI() bool {
 // Level 13: optional resource preparation actions and per-invocation progress readers.
 // Level 14: capabilities.ui.glyph (a one-colour mark the host draws in the
 // text colour, beside the tile icon).
-const HostFeatureLevel uint64 = 14
+// Level 15: data (data.cache: folders of the data directory that a backup
+// leaves out).
+const HostFeatureLevel uint64 = 15
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -186,6 +188,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Data != nil {
+		return 15
+	}
 	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
 		return 14
 	}
@@ -312,6 +317,9 @@ type Manifest struct {
 	// and description of the add-on are translated by the language maps of
 	// ui.title and ui.description.
 	I18n map[string]Translation `json:"i18n,omitempty"`
+	// Data describes the data directory: the cache folders a backup leaves
+	// out (see datapaths.go). Feature level 13.
+	Data *DataSettings `json:"data,omitempty"`
 }
 type Capabilities struct {
 	Service bool     `json:"service,omitempty"`
@@ -653,6 +661,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	}
 	if need := m.RequiredFeatureLevel(); need > h.EffectiveFeatureLevel() {
 		return &FeatureLevelRefusal{Need: need, Host: h.EffectiveFeatureLevel()}
+	}
+	if e := m.Data.validate(); e != nil {
+		return e
 	}
 	c := m.Capabilities
 	if (!c.Service && len(c.Tools) == 0 && c.UI == nil && c.Connector == nil) || !uniqueIDs(c.Tools) {
