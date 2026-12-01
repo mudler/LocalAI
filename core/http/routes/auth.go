@@ -1357,12 +1357,6 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		if admin == nil {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "not authenticated"})
 		}
-		// An invite records its creator, and the static API key has no account
-		// row to record: the insert would fail on the creator foreign key.
-		if admin.ID == "legacy-api-key" {
-			return c.JSON(http.StatusForbidden, map[string]string{"error": "a named account is required to create invites; sign in with a user account instead of the static API key"})
-		}
-
 		var body struct {
 			ExpiresInHours int    `json:"expiresInHours"`
 			Email          string `json:"email"`
