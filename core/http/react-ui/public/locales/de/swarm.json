@@ -234,7 +234,7 @@
     "blockedDrain": "bedient hier weiter bis zur Frist der Entleerung, dann stoppt es: seine Regel erlaubt nur {{selector}}, und kein anderer gesunder Knoten hat diese Labels."
   },
   "eviction": {
-    "column": "Leerlaufende Modelle entladen",
+    "column": "Platz schaffen",
     "title": "Leerlaufende Modelle entladen, um Platz zu schaffen",
     "intro": "Lege fest, was dieser Knoten tut, wenn ein neues Modell Platz braucht. Wird gespeichert, sobald du wählst.",
     "readOnly": "Nur ein Administrator kann das ändern. Der geltende Wert steht unten.",
@@ -246,10 +246,10 @@
     "saved": "Für {{node}} gespeichert: {{value}}.",
     "failed": "Speichern für {{node}} fehlgeschlagen: {{error}}",
     "value": {
-      "allowedCluster": "Erlaubt, vom Cluster",
-      "allowedNode": "Erlaubt, auf diesem Knoten gesetzt",
-      "neverNode": "Nie, auf diesem Knoten gesetzt",
-      "neverCluster": "Nie, vom Cluster"
+      "allowedCluster": "Erlaubt · Cluster",
+      "allowedNode": "Erlaubt · dieser Worker",
+      "neverNode": "Nie · dieser Worker",
+      "neverCluster": "Nie · Cluster"
     },
     "why": {
       "inheritOn": "Dieser Knoten folgt der Cluster-Einstellung, die an ist.",

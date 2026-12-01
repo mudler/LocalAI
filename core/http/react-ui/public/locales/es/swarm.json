@@ -234,7 +234,7 @@
     "blockedDrain": "sigue sirviendo aquí hasta el plazo del vaciado y luego se detiene: su regla solo permite {{selector}} y ningún otro nodo sano tiene esas etiquetas."
   },
   "eviction": {
-    "column": "Descargar modelos inactivos",
+    "column": "Hacer sitio",
     "title": "Descargar modelos inactivos para hacer sitio",
     "intro": "Elige qué hace este nodo cuando un modelo nuevo necesita espacio. Se guarda en cuanto eliges.",
     "readOnly": "Solo un administrador puede cambiar esto. El valor en vigor se muestra abajo.",
@@ -246,10 +246,10 @@
     "saved": "Guardado para {{node}}: {{value}}.",
     "failed": "No se pudo guardar para {{node}}: {{error}}",
     "value": {
-      "allowedCluster": "Permitido, del clúster",
-      "allowedNode": "Permitido, definido en este nodo",
-      "neverNode": "Nunca, definido en este nodo",
-      "neverCluster": "Nunca, del clúster"
+      "allowedCluster": "Permitido · clúster",
+      "allowedNode": "Permitido · este worker",
+      "neverNode": "Nunca · este worker",
+      "neverCluster": "Nunca · clúster"
     },
     "why": {
       "inheritOn": "Este nodo sigue el ajuste del clúster, que está activado.",

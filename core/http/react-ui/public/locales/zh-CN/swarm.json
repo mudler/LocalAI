@@ -733,7 +733,7 @@
     }
   },
   "eviction": {
-    "column": "卸载空闲模型",
+    "column": "腾出空间",
     "title": "卸载空闲模型以腾出空间",
     "intro": "选择新模型需要空间时，此节点怎么做。选择后立即保存。",
     "readOnly": "只有管理员可以更改。当前生效的值显示在下方。",
@@ -745,10 +745,10 @@
     "saved": "已为 {{node}} 保存：{{value}}。",
     "failed": "无法为 {{node}} 保存：{{error}}",
     "value": {
-      "allowedCluster": "允许，来自集群",
-      "allowedNode": "允许，在此节点上设置",
-      "neverNode": "从不，在此节点上设置",
-      "neverCluster": "从不，来自集群"
+      "allowedCluster": "允许 · 集群",
+      "allowedNode": "允许 · 此 worker",
+      "neverNode": "从不 · 此 worker",
+      "neverCluster": "从不 · 集群"
     },
     "why": {
       "inheritOn": "此节点遵循集群设置，该设置为开启。",

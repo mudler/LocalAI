@@ -234,7 +234,7 @@
     "blockedDrain": "continua servindo aqui até o prazo da drenagem e depois para: a regra dele só permite {{selector}} e nenhum outro nó saudável tem esses rótulos."
   },
   "eviction": {
-    "column": "Descarregar modelos ociosos",
+    "column": "Abrir espaço",
     "title": "Descarregar modelos ociosos para abrir espaço",
     "intro": "Escolha o que este nó faz quando um novo modelo precisa de espaço. Salvo assim que você escolhe.",
     "readOnly": "Só um administrador pode alterar isto. O valor em vigor aparece abaixo.",
@@ -246,10 +246,10 @@
     "saved": "Salvo para {{node}}: {{value}}.",
     "failed": "Não foi possível salvar para {{node}}: {{error}}",
     "value": {
-      "allowedCluster": "Permitido, do cluster",
-      "allowedNode": "Permitido, definido neste nó",
-      "neverNode": "Nunca, definido neste nó",
-      "neverCluster": "Nunca, do cluster"
+      "allowedCluster": "Permitido · cluster",
+      "allowedNode": "Permitido · este worker",
+      "neverNode": "Nunca · este worker",
+      "neverCluster": "Nunca · cluster"
     },
     "why": {
       "inheritOn": "Este nó segue a configuração do cluster, que está ativada.",

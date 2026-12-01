@@ -234,7 +234,7 @@
     "blockedDrain": "continua a servire qui fino alla scadenza dello svuotamento, poi si ferma: la sua regola consente solo {{selector}} e nessun altro nodo sano ha quelle etichette."
   },
   "eviction": {
-    "column": "Scarica i modelli inattivi",
+    "column": "Fare spazio",
     "title": "Scarica i modelli inattivi per fare spazio",
     "intro": "Scegli cosa fa questo nodo quando un nuovo modello ha bisogno di spazio. Salvato appena scegli.",
     "readOnly": "Solo un amministratore può cambiarlo. Il valore in vigore è mostrato sotto.",
@@ -246,10 +246,10 @@
     "saved": "Salvato per {{node}}: {{value}}.",
     "failed": "Impossibile salvare per {{node}}: {{error}}",
     "value": {
-      "allowedCluster": "Consentito, dal cluster",
-      "allowedNode": "Consentito, impostato su questo nodo",
-      "neverNode": "Mai, impostato su questo nodo",
-      "neverCluster": "Mai, dal cluster"
+      "allowedCluster": "Consentito · cluster",
+      "allowedNode": "Consentito · questo worker",
+      "neverNode": "Mai · questo worker",
+      "neverCluster": "Mai · cluster"
     },
     "why": {
       "inheritOn": "Questo nodo segue l'impostazione del cluster, che è attiva.",

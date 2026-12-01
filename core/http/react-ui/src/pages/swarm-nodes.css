@@ -20,7 +20,7 @@
 
 .wk-list__head, .wk-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1.1fr) 132px minmax(0, 1fr) minmax(0, 1.5fr) 100px 64px;
+  grid-template-columns: 20px minmax(0, 1fr) 124px minmax(0, 1.1fr) minmax(0, 1.7fr) 92px 60px;
   align-items: center;
   column-gap: var(--dk-space-3);
   padding: 0 var(--dk-space-4);
@@ -61,7 +61,7 @@
 .wk-row__conns { min-width: 0; }
 .wk-row__evict { min-width: 0; }
 .wk-evict__tag { max-width: 100%; }
-.wk-evict__tag.ui-tag { height: auto; min-height: 20px; white-space: normal; }
+.wk-evict__tag.ui-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-row__use { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .wk-row__fig, .wk-row__none { font-size: var(--fs-meta); color: var(--dk-muted); }
 .wk-row__bar.dk-meter { height: 6px; }

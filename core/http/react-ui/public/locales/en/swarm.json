@@ -733,7 +733,7 @@
     }
   },
   "eviction": {
-    "column": "Unload idle models",
+    "column": "Make room",
     "title": "Unload idle models to make room",
     "intro": "Choose what this node does when a new model needs space. Saved as soon as you choose.",
     "readOnly": "Only an administrator can change this. The value in effect is shown below.",
@@ -745,10 +745,10 @@
     "saved": "Saved for {{node}}: {{value}}.",
     "failed": "Could not save for {{node}}: {{error}}",
     "value": {
-      "allowedCluster": "Allowed, from cluster",
-      "allowedNode": "Allowed, set on this node",
-      "neverNode": "Never, set on this node",
-      "neverCluster": "Never, from cluster"
+      "allowedCluster": "Allowed · cluster",
+      "allowedNode": "Allowed · this worker",
+      "neverNode": "Never · this worker",
+      "neverCluster": "Never · cluster"
     },
     "why": {
       "inheritOn": "This node follows the cluster setting, which is on.",

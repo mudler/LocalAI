@@ -22,10 +22,10 @@ async function open(page, options = {}) {
 test.describe('Nodes: unload idle models to make room', () => {
   test('the list shows the effective value of each node, and where it comes from', async ({ page }) => {
     await open(page)
-    await expect(tag(page, 'edge-cpu')).toHaveText('Allowed, set on this node')
-    await expect(tag(page, 'gpu-box-1')).toHaveText('Never, from cluster')
-    await expect(tag(page, 'gpu-box-2')).toHaveText('Never, set on this node')
-    await expect(tag(page, 'gpu-box-3')).toHaveText('Allowed, from cluster')
+    await expect(tag(page, 'edge-cpu')).toHaveText('Allowed · this worker')
+    await expect(tag(page, 'gpu-box-1')).toHaveText('Never · cluster')
+    await expect(tag(page, 'gpu-box-2')).toHaveText('Never · this worker')
+    await expect(tag(page, 'gpu-box-3')).toHaveText('Allowed · cluster')
     // An override is accented, an inherited value is neutral; an agent worker has none.
     await expect(tag(page, 'edge-cpu')).toHaveClass(/ui-tag--accent/)
     await expect(tag(page, 'gpu-box-1')).not.toHaveClass(/ui-tag--accent/)
@@ -35,6 +35,20 @@ test.describe('Nodes: unload idle models to make room', () => {
     await expect(page.getByTestId('eviction-line')).toContainText('Off for the cluster.')
     await expect(page.getByTestId('eviction-line')).toContainText('2 nodes override it.')
   })
+
+  for (const width of [1440, 1280, 1200]) {
+    test(`tags and the column heading stay on one line at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await open(page)
+      const heading = page.locator('.wk-head__evict')
+      // Below 700px of roster width the columns fold into cards and the headings are hidden.
+      const folded = !(await heading.isVisible())
+      if (!folded) await expect(heading).toHaveText('Make room')
+      const oneLine = async locator => (await locator.evaluate(el => el.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height < 30))
+      if (!folded) expect(await oneLine(heading)).toBe(true)
+      for (const name of ['edge-cpu', 'gpu-box-1', 'gpu-box-2', 'gpu-box-3']) expect(await oneLine(tag(page, name))).toBe(true)
+    })
+  }
 
   test('the panel changes the value at once: Allow, Never, then Inherit clears it', async ({ page }) => {
     const log = await open(page)
@@ -48,18 +62,18 @@ test.describe('Nodes: unload idle models to make room', () => {
 
     await group.getByRole('radio', { name: 'Allow' }).click()
     await expect(group.getByRole('radio', { name: 'Allow' })).toHaveAttribute('aria-checked', 'true')
-    await expect(tag(page, 'gpu-box-1').first()).toHaveText('Allowed, set on this node')
+    await expect(tag(page, 'gpu-box-1').first()).toHaveText('Allowed · this worker')
     await expect(page.getByTestId('eviction-now')).toContainText('although the cluster setting is off')
     await expect(page.getByText('Saved for gpu-box-1: Allow.')).toBeVisible()
     expect(log.filter(entry => entry.method === 'PUT').pop()).toMatchObject({ path: '/api/nodes/n-gpu1/limits', body: { distributed_memory_eviction: 'allow' } })
 
     await group.getByRole('radio', { name: 'Never' }).click()
-    await expect(page.locator('[data-row][data-entity="gpu-box-1"]').getByTestId('eviction-tag-gpu-box-1')).toHaveText('Never, set on this node')
+    await expect(page.locator('[data-row][data-entity="gpu-box-1"]').getByTestId('eviction-tag-gpu-box-1')).toHaveText('Never · this worker')
     await expect(page.getByText('Saved for gpu-box-1: Never.')).toBeVisible()
     expect(log.filter(entry => entry.method === 'PUT').pop().body).toEqual({ distributed_memory_eviction: 'never' })
 
     await group.getByRole('radio', { name: 'Inherit' }).click()
-    await expect(page.locator('[data-row][data-entity="gpu-box-1"]').getByTestId('eviction-tag-gpu-box-1')).toHaveText('Never, from cluster')
+    await expect(page.locator('[data-row][data-entity="gpu-box-1"]').getByTestId('eviction-tag-gpu-box-1')).toHaveText('Never · cluster')
     await expect(page.getByText('Saved for gpu-box-1: Inherit.')).toBeVisible()
     expect(log.filter(entry => entry.method === 'PUT').pop().body).toEqual({ distributed_memory_eviction: 'inherit' })
   })
@@ -99,7 +113,7 @@ test.describe('Nodes: unload idle models to make room', () => {
 
   test('the cluster switch on makes an inherited node allowed', async ({ page }) => {
     await open(page, { evictionCluster: true, nodes: nodes().map(node => (node.id === 'n-gpu1' ? { ...node, distributed_memory_eviction: { allowed: true, source: 'cluster' } } : node)) })
-    await expect(tag(page, 'gpu-box-1')).toHaveText('Allowed, from cluster')
+    await expect(tag(page, 'gpu-box-1')).toHaveText('Allowed · cluster')
     await expect(page.getByTestId('eviction-line')).toContainText('On for the cluster.')
   })
 
@@ -124,7 +138,7 @@ test.describe('Nodes: unload idle models to make room', () => {
     await expect(sheet).toBeVisible()
     await sheet.getByRole('radio', { name: 'Allow' }).click()
     await expect(page.getByText('Saved for gpu-box-2: Allow.')).toBeVisible()
-    await expect(row.getByTestId('eviction-tag-gpu-box-2')).toHaveText('Allowed, set on this node')
+    await expect(row.getByTestId('eviction-tag-gpu-box-2')).toHaveText('Allowed · this worker')
     expect(log.filter(entry => entry.method === 'PUT').pop().body).toEqual({ distributed_memory_eviction: 'allow' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })

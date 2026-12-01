@@ -234,7 +234,7 @@
     "blockedDrain": "드레인 기한까지 여기서 계속 제공한 뒤 중지됩니다: 규칙이 {{selector}}만 허용하며 그 레이블을 가진 다른 정상 노드가 없습니다."
   },
   "eviction": {
-    "column": "유휴 모델 언로드",
+    "column": "공간 확보",
     "title": "공간 확보를 위해 유휴 모델 언로드",
     "intro": "새 모델에 공간이 필요할 때 이 노드가 할 일을 고르세요. 고르는 즉시 저장됩니다.",
     "readOnly": "관리자만 바꿀 수 있습니다. 적용 중인 값은 아래에 표시됩니다.",
@@ -246,10 +246,10 @@
     "saved": "{{node}}에 저장됨: {{value}}.",
     "failed": "{{node}}에 저장하지 못했습니다: {{error}}",
     "value": {
-      "allowedCluster": "허용, 클러스터 설정",
-      "allowedNode": "허용, 이 노드에 설정",
-      "neverNode": "안 함, 이 노드에 설정",
-      "neverCluster": "안 함, 클러스터 설정"
+      "allowedCluster": "허용 · 클러스터",
+      "allowedNode": "허용 · 이 워커",
+      "neverNode": "안 함 · 이 워커",
+      "neverCluster": "안 함 · 클러스터"
     },
     "why": {
       "inheritOn": "이 노드는 클러스터 설정을 따르며, 클러스터 설정은 켜져 있습니다.",

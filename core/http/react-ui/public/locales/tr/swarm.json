@@ -733,7 +733,7 @@
     }
   },
   "eviction": {
-    "column": "Boştaki modelleri kaldır",
+    "column": "Yer aç",
     "title": "Yer açmak için boştaki modelleri kaldır",
     "intro": "Yeni bir model yer istediğinde bu düğümün ne yapacağını seçin. Seçtiğiniz anda kaydedilir.",
     "readOnly": "Bunu yalnızca bir yönetici değiştirebilir. Geçerli değer aşağıda gösterilir.",
@@ -745,10 +745,10 @@
     "saved": "{{node}} için kaydedildi: {{value}}.",
     "failed": "{{node}} için kaydedilemedi: {{error}}",
     "value": {
-      "allowedCluster": "İzinli, kümeden",
-      "allowedNode": "İzinli, bu düğümde ayarlı",
-      "neverNode": "Asla, bu düğümde ayarlı",
-      "neverCluster": "Asla, kümeden"
+      "allowedCluster": "İzinli · küme",
+      "allowedNode": "İzinli · bu worker",
+      "neverNode": "Asla · bu worker",
+      "neverCluster": "Asla · küme"
     },
     "why": {
       "inheritOn": "Bu düğüm, açık olan küme ayarını izler.",

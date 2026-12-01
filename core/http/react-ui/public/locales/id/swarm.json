@@ -234,7 +234,7 @@
     "blockedDrain": "tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti: aturannya hanya mengizinkan {{selector}} dan tidak ada node sehat lain yang memiliki label tersebut."
   },
   "eviction": {
-    "column": "Lepas model menganggur",
+    "column": "Beri ruang",
     "title": "Lepas model menganggur untuk memberi ruang",
     "intro": "Pilih apa yang dilakukan node ini saat model baru butuh ruang. Disimpan begitu Anda memilih.",
     "readOnly": "Hanya administrator yang dapat mengubahnya. Nilai yang berlaku ditampilkan di bawah.",
@@ -246,10 +246,10 @@
     "saved": "Disimpan untuk {{node}}: {{value}}.",
     "failed": "Gagal menyimpan untuk {{node}}: {{error}}",
     "value": {
-      "allowedCluster": "Diizinkan, dari kluster",
-      "allowedNode": "Diizinkan, diatur di node ini",
-      "neverNode": "Jangan pernah, diatur di node ini",
-      "neverCluster": "Jangan pernah, dari kluster"
+      "allowedCluster": "Diizinkan · kluster",
+      "allowedNode": "Diizinkan · worker ini",
+      "neverNode": "Tidak pernah · worker ini",
+      "neverCluster": "Tidak pernah · kluster"
     },
     "why": {
       "inheritOn": "Node ini mengikuti pengaturan kluster, yang aktif.",

@@ -234,7 +234,7 @@
     "blockedDrain": "continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête : sa règle n'autorise que {{selector}} et aucun autre nœud sain n'a ces étiquettes."
   },
   "eviction": {
-    "column": "Décharger les modèles inactifs",
+    "column": "Faire de la place",
     "title": "Décharger les modèles inactifs pour faire de la place",
     "intro": "Choisissez ce que fait ce nœud quand un nouveau modèle a besoin de place. Enregistré dès que vous choisissez.",
     "readOnly": "Seul un administrateur peut le modifier. La valeur en vigueur est affichée ci-dessous.",
@@ -246,10 +246,10 @@
     "saved": "Enregistré pour {{node}} : {{value}}.",
     "failed": "Impossible d'enregistrer pour {{node}} : {{error}}",
     "value": {
-      "allowedCluster": "Autorisé, du cluster",
-      "allowedNode": "Autorisé, défini sur ce nœud",
-      "neverNode": "Jamais, défini sur ce nœud",
-      "neverCluster": "Jamais, du cluster"
+      "allowedCluster": "Autorisé · cluster",
+      "allowedNode": "Autorisé · ce worker",
+      "neverNode": "Jamais · ce worker",
+      "neverCluster": "Jamais · cluster"
     },
     "why": {
       "inheritOn": "Ce nœud suit le réglage du cluster, qui est activé.",
