@@ -1,3 +1,17 @@
+LocalAI: Metal decode flash attention reads each K/V block once per GQA group.
+
+For single-token decode over 4096 or more KV cells with Q8_0 K/V (head size
+64, or 128 with 8 or more heads per KV head) or F16 K/V (head size 64, 8 or
+more heads per KV head), one threadgroup loads each K/V tile once and uses
+it for all query heads that share it. Other cases keep the upstream vec
+kernel. Switch: LLAMA_LOCALAI_METAL_FA_GQA=0 runs the upstream path
+unchanged. New code: ggml-metal-localai-fa.cpp and
+kernels/localai_fa_gqa.metal; hooks in CMakeLists.txt, ggml-metal-device.m
+and ggml-metal-ops.cpp carry "LocalAI:" comments. Test cases:
+patches/tests/0071-metal-fa-gqa-rows-tests.diff (not applied). Drop when the
+pin has an equivalent (watch ggml-org/llama.cpp#30728).
+See backend/cpp/llama-cpp/PATCHES.md.
+
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
 index f89d06a7b1..6b1d465cae 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
@@ -170,10 +184,10 @@ index 0000000000..d68b8d5593
 +    smem     = smem_gqa;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 6c423e9826..1ff31768dc 100644
+index af253860da..4e671de55b 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -3298,6 +3298,9 @@ int ggml_metal_op_mul_mat_scale(ggml_metal_op_t ctx, int idx) {
+@@ -3318,6 +3318,9 @@ int ggml_metal_op_add_id(ggml_metal_op_t ctx, int idx) {
      return 1;
  }
  
@@ -183,7 +197,7 @@ index 6c423e9826..1ff31768dc 100644
  bool ggml_metal_op_flash_attn_ext_use_vec(const ggml_tensor * op) {
      assert(op->op == GGML_OP_FLASH_ATTN_EXT);
  
-@@ -4386,6 +4389,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4408,6 +4411,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
          auto pipeline = ggml_metal_library_get_pipeline_flash_attn_ext_vec(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse, has_rows, nqptg, cfg.NE, nsg, nwg, use_kv_f16, ns10, ns20);
  
@@ -196,7 +210,7 @@ index 6c423e9826..1ff31768dc 100644
          GGML_ASSERT(nsg*32 <= ggml_metal_pipeline_max_theads_per_threadgroup(pipeline));
  
          ggml_metal_encoder_set_pipeline(enc, pipeline);
-@@ -4397,7 +4406,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4419,7 +4428,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
          ggml_metal_encoder_set_buffer  (enc, bid_src4, 5);
          ggml_metal_encoder_set_buffer  (enc, use_sparse ? bid_idx : (has_rows ? ggml_metal_get_buffer_id(kv_rows) : bid_src0), 8);
  
@@ -205,7 +219,7 @@ index 6c423e9826..1ff31768dc 100644
  
          GGML_ASSERT(smem <= props_dev->max_theadgroup_memory_size);
  
-@@ -4408,7 +4417,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4430,7 +4439,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
  
@@ -214,7 +228,7 @@ index 6c423e9826..1ff31768dc 100644
          } else {
              // sanity checks
              assert(ggml_metal_op_flash_attn_ext_extra_tmp(op) != 0);
-@@ -4421,7 +4430,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4443,7 +4452,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
              ggml_metal_encoder_set_buffer(enc, bid_tmp, 7);
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
@@ -623,42 +637,3 @@ index 0000000000..4499cba460
 +LOCALAI_FA_GQA_Q8_0( 64, 4, 4)
 +LOCALAI_FA_GQA_Q8_0(128, 4, 2)
 +LOCALAI_FA_GQA_F16 ( 64, 4, 2)
-diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 5aefc83a06..cd71a51b46 100644
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -15215,6 +15215,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
-             test_cases.emplace_back(new test_flash_attn_ext(128, 128, 4, {nr2, 1}, 1024, nb, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-         }
-     }
-+    // LocalAI: patches/0071 - GQA with 1 to 4 query rows, quantized KV, no mask, sinks, softcap and a partial last KV block
-+    for (int nb : { 1, 2, 4 }) {
-+        for (ggml_type type_KV : { GGML_TYPE_F16, GGML_TYPE_Q8_0 }) {
-+            test_cases.emplace_back(new test_flash_attn_ext( 64,  64, 8, {8, 1}, 4100, nb, true,  true,  0,     0, GGML_PREC_F32, type_KV, type_KV));
-+            test_cases.emplace_back(new test_flash_attn_ext( 64,  64, 4, {4, 1}, 4100, nb, false, false, 0,     0, GGML_PREC_F32, type_KV, type_KV));
-+            test_cases.emplace_back(new test_flash_attn_ext(128, 128, 4, {8, 1}, 4100, nb, true,  false, 0, 10.0f, GGML_PREC_F32, type_KV, type_KV));
-+        }
-+    }
-     // folded tiles without a mask, with ALiBi, with sinks
-     test_cases.emplace_back(new test_flash_attn_ext(256, 256, 4, {6, 1}, 4096, 4, false, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-     test_cases.emplace_back(new test_flash_attn_ext(256, 256, 4, {6, 1}, 4096, 4, true, false, 8.0f, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-@@ -16141,6 +16149,19 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
-     test_cases.emplace_back(new test_flash_attn_ext(256, 256, 4, {6, 1}, 131072, 1, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-     test_cases.emplace_back(new test_flash_attn_ext(256, 256, 4, {6, 1}, 131072, 512, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
- 
-+    // LocalAI: patches/0071 - GQA decode and verify windows, f16 and q8_0 KV
-+    for (int kv : { 4096, 16384, 32768, }) {
-+        for (int hs : { 64, 128, }) {
-+            for (int nr : { 4, 8, }) {
-+                for (int nb : { 1, 4, 8, }) {
-+                    for (ggml_type type_KV : { GGML_TYPE_F16, GGML_TYPE_Q8_0 }) {
-+                        test_cases.emplace_back(new test_flash_attn_ext(hs, hs, 8, {nr, 1}, kv, nb, true, false, 0, 0, GGML_PREC_F32, type_KV, type_KV));
-+                    }
-+                }
-+            }
-+        }
-+    }
-+
-     for (int kv : { 4096, 8192, 16384,32768, 65536, }) {
-         for (int hs : { 64, 128, 256, 512, 576, }) {
-             const int  hsv    = hs == 576 ? 512 : hs;

@@ -73,6 +73,18 @@ that stops applying fails all builds of the bump, CPU included: drop or
 rebase it rather than hold the bump. 0010 and 0011 both change `mmq.cuh` but
 apply on their own, so either can be dropped first.
 
+### Test cases of the Metal patches
+
+The `test-backend-ops` cases of 0070 and 0071 live in `patches/tests/`, not
+in the applied patches: `tests/test-backend-ops.cpp` changes on almost every
+llama.cpp bump, and LocalAI does not build it, so a stale test hunk would
+fail the bump for nothing. To check a patch on a Mac after a bump, apply the
+patches as `prepare.sh` does, then `patch -p1 < patches/tests/<file>.diff`,
+build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
+`-o FLASH_ATTN_EXT`. 0071 depends on the layout of the vec reduce buffer and
+the pad buffer order: a change there builds fine but gives wrong results, so
+run these tests after every bump that touches `ggml-metal-ops.cpp`.
+
 ## Rules for 0008
 
 Scope: `common/` only. New files `common/gbnf-to-lark.{h,cpp}` (the
@@ -214,7 +226,7 @@ not.
 | M1 | `ggml_metal_localai_moe_fewrow_encode` in `ggml-metal-ops.cpp` | In `ggml_metal_op_mul_mat_id`, an `else if` between the `use_mm` branch and the upstream mat-vec branch: when the helper encodes the op, the upstream branch is skipped. Plus the prototype above the function. |
 | M2 | `localai_moe_fewrow` in `ggml-metal-device.m` | One `X(...)` entry in `GGML_METAL_LIBS`, so the kernel file is compiled and its functions are indexed. |
 | M3 | `ggml-metal-localai-moe.cpp`, `localai_moe_fewrow.metal` in `ggml-metal/CMakeLists.txt` | The host file in `ggml_add_backend_library` and the kernel in `METALLIB_KERNEL_SOURCES`. |
-| M4 | `LocalAI: patches/0070` in `tests/test-backend-ops.cpp` | Eval cases (Q8_0 on 4 experts, so tokens share experts, 8 to 31 tokens, broadcast and skipped slots) and perf cases (Q8_0 and Q4_K, 64 experts top-8 and 8 experts top-2, 1 to 31 tokens). |
+| M4 | `LocalAI: patches/0070` in `tests/test-backend-ops.cpp`, from `patches/tests/0070-metal-moe-fewrow-tests.diff` (not applied by `prepare.sh`) | Eval cases (Q8_0 on 4 experts, so tokens share experts, 8 to 31 tokens, broadcast and skipped slots) and perf cases (Q8_0 and Q4_K, 64 experts top-8 and 8 experts top-2, 1 to 31 tokens). |
 
 Upstream invariants it relies on. Check them after a bump:
 
@@ -296,7 +308,7 @@ faster where it applies; elsewhere the upstream kernel runs.
 | F2 | `localai_smem`, `localai_tg0` in `ggml-metal-ops.cpp` | The upstream `smem` line and the two `dispatch_threadgroups` lines of the vec branch read these variables. |
 | F3 | `localai_fa_gqa` in `ggml-metal-device.m` | One `X(...)` entry in `GGML_METAL_LIBS`. |
 | F4 | `ggml-metal-localai-fa.cpp`, `localai_fa_gqa.metal` in `ggml-metal/CMakeLists.txt` | The host file and the kernel source. |
-| F5 | `LocalAI: patches/0071` in `tests/test-backend-ops.cpp` | Eval cases (GQA 4 and 8, head sizes 64 and 128, KV 4100, 1 to 4 rows, F16 and Q8_0, no mask, sinks, softcap, a partial last KV block) and perf cases (KV 4k to 32k, 1 to 8 rows). |
+| F5 | `LocalAI: patches/0071` in `tests/test-backend-ops.cpp`, from `patches/tests/0071-metal-fa-gqa-rows-tests.diff` (not applied by `prepare.sh`) | Eval cases (GQA 4 and 8, head sizes 64 and 128, KV 4100, 1 to 4 rows, F16 and Q8_0, no mask, sinks, softcap, a partial last KV block) and perf cases (KV 4k to 32k, 1 to 8 rows). |
 
 Upstream invariants it relies on. Check them after a bump:
 

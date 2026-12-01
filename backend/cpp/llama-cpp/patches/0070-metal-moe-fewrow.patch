@@ -1,3 +1,16 @@
+LocalAI: Metal MUL_MAT_ID for few tokens with Q8_0 experts.
+
+With 8 to 31 tokens (speculative verify windows, a few parallel slots), the
+tokens routed to the same expert share one read of its Q8_0 weights instead
+of one read per token. Other expert types, fewer than 8 tokens and 32 or
+more keep the upstream kernels. Switch: LLAMA_LOCALAI_METAL_MOE_FEWROW=0
+runs the upstream path unchanged. New code: ggml-metal-localai-moe.cpp and
+kernels/localai_moe_fewrow.metal; hooks in CMakeLists.txt,
+ggml-metal-device.m and ggml-metal-ops.cpp carry "LocalAI:" comments.
+Test cases: patches/tests/0070-metal-moe-fewrow-tests.diff (not applied).
+Drop when the pin has an equivalent (watch ggml-org/llama.cpp#30047).
+See backend/cpp/llama-cpp/PATCHES.md.
+
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
 index 0ecc07c45f..f89d06a7b1 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
@@ -175,11 +188,11 @@ index 0000000000..ac6d81a28f
 +    return true;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 162d53733b..6c423e9826 100644
+index 8856ef2548..af253860da 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -2992,6 +2992,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
-     return ggml_type_size(GGML_TYPE_I32)*(ne20*ne21 + ne02);
+@@ -3257,6 +3257,9 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
+     return 1;
  }
  
 +// LocalAI: patches/0070, in ggml-metal-localai-moe.cpp
@@ -188,15 +201,15 @@ index 162d53733b..6c423e9826 100644
  int ggml_metal_op_mul_mat_id(ggml_metal_op_t ctx, int idx) {
      ggml_tensor * op = ctx->node(idx);
  
-@@ -3134,6 +3137,8 @@ int ggml_metal_op_mul_mat_id(ggml_metal_op_t ctx, int idx) {
- 
-             ggml_metal_encoder_dispatch_threadgroups(enc, max_tiles, (ne01 + 63)/64, 1, 128, 1, 1);
+@@ -3525,6 +3528,8 @@ size_t ggml_metal_op_flash_attn_ext_extra_pad(const ggml_tensor * op) {
+                 nb21_pad*ne22*ne23 +
+                 (has_mask ? ggml_type_size(GGML_TYPE_F16)*ne31*ne32*ne33 : 0));
          }
 +    } else if (ggml_metal_localai_moe_fewrow_encode(lib, enc, op, bid_src0, bid_src1, bid_src2, bid_dst)) { // LocalAI: patches/0070
 +        // LocalAI: few tokens, the tokens routed to one expert share its weight reads
      } else {
-         auto pipeline = ggml_metal_library_get_pipeline_mul_mv_id(lib, op);
- 
+         //const bool has_kvpad = ne11 % OP_FLASH_ATTN_EXT_NCPSG != 0;
+         const bool has_kvpad = true;
 diff --git a/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
 new file mode 100644
 index 0000000000..c7c17eeeb1
@@ -401,36 +414,3 @@ index 0000000000..c7c17eeeb1
 +typedef decltype(kernel_localai_mul_mv_id_fewrow<block_q8_0, 2, dequantize_q8_0>) kernel_localai_mul_mv_id_fewrow_t;
 +
 +template [[host_name("kernel_localai_mul_mv_id_fewrow_q8_0")]] kernel kernel_localai_mul_mv_id_fewrow_t kernel_localai_mul_mv_id_fewrow<block_q8_0, 2, dequantize_q8_0>;
-diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 0880d57a3c..5aefc83a06 100644
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -14048,6 +14048,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
-     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F32, GGML_TYPE_F32, 4, 2, false, 8,  1, 64, 64));
-     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 4, 2, false, 8, 16, 64, 64));
- 
-+    // LocalAI: patches/0070 - 8 to 31 tokens on 4 experts, so the tokens share experts
-+    for (int n : {8, 9, 17, 31}) {
-+        test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_Q8_0, GGML_TYPE_F32, 4, 2, false, 70, n, 256));
-+    }
-+    test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_Q8_0, GGML_TYPE_F32, 4, 2, true,  70, 9, 256));
-+    test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_Q8_0, GGML_TYPE_F32, 4, 2, false, 70, 9, 256, 0, false, true));
-+
-     test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q4_0, GGML_TYPE_F32, 576, 512, 576, {1,1}, {1,1}));
-     test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q4_0, GGML_TYPE_F32, 1, 2048, 8192, {1,  1}, {1, 1}));
- 
-@@ -16021,6 +16028,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
-     }
- 
- 
-+    // LocalAI: patches/0070 - few tokens on 64 experts (top-8) and on 8 experts (top-2)
-+    for (int bs : {1, 4, 8, 16, 31}) {
-+        for (ggml_type type_a : {GGML_TYPE_Q8_0, GGML_TYPE_Q4_K}) {
-+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 64, 8, false, 1024, bs, 2048));
-+            test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32,  8, 2, false, 4096, bs, 4096));
-+        }
-+    }
-+
-     // gpt-oss-20b
-     for (int bs : {1, 4, 8, 512}) {
-         for (ggml_type type_a : {GGML_TYPE_MXFP4}) {
