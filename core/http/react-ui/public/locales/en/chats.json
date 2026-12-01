@@ -107,7 +107,11 @@
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
       "downloadButton": "Download",
-      "downloadFile": "Download {{name}}"
+      "downloadFile": "Download {{name}}",
+      "review": "Review and confirm",
+      "reviewUnavailable": "The add-on is off or cannot show its approval here, so this change cannot be opened from the chat.",
+      "held_one": "1 change waits for your confirmation",
+      "held_other": "{{count}} changes wait for your confirmation"
     }
   },
   "app": {

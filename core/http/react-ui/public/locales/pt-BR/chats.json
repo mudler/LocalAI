@@ -1885,7 +1885,11 @@
       "notApplied": "Não aplicada",
       "previewStart": "A primeira parte do arquivo.",
       "downloadButton": "Baixar",
-      "downloadFile": "Baixar {{name}}"
+      "downloadFile": "Baixar {{name}}",
+      "review": "Revisar e confirmar",
+      "reviewUnavailable": "O complemento está desativado ou não consegue mostrar a aprovação aqui, então esta alteração não pode ser aberta pelo chat.",
+      "held_one": "1 alteração aguarda sua confirmação",
+      "held_other": "{{count}} alterações aguardam sua confirmação"
     }
   }
 }

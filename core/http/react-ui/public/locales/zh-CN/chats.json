@@ -107,7 +107,11 @@
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
       "downloadButton": "下载",
-      "downloadFile": "下载 {{name}}"
+      "downloadFile": "下载 {{name}}",
+      "review": "检查并确认",
+      "reviewUnavailable": "该附加组件已关闭，或无法在这里显示其审批，因此无法从聊天中打开此更改。",
+      "held_one": "1 项更改等待你确认",
+      "held_other": "{{count}} 项更改等待你确认"
     }
   },
   "app": {

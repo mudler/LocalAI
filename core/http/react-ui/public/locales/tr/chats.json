@@ -107,7 +107,11 @@
       "notApplied": "Uygulanmadı",
       "previewStart": "Dosyanın ilk kısmı.",
       "downloadButton": "İndir",
-      "downloadFile": "{{name}} dosyasını indir"
+      "downloadFile": "{{name}} dosyasını indir",
+      "review": "İncele ve onayla",
+      "reviewUnavailable": "Eklenti kapalı ya da onayını burada gösteremiyor, bu yüzden bu değişiklik sohbetten açılamıyor.",
+      "held_one": "1 değişiklik onayını bekliyor",
+      "held_other": "{{count}} değişiklik onayını bekliyor"
     }
   },
   "app": {

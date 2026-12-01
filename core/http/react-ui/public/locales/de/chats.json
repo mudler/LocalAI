@@ -1885,7 +1885,11 @@
       "notApplied": "Nicht angewendet",
       "previewStart": "Der Anfang der Datei.",
       "downloadButton": "Herunterladen",
-      "downloadFile": "{{name}} herunterladen"
+      "downloadFile": "{{name}} herunterladen",
+      "review": "Prüfen und bestätigen",
+      "reviewUnavailable": "Das Add-on ist aus oder kann seine Freigabe hier nicht zeigen, daher lässt sich diese Änderung nicht aus dem Chat öffnen.",
+      "held_one": "1 Änderung wartet auf deine Bestätigung",
+      "held_other": "{{count}} Änderungen warten auf deine Bestätigung"
     }
   }
 }

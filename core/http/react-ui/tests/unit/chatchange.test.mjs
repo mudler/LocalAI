@@ -35,7 +35,18 @@ test('chat change: an undo button needs a change ID and a resource ID of the rig
 
 test('chat change: a change the host could not apply is shown as waiting, never as made', () => {
   const text = entry('addon__tables__rows-insert', { kind: 'proposal', proposal: { id: 'p1' } })
-  assert.deepEqual(addonChange(text), { kind: 'proposed', id: 'p1', addonId: 'tables', tool: 'rows-insert', summary: '{"table":"t"}' })
+  assert.deepEqual(addonChange(text), { kind: 'proposed', id: 'p1', addonId: 'tables', tool: 'rows-insert', summary: '{"table":"t"}', proposalId: 'p1' })
+})
+
+test('chat change: a waiting change offers its approval only for an ID of the host proposal shape', () => {
+  const waiting = (id) => addonChange(entry('addon__gdrive__update-file', { kind: 'proposal', proposal: { id } }))
+  assert.equal(waiting('prop-01HZX.4:a').proposalId, 'prop-01HZX.4:a')
+  assert.equal(waiting('../confirm').proposalId, '', 'a path')
+  assert.equal(waiting('a b').proposalId, '', 'a space')
+  assert.equal(waiting(7).proposalId, '', 'not a string')
+  assert.equal(waiting('').proposalId, '')
+  // The operation key keeps its old shape, so a confirmed result still replaces the waiting row.
+  assert.equal(waiting('../confirm').id, '../confirm')
 })
 
 test('chat change: other entries, other tools and capped or invalid output show nothing', () => {
@@ -60,7 +71,7 @@ test('chat change: a deferred add-on tool called through tool_call shows the sam
   assert.equal(typed.undoable, true)
   assert.deepEqual(addonChange(entry('addon__notes__add-note', applied)), typed)
   assert.equal(toolRefusal(entry('addon__notes__add-note', { kind: 'error', code: 'not_permitted' })).addonId, 'notes')
-  assert.deepEqual(addonChange(entry('addon__notes__add-note', { kind: 'proposal' })), { kind: 'proposed', id: '', addonId: 'notes', tool: 'add-note', summary: '{"table":"t"}' })
+  assert.deepEqual(addonChange(entry('addon__notes__add-note', { kind: 'proposal' })), { kind: 'proposed', id: '', addonId: 'notes', tool: 'add-note', summary: '{"table":"t"}', proposalId: '' })
 })
 
 test('chat change: an entry named tool_call never passes for an add-on tool, so model text cannot forge a note', () => {
@@ -132,6 +143,15 @@ test('change groups: an applied result replaces the waiting proposal of the same
     assert.equal(g.calls[0].arg, order[0] === proposal ? 'reboot' : '')
     assert.equal(g.waiting, 0)
   }
+})
+
+test('change groups: a change that waits is counted as waiting, never as failed', () => {
+  const held = { text: `addon__gdrive__update-file: {"file":"Plan.md"}\n${JSON.stringify({ kind: 'proposal', proposal: { id: 'p-1' } })}`, duration: null }
+  const [g] = groupAddonChanges([held])
+  assert.deepEqual([g.waiting, g.failed, g.calls[0].failed], [1, 0, false])
+  // Counter-check: a command that ran and exited non-zero still counts as failed.
+  const [r] = groupAddonChanges([run('o1', 'false', { exitCode: 1 })])
+  assert.deepEqual([r.failed, r.calls[0].failed], [1, true])
 })
 
 test('change groups: add-ons are grouped apart, failed commands and undoable changes are counted', () => {

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
 import { apiUrl } from '../../utils/basePath'
@@ -8,6 +8,8 @@ import { fileIcon, fileSize } from '../../utils/fileInfo'
 import { formatDuration } from '../../utils/toolLabels'
 import { newOperationId } from '../catalog/catalogState'
 import { useAddonGlyph, useAddonTitle } from '../../addons/useAddonRegistry'
+import { RegistryContext } from '../../addons/registryContext'
+import { usable } from '../../addons/registryState'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
 import { AddonGlyph } from '../addons/AddonBits'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
@@ -65,9 +67,12 @@ function ChangeCard({ group, chatId }) {
   const bodyId = useId()
   const count = group.calls.length
   const verb = group.run ? 'ran' : 'changed'
-  const headline = group.connection
-    ? t(`tool.card.${verb}On`, { count, name: group.connection })
-    : t(`tool.card.${verb}`, { count })
+  // A card whose every change waits says so, never that something was made.
+  const headline = group.waiting === count
+    ? t('tool.card.held', { count })
+    : group.connection
+      ? t(`tool.card.${verb}On`, { count, name: group.connection })
+      : t(`tool.card.${verb}`, { count })
   const facts = [
     title,
     group.files > 0 ? t('tool.card.files', { count: group.files }) : '',
@@ -81,6 +86,8 @@ function ChangeCard({ group, chatId }) {
   // With one change that can be undone, its button stays in the header, so a
   // folded card still offers it.
   const single = group.undoable === 1 ? group.calls.find(c => c.change.undoable) : null
+  // The same for one change that waits: its Review button stays in the header.
+  const waiting = group.waiting === 1 ? group.calls.find(c => c.change.kind === 'proposed' && c.change.proposalId) : null
   const truncated = group.calls.some(c => c.files.some(f => f.previewTruncated))
   return (
     <section className="cx-ccard" data-testid="addon-change-card" data-addon={group.addonId} data-open={open || undefined}>
@@ -101,13 +108,18 @@ function ChangeCard({ group, chatId }) {
           )}
           <Icon name="chevron-right" className="cx-ccard__chev" />
         </button>
-        {single && <span className="cx-ccard__action"><UndoChange change={single.change} t={t} /></span>}
+        {(single || waiting) && (
+          <span className="cx-ccard__action">
+            {single && <UndoChange change={single.change} t={t} />}
+            {waiting && <ReviewChange change={waiting.change} t={t} />}
+          </span>
+        )}
       </div>
       {open && (
         <div className="cx-ccard__body" id={bodyId}>
           <ul className="cx-ccard__calls">
             {group.calls.map(call => (
-              <Call key={call.key} call={call} chatId={chatId} withUndo={!single} />
+              <Call key={call.key} call={call} chatId={chatId} withUndo={!single} withReview={!waiting} />
             ))}
           </ul>
           {(noUndo || (group.files > 0 && truncated)) && (
@@ -125,7 +137,7 @@ function ChangeCard({ group, chatId }) {
 // counted, the exit code of a failed command and the call's time. Its files
 // follow as chips.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
-function Call({ call, chatId, withUndo }) {
+function Call({ call, chatId, withUndo, withReview }) {
   const { t } = useTranslation('chats')
   const { t: tc, i18n } = useTranslation('chat')
   const c = call.change
@@ -140,6 +152,7 @@ function Call({ call, chatId, withUndo }) {
         {c.count > 0 && <span className="cx-ccard__meta">{t('tool.card.applied', { count: c.count })}</span>}
         {call.failed && <Tag tone="error" mono testId="addon-change-exit">{t('tool.card.exit', { code: c.exitCode })}</Tag>}
         {waiting && <Tag tone="warn">{t('tool.card.notApplied')}</Tag>}
+        {withReview && waiting && c.proposalId && <ReviewChange change={c} t={t} />}
         {withUndo && c.undoable && <UndoChange change={c} t={t} />}
         {Number.isFinite(call.duration) && <span className="cx-ccard__time">{formatDuration(call.duration, tc, i18n.language)}</span>}
       </div>
@@ -231,6 +244,63 @@ function UndoChange({ change, t }) {
           {t('tool.undo')}
         </Button>
       )}
+    </>
+  )
+}
+
+// The Review button of a change that waits because its connection asks first.
+// It opens the host's approval frame for the stored proposal through the
+// registry (presentApproval), the same frame an add-on page opens: Confirm and
+// Cancel are the host's, and the server accepts them only from this browser
+// session. The frame is tied to a ready UI instance of the add-on, so the
+// button holds the add-on (the registry's hold, as its page and slots do) and
+// opens the frame once the instance is ready. Without a usable add-on UI the
+// button is off and says why. The frame says the outcome; the card keeps its
+// row until the confirmed result is stored in the chat.
+// eslint-disable-next-line no-unused-vars -- used as JSX above
+function ReviewChange({ change, t }) {
+  const registry = useContext(RegistryContext)
+  const [state, setState] = useState('idle')
+  const held = useRef(null)
+  const acquire = registry ? registry.acquire : null
+  const allowed = registry ? registry.allowed : false
+  // The apps list is read while a waiting change is on screen, so the button
+  // knows whether the add-on can show its approval.
+  useEffect(() => (acquire && allowed ? acquire() : undefined), [acquire, allowed])
+  useEffect(() => () => { held.current?.release(); held.current = null }, [])
+  const app = registry ? registry.apps.find(a => a.id === change.addonId) : null
+  const instance = registry ? registry.instances.find(i => i.id === change.addonId) : null
+  const ready = Boolean(app && instance && instance.status === 'ready' && instance.generation === app.generation)
+  const present = registry ? registry.presentApproval : null
+  useEffect(() => {
+    if (state !== 'opening' || !instance) return
+    if (ready) {
+      present(change.addonId, instance.generation, change.proposalId)
+      setState('idle')
+    } else if (instance.status !== 'loading') {
+      setState('failed')
+    }
+  }, [state, ready, instance, present, change.addonId, change.proposalId])
+  if (!registry || !change.proposalId) return null
+  // Known once the server said whether add-ons are on and, when they are, the
+  // apps list was read (or failed).
+  const known = registry.known && (!allowed || registry.status !== 'idle')
+  const off = known && (!allowed || !usable(app))
+  const press = () => {
+    if (!allowed || !usable(app)) return
+    if (!held.current) held.current = registry.hold(app)
+    setState('opening')
+  }
+  const why = off || state === 'failed' ? t('tool.card.reviewUnavailable') : ''
+  return (
+    <>
+      {why && <span className="cx-ccard__undo-state" role="status" data-testid="addon-change-review-why">{why}</span>}
+      <Button
+        size="sm" icon="eye" data-testid="addon-change-review" disabled={!known || off || state !== 'idle'}
+        onClick={press}
+      >
+        {t('tool.card.review')}
+      </Button>
     </>
   )
 }
