@@ -269,6 +269,16 @@ type BackendCapability struct {
 	// defaulting to it means a backend that wants the fold says so and a
 	// backend that does not needs no entry here at all.
 	AudioTransformInputMono16k bool
+	// LoadsLocalModelFile declares that the backend opens one local file
+	// named by the config's `model` (a GGUF, an ONNX, a ggml .bin). Such a
+	// backend cannot use a direct http(s) URL there: preload does not
+	// download it, and the backend gets the URL joined onto the models
+	// path. Validate refuses that config and points at download_files.
+	//
+	// Opt-in. Backends that fetch a repository or a URL themselves (mlx,
+	// vllm, transformers, diffusers and the other Python backends) leave it
+	// false and keep the URL as it is.
+	LoadsLocalModelFile bool
 	// VoiceCloning describes the backend's per-request reference-audio
 	// contract. Model variants that share a backend may narrow this further;
 	// use VoiceCloningForModel for UI/API decisions.
@@ -324,6 +334,7 @@ var BackendCapabilities = map[string]BackendCapability{
 	// narrowed per model in VoiceCloningForModel, since the vast majority of
 	// llama-cpp models in the gallery are text LLMs that clone nothing.
 	"llama-cpp": {
+		LoadsLocalModelFile: true,
 		GRPCMethods: []GRPCMethod{MethodPredict, MethodPredictStream, MethodEmbedding, MethodTokenizeString, MethodScore, MethodTTS, MethodTTSStream,
 			MethodAudioTranscription, MethodAudioToAudioStream},
 		PossibleUsecases: []string{UsecaseChat, UsecaseCompletion, UsecaseEdit, UsecaseEmbeddings, UsecaseTokenize, UsecaseVision, UsecaseScore, UsecaseDecisions, UsecaseTTS,
@@ -339,10 +350,11 @@ var BackendCapabilities = map[string]BackendCapability{
 	// patched-llama.cpp route. Never auto-guessed; declared explicitly via
 	// known_usecases: [token_classify].
 	"privacy-filter": {
-		GRPCMethods:      []GRPCMethod{MethodTokenClassify},
-		PossibleUsecases: []string{UsecaseTokenClassify},
-		DefaultUsecases:  []string{UsecaseTokenClassify},
-		Description:      "privacy-filter.cpp — standalone GGML backend for openai-privacy-filter PII/NER token classification",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTokenClassify},
+		PossibleUsecases:    []string{UsecaseTokenClassify},
+		DefaultUsecases:     []string{UsecaseTokenClassify},
+		Description:         "privacy-filter.cpp — standalone GGML backend for openai-privacy-filter PII/NER token classification",
 	},
 	"vllm": {
 		GRPCMethods:      []GRPCMethod{MethodPredict, MethodPredictStream, MethodEmbedding},
@@ -450,19 +462,21 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "Stable Diffusion native backend",
 	},
 	"stablediffusion-ggml": {
-		GRPCMethods:      []GRPCMethod{MethodGenerateImage, MethodUpscaleImage},
-		PossibleUsecases: []string{UsecaseImage, UsecaseUpscale},
-		DefaultUsecases:  []string{UsecaseImage},
-		Description:      "Stable Diffusion via GGML quantized models",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodGenerateImage, MethodUpscaleImage},
+		PossibleUsecases:    []string{UsecaseImage, UsecaseUpscale},
+		DefaultUsecases:     []string{UsecaseImage},
+		Description:         "Stable Diffusion via GGML quantized models",
 	},
 
 	// --- 3D generation backends ---
 	"gemxcpp": {GRPCMethods: []GRPCMethod{MethodMotionStream}, PossibleUsecases: []string{UsecaseMotion}, DefaultUsecases: []string{UsecaseMotion}, Description: "GEM-X live human motion on CPU/Vulkan; SOMA-77 and SMPL-24 pose streams"},
 	"kimodocpp": {
-		GRPCMethods:      []GRPCMethod{MethodAnimate3D},
-		PossibleUsecases: []string{Usecase3DAnimation},
-		DefaultUsecases:  []string{Usecase3DAnimation},
-		Description:      "kimodo.cpp — text-to-motion on CPU/Vulkan, exported as animated skeleton GLB",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAnimate3D},
+		PossibleUsecases:    []string{Usecase3DAnimation},
+		DefaultUsecases:     []string{Usecase3DAnimation},
+		Description:         "kimodo.cpp — text-to-motion on CPU/Vulkan, exported as animated skeleton GLB",
 	},
 	"trellis2cpp": {
 		GRPCMethods:      []GRPCMethod{MethodGenerate3D},
@@ -473,10 +487,11 @@ var BackendCapabilities = map[string]BackendCapability{
 
 	// --- Speech-to-text backends ---
 	"whisper": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodVAD},
-		PossibleUsecases: []string{UsecaseTranscript, UsecaseVAD},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "OpenAI Whisper — speech recognition and voice activity detection",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTranscription, MethodVAD},
+		PossibleUsecases:    []string{UsecaseTranscript, UsecaseVAD},
+		DefaultUsecases:     []string{UsecaseTranscript},
+		Description:         "OpenAI Whisper — speech recognition and voice activity detection",
 	},
 	"faster-whisper": {
 		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
@@ -511,10 +526,11 @@ var BackendCapabilities = map[string]BackendCapability{
 	// guessed, since most parakeet models have no speaker encoder: a bundle
 	// declares it in known_usecases.
 	"parakeet-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodDiarize, MethodSoundDetection, MethodVoiceEmbed, MethodVoiceVerify},
-		PossibleUsecases: []string{UsecaseTranscript, UsecaseDiarization, UsecaseSoundClassification, UsecaseSpeakerRecognition},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "NVIDIA NeMo Parakeet ASR, Nemotron-3-Diarization speaker diarization and CED sound-event detection (parakeet.cpp)",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTranscription, MethodDiarize, MethodSoundDetection, MethodVoiceEmbed, MethodVoiceVerify},
+		PossibleUsecases:    []string{UsecaseTranscript, UsecaseDiarization, UsecaseSoundClassification, UsecaseSpeakerRecognition},
+		DefaultUsecases:     []string{UsecaseTranscript},
+		Description:         "NVIDIA NeMo Parakeet ASR, Nemotron-3-Diarization speaker diarization and CED sound-event detection (parakeet.cpp)",
 	},
 	// nemo-speech-cpp is one gRPC server in front of four NeMo-Speech.cpp model
 	// families, picked at load time from the GGUF general.architecture key, so
@@ -545,6 +561,7 @@ var BackendCapabilities = map[string]BackendCapability{
 	// a reference clip, so advertising cloning would accept a `voice:
 	// "profile:<id>"` request the backend cannot serve.
 	"nemo-speech-cpp": {
+		LoadsLocalModelFile: true,
 		GRPCMethods: []GRPCMethod{
 			MethodAudioTranscription, MethodDiarize,
 			MethodTTS, MethodTTSStream,
@@ -576,11 +593,12 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "VibeVoice — bidirectional speech (transcription and synthesis)",
 	},
 	"vibevoice-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream},
-		PossibleUsecases: []string{UsecaseTranscript, UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTranscript, UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "VibeVoice C++ — bidirectional speech, C++ backend with streaming TTS",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream},
+		PossibleUsecases:    []string{UsecaseTranscript, UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTranscript, UsecaseTTS},
+		VoiceCloning:        referenceVoiceCloning(),
+		Description:         "VibeVoice C++ — bidirectional speech, C++ backend with streaming TTS",
 	},
 	"sherpa-onnx": {
 		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream, MethodVAD},
@@ -606,6 +624,7 @@ var BackendCapabilities = map[string]BackendCapability{
 	// mel_band_roformer, seed_vc), which refuse any rate but their
 	// checkpoint's own and work from the stereo image.
 	"audio-cpp": {
+		LoadsLocalModelFile: true,
 		GRPCMethods: []GRPCMethod{
 			MethodTTS, MethodTTSStream, MethodAudioTranscription,
 			MethodVAD, MethodDiarize, MethodSoundGeneration, MethodAudioTransform,
@@ -621,10 +640,11 @@ var BackendCapabilities = map[string]BackendCapability{
 
 	// --- TTS backends ---
 	"piper": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		Description:      "Piper — fast neural TTS optimized for Raspberry Pi",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTTS},
+		PossibleUsecases:    []string{UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTTS},
+		Description:         "Piper — fast neural TTS optimized for Raspberry Pi",
 	},
 	"kokoro": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
@@ -694,24 +714,27 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "Qwen TTS",
 	},
 	"qwen3-tts-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodTTS, MethodTTSStream},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "Qwen3 TTS C++ - text-to-speech with streaming, named speakers, voice design and cloning (qwentts.cpp / GGML)",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTTS, MethodTTSStream},
+		PossibleUsecases:    []string{UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTTS},
+		VoiceCloning:        referenceVoiceCloning(),
+		Description:         "Qwen3 TTS C++ - text-to-speech with streaming, named speakers, voice design and cloning (qwentts.cpp / GGML)",
 	},
 	"magpie-tts-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodTTS, MethodTTSStream},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		Description:      "Magpie TTS C++ - NVIDIA Magpie TTS Multilingual 357M with 5 baked voices and 9+ languages (magpie-tts.cpp / GGML)",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTTS, MethodTTSStream},
+		PossibleUsecases:    []string{UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTTS},
+		Description:         "Magpie TTS C++ - NVIDIA Magpie TTS Multilingual 357M with 5 baked voices and 9+ languages (magpie-tts.cpp / GGML)",
 	},
 	"moss-tts-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodTTS, MethodTTSStream},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "MOSS TTS C++ - MOSS-TTS-Local v1.5 text-to-speech with streaming and reference-audio voice cloning (moss-tts.cpp / GGML)",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTTS, MethodTTSStream},
+		PossibleUsecases:    []string{UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTTS},
+		VoiceCloning:        referenceVoiceCloning(),
+		Description:         "MOSS TTS C++ - MOSS-TTS-Local v1.5 text-to-speech with streaming and reference-audio voice cloning (moss-tts.cpp / GGML)",
 	},
 	"faster-qwen3-tts": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
@@ -749,18 +772,20 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "VoxCPM TTS with streaming support",
 	},
 	"omnivoice-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodTTS, MethodTTSStream},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "OmniVoice C++ — multilingual TTS with streaming voice cloning and voice design",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodTTS, MethodTTSStream},
+		PossibleUsecases:    []string{UsecaseTTS},
+		DefaultUsecases:     []string{UsecaseTTS},
+		VoiceCloning:        referenceVoiceCloning(),
+		Description:         "OmniVoice C++ — multilingual TTS with streaming voice cloning and voice design",
 	},
 	"crispasr": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream, MethodVAD},
-		PossibleUsecases: []string{UsecaseTranscript, UsecaseTTS, UsecaseVAD},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "CrispASR GGUF runtime — speech recognition, VAD, and model-dependent TTS",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream, MethodVAD},
+		PossibleUsecases:    []string{UsecaseTranscript, UsecaseTTS, UsecaseVAD},
+		DefaultUsecases:     []string{UsecaseTranscript},
+		VoiceCloning:        referenceVoiceCloning(),
+		Description:         "CrispASR GGUF runtime — speech recognition, VAD, and model-dependent TTS",
 	},
 
 	// --- Sound generation backends ---
@@ -771,10 +796,11 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "ACE-Step — music and sound generation",
 	},
 	"acestep-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodSoundGeneration},
-		PossibleUsecases: []string{UsecaseSoundGeneration},
-		DefaultUsecases:  []string{UsecaseSoundGeneration},
-		Description:      "ACE-Step C++ — native sound generation",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodSoundGeneration},
+		PossibleUsecases:    []string{UsecaseSoundGeneration},
+		DefaultUsecases:     []string{UsecaseSoundGeneration},
+		Description:         "ACE-Step C++ — native sound generation",
 	},
 	"transformers-musicgen": {
 		GRPCMethods:      []GRPCMethod{MethodTTS, MethodSoundGeneration},
@@ -785,9 +811,10 @@ var BackendCapabilities = map[string]BackendCapability{
 
 	// --- Audio transform backends ---
 	"localvqe": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTransform},
-		PossibleUsecases: []string{UsecaseAudioTransform},
-		DefaultUsecases:  []string{UsecaseAudioTransform},
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTransform},
+		PossibleUsecases:    []string{UsecaseAudioTransform},
+		DefaultUsecases:     []string{UsecaseAudioTransform},
 		// The model is trained on 16 kHz mono speech and its AEC needs the
 		// input and the loopback reference in the same shape, so the endpoint
 		// keeps folding uploads for this backend.
@@ -809,10 +836,11 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "RF-DETR object detection",
 	},
 	"rfdetr-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodDetect},
-		PossibleUsecases: []string{UsecaseDetection},
-		DefaultUsecases:  []string{UsecaseDetection},
-		Description:      "RF-DETR C++ object detection",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodDetect},
+		PossibleUsecases:    []string{UsecaseDetection},
+		DefaultUsecases:     []string{UsecaseDetection},
+		Description:         "RF-DETR C++ object detection",
 	},
 	"depth-anything": {
 		GRPCMethods:      []GRPCMethod{MethodDepth, MethodPredict, MethodGenerateImage},
@@ -822,10 +850,11 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "Depth Anything 3 C++ — per-pixel metric depth, camera pose and 3D point cloud",
 	},
 	"timestral-cpp": {
-		GRPCMethods:      []GRPCMethod{MethodForecast},
-		PossibleUsecases: []string{UsecaseForecast},
-		DefaultUsecases:  []string{UsecaseForecast},
-		Description:      "timestral.cpp (C++/ggml, CPU only): quantile forecasts for numeric time series with optional covariates",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodForecast},
+		PossibleUsecases:    []string{UsecaseForecast},
+		DefaultUsecases:     []string{UsecaseForecast},
+		Description:         "timestral.cpp (C++/ggml, CPU only): quantile forecasts for numeric time series with optional covariates",
 	},
 
 	// --- Face and speaker recognition backends ---
@@ -843,23 +872,26 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:      "Speaker recognition — voice identity verification and analysis",
 	},
 	"voice-detect": {
-		GRPCMethods:      []GRPCMethod{MethodVoiceVerify, MethodVoiceEmbed, MethodVoiceAnalyze},
-		PossibleUsecases: []string{UsecaseSpeakerRecognition},
-		DefaultUsecases:  []string{UsecaseSpeakerRecognition},
-		Description:      "voice-detect.cpp: C++/ggml speaker embedding, verification and voice analysis (age/gender/emotion)",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodVoiceVerify, MethodVoiceEmbed, MethodVoiceAnalyze},
+		PossibleUsecases:    []string{UsecaseSpeakerRecognition},
+		DefaultUsecases:     []string{UsecaseSpeakerRecognition},
+		Description:         "voice-detect.cpp: C++/ggml speaker embedding, verification and voice analysis (age/gender/emotion)",
 	},
 	"face-detect": {
-		GRPCMethods:      []GRPCMethod{MethodEmbedding, MethodDetect, MethodFaceVerify, MethodFaceAnalyze},
-		PossibleUsecases: []string{UsecaseEmbeddings, UsecaseDetection, UsecaseFaceRecognition},
-		DefaultUsecases:  []string{UsecaseFaceRecognition},
-		AcceptsImages:    true,
-		Description:      "face-detect.cpp: C++/ggml face detection, embedding, verification and attribute analysis",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodEmbedding, MethodDetect, MethodFaceVerify, MethodFaceAnalyze},
+		PossibleUsecases:    []string{UsecaseEmbeddings, UsecaseDetection, UsecaseFaceRecognition},
+		DefaultUsecases:     []string{UsecaseFaceRecognition},
+		AcceptsImages:       true,
+		Description:         "face-detect.cpp: C++/ggml face detection, embedding, verification and attribute analysis",
 	},
 	"silero-vad": {
-		GRPCMethods:      []GRPCMethod{MethodVAD},
-		PossibleUsecases: []string{UsecaseVAD},
-		DefaultUsecases:  []string{UsecaseVAD},
-		Description:      "Silero VAD — voice activity detection",
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodVAD},
+		PossibleUsecases:    []string{UsecaseVAD},
+		DefaultUsecases:     []string{UsecaseVAD},
+		Description:         "Silero VAD — voice activity detection",
 	},
 }
 
@@ -1038,6 +1070,34 @@ func resolveBackendCapability(backend string) (*BackendCapability, string) {
 		}
 	}
 	return nil, name
+}
+
+// localModelFileForks are llama.cpp forks that load one GGUF file from
+// `model` but have no entry in BackendCapabilities. They are matched after
+// the hardware prefix and the release-channel suffix are stripped.
+var localModelFileForks = map[string]struct{}{
+	"ik-llama-cpp": {},
+	"turboquant":   {},
+	"bonsai":       {},
+	"ds4":          {},
+}
+
+// LoadsLocalModelFile reports whether the backend opens one local file named
+// by a config's `model` (see BackendCapability.LoadsLocalModelFile). The whole
+// llama.cpp family counts, pinned variants included. The empty name returns
+// false: the backend is not known yet, so nothing is refused.
+func LoadsLocalModelFile(backend string) bool {
+	if backend == "" {
+		return false
+	}
+	if IsLlamaCppBackend(backend) {
+		return true
+	}
+	if _, ok := localModelFileForks[stripBackendVariant(NormalizeBackendName(backend))]; ok {
+		return true
+	}
+	capability := GetBackendCapability(backend)
+	return capability != nil && capability.LoadsLocalModelFile
 }
 
 // AudioTransformRequiresMono16kInput reports whether /audio/transform must fold

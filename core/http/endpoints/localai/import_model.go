@@ -188,6 +188,17 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 			return c.JSON(http.StatusBadRequest, response)
 		}
 
+		// A direct URL in parameters.model is refused by Validate for a backend
+		// that opens one local file. Here a person is importing the config, so
+		// write the form that works instead: the URL goes to download_files and
+		// the model names the downloaded file. The queued download below then
+		// fetches it like any other download_files entry.
+		modelURLDownload, modelURLMoved := modelConfig.DirectModelURLDownload()
+		if modelURLMoved {
+			modelConfig.Model = modelURLDownload.Filename
+			modelConfig.DownloadFiles = append(modelConfig.DownloadFiles, modelURLDownload)
+		}
+
 		// Validate without calling SetDefaults() — runtime defaults should not
 		// be persisted to disk. SetDefaults() is called when loading configs
 		// for inference via LoadModelConfigsFromPath().
@@ -228,6 +239,10 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 			_ = json.Unmarshal(body, &bodyMap)
 		} else {
 			_ = yaml.Unmarshal(body, &bodyMap)
+		}
+
+		if modelURLMoved && bodyMap != nil {
+			moveModelURLToDownloadFiles(bodyMap, modelURLDownload)
 		}
 
 		var yamlData []byte
@@ -344,6 +359,20 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 // same on-disk names the config loader's preload would give them — so
 // the later preload finds the files present and the config needs no
 // rewriting.
+// moveModelURLToDownloadFiles applies to the raw body the rewrite done on the
+// typed config: parameters.model becomes the file name and the URL is added
+// to download_files. The body, not the typed config, is what gets written.
+func moveModelURLToDownloadFiles(body map[string]any, f config.File) {
+	params, _ := body["parameters"].(map[string]any)
+	if params == nil {
+		params = map[string]any{}
+		body["parameters"] = params
+	}
+	params["model"] = f.Filename
+	files, _ := body["download_files"].([]any)
+	body["download_files"] = append(files, map[string]any{"filename": f.Filename, "uri": string(f.URI)})
+}
+
 func remoteAssetFiles(c *config.ModelConfig) []gallery.File {
 	var files []gallery.File
 	for _, f := range c.DownloadFiles {

@@ -91,7 +91,7 @@ LocalAI changes only config files that are inside the models directory. If the f
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `parameters.model` | string | Path to the model file (relative to models directory) or URL |
+| `parameters.model` | string | Path to the model file (relative to models directory), or a reference LocalAI downloads (`huggingface://`, `github://`). A plain `https://` URL is kept as it is for backends that fetch it themselves; see below |
 | `download_files` | array | List of files to download. Each entry has `filename`, `uri`, and optional `sha256` |
 
 **Example:**
@@ -104,6 +104,25 @@ download_files:
     uri: https://example.com/model.gguf
     sha256: abc123...
 ```
+
+#### Direct URLs and single-file backends
+
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `turboquant`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+
+```yaml
+# Refused: backend llama-cpp loads a local file
+parameters:
+  model: https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf
+
+# Works: the file is downloaded under its name, and model names it
+download_files:
+  - filename: stories260K.gguf
+    uri: https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf
+parameters:
+  model: stories260K.gguf
+```
+
+A config imported with `POST /models/import` (the **Import** page) is rewritten to the second form before it is saved, and the file is downloaded as part of the import. Backends that fetch a URL or a repository themselves (`mlx`, `vllm`, `transformers`, `diffusers` and the other Python backends) keep the URL in `model` unchanged. A config with no `backend` is not checked.
 
 ## Model artifacts
 

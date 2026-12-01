@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/system"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"gopkg.in/yaml.v3"
 )
 
 var _ = Describe("ImportModelURIEndpoint ambiguity handling", func() {
@@ -179,6 +180,28 @@ var _ = Describe("ImportModelEndpoint queued imports", func() {
 		Expect(op.GalleryElement.Files[0].Filename).To(Equal("foo.gguf"))
 		Expect(op.GalleryElement.Files[0].URI).To(Equal("https://example.com/weights/foo.gguf"))
 		Expect(op.GalleryElement.ConfigFile).To(ContainSubstring("name: remote"))
+
+		// llama-cpp opens a local file, so the written config names the file
+		// and keeps the URL under download_files: a URL left in model would
+		// be refused when the config is loaded.
+		var written config.ModelConfig
+		Expect(yaml.Unmarshal([]byte(op.GalleryElement.ConfigFile), &written)).To(Succeed())
+		Expect(written.Model).To(Equal("foo.gguf"))
+		Expect(written.DownloadFiles).To(HaveLen(1))
+		Expect(written.DownloadFiles[0].Filename).To(Equal("foo.gguf"))
+		Expect(string(written.DownloadFiles[0].URI)).To(Equal("https://example.com/weights/foo.gguf"))
+		valid, err := written.Validate()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(valid).To(BeTrue())
+	})
+
+	It("keeps a URL model as it is for a backend that fetches it itself", func() {
+		rec := post(`{"name": "mlxrepo", "backend": "mlx", "parameters": {"model": "https://huggingface.co/mlx-community/test-model"}}`)
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var op galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]
+		Eventually(galleryService.ModelGalleryChannel).Should(Receive(&op))
+		Expect(op.GalleryElement.ConfigFile).To(ContainSubstring("model: https://huggingface.co/mlx-community/test-model"))
+		Expect(op.GalleryElement.ConfigFile).NotTo(ContainSubstring("download_files"))
 	})
 
 	It("carries download_files entries with their checksums into the op", func() {

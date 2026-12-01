@@ -2152,6 +2152,42 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 // and '_'. Validate runs for every request, so it is compiled once.
 var backendNameRe = regexp.MustCompile(`^[a-zA-Z0-9-_]+$`)
 
+// DirectModelURLDownload returns the download_files entry that stands in for
+// a direct http(s) URL in parameters.model, and true when the config needs
+// one: the backend opens one local file (LoadsLocalModelFile), the config
+// declares no artifacts, and the URL is one preload leaves alone.
+//
+// Preload downloads only references it can resolve to a file
+// (huggingface://, github://, ...). A plain URL resolves to itself and is
+// kept on purpose, because backends such as mlx or vllm fetch the URL or
+// repository themselves (#7460). For a single-file backend that URL can
+// never load: the backend gets it joined onto the models path.
+func (c *ModelConfig) DirectModelURLDownload() (File, bool) {
+	if len(c.Artifacts) > 0 || !LoadsLocalModelFile(c.Backend) {
+		return File{}, false
+	}
+	uri := downloader.URI(c.Model)
+	if !uri.LooksLikeHTTPURL() || uri.ResolveURL() != c.Model {
+		return File{}, false
+	}
+	fileName, _ := uri.FilenameFromUrl()
+	return File{Filename: fileName, URI: uri}, true
+}
+
+// directModelURLError refuses the configs DirectModelURLDownload matches and
+// tells the operator the form that works, instead of a load failure on every
+// request.
+func (c *ModelConfig) directModelURLError() error {
+	f, ok := c.DirectModelURLDownload()
+	if !ok {
+		return nil
+	}
+	return fmt.Errorf("parameters.model is a URL (%s), but backend %q loads a local file and LocalAI does not download a URL given there; "+
+		"list the URL under download_files and set the model to its file name: "+
+		"download_files: [{filename: %s, uri: %s}] and parameters: {model: %s}",
+		c.Model, c.Backend, f.Filename, c.Model, f.Filename)
+}
+
 func (c *ModelConfig) Validate() (bool, error) {
 	for _, operation := range c.ThreeDOperations() {
 		for _, parameter := range operation.Parameters {
@@ -2233,6 +2269,10 @@ func (c *ModelConfig) Validate() (bool, error) {
 	}
 
 	if err := c.validateProfileFields(); err != nil {
+		return false, err
+	}
+
+	if err := c.directModelURLError(); err != nil {
 		return false, err
 	}
 
