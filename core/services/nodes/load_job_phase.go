@@ -124,7 +124,9 @@ func enterLoadPhase(ctx context.Context, state string, node *BackendNode, replic
 // The backend's load progress is different: it is the backend's own measure
 // of its load, so an advance counts as progress of the loading phase and
 // pushes its deadline out by the phase budget. A value that does not advance
-// moves nothing, so a load stuck at one value still times out.
+// moves nothing, so a load stuck at one value still times out. The first value
+// is the baseline: it counts as an advance only above 0%, or a backend that
+// reports 0% once would extend the phase without doing anything.
 func (p *loadPhaseReporter) workerProgress(wp workerctl.OperationProgress) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -136,12 +138,14 @@ func (p *loadPhaseReporter) workerProgress(wp workerctl.OperationProgress) {
 		return
 	}
 	v := min(max(*wp.LoadProgress, 0), 1)
-	advanced := !p.loadReported || v > p.loadProgress
-	if !advanced {
+	// loadProgress is 0 before the first report, so the first value is
+	// compared with 0.
+	if p.loadReported && v <= p.loadProgress {
 		return
 	}
+	advanced := v > p.loadProgress
 	p.loadReported, p.loadProgress = true, v
-	if p.deadline != nil {
+	if advanced && p.deadline != nil {
 		p.deadline.Observe()
 	}
 }
