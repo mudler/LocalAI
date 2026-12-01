@@ -890,7 +890,8 @@
           "carries a kubeconfig with an embedded RSA client certificate and key",
           "refuses a repeated key",
           "refuses more than eight settings that are not approval settings",
-          "does not count against the cap of eight other settings"
+          "does not count against the cap of eight other settings",
+          "retains the original output wire shape without chat extensions"
         ]
       },
       {
@@ -1896,7 +1897,8 @@
           "accepts the receipt.json of every shipped manifest, against the receipt in memory and the receipt read back",
           "accepts an empty list in memory that receipt.json leaves out",
           "refuses a receipt.json that differs from the journal receipt",
-          "refuses a receipt.json that is not a receipt"
+          "refuses a receipt.json that is not a receipt",
+          "preserves a committed opt-in receipt on malformed output without changing legacy validation"
         ]
       },
       {
@@ -2284,7 +2286,8 @@
           "accepts only the owner's default operations for a no-auth Sandbox install",
           "preselects only grantable install defaults and binds them to the approval",
           "accepts a reviewed library under the lock without passing grant requests",
-          "persists a search-index default and dispatches only its declared action through the owner"
+          "persists a search-index default and dispatches only its declared action through the owner",
+          "carries a published report receipt when the original payload barely fits the SDK limit"
         ]
       },
       {
@@ -3022,7 +3025,15 @@
       "does not let the messaging-chat mark confirm it, even for a credential that stands for a person",
       "never runs a cancelled or an expired proposal",
       "keeps today's behavior for a tool without approval always",
-      "reads the operation the provider actually received during preview and apply"
+      "reads the operation the provider actually received during preview and apply",
+      "keeps reconciliation out of the browser delivery handoff",
+      "routes an unbound browser approval to the proposing chat once across lost ack and replay",
+      "failed transfer",
+      "verified transfer",
+      "rejects unsafe output names, excessive counts and missing handles without trusting payload paths",
+      "releases the live claim when the executing transition fails",
+      "confirmed in chat",
+      "immediate"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -3342,7 +3353,15 @@
           "keeps today's behavior for a tool without approval always",
           "returns a proposal that waits and runs nothing until a person confirms",
           "still applies a tool without approval always at once",
-          "reads the operation the provider actually received during preview and apply"
+          "reads the operation the provider actually received during preview and apply",
+          "routes an unbound browser approval to the proposing chat once across lost ack and replay",
+          "confirmed in chat",
+          "immediate",
+          "keeps reconciliation out of the browser delivery handoff",
+          "rejects unsafe output names, excessive counts and missing handles without trusting payload paths",
+          "releases the live claim when the executing transition fails",
+          "failed transfer",
+          "verified transfer"
         ]
       },
       {
@@ -3928,7 +3947,8 @@
           "preselects only grantable install defaults and binds them to the approval",
           "accepts a reviewed library under the lock without passing grant requests",
           "persists a search-index default and dispatches only its declared action through the owner",
-          "never invokes a legacy UI read named tool-progress, even if the polling frontend requested it"
+          "never invokes a legacy UI read named tool-progress, even if the polling frontend requested it",
+          "carries a published report receipt when the original payload barely fits the SDK limit"
         ]
       },
       {
@@ -4577,7 +4597,8 @@
           "accepts the receipt.json of every shipped manifest, against the receipt in memory and the receipt read back",
           "accepts an empty list in memory that receipt.json leaves out",
           "refuses a receipt.json that differs from the journal receipt",
-          "refuses a receipt.json that is not a receipt"
+          "refuses a receipt.json that is not a receipt",
+          "preserves a committed opt-in receipt on malformed output without changing legacy validation"
         ]
       },
       {
