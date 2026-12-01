@@ -2794,6 +2794,15 @@ definitions:
           is empty for every other outcome. Readers branch on it, never on the
           message.
         type: string
+      file_count:
+        type: integer
+      file_index:
+        description: |-
+          FileIndex and FileCount place the file being downloaded in the files of
+          the operation: file FileIndex (from 1) of FileCount. FileCount is 0 when
+          the operation does not know its files ahead (a gallery install resolves
+          them as it runs); FileIndex is then the order the files started in.
+        type: integer
       file_name:
         type: string
       file_size:
@@ -13238,6 +13247,99 @@ definitions:
   schema.ChatsPushUnsubscribe:
     properties:
       endpoint:
+        type: string
+    type: object
+  schema.ChatsReach:
+    properties:
+      level:
+        description: |-
+          Level is local (the model runs on this server or its cluster and
+          nothing on in the chat is known to send data outside), tools (the model
+          is local, but tools that are on can send data to other services, or it
+          is not known that they cannot) or remote (the model, or a model the
+          request can be handed to, is served outside this server, or where it
+          runs is not known). Remote wins over tools; nothing unknown is local.
+        enum:
+        - local
+        - tools
+        - remote
+        example: tools
+        type: string
+      reasons:
+        description: Reasons are the facts behind the level, the ones that decide
+          it first.
+        items:
+          $ref: '#/definitions/schema.ChatsReachReason'
+        type: array
+    type: object
+  schema.ChatsReachReason:
+    properties:
+      change:
+        description: |-
+          Change says where the person can change it: model, tools, network,
+          addon, connectors or settings. Empty when nowhere.
+        example: addon
+        type: string
+      code:
+        description: |-
+          Code says what the fact is: model_local, model_proxy, model_unknown,
+          model_external, model_too_deep, model_tools, web, shell_host,
+          shell_network, shell_rules, shell_unenforced, shell_offline, addon,
+          mcp_server, mcp_connector, helper_model, client_tools, saved_agents,
+          admin_tools, unknown_group or no_tools.
+        example: addon
+        type: string
+      count:
+        description: |-
+          Count is the number of connections of an add-on, of hosts the chat
+          allowed, of models a chain reaches or of remote models.
+        example: 1
+        type: integer
+      detail:
+        description: |-
+          Detail is the backend of a model, or the network preset of the
+          commands.
+        example: llama-cpp
+        type: string
+      group:
+        description: 'Group is the tool group of a helper model: media or collections.'
+        type: string
+      level:
+        description: Level is the level this fact alone gives.
+        enum:
+        - local
+        - tools
+        - remote
+        example: tools
+        type: string
+      subject:
+        description: |-
+          Subject is what the fact is about: a model, an add-on ID, a tool group,
+          an MCP server or connector.
+        example: ssh
+        type: string
+      title:
+        description: |-
+          Title is the display name of an add-on or a connector (Subject is
+          then its ID).
+        example: SSH
+        type: string
+      unknown:
+        description: |-
+          Unknown is true when the destination could not be established and the
+          level is the cautious one.
+        type: boolean
+      upstream:
+        description: |-
+          Upstream is the host a proxy backend forwards to. Only administrators
+          get it.
+        example: api.example.com
+        type: string
+      via:
+        description: |-
+          Via says how a model was reached from the chat's model: alias,
+          vision_alias, failover, router, router_fallback, router_classifier or
+          pipeline. Empty for the chat's own model.
         type: string
     type: object
   schema.ChatsReminder:
@@ -24806,6 +24908,38 @@ paths:
       summary: Set the projects a chat pulls in.
       tags:
       - chats
+  /api/chats/{id}/reach:
+    get:
+      description: 'The level of the chat (local, tools or remote) and the facts behind
+        it. local: every model a turn can reach (the chat''s model, the target of
+        its alias, its failover targets, router candidates and pipeline stages) runs
+        on a backend of this instance or its cluster, and nothing on in the chat is
+        known to send data outside. tools: the model is local, but tools that are
+        on (web search, add-ons, MCP servers and connectors, commands with network,
+        helper models on a proxy) can send data to other services, or it is not known
+        that they cannot. remote: a model of the chain is served through a proxy backend
+        (cloud-proxy, localai-proxy), runs on an external gRPC backend at a network
+        address, or has no configuration. Remote wins over tools, and nothing unknown
+        is local. It costs what GET /api/chats/{id}/tools and GET /api/chats/{id}/egress
+        cost together; read it again when the chat''s model or tools change.'
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: The level and its reasons
+          schema:
+            $ref: '#/definitions/schema.ChatsReach'
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Read where the data of a chat can go.
+      tags:
+      - chats
   /api/chats/{id}/regenerate:
     post:
       description: Removes everything the model said after your last message (all
@@ -27012,6 +27146,60 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Read the network a new chat would start with.
+      tags:
+      - chats
+  /api/chats/draft/reach:
+    get:
+      description: 'What GET /api/chats/{id}/reach returns, for a chat that does not
+        exist yet, as GET /api/chats/draft/addons takes it: the model, the saved agent
+        and the switches the composer made so far.'
+      parameters:
+      - description: the model of the new chat
+        in: query
+        name: model
+        type: string
+      - description: a saved agent of yours
+        in: query
+        name: agent_id
+        type: string
+      - description: comma-separated add-on IDs the draft switched off
+        in: query
+        name: addons_off
+        type: string
+      - description: comma-separated built-in groups the draft switched off
+        in: query
+        name: builtins_off
+        type: string
+      - description: comma-separated opt-in built-in groups the draft switched on
+        in: query
+        name: builtins_on
+        type: string
+      - description: comma-separated MCP switches the draft turned off
+        in: query
+        name: mcp_off
+        type: string
+      - description: comma-separated addon:binding pairs the draft enabled
+        in: query
+        name: connections
+        type: string
+      responses:
+        "200":
+          description: The level and its reasons
+          schema:
+            $ref: '#/definitions/schema.ChatsReach'
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: Refused
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such agent
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Read where the data of a new chat would go.
       tags:
       - chats
   /api/chats/draft/tools:

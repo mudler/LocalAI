@@ -7409,6 +7409,85 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/draft/reach": {
+            "get": {
+                "description": "What GET /api/chats/{id}/reach returns, for a chat that does not exist yet, as GET /api/chats/draft/addons takes it: the model, the saved agent and the switches the composer made so far.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where the data of a new chat would go.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the model of the new chat",
+                        "name": "model",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "a saved agent of yours",
+                        "name": "agent_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "comma-separated add-on IDs the draft switched off",
+                        "name": "addons_off",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "comma-separated built-in groups the draft switched off",
+                        "name": "builtins_off",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "comma-separated opt-in built-in groups the draft switched on",
+                        "name": "builtins_on",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "comma-separated MCP switches the draft turned off",
+                        "name": "mcp_off",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "comma-separated addon:binding pairs the draft enabled",
+                        "name": "connections",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The level and its reasons",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsReach"
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Refused",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such agent",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/draft/tools": {
             "get": {
                 "description": "What GET /api/chats/{id}/tools lists, for a chat that does not exist yet: a chat on model, with the saved agent agent_id when it is set (the agent's model, when it has one, replaces model). Every switch is in its default state. The composer of a new chat shows it and sends the person's choices in the switches of POST /api/chats.",
@@ -14506,6 +14585,38 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Projects are not available (projects_off)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/reach": {
+            "get": {
+                "description": "The level of the chat (local, tools or remote) and the facts behind it. local: every model a turn can reach (the chat's model, the target of its alias, its failover targets, router candidates and pipeline stages) runs on a backend of this instance or its cluster, and nothing on in the chat is known to send data outside. tools: the model is local, but tools that are on (web search, add-ons, MCP servers and connectors, commands with network, helper models on a proxy) can send data to other services, or it is not known that they cannot. remote: a model of the chain is served through a proxy backend (cloud-proxy, localai-proxy), runs on an external gRPC backend at a network address, or has no configuration. Remote wins over tools, and nothing unknown is local. It costs what GET /api/chats/{id}/tools and GET /api/chats/{id}/egress cost together; read it again when the chat's model or tools change.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where the data of a chat can go.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The level and its reasons",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsReach"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -28484,6 +28595,13 @@ const docTemplate = `{
                     "description": "ErrorKey is the stable code of a failed backend upgrade (the string\nof a gallery.UpgradeFailureCode), next to the text of the failure. It\nis empty for every other outcome. Readers branch on it, never on the\nmessage.",
                     "type": "string"
                 },
+                "file_count": {
+                    "type": "integer"
+                },
+                "file_index": {
+                    "description": "FileIndex and FileCount place the file being downloaded in the files of\nthe operation: file FileIndex (from 1) of FileCount. FileCount is 0 when\nthe operation does not know its files ahead (a gallery install resolves\nthem as it runs); FileIndex is then the order the files started in.",
+                    "type": "integer"
+                },
                 "file_name": {
                     "type": "string"
                 },
@@ -41810,6 +41928,90 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "endpoint": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsReach": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "description": "Level is local (the model runs on this server or its cluster and\nnothing on in the chat is known to send data outside), tools (the model\nis local, but tools that are on can send data to other services, or it\nis not known that they cannot) or remote (the model, or a model the\nrequest can be handed to, is served outside this server, or where it\nruns is not known). Remote wins over tools; nothing unknown is local.",
+                    "type": "string",
+                    "enum": [
+                        "local",
+                        "tools",
+                        "remote"
+                    ],
+                    "example": "tools"
+                },
+                "reasons": {
+                    "description": "Reasons are the facts behind the level, the ones that decide it first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsReachReason"
+                    }
+                }
+            }
+        },
+        "schema.ChatsReachReason": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "description": "Change says where the person can change it: model, tools, network,\naddon, connectors or settings. Empty when nowhere.",
+                    "type": "string",
+                    "example": "addon"
+                },
+                "code": {
+                    "description": "Code says what the fact is: model_local, model_proxy, model_unknown,\nmodel_external, model_too_deep, model_tools, web, shell_host,\nshell_network, shell_rules, shell_unenforced, shell_offline, addon,\nmcp_server, mcp_connector, helper_model, client_tools, saved_agents,\nadmin_tools, unknown_group or no_tools.",
+                    "type": "string",
+                    "example": "addon"
+                },
+                "count": {
+                    "description": "Count is the number of connections of an add-on, of hosts the chat\nallowed, of models a chain reaches or of remote models.",
+                    "type": "integer",
+                    "example": 1
+                },
+                "detail": {
+                    "description": "Detail is the backend of a model, or the network preset of the\ncommands.",
+                    "type": "string",
+                    "example": "llama-cpp"
+                },
+                "group": {
+                    "description": "Group is the tool group of a helper model: media or collections.",
+                    "type": "string"
+                },
+                "level": {
+                    "description": "Level is the level this fact alone gives.",
+                    "type": "string",
+                    "enum": [
+                        "local",
+                        "tools",
+                        "remote"
+                    ],
+                    "example": "tools"
+                },
+                "subject": {
+                    "description": "Subject is what the fact is about: a model, an add-on ID, a tool group,\nan MCP server or connector.",
+                    "type": "string",
+                    "example": "ssh"
+                },
+                "title": {
+                    "description": "Title is the display name of an add-on or a connector (Subject is\nthen its ID).",
+                    "type": "string",
+                    "example": "SSH"
+                },
+                "unknown": {
+                    "description": "Unknown is true when the destination could not be established and the\nlevel is the cautious one.",
+                    "type": "boolean"
+                },
+                "upstream": {
+                    "description": "Upstream is the host a proxy backend forwards to. Only administrators\nget it.",
+                    "type": "string",
+                    "example": "api.example.com"
+                },
+                "via": {
+                    "description": "Via says how a model was reached from the chat's model: alias,\nvision_alias, failover, router, router_fallback, router_classifier or\npipeline. Empty for the chat's own model.",
                     "type": "string"
                 }
             }
