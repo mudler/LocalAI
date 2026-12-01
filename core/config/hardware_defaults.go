@@ -314,11 +314,11 @@ func probeLocalGPU() (string, uint64) {
 	return vendor, xsysinfo.MinPerGPUTotalVRAM()
 }
 
-// localGPUProbeTTL is how long a GPU probe result is reused. SetDefaults runs
-// for every request, and a probe can run nvidia-smi or another vendor tool and
-// scan sysfs. The devices do not change while the process runs; the result
-// expires anyway so that a GPU whose driver was not ready at the first probe
-// is found later.
+// localGPUProbeTTL is how long a GPU probe result is reused before it is
+// probed again. SetDefaults runs for every request, and a probe can run
+// nvidia-smi or another vendor tool and scan sysfs. The devices do not change
+// while the process runs; the result expires anyway so that a GPU whose
+// driver was not ready at the first probe is found later.
 const localGPUProbeTTL = 30 * time.Second
 
 var localGPUProbe = &gpuProbeCache{probe: probeLocalGPU, ttl: localGPUProbeTTL}
@@ -327,20 +327,37 @@ type gpuProbeCache struct {
 	probe func() (vendor string, vram uint64)
 	ttl   time.Duration
 
-	mu     sync.Mutex
-	at     time.Time
-	vendor string
-	vram   uint64
+	mu         sync.Mutex
+	at         time.Time
+	vendor     string
+	vram       uint64
+	refreshing bool
 }
 
+// get returns the probed vendor and VRAM. Only the first call waits for the
+// probe. After that, an expired result is still returned and one goroutine
+// probes again in the background. A probe that runs nvidia-smi can take
+// 100 ms or more, and every request waits behind the one that holds the lock.
+// A refresh in the request path delays a burst of concurrent requests, or
+// splits it, so the backend gets them in separate batches.
 func (c *gpuProbeCache) get() (string, uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.at.IsZero() || time.Since(c.at) >= c.ttl {
+	if c.at.IsZero() {
 		c.vendor, c.vram = c.probe()
 		c.at = time.Now()
+	} else if !c.refreshing && time.Since(c.at) >= c.ttl {
+		c.refreshing = true
+		go c.refresh()
 	}
 	return c.vendor, c.vram
+}
+
+func (c *gpuProbeCache) refresh() {
+	vendor, vram := c.probe()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.vendor, c.vram, c.at, c.refreshing = vendor, vram, time.Now(), false
 }
 
 // budgetedVRAM applies the process VRAM budget, which runtime settings can
