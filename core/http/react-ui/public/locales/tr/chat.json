@@ -736,10 +736,7 @@
     "details": {
       "title": "Bağlam ve hız",
       "context": "Bağlam",
-      "contextOf": "{{limit}} token içinden {{used}} (%{{pct}})",
       "contextUsed": "{{used}} token",
-      "contextLeft": "{{left}} token kaldı",
-      "contextHelp": "Bağlam, modelin her istekte okuduğu şeydir: yönergeler, bu sohbetin şu ana kadarki kısmı ve araç sonuçları.",
       "nearFull": "Bu sohbet sınıra yakın. Sunucu, modelin devam edebilmesi için eski kısmı sıkıştırır. Döküm her mesajı saklar.",
       "limitUnknown": "Sunucu bağlam penceresinin ne kadar büyük olduğunu bildirmedi.",
       "lastRequest": "Son istek",
@@ -753,7 +750,15 @@
       "speed": "Hız",
       "speedLive": "Hız, akış sırasında tahmini",
       "average": "Son {{count}} isteğin ortalaması",
-      "note": "Bu rakamlar bu sayfanın gördüğü isteklerden gelir. Sunucu bunları saklamaz, bu yüzden yenileme onları temizler."
+      "note": "Bu rakamlar bu sayfanın gördüğü isteklerden gelir. Sunucu bunları saklamaz, bu yüzden yenileme onları temizler.",
+      "pct": "%{{pct}}",
+      "pctOf": "bağlam kullanımda",
+      "usedNoLimit": "bağlamdaki token",
+      "contextOfTokens": "{{used}} / {{limit}} token",
+      "leftShort": "{{left}} kaldı",
+      "contextWhat": "Modelin her istekte okuduğu: talimatlar, bu sohbet ve araç sonuçları.",
+      "privacy": "Gizlilik: {{label}}",
+      "resets": "Hız yeniden yüklemede sıfırlanır"
     },
     "paused": {
       "after": "{{count}} adımdan sonra",
@@ -1111,5 +1116,97 @@
     "toolsGroup": "Plugin'ler",
     "toolsDescribe": "Bu sohbetteki bağlayıcıları: {{names}}.",
     "connectorFrom": "{{name}} eklentisinden."
+  },
+  "privacy": {
+    "name": "Gizlilik: {{label}}",
+    "updated": "Model veya araçlar değişince güncellenir.",
+    "howItWorks": "Nasıl çalışır",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "takma ad hedefi",
+      "vision_alias": "görüntü modeli",
+      "failover": "yedek hedef",
+      "router": "yönlendirici seçimi",
+      "router_fallback": "yönlendirici yedeği",
+      "router_classifier": "yönlendirici sınıflandırıcısı",
+      "pipeline": "işlem hattı aşaması"
+    },
+    "level": {
+      "local": {
+        "label": "Yalnızca yerel",
+        "summary": "Bu sohbetteki her şey bu LocalAI sunucusunda kalır."
+      },
+      "tools": {
+        "label": "Araçlar dışarı ulaşır",
+        "summary": "Model burada çalışır, ancak bazı araçlar başka hizmetlere veri gönderir."
+      },
+      "remote": {
+        "label": "Bu sunucudan çıkar",
+        "summary": "Mesajlar bu sunucunun dışındaki bir hizmete gider. Paylaşılmış sayın."
+      },
+      "unknown": {
+        "label": "Bilinmiyor",
+        "summary": "Sunucu bu sohbetin verilerinin nereye gittiğini söylemedi. Mesajları paylaşılmış sayın."
+      }
+    },
+    "action": {
+      "changeModel": "Modeli değiştir",
+      "turnOff": "Kapat",
+      "manage": "Yönet",
+      "settings": "Ayarlar"
+    },
+    "reason": {
+      "noModel": "Model seçilmedi",
+      "autoBackend": "arka uç yüklenirken seçilir",
+      "modelLocal": "Model bu sunucuda çalışır",
+      "chainLocal": "Zincirinde {{count}} model var, hepsi bu sunucuda",
+      "modelProxy": "Model bir vekil sunucudan geçer",
+      "modelProxyVia": "İsteği devredebileceği bir model vekil sunucudan geçer",
+      "proxyTo": "{{model}} · {{backend}} → {{host}}",
+      "modelExternal": "Model harici bir arka uçta çalışır",
+      "externalDetail": "{{model}} · {{backend}} bir ağ adresinde",
+      "modelUnknown": "Modelin nerede çalıştığı bilinmiyor",
+      "unknownDetail": "{{model}} için bu sunucuda yapılandırma yok",
+      "modelTooDeep": "Model zinciri denetlenemeyecek kadar uzun",
+      "tooDeepDetail": "Denetim {{model}} modelinde durur",
+      "modelTools": "Modelin kendi araçları var",
+      "modelToolsDetail": "{{model}} yapılandırmasında başka hizmetlere ulaşabilen araçlar var",
+      "web": "Web araması",
+      "webDetail": "Sorgular arama sağlayıcısına gider, sayfalar kendi sitelerinden alınır.",
+      "webAddon": "{{addon}} eklentisi sağlar",
+      "shellHost": "Komutlar bu makinede çalışır",
+      "shellHostDetail": "Bu sunucunun ağını kullanırlar.",
+      "shellNetwork": "Komutlar ağa ulaşabilir",
+      "shellNetworkRegistries": "Yalnızca paket kayıtları",
+      "shellNetworkAll": "Herhangi bir genel sunucu",
+      "shellRules": "Komutlar izin verilen sunuculara ulaşabilir",
+      "shellRulesDetail_one": "Bu sohbet için {{count}} sunucuya izin var",
+      "shellRulesDetail_other": "Bu sohbet için {{count}} sunucuya izin var",
+      "shellUnenforced": "Komutlar ağa ulaşabilir",
+      "shellUnenforcedDetail": "Onları çalıştıran eklenti ağı engellediğini doğrulamıyor.",
+      "shellOffline": "Komutların ağı yok",
+      "shellOfflineDetail": "Onları çalıştıran eklenti ağı engeller.",
+      "addon": "{{addon}} eklentisi",
+      "addonConnections_one": "{{count}} bağlantı kullanır",
+      "addonConnections_other": "{{count}} bağlantı kullanır",
+      "addonDetail": "Araçları başka hizmetlere bağlanabilir.",
+      "mcpServer": "MCP sunucusu {{name}}",
+      "mcpConnector": "Bağlayıcı {{name}}",
+      "mcpDetail": "Araçları başka hizmetlere veri gönderebilir.",
+      "helperMedia": "Görüntü ve ses araçları yerel olmayan bir model kullanır",
+      "helperCollections": "Koleksiyon araması yerel olmayan bir model kullanır",
+      "clientTools": "LocalAI istemci araçları",
+      "clientToolsDetail_one": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
+      "clientToolsDetail_other": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
+      "savedAgents": "Kayıtlı ajanlar",
+      "savedAgentsDetail": "Kendi model ve araçlarıyla çalışırlar.",
+      "adminTools": "LocalAI yönetim araçları",
+      "adminToolsDetail": "Model ve arka uç indirebilirler.",
+      "unknownGroup": "Araçlar: {{group}}",
+      "unknownGroupDetail": "Bu araçların nereye bağlandığı bilinmiyor.",
+      "noTools": "Hiçbir araç dışarı veri göndermiyor",
+      "noToolsDetail": "Web araması, eklentiler ve MCP sunucuları kapalı.",
+      "other": "Başka bir neden"
+    }
   }
 }

@@ -736,10 +736,7 @@
     "details": {
       "title": "上下文和速度",
       "context": "上下文",
-      "contextOf": "{{used}} / {{limit}} 个 token（{{pct}}%）",
       "contextUsed": "{{used}} 个 token",
-      "contextLeft": "剩余 {{left}} 个 token",
-      "contextHelp": "上下文是模型每次请求时读取的内容：指令、目前为止的对话以及工具结果。",
       "nearFull": "此对话接近上限。服务器会压缩较早的部分，让模型可以继续。对话记录会保留每条消息。",
       "limitUnknown": "服务器没有说明上下文窗口有多大。",
       "lastRequest": "上一次请求",
@@ -753,7 +750,15 @@
       "speed": "速度",
       "speedLive": "速度（流式输出时估算）",
       "average": "最近 {{count}} 次请求的平均值",
-      "note": "这些数字来自本页面看到的请求。服务器不保存它们，刷新页面后会清空。"
+      "note": "这些数字来自本页面看到的请求。服务器不保存它们，刷新页面后会清空。",
+      "pct": "{{pct}}%",
+      "pctOf": "的上下文已使用",
+      "usedNoLimit": "个令牌在上下文中",
+      "contextOfTokens": "{{used}} / {{limit}} 个令牌",
+      "leftShort": "剩余 {{left}}",
+      "contextWhat": "模型每次请求都会读取的内容：指令、本次聊天和工具结果。",
+      "privacy": "隐私：{{label}}",
+      "resets": "刷新后速度会重置"
     },
     "paused": {
       "after": "已执行 {{count}} 步",
@@ -1111,5 +1116,97 @@
     "toolsGroup": "插件",
     "toolsDescribe": "它在此聊天中的连接器：{{names}}。",
     "connectorFrom": "来自插件 {{name}}。"
+  },
+  "privacy": {
+    "name": "隐私：{{label}}",
+    "updated": "模型或工具变化时更新。",
+    "howItWorks": "工作原理",
+    "via": "{{model}}（{{via}}）",
+    "viaKind": {
+      "alias": "别名目标",
+      "vision_alias": "图像模型",
+      "failover": "故障转移目标",
+      "router": "路由选择",
+      "router_fallback": "路由后备",
+      "router_classifier": "路由分类器",
+      "pipeline": "流水线阶段"
+    },
+    "level": {
+      "local": {
+        "label": "仅限本地",
+        "summary": "本次聊天的所有内容都留在这台 LocalAI 服务器上。"
+      },
+      "tools": {
+        "label": "工具会连接外部",
+        "summary": "模型在这里运行，但部分工具会把数据发送到其他服务。"
+      },
+      "remote": {
+        "label": "会离开本服务器",
+        "summary": "消息会发送到本服务器之外的服务。请视为已共享。"
+      },
+      "unknown": {
+        "label": "未知",
+        "summary": "服务器没有说明本次聊天的数据去向。请将消息视为已共享。"
+      }
+    },
+    "action": {
+      "changeModel": "更换模型",
+      "turnOff": "关闭",
+      "manage": "管理",
+      "settings": "设置"
+    },
+    "reason": {
+      "noModel": "未选择模型",
+      "autoBackend": "加载时选择后端",
+      "modelLocal": "模型在本服务器上运行",
+      "chainLocal": "其链中有 {{count}} 个模型，均在本服务器上",
+      "modelProxy": "模型经过代理",
+      "modelProxyVia": "它可能转交请求的某个模型经过代理",
+      "proxyTo": "{{model}} · {{backend}} 到 {{host}}",
+      "modelExternal": "模型在外部后端上运行",
+      "externalDetail": "{{model}} · 位于网络地址的 {{backend}}",
+      "modelUnknown": "不知道模型在哪里运行",
+      "unknownDetail": "{{model}} 在本服务器上没有配置",
+      "modelTooDeep": "模型链太长，无法检查",
+      "tooDeepDetail": "检查止于 {{model}}",
+      "modelTools": "模型自带工具",
+      "modelToolsDetail": "{{model}} 的配置中有可连接其他服务的工具",
+      "web": "网页搜索",
+      "webDetail": "查询会发送给搜索服务商，网页从各自站点获取。",
+      "webAddon": "由 {{addon}} 插件提供",
+      "shellHost": "命令在这台机器上运行",
+      "shellHostDetail": "它们使用本服务器的网络。",
+      "shellNetwork": "命令可以访问网络",
+      "shellNetworkRegistries": "仅限软件包仓库",
+      "shellNetworkAll": "任意公共主机",
+      "shellRules": "命令可以访问允许的主机",
+      "shellRulesDetail_one": "本次聊天允许 {{count}} 个主机",
+      "shellRulesDetail_other": "本次聊天允许 {{count}} 个主机",
+      "shellUnenforced": "命令可能访问网络",
+      "shellUnenforcedDetail": "运行命令的插件未确认会阻止网络。",
+      "shellOffline": "命令没有网络",
+      "shellOfflineDetail": "运行命令的插件会阻止网络。",
+      "addon": "{{addon}} 插件",
+      "addonConnections_one": "使用 {{count}} 个连接",
+      "addonConnections_other": "使用 {{count}} 个连接",
+      "addonDetail": "它的工具可以连接其他服务。",
+      "mcpServer": "MCP 服务器 {{name}}",
+      "mcpConnector": "连接器 {{name}}",
+      "mcpDetail": "它的工具可以把数据发送到其他服务。",
+      "helperMedia": "图像和音频工具使用非本地模型",
+      "helperCollections": "集合搜索使用非本地模型",
+      "clientTools": "LocalAI 客户端工具",
+      "clientToolsDetail_one": "它们可以调用 {{count}} 个经过代理的模型",
+      "clientToolsDetail_other": "它们可以调用 {{count}} 个经过代理的模型",
+      "savedAgents": "已保存的代理",
+      "savedAgentsDetail": "它们使用自己的模型和工具。",
+      "adminTools": "LocalAI 管理工具",
+      "adminToolsDetail": "它们可以下载模型和后端。",
+      "unknownGroup": "工具：{{group}}",
+      "unknownGroupDetail": "不知道这些工具连接到哪里。",
+      "noTools": "没有工具向外发送数据",
+      "noToolsDetail": "网页搜索、插件和 MCP 服务器均已关闭。",
+      "other": "其他原因"
+    }
   }
 }

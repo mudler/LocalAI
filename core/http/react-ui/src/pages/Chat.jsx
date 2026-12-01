@@ -7,6 +7,8 @@ import { useAutoReadAloud } from '../hooks/useAutoReadAloud'
 import { useChatComposer } from '../hooks/useChatComposer'
 import { useComposerArrival } from '../hooks/useComposerTransition'
 import { useChatEgress } from '../hooks/useChatEgress'
+import { useChatReach } from '../hooks/useChatReach'
+import { reachKey } from '../utils/chatReach'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
 import { useLive } from '../hooks/useLive'
 import { useModels } from '../hooks/useModels'
@@ -410,6 +412,21 @@ function ChatPage() {
   const { refresh: refreshEgress } = egress
   const commandsRev = switches.commandsRev
   useEffect(() => { if (commandsRev) refreshEgress() }, [commandsRev, refreshEgress])
+  // Where the data of the chat can go: the shield in the footer. It is read
+  // again when the model, the tool switches or the network change.
+  const reachDeps = reachKey({
+    chatId: activeId || '', model, agentId: activeId ? '' : agentId, builtins: switches.builtins, addons: switches.addons,
+    mcpOff: (switches.servers || []).filter((x) => x.off).map((x) => x.name).concat((switches.connectors || []).filter((c) => c.off).map((c) => `connector:${c.id}`)),
+    egress,
+  })
+  const reach = useChatReach(activeId, reachDeps, { model: draftModel, agentId, switches: activeId ? null : switches.draftSwitches() })
+  // The actions of the privacy panel: pick another model, or switch off the
+  // tool that sends data out. A link of the panel navigates by itself.
+  const onReachAction = useCallback((action) => {
+    if (action?.kind === 'model') pickerRef.current?.open()
+    else if (action?.kind === 'builtin' && action.group) switches.toggleBuiltin(action.group, false)
+    else if (action?.kind === 'mcp' && action.mcpKey) switches.toggleMCP(action.mcpKey, false)
+  }, [switches])
   // The cards of the chat by their tool line; the ones that wait are drawn
   // under the live fold until the call ends.
   const egressCards = useMemo(() => ({
@@ -1737,6 +1754,8 @@ function ChatPage() {
               quiet={!activeId}
               onContinue={footState.key === 'paused' && chat.goal?.state !== 'active' ? () => handleSend(t('foot.paused.message')) : undefined}
               goal={activeId ? chat.goal : null}
+              reach={reach}
+              onReachAction={onReachAction}
             />
           </div>
         </div>

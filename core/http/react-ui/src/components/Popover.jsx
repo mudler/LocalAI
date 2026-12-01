@@ -35,8 +35,10 @@ export default function Popover({ anchor, open, onClose, children, ariaLabel, cl
     const spaceBelow = window.innerHeight - rect.bottom
     const flipped = popoverHeight > spaceBelow - 16 && rect.top > popoverHeight
     const top = flipped ? rect.top - popoverHeight - 8 : rect.bottom + 8
-    // Prefer left-aligned; clamp so we don't go off-screen right.
-    const left = Math.min(rect.left, window.innerWidth - 320)
+    // Prefer left-aligned; clamp so we don't go off-screen right. The
+    // popover's own width once it is drawn, 320 before.
+    const width = popoverRef.current?.offsetWidth || 312
+    const left = Math.min(rect.left, window.innerWidth - width - 8)
     setPos({ top, left: Math.max(8, left), flipped })
   }, [anchor])
 

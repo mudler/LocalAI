@@ -736,10 +736,7 @@
     "details": {
       "title": "Context and speed",
       "context": "Context",
-      "contextOf": "{{used}} of {{limit}} tokens ({{pct}}%)",
       "contextUsed": "{{used}} tokens",
-      "contextLeft": "{{left}} tokens left",
-      "contextHelp": "The context is what the model reads for each request: the instructions, this chat so far and the tool results.",
       "nearFull": "This chat is close to the limit. The server compacts the older part so the model can go on. The transcript keeps every message.",
       "limitUnknown": "The server did not say how large the context window is.",
       "lastRequest": "Last request",
@@ -753,7 +750,15 @@
       "speed": "Speed",
       "speedLive": "Speed, estimated while streaming",
       "average": "Average of the last {{count}} requests",
-      "note": "These figures come from the requests this page saw. The server does not keep them, so a reload clears them."
+      "note": "These figures come from the requests this page saw. The server does not keep them, so a reload clears them.",
+      "pct": "{{pct}}%",
+      "pctOf": "of the context used",
+      "usedNoLimit": "tokens in the context",
+      "contextOfTokens": "{{used}} of {{limit}} tokens",
+      "leftShort": "{{left}} left",
+      "contextWhat": "What the model reads on each request: instructions, this chat and tool results.",
+      "privacy": "Privacy: {{label}}",
+      "resets": "Speed resets on reload"
     },
     "paused": {
       "after": "after {{count}} steps",
@@ -1111,5 +1116,97 @@
     "toolsGroup": "Plugins",
     "toolsDescribe": "Its connectors in this chat: {{names}}.",
     "connectorFrom": "From the plugin {{name}}."
+  },
+  "privacy": {
+    "name": "Privacy: {{label}}",
+    "updated": "Updated when the model or tools change.",
+    "howItWorks": "How this works",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "alias target",
+      "vision_alias": "model for images",
+      "failover": "failover target",
+      "router": "router choice",
+      "router_fallback": "router fallback",
+      "router_classifier": "router classifier",
+      "pipeline": "pipeline stage"
+    },
+    "level": {
+      "local": {
+        "label": "Local only",
+        "summary": "Everything in this chat stays on this LocalAI server."
+      },
+      "tools": {
+        "label": "Tools reach outside",
+        "summary": "The model runs here, but some tools send data to other services."
+      },
+      "remote": {
+        "label": "Leaves this server",
+        "summary": "Messages go to a service outside this server. Treat them as shared."
+      },
+      "unknown": {
+        "label": "Not known",
+        "summary": "The server did not say where the data of this chat goes. Treat messages as shared."
+      }
+    },
+    "action": {
+      "changeModel": "Change model",
+      "turnOff": "Turn off",
+      "manage": "Manage",
+      "settings": "Settings"
+    },
+    "reason": {
+      "noModel": "No model is chosen",
+      "autoBackend": "backend chosen when it loads",
+      "modelLocal": "Model runs on this server",
+      "chainLocal": "{{count}} models in its chain, all on this server",
+      "modelProxy": "Model goes through a proxy",
+      "modelProxyVia": "A model it can hand over to goes through a proxy",
+      "proxyTo": "{{model}} · {{backend}} to {{host}}",
+      "modelExternal": "Model runs on an external backend",
+      "externalDetail": "{{model}} · {{backend}} at a network address",
+      "modelUnknown": "Where the model runs is not known",
+      "unknownDetail": "{{model}} has no configuration on this server",
+      "modelTooDeep": "The model chain is too long to check",
+      "tooDeepDetail": "The check stops at {{model}}",
+      "modelTools": "The model has its own tools",
+      "modelToolsDetail": "{{model}} has tools in its configuration that can reach other services",
+      "web": "Web search",
+      "webDetail": "Queries go to the search provider, and pages are fetched from their sites.",
+      "webAddon": "Served by the {{addon}} add-on",
+      "shellHost": "Commands run on this machine",
+      "shellHostDetail": "They have the network of this server.",
+      "shellNetwork": "Commands can reach the network",
+      "shellNetworkRegistries": "Package registries only",
+      "shellNetworkAll": "Any public host",
+      "shellRules": "Commands can reach allowed hosts",
+      "shellRulesDetail_one": "{{count}} host is allowed for this chat",
+      "shellRulesDetail_other": "{{count}} hosts are allowed for this chat",
+      "shellUnenforced": "Commands may reach the network",
+      "shellUnenforcedDetail": "The add-on that runs them does not confirm that it blocks the network.",
+      "shellOffline": "Commands have no network",
+      "shellOfflineDetail": "The add-on that runs them blocks the network.",
+      "addon": "{{addon}} add-on",
+      "addonConnections_one": "Uses {{count}} connection",
+      "addonConnections_other": "Uses {{count}} connections",
+      "addonDetail": "Its tools can connect to other services.",
+      "mcpServer": "MCP server {{name}}",
+      "mcpConnector": "Connector {{name}}",
+      "mcpDetail": "Its tools can send data to other services.",
+      "helperMedia": "Image and audio tools use a model that is not local",
+      "helperCollections": "Collection search uses a model that is not local",
+      "clientTools": "LocalAI client tools",
+      "clientToolsDetail_one": "They can call {{count}} model that goes through a proxy",
+      "clientToolsDetail_other": "They can call {{count}} models that go through a proxy",
+      "savedAgents": "Saved agents",
+      "savedAgentsDetail": "They run with their own model and tools.",
+      "adminTools": "LocalAI admin tools",
+      "adminToolsDetail": "They can download models and backends.",
+      "unknownGroup": "Tools: {{group}}",
+      "unknownGroupDetail": "Where these tools connect is not known.",
+      "noTools": "No tools send data out",
+      "noToolsDetail": "Web search, add-ons and MCP servers are off.",
+      "other": "Another reason"
+    }
   }
 }

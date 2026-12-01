@@ -665,10 +665,7 @@
     "details": {
       "title": "Konteks dan kecepatan",
       "context": "Konteks",
-      "contextOf": "{{used}} dari {{limit}} token ({{pct}}%)",
       "contextUsed": "{{used}} token",
-      "contextLeft": "Sisa {{left}} token",
-      "contextHelp": "Konteks adalah apa yang dibaca model pada setiap permintaan: instruksi, obrolan ini sejauh ini, dan hasil alat.",
       "nearFull": "Obrolan ini mendekati batas. Server memadatkan bagian yang lebih lama agar model bisa melanjutkan. Transkrip menyimpan setiap pesan.",
       "limitUnknown": "Server tidak menyebutkan seberapa besar jendela konteksnya.",
       "lastRequest": "Permintaan terakhir",
@@ -682,7 +679,15 @@
       "speed": "Kecepatan",
       "speedLive": "Kecepatan, perkiraan saat streaming",
       "average": "Rata-rata {{count}} permintaan terakhir",
-      "note": "Angka ini berasal dari permintaan yang dilihat halaman ini. Server tidak menyimpannya, jadi memuat ulang akan menghapusnya."
+      "note": "Angka ini berasal dari permintaan yang dilihat halaman ini. Server tidak menyimpannya, jadi memuat ulang akan menghapusnya.",
+      "pct": "{{pct}}%",
+      "pctOf": "konteks terpakai",
+      "usedNoLimit": "token dalam konteks",
+      "contextOfTokens": "{{used}} dari {{limit}} token",
+      "leftShort": "sisa {{left}}",
+      "contextWhat": "Yang dibaca model pada setiap permintaan: instruksi, chat ini, dan hasil alat.",
+      "privacy": "Privasi: {{label}}",
+      "resets": "Kecepatan direset saat dimuat ulang"
     },
     "paused": {
       "after": "setelah {{count}} langkah",
@@ -1078,5 +1083,97 @@
     "toolsGroup": "Plugin",
     "toolsDescribe": "Konektornya di chat ini: {{names}}.",
     "connectorFrom": "Dari plugin {{name}}."
+  },
+  "privacy": {
+    "name": "Privasi: {{label}}",
+    "updated": "Diperbarui saat model atau alat berubah.",
+    "howItWorks": "Cara kerjanya",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "target alias",
+      "vision_alias": "model untuk gambar",
+      "failover": "target failover",
+      "router": "pilihan router",
+      "router_fallback": "cadangan router",
+      "router_classifier": "pengklasifikasi router",
+      "pipeline": "tahap pipeline"
+    },
+    "level": {
+      "local": {
+        "label": "Hanya lokal",
+        "summary": "Semua isi chat ini tetap di server LocalAI ini."
+      },
+      "tools": {
+        "label": "Alat menjangkau luar",
+        "summary": "Model berjalan di sini, tetapi beberapa alat mengirim data ke layanan lain."
+      },
+      "remote": {
+        "label": "Keluar dari server ini",
+        "summary": "Pesan dikirim ke layanan di luar server ini. Anggap pesan itu dibagikan."
+      },
+      "unknown": {
+        "label": "Tidak diketahui",
+        "summary": "Server tidak menyebutkan ke mana data chat ini pergi. Anggap pesan dibagikan."
+      }
+    },
+    "action": {
+      "changeModel": "Ganti model",
+      "turnOff": "Matikan",
+      "manage": "Kelola",
+      "settings": "Pengaturan"
+    },
+    "reason": {
+      "noModel": "Belum ada model yang dipilih",
+      "autoBackend": "backend dipilih saat dimuat",
+      "modelLocal": "Model berjalan di server ini",
+      "chainLocal": "{{count}} model dalam rantainya, semua di server ini",
+      "modelProxy": "Model melewati proxy",
+      "modelProxyVia": "Model yang bisa menerima permintaannya melewati proxy",
+      "proxyTo": "{{model}} · {{backend}} ke {{host}}",
+      "modelExternal": "Model berjalan di backend eksternal",
+      "externalDetail": "{{model}} · {{backend}} di alamat jaringan",
+      "modelUnknown": "Tempat model berjalan tidak diketahui",
+      "unknownDetail": "{{model}} tidak punya konfigurasi di server ini",
+      "modelTooDeep": "Rantai model terlalu panjang untuk diperiksa",
+      "tooDeepDetail": "Pemeriksaan berhenti di {{model}}",
+      "modelTools": "Model punya alat sendiri",
+      "modelToolsDetail": "{{model}} punya alat dalam konfigurasinya yang dapat menjangkau layanan lain",
+      "web": "Pencarian web",
+      "webDetail": "Kueri dikirim ke penyedia pencarian, dan halaman diambil dari situsnya.",
+      "webAddon": "Disediakan oleh add-on {{addon}}",
+      "shellHost": "Perintah berjalan di mesin ini",
+      "shellHostDetail": "Perintah memakai jaringan server ini.",
+      "shellNetwork": "Perintah dapat menjangkau jaringan",
+      "shellNetworkRegistries": "Hanya registri paket",
+      "shellNetworkAll": "Host publik mana pun",
+      "shellRules": "Perintah dapat menjangkau host yang diizinkan",
+      "shellRulesDetail_one": "{{count}} host diizinkan untuk chat ini",
+      "shellRulesDetail_other": "{{count}} host diizinkan untuk chat ini",
+      "shellUnenforced": "Perintah mungkin menjangkau jaringan",
+      "shellUnenforcedDetail": "Add-on yang menjalankannya tidak mengonfirmasi bahwa jaringan diblokir.",
+      "shellOffline": "Perintah tanpa jaringan",
+      "shellOfflineDetail": "Add-on yang menjalankannya memblokir jaringan.",
+      "addon": "Add-on {{addon}}",
+      "addonConnections_one": "Memakai {{count}} koneksi",
+      "addonConnections_other": "Memakai {{count}} koneksi",
+      "addonDetail": "Alatnya dapat terhubung ke layanan lain.",
+      "mcpServer": "Server MCP {{name}}",
+      "mcpConnector": "Konektor {{name}}",
+      "mcpDetail": "Alatnya dapat mengirim data ke layanan lain.",
+      "helperMedia": "Alat gambar dan audio memakai model yang tidak lokal",
+      "helperCollections": "Pencarian koleksi memakai model yang tidak lokal",
+      "clientTools": "Alat klien LocalAI",
+      "clientToolsDetail_one": "Alat ini dapat memanggil {{count}} model yang melewati proxy",
+      "clientToolsDetail_other": "Alat ini dapat memanggil {{count}} model yang melewati proxy",
+      "savedAgents": "Agen tersimpan",
+      "savedAgentsDetail": "Agen bekerja dengan model dan alatnya sendiri.",
+      "adminTools": "Alat admin LocalAI",
+      "adminToolsDetail": "Alat ini dapat mengunduh model dan backend.",
+      "unknownGroup": "Alat: {{group}}",
+      "unknownGroupDetail": "Tujuan koneksi alat ini tidak diketahui.",
+      "noTools": "Tidak ada alat yang mengirim data keluar",
+      "noToolsDetail": "Pencarian web, add-on, dan server MCP mati.",
+      "other": "Alasan lain"
+    }
   }
 }

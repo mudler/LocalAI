@@ -524,7 +524,7 @@ function draftQuery(model, agentId, switches) {
   const q = new URLSearchParams()
   if (model) q.set('model', model)
   if (agentId) q.set('agent_id', agentId)
-  for (const k of ['addons_off', 'builtins_off', 'builtins_on']) {
+  for (const k of ['addons_off', 'mcp_off', 'builtins_off', 'builtins_on']) {
     if (switches?.[k]?.length) q.set(k, switches[k].join(','))
   }
   // The connections enabled for each add-on: one addon:binding pair per binding.
@@ -568,6 +568,14 @@ export const chatAddonsApi = {
   // The connections the chat may use for an add-on that runs with a credential
   // (binding IDs); an empty list clears the choice. The answer is the add-on list.
   setConnections: (chat, addon, connections) => fetchJSON(`/api/chats/${enc2(chat)}/connections`, { method: 'PUT', body: JSON.stringify({ addon, connections }) }),
+}
+
+// Where the data of a chat can go (local, tools or remote) and why. A chat
+// that does not exist yet is read with the model, the agent and the switches
+// of the composer.
+export const chatReachApi = {
+  get: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/reach`),
+  draft: (model, agentId, switches) => fetchJSON(`/api/chats/draft/reach${draftQuery(model, agentId, switches)}`),
 }
 
 // The built-in bash on this machine: the answer to the card that asks before a

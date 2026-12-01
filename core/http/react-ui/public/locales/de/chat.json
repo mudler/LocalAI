@@ -583,10 +583,7 @@
     "details": {
       "title": "Kontext und Tempo",
       "context": "Kontext",
-      "contextOf": "{{used}} von {{limit}} Tokens ({{pct}} %)",
       "contextUsed": "{{used}} Tokens",
-      "contextLeft": "{{left}} Tokens frei",
-      "contextHelp": "Der Kontext ist das, was das Modell bei jeder Anfrage liest: die Anweisungen, diesen Chat bis jetzt und die Ergebnisse der Tools.",
       "nearFull": "Dieser Chat ist nahe am Limit. Der Server fasst den älteren Teil zusammen, damit das Modell weitermachen kann. Das Protokoll behält jede Nachricht.",
       "limitUnknown": "Der Server hat nicht gesagt, wie groß das Kontextfenster ist.",
       "lastRequest": "Letzte Anfrage",
@@ -600,7 +597,15 @@
       "speed": "Tempo",
       "speedLive": "Tempo, geschätzt während des Streamens",
       "average": "Durchschnitt der letzten {{count}} Anfragen",
-      "note": "Diese Werte stammen aus den Anfragen, die diese Seite gesehen hat. Der Server speichert sie nicht, ein Neuladen löscht sie."
+      "note": "Diese Werte stammen aus den Anfragen, die diese Seite gesehen hat. Der Server speichert sie nicht, ein Neuladen löscht sie.",
+      "pct": "{{pct}} %",
+      "pctOf": "des Kontexts belegt",
+      "usedNoLimit": "Tokens im Kontext",
+      "contextOfTokens": "{{used}} von {{limit}} Tokens",
+      "leftShort": "{{left}} frei",
+      "contextWhat": "Was das Modell bei jeder Anfrage liest: Anweisungen, dieser Chat und Werkzeugergebnisse.",
+      "privacy": "Datenschutz: {{label}}",
+      "resets": "Tempo wird beim Neuladen zurückgesetzt"
     },
     "paused": {
       "after": "nach {{count}} Schritten",
@@ -966,5 +971,97 @@
     "toolsGroup": "Plugins",
     "toolsDescribe": "Seine Konnektoren in diesem Chat: {{names}}.",
     "connectorFrom": "Aus dem Plugin {{name}}."
+  },
+  "privacy": {
+    "name": "Datenschutz: {{label}}",
+    "updated": "Wird aktualisiert, wenn sich Modell oder Werkzeuge ändern.",
+    "howItWorks": "So funktioniert es",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "Ziel des Alias",
+      "vision_alias": "Modell für Bilder",
+      "failover": "Failover-Ziel",
+      "router": "Wahl des Routers",
+      "router_fallback": "Rückfall des Routers",
+      "router_classifier": "Klassifikator des Routers",
+      "pipeline": "Stufe der Pipeline"
+    },
+    "level": {
+      "local": {
+        "label": "Nur lokal",
+        "summary": "Alles in diesem Chat bleibt auf diesem LocalAI-Server."
+      },
+      "tools": {
+        "label": "Werkzeuge nach außen",
+        "summary": "Das Modell läuft hier, aber einige Werkzeuge senden Daten an andere Dienste."
+      },
+      "remote": {
+        "label": "Verlässt diesen Server",
+        "summary": "Nachrichten gehen an einen Dienst außerhalb dieses Servers. Behandeln Sie sie als geteilt."
+      },
+      "unknown": {
+        "label": "Nicht bekannt",
+        "summary": "Der Server hat nicht gesagt, wohin die Daten dieses Chats gehen. Behandeln Sie Nachrichten als geteilt."
+      }
+    },
+    "action": {
+      "changeModel": "Modell ändern",
+      "turnOff": "Ausschalten",
+      "manage": "Verwalten",
+      "settings": "Einstellungen"
+    },
+    "reason": {
+      "noModel": "Kein Modell gewählt",
+      "autoBackend": "Backend wird beim Laden gewählt",
+      "modelLocal": "Das Modell läuft auf diesem Server",
+      "chainLocal": "{{count}} Modelle in seiner Kette, alle auf diesem Server",
+      "modelProxy": "Das Modell läuft über einen Proxy",
+      "modelProxyVia": "Ein Modell, an das es weitergeben kann, läuft über einen Proxy",
+      "proxyTo": "{{model}} · {{backend}} an {{host}}",
+      "modelExternal": "Das Modell läuft auf einem externen Backend",
+      "externalDetail": "{{model}} · {{backend}} an einer Netzwerkadresse",
+      "modelUnknown": "Wo das Modell läuft, ist nicht bekannt",
+      "unknownDetail": "{{model}} hat auf diesem Server keine Konfiguration",
+      "modelTooDeep": "Die Modellkette ist zu lang für die Prüfung",
+      "tooDeepDetail": "Die Prüfung endet bei {{model}}",
+      "modelTools": "Das Modell hat eigene Werkzeuge",
+      "modelToolsDetail": "{{model}} hat Werkzeuge in seiner Konfiguration, die andere Dienste erreichen können",
+      "web": "Websuche",
+      "webDetail": "Suchanfragen gehen an den Suchanbieter, Seiten werden von ihren Websites geladen.",
+      "webAddon": "Bereitgestellt vom Add-on {{addon}}",
+      "shellHost": "Befehle laufen auf diesem Rechner",
+      "shellHostDetail": "Sie haben das Netzwerk dieses Servers.",
+      "shellNetwork": "Befehle können das Netzwerk erreichen",
+      "shellNetworkRegistries": "Nur Paket-Registries",
+      "shellNetworkAll": "Jeder öffentliche Host",
+      "shellRules": "Befehle können erlaubte Hosts erreichen",
+      "shellRulesDetail_one": "{{count}} Host ist für diesen Chat erlaubt",
+      "shellRulesDetail_other": "{{count}} Hosts sind für diesen Chat erlaubt",
+      "shellUnenforced": "Befehle können das Netzwerk erreichen",
+      "shellUnenforcedDetail": "Das Add-on, das sie ausführt, bestätigt nicht, dass es das Netzwerk sperrt.",
+      "shellOffline": "Befehle haben kein Netzwerk",
+      "shellOfflineDetail": "Das Add-on, das sie ausführt, sperrt das Netzwerk.",
+      "addon": "Add-on {{addon}}",
+      "addonConnections_one": "Nutzt {{count}} Verbindung",
+      "addonConnections_other": "Nutzt {{count}} Verbindungen",
+      "addonDetail": "Seine Werkzeuge können sich mit anderen Diensten verbinden.",
+      "mcpServer": "MCP-Server {{name}}",
+      "mcpConnector": "Connector {{name}}",
+      "mcpDetail": "Seine Werkzeuge können Daten an andere Dienste senden.",
+      "helperMedia": "Bild- und Audiowerkzeuge nutzen ein nicht lokales Modell",
+      "helperCollections": "Die Suche in Sammlungen nutzt ein nicht lokales Modell",
+      "clientTools": "LocalAI-Client-Werkzeuge",
+      "clientToolsDetail_one": "Sie können {{count}} Modell aufrufen, das über einen Proxy läuft",
+      "clientToolsDetail_other": "Sie können {{count}} Modelle aufrufen, die über einen Proxy laufen",
+      "savedAgents": "Gespeicherte Agenten",
+      "savedAgentsDetail": "Sie arbeiten mit eigenem Modell und eigenen Werkzeugen.",
+      "adminTools": "LocalAI-Verwaltungswerkzeuge",
+      "adminToolsDetail": "Sie können Modelle und Backends herunterladen.",
+      "unknownGroup": "Werkzeuge: {{group}}",
+      "unknownGroupDetail": "Wohin sich diese Werkzeuge verbinden, ist nicht bekannt.",
+      "noTools": "Kein Werkzeug sendet Daten nach außen",
+      "noToolsDetail": "Websuche, Add-ons und MCP-Server sind aus.",
+      "other": "Ein anderer Grund"
+    }
   }
 }

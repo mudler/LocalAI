@@ -142,6 +142,14 @@ The chat page (`/app/chats/<id>`) shows one chat.
   The next model call clears the node, even within the same turn. With
   disclosure off, no node appears. The `inference_routed` and `usage` events
   carry the ID in `node` and the name in `node_name`.
+  Click the meter to open **Context and speed**: how full the context is,
+  and the model, node, tokens, prompt processing and speed of the last
+  request. The figures come from the requests this page saw, so a reload
+  clears the speed.
+- **The privacy shield** at the left of the foot says where the data of the
+  chat can go: **Local only**, **Tools reach outside** or **Leaves this
+  server**. Click it for the reasons and a way to change each one. See
+  [Where the data of a chat goes](#where-the-data-of-a-chat-goes).
 - **Tools, Skills and Sub-agents** menus over the message box switch tools and
   skills for this chat (see [Tools in a chat]({{% relref "/features/chats-and-agents/chats-tools#switch-tools-off-for-one-chat" %}}); a skill is switched by its `id`, and the Skills menu has Select all, Disable all and a search), and list
   the sub-agents of the chat with their transcript and a **Stop** for a
@@ -235,6 +243,44 @@ answers `404`. Requests made on the user's behalf go through the same
 model access rules and quotas as a direct request to `/v1/chat/completions`.
 
 With authentication off, chats belong to one anonymous owner.
+
+## Where the data of a chat goes
+
+The shield in the foot of a chat shows one of three levels. The server
+decides the level (`GET /api/chats/{id}/reach`, and
+`GET /api/chats/draft/reach` for a new chat) and reads it again when the
+model, the tools or the network of the chat change.
+
+| Level | When |
+|---|---|
+| **Local only** (shield with a tick) | Every model a turn can reach runs on a backend of this instance or of its cluster, and nothing that is on in the chat is known to send data outside. |
+| **Tools reach outside** (shield with `!`) | The model runs here, but a tool that is on can send data to another service, or the server cannot tell that it cannot. |
+| **Leaves this server** (shield with `?`) | The model, or a model it can hand the request to, is served outside this server, or the server cannot tell where it runs. |
+
+The server is cautious: what it cannot establish is never **Local only**.
+**Leaves this server** wins over **Tools reach outside**.
+
+- **The model.** The server follows the chat's model through its alias, its
+  image model, its failover targets, its router candidates, fallback and
+  classifier, and its pipeline stages. Any of them can receive a request. A
+  model on a proxy backend (`cloud-proxy`, `localai-proxy`), on an external
+  gRPC backend at a network address, or with no configuration makes the chat
+  **Leaves this server**. Administrators also see the host the proxy
+  forwards to.
+- **The tools.** These make the chat **Tools reach outside**: web search and
+  fetch; an add-on with tools (add-ons do not declare where their tools
+  connect); an MCP server of the model or one of your connectors; tools in
+  the model's own configuration; commands that run on this machine, or in a
+  sandbox with network (registries, all, or an allowed host) or that does not
+  confirm that it blocks the network; the image, audio or collection tools
+  when their helper model is not local; the LocalAI client tools when a model
+  of this instance goes through a proxy; saved agents; and the LocalAI admin
+  tools. Files, memory, projects, history, triggers and sub-agents stay on
+  the server.
+- **What it does not cover.** A model on a backend of this instance can
+  still run on a worker of the cluster. The level does not look at what a
+  model does with its input, or at a tool's own settings beyond the ones
+  above.
 
 ## Memory settings
 
