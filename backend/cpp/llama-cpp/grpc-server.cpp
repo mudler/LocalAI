@@ -820,6 +820,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // Prefix sharing between live slots and load-adaptive drafting (serving_policy.h).
     std::optional<bool> slot_attach;
     std::optional<int> spec_max_streams;
+    // Adaptive draft length (draft_policy.h, patches/0017). Off by default.
+    bool spec_adaptive = false;
     // Order of waiting requests and the per-request prefill cap (serving_policy.h).
     std::optional<bool> admission_order;
     std::optional<int> prefill_cap;
@@ -1057,6 +1059,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 spec_max_streams = *n;
             } else {
                 SRV_WRN("spec_max_streams: ignoring invalid value '%s' (expected a non-negative integer)\n", optval_str.c_str());
+            }
+        } else if (!strcmp(optname, "spec_adaptive")) {
+            if (const auto v = llama_grpc::parse_switch(optval_str)) {
+                spec_adaptive = *v;
+            } else {
+                SRV_WRN("spec_adaptive: ignoring invalid value '%s' (expected true or false)\n", optval_str.c_str());
             }
         } else if (!strcmp(optname, "paged_preempt")) {
             if (const auto v = llama_grpc::parse_switch(optval_str)) {
@@ -2280,6 +2288,14 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     (void) admission_order;
     (void) prefill_cap;
     (void) lazy_idle_save;
+#endif
+
+#if LOCALAI_HAS_SPEC_ADAPTIVE
+    params.spec_adaptive = spec_adaptive;
+#else
+    if (spec_adaptive) {
+        SRV_WRN("%s", "spec_adaptive: this llama.cpp build has no adaptive draft length, ignoring\n");
+    }
 #endif
 
 #ifndef LOCALAI_LLAMA_CPP_NO_SCORE_TASK

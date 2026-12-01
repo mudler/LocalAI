@@ -23,6 +23,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
+| `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off by default. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0` runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0` runs the upstream code. Rules below. |
 
@@ -90,6 +91,112 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 `-o FLASH_ATTN_EXT`. 0071 depends on the layout of the vec reduce buffer and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
+
+## Rules for 0017
+
+The upstream server drafts up to a fixed `n_max` tokens per step (a
+probability floor `p_min` can stop a draft model earlier). With
+`spec_adaptive` on, the server asks `draft_policy.h` (LocalAI-owned, tested by
+`draft_policy_test.cpp`, copied to `tools/server/` by `prepare.sh`) for the
+draft length of each decoding slot at every step. The policy keeps:
+
+- per slot, the acceptance of each draft position, with exponential decay
+  (0.9 per verify step), shrunk towards a server-wide estimate (0.98), which a
+  new request starts from;
+- the wall time of a decode step (decode, drafter `process()` and sampling)
+  by the number of tokens in the batch, bucketed by the number of decoding
+  slots and the mean context length; only steps without prompt tokens count;
+- the wall time of the drafter by the longest draft, by slot bucket;
+- a calibration of the drafter's top-candidate probability against the
+  observed acceptance, when the drafter reports it.
+
+It picks the lengths that maximise `(slots + expected accepted tokens) /
+(drafter time + step time)`, jointly for all slots (greedy by marginal gain),
+and drafts nothing unless that beats plain decoding by 5%. A slot that falls
+back drafts a 4-token probe after 8, 16, ... up to 128 plain steps; a probe
+that produced no draft (an n-gram drafter found no match) is asked for again at
+the next step, since it cost nothing. After the
+drafter ran, drafts with probabilities are cut where the next token is not
+worth its verify time. The length reaches the drafters through the existing
+per-sequence limit (`common_speculative_draft_params::n_max`), which every
+drafter type honours (the generic truncation in `common_speculative_draft()`),
+so draft-simple, eagle3, MTP, DFlash, DSpark, DFlash2, LiliCorr and every
+n-gram type work with it. `spec_max_streams` (0002) caps first: while drafting
+is paused, every cap is 0 and the policy only measures plain steps.
+
+With the field off (the default in `common.h` and in LocalAI) the server takes
+the upstream path: the only added work is two `ggml_time_us()` calls per step
+and one per draft, whose results are discarded.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| S1 | `spec_adaptive` in `common.h`, `--spec-adaptive` in `arg.cpp` | The field, off by default, and its flag (`LLAMA_ARG_SPEC_ADAPTIVE`). |
+| S2 | `result_p` in `speculative.h` and `speculative.cpp` | Optional output of the drafter's top-candidate probability per drafted token, filled by draft-simple, eagle3, MTP, DFlash and DSpark next to `result`. Last field of the struct, so the server's positional initialiser is unchanged. |
+| S8 | `judge acceptance on the verified part` in `speculative.cpp` | ngram-mod cuts its own draft to `n_max` before it records the draft length, only when `result_p` is set (spec_adaptive). Otherwise its acceptance check (`n_accepted / n_draft_last` below 0.25 five times) sees a 64-token draft of which only the capped part was verified, and resets its n-gram table again and again. |
+| S3 | `spec_policy.plan` in `pre_decode()` | Before the slot scan: the generating slots, their cap (`get_n_draft_max()` and `common_speculative_n_max()`, 0 while paused or replaying a draft) and context length go in, a length per slot comes out (`spec_k`). Every 4096 steps one log line says what the policy chose (`spec_policy.report`). |
+| S4 | `spec_k[slot.id]` at `n_draft_max` | The length caps `n_draft_max` for a fresh draft only; a pending (replayed) draft is left alone. 0 skips drafting for the slot. |
+| S5 | `observe_draft`, `spec_policy.trim` after `common_speculative_draft` | Drafter wall time; then the cut of fresh drafts by probability (`spec_draft` and `spec_draft_q` shortened together, before the checkpoints and `n_draft_tokens`). |
+| S6 | `spec_n_decode`, `observe_step` in `update_slots()` | Wall time of the decode loop and `post_decode()`, recorded only when the batch held decode tokens alone. |
+| S7 | `observe_accept` in `post_decode()` | Drafted and accepted counts (and the probabilities) of each verify, before the rollback branch, skipped on a replay and with synthetic acceptance. |
+
+`server-context.cpp` gets 51 lines, above the target of about 30: the plan
+(S3) and the cut (S5) each need a loop over the slots to build the policy's
+input, and keeping them in the server avoids exposing slot internals to the
+header. Everything else is one or two lines per hook.
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `common_speculative_draft()` truncates every drafter's result to
+   `dp.n_max` when it is positive (the generic path after `impl->draft()`).
+   A drafter that ignores `dp.n_max` while drafting (MTP, DFlash) still
+   drafts its full length, then gets cut: correct, but the drafter time does
+   not shrink.
+2. `pre_decode()` fills `common_speculative_get_draft_params()` with a
+   positional initialiser; S2 adds its field after `seed`.
+3. `post_decode()` verifies a draft with `common_sampler_sample_and_accept_n*`
+   and returns before `common_speculative_accept()` on a rollback with a
+   checkpoint (replay); S7 sits before that branch and skips the replay pass.
+4. A slot's `spec_draft` is non-empty at the start of `pre_decode()` only for
+   a replay; S3 and S4 leave such a slot alone.
+5. The decode loop of `update_slots()` (`decode()` then `post_decode()` per
+   `n_batch` chunk) is one step; S6 wraps it.
+
+ngram-map-k and ngram-map-k4v remember how many tokens of a value were
+accepted and draft no more than that next time, so a short cap of the policy
+(a probe) can shorten their later drafts too. Not measured.
+
+Greedy output does not depend on the draft length (verification accepts the
+target's argmax), except where a different verify batch shape rounds the
+logits differently at a near tie, as with any change of `n_max`.
+
+Measured on NVIDIA Thor (sm_110), Qwen3-8B Q4_K_M, `llama-server` from one
+binary with and without `--spec-adaptive`, 8 slots, 16384 context, 8 prompts
+of 256 tokens per round with 1, 4 or 8 in flight, temperature 0, median of 3
+rounds (total tokens per second; each round uses prompts no earlier round
+used, so n-gram tables do not learn the answers):
+
+| Drafter, prompts | 1 stream | 4 streams | 8 streams |
+|---|---|---|---|
+| Qwen3-0.6B Q8_0 draft, `n_max` 8, prose | +32.9% (42.9 vs 32.3) | +22.1% (53.9 vs 44.1) | +58.7% (138.5 vs 87.3) |
+| Qwen3-0.6B Q8_0 draft, `n_max` 8, code edits | +0.2% | -5.9% (91.7 vs 97.5) | +0.4% |
+| ngram-mod, code edits | +0.1% | -11.6% (100.7 vs 113.9) | -7.8% (102.3 vs 111.0) |
+| ngram-mod, prose | 0.0% | +0.1% | +0.3% |
+
+The policy stops a draft model that does not pay on prose, but on code
+edits with several streams it is slower than fixed drafting, so the default
+stays off. Without drafting at all, prose at 4 and 8 streams is faster still
+(68.6 and 249.0 tokens per second): the draft model's `process()` of every
+target batch runs whether the policy drafts or not, which only
+`spec_max_streams` (0002) or no draft model avoids. A suspect for the
+multi-stream loss is the cost of the plan itself (a greedy pass over up to
+512 draft positions per step, each with an interpolation scan of the cost
+table); profile it before turning the default on.
+
+Drop 0017 when upstream chooses the draft length from measured cost
+(ggml-org/llama.cpp#27210 adaptive MTP depth, #33352 adaptive n-gram and
+#33429 cover parts of it; probe: an adaptive or `n_max` decision in
+`common/speculative.cpp` or `tools/server/server-context.cpp`), and map
+`spec_adaptive` to the upstream switch.
 
 ## Rules for 0008
 

@@ -179,6 +179,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(prompt_cache_policy_test PRIVATE cxx_std_17)
     add_test(NAME prompt_cache_policy_test COMMAND prompt_cache_policy_test)
 
+    add_executable(draft_policy_test draft_policy_test.cpp draft_policy.h)
+    target_include_directories(draft_policy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(draft_policy_test PRIVATE cxx_std_17)
+    add_test(NAME draft_policy_test COMMAND draft_policy_test)
+
     add_executable(slot_cache_test slot_cache_test.cpp slot_cache.h)
     target_include_directories(slot_cache_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(slot_cache_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json

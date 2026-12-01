@@ -564,6 +564,7 @@ These are set via the `options:` array in the model configuration (format: `key:
 | `spec_n_min` / `draft_min` | int | 0 | Minimum draft tokens required to use speculation |
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |
 | `spec_p_split` | float | 0.1 | Split probability for tree-based branching |
+| `spec_adaptive` | bool | false | Choose the draft length of each request at every step from the measured acceptance and step time, up to `spec_n_max`. Drafting stops while it does not pay and is tried again later. Works with every `spec_type`. |
 
 **Draft-model options** (apply when `spec_type=draft`, i.e. a `draft_model` is configured)
 

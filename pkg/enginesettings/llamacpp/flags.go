@@ -465,6 +465,11 @@ var flags = []es.Flag{
 		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses.",
 	},
 	{
+		Key: "spec_adaptive", Target: es.TargetOption, Path: "options", Option: "spec_adaptive",
+		Type: es.TypeBool, Default: "off", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "Pick each request's draft length at every step from the measured acceptance and step time, up to the most draft tokens. Drafting stops while it does not pay.",
+	},
+	{
 		Key: "spec_n_max", Target: es.TargetOption, Path: "options", Option: "spec_n_max",
 		CLI: []string{"--spec-draft-n-max", "--draft", "--draft-n", "--draft-max"}, Type: es.TypeInt, Min: es.F64(0), Default: "3", Group: GroupSpeculative,
 		OptionAliases: []string{"draft_max"},
