@@ -549,7 +549,10 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		config.Grammar = input.Grammar
-		config.ResponseFormatGrammar = responseFormatGrammar
+		// llama.cpp rejects response_format together with tools, so only hand
+		// response_format to the backend when the request sends no tools. With
+		// tools the Go grammar stays in place, as before.
+		config.ResponseFormatGrammar = responseFormatGrammar && len(input.Tools) == 0
 
 		if shouldUseFn {
 			xlog.Debug("Response needs to process functions")

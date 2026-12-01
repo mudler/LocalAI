@@ -341,6 +341,8 @@ curl http://localhost:8080/v1/chat/completions -H "Content-Type: application/jso
 
 On the llama.cpp backend, a grammar that LocalAI builds from a JSON schema (tool calls, `response_format` and `grammar_json_functions`) uses llguidance when the backend build has it. With `grammar_engine:llguidance`, the tool-call grammars that llama.cpp builds from the chat template use llguidance too. Set `grammar_engine:gbnf` in the `options` of the model to keep the GBNF engine for every grammar. See [Grammar engine]({{% relref "/models/capabilities/text/text-generation" %}}#grammar-engine).
 
+On the llama.cpp backend with `use_jinja:true`, a request that sets `response_format` (`json_object` or `json_schema`) and sends no tools hands `response_format` to llama.cpp instead of the grammar that LocalAI builds. llama.cpp then applies the JSON constraint after the thinking block, so a thinking model returns the JSON in `content`. A request that also sends tools keeps the grammar that LocalAI builds.
+
 Grammars and function tools can be used as well in conjunction with vision APIs:
 
 ```bash

@@ -156,4 +156,62 @@ var _ = Describe("ChatEndpoint response_format with thinking", func() {
 
 		Expect(capturedCfg.ResponseFormatGrammar).To(BeFalse())
 	})
+
+	It("keeps the Go grammar when the request sends tools and no_grammar is set", func() {
+		var capturedCfg config.ModelConfig
+		reply := `{"answer":"ok"}`
+
+		backend.ModelInferenceFunc = func(
+			ctx context.Context, s string, messages schema.Messages,
+			images, videos, audios []string,
+			loader *model.ModelLoader, c *config.ModelConfig, cl *config.ModelConfigLoader,
+			o *config.ApplicationConfig,
+			tokenCallback func(string, backend.TokenUsage) bool,
+			tools, toolChoice string,
+			logprobs, topLogprobs *int,
+			logitBias map[string]float64,
+			metadata map[string]string,
+		) (func() (backend.LLMResponse, error), error) {
+			capturedCfg = *c
+			return func() (backend.LLMResponse, error) {
+				if tokenCallback != nil {
+					tokenCallback(reply, backend.TokenUsage{})
+				}
+				return backend.LLMResponse{Response: reply}, nil
+			}, nil
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		DeferCleanup(cancel)
+
+		cfg := &config.ModelConfig{
+			Name:              "tools-no-grammar-rf",
+			Backend:           "llama-cpp",
+			ResponseFormatMap: map[string]any{"type": "json_object"},
+		}
+		cfg.FunctionsConfig.GrammarConfig.NoGrammar = true
+		lookup := functions.Function{
+			Name:       "lookup",
+			Parameters: map[string]any{"type": "object", "properties": map[string]any{"q": map[string]any{"type": "string"}}},
+		}
+		input := &schema.OpenAIRequest{
+			PredictionOptions: schema.PredictionOptions{BasicModelRequest: schema.BasicModelRequest{Model: "tools-no-grammar-rf"}},
+			Messages:          userMessages("Call lookup"),
+			Functions:         []functions.Function{lookup},
+			Tools:             []functions.Tool{{Type: "function", Function: lookup}},
+			Context:           ctx,
+			Cancel:            cancel,
+		}
+
+		e := echo.New()
+		rec := httptest.NewRecorder()
+		c := e.NewContext(httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader("{}")), rec)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
+
+		Expect(ChatEndpoint(nil, nil, templates.NewEvaluator(GinkgoT().TempDir()), config.NewApplicationConfig(), nil, nil, nil, nil)(c)).To(Succeed())
+
+		Expect(capturedCfg.Grammar).NotTo(BeEmpty())
+		Expect(capturedCfg.ResponseFormatGrammar).To(BeFalse())
+	})
 })
