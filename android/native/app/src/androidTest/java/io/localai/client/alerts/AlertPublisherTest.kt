@@ -4,12 +4,16 @@ package io.localai.client.alerts
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.os.Build
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.localai.client.MainActivity
 import io.localai.client.R
 import org.junit.After
@@ -20,11 +24,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
  * Posts real alerts on the emulator and reads them back from the
  * NotificationManager: channel, privacy, one entry per operation, the
- * View details action and the activity it opens.
+ * View details action, and a tap in the shade that opens the app.
  */
 @RunWith(AndroidJUnit4::class)
 @MediumTest
@@ -100,23 +105,51 @@ class AlertPublisherTest {
     }
 
     @Test
-    fun viewDetailsOpensTheApp() {
-        publisher.apply(SERVER, JobAction.ShowResult("$SCOPE:5", AlertKind.FAILED), "/app/models")
-        val n = eventually { alerts().singleOrNull { it.tag == "$SCOPE:5" } }
+    fun viewDetailsIsTheAppActivityIntent() {
+        val tag = "$SCOPE:5"
+        publisher.apply(SERVER, JobAction.ShowResult(tag, AlertKind.FAILED), "/app/models")
+        val n = eventually { alerts().singleOrNull { it.tag == tag } }
 
+        val intent = publisher.detailsIntent(SERVER, "/app/models")
+        assertEquals(MainActivity::class.java.name, intent.component?.className)
+        assertEquals(AlertPublisher.ACTION_OPEN, intent.action)
+        assertEquals(SERVER, intent.getStringExtra(AlertPublisher.EXTRA_SERVER))
+        assertEquals("/app/models", intent.getStringExtra(AlertPublisher.EXTRA_PATH))
+        assertEquals(TOKEN, intent.getStringExtra(AlertPublisher.EXTRA_TOKEN))
+        // FLAG_NO_CREATE returns the PendingIntent the system already holds for
+        // this activity intent and request code, so equality proves the posted
+        // tap and action target it.
+        val held = PendingIntent.getActivity(app, tag.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+        assertNotNull("no activity PendingIntent for the alert", held)
+        assertEquals(held, n.notification.contentIntent)
+        assertEquals(held, n.notification.actions[0].actionIntent)
+    }
+
+    /** A tap in the real shade: the system UI sends the intent, as on a phone. */
+    @Test
+    fun tapInShadeOpensTheApp() {
+        val tag = "$SCOPE:6"
+        publisher.apply(SERVER, JobAction.ShowResult(tag, AlertKind.FAILED), "/app/models")
+        eventually { alerts().singleOrNull { it.tag == tag } }
+
+        val device = UiDevice.getInstance(instrumentation)
         val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
         try {
-            n.notification.actions[0].actionIntent.send()
+            device.openNotification()
+            val action = device.wait(Until.findObject(By.text(Pattern.compile("view details", Pattern.CASE_INSENSITIVE))), TIMEOUT_MS)
+            // A collapsed entry hides its actions; the body opens the same intent.
+            val target = action ?: device.wait(Until.findObject(By.text(app.getString(R.string.alerts_title_failed))), TIMEOUT_MS)
+            assertNotNull("the alert is not in the shade", target)
+            target.click()
             val activity = instrumentation.waitForMonitorWithTimeout(monitor, TIMEOUT_MS)
-            assertNotNull("View details did not open MainActivity", activity)
-            val intent = activity.intent
-            assertEquals(AlertPublisher.ACTION_OPEN, intent.action)
-            assertEquals(SERVER, intent.getStringExtra(AlertPublisher.EXTRA_SERVER))
-            assertEquals("/app/models", intent.getStringExtra(AlertPublisher.EXTRA_PATH))
-            assertEquals(TOKEN, intent.getStringExtra(AlertPublisher.EXTRA_TOKEN))
+            assertNotNull("a tap on the alert did not open MainActivity", activity)
+            assertEquals(AlertPublisher.ACTION_OPEN, activity.intent.action)
+            assertEquals(SERVER, activity.intent.getStringExtra(AlertPublisher.EXTRA_SERVER))
+            assertEquals("/app/models", activity.intent.getStringExtra(AlertPublisher.EXTRA_PATH))
             activity.finish()
         } finally {
             instrumentation.removeMonitor(monitor)
+            device.pressHome()
         }
     }
 

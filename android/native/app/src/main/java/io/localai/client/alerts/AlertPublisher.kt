@@ -94,16 +94,18 @@ class AlertPublisher(context: Context, private val token: () -> String) : AlertS
         }
     }
 
-    private fun openIntent(serverId: String, path: String, tag: String): PendingIntent {
-        val i = Intent(app, MainActivity::class.java)
+    private fun openIntent(serverId: String, path: String, tag: String): PendingIntent =
+        // One request code per alert, so two alerts never share their extras.
+        PendingIntent.getActivity(app, tag.hashCode(), detailsIntent(serverId, path), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** The activity intent behind the tap and View details. Internal so the emulator test can match the posted PendingIntent. */
+    internal fun detailsIntent(serverId: String, path: String): Intent =
+        Intent(app, MainActivity::class.java)
             .setAction(ACTION_OPEN)
             .putExtra(EXTRA_SERVER, serverId)
             .putExtra(EXTRA_PATH, path)
             .putExtra(EXTRA_TOKEN, token())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        // One request code per alert, so two alerts never share their extras.
-        return PendingIntent.getActivity(app, tag.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
 
     /** Creates the channels once. A channel the person changed or blocked is never recreated. */
     private fun ensureChannels() {
