@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { backendControlApi, modelsApi } from '../utils/api'
+import { deleteModel as deleteAndWatch } from '../utils/modelDelete'
 
 // The lifecycle actions of an installed model: load it, stop it, turn it off,
 // pin it, remove it. The Installed table and the model page share this so a
@@ -33,8 +34,11 @@ export function useModelActions({ addToast, afterAction }) {
     setPending(modelName, true)
     setActionErrors(previous => ({ ...previous, [modelName]: null }))
     try {
-      await request()
-      if (successMessage) addToast(successMessage, 'success')
+      const result = await request()
+      // successMessage may depend on the answer: a string, or a function of the
+      // result that gives [message, tone].
+      const [message, tone] = typeof successMessage === 'function' ? successMessage(result) : [successMessage, 'success']
+      if (message) addToast(message, tone)
       await after.current?.()
       return true
     } catch (err) {
@@ -105,8 +109,12 @@ export function useModelActions({ addToast, afterAction }) {
         const deleted = await runAction(
           modelName,
           t('lifecycle.actionNames.delete'),
-          () => modelsApi.deleteByName(modelName),
-          t('lifecycle.toasts.deleted', { model: modelName }),
+          () => deleteAndWatch(modelName, { remove: modelsApi.deleteByName, getStatus: modelsApi.getJobStatus }),
+          // A delete behind other model operations waits in the queue, and its
+          // files stay until it runs: say so instead of "deleted".
+          result => result?.state === 'queued'
+            ? [t('lifecycle.toasts.deleteQueued', { model: modelName }), 'info']
+            : [t('lifecycle.toasts.deleted', { model: modelName }), 'success'],
         )
         if (deleted) onDeleted?.()
       },

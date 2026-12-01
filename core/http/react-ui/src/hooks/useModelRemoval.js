@@ -15,7 +15,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 //
 //   deleteModel(id)   the existing delete call
 //   loadRunning()     resolves to a Set of the model ids loaded right now
-//   onSettled(result) { removed, failed: [{ id, message }], skipped: [id] }
+//   onSettled(result) { removed, queued: [id], failed: [{ id, message }], skipped: [id] }
+//                     queued are the deletes that wait behind other model
+//                     operations (deleteModel resolved with state 'queued').
 //   onAbandoned(ids)  the page was left with a batch waiting
 //
 // Returns { pending, start, undo, commit }. pending is null, or
@@ -46,6 +48,7 @@ export function useModelRemoval({ deleteModel, loadRunning, onSettled, onAbandon
     batch.phase = 'removing'
     setPending({ ...batch })
     const removed = []
+    const queued = []
     const failed = []
     const skipped = []
     // Looked at once, when the window ends, not when the batch was chosen.
@@ -61,15 +64,16 @@ export function useModelRemoval({ deleteModel, loadRunning, onSettled, onAbandon
         continue
       }
       try {
-        await latest.current.deleteModel(id)
-        removed.push(id)
+        const result = await latest.current.deleteModel(id)
+        if (result?.state === 'queued') queued.push(id)
+        else removed.push(id)
       } catch (err) {
         failed.push({ id, message: err?.message || '' })
       }
     }
     ref.current = null
     setPending(null)
-    latest.current.onSettled?.({ removed, failed, skipped })
+    latest.current.onSettled?.({ removed, queued, failed, skipped })
   }, [])
 
   useEffect(() => () => {

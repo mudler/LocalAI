@@ -30,7 +30,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Model configs reloaded"
+      "deleted": "Deleted {{model}}", "reloaded": "Model configs reloaded",
+      "deleteQueued": "The delete of {{model}} is queued. It starts when the model operations that run now end, and the files stay on disk until then. Activity shows its progress."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -524,6 +525,8 @@
       "removing_other": "Deleting {{count}} models...",
       "removed_one": "Deleted {{count}} model.",
       "removed_other": "Deleted {{count}} models.",
+      "queued_one": "The delete of {{models}} is queued. It starts when the model operations that run now end, and the files stay on disk until then. Activity shows its progress.",
+      "queued_other": "The delete of {{count}} models is queued: {{models}}. It starts when the model operations that run now end, and the files stay on disk until then. Activity shows its progress.",
       "failed": "Could not delete {{model}}: {{message}}",
       "skipped": "Not deleted, because they were loaded in the meantime: {{models}}",
       "abandoned_one": "You left the page, so {{count}} model was not deleted.",

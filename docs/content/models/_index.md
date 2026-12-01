@@ -230,6 +230,12 @@ frees. Removal then waits 30 seconds, during which you can undo it; the delete
 request is sent only when that time ends. If you leave the page during the wait,
 nothing is deleted.
 
+A delete is a job in the same queue as installs and upgrades. When the model
+operations that run now take every slot (a long download, for example), the
+delete waits for them, and the files stay on disk until it runs. The page then
+says that the delete is queued, not that the model was deleted, and **Activity**
+shows the queued delete until it ends. A delete that fails shows its error.
+
 ## LFM2.5-24B-A2B
 
 [LiquidAI LFM2.5-24B-A2B](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B)
@@ -1343,8 +1349,9 @@ Returns a json containing the error, and if the job is being processed:
 {"error":null,"processed":true,"message":"completed"}
 ```
 
-Installations are processed one at a time. A job submitted while another install
-is still running is reported as queued until the installer picks it up:
+Model operations (installs, upgrades and deletes) run in a bounded number of
+slots. A job submitted while the slots are taken, for example a delete sent
+during a long download, is reported as queued until a slot is free:
 
 ```json
 {"error":null,"processed":false,"message":"queued","phase":"queued"}

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { fromState } from '../utils/editorNav'
 import { modelPath } from '../utils/modelWalk'
 import { modelsApi, systemApi } from '../utils/api'
+import { deleteModel as deleteAndWatch } from '../utils/modelDelete'
 import { safeHref } from '../utils/url'
 import { useDebouncedCallback } from '../hooks/useDebounce'
 import { useOperations } from '../hooks/useOperations'
@@ -876,7 +877,7 @@ export default function Models() {
   // Removal from the cleanup sheet. The delete itself is the call the row menu
   // uses; this hook only adds the wait before it (see useModelRemoval).
   const removal = useModelRemoval({
-    deleteModel: id => modelsApi.deleteByName(id),
+    deleteModel: id => deleteAndWatch(id, { remove: modelsApi.deleteByName, getStatus: modelsApi.getJobStatus }),
     loadRunning: async () => {
       const ids = new Set()
       try {
@@ -889,9 +890,10 @@ export default function Models() {
       } catch { /* see useModelRemoval */ }
       return ids
     },
-    onSettled: ({ removed, failed, skipped }) => {
+    onSettled: ({ removed, queued = [], failed, skipped }) => {
       setRefreshToken(n => n + 1)
       if (removed.length > 0) addToast(t('cleanup.toasts.removed', { count: removed.length }), 'success')
+      if (queued.length > 0) addToast(t('cleanup.toasts.queued', { count: queued.length, models: queued.join(', ') }), 'info')
       for (const f of failed) addToast(t('cleanup.toasts.failed', { model: f.id, message: f.message }), 'error')
       if (skipped.length > 0) addToast(t('cleanup.toasts.skipped', { models: skipped.join(', ') }), 'warning')
     },

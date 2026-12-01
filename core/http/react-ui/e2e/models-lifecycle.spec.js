@@ -257,6 +257,43 @@ test.describe('Models lifecycle', () => {
     await expect(installedPane(page).getByRole('heading', { name: 'beta', exact: true })).toHaveCount(0)
   })
 
+  test('says a delete is queued, not done, while other model operations run', async ({ page }) => {
+    await page.route('**/models/delete/beta', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ uuid: 'del-1', status: '/models/jobs/del-1' }),
+    }))
+    await page.route('**/models/jobs/del-1', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ phase: 'queued', message: 'queued', processed: false, deletion: true, gallery_element_name: 'beta' }),
+    }))
+    await page.goto('/app/models?view=installed&model=beta')
+
+    await installedPane(page).getByRole('button', { name: 'Actions for beta' }).click()
+    await page.getByRole('menuitem', { name: 'Delete model' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete model' }).click()
+
+    await expect(page.getByText('The delete of beta is queued.')).toBeVisible()
+    await expect(page.getByText('Deleted beta', { exact: true })).toHaveCount(0)
+  })
+
+  test('shows the error of a delete job that failed', async ({ page }) => {
+    await page.route('**/models/delete/beta', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ uuid: 'del-2', status: '/models/jobs/del-2' }),
+    }))
+    await page.route('**/models/jobs/del-2', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ processed: true, deletion: true, error: 'permission denied' }),
+    }))
+    await page.goto('/app/models?view=installed&model=beta')
+
+    await installedPane(page).getByRole('button', { name: 'Actions for beta' }).click()
+    await page.getByRole('menuitem', { name: 'Delete model' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete model' }).click()
+
+    await expect(installedPane(page).getByRole('alert')).toContainText('Could not delete beta: permission denied')
+  })
+
   test('refreshes distributed runtime state every ten seconds', async ({ page }) => {
     let runtimeRequests = 0
     await page.route('**/system', route => {
