@@ -153,6 +153,7 @@ dependencies {
     androidTestImplementation "androidx.test.espresso:espresso-web:$androidxEspressoCoreVersion"
     androidTestImplementation "androidx.test:runner:$androidxTestRunnerVersion"
     androidTestImplementation "androidx.test:rules:$androidxTestRulesVersion"
+    androidTestImplementation "androidx.test.uiautomator:uiautomator:$androidxUiAutomatorVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

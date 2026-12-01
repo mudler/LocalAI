@@ -16,11 +16,13 @@ export { idleUpdater, type AndroidUpdater } from '../core/androidUpdater'
 export const ANDROID_CAPABILITIES: Capabilities = { localServer: false, p2p: true, selfUpdate: 'apk', qrScan: true }
 
 /**
- * The Android bridge: every core and servers method except the desktop
- * notifications (later work), plus the invite scan and incoming links when
- * the plugins are given.
+ * The Android bridge: every core and servers method, plus the invite scan and
+ * incoming links when the plugins are given. `setDesktopNotifications` is the
+ * "Phone notifications" switch (server alerts); it is there only when the
+ * ServerAlerts plugin is.
  */
-export type AndroidBridge = CoreApi & Omit<ServersApi, 'setDesktopNotifications'> & Partial<Pick<BridgeExtras, 'scanInvite' | 'onInviteLink'>> &
+export type AndroidBridge = CoreApi & Omit<ServersApi, 'setDesktopNotifications'> & Partial<Pick<ServersApi, 'setDesktopNotifications'>> &
+  Partial<Pick<BridgeExtras, 'scanInvite' | 'onInviteLink'>> &
   Pick<BridgeExtras, 'getApkUpdate' | 'openInstallSettings' | 'getDevApp'> &
   Partial<Pick<BridgeExtras, 'getP2PKeepInBackground' | 'setP2PKeepInBackground' | 'onP2PKeepInBackground'>> &
   Pick<BridgeExtras, 'openCertificateHelp'>
@@ -149,6 +151,7 @@ export function createAndroidBridge(core: ClientCore, deps: AndroidBridgeDeps): 
     resetWebuiPermissions: () => core.resetWebuiPermissions(),
     getWindowSettings: async () => core.windowSettings(),
     setOpenInBrowser: (on) => core.setOpenInBrowser(on),
+    ...(core.serverAlertsAvailable() ? { setDesktopNotifications: (on: boolean) => core.setServerAlerts(on) } : {}),
     getUpdateInfo: async () => u.info(),
     setAutoCheck: (on) => u.setAutoCheck(on),
     // One channel per app (the development app has its own application ID).

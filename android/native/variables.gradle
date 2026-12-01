@@ -15,6 +15,7 @@ ext {
     cordovaAndroidVersion = '14.0.1'
     androidxTestRunnerVersion = '1.7.0'
     androidxTestRulesVersion = '1.7.0'
+    androidxUiAutomatorVersion = '2.3.0'
     okhttpVersion = '4.12.1'
     zxingEmbeddedVersion = '4.3.0'
     orgJsonVersion = '20260814'
