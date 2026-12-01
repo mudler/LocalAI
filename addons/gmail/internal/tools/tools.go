@@ -35,7 +35,6 @@ const (
 	ToolGetThread      = "get-thread"
 	ToolListLabels     = "list-labels"
 	ToolReadAttachment = "read-attachment"
-	ToolListTeam       = "list-team-members"
 )
 
 // The two scopes of the login: the first is required, the second is optional
@@ -56,7 +55,7 @@ const (
 
 // ReadTools lists the read tools.
 func ReadTools() []string {
-	return []string{ToolSearch, ToolGetMessage, ToolGetThread, ToolListLabels, ToolReadAttachment, ToolListEvents, ToolListTasks, ToolListTeam}
+	return []string{ToolSearch, ToolGetMessage, ToolGetThread, ToolListLabels, ToolReadAttachment, ToolListEvents, ToolListTasks}
 }
 
 // Declared is everything the manifest lists under capabilities.tools.
@@ -97,7 +96,6 @@ type Runtime struct {
 	API      *gmailapi.Client
 	Calendar *googleapi.Client
 	Tasks    *googleapi.Client
-	teamDir  string
 }
 
 // New returns the runtime over api. Receipts of changes live in memory until
@@ -120,7 +118,6 @@ func New(api *gmailapi.Client) *Runtime {
 // which operations were made.
 func (r *Runtime) WithDataDir(dir string) *Runtime {
 	r.SetDataDir(dir)
-	r.teamDir = dir
 	return r
 }
 
@@ -143,8 +140,6 @@ func (r *Runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 			return c.readAttachment(raw)
 		case ToolListEvents, ToolListTasks:
 			return c.listAgenda(tool, raw)
-		case ToolListTeam:
-			return c.listTeam(raw)
 		}
 		return nil, bad("unknown tool")
 	})

@@ -172,47 +172,6 @@ Gmail is a tool-only connection, not a listening bot. Use it through the chat's 
 
 The list is checked by LocalAI before the add-on is called, so an agent is refused any label that is not on it. The add-on then checks that each message it returns carries the label, and refuses one that does not; a thread shows only the messages with the label; a search is made inside the label. Spam and trash are never searched. A label that does not exist is refused, so a typo never widens the reach. With `ALL` there is no such check.
 
-### Team member mapping
-
-Version 0.1.4 replaces the 0.1.3 SQLite roster and assignment feature with a
-simple administrator-maintained JSON file. Create `team-members.json` in the
-Gmail add-on's actual data directory, as the LocalAI operating-system user.
-For example:
-
-```json
-{
-  "accounts": {
-    "team@example.com": [
-      {"id": 1, "telegramId": "123456789", "email": "alice@example.com", "name": "Alice", "aliases": ["Al", "Ali"]},
-      {"id": 2, "telegramId": "987654321", "email": "bob@example.com", "name": "Bob", "aliases": ["Bobby"]}
-    ]
-  }
-}
-```
-
-Use the connected Google account's primary email in lowercase as the key. IDs
-are positive numbers (up to 1000000); Telegram IDs are numeric strings, not
-usernames, so their precision is preserved. `email` and `telegramId` may be
-empty when unavailable. IDs and nonempty Telegram IDs must be unique within
-an account, as must names and aliases ignoring case. Up to 50 members and 20
-aliases per member are supported. An empty array configures an empty team.
-The add-on reads the file on every call; update it by writing a complete
-replacement and renaming it into place. Restrict its permissions to the
-LocalAI user (for example `chmod 600`) and include it in backups.
-
-Grant the shared Gmail connection to the agent, enable its `ALL` entry, and
-instruct the agent to call `list-team-members`, resolve aliases to canonical
-names, and put those names in event/task descriptions or email text. Ask for
-clarification if a name cannot be resolved. Names are plain text, not Gmail
-labels, calendar attendees or Google Tasks assignments. Telegram mappings do
-not send messages, route reports, verify senders or grant access. Anyone with
-access to this tool can see the configured email addresses and Telegram IDs;
-use connector allowlists and appropriate grants separately.
-
-The old `team.sqlite` is not read, modified or removed on upgrade, and its
-assignments are not migrated into Google or the JSON file. Back it up if
-needed. Existing Google items are unchanged.
-
 ### Tools
 
 Every tool takes the argument `label`, the entry of the list that the call works under.
@@ -224,7 +183,6 @@ Every tool takes the argument `label`, the entry of the list that the call works
 | `list-tasks` | read | Lists tasks in the default task list. |
 | `create-task` | write | Creates a task in the default list. Google Tasks keeps only the date of a due time. |
 | `complete-task` | write | Marks a default-list task complete, refusing a stale preview. |
-| `list-team-members` | read | Lists the configured members of the connected Google account. |
 | `search-messages` | read | Finds mail by sender, recipient, subject, text, a second label, dates, attachment and unread. 30 results per page, up to 50, with a cursor. Each result has sender, subject, date and a snippet. |
 | `get-message` | read | Gives the headers (From, To, Cc, Reply-To, Subject, Date, Message-ID), the text and the list of attachments (name, type, size and `attachmentId`). A text above 64 KiB is cut and read on with `offset`. |
 | `get-thread` | read | Gives the messages of a thread, oldest first, up to 50. Each text is cut so that the result fits, and the result says what was cut. |
