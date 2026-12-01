@@ -482,10 +482,12 @@ export default function Workspace() {
   })
 
   const doDelete = async (list) => {
-    const revs = await ws.removeMany(list)
-    if (!revs) return
+    // The entries leave the list at once, so the selection and the preview go
+    // now; the toast comes when the server is done.
     setSelected(new Set())
     if (list.some(e => e.path === previewPath)) setPreviewPath(null)
+    const revs = await ws.removeMany(list)
+    if (!revs) return
     undoToast(list.length === 1 ? t('toast.deletedOne', { name: list[0].name }) : t('toast.deleted', { count: list.length }), revs, t('toast.restored'))
   }
   const remove = (list) => {
@@ -526,9 +528,9 @@ export default function Workspace() {
     setMoving(null)
     const items = list.filter(e => parentOf(e.path) !== dest && e.path !== dest && !dest.startsWith(`${e.path}/`))
     if (!items.length) return
+    setSelected(new Set())
     const revs = await ws.move(items, dest)
     if (!revs) return
-    setSelected(new Set())
     const folder = dest === '/' ? t('home') : dest.split('/').pop()
     undoToast(items.length === 1 ? t('toast.movedOne', { name: items[0].name, folder }) : t('toast.moved', { count: items.length, folder }), revs, t('toast.moveUndone'))
   }

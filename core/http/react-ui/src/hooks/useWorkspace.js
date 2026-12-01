@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { filesApi } from '../utils/api'
 import { invalidate, useWorkspaceFeed } from './useWorkspaceFeed'
+import { deleteEntries, visibleEntries, withPaths } from '../utils/workspaceOps'
 
 // The parent of a path inside the home: "/a/b" -> "/a", "/a" -> "/".
 export const parentOf = (path) => {
@@ -16,7 +17,11 @@ export const joinPath = (dir, name) => (dir === '/' ? `/${name}` : `${dir}/${nam
 // off on this server; `off` then holds the reason.
 export function useWorkspace(initialPath = '/') {
   const [path, setPath] = useState(initialPath)
-  const [entries, setEntries] = useState([])
+  const [allEntries, setEntries] = useState([])
+  // Paths of entries that a delete or a move is still working on. The list
+  // hides them at once; the request runs in the background.
+  const [pending, setPending] = useState(() => new Set())
+  const entries = useMemo(() => visibleEntries(allEntries, pending), [allEntries, pending])
   const [loading, setLoading] = useState(true)
   const [loaded, setLoaded] = useState(false) // the open folder was read at least once
   const [loadError, setLoadError] = useState(null) // the read of the folder failed
@@ -127,34 +132,40 @@ export function useWorkspace(initialPath = '/') {
   const extract = useCallback((entry) => act(() => filesApi.extract(entry.path)), [act])
   const remove = useCallback((entry) => act(() => filesApi.remove(entry.path)), [act])
 
+  // runHidden hides paths, runs fn without the busy state of the page and shows
+  // the paths again once the folder was read again: the list stays usable while
+  // the server works. It returns what fn returns, or null when fn failed (the
+  // error shows and the entries come back).
+  const runHidden = useCallback(async (paths, fn) => {
+    setPending(p => withPaths(p, paths, true))
+    setError('')
+    try {
+      return await fn()
+    } catch (e) {
+      fail(e)
+      return null
+    } finally {
+      await refresh(pathRef.current, { quiet: true })
+      setPending(p => withPaths(p, paths, false))
+    }
+  }, [refresh, fail])
+
   // move sends entries into the folder dest. It returns the revision of each
   // move, for Undo, or null when one failed (the error shows; the moves before
-  // it stay).
-  const move = useCallback((list, dest) => act(async () => {
+  // it stay). The entries leave the list at once.
+  const move = useCallback((list, dest) => runHidden(list.map(e => e.path), async () => {
     const revs = []
     for (const e of list) {
       const node = await filesApi.move(e.path, joinPath(dest, e.name))
       if (node?.rev) revs.push(node.rev)
     }
     return revs
-  }), [act])
+  }), [runHidden])
 
   // removeMany moves entries to the Trash and returns the revisions that undo
-  // restores, newest first.
-  const removeMany = useCallback((list) => act(async () => {
-    for (const e of list) await filesApi.remove(e.path)
-    const tr = await filesApi.trash()
-    const gone = new Set(list.map(e => e.path))
-    const revs = []
-    for (const entry of tr.entries || []) {
-      if ((entry.paths || []).some(p => gone.has(p))) {
-        revs.push(entry.rev)
-        for (const p of entry.paths || []) gone.delete(p)
-      }
-      if (gone.size === 0) break
-    }
-    return revs
-  }), [act])
+  // restores, newest first. A big folder takes long to delete on the server, so
+  // the entries leave the list at once and the page stays usable meanwhile.
+  const removeMany = useCallback((list) => runHidden(list.map(e => e.path), () => deleteEntries(filesApi, list)), [runHidden])
 
   // undoRevs reverts change sets, newest first, as Undo of a toast does.
   const undoRevs = useCallback((revs) => act(async () => {

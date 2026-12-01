@@ -65,6 +65,56 @@ test.describe('Files page with a stubbed API', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
+  test('a slow delete leaves the list at once and the page stays usable', async ({ page }) => {
+    const files = [
+      { path: '/big', name: 'big', kind: 'dir', version: 1 },
+      { path: '/a.txt', name: 'a.txt', kind: 'file', size: 1, version: 1 },
+    ]
+    let deleted = false
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: deleted ? [{ rev: 5, paths: ['/big'] }] : [] } }))
+    await page.route(/\/api\/chats\/files(\?.*)?$/, async route => {
+      if (route.request().method() === 'DELETE') {
+        await gate // the server is still deleting the folder
+        deleted = true
+        return route.fulfill({ json: { deleted: true } })
+      }
+      return route.fulfill({ json: { path: '/', entries: deleted ? files.slice(1) : files } })
+    })
+    await page.goto('/app/files')
+    const big = page.getByTestId('ws-row').filter({ hasText: 'big' })
+    await expect(big).toBeVisible()
+    await big.getByRole('button', { name: 'More actions for big' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
+
+    // The folder is gone from the list while the request still runs, and the
+    // rest of the page answers: the Trash tab opens.
+    await expect(big).toHaveCount(0)
+    await expect(page.getByTestId('ws-row').filter({ hasText: 'a.txt' })).toBeVisible()
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await expect(big).toHaveCount(0)
+
+    release()
+    await expect(page.getByTestId('ws-toast')).toBeVisible()
+    await expect(big).toHaveCount(0)
+  })
+
+  test('a delete that fails brings the entry back and says why', async ({ page }) => {
+    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => {
+      if (route.request().method() === 'DELETE') return route.fulfill({ status: 500, json: { error: { message: 'boom', code: 500 } } })
+      return route.fulfill({ json: { path: '/', entries: [{ path: '/a.txt', name: 'a.txt', kind: 'file', size: 1, version: 1 }] } })
+    })
+    await page.goto('/app/files')
+    const row = page.getByTestId('ws-row').filter({ hasText: 'a.txt' })
+    await row.getByRole('button', { name: 'More actions for a.txt' }).click()
+    await page.getByRole('menuitem', { name: 'Move to Trash' }).click()
+    await expect(page.getByRole('alert')).toContainText('boom')
+    await expect(row).toBeVisible()
+  })
+
   test('a folder that cannot be read says so and offers Try again', async ({ page }) => {
     await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     let lists = 0

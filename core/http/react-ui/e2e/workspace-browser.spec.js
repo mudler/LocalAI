@@ -190,7 +190,8 @@ test.describe('Files: browsing, selection and actions', () => {
 
     await bar.getByRole('button', { name: 'Move to Trash' }).click()
     await expect(page.getByTestId('ws-row')).toHaveCount(3)
-    expect(fs.calls.filter(c => c[0] === 'delete').map(c => c[1])).toEqual(['/a-notes.md', '/b-report.pdf', '/c-budget.xlsx', '/Note 10.txt'])
+    // The rows leave at once; the deletes reach the server one after the other.
+    await expect.poll(() => fs.calls.filter(c => c[0] === 'delete').map(c => c[1])).toEqual(['/a-notes.md', '/b-report.pdf', '/c-budget.xlsx', '/Note 10.txt'])
     await page.getByTestId('ws-toast').filter({ hasText: '4 items moved to the Trash.' }).getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('ws-row')).toHaveCount(7)
     expect(fs.calls.filter(c => c[0] === 'undo')).toHaveLength(4)
