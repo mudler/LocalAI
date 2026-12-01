@@ -19,6 +19,7 @@ import { menuBarVisible } from './menuModel'
 import { TraySnapshot } from './traySnapshot'
 import { TraySelection } from './trayTarget'
 import { createTray, type LauncherTray } from './tray'
+import { runShutdown } from './shutdown'
 import { decideClose, shouldStartVisible } from './trayPolicy'
 import { checkForLauncherUpdate, getUpdaterStatus, initSelfUpdate, installLauncherUpdate, setLauncherChannel } from './selfUpdate'
 import { GithubReleasesProvider, RedirectFirstProvider } from './updateProvider'
@@ -290,22 +291,57 @@ function createWindow() {
 async function shutdown(code = 0) {
   if (quitRequested) return
   quitRequested = true
-  if (traySelection) {
-    powerMonitor.off('resume', resumeTray)
-    traySelection.stop()
-    traySelection = undefined
-    snapshot = undefined
-  }
-  notifier?.stop()
-  try {
-    await core?.shutdown()
-  } finally {
-    const n = credentials.pending().length
-    await credentials.clearAtQuit().catch(() => undefined)
-    if (n) signal(`webui-cookies-cleared=${n}`)
-    signal('exit')
-    app.exit(code)
-  }
+  await runShutdown(
+    {
+      log: (m) => {
+        signal(m)
+        try {
+          core?.log(m, 'info')
+        } catch {
+          /* the log is closed */
+        }
+      },
+      exit: (c) => {
+        // app.exit can stall on macOS while a native menu or a view is still alive; end the process if it does.
+        setTimeout(() => process.exit(c), 3000).unref()
+        app.exit(c)
+      },
+      steps: [
+        {
+          name: 'tray',
+          run: () => {
+            if (!traySelection) return
+            powerMonitor.off('resume', resumeTray)
+            traySelection.stop()
+            traySelection = undefined
+            snapshot = undefined
+          },
+        },
+        { name: 'notifications', run: () => notifier?.stop() },
+        // The server stop alone may take its grace time plus the kill wait (13 s by default).
+        { name: 'core', run: () => core?.shutdown(), timeoutMs: 20_000 },
+        {
+          name: 'webui-cookies',
+          run: async () => {
+            const n = credentials.pending().length
+            await credentials.clearAtQuit()
+            if (n) signal(`webui-cookies-cleared=${n}`)
+          },
+        },
+        {
+          // Close the WebUI view and the window ourselves, so the exit does not depend on their teardown order.
+          name: 'windows',
+          run: () => {
+            webui?.destroy()
+            if (win && !win.isDestroyed()) win.destroy()
+          },
+          timeoutMs: 3000,
+        },
+        { name: 'exit', run: () => signal('exit') },
+      ],
+    },
+    code,
+  )
 }
 
 /** Restarts the launcher with the same arguments. An AppImage restarts from its file, not from its mount. */
@@ -497,7 +533,10 @@ if (!gotLock) {
     })
     trayCreated = tray !== undefined
     if (tray) {
-      snapshot = new TraySnapshot((rows: string[]) => tray?.setSnapshotRows(rows))
+      snapshot = new TraySnapshot((rows: string[]) => {
+        // Replacing the menu while the Quit item is still being handled can wedge the main process.
+        if (!quitRequested) tray?.setSnapshotRows(rows)
+      })
       traySelection = new TraySelection(snapshot, () => core!.trayTarget(), (origin, changed) => {
         const cookies = session.fromPartition(partitionForOrigin(origin)).cookies
         const listener = (_event: Electron.Event, cookie: Electron.Cookie, cause: string) => {
