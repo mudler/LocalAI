@@ -2,6 +2,7 @@ package localai
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 
 	"github.com/labstack/echo/v4"
@@ -36,10 +37,34 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			availableBackends = append(availableBackends, b)
 		}
 
+		// In distributed mode the workers' registry rows carry the memory fit
+		// of each replica; a model held here has it on the loaded instance.
+		var remote []nodes.NodeModel
+		if remoteLoaded != nil {
+			var err error
+			remote, err = remoteLoaded(c.Request().Context())
+			if err != nil {
+				xlog.Warn("Could not list models loaded on workers", "error", err)
+			}
+		}
+		remoteFit := map[string][]byte{}
+		for _, nm := range remote {
+			if nm.State == "loaded" && len(nm.MemoryFit) > 0 {
+				if _, ok := remoteFit[nm.ModelName]; !ok {
+					remoteFit[nm.ModelName] = nm.MemoryFit
+				}
+			}
+		}
+
 		sysmodels := []schema.SysInfoModel{}
 		live := map[int32]struct{}{}
 		for _, m := range loadedModels {
 			entry := schema.SysInfoModel{ID: m.ID}
+			if raw := m.MemoryFit(); len(raw) > 0 {
+				entry.MemoryFit = parseMemoryFit(raw)
+			} else if raw, ok := remoteFit[m.ID]; ok {
+				entry.MemoryFit = parseMemoryFit(raw)
+			}
 			// The loader tracks only the ID. Which engine is serving a model is
 			// the first thing an operator wants beside its name, and it is one
 			// config lookup away.
@@ -63,10 +88,6 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			sampler.Retain(live)
 		}
 		if remoteLoaded != nil {
-			remote, err := remoteLoaded(c.Request().Context())
-			if err != nil {
-				xlog.Warn("Could not list models loaded on workers", "error", err)
-			}
 			seen := make(map[string]struct{}, len(sysmodels))
 			for _, m := range sysmodels {
 				seen[m.ID] = struct{}{}
@@ -80,6 +101,9 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				}
 				seen[nm.ModelName] = struct{}{}
 				entry := schema.SysInfoModel{ID: nm.ModelName}
+				if raw, ok := remoteFit[nm.ModelName]; ok {
+					entry.MemoryFit = parseMemoryFit(raw)
+				}
 				if cfg, ok := cl.GetModelConfig(nm.ModelName); ok {
 					entry.Backend = cfg.Backend
 				}
@@ -107,4 +131,15 @@ func localPID(m *model.Model) (int32, bool) {
 		return 0, false
 	}
 	return int32(pid), true
+}
+
+// parseMemoryFit decodes a backend's memory fit report. A report that does not
+// decode is dropped: it is information only and must not fail the listing.
+func parseMemoryFit(raw []byte) *schema.MemoryFit {
+	var fit schema.MemoryFit
+	if err := json.Unmarshal(raw, &fit); err != nil || fit.Status == "" {
+		xlog.Debug("Ignoring a memory fit report that does not decode", "error", err)
+		return nil
+	}
+	return &fit
 }

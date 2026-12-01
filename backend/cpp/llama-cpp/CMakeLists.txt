@@ -213,9 +213,10 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(stream_peer_test PRIVATE cxx_std_17)
     add_test(NAME stream_peer_test COMMAND stream_peer_test)
 
-    # The gpu_layers mapping.
+    # The memory fit report and the gpu_layers mapping (nlohmann/json only).
     add_executable(fit_report_test fit_report_test.cpp fit_report.h)
     target_include_directories(fit_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(fit_report_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
     target_compile_features(fit_report_test PRIVATE cxx_std_17)
     add_test(NAME fit_report_test COMMAND fit_report_test)
 

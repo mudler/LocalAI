@@ -28,6 +28,7 @@ Returns available backends and currently loaded models.
 | `loaded_models[].process.cpu_percent` | `number` | Share of the whole host's CPU used since the previous call, 0-100. Omitted on the first call that sees the process, because there is no earlier reading to compare against |
 | `loaded_models[].process.started_at` | `string` | When the process started (RFC 3339) |
 | `loaded_models[].size_vram` | `integer` | Optional DRM-accounted resident device memory, in bytes |
+| `loaded_models[].memory_fit` | `object` | What llama.cpp's memory fit decided when it loaded the model (`llama-cpp` backend only). Omitted when the backend sent none. See [Memory fit](#memory-fit) |
 
 ### Per-model VRAM
 
@@ -51,6 +52,32 @@ buffers can appear in different clients' counters, and allocations can change
 during collection. Do not treat the sum across models as exclusive physical
 GPU usage. These readings do not replace capacity checks when scheduling work.
 
+### Memory fit
+
+The `llama-cpp` backend runs llama.cpp's memory fit at every load (see
+[GPU auto-fit]({{%relref "/models/model-configuration#gpu-auto-fit-mode" %}}))
+and returns what it decided. `memory_fit` has these fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | `string` | `unchanged`: the model and its context fit as requested. `adjusted`: the fit moved layers or MoE experts to system memory, or reduced the context. `failed`: the fit gave up and the load used the values of the model config; `reason` says why. `error`: the fit could not measure the model. `off`: `fit_params` is off |
+| `reason` | `string` | llama.cpp's message when the fit gave up, for example `n_gpu_layers already set by user to 999, abort` |
+| `auto_layers` | `boolean` | `true` when `gpu_layers` was left unset, so the fit chose the placement |
+| `gpu_layers` | `integer` | Layers on the GPUs |
+| `total_layers` | `integer` | All layers of the model. As in llama.cpp's log, the output layer counts as one |
+| `expert_host_layers` | `integer` | GPU layers whose FFN or MoE expert weights stay in system memory |
+| `context_size` | `integer` | Context of the loaded model, in tokens |
+| `context_requested` | `integer` | Context LocalAI asked for (`0`: the model's own) |
+| `devices` | `array` | The GPUs in order: `name`, and `layers` and `expert_host_layers` per GPU when the split across GPUs is known |
+
+A short form for a UI is "Auto: `gpu_layers`/`total_layers` layers on GPU,
+experts of `expert_host_layers` layers in RAM".
+
+The report belongs to the running backend process and is replaced at the next
+load. In distributed mode the worker's replica row in the node registry keeps
+it, so every frontend returns the same report; the same object is in the
+`memory_fit` field of the replica in the node API.
+
 ### Usage
 
 ```bash
@@ -72,6 +99,16 @@ curl http://localhost:8080/system
       "id": "my-llama-model",
       "backend": "llama-cpp",
       "size_vram": 5368709120,
+      "memory_fit": {
+        "status": "adjusted",
+        "auto_layers": true,
+        "gpu_layers": 41,
+        "total_layers": 41,
+        "expert_host_layers": 12,
+        "context_size": 8192,
+        "context_requested": 8192,
+        "devices": [{"name": "CUDA0", "layers": 41, "expert_host_layers": 12}]
+      },
       "process": {
         "pid": 48213,
         "rss_bytes": 5368709120,

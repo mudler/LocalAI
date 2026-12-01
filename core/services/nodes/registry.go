@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -259,9 +260,13 @@ type NodeModel struct {
 	LoadGeneration string `gorm:"column:load_generation;size:36;not null;default:''" json:"-"`
 	// SizeBytes is the memory estimate the replica was placed with, for the
 	// largest-first eviction order (size_aware_eviction). 0 when unknown.
-	SizeBytes uint64    `gorm:"column:size_bytes;default:0" json:"size_bytes,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	SizeBytes uint64 `gorm:"column:size_bytes;default:0" json:"size_bytes,omitempty"`
+	// MemoryFit is what the backend's memory fit decided for this replica's
+	// load (the "memory_fit" object of the LoadModel result, JSON). Empty
+	// when the backend sent none. Written once the replica is loaded.
+	MemoryFit json.RawMessage `gorm:"column:memory_fit;type:bytea" json:"memory_fit,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 // ModelLoadInfo is per-model load metadata kept independently of NodeModel rows

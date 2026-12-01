@@ -594,6 +594,7 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 	client := r.buildClientForAddr(node, backendAddr, parallel)
 
 	// Load the model on the remote node
+	var memoryFit []byte
 	if loadOpts != nil {
 		xlog.Info("Loading model on remote node", "node", node.Name, "model", modelName, "addr", backendAddr,
 			"payloadBytes", payloadBytes, "loadBudget", loadTimeout)
@@ -650,6 +651,7 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 		if !res.Success {
 			return nil, fmt.Errorf("loading model %s on node %s: %s%s", modelName, node.Name, res.Message, r.outOfMemoryHint(node, res.Message))
 		}
+		memoryFit = model.MemoryFitFromLoadMetadata(res.Metadata)
 	}
 
 	// Record the model as loaded on this node (specific replica slot). From
@@ -663,6 +665,7 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 	}
 	lifecycleSettled = true
 	r.recordReplicaSize(ctx, node.ID, trackingKey, replicaIndex, r.replicaSize(ctx, placed, modelOpts))
+	r.recordReplicaFitReport(ctx, node.ID, trackingKey, replicaIndex, memoryFit)
 
 	// Store load metadata for future replica scale-ups by the reconciler.
 	// Writes both per-replica (NodeModel.model_opts_blob) for backward compat

@@ -202,6 +202,48 @@ type SysInfoModel struct {
 	// SizeVRAM is DRM-accounted resident device memory in bytes. Nil means
 	// the backend process tree has no complete supported reading.
 	SizeVRAM *uint64 `json:"size_vram,omitempty"`
+	// MemoryFit is what the backend's memory fit decided when it loaded the
+	// model (llama.cpp only). Absent when the backend sent none.
+	MemoryFit *MemoryFit `json:"memory_fit,omitempty"`
+}
+
+// MemoryFit is what llama.cpp's memory fit (--fit) decided for a load: how
+// many layers went to the GPUs, how many of those keep their MoE expert
+// weights in host memory, and the context. The backend builds it
+// (backend/cpp/llama-cpp/fit_report.h); LocalAI passes it through.
+type MemoryFit struct {
+	// Status is "off" (the fit is disabled), "unchanged" (everything fits
+	// as requested), "adjusted" (the fit moved layers or experts to host
+	// memory, or reduced the context), "failed" (the fit gave up and the
+	// load used the given values; Reason says why) or "error".
+	Status string `json:"status"`
+	// Reason is llama.cpp's message when the fit gave up, for example
+	// "n_gpu_layers already set by user to 999, abort".
+	Reason string `json:"reason,omitempty"`
+	// AutoLayers is true when gpu_layers was left unset, so the fit chose
+	// the layer placement.
+	AutoLayers bool `json:"auto_layers"`
+	// GPULayers of TotalLayers layers are on the GPUs. As in llama.cpp's
+	// log, the output layer counts as one layer.
+	GPULayers   int `json:"gpu_layers"`
+	TotalLayers int `json:"total_layers"`
+	// ExpertHostLayers is the number of GPU layers whose FFN or MoE expert
+	// weights stay in host memory.
+	ExpertHostLayers int `json:"expert_host_layers"`
+	// ContextSize is the context of the loaded model, ContextRequested the
+	// one LocalAI asked for (0: the model's own).
+	ContextSize      int `json:"context_size"`
+	ContextRequested int `json:"context_requested"`
+	// Devices lists the GPUs in order.
+	Devices []MemoryFitDevice `json:"devices,omitempty"`
+}
+
+// MemoryFitDevice is one GPU of a memory fit report. Layers and
+// ExpertHostLayers are absent when the split across GPUs is not known.
+type MemoryFitDevice struct {
+	Name             string `json:"name"`
+	Layers           *int   `json:"layers,omitempty"`
+	ExpertHostLayers *int   `json:"expert_host_layers,omitempty"`
 }
 
 // SysInfoProcess is a point-in-time reading of one backend process.

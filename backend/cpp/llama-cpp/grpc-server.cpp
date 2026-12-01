@@ -88,6 +88,9 @@
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "fit_report.h"
+#if LOCALAI_HAS_FIT_REPORT
+#include "src/llama-ext.h" // llama_model_n_devices, llama_model_get_device
+#endif
 #include "option_parse.h"
 #include "patch_switches.h"
 #include "passthrough_options.h"
@@ -3278,6 +3281,51 @@ public:
         return Status::OK;
     }
 
+    // memory_fit_report collects what the memory fit decided for the model just
+    // loaded. params is the caller's copy of the load parameters, which holds the
+    // fit record after load_model() (patches/0060). Null when the llama.cpp tree has
+    // no fit record (a fork without the patches).
+    nlohmann::json memory_fit_report(const common_params & params) {
+#if LOCALAI_HAS_FIT_REPORT
+        const llama_model * model = ctx_server.impl->model_tgt;
+        if (model == nullptr) {
+            return nullptr;
+        }
+        const auto & fit = params.localai_fit;
+        llama_grpc::fit_report_input in;
+        in.fit_ran         = fit.ran;
+        in.fit_status      = fit.status;
+        in.fit_message     = fit.message;
+        in.n_gpu_layers_in = fit.ran ? fit.n_gpu_layers_in : params.n_gpu_layers;
+        in.n_gpu_layers    = fit.ran ? fit.n_gpu_layers    : params.n_gpu_layers;
+        in.n_ctx_requested = fit.ran ? fit.n_ctx_in        : uint32_t(params.n_ctx);
+        in.n_ctx_fit       = fit.ran ? fit.n_ctx           : uint32_t(params.n_ctx);
+        in.n_ctx           = fit.n_ctx_loaded > 0 ? fit.n_ctx_loaded : uint32_t(params.n_ctx);
+        in.n_layer         = uint32_t(llama_model_n_layer(model));
+        const int n_dev = llama_model_n_devices(model);
+        for (int i = 0; i < n_dev; i++) {
+            in.devices.push_back(ggml_backend_dev_name(llama_model_get_device(model, i)));
+            in.split.push_back(i < int(fit.tensor_split.size()) ? fit.tensor_split[i] : params.tensor_split[i]);
+        }
+        if (fit.ran) {
+            for (const auto & o : fit.overrides) {
+                in.overrides.push_back({o.first, o.second});
+            }
+        } else {
+            for (const auto & o : params.tensor_buft_overrides) {
+                if (o.pattern == nullptr) {
+                    break;
+                }
+                in.overrides.push_back({o.pattern, o.buft != nullptr && ggml_backend_buft_is_host(o.buft)});
+            }
+        }
+        return llama_grpc::build_fit_report(in);
+#else
+        (void) params;
+        return nullptr;
+#endif
+    }
+
     grpc::Status LoadModel(ServerContext* context, const backend::ModelOptions* request, backend::Result* result) override {
         auto auth = checkAuth(context);
         if (!auth.ok()) return auth;
@@ -3485,6 +3533,16 @@ public:
             }
         }
 #endif
+
+        // What the memory fit decided travels back in the load result, for the
+        // API and the UI (fit_report.h).
+        {
+            const nlohmann::json fit = memory_fit_report(params);
+            if (!fit.is_null()) {
+                LOG_INF("memory fit: %s\n", fit.dump().c_str());
+                result->set_metadata(nlohmann::json{{"memory_fit", fit}}.dump());
+            }
+        }
 
         //ctx_server.init();
         load_progress.finish();

@@ -41,6 +41,7 @@ description. `patch` ignores all of it.
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
+| `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -289,6 +290,57 @@ Drop 0017 when upstream chooses the draft length from measured cost
 #33429 cover parts of it; probe: an adaptive or `n_max` decision in
 `common/speculative.cpp` or `tools/server/server-context.cpp`), and map
 `spec_adaptive` to the upstream switch.
+
+## Rules for 0060 (memory fit record)
+
+The memory fit (`common_fit_params()`, called by `common_fit_apply()` before
+the model loads) changes a local copy of the model and context parameters and
+logs what it did. Only the tensor split and the tensor override list, which
+are buffers of `common_params`, survive it; the chosen `n_gpu_layers`, the
+context size and the reason why the fit gave up do not. 0060 keeps them in
+`common_params::localai_fit` (`common/localai-fit-report.h`, header only), so
+`grpc-server.cpp` reads them from `server_context_impl::params_base` after the
+load and builds the `memory_fit` object of the load result
+(`fit_report.h`, tested by `fit_report_test.cpp`). The patch changes no
+decision of the fit and has no switch. `prepare.sh` probes the field
+(`LOCALAI_HAS_FIT_REPORT`); a fork without the patch returns no report.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| R1 | `localai-fit-report.h` in `common.h` | The include and the field `localai_fit` after `fit_params_target`. |
+| R2 | `localai_fit_report_begin` in `common.cpp` | `common_fit_apply()` clears the record, then records the inputs and keeps the status that `common_fit_params()` returns (upstream discards it). |
+| R3 | `localai_fit_report_end` in `common.cpp` | Records `n_gpu_layers` and `n_ctx` after the fit. |
+| R4 | `localai_fit_last_message()` in `fit.cpp` | Each catch block of `common_fit_params()` keeps the exception message ("n_gpu_layers already set by user to 999, abort", ...). |
+| R5 | `n_ctx_loaded` in `common.cpp` | The size of the context that `common_init_result` created. |
+| R6 | `localai_fit` in `server-context.cpp` | `server_context_impl::load_model()` copies the record from its `params_base` to the caller's `params`. |
+
+The record also keeps the tensor split and the override list that the fit
+wrote (they live in buffers of the server's own copy of the parameters, which
+the caller cannot reach). `grpc-server.cpp` takes the rest from the loaded
+model: the GPU devices
+(`llama_model_n_devices`, `llama_model_get_device` from `src/llama-ext.h`),
+the layer count, and the per-device layer counts that the fit writes to
+`tensor_split` with two or more GPUs. A layer counts as "experts in host memory" when an override
+with a host buffer type matches its FFN tensors (`blk.N.ffn_...`); a pattern
+without a layer number (`cpu_moe`) counts every layer.
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `common_fit_apply()` is the only caller of `common_fit_params()` for the
+   main model, and `common_init_result` passes the caller's `common_params`
+   to it by reference (the server's `params_base`).
+2. `common_fit_params()` reports every give-up by throwing
+   `common_params_fit_exception` or `std::runtime_error` inside
+   `common_params_fit_impl()` and catching it.
+3. The fit writes per-device layer counts to `tensor_split` only with two or
+   more devices, and its overrides use `blk\.N\.ffn_...` patterns with the
+   CPU buffer type for host memory.
+4. `n_gpu_layers` -1 means auto to the fit and all layers to the loader; the
+   fit gives up when it is anything else ("already set by user").
+
+Drop 0060 when upstream returns the fit's decisions to the caller (probe: a
+result struct or out-parameter of `common_fit_params()` or
+`common_fit_apply()`), and read that instead.
 
 ## Rules for 0008
 

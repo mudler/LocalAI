@@ -1561,6 +1561,12 @@ Set `fit_params:false` in `options` to turn the fit off; the backend then
 offloads every layer when `gpu_layers` is unset. With `split_mode:tensor` the
 fit does not run (see [tensor split]({{%relref "/models/gpu-acceleration#llama-cpp-tensor-split" %}})).
 
+After a load, `GET /system` shows what the fit decided for each loaded
+model: layers on the GPU, layers whose experts stay in system memory, the
+context, and why the fit gave up if it did (see
+[memory fit]({{%relref "/reference/system-info#memory-fit" %}})). The backend
+log has the same line, `memory fit: {...}`.
+
 LocalAI's own memory estimate (the model page, the scheduler) still assumes
 every layer on the GPU. When the fit moves experts or layers to system memory,
 the model uses less GPU memory than that estimate.

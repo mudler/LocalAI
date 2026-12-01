@@ -107,3 +107,64 @@ var _ = Describe("SystemInformations distributed models", func() {
 		Expect(loadedIDs(newApp(nil))).To(ConsistOf(map[string]any{"id": "local"}))
 	})
 })
+
+var _ = Describe("SystemInformations memory fit", func() {
+	const report = `{"status":"adjusted","auto_layers":true,"gpu_layers":41,"total_layers":41,"expert_host_layers":10,"context_size":8192,"context_requested":8192,"devices":[{"name":"CUDA0","layers":41,"expert_host_layers":10}]}`
+
+	fits := func(remote localai.RemoteLoadedModelsFunc, local *model.Model) map[string]map[string]any {
+		path, err := os.MkdirTemp("", "system-info-")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, path)
+		cl := config.NewModelConfigLoader(path)
+		ml := model.NewModelLoader(&system.SystemState{})
+		store := model.NewInMemoryModelStore()
+		store.Set(local.ID, local)
+		ml.SetModelStore(store)
+		app := echo.New()
+		app.GET("/system", localai.SystemInformations(cl, ml, &config.ApplicationConfig{}, nil, remote))
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/system", nil))
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var response struct {
+			Models []map[string]any `json:"loaded_models"`
+		}
+		Expect(json.Unmarshal(rec.Body.Bytes(), &response)).To(Succeed())
+		out := map[string]map[string]any{}
+		for _, m := range response.Models {
+			fit, _ := m["memory_fit"].(map[string]any)
+			out[m["id"].(string)] = fit
+		}
+		return out
+	}
+
+	It("reports what the fit decided for a model loaded here", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetMemoryFit([]byte(report))
+		got := fits(nil, local)
+		Expect(got["local"]).To(HaveKeyWithValue("status", "adjusted"))
+		Expect(got["local"]).To(HaveKeyWithValue("gpu_layers", BeNumerically("==", 41)))
+		Expect(got["local"]).To(HaveKeyWithValue("expert_host_layers", BeNumerically("==", 10)))
+		Expect(got["local"]["devices"]).To(HaveLen(1))
+	})
+
+	It("reads the report of a worker's replica from the registry", func() {
+		local := model.NewModel("routed", "worker:50051", nil)
+		got := fits(func(context.Context) ([]nodes.NodeModel, error) {
+			return []nodes.NodeModel{
+				{ModelName: "routed", NodeID: "a", State: "loaded", MemoryFit: []byte(report)},
+				{ModelName: "worker-only", NodeID: "b", State: "loaded", MemoryFit: []byte(report)},
+				{ModelName: "loading", NodeID: "b", State: "loading", MemoryFit: []byte(report)},
+			}, nil
+		}, local)
+		Expect(got["routed"]).To(HaveKeyWithValue("status", "adjusted"))
+		Expect(got["worker-only"]).To(HaveKeyWithValue("auto_layers", true))
+		Expect(got).ToNot(HaveKey("loading"))
+	})
+
+	It("leaves the field out when there is no report or it does not decode", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		Expect(fits(nil, local)["local"]).To(BeNil())
+		local.SetMemoryFit([]byte(`{"not":"a report"}`))
+		Expect(fits(nil, local)["local"]).To(BeNil())
+	})
+})
