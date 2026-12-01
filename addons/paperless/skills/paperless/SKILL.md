@@ -5,7 +5,11 @@ description: Use when the user asks about their documents in Paperless-ngx - fin
 
 # Paperless
 
-The Paperless tools read one Paperless-ngx server with the user's own Paperless account. Paperless decides what that account may see. Each call names the server in `server`. Copy it exactly from the connection the user enabled; if you have more than one connection, also name the one you mean.
+The Paperless tools read one Paperless-ngx server with the user's own Paperless account. Paperless decides what that account may see.
+
+In a chat the tools sit behind the tool search: search for `paperless` with `tool_search`, then run them with `tool_call` under their full name, for example `addon__paperless__search-documents` or `addon__paperless__read-document-text` (`addon__paperless__<tool>` for each tool below). The short names below are not tool names.
+
+Leave `server` out: the host uses the server of the user's connection. Name it only when the host says there are several connections, and then exactly as it lists them.
 
 The tools only read. They cannot upload, file, tag, edit, share or delete a document, and they cannot download the file. Do not offer any of that.
 

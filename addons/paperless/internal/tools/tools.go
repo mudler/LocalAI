@@ -112,13 +112,16 @@ type call struct {
 }
 
 // newCall checks the resource of the envelope: the host allowed one server
-// for this call, it must parse, and the server argument must be that one.
+// for this call, and it must parse. The server argument is optional (the slot
+// sets resourceOptional): left out, the call uses the server the host chose
+// from the connection; given, it must be that one.
 func (r *Runtime) newCall(ctx context.Context, env contract.Envelope, serverArg, tool string) (call, error) {
 	if env.Request.Credential == "" {
 		return call{}, bad("no API token for this call")
 	}
-	if env.Request.ResourceKey == "" || !strings.EqualFold(env.Request.ResourceKey, strings.TrimSpace(serverArg)) {
-		return call{}, bad("server is not the one the host allowed; copy it from the connection")
+	serverArg = strings.TrimSpace(serverArg)
+	if env.Request.ResourceKey == "" || (serverArg != "" && !strings.EqualFold(env.Request.ResourceKey, serverArg)) {
+		return call{}, bad("server is not the one the host allowed; leave server out to use the server of the connection")
 	}
 	srv, err := plapi.ParseServer(env.Request.ResourceKey)
 	if err != nil {

@@ -56,12 +56,22 @@ var _ = Describe("the manifest", func() {
 		slot := m.Capabilities.Credentials[0]
 		Expect(slot.Kind).To(Equal(contract.CredentialKindToken))
 		Expect(slot.ResourceArgument).To(Equal("server"))
-		Expect(slot.ResourceOptional).To(BeFalse())
+		// Optional: a model does not know the address of the server, and a call that named it wrongly failed as
+		// "addon tool arguments are invalid". Left out, the host uses the one server of the person's connection.
+		Expect(slot.ResourceOptional).To(BeTrue())
 		for _, d := range m.Capabilities.ToolDefinitions {
 			Expect(d.Kind).To(Equal(contract.ToolKindRead), d.Name)
+			// Deferred: a chat offers the tools through the tool search. A saved agent that looks for every tool
+			// there never noticed the typed Paperless tools.
+			Expect(d.UIOnly || d.Shadows != "").To(BeFalse(), d.Name)
+			Expect(d.Deferred).To(BeTrue(), d.Name)
 			Expect(d.Description).To(ContainSubstring("text written by others"), d.Name)
-			req, _ := schemaOf(d.InputSchema)["required"].([]any)
-			Expect(req).To(ContainElement("server"), d.Name)
+			schema := schemaOf(d.InputSchema)
+			props, _ := schema["properties"].(map[string]any)
+			srv, _ := props["server"].(map[string]any)
+			Expect(srv).To(HaveKeyWithValue("type", "string"), d.Name)
+			req, _ := schema["required"].([]any)
+			Expect(req).NotTo(ContainElement("server"), d.Name)
 		}
 		for _, n := range m.Capabilities.Tools {
 			for _, w := range []string{"delete", "remove", "edit", "upload", "file-document", "download", "bulk", "set-", "create"} {
@@ -436,6 +446,28 @@ var _ = Describe("refusals of Paperless and of the address", func() {
 		_, err = f.rt.Read(context.Background(), contract.Envelope{Request: contract.Request{Arguments: raw, ResourceKey: f.srv.URL}})
 		refused(err)
 		_, err = f.rt.Read(context.Background(), contract.Envelope{Request: contract.Request{Arguments: raw, Credential: token, ResourceKey: "ftp://" + strings.TrimPrefix(f.srv.URL, "http://")}})
+		refused(err)
+		Expect(f.srv.Calls()).To(BeEmpty())
+	})
+
+	It("reads the server of the connection when the call leaves server out", func() {
+		raw, _ := json.Marshal(map[string]any{"tool": tools.ToolSearchDocuments, "query": "Mietvertrag"})
+		res, err := f.rt.Read(context.Background(), contract.Envelope{Request: contract.Request{Arguments: raw, Credential: token, ResourceKey: f.srv.URL}})
+		Expect(err).NotTo(HaveOccurred())
+		var r reply
+		Expect(json.Unmarshal(res.Payload, &r)).To(Succeed())
+		Expect(titles(list(r, "documents"))).To(ConsistOf("Mietvereinbarung Gartenstraße"))
+		Expect(list(r, "documents")[0]["link"]).To(HavePrefix(f.srv.URL))
+		Expect(f.srv.Calls()).NotTo(BeEmpty())
+	})
+
+	It("still refuses a named server that is not the one of the connection, and a call the host gave no server, before any request", func() {
+		raw, _ := json.Marshal(map[string]any{"tool": tools.ToolSearchDocuments, "server": "http://evil.example", "query": "Mietvertrag"})
+		_, err := f.rt.Read(context.Background(), contract.Envelope{Request: contract.Request{Arguments: raw, Credential: token, ResourceKey: f.srv.URL}})
+		refused(err)
+		Expect(err.Error()).To(ContainSubstring("leave server out"))
+		raw, _ = json.Marshal(map[string]any{"tool": tools.ToolSearchDocuments, "query": "Mietvertrag"})
+		_, err = f.rt.Read(context.Background(), contract.Envelope{Request: contract.Request{Arguments: raw, Credential: token}})
 		refused(err)
 		Expect(f.srv.Calls()).To(BeEmpty())
 	})
