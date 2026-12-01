@@ -6,6 +6,7 @@ import Icon from '../Icon'
 import { Button, Callout, StatusChip } from '../ui'
 import Segmented from '../ui/Segmented'
 import { InviteQr, InviteWarning, LinkBox } from './InviteLink'
+import InviteRelayConsent from './InviteRelayConsent'
 import ShareModelChoice from './ShareModelChoice'
 import { p2pNetApi } from '../../utils/api'
 import {
@@ -31,6 +32,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
   const labelId = useId()
   const [kind, setKind] = useState('device')
   const { enabled: distributed } = useDistributedMode()
+  const [allowOpenRelay, setAllowOpenRelay] = useState(true)
   const [label, setLabel] = useState('')
   const [ttl, setTtl] = useState(TTL_CHOICES[0].id)
   // The models of a remote invite: every model, or the ones picked.
@@ -51,7 +53,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
     try {
       const grant = mintModelFields(kind, modelScope, picked)
       const res = await p2pNetApi.mintInvite({
-        kind, label: label.trim(), ttl_seconds: Number(ttl), relays: 'auto', ...grant,
+        kind, label: label.trim(), ttl_seconds: Number(ttl), relays: 'auto', allow_open_relay: allowOpenRelay, ...grant,
       })
       setMinted({ ...res, label: label.trim(), ttl: Number(ttl), ...grant })
       setUsed(null)
@@ -122,7 +124,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
   }
 
   const blocked = mintBlockedReason(kind, modelScope, picked)
-  const again = () => { setMinted(null); setUsed(null); setError('') }
+  const again = () => { setAllowOpenRelay(true); setMinted(null); setUsed(null); setError('') }
 
   const name = minted?.label || (minted ? t(`kinds.${minted.kind}.title`) : '')
   const close = () => { if (!busy) onClose() }
@@ -282,6 +284,7 @@ export default function ShareInstanceDialog({ status, onChanged, onClose, addToa
           <p className="dk-hint">{t('share.singleUseHint')}</p>
         </div>
       </div>
+      <InviteRelayConsent checked={allowOpenRelay} onChange={setAllowOpenRelay} disabled={busy === 'mint'} />
       {kind === 'remote' && (
         <ShareModelChoice scope={modelScope} onScope={setModelScope} picked={picked} onPicked={setPicked} reason={blocked} reasonId={`${labelId}-models-reason`} />
       )}

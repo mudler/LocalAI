@@ -8,7 +8,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 )
 
@@ -89,10 +88,5 @@ var _ = Describe("relay hints of an invite", func() {
 	It("finds nothing in an address list with no circuit address", func() {
 		Expect(pickRelayHints([]p2pnet.Multiaddr{plain("/ip4/203.0.113.9/tcp/4001")}, nil, 0)).To(BeEmpty())
 		Expect(pickRelayHints(nil, nil, 2)).To(BeEmpty())
-	})
-
-	It("gives none with the public DHT off", func() {
-		rt := &p2pRuntime{cfg: config.P2PSettings{DisablePublicDHT: true}}
-		Expect(rt.relayHints()).To(BeEmpty())
 	})
 })

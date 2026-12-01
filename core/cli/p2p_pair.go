@@ -26,7 +26,7 @@ type P2PPairCMD struct {
 	Name           string `help:"Name of this device, shown on the server (default: the host name)"`
 	Identity       string `env:"LOCALAI_P2P_IDENTITY" type:"path" help:"Identity file to create or reuse. Needed to keep the pairing"`
 	DataPath       string `type:"path" help:"Same as --identity <path>/p2p/identity.key"`
-	AllowOpenRelay bool   `help:"Connect through an open relay that the invite names. Anyone can use an open relay; the traffic is encrypted end to end, but the relay sees who talks to whom"`
+	AllowOpenRelay bool   `help:"Allow an open relay to carry traffic or help establish a direct connection. Traffic stays encrypted, but the relay sees which peers connect"`
 	JSON           bool   `help:"Print the result as JSON, with the client key of a remote invite"`
 }
 
@@ -65,9 +65,7 @@ func (c *P2PPairCMD) Run(cctx *cliContext.Context) error {
 	if link.Expired(time.Now()) {
 		return pairclient.ErrExpired
 	}
-	if len(link.Open) > 0 && !c.AllowOpenRelay {
-		return fmt.Errorf("%w; pass --allow-open-relay to connect through it anyway", pairclient.ErrOpenRelay)
-	}
+	link = link.WithOpenRelayConsent(c.AllowOpenRelay)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 

@@ -261,18 +261,19 @@ describe('P2P in the client core', () => {
     expect(core.servers.serversView().rows).toEqual([])
   })
 
-  it('saves the hints of the invite and passes them to the forwarder', async () => {
+  it.each([true, false])('passes consent %s to the plugin and stores only permitted hints', async (allow) => {
     const p = withP2P()
     const { core } = await start(p)
     const hint = '/ip4/192.0.2.7/udp/4001/quic-v1/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGo'
     p.p2p.pairAnswers = [{ ok: true, json: pairJson(PEER) }]
-    const r = await core.servers.addServerByInvite({ link: `${invite(PEER)}&h=${encodeURIComponent(hint)}` })
+    const r = await core.servers.addServerByInvite({ allowOpenRelay: allow, link: `${invite(PEER)}&h=${encodeURIComponent(hint)}` })
     expect(r.ok).toBe(true)
     await flush()
     const saved = remotes({ extra: JSON.parse(p.files.files.get(CONFIG_FILE) ?? '{}') } as never)
-    expect(saved.map((x) => x.p2p?.hints)).toEqual([[hint]])
+    expect(called(p, 'pair')[0]?.args[0]).toMatchObject({ allowOpenRelay: allow })
+    expect(saved[0]?.p2p?.hints ?? []).toEqual(allow ? [hint] : [])
     const lists = p.p2p.forwardLists()
-    expect(lists[lists.length - 1]?.[0]?.hints).toEqual([hint])
+    expect(lists[lists.length - 1]?.[0]?.hints ?? []).toEqual(allow ? [hint] : [])
   })
 
   it.each(['p2pmobile/3', 'p2pmobile/2'])('works with a library of an earlier API revision (%s)', async (version) => {
@@ -324,7 +325,7 @@ describe('P2P in the client core', () => {
     if (!first.ok) throw new Error('pairing failed')
     await flush()
     const hint = '/ip4/192.0.2.7/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGo'
-    const r = await core.servers.addServerByInvite({ link: `${invite(PEER)}&a=${encodeURIComponent('/ip4/203.0.113.9/tcp/4001')}&h=${encodeURIComponent(hint)}` })
+    const r = await core.servers.addServerByInvite({ allowOpenRelay: true, link: `${invite(PEER)}&a=${encodeURIComponent('/ip4/203.0.113.9/tcp/4001')}&h=${encodeURIComponent(hint)}` })
     expect(r).toMatchObject({ ok: true, id: first.id, phrase: '', routesUpdated: true })
     expect(called(p, 'pair')).toHaveLength(1)
     await flush()

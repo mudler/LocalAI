@@ -12,6 +12,8 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/localaitools"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
+	"github.com/mudler/LocalAI/pkg/functions"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -66,6 +68,41 @@ var _ = Describe("ChatEndpoint metadata.localai_assistant", func() {
 		Expect(ok).To(BeTrue(), "expected echo.HTTPError, got %T: %v", err, err)
 		return httpErr.Code
 	}
+
+	DescribeTable("serving node header for chat tools", func(serverTools, stream bool, want string) {
+		cfg := authOn()
+		cfg.ExposeNodeHeader = true
+		mc := &config.ModelConfig{Name: "m"}
+		mc.Compression.Enabled = true
+		input := &schema.OpenAIRequest{}
+		input.Model, input.Stream = "m", stream
+		input.Tools = []functions.Tool{{Type: "function", Function: functions.Function{Name: "client-tool"}}}
+		if serverTools {
+			input.Metadata = map[string]string{mcpTools.MetadataKeyLocalAIAssistant: "true"}
+		}
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil), rec)
+		c.Set("auth_user", admin)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, mc)
+		h := ChatEndpoint(nil, nil, nil, cfg, nil, holder(), nil, stopCompressor{})
+		err := middleware.ExposeNodeHeader(cfg)(func(c echo.Context) error {
+			input.Context = c.Request().Context()
+			distributedhdr.Stamp(input.Context, "earlier")
+			Expect(h(c)).To(MatchError(ContainSubstring(errStopAfterTools.Error())))
+			// Stand in for the backends after tool discovery. The raw first
+			// flush commits the same headers the real stream would send.
+			distributedhdr.Stamp(c.Request().Context(), "tool-worker")
+			distributedhdr.Stamp(input.Context, "model-worker")
+			if stream {
+				c.Response().Flush()
+				return nil
+			}
+			return c.String(http.StatusOK, "answer")
+		})(c)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Result().Header.Get(middleware.NodeHeaderName)).To(Equal(want))
+	}, Entry("server-side tools, streamed", true, true, ""), Entry("server-side tools, buffered", true, false, ""), Entry("client-side tools only", false, true, "model-worker"))
 
 	It("gives an administrator the admin tools and none of the client tools", func() {
 		err, names := ask(authOn(), admin, holder())

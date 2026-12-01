@@ -100,7 +100,9 @@ type UserPairingLimits struct {
 // MyMintRequest is the body of POST /api/p2p/me/invites. Any other field is
 // ignored: the kind, the relays and the scope come from the policy.
 type MyMintRequest struct {
-	Label string `json:"label"`
+	// AllowOpenRelay can narrow the administrator policy for this invite.
+	AllowOpenRelay *bool  `json:"allow_open_relay,omitempty"`
+	Label          string `json:"label"`
 	// TTLSeconds is the life of the invite: 600 (or max_ttl_seconds, when
 	// shorter) when zero, at most max_ttl_seconds.
 	TTLSeconds int `json:"ttl_seconds"`
@@ -453,6 +455,8 @@ type RegenerateIdentityRequest struct {
 
 // RedeemRequest is the body of POST /api/p2p/redeem.
 type RedeemRequest struct {
+	// OmitOpenRelays narrows the invite routes for future reconnects.
+	OmitOpenRelays bool `json:"omit_open_relays,omitempty"`
 	// V is the protocol version, 1.
 	V        int    `json:"v"`
 	Code     string `json:"code"`

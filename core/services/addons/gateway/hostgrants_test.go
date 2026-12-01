@@ -165,6 +165,40 @@ var _ = Describe("The host access owner service", func() {
 		preview := func(f *hgFixture) HostGrantsPreviewView {
 			return data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})))
 		}
+		It("accepts only the owner's default operations for a no-auth Sandbox install", func() {
+			f := newHGFixture(func(c *HostGrantsConfig) { c.Locked, c.LockedReason = true, LockedNoAuth })
+			f.mgr.release.AddonID = "sandbox"
+			f.mgr.release.InstallDefaults = []string{"egress.check"}
+			f.mgr.release.Optional = []string{"egress.check", "workspace.admin"}
+			install := func(id string, ops []string) error {
+				v := data[HostGrantsPreviewView](f.svc.Serve(human, admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "sandbox"})))
+				r := HostGrantsInstallRequest{OperationID: id, Action: "install", AddonID: "sandbox", SourceID: "official", Approve: HostGrantsApprove{Digest: v.Digest, Revision: v.Revision, Nonce: v.Nonce, Ops: ops}}
+				_, err := f.svc.Serve(human, admin, call(HostGrantsInstall, id, "sandbox", r))
+				return err
+			}
+			Expect(typeOf(install("inject", []string{"workspace.admin"}))).To(Equal(HostGrantsLocked))
+			Expect(install("install", nil)).To(Succeed())
+			Expect(f.mgr.submitted[0].Approval.SandboxDefaults).To(BeTrue())
+			Expect(f.mgr.submitted[0].Approval.Ops).To(Equal([]string{"egress.check"}))
+		})
+		It("preselects only grantable install defaults and binds them to the approval", func() {
+			f := newHGFixture()
+			f.mgr.release.AddonID = "sandbox"
+			f.mgr.release.FromIndex, f.mgr.release.Unpinned = true, true
+			f.mgr.release.InstallDefaults = []string{"egress.check", "egress.audit"}
+			f.mgr.release.Optional = []string{"workspace.admin", "egress.check", "egress.audit"}
+			_, err := f.store.Update(human, hostgrants.Patch{Deny: &map[string][]string{"*": {"egress.audit"}}}, 0, "deny")
+			Expect(err).NotTo(HaveOccurred())
+			v := data[HostGrantsPreviewView](f.svc.Serve(human, admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "sandbox"})))
+			for _, op := range v.Ops {
+				Expect(op.Hint).To(Equal(op.Name == "egress.check"), op.Name)
+			}
+			// Simulate unticking the default: only the required operation is approved.
+			ap, err := f.svc.approval(human, admin, "sandbox", "i1", HostGrantsApprove{Digest: v.Digest, Ops: []string{"workspace.materialize"}, Revision: v.Revision, Nonce: v.Nonce})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ap.SandboxDefaults).To(BeTrue())
+			Expect(ap.Ops).To(Equal([]string{"workspace.materialize"}))
+		})
 		It("lists the verified request with its status and a nonce", func() {
 			f := newHGFixture()
 			v := preview(f)

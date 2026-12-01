@@ -68,7 +68,7 @@ export function InviteForm(p: InviteFormProps) {
   const ids = useId()
   const [link, setLink] = useState(() => p.initialLink?.trim() ?? '')
   const [name, setName] = useState('')
-  const [allowOpen, setAllowOpen] = useState(false)
+  const [allowOpen, setAllowOpen] = useState(true)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [error, setError] = useState<string>()
   const [scanning, setScanning] = useState(false)
@@ -91,12 +91,12 @@ export function InviteForm(p: InviteFormProps) {
 
   const known = ok ? p.servers?.find((r) => r.peer !== undefined && r.peer === ok.peer) : undefined
   const open = !!ok?.openRelay
-  const usable = !!ok && (!open || allowOpen) && name.trim().length <= 60
+  const usable = !!ok && name.trim().length <= 60
 
   // The consent to an open relay belongs to one link.
   const fill = (text: string) => {
     setLink(text)
-    setAllowOpen(false)
+    setAllowOpen(true)
     setClock(Date.now())
   }
 
@@ -108,7 +108,7 @@ export function InviteForm(p: InviteFormProps) {
     const r = await b.addServerByInvite?.({
       link: link.trim(),
       ...(name.trim() && !known ? { name: name.trim() } : {}),
-      ...(allowOpen ? { allowOpenRelay: true } : {}),
+      allowOpenRelay: open && allowOpen,
       ...(p.makeDefault ? { makeDefault: true } : {}),
     })
     if (token.current !== mine || !r) return
@@ -228,7 +228,7 @@ export function InviteForm(p: InviteFormProps) {
 
       {open && (
         <Callout tone="warn" title={S.invitePreview.openRelayTitle} testId="invite-open-relay" className="lnr-ipreview__relay">
-          <span className="lnr-form__note lnr-ipreview__relaynote">{S.invite.openRelayNote}</span>
+          <span className="lnr-form__note lnr-ipreview__relaynote">{ok?.hintOnly ? S.invite.hintOnlyNote : S.invite.openRelayNote}</span>
           <label htmlFor={openId} className="lnr-row lnr-row--tight">
             <input id={openId} type="checkbox" checked={allowOpen} disabled={pairing} onChange={(e) => setAllowOpen(e.target.checked)} />
             <span>{S.invite.openRelay}</span>

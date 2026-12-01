@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { announceProjectsChanged } from '../../hooks/useProjectList'
 import { chatProjectsApi } from '../../utils/api'
 import { TOAST_MS } from '../ui/toastModel'
 
@@ -42,6 +43,7 @@ export function deleteProjectWithUndo(project, { addToast, t, onDeleted, onFaile
     clearTimeout(p.timer)
     try {
       await chatProjectsApi.remove(project.id)
+      announceProjectsChanged()
       pending.delete(project.id)
       changed()
       onDeleted?.()

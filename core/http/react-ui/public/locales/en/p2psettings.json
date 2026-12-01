@@ -301,7 +301,7 @@
     },
     "open": {
       "title": "Allow open relays",
-      "desc": "An invite may name an open relay when no gated relay of yours is available. Anyone can use an open relay, and it may limit the speed."
+      "desc": "Allow open relays in user invites. Even when Relays is set to None, an invite may include a public relay hint to help the phone connect directly."
     },
     "lan": {
       "title": "Leave out local addresses",

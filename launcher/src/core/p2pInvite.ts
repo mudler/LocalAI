@@ -36,7 +36,7 @@ export function readInvite(text: string, now: number): { ok: true; info: InviteI
   // browser. A remote invite works too: its key is simply not used here.
   if (kind !== 'device' && kind !== 'remote') return { ok: false, reason: 'invite-kind' }
   if (expires <= now) return { ok: false, reason: 'invite-expired' }
-  return { ok: true, info: { kind, peer, label: q.get('n') ?? '', expires, openRelay: (q.get('o') ?? '') !== '' } }
+  return { ok: true, info: { kind, peer, label: q.get('n') ?? '', expires, openRelay: !!q.get('o') || q.has('h') } }
 }
 
 /** A saved server over P2P: how the forwarder reaches it. */
@@ -51,6 +51,9 @@ export interface P2PTarget {
    * each other for a hole punch: they never carry data. Missing means none.
    */
   hints?: string[]
+  /** After a known-server opt-out, refreshes have no open/gated markers.
+   * Only these carrier peers may be retained, and public hints are omitted. */
+  gatedRelayPeers?: string[]
   /**
    * The loopback address the forwarder listens on, `127.x.y.z`. Missing
    * means 127.0.0.1 (the desktop). The Android app gives each server its own
@@ -105,6 +108,11 @@ export interface P2PRoutes {
   hints: string[]
 }
 
+/** Relay multiaddrs end in /p2p/<peer>; match the peer, not its transport. */
+export function relayPeer(addr: string): string {
+  return /\/p2p\/([^/]+)$/.exec(addr)?.[1] ?? ''
+}
+
 /** How many of each route a saved server keeps. */
 const ROUTE_LIMITS = { addrs: 2, relays: 3, hints: 2 } as const
 
@@ -113,9 +121,17 @@ const ROUTE_LIMITS = { addrs: 2, relays: 3, hints: 2 } as const
  * saved them. Hints (key `h`, at most 2) stay apart from relays: a hint is
  * never a carrier relay and never an open one.
  */
-export function linkRoutes(link: string): P2PRoutes {
+export function linkRoutes(link: string, allowOpenRelay = true): P2PRoutes {
   const q = new URLSearchParams(link.trim().slice(INVITE_PREFIX.length))
-  return { addrs: q.getAll('a').slice(0, ROUTE_LIMITS.addrs), relays: q.getAll('r').slice(0, ROUTE_LIMITS.relays), hints: q.getAll('h').slice(0, ROUTE_LIMITS.hints) }
+  const relays = q.getAll('r').slice(0, ROUTE_LIMITS.relays)
+  // Match the Go filter by relay identity: another address of the same
+  // open relay is not a private carrier just because its index is unmarked.
+  const open = new Set((q.get('o') ?? '').split(',').filter(Boolean).map(i => relays[Number(i)]).filter(Boolean).map(relayPeer))
+  return {
+    addrs: q.getAll('a').slice(0, ROUTE_LIMITS.addrs),
+    relays: relays.filter(addr => allowOpenRelay || !open.has(relayPeer(addr))),
+    hints: allowOpenRelay ? q.getAll('h').slice(0, ROUTE_LIMITS.hints) : [],
+  }
 }
 
 function routeList(v: unknown, max: number): string[] | undefined {

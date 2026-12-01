@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/hostclient"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
 // hostEgress asks the host about the connections of the sandboxes, over the
@@ -137,7 +138,12 @@ func main() {
 			sel.Warm()
 			// After an upgrade, the images that changed are pulled before
 			// anybody waits for them.
-			deliv.Prepull(context.Background())
+			for _, hint := range s.Preparation {
+				if hint.Kind == sandboxpolicy.ImageResources {
+					deliv.Prepull(context.Background(), &hint)
+					break
+				}
+			}
 		}()
 		return tools.New(m, settingsAdapter{Selector: sel, m: m, d: deliv}, hostAdmin{client}, opts...)
 	}))

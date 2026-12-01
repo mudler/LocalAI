@@ -71,6 +71,7 @@ export function parseInviteLink(text) {
       label: q.get('n') || '',
       expiresAt: new Date(expires * 1000),
       addrs: q.getAll('a'),
+      requiresOpenRelayConsent: q.has('h') || relays.some((_, i) => open.has(i)),
       relays: relays.map((addr, i) => ({ addr, host: multiaddrHost(addr), open: open.has(i) })),
       pass: Boolean(q.get('x')),
     },

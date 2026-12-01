@@ -544,6 +544,53 @@
           "additionalProperties": false
         },
         "uiOnly": true
+      },
+      {
+        "name": "prepare-profile",
+        "description": "Prepare the image of an accepted sandbox profile selection without running a command.",
+        "kind": "action",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true,
+        "preparation": {
+          "kind": "execution-image",
+          "keys": [
+            "base",
+            "media",
+            "office"
+          ]
+        }
+      },
+      {
+        "name": "tool-progress",
+        "description": "Read display progress for one tool invocation.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "invocation": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "invocation"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true,
+        "progress": true
       }
     ],
     "tools": [
@@ -552,7 +599,9 @@
       "status",
       "set-backend",
       "confirm-host",
-      "job"
+      "job",
+      "prepare-profile",
+      "tool-progress"
     ],
     "ui": {
       "controls": [
@@ -609,7 +658,7 @@
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 6,
+  "featureLevel": 13,
   "host": {
     "max": 1,
     "min": 1

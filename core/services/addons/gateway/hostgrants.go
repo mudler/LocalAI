@@ -207,11 +207,12 @@ type HostApproval struct {
 	Ops      []string
 	Revision uint64
 	Nonce    string
-	// FromIndex, Reviewed and Unpinned come from the owner's record of the
+	// These fields come from the owner's record of the
 	// preview, never from the request: see addons.HostApproval.
-	FromIndex bool
-	Reviewed  []string
-	Unpinned  bool
+	SandboxDefaults bool
+	FromIndex       bool
+	Reviewed        []string
+	Unpinned        bool
 }
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
@@ -228,7 +229,8 @@ type ReleaseAccess struct {
 	Required, Optional []string
 	// Installed is true when the add-on is installed already, so the release
 	// would be an upgrade.
-	Installed bool
+	Installed       bool
+	InstallDefaults []string
 	// FromIndex says the answer is the index hint, with no download;
 	// Unpinned says the index names no digest. See addons.HostAccessRelease.
 	FromIndex, Unpinned bool
@@ -409,8 +411,8 @@ type HostOpView struct {
 	At       string `json:"at,omitempty"`
 	By       string `json:"by,omitempty"`
 	Required bool   `json:"required,omitempty"`
-	// Hint is true in a preview when the operation was granted before an
-	// earlier uninstall, so the dialog may tick it. It grants nothing.
+	// Hint preselects a first-install default or a grant held before uninstall.
+	// It grants nothing; the administrator can untick the operation.
 	Hint bool `json:"hint,omitempty"`
 }
 

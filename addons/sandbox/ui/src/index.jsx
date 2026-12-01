@@ -13,7 +13,7 @@ export function createAddon(sdk) {
     'sandbox.intro': 'Your chats can run commands and code here. Each chat gets its own sandbox with your files mounted. Changes the code makes to your files are saved as one change you can undo.',
     'sandbox.loading': 'Checking whether this host can run commands…',
     'sandbox.unknown': 'The state of the sandbox could not be read.',
-    'sandbox.isolated': 'Commands run in the {{backend}} sandbox: an isolated environment with no network.',
+    'sandbox.isolated': 'Commands run in the {{backend}} sandbox: an isolated environment where network access goes through the Sandbox proxy.',
     'sandbox.host': 'Commands run directly on this machine, with no isolation. Anything the code does, it does to this machine. Every command is logged with the name of the chat user.',
     'sandbox.cannot': 'This host cannot run commands: no sandbox backend works. Chats that ask for one are told so. An administrator can see why on the Settings tab of the Sandbox details, under Add-ons.',
     'sandbox.reasons': 'Why a backend does not work',

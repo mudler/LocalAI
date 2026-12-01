@@ -12,6 +12,7 @@ export const FOOT_STATES = {
   loading: { tone: 'accent', busy: true, icon: 'spinner' },
   thinking: { tone: 'accent', busy: true, icon: 'spinner' },
   tool: { tone: 'accent', busy: true, icon: 'spinner' },
+  generating: { tone: 'accent', busy: true, icon: 'spinner' },
   answering: { tone: 'accent', busy: true, icon: 'spinner' },
   waiting: { tone: 'warn', busy: false, icon: 'clock' },
   stopped: { tone: 'idle', busy: false, icon: 'stop' },
@@ -51,7 +52,7 @@ export function toolShortName(name) {
 // A running turn always wins. With no turn running a failure comes first, then
 // an interruption, then messages waiting for Send now, then a pause at the step
 // limit, then a stop.
-export function chatFootState({ activeId, noModel, running, sending, lastTurn, pending, live, warm, command } = {}) {
+export function chatFootState({ activeId, noModel, running, sending, lastTurn, pending, live, warm, command, inference } = {}) {
   const make = (key, extra = {}) => ({ key, ...FOOT_STATES[key], ...extra })
   if (!running && (command === 'compacting' || command === 'clearing')) return make(command)
   if (running) {
@@ -63,6 +64,7 @@ export function chatFootState({ activeId, noModel, running, sending, lastTurn, p
       const label = toolLabel(open.name, open.summary, '')
       return make('tool', { tool: toolShortName(open.name), verb: label.verb, arg: label.arg })
     }
+    if (inference?.node && !inference.finished) return make('generating')
     if (phase === 'text') return make('answering')
     if (phase === 'reasoning' || phase === 'after-tool') return make('thinking')
     if (!warm && !live?.text && !live?.reasoning && tools.length === 0) return make('loading')

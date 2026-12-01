@@ -14,6 +14,7 @@ import { MAX_ADOPT, chosenModels, createErrorKind, initialTicked, mergeAdopt, mi
 // which needs no authentication.
 export function useRemoteInvite({ onDone } = {}) {
   const [link, setLinkState] = useState('')
+  const [allowOpenRelay, setAllowOpenRelay] = useState(true)
   // idle | connecting | ok | failed
   const [phase, setPhase] = useState('idle')
   const [failure, setFailure] = useState(null)
@@ -37,6 +38,7 @@ export function useRemoteInvite({ onDone } = {}) {
 
   const setLink = useCallback((next) => {
     if (busy || saved) return
+    setAllowOpenRelay(true)
     setLinkState(next)
     setFailure(null)
     if (phase === 'failed') setPhase('idle')
@@ -52,10 +54,9 @@ export function useRemoteInvite({ onDone } = {}) {
         setSwitched(true)
       }
       const label = parsed.link.label || `LocalAI ${shortPeer(parsed.link.peer)}`
-      // The step warns about an open relay before Connect, so Connect accepts it.
-      const openRelay = parsed.link.relays.some(r => r.open)
+      const openRelay = parsed.link.requiresOpenRelayConsent
       const res = await remotesApi.create({
-        kind: 'localai', name: label, invite: link.trim(), ...(openRelay ? { allow_open_relay: true } : {}),
+        kind: 'localai', name: label, invite: link.trim(), allow_open_relay: openRelay && allowOpenRelay,
       })
       const list = Array.isArray(res?.remote?.new) ? res.remote.new : []
       setSaved(res)
@@ -65,7 +66,7 @@ export function useRemoteInvite({ onDone } = {}) {
       setFailure({ kind: inviteFailure(err), message: err?.message || '' })
       setPhase('failed')
     }
-  }, [parsed, problem, busy, saved, link])
+  }, [parsed, problem, busy, saved, link, allowOpenRelay])
 
   const toggle = useCallback((id) => {
     if (locked) return
@@ -130,7 +131,7 @@ export function useRemoteInvite({ onDone } = {}) {
   const finish = useCallback(() => { if (outcome) onDone?.(outcome) }, [outcome, onDone])
 
   return {
-    kind: 'localai', link, setLink, parsed, problem, connect, failure, switched, saved,
+    kind: 'localai', link, setLink, allowOpenRelay, setAllowOpenRelay, parsed, problem, connect, failure, switched, saved,
     phase, models, ticked, chosen, name: finalName, nameValue: name, setName,
     creating, createError, outcome, locked, adopting, tooMany: ticked.length > MAX_ADOPT,
     toggle, setMany, create, adopt, finish,

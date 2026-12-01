@@ -572,14 +572,17 @@ describe('invite preview', () => {
     expect((screen.getByTestId('invite-submit') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('an open relay needs the opt-in before Pair', async () => {
-    await renderShell('ready')
+  it('pairs directly when the checked relay option is cleared', async () => {
+    const b = await renderShell('ready')
     await openInviteSheet()
     type('Invite link', invite({ open: true }))
     expect(within(screen.getByTestId('invite-open-relay')).getByText('The link names an open relay')).toBeTruthy()
-    expect((screen.getByTestId('invite-submit') as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Connect through the open relay that the link names' }))
-    expect((screen.getByTestId('invite-submit') as HTMLButtonElement).disabled).toBe(false)
+    const consent = screen.getByRole('checkbox', { name: 'Allow the open relay in this invite' }) as HTMLInputElement
+    expect(consent.checked).toBe(true)
+    fireEvent.click(consent)
+    fireEvent.click(screen.getByTestId('invite-submit'))
+    await settle()
+    expect(called(b, 'addServerByInvite')[0].args[0]).toMatchObject({ allowOpenRelay: false })
   })
 
   it('an invite of a saved server offers Update routes and says to cancel the unused invite', async () => {

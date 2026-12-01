@@ -116,6 +116,10 @@ type ToolDefinition struct {
 	// administrator. It is never offered to a model, a chat or an agent. The
 	// page has no resource to name, so it must be a read tool without one.
 	UIOnly bool `json:"uiOnly,omitempty"`
+	// Progress marks the optional per-invocation status reader (feature level 13).
+	Progress bool `json:"progress,omitempty"`
+	// Preparation declares a host-only action that schedules work for a provider-local key.
+	Preparation *ResourcePreparation `json:"preparation,omitempty"`
 	// Deferred says that a chat offers this tool through the tool search
 	// (tool_search, tool_describe and tool_call) instead of as a typed tool, so
 	// its schema is not sent on every turn. It changes the model's prompt only:
@@ -271,9 +275,8 @@ func validateToolDefinitions(defs []ToolDefinition, tools []string) error {
 // of such an add-on names its resource with the slot argument and not with
 // resourceId, so its schema is checked with ValidateCredentialedToolSchema.
 //
-// jobsTool is the tool ExecutionProvider.Jobs binds, or "". It is the one
-// page-only tool that may be an action tool: the host's own job tool calls it,
-// and no model and no page does.
+// jobsTool is the tool ExecutionProvider.Jobs binds, or "". It and the optional
+// resource preparation action are for the host, never a model or page.
 func validateToolDefinitionsFor(defs []ToolDefinition, tools []string, credentialed bool, jobsTool string) error {
 	if len(defs) == 0 {
 		return nil
@@ -285,6 +288,7 @@ func validateToolDefinitionsFor(defs []ToolDefinition, tools []string, credentia
 	for _, t := range tools {
 		declared[t] = true
 	}
+	preparations := map[string]bool{}
 	seen := map[string]bool{}
 	shadowed := map[string]bool{}
 	total := 0
@@ -324,7 +328,16 @@ func validateToolDefinitionsFor(defs []ToolDefinition, tools []string, credentia
 		if err := check(d.InputSchema, d.Kind); err != nil {
 			return fmt.Errorf("tool %s: %w", d.Name, err)
 		}
-		if d.UIOnly && !IsResourceless(d) && (d.Kind != ToolKindAction || d.Name != jobsTool) {
+		if d.Progress && !IsProgressDefinition(d) {
+			return fmt.Errorf("tool %s: invalid progress reader", d.Name)
+		}
+		if p := d.Preparation; p != nil {
+			if !ValidPreparation(d) || preparations[p.Kind] || d.Name == jobsTool {
+				return fmt.Errorf("tool %s: invalid or repeated resource preparation", d.Name)
+			}
+			preparations[p.Kind] = true
+		}
+		if d.UIOnly && !IsResourceless(d) && (d.Kind != ToolKindAction || d.Name != jobsTool) && d.Preparation == nil {
 			return fmt.Errorf("tool %s: a page-only tool must be a read tool without a resource", d.Name)
 		}
 		if d.Deferred && d.UIOnly {

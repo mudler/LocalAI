@@ -82,7 +82,7 @@ the rest of the machine, so it is never `isolated`.
   background job that was still running in it is gone, as after a refresh. A
   sandbox that runs a background job does not sleep.
   The Mac needs no setting and no manual download for the guest image: the
-  add-on pulls the `linux/arm64` image of each profile on its first use, with the
+  add-on pulls the `linux/arm64` image of each profile when it prepares that profile, with the
   progress shown in the status of the profile, and keeps it in its data
   folder. The `base` image is about 220 MB to download and needs about 0.8 GB
   of disk once converted; `media` is about 370 MB and 1.1 GB; `office` is about 365 MB and 1.4 GB. The first sandbox
@@ -146,7 +146,7 @@ Switching the profile restarts the sandbox at the next command. The user's files
 | `memory_mib`, `disk_mib` | The most memory and disk one sandbox may have, whatever the profile asks. `0` is no cap. |
 | `pin_previous` | The profiles that run their previous image. See below. |
 
-**Images.** An image is pulled and converted on the first use of a profile. The picker shows the progress ("Preparing the Media image, 40%") while the first command waits for it. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
+**Images.** When the Sandbox add-on starts, it prepares the default image in the background. Selecting an optional profile starts its download without running a command. Opening the picker does not start a download. If a command needs an image that is not ready yet, it shares the download. The picker and the waiting tool call show progress (for example, "Preparing the Media image, 40%"). Ordinary chat does not wait. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
 
 If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.
 
@@ -160,15 +160,19 @@ The guest image has `curl`, `git`, `pip` and the CA certificates, and all of the
 
 Commands that run on this machine (the host backend, or the chats' built-in `bash`) have the network of the server: none of this applies to them, and the settings say so.
 
+On a fresh installation of the official Sandbox, both the limit and the new-chat preset start at **Allow all**. For example, `curl https://example.com` works without an approval card. Commands can also send data to public sites, including data they can read in the workspace. Under **Add-ons → Host access → Sandbox**, the network-check permission is granted; blanket host access stays off. Upgrades preserve the existing policy, including an implicit **Off**.
+
+To restrict all chats, open **Add-ons → Sandbox → Settings** and set the limit to **Custom** or **Off**. If host policy withholds the network control, this section explains the restriction without offering an editor. A chat cannot approve a connection that the host forbids. To restrict just one chat, use **Tools → Network** in that chat; its choice persists without changing any other chat or the new-chat default.
+
 **Presets.** A chat has one of three presets, and an administrator sets the ceiling, the widest preset any chat may use:
 
 | Preset | What a command reaches |
 |---|---|
-| Off (default) | Nothing. |
+| Off | Nothing. |
 | Custom | The HTTPS hosts of the package registries below, on port 443, plus the domains an administrator listed (extra registries and always allowed hosts, see below). The preset is stored as `registries` in chats, agents and the API. |
 | Allow all | Every public host on an allowed port. |
 
-The preset of a chat is the lower of its own choice and the ceiling (`chats_egress_ceiling`, default `off`). A new chat starts with `chats_egress_default`, capped by the ceiling. The preset lives in the chat's record on the server, never in a file of the workspace: the sandbox can write the home, so a file there could be changed by the code it is meant to confine. A preset never reaches a private, loopback or link-local address, nor the server's own addresses, nor a cloud metadata address. The server's own addresses are the same list for `web_fetch` and the Sandbox: the interfaces of the server, loopback, and the addresses that the host of the external base URL resolves to (read again every 60 seconds); the add-on also refuses the interfaces of its own machine. With `chats_egress_allow_private` on, a host that an administrator allowed by a rule or a card answer may reach private addresses; the metadata addresses stay refused. See [Runtime settings]({{%relref "/administration/runtime-settings#tools" %}}) for the six `chats_egress_*` settings.
+The preset of a chat is the lower of its own choice and the ceiling (`chats_egress_ceiling`). A new chat starts with `chats_egress_default`, capped by the ceiling. The preset lives in the chat's record on the server, never in a file of the workspace: the sandbox can write the home, so a file there could be changed by the code it is meant to confine. A preset never reaches a private, loopback or link-local address, nor the server's own addresses, nor a cloud metadata address. The server's own addresses are the same list for `web_fetch` and the Sandbox: the interfaces of the server, loopback, and the addresses that the host of the external base URL resolves to (read again every 60 seconds); the add-on also refuses the interfaces of its own machine. With `chats_egress_allow_private` on, a host that an administrator allowed by a rule or a card answer may reach private addresses; the metadata addresses stay refused. See [Runtime settings]({{%relref "/administration/runtime-settings#tools" %}}) for the six `chats_egress_*` settings.
 
 **Package registries.** The list ships with LocalAI (`core/services/studio/egress/registries.json`) and changes only by a reviewed pull request that also changes this table and is named in the release notes. Every entry is an exact host name, HTTPS on port 443, with no pattern. Upload hosts (such as `upload.pypi.org`) are not on it, and neither is `raw.githubusercontent.com`, which serves any user's content. An administrator adds exact hosts with `chats_egress_extra_registries`, for example an internal mirror (which is private and so also needs the private switch and an administrator's rule). Extra registries are registries: they follow the registry rules (HTTPS only, and only with the Custom preset or a card). To allow one more host for any request, use the list below.
 

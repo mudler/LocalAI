@@ -935,12 +935,18 @@ type ChatsMessageList struct {
 // ChatsEvent is one server-sent event of a conversation. Kind is text,
 // reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error,
 // pending_delivered, sub_agent_started, sub_agent_done, compacted, usage or
-// trigger_proposed.
+// trigger_proposed, inference_started, inference_routed or inference_finished.
 type ChatsEvent struct {
-	Kind string `json:"kind"`
-	Turn int    `json:"turn,omitempty"`
-	Text string `json:"text,omitempty"`
-	// Tool is set for tool_start and tool_end.
+	// turn_start identifies the run. The inference events also identify the call;
+	// only routed carries a node and only finished carries a success flag.
+	RunID   string `json:"run_id,omitempty"`
+	CallID  string `json:"call_id,omitempty"`
+	Node    string `json:"node,omitempty"`
+	Success *bool  `json:"success,omitempty"`
+	Kind    string `json:"kind"`
+	Turn    int    `json:"turn,omitempty"`
+	Text    string `json:"text,omitempty"`
+	// Tool is set for tool_start, tool_progress and tool_end.
 	Tool *ChatsToolEvent `json:"tool,omitempty"`
 	// IDs names the messages of pending_delivered, the conversation of
 	// sub_agent_started and sub_agent_done, or the proposal of trigger_proposed.
@@ -985,12 +991,21 @@ type ChatsUsage struct {
 	PromptMs float64 `json:"prompt_ms,omitempty"`
 }
 
+// ChatsToolProgress describes the current work of one tool invocation.
+type ChatsToolProgress struct {
+	Message string `json:"message"`
+	Percent *int   `json:"percent,omitempty"`
+}
+
 // ChatsToolEvent describes a tool call.
 type ChatsToolEvent struct {
-	Name    string `json:"name"`
-	Summary string `json:"summary,omitempty"`
-	OK      bool   `json:"ok,omitempty"`
-	Output  string `json:"output,omitempty"`
+	CallID string `json:"call_id,omitempty"`
+	// Absent on start/end, explicitly null when a tool_progress clears the message.
+	Progress **ChatsToolProgress `json:"progress,omitempty"`
+	Name     string              `json:"name"`
+	Summary  string              `json:"summary,omitempty"`
+	OK       bool                `json:"ok,omitempty"`
+	Output   string              `json:"output,omitempty"`
 	// Seq is the sequence number of the call's transcript line, on tool_end. A
 	// client that wants the app's input and result reads that one line with
 	// GET /api/chats/{id}/messages?after=<seq-1>&limit=1.

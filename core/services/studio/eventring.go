@@ -71,7 +71,7 @@ func mergeable(prev, ev session.Event) bool {
 }
 
 func eventSize(ev session.Event) int {
-	n := 64 + len(ev.Text) + len(ev.Detail)
+	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node)
 	if ev.Tool != nil {
 		n += len(ev.Tool.Name) + len(ev.Tool.Summary) + len(ev.Tool.Output)
 	}
@@ -87,7 +87,14 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 	defer r.mu.Unlock()
 	r.last++
 	ev.ID = eventID(r.run, r.last)
-	size := eventSize(ev)
+	switch ev.Kind {
+	case session.KindTurnStart, session.KindError, session.KindTurnEnd:
+		ev.RunID = r.run
+	}
+	// The caller publishes ev through its bus (which computes the same key).
+	// Store only the bounded key for replay, including remote replay replies.
+	stored := forStream(ev)
+	size := eventSize(stored)
 	if n := len(r.entries); n > 0 && mergeable(r.entries[n-1].ev, ev) {
 		e := &r.entries[n-1]
 		e.ev.Text += ev.Text
@@ -96,7 +103,7 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 		e.size += len(ev.Text)
 		r.bytes += len(ev.Text)
 	} else {
-		e := ringEntry{ev: ev, first: r.last, last: r.last, size: size}
+		e := ringEntry{ev: stored, first: r.last, last: r.last, size: size}
 		if ev.Kind == session.KindText || ev.Kind == session.KindReasoning {
 			e.pieces = []int{len(ev.Text)}
 		}

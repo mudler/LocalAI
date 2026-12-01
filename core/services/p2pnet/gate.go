@@ -144,13 +144,18 @@ func (a *Allowlist) AdmitStream(p peer.ID, proto protocol.ID) bool {
 // would refuse that connection. The admission is at connection level only:
 // streams to the host's listeners still pass AdmitStream.
 type connGater struct {
-	gate  Gate
-	hints *hintRelays
+	// nil leaves peer-specific invite routes unrestricted.
+	selected map[peer.ID]bool
+	gate     Gate
+	hints    *hintRelays
 }
 
 func (connGater) InterceptPeerDial(peer.ID) bool { return true }
 
 func (g connGater) InterceptAddrDial(p peer.ID, a ma.Multiaddr) bool {
+	if g.selected != nil && isRelayed(a) && !g.selected[relayOf(a)] {
+		return false
+	}
 	return g.hints == nil || g.hints.allowDial(p, a)
 }
 

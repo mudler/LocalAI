@@ -124,15 +124,21 @@ var _ = Describe("PairJSON", func() {
 		Expect(a.Code).To(Equal(CodeExpired))
 	})
 
-	It("answers open_relay for a link with an open relay that was not allowed", func() {
-		l := testLink(time.Now().Add(time.Hour))
+	It("pairs directly without returning declined open routes for forwarding", func() {
+		l, err := p2ppair.ParseLink(redeemServer(nil))
+		Expect(err).NotTo(HaveOccurred())
 		relay, err := p2pnet.ParseAddrInfo("/ip4/192.0.2.1/tcp/4001/p2p/" + newPeerID())
-		Expect(err).ToNot(HaveOccurred())
+		Expect(err).NotTo(HaveOccurred())
 		l.Relays = append(l.Relays, relay)
 		l.Open = []int{0}
+		hint, err := p2pnet.ParseAddrInfo("/ip4/192.0.2.2/tcp/4001/p2p/" + newPeerID())
+		Expect(err).NotTo(HaveOccurred())
+		l.Hints = append(l.Hints, hint)
 		a := pairJSON(l.String(), false)
-		Expect(a.OK).To(BeFalse())
-		Expect(a.Code).To(Equal(CodeOpenRelay))
+		Expect(a.OK).To(BeTrue(), a.Detail)
+		Expect(a.Result["addrs"]).NotTo(BeEmpty())
+		Expect(a.Result["relays"]).To(BeNil())
+		Expect(a.Result["hints"]).To(BeNil())
 	})
 
 	It("answers no_route for a link with no address, relay or hint", func() {

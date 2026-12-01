@@ -267,6 +267,15 @@ func (c *Chat) Events() <-chan Event {
 	return c.bus.ch
 }
 
+// ModelEvents returns a sink for this call's events. Capture the current
+// queue: a chat reopens with a new one, which must not receive late events.
+func (c *Chat) ModelEvents() func(Event) {
+	c.evMu.RLock()
+	b := c.bus
+	c.evMu.RUnlock()
+	return b.push
+}
+
 // emit queues an event. It never blocks. The caller must not hold c.mu.
 func (c *Chat) emit(e Event) {
 	if e.Turn == 0 {
@@ -533,6 +542,13 @@ func (c *Chat) onHarnessEvent(e Event) {
 		e.Tool = capTool(e.Tool)
 		c.flushReasoning(ctx, turn)
 		c.flushText(ctx, turn)
+	case KindToolProgress:
+		if len(e.IDs) != 1 || e.IDs[0] == "" || e.Tool == nil {
+			return
+		}
+		// Ephemeral: do not flush text, attach a card or append a transcript line.
+		e = NewToolProgress(e.IDs[0], e.Tool.Progress)
+		e.Turn = turn
 	case KindToolEnd:
 		e.Tool = capTool(e.Tool)
 		if e.Tool != nil {

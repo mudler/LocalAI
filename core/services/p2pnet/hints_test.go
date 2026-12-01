@@ -112,6 +112,16 @@ var _ = Describe("Dial with hint relays", func() {
 		log = &streamLog{}
 	})
 
+	It("reserves only the fixed carrier, never the hint or an unlisted bootstrap relay", func() {
+		carrier, other := newTestRelay(relayv2.DefaultResources()), newTestRelay(relayv2.DefaultResources())
+		client = newHost(p2pnet.Config{FixedRelays: true, StaticRelays: []peer.AddrInfo{carrier.info()}, FixedHints: []peer.ID{hint.h.ID()}, PublicDHT: true, BootstrapPeers: []peer.AddrInfo{other.info()}, RelayRetry: time.Second})
+		server := startServer(noListen, hint)
+		Eventually(func() bool { return carrier.reserved(client.ID()) }, 10*time.Second).Should(BeTrue())
+		_, err := client.Dial(dialCtx(), server.ID(), protoTest, p2pnet.WithHints(hint.info()), p2pnet.WithPunchWait(testPunchWait))
+		Expect(err).To(MatchError(p2pnet.ErrNoDirectPath))
+		Expect(log.accepted.Load()).To(BeZero())
+		Consistently(func() bool { return hint.reserved(client.ID()) || other.reserved(client.ID()) }, 2*time.Second).Should(BeFalse())
+	})
 	It("waits for a direct path, opens no stream over the hint and returns NoDirectPathError", func() {
 		server := startServer(noListen, hint)
 		paths := server.WatchPaths(context.Background())

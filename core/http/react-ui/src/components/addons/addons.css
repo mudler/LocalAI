@@ -116,6 +116,7 @@
    pages keep a neutral tile with their glyph. */
 
 .ad-icon { flex: none; width: 36px; height: 36px; border-radius: 22%; object-fit: cover; background: var(--dk-inset); }
+.ad-icon[data-size="20"] { width: 20px; height: 20px; font-size: var(--fs-meta); border-radius: var(--radius-sm); }
 .ad-icon[data-size="32"] { width: 32px; height: 32px; }
 .ad-icon[data-size="40"] { width: 40px; height: 40px; }
 .ad-icon[data-size="44"] { width: 44px; height: 44px; }

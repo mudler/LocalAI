@@ -713,7 +713,8 @@ func (h *Handlers) Events(c echo.Context) error {
 }
 
 func eventJSON(ev session.Event) schema.ChatsEvent {
-	out := schema.ChatsEvent{Kind: string(ev.Kind), Turn: ev.Turn, Text: ev.Text, IDs: ev.IDs, Before: ev.Before, After: ev.After, Steps: ev.Steps,
+	out := schema.ChatsEvent{RunID: ev.RunID, CallID: ev.CallID, Node: ev.Node, Success: ev.Success,
+		Kind: string(ev.Kind), Turn: ev.Turn, Text: ev.Text, IDs: ev.IDs, Before: ev.Before, After: ev.After, Steps: ev.Steps,
 		Code: ev.Code, Model: ev.Model, Retry: ev.Retry, Detail: ev.Detail, Backend: ev.Backend}
 	if u := ev.Usage; u != nil {
 		out.Usage = &schema.ChatsUsage{
@@ -723,6 +724,20 @@ func eventJSON(ev session.Event) schema.ChatsEvent {
 	}
 	if ev.Tool != nil {
 		out.Tool = &schema.ChatsToolEvent{Name: ev.Tool.Name, Summary: ev.Tool.Summary, OK: ev.Tool.OK, Output: ev.Tool.Output, Seq: ev.Tool.Seq}
+		switch ev.Kind {
+		case session.KindToolStart, session.KindToolProgress, session.KindToolEnd:
+			if len(ev.IDs) == 1 {
+				out.Tool.CallID = ev.IDs[0]
+			}
+			out.IDs = nil // tool callers consume call_id, not a second copy in ids
+		}
+		if ev.Kind == session.KindToolProgress {
+			var progress *schema.ChatsToolProgress
+			if p := ev.Tool.Progress; p != nil {
+				progress = &schema.ChatsToolProgress{Message: p.Message, Percent: p.Percent}
+			}
+			out.Tool.Progress = &progress
+		}
 		if ev.Tool.Card != nil {
 			out.Tool.App = appJSON(ev.Tool.Card.App, false)
 			out.Tool.Card = toolCardJSON(ev.Tool.Card)

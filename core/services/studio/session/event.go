@@ -13,13 +13,14 @@ type EventKind string
 
 // Event kinds. Every turn ends with KindCheckpoint then KindTurnEnd.
 const (
-	KindTurnStart  EventKind = "turn_start"
-	KindText       EventKind = "text"
-	KindToolStart  EventKind = "tool_start"
-	KindToolEnd    EventKind = "tool_end"
-	KindCheckpoint EventKind = "checkpoint"
-	KindTurnEnd    EventKind = "turn_end"
-	KindError      EventKind = "error"
+	KindTurnStart    EventKind = "turn_start"
+	KindText         EventKind = "text"
+	KindToolStart    EventKind = "tool_start"
+	KindToolProgress EventKind = "tool_progress"
+	KindToolEnd      EventKind = "tool_end"
+	KindCheckpoint   EventKind = "checkpoint"
+	KindTurnEnd      EventKind = "turn_end"
+	KindError        EventKind = "error"
 	// KindReasoning carries a delta of the model's reasoning. It is for
 	// display only and has its own bound (see Events).
 	KindReasoning EventKind = "reasoning"
@@ -36,7 +37,10 @@ const (
 	// KindUsage reports what one model request used: Event.Usage holds the
 	// size of the context the request sent, the context limit, and the
 	// generation speed. The interface draws the context meter from it.
-	KindUsage EventKind = "usage"
+	KindUsage             EventKind = "usage"
+	KindInferenceStarted  EventKind = "inference_started"
+	KindInferenceRouted   EventKind = "inference_routed"
+	KindInferenceFinished EventKind = "inference_finished"
 	// KindSubAgentStarted says that a sub-agent run began. Event.IDs holds its
 	// conversation id and Text its title.
 	KindSubAgentStarted EventKind = "sub_agent_started"
@@ -95,9 +99,9 @@ type Event struct {
 	Kind   EventKind
 	Turn   int
 	Text   string       // text, reasoning: a delta; error: a fixed reason
-	Tool   *ToolEvent   // tool_start, tool_end
+	Tool   *ToolEvent   // tool_start, tool_progress, tool_end
 	Change *ChangeEvent // checkpoint
-	IDs    []string     // pending_delivered: the ids of the messages
+	IDs    []string     // tool events: the upstream call ID; pending_delivered: the message IDs
 	// Fatal marks the error that ended the turn (error only). Other errors, such
 	// as a failed save or a recovered tool panic, leave the turn to finish.
 	Fatal bool
@@ -115,7 +119,11 @@ type Event struct {
 	// and after a compaction (compacted only).
 	Before, After int
 	// Steps is the step limit that the turn reached (paused only).
-	Steps int `json:",omitempty"`
+	Steps   int    `json:",omitempty"`
+	RunID   string `json:",omitempty"`
+	CallID  string `json:",omitempty"`
+	Node    string `json:",omitempty"`
+	Success *bool  `json:",omitempty"`
 	// Usage is set on KindUsage.
 	Usage *UsageEvent `json:",omitempty"`
 }
@@ -138,12 +146,35 @@ type UsageEvent struct {
 	PromptMillis float64
 }
 
+// ToolProgress is a short display message from one running tool invocation.
+// A nil Percent means the backend cannot measure progress, not zero percent.
+type ToolProgress struct {
+	Message string
+	Percent *int `json:",omitempty"`
+}
+
+// NewToolProgress snapshots the message for one call. Nil clears the indicator
+// without ending the call.
+func NewToolProgress(callID string, progress *ToolProgress) Event {
+	t := &ToolEvent{}
+	if progress != nil {
+		t.Progress = &ToolProgress{Message: CapText(progress.Message, maxSummary)}
+		if progress.Percent != nil {
+			if n := *progress.Percent; n >= 0 && n <= 100 {
+				t.Progress.Percent = &n
+			}
+		}
+	}
+	return Event{Kind: KindToolProgress, IDs: []string{callID}, Tool: t}
+}
+
 // ToolEvent describes one tool call.
 type ToolEvent struct {
-	Name    string // bash, read, write, edit, glob, grep
-	Summary string // at most 200 bytes: the command line or the path
-	OK      bool   // tool_end only
-	Output  string // tool_end only, at most 2 KiB
+	Progress *ToolProgress `json:",omitempty"` // tool_progress only; nil clears
+	Name     string        // bash, read, write, edit, glob, grep
+	Summary  string        // at most 200 bytes: the command line or the path
+	OK       bool          // tool_end only
+	Output   string        // tool_end only, at most 2 KiB
 	// Seq is the sequence number of the transcript entry of this call, on
 	// tool_end. It is 0 when the entry could not be stored. The interface
 	// uses it to read that one entry and to keep the same element for the

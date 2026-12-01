@@ -76,9 +76,7 @@ func pair(identityPath, inviteLink, deviceName string, allowOpenRelay bool) (map
 	if link.Expired(time.Now()) {
 		return nil, pairclient.ErrExpired
 	}
-	if len(link.Open) > 0 && !allowOpenRelay {
-		return nil, pairclient.ErrOpenRelay
-	}
+	link = link.WithOpenRelayConsent(allowOpenRelay)
 	ctx, cancel := context.WithTimeout(context.Background(), pairTimeout)
 	defer cancel()
 	h, err := newHost(ctx, identityPath)

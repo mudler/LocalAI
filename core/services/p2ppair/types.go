@@ -65,9 +65,16 @@ type Invite struct {
 	Scope   Scope  `json:"scope"`
 	// RelayIDs are the relays named in the link.
 	RelayIDs []string `json:"relay_ids,omitempty"`
+	// HintPeerIDs are the peer identities actually emitted as punch-only hints.
+	// Missing in older rows; absence is not evidence for any public relay.
+	HintPeerIDs []string `json:"hint_peer_ids,omitempty"`
+	// OpenRelayIDs is the subset explicitly permitted to carry traffic. Older
+	// invite rows have none; never infer permission from a current relay mode.
+	OpenRelayIDs []string `json:"open_relay_ids,omitempty"`
 	// PassRelayID is the relay where a pass for this invite was registered;
 	// empty when no pass was registered.
-	PassRelayID string `json:"pass_relay_id,omitempty"`
+	PassRelayID    string `json:"pass_relay_id,omitempty"`
+	OmitOpenRelays bool   `json:"omit_open_relays,omitempty"`
 	// OmitLANAddrs is the choice of the invite to keep the local network
 	// addresses of the server out of the link. The device that redeems the
 	// invite keeps it, so that its routes leave them out too.
@@ -138,7 +145,8 @@ type Device struct {
 	// NodeNote says why a split device is attached to no node any more, for
 	// example because its node stopped being a split server. Attaching the
 	// device clears it.
-	NodeNote string `json:"node_note,omitempty"`
+	NodeNote       string `json:"node_note,omitempty"`
+	OmitOpenRelays bool   `json:"omit_open_relays,omitempty"`
 	// OmitLANAddrs is OmitLANAddrs of the invite of the device: the routes
 	// of the device leave out the local network addresses of the server.
 	OmitLANAddrs bool `json:"omit_lan_addrs,omitempty"`

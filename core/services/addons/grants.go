@@ -76,6 +76,10 @@ type GrantStore interface {
 	// pending entries of operations that did not complete. installed maps an
 	// add-on ID to its trusted identity.
 	Reconcile(ctx context.Context, installed map[string]string, completed func(operationID string) bool) error
+	// InstallDefaultsEnabled is false when deployment policy locks grant writes.
+	InstallDefaultsEnabled() bool
+	// StageInstallDefaults records only verified first-install egress, never a UI edit.
+	StageInstallDefaults(context.Context, GrantStage, packages.PackageReceipt) error
 	// Blanket returns the operations the blanket switch grants to the package
 	// and the name of the switch for the audit, or nothing when the switch is
 	// off or the package is out of its scope.
@@ -220,6 +224,38 @@ func (m *Manager) setPending(id string, ops []string) {
 	m.pending[id] = slices.Clone(ops)
 }
 
+// defaultSandboxEgress is a first-install choice, not a standing grant. An
+// uninstall retains its generation, including when no grants remain.
+func defaultSandboxEgress(id string, official bool, st Status) []string {
+	if id == "sandbox" && official && !st.Installed && st.Generation == 0 {
+		return []string{"egress.audit", "egress.check"}
+	}
+	return nil
+}
+
+func onlySandboxEgress(ops []string) bool {
+	for _, op := range ops {
+		if op != "egress.check" && op != "egress.audit" {
+			return false
+		}
+	}
+	return len(ops) != 0
+}
+
+// VerifiedSandboxDefaults validates the restricted stage at the owner store.
+func VerifiedSandboxDefaults(s GrantStage, r packages.PackageReceipt) bool {
+	if s.Blanket != "" || s.Action != "install" || s.Generation != 1 || s.AddonID != "sandbox" || r.Manifest.ID != s.AddonID || !OfficialReceipt(r) || s.Digest != r.Digest || s.SourceID != r.SourceID || !onlySandboxEgress(s.Ops) {
+		return false
+	}
+	req, opt := declared(r)
+	for _, op := range s.Ops {
+		if !slices.Contains(req, op) && !slices.Contains(opt, op) {
+			return false
+		}
+	}
+	return true
+}
+
 // approvedGrant decides what an install or upgrade grants: the approved
 // operations, cut to those the verified manifest declares, the host registers,
 // no rule denies and the add-on does not already hold. The blanket switch adds
@@ -247,16 +283,25 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		return out
 	}
 	store := m.grantStore()
-	if store != nil && cmd.Approval == nil {
-		// The grants name the add-on ID and the storage, not the package. A
-		// package from another library or signer must not inherit them without
-		// a person looking at it: it is held like an upgrade that asks for more.
-		if prev, ok := currentReceipt(m.journal.Addons[r.Manifest.ID]); ok && (prev.SourceID != r.SourceID || prev.Verification != r.Verification) {
+	st := m.journal.Addons[r.Manifest.ID]
+	var defaults []string
+	if cmd.Action == "install" && cmd.AddonID == r.Manifest.ID && store != nil && store.InstallDefaultsEnabled() {
+		defaults = defaultSandboxEgress(r.Manifest.ID, OfficialReceipt(r), st)
+	}
+	if prev, ok := currentReceipt(st); ok && store != nil {
+		// Grants are bound to storage and add-on ID. Even a fresh review
+		// cannot make an in-place replacement forget grants it already holds.
+		// Require uninstall (which removes them) before moving an official
+		// Sandbox to an unofficial source.
+		if st.Installed && r.Manifest.ID == "sandbox" && OfficialReceipt(prev) && !OfficialReceipt(r) {
+			return nil, "", fmt.Errorf("uninstall the official Sandbox before installing it from another source")
+		}
+		if cmd.Approval == nil && (prev.SourceID != r.SourceID || prev.Verification != r.Verification) {
 			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
 		}
 	}
 	if cmd.Approval != nil {
-		if !approvalMatches(*cmd.Approval, r) {
+		if !approvalMatches(*cmd.Approval, r) || (cmd.Approval.SandboxDefaults && len(defaults) == 0) {
 			return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
 		}
 		if store != nil {
@@ -268,8 +313,13 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		q.Optional = grantable(s.Optional)
 		if len(q.Required)+len(q.Optional) > 0 {
 			ops, name := store.Blanket(ctx, q)
-			grant = grantable(ops)
 			blanket = name
+			// An explicit approval above is exhaustive (unticked means no).
+			// Likewise, leave an active blanket plan and its audit source intact.
+			if name == "" {
+				ops = defaults
+			}
+			grant = grantable(ops)
 		}
 	}
 	m.setPending(r.Manifest.ID, grant)
@@ -309,11 +359,17 @@ func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor c
 	if store == nil || len(grant) == 0 {
 		return nil
 	}
-	e := store.Stage(ctx, GrantStage{
+	stage := GrantStage{
 		AddonID: cmd.AddonID, Identity: next.Identity, Generation: next.Generation + 1,
 		OperationID: cmd.OperationID, Action: cmd.Action, Version: r.Manifest.Version, Digest: r.Digest, SourceID: r.SourceID,
 		Ops: grant, ExpectedRevision: expectedRevision(cmd), Blanket: blanket, Actor: actor,
-	})
+	}
+	var e error
+	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedSandboxDefaults(stage, r) {
+		e = store.StageInstallDefaults(ctx, stage, r)
+	} else {
+		e = store.Stage(ctx, stage)
+	}
 	if errors.Is(e, ErrGrantsConflict) {
 		return &ApprovalStaleError{Digest: r.Digest, Summary: m.requests(r)}
 	}

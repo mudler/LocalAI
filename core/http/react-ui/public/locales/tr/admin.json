@@ -29,6 +29,8 @@
     },
     "loadFailedTitle": "Ayarlar yüklenemedi.",
     "egress": {
+      "controlUnavailable": "Ana makine ilkesi burada yalıtılmış komutların ağa erişmesine izin vermiyor. Sohbet bu kısıtlamayı kaldıramaz.",
+      "publicAccess": "Genel internet erişimi olan komutlar herkese açık sitelerden veri indirmenin yanı sıra bu sitelere veri gönderebilir.",
       "title": "Komutların ağı",
       "intro": "İzole çalışan komutlar ağa yalnızca, her bağlantıyı LocalAI'ye soran bir proxy üzerinden ulaşır. Sınırı, yeni bir sohbetin ön ayarını, portları, ek kayıt defterlerini ve denetim saklama süresini aşağıda belirle; her sohbetin ön ayarını sınıra kadar bir kişi o sohbetin Araçlar menüsünden seçer ve engellenmiş bir ana makineye bir kart üzerinden izin verir.",
       "serves": "Komutlar {{name}} eklentisinde izole çalışır",

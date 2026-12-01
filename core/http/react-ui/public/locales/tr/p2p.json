@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} dk"
   },
   "share": {
+    "allowOpenRelay": "Bu davette açık aktarıcılara izin ver",
+    "allowOpenRelayHint": "Doğrudan bağlantı kurulamazsa davetin ve sunucu ayarlarının izin verdiği bir açık aktarıcı şifreli trafiği taşıyabilir. Aktarıcı hangi cihazların bağlandığını görebilir.",
+    "relayHintOnly": "Bu davette açık aktarıcı yalnızca doğrudan bağlantı kurulmasına yardımcı olabilir. Hangi cihazların bağlandığını görebilir ancak trafiği taşıyamaz.",
     "open": "Bu örneği paylaş…",
     "title": "Bu örneği paylaş",
     "intro": "Tek kullanımlık bir davet bağlantısı oluştur. Karşı taraf onu yapıştırır veya QR kodunu tarar.",
@@ -298,7 +301,6 @@
       "expires": "Geçerlilik",
       "expiresAt": "{{when}} · tek kullanımlık"
     },
-    "openRelay": "Bağlantı açık bir relay'i gösteriyor. Herkes onu kullanabilir ve her bağlantının hızını sınırlayabilir.",
     "connect": "Bağlan",
     "connecting": "Bağlanılıyor…",
     "connected": "Bağlandı",

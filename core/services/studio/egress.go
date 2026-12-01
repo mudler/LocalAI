@@ -34,7 +34,7 @@ func (s *Service) egressAudit() audit.Store { return s.egressAuditStore }
 // forkEgress is the network state a fork copies: the preset and the allow
 // rules. The cards and the deny rules belong to the chat that asked.
 func forkEgress(src egress.ChatState) egress.ChatState {
-	out := egress.ChatState{Preset: src.Preset, Profile: src.Profile}
+	out := egress.ChatState{Preset: src.Preset, ExplicitOff: src.ExplicitOff, Profile: src.Profile}
 	for _, r := range src.Rules {
 		if r.Allow {
 			out.Rules = append(out.Rules, r)
@@ -95,7 +95,7 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	// or a sub-agent), and only for a host the ceiling admits beyond the
 	// preset: a wider ceiling, or a private host with the private switch on.
 	attended := rec.Origin == "" && rec.Kind != session.KindSubAgent
-	asks := attended && (ceiling.Rank() > preset.Rank() || set.AllowPrivate)
+	asks := attended && !pol.chat.ExplicitOff && (ceiling.Rank() > preset.Rank() || set.AllowPrivate)
 	if capped {
 		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name) + " " + egress.Hint(preset, web, name), nil
 	}

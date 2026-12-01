@@ -172,6 +172,7 @@ var _ = Describe("Tool consumer matrix", func() {
 			"core/services/studio/addonoutcome.go",   // logs how a call ended
 			"core/services/studio/addontools.go",     // formats unavailable stand-in identities
 			"core/services/studio/capabilities.go",   // parses stand-in identities without dispatch
+			"core/services/studio/service.go",        // binds display-only progress to the invoking tool
 			"core/http/endpoints/mcp/addon_tools.go", // the one executor of the namespace
 			"core/http/endpoints/mcp/tools.go",       // refuses the namespace in MCP sessions
 		))

@@ -696,7 +696,10 @@
     }
   },
   "foot": {
+    "servingNode": "নোড: {{node}}",
+    "lastServed": "সর্বশেষ উত্তর দিয়েছে: {{node}}",
     "state": {
+      "generating": "তৈরি হচ্ছে",
       "ready": "প্রস্তুত",
       "nomodel": "কোনও মডেল নেই",
       "sending": "প্রেরণ",

@@ -39,7 +39,13 @@ function validPolicy(policy) {
   // Policy.MarshalJSON writes every key (zero means the default) and emits {} for pins.
   // Do not turn missing/unknown fields into frontend defaults. A future owner
   // schema needs an explicit client migration rather than a partial snapshot.
-  if (!exact(policy, POLICY_KEYS)) return false
+  const hasPreparation = plain(policy) && Object.hasOwn(policy, 'preparation_defaults')
+  if (!exact(policy, hasPreparation ? [...POLICY_KEYS, 'preparation_defaults'] : POLICY_KEYS)) return false
+  if (hasPreparation) {
+    const entries = policy.preparation_defaults
+    if (!Array.isArray(entries) || entries.length > 32 || !entries.every(e => exact(e, ['addon', 'kind', 'key']) &&
+      [e.addon, e.kind, e.key].every(v => typeof v === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(v)))) return false
+  }
   if (!POLICY_STRINGS.every(key => typeof policy[key] === 'string' && policy[key].length <= 8192 && byteLength(policy[key]) <= 8192)) return false
   if (!POLICY_BOOLEANS.every(key => typeof policy[key] === 'boolean')) return false
   if (!POLICY_NUMBERS.every(key => Number.isSafeInteger(policy[key]) && policy[key] >= 0 && policy[key] <= MAX_FILES_CEILING)) return false

@@ -4,7 +4,7 @@
 // `extra`.
 import type { LauncherConfig } from './configTypes'
 import { validateRemoteOrigin } from './webuiPolicy'
-import type { P2PRoutes, P2PTarget } from './p2pInvite'
+import { relayPeer, type P2PRoutes, type P2PTarget } from './p2pInvite'
 
 export interface RemoteServer {
   id: string
@@ -27,6 +27,14 @@ function strings(v: unknown, max: number): string[] | null {
   return v as string[]
 }
 
+// A route report carries no open/gated markers. After a local opt-out we
+// accept address changes for permitted peers, not new relay identities.
+function gatedRoutesOnly(target: P2PTarget, peers: string[]): P2PTarget {
+  const restricted = { ...target, gatedRelayPeers: peers, relays: target.relays.filter(a => peers.includes(relayPeer(a))) }
+  delete restricted.hints
+  return restricted
+}
+
 /** The P2P part of a stored server, checked again: a hand-edited file is not trusted. */
 export function parseP2PTarget(v: unknown): P2PTarget | null {
   if (typeof v !== 'object' || v === null) return null
@@ -38,7 +46,11 @@ export function parseP2PTarget(v: unknown): P2PTarget | null {
   if (typeof o.port !== 'number' || !Number.isInteger(o.port) || o.port < 1024 || o.port > 65535) return null
   if (!addrs || !relays || !hints) return null
   // An empty hint list is not saved: a target from before hints reads back the same.
-  const t: P2PTarget = { peer: o.peer, port: o.port, addrs, relays, ...(hints.length > 0 ? { hints } : {}) }
+  let t: P2PTarget = { peer: o.peer, port: o.port, addrs, relays, ...(hints.length > 0 ? { hints } : {}) }
+  if (o.gatedRelayPeers !== undefined) {
+    if (!Array.isArray(o.gatedRelayPeers) || o.gatedRelayPeers.length > 3 || !o.gatedRelayPeers.every(p => typeof p === 'string' && P2P_PEER_RE.test(p))) return null
+    t = gatedRoutesOnly(t, o.gatedRelayPeers as string[])
+  }
   if (o.host === undefined) return t
   if (!isP2PHost(o.host)) return null
   return { ...t, host: o.host }
@@ -134,6 +146,22 @@ export function remotes(c: LauncherConfig): RemoteServer[] {
 
 function withRemotes(c: LauncherConfig, list: RemoteServer[]): LauncherConfig {
   return { ...c, extra: { ...c.extra, [REMOTES_KEY]: list } }
+}
+
+/** A known-server invite is not redeemed: the server cannot learn about a
+ * local opt-out. Persist the restriction, never addresses from the link. */
+export function withKnownRelayConsent(c: LauncherConfig, id: string, gatedRelays: string[] | undefined): LauncherConfig {
+  const list = remotes(c)
+  const remote = list.find(r => r.id === id)
+  if (!remote?.p2p) return c
+  const target = remote.p2p
+  if (gatedRelays === undefined) {
+    delete target.gatedRelayPeers
+  } else {
+    const peers = [...new Set(gatedRelays.map(relayPeer).filter(p => P2P_PEER_RE.test(p)))]
+    remote.p2p = gatedRoutesOnly(target, peers)
+  }
+  return withRemotes(c, list)
 }
 
 /**
@@ -255,8 +283,7 @@ export function withP2PRoutes(
   const list = remotes(c)
   const cur = list.find((r) => r.id === id)
   if (!cur?.p2p) return { ok: false, reason: 'not-found' }
-  const { peer, port, host } = cur.p2p
-  const target = parseP2PTarget({ peer, port, ...(host !== undefined ? { host } : {}), addrs: routes.addrs, relays: routes.relays, hints: routes.hints })
+  const target = parseP2PTarget({ ...cur.p2p, addrs: routes.addrs, relays: routes.relays, hints: routes.hints })
   if (!target) return { ok: false, reason: 'invalid-url' }
   const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i])
   const changed = !same(cur.p2p.addrs, target.addrs) || !same(cur.p2p.relays, target.relays) || !same(cur.p2p.hints, target.hints)

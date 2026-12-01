@@ -218,7 +218,7 @@ func (s p2pService) MintMyInvite(ctx context.Context, user string, req p2papi.My
 	}
 	m, err := rt.pair.Mint(ctx, p2ppair.MintRequest{
 		OwnerID: u.ID, CreatedBy: u.ID, Kind: p2ppair.KindDevice, SignIn: true, Label: req.Label, TTL: ttl,
-		Relays: p.Relays, AllowOpenRelay: p.AllowOpenRelay, OmitLANAddrs: p.OmitLANAddrs,
+		Relays: p.Relays, AllowOpenRelay: p.AllowOpenRelay && (req.AllowOpenRelay == nil || *req.AllowOpenRelay), OmitLANAddrs: p.OmitLANAddrs,
 	})
 	if err != nil {
 		return p2papi.MintResult{}, pairErr(err)

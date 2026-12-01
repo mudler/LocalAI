@@ -122,21 +122,26 @@ network can pair until the server finds a public relay or you add one.
 
 The link is shown once. The list of pending invites does not show it again.
 
-**Public relays in the link.** A server behind a NAT holds reservations on
-public relays that it finds through the public DHT. The link names up to two
-of them (the dialog shows how many under **Hole punching**). A device uses such
-a relay only to reach the server and set up a hole punch. A public relay never
-carries your data and never gets the relay pass. Once a link names public
-relays for a server, the device sends data to that server only directly or
-through the relays that its own links name as relays. This holds also for the
-other public relays of the server that the device learns while connected. Your own relays from the
-settings are never named this way: they go in the link as relays, with the
-pass. The link names public relays also with `"relays": "none"`. Pass
-`"omit_relay_hints": true` to `POST /api/p2p/invites` to leave them out, for
-example for a shorter QR code. With `p2p_public_dht` off the server finds no
-public relay, and the link names none. A public relay learns nothing more than
-that your server uses it; it does not see the address of your server in the
-link.
+### Choose a relay
+
+P2P is off by default. Setting a relay does not turn it on. When P2P is on, LocalAI prefers a direct connection. If you have not configured a relay, LocalAI uses `relay.localai.io`. These addresses reach the same peer over TCP and QUIC:
+
+```text
+/dns4/relay.localai.io/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp
+/dns4/relay.localai.io/udp/4001/quic-v1/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp
+```
+
+To replace the default, use one of these settings, in order of precedence:
+
+1. Pass `--p2p-relay <multiaddr>` once per address.
+2. Set `LOCALAI_P2P_RELAYS` to a comma-separated list of addresses.
+3. Configure your relays on the **Relays** page.
+
+LocalAI uses the entire list from the first source you set. If those relays are unreachable, it does not try the built-in relay. To use direct connections only, pass `--p2p-relay none` or set `LOCALAI_P2P_RELAYS=none`. Do not combine `none` with an address.
+
+New invites have **Allow open relays** checked by default. LocalAI tries a direct connection first. If it fails and both people leave the box checked, the open relay named in the invite can carry their encrypted traffic. Clear the box when creating or accepting the invite to exclude open relays while still allowing direct connections. Accepting an older invite does not add routes to it.
+
+**Public relays in the link.** With `allow_open_relay` enabled, an invite can include up to two public relay hints for hole punching. A hint helps the device establish a direct connection; it does not authorize the relay to carry application data. Set `omit_relay_hints` to `true` to leave hints out of an invite even when open relays are allowed.
 
 **Addresses in the link.** The link carries up to four direct addresses of the
 server: public ones first, then the private addresses of its local networks

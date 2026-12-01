@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
 	. "github.com/onsi/ginkgo/v2"
@@ -206,6 +207,26 @@ var _ = Describe("failover chains in the request pipeline", func() {
 		Expect(rec.Header().Get(HeaderServedModel)).To(Equal("a"))
 		Expect(rec.Header().Get(HeaderFailover)).To(BeEmpty())
 	})
+
+	DescribeTable("serving node header after failover", func(worker string) {
+		app.Use(ExposeNodeHeader(&config.ApplicationConfig{ExposeNodeHeader: true}))
+		var previous context.Context
+		behavior["a"] = func(c echo.Context) error {
+			previous = c.Request().Context()
+			distributedhdr.Stamp(previous, "worker-a")
+			return c.String(http.StatusServiceUnavailable, "unavailable")
+		}
+		behavior["b"] = func(c echo.Context) error {
+			distributedhdr.Stamp(c.Request().Context(), worker)
+			// An outstanding operation from A still has its original context.
+			distributedhdr.Stamp(previous, "late-a")
+			return served(c)
+		}
+		rec := chat("chain")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(calls).To(Equal([]string{"a", "b"}))
+		Expect(rec.Result().Header.Get(NodeHeaderName)).To(Equal(worker))
+	}, Entry("unstamped fallback", ""), Entry("disclosed fallback", "worker-b"))
 
 	It("drops a buffered 5xx response and retries", func() {
 		behavior["a"] = func(c echo.Context) error {

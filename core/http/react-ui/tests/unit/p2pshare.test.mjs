@@ -56,6 +56,13 @@ test('p2p: an invite link is read with its relays, the open ones and the pass', 
   assert.equal(r.link.expiresAt.getTime(), future * 1000)
 })
 
+test('p2p: the remote must accept a public hint even without an open carrier', () => {
+  const addr = encodeURIComponent(RELAY.replace(PEER, '12D3KooWQYhTNQdmr3ArTeUHRYzFg94BKyTkoWBDWez9kSCVe2Xo'))
+  for (const [extra, expected] of [['', false], [`&r=${addr}`, false], [`&r=${addr}&o=0`, true], [`&h=${addr}`, true]]) {
+    assert.equal(parseInviteLink(link(extra)).link.requiresOpenRelayConsent, expected)
+  }
+})
+
 test('p2p: a link that is not an invite, or of another version, is refused', () => {
   assert.deepEqual(parseInviteLink('  '), { ok: false, reason: 'empty' })
   assert.equal(parseInviteLink('https://example.com/pair?v=1').reason, 'scheme')

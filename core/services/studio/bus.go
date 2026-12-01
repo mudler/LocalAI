@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"github.com/mudler/LocalAI/core/services/messaging"
@@ -60,7 +61,7 @@ type localBus struct {
 	ctl  map[string]map[int]func(ControlMsg)
 }
 
-func (b *localBus) Publish(key string, ev session.Event) { b.hub.Publish(key, ev) }
+func (b *localBus) Publish(key string, ev session.Event) { b.hub.Publish(key, forStream(ev)) }
 
 func (b *localBus) Subscribe(key string) (<-chan session.Event, func()) { return b.hub.Subscribe(key) }
 
@@ -134,12 +135,32 @@ func (b *broadcastBus) Publish(key string, ev session.Event) {
 	}
 }
 
+// forStream translates a producer's raw tool-call ID to its display key.
+// Apply once per delivery path (local, broadcast, or the stored replay copy).
+// Hash the whole ID, not a prefix: parallel calls can share long prefixes.
+// The digest namespace is reserved, so even a literal ID spelling another
+// call's digest cannot impersonate it.
+func forStream(ev session.Event) session.Event {
+	const prefix = "localai:sha256:"
+	switch ev.Kind {
+	case session.KindToolStart, session.KindToolProgress, session.KindToolEnd:
+		if ev.Tool != nil && len(ev.IDs) == 1 {
+			id := ev.IDs[0]
+			if len(id) > 256 || strings.HasPrefix(id, prefix) {
+				sum := sha256.Sum256([]byte(id))
+				ev.IDs = []string{prefix + hex.EncodeToString(sum[:])}
+			}
+		}
+	}
+	return ev
+}
+
 // encodeFit encodes an event and trims it to maxEventBytes. Events are for
 // display, and the transcript has the full text, so a long one is cut and
 // never dropped. The bytes are the message: the bus sizes the event while it
 // encodes it, and the message client does not encode it again.
 func encodeFit(ev session.Event) (json.RawMessage, error) {
-	ev = withoutAppPayload(ev)
+	ev = withoutAppPayload(forStream(ev))
 	raw, err := json.Marshal(ev)
 	if err != nil || len(raw) <= maxEventBytes {
 		return raw, err
@@ -154,8 +175,24 @@ func encodeFit(ev session.Event) (json.RawMessage, error) {
 		return raw, err
 	}
 	ev.Change = nil
-	ev.IDs = nil
 	ev.Text = cut(ev.Text, 200)
+	switch ev.Kind {
+	case session.KindToolStart, session.KindToolProgress, session.KindToolEnd:
+		if ev.Tool != nil && len(ev.IDs) == 1 {
+			// This ID is routing information, not display text. A terminal
+			// event without it cannot retire a call that started with it.
+			if raw, err = json.Marshal(ev); err != nil || len(raw) <= maxEventBytes {
+				return raw, err
+			}
+			ev.Tool.Output, ev.Tool.Summary = "", ""
+			if raw, err = json.Marshal(ev); err != nil || len(raw) <= maxEventBytes {
+				return raw, err
+			}
+			ev.Tool.Card = nil // the full card is still on the transcript entry
+			return json.Marshal(ev)
+		}
+	}
+	ev.IDs = nil
 	return json.Marshal(ev)
 }
 

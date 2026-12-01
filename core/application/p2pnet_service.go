@@ -467,7 +467,7 @@ func (s p2pService) Redeem(ctx context.Context, from string, req p2papi.RedeemRe
 		return p2papi.RedeemResult{}, fmt.Errorf("%w: unknown peer", p2papi.ErrInvalid)
 	}
 	res, err := rt.pair.Redeem(ctx, p, p2ppair.RedeemRequest{
-		V: req.V, Code: req.Code, Name: req.Name, Platform: req.Platform, Source: rt.sourceOf(p),
+		OmitOpenRelays: req.OmitOpenRelays, V: req.V, Code: req.Code, Name: req.Name, Platform: req.Platform, Source: rt.sourceOf(p),
 	})
 	if err != nil {
 		return p2papi.RedeemResult{}, pairErr(err)

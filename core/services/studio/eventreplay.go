@@ -17,10 +17,7 @@ var ringGrace = 30 * time.Second
 // The events that do not come from the turn (a file change, a goal, a card)
 // have no id: they are hints to read the record again, which a reconnect does
 // anyway.
-func (s *Service) stamp(k string, ev session.Event) session.Event {
-	s.mu.Lock()
-	r := s.rings[k]
-	s.mu.Unlock()
+func (r *eventRing) stamp(ev session.Event) session.Event {
 	if r == nil {
 		return ev
 	}
@@ -29,10 +26,7 @@ func (s *Service) stamp(k string, ev session.Event) session.Event {
 
 // expireRing drops the ring of a finished run after the grace period, unless a
 // newer run replaced it.
-func (s *Service) expireRing(k string) {
-	s.mu.Lock()
-	r := s.rings[k]
-	s.mu.Unlock()
+func (s *Service) expireRing(k string, r *eventRing) {
 	if r == nil {
 		return
 	}

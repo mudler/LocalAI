@@ -282,6 +282,12 @@ func (s settingsAdapter) ChatSandbox(user, conv string) (string, string, bool) {
 	return s.m.Info(user, conv)
 }
 
+func (s settingsAdapter) PrepareProfile(ctx context.Context, profile string) {
+	if s.d != nil {
+		s.d.Prepare(ctx, profile)
+	}
+}
+
 func (s settingsAdapter) CurrentImage(profile string) string {
 	if s.d == nil {
 		return ""

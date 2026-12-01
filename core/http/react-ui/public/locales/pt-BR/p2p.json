@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} min"
   },
   "share": {
+    "allowOpenRelay": "Permitir relays abertos neste convite",
+    "allowOpenRelayHint": "Se a conexão direta falhar, um relay aberto permitido pelo convite e pelas configurações do servidor poderá encaminhar o tráfego criptografado. O relay vê quais dispositivos se conectam.",
+    "relayHintOnly": "Este convite só permite que o relay aberto ajude a estabelecer uma conexão direta. Ele vê quais dispositivos se conectam, mas não pode encaminhar o tráfego deles.",
     "open": "Compartilhar esta instância…",
     "title": "Compartilhar esta instância",
     "intro": "Crie um link de convite de uso único. O outro lado cola o link ou escaneia o código QR.",
@@ -297,7 +300,6 @@
       "expires": "Expira",
       "expiresAt": "{{when}} · uso único"
     },
-    "openRelay": "O link indica um relay aberto. Qualquer pessoa pode usá-lo, e ele pode limitar a velocidade de cada conexão.",
     "connect": "Conectar",
     "connecting": "Conectando…",
     "connected": "Conectado",

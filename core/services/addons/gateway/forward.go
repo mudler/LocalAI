@@ -139,7 +139,7 @@ func decided[E any, PE interface {
 // plainly unavailable. mutation fails closed: an action that is not here is
 // reported as an unknown outcome until it is classified.
 var readActions = map[string]bool{
-	ActionHostSettingsRead: true, executionBindingAction: true, executionStatusAction: true,
+	ActionToolProgress: true, ActionCreateProgress: true, ActionHostSettingsRead: true, executionBindingAction: true, executionStatusAction: true,
 	"read": true, "operation-status": true, "proposal-get": true, "proposal-reconcile": true, "proposal-list": true,
 	"artifact-status": true, appsListAction: true,
 }

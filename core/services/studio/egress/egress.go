@@ -131,10 +131,13 @@ type Card struct {
 // ChatState is what a chat keeps about its network: the preset, the rules,
 // the cards and the "once" grants. It lives in the chat record.
 type ChatState struct {
-	Preset Preset  `json:"preset,omitempty"` // empty: off
-	Rules  []Rule  `json:"rules,omitempty"`
-	Cards  []Card  `json:"cards,omitempty"`
-	Once   []Grant `json:"once,omitempty"`
+	Preset Preset `json:"preset,omitempty"` // empty: off
+	// ExplicitOff distinguishes a user turning the network off from a legacy
+	// default-off chat, where a connection can still ask for approval.
+	ExplicitOff bool    `json:"explicit_off,omitempty"`
+	Rules       []Rule  `json:"rules,omitempty"`
+	Cards       []Card  `json:"cards,omitempty"`
+	Once        []Grant `json:"once,omitempty"`
 	// Profile is the sandbox profile the person picked for the chat. The state
 	// is the one record of what a chat keeps about its commands: the network
 	// and the environment they run in. Empty: the agent's or the default
@@ -384,8 +387,9 @@ type Verdict struct {
 type Chat struct {
 	// Preset is the chat's preset (for a sub-agent its parent's, for an
 	// unattended run its agent's).
-	Preset Preset
-	Rules  []Rule
+	Preset      Preset
+	ExplicitOff bool
+	Rules       []Rule
 	// Once holds the grants that apply to the call in progress.
 	Once []Grant
 	// Attended says a person watches the chat, so a card can ask them.
@@ -411,7 +415,7 @@ func needs(r Request, reg *Registries, extra []string) Preset {
 	return PresetAll
 }
 
-// Decide decides one request. The first match wins: the port, a host on the
+// Decide decides one request. The first match wins: the port, explicit Off, a host on the
 // administrator's always-allowed list (when the effective preset has the
 // network on and the address is public), a deny rule, the effective preset (the
 // chat's preset under the ceiling), an allow rule or a "once" grant the
@@ -419,6 +423,9 @@ func needs(r Request, reg *Registries, extra []string) Preset {
 func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 	if !s.PortAllowed(r.Port) {
 		return Verdict{Action: Block, Reason: ReasonPort}
+	}
+	if c.ExplicitOff {
+		return Verdict{Action: Block, Reason: ReasonOff}
 	}
 	ceiling := normal(s.Ceiling)
 	eff := Min(c.Preset, ceiling)

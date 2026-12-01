@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { chatsApi, chatLoopsApi, chatProjectsApi } from '../utils/api'
 import { eventPayload, retryDelay, resumeUrl } from '../utils/streamRetry'
-import { emptyLive, liveSteps, foldMs, reasoningDelta, textDelta, toolStart, toolEnd, cardResult, cardFromMessages, liveCardWanted, consentAsk } from '../utils/chatLive'
+import { emptyLive, liveSteps, foldMs, reasoningDelta, textDelta, toolStart, toolProgress, toolEnd, cardResult, cardFromMessages, liveCardWanted, consentAsk } from '../utils/chatLive'
 import { notifyTurnEnd } from './useWorkspaceFeed'
 import { pushUsage } from '../utils/chatFoot'
+import { inferenceCall } from '../utils/inferenceCall'
 import { savedFailure } from '../utils/chatFailure'
 import { newOptimistic, adoptedSeq } from '../utils/optimisticSend'
 import { emitSound } from '../utils/soundBus'
@@ -11,9 +12,10 @@ import { rememberIncognitoChat, setIncognitoMarker } from '../utils/incognito'
 
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
-  'turn_start', 'text', 'reasoning', 'tool_start', 'tool_end', 'checkpoint',
+  'turn_start', 'text', 'reasoning', 'tool_start', 'tool_progress', 'tool_end', 'checkpoint',
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
+  'inference_started', 'inference_routed', 'inference_finished',
   'paused', 'loops', 'cleared', 'goal', 'dock', 'resync',
 ]
 
@@ -63,6 +65,7 @@ export function useServerChat({ seed = null } = {}) {
   const liveRef = useRef(live)
   liveRef.current = live
   const [notes, setNotes] = useState([])
+  const [inference, setInference] = useState(null)
   // What the last model request used ({ used, limit, completion,
   // tokens_per_second }). The server does not keep it: a reload has none until
   // the next request.
@@ -108,6 +111,14 @@ export function useServerChat({ seed = null } = {}) {
   const attemptRef = useRef(0)
   // The id of the last event of the open chat's stream, {chat, id}: a reconnect asks for what follows it.
   const lastEventRef = useRef(null)
+  // SSE handlers can run back to back before React renders. Make terminal
+  // guards and the footer read the same accepted run, even during replay.
+  const inferenceRef = useRef(null)
+  const track = useCallback((kind, payload) => {
+    const next = inferenceCall(inferenceRef.current, kind, payload)
+    inferenceRef.current = next
+    setInference(next)
+  }, [])
   // Counts the turns started, so that the end of one turn does not clear the
   // live view of the next.
   const epochRef = useRef(0)
@@ -166,13 +177,17 @@ export function useServerChat({ seed = null } = {}) {
   // With endEpoch (the epoch of a turn that ended) the live view is dropped in
   // the same step as the transcript is replaced, unless a newer turn has started.
   const refreshChat = useCallback(async (id, endEpoch) => {
+    const readEpoch = endEpoch ?? epochRef.current
     const endLive = () => {
       if (endEpoch !== undefined && endEpoch === epochRef.current) setLive(emptyLive())
     }
     try {
       const [d, m] = await Promise.all([chatsApi.get(id), chatsApi.messages(id)])
-      if (activeRef.current !== id) return 'stale'
+      if (activeRef.current !== id || readEpoch !== epochRef.current) return 'stale'
       setDetail(d)
+      if (!d?.running && ['failed', 'interrupted', 'stopped'].includes(d?.last_turn)) {
+        track('stop')
+      }
       runningRef.current = Boolean(d?.running)
       // The answer that takes over a live turn that was folded does not rise in
       // again: it is the same place on the page.
@@ -186,12 +201,12 @@ export function useServerChat({ seed = null } = {}) {
       endLive()
       return 'ok'
     } catch (e) {
-      if (activeRef.current !== id) return 'stale'
+      if (activeRef.current !== id || readEpoch !== epochRef.current) return 'stale'
       setError(e.message)
       endLive()
       return e?.status === 404 ? 'gone' : 'error'
     }
-  }, [setError])
+  }, [setError, track])
 
   const refreshDetail = useCallback(async (id) => {
     try {
@@ -213,14 +228,33 @@ export function useServerChat({ seed = null } = {}) {
 
   const connect = useCallback((id, resume = false) => {
     closeStream()
-    if (!resume) lastEventRef.current = null
+    if (!resume) {
+      lastEventRef.current = null
+      track('resync')
+    }
     const source = new EventSource(resumeUrl(chatsApi.eventsUrl(id), lastEventRef.current, id))
     sourceRef.current = source
 
     // A turn that failed says so once: the error, not the end of the turn, sounds.
     let turnFailed = false
     const on = {
-      turn_start: (e) => {
+      inference_started: e => {
+        // A subscriber may join after turn_start.
+        const previous = inferenceRef.current?.run
+        track('inference_started', e)
+        if (inferenceRef.current?.run !== previous) {
+          // Supersede any transcript read still settling the previous run.
+          epochRef.current++
+          setDetail(d => (d ? { ...d, running: true } : d))
+          refreshChat(id)
+        }
+      },
+      inference_routed: e => track('inference_routed', e),
+      inference_finished: e => track('inference_finished', e),
+      turn_start: (e, eventId) => {
+        // Stamped SSE ids are <run>.<sequence>.
+        track('turn_start', { run_id: e.run_id || eventId?.match(/^(.+)\.\d+$/)?.[1] })
+        turnFailed = false
         epochRef.current++
         if (e.turn) setStartedTurn({ chat: id, turn: e.turn })
         setError('')
@@ -234,6 +268,7 @@ export function useServerChat({ seed = null } = {}) {
       text: (e) => { piece(); setLive(l => ({ ...textDelta(l, e.text || ''), phase: 'text' })) },
       reasoning: (e) => { piece(); setLive(l => ({ ...reasoningDelta(l, e.text || ''), phase: 'reasoning' })) },
       tool_start: (e) => { newRequest(); setLive(l => ({ ...toolStart(l, e.tool), phase: 'tool' })) },
+      tool_progress: (e) => setLive(l => toolProgress(l, e.tool)),
       tool_end: (e) => {
         setLive(l => ({ ...toolEnd(l, e.tool), phase: 'after-tool' }))
         // The call ended, so a card kept with the chat is answered.
@@ -248,7 +283,7 @@ export function useServerChat({ seed = null } = {}) {
       },
       pending_delivered: () => refreshChat(id),
       // The server cannot give the events that were missed: read the record.
-      resync: () => refreshChat(id),
+      resync: () => { track('resync'); refreshChat(id) },
       // A compaction during a turn is the chat's own and shows as a note; one
       // the person asked for (/compact) runs with no turn and is a line of the
       // transcript. Either way the meter shows the smaller context.
@@ -293,6 +328,7 @@ export function useServerChat({ seed = null } = {}) {
       // A command of the built-in bash waits for a yes (chats_host_exec ask).
       host_exec_consent: (e) => { if (e.ids?.[0]) { setLive(l => consentAsk(l, id, e.ids[0], e.text)); emitSound('approval') } },
       error: (e) => {
+        track('error')
         if (!e.text) return
         setError(e.text)
         // Only the error that ended the turn has a code.
@@ -302,7 +338,8 @@ export function useServerChat({ seed = null } = {}) {
           emitSound('error')
         }
       },
-      turn_end: async () => {
+      turn_end: async (e) => {
+        track('turn_end', e)
         notifyTurnEnd()
         if (!turnFailed) emitSound('replyDone')
         turnFailed = false
@@ -327,20 +364,28 @@ export function useServerChat({ seed = null } = {}) {
     }
     for (const kind of EVENT_KINDS) {
       source.addEventListener(kind, (ev) => {
-        if (ev.lastEventId) lastEventRef.current = { chat: id, id: ev.lastEventId }
+        if (activeRef.current !== id || sourceRef.current !== source) return
         // The browser fires its own "error" event when the connection breaks:
         // it has no data and is not the server's error event.
         const payload = eventPayload(ev)
-        if (payload) on[kind]?.(payload)
+        if (!payload) return
+        // A reaper or remote owner can announce an older run after a new one
+        // starts. Ignore it before updating the replay cursor, sounds or UI.
+        if ((kind === 'turn_end' || kind === 'error') && payload.run_id && inferenceRef.current?.run && payload.run_id !== inferenceRef.current.run) return
+        if (ev.lastEventId) lastEventRef.current = { chat: id, id: ev.lastEventId }
+        on[kind]?.(payload, ev.lastEventId)
       })
     }
     source.onopen = () => {
+      if (sourceRef.current !== source) return
       attemptRef.current = 0
       clearTimeout(lostRef.current)
       lostRef.current = null
       setReconnecting(false)
     }
-    source.onerror = () => {
+    source.onerror = (ev) => {
+      if (eventPayload(ev) || sourceRef.current !== source) return
+      track('disconnect')
       // A reconnect asks for the events after the last id (see resumeUrl) and
       // reads the transcript again; a resync event says the ask was too old.
       source.close()
@@ -355,7 +400,7 @@ export function useServerChat({ seed = null } = {}) {
         connect(id, true)
       }, retryDelay(attemptRef.current++, RECONNECT_MS))
     }
-  }, [closeStream, refreshChat, refreshDetail, refreshList, setError, piece])
+  }, [closeStream, refreshChat, refreshDetail, refreshList, setError, piece, track])
 
   const readPace = useCallback(() => ({ ...paceRef.current }), [])
 
@@ -371,6 +416,7 @@ export function useServerChat({ seed = null } = {}) {
     epochRef.current++
     setLive(emptyLive())
     setNotes([])
+    track('resync')
     setUsage(null)
     setPausedSteps(0)
     setUsageHistory([])
@@ -388,7 +434,7 @@ export function useServerChat({ seed = null } = {}) {
     connect(id)
     await refreshChat(id)
     setLoading(false)
-  }, [closeStream, connect, refreshChat, setError])
+  }, [closeStream, connect, refreshChat, setError, track])
 
   useEffect(() => {
     refreshList()
@@ -497,7 +543,10 @@ export function useServerChat({ seed = null } = {}) {
 
   const editPending = useCallback((id, pid, text) => act(id, () => chatsApi.editPending(id, pid, text)), [act])
   const cancelPending = useCallback((id, pid) => act(id, () => chatsApi.cancelPending(id, pid)), [act])
-  const stop = useCallback((id) => act(id, () => chatsApi.stop(id)), [act])
+  const stop = useCallback((id) => {
+    if (activeRef.current === id) track('stop')
+    return act(id, () => chatsApi.stop(id))
+  }, [act, track])
   const sendNow = useCallback((id) => act(id, () => chatsApi.sendNow(id)), [act])
 
   // The goal. setGoal answers { goal, replaced } so the page can say what a
@@ -626,7 +675,7 @@ export function useServerChat({ seed = null } = {}) {
   }, [refreshList, select])
 
   return {
-    chats, persistent, imageModel, incognitoSetting, files, activeId, detail, messages, live, notes, error, failure, failureSaved, resuming, loading, usage, usageHistory, firstTokenMs, readPace, ticks, madeHere, startedTurn, reconnecting, pausedSteps,
+    chats, persistent, imageModel, incognitoSetting, files, activeId, detail, messages, live, notes, error, failure, failureSaved, resuming, loading, inference, usage, usageHistory, firstTokenMs, readPace, ticks, madeHere, startedTurn, reconnecting, pausedSteps,
     running: Boolean(detail?.running),
     lastTurn: detail?.last_turn || '',
     // The server resumes an interrupted turn by itself (see utils/turnResume.js).

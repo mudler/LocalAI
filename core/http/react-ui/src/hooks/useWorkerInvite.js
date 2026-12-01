@@ -6,7 +6,7 @@ import { p2pNetApi } from '../utils/api'
 // is minted. The link is in the answer of the mint only, so it lives here and
 // nowhere else. An invite is minted when `active` turns on and the mode is
 // "share"; `mint` makes a new one.
-export function useWorkerInvite({ active }) {
+export function useWorkerInvite({ active, allowOpenRelay }) {
   const [mode, setMode] = useState(null)
   const [minted, setMinted] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -22,18 +22,20 @@ export function useWorkerInvite({ active }) {
   }, [])
 
   const mint = useCallback(async () => {
+    setMinted(null)
     setBusy(true)
     setError('')
     try {
-      setMinted(await p2pNetApi.mintInvite({ kind: 'worker' }))
+      setMinted(await p2pNetApi.mintInvite({ kind: 'worker', allow_open_relay: allowOpenRelay }))
     } catch (err) {
       setError(err.message || '')
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [allowOpenRelay])
 
   useEffect(() => {
+    if (!active) asked.current = false
     if (active && mode === 'share' && !asked.current) {
       asked.current = true
       void mint()

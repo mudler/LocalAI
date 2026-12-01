@@ -72,7 +72,7 @@ export default function UserPairingSection({ addToast }) {
         </div>
         <UserSwitchRow
           id="p2ps-users-open" settingKey="allow_open_relay" label={t('users.open.title')} desc={t('users.open.desc')}
-          checked={saved.allow_open_relay} disabled={busy || saved.relays === 'none'} onChange={(v) => save('allow_open_relay', { allow_open_relay: v })}
+          checked={saved.allow_open_relay} disabled={busy} onChange={(v) => save('allow_open_relay', { allow_open_relay: v })}
         />
         <UserSwitchRow
           id="p2ps-users-lan" settingKey="omit_lan_addrs" label={t('users.lan.title')} desc={t('users.lan.desc')}

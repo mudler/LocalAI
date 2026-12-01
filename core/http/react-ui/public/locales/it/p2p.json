@@ -46,6 +46,9 @@
     "minutes_other": "{{count}} min"
   },
   "share": {
+    "allowOpenRelay": "Consenti i relay aperti in questo invito",
+    "allowOpenRelayHint": "Se la connessione diretta non riesce, un relay aperto consentito dall’invito e dalle impostazioni del server può trasportare il traffico cifrato. Il relay vede quali dispositivi si connettono.",
+    "relayHintOnly": "Questo invito consente al relay aperto solo di facilitare la connessione diretta. Può vedere quali dispositivi si connettono, ma non trasportare il loro traffico.",
     "open": "Condividi questa istanza…",
     "title": "Condividi questa istanza",
     "intro": "Crea un link di invito monouso. L'altra parte lo incolla o ne scansiona il codice QR.",
@@ -297,7 +300,6 @@
       "expires": "Scade",
       "expiresAt": "{{when}} · monouso"
     },
-    "openRelay": "Il link indica un relay aperto. Chiunque può usarlo e potrebbe limitare la velocità di ogni connessione.",
     "connect": "Connetti",
     "connecting": "Connessione in corso…",
     "connected": "Connesso",

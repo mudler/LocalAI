@@ -23,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -113,15 +114,15 @@ var _ = Describe("host grants on the owner", func() {
 		// The suite runs in local-owner mode, where UI grants are locked unless the
 		// administrator turns them on knowingly. Most specs test the grants.
 		cfg := &config.ApplicationConfig{Context: ctx, DataPath: ownerData, AddonHostUIGrantsWithoutAuth: true}
-		for _, o := range opts {
-			o(cfg)
-		}
 		cfg.Addons = config.AddonConfig{
 			Enabled:    true,
 			InstanceID: transport.InstanceID, OwnerID: gateway.OwnerIdentity, OwnerAddress: "https://127.0.0.1:" + port,
 			StorageID: "local", Root: filepath.Join(ownerData, "addons"), Transport: transport, OwnershipMode: auth.AddonModeLocalOwner,
 			Host:          contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"},
 			ListenAddress: "127.0.0.1:" + port,
+		}
+		for _, o := range opts {
+			o(cfg)
 		}
 		a := &Application{applicationConfig: cfg}
 		stopped := false
@@ -357,6 +358,54 @@ var _ = Describe("host grants on the owner", func() {
 		st, e := a.addonManager.Status(context.Background(), "sample")
 		Expect(e).NotTo(HaveOccurred())
 		Expect(st.Installed).To(BeFalse())
+	})
+
+	It("stages verified first-install egress on a no-auth owner without opening grant edits", func() {
+		a, stop := startOwner(func(c *config.ApplicationConfig) {
+			c.AddonHostUIGrantsWithoutAuth = false
+			c.Addons.FirstInstall = true
+		})
+		stop()
+		// The first add-on may be installed on a subsequent server start.
+		a, stop = startOwner(func(c *config.ApplicationConfig) { c.AddonHostUIGrantsWithoutAuth = false })
+		g := a.addonGrants
+		Expect(g.lockedReason).To(Equal(gateway.LockedNoAuth))
+		r := packages.PackageReceipt{SourceID: catalog.OfficialLibraryID, SourceURL: catalog.OfficialLibraryURL, Verification: "sha256+sigstore", Digest: digests["/1.2.3.tar"]}
+		r.Manifest.ID = "sandbox"
+		r.Manifest.Capabilities.HostOperations = &contract.HostOperations{Optional: []string{"egress.audit", "egress.check", "workspace.admin"}}
+		stage := addons.GrantStage{Action: "install", AddonID: "sandbox", Generation: 1, Identity: "local:sandbox", OperationID: "install-sandbox", SourceID: r.SourceID, Digest: r.Digest, Version: "1.2.3", Actor: actor, Ops: []string{"egress.audit", "egress.check"}}
+		Expect(g.Stage(human(), stage)).To(MatchError(errHostGrantsLocked))
+		Expect(g.StageInstallDefaults(human(), stage, r)).To(Succeed())
+		Expect(g.store.View().Grants["sandbox"].Ops).To(HaveLen(2))
+		stage.Ops = []string{"workspace.admin"}
+		Expect(g.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))
+		stage.Ops = []string{"egress.check"}
+		r.SourceURL = "https://example.com/index.yaml"
+		Expect(g.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))
+		stop()
+		r.SourceURL = catalog.OfficialLibraryURL
+		locked, _ := startOwner(func(c *config.ApplicationConfig) {
+			c.AddonHostUIGrantsWithoutAuth = false
+			c.AddonHostUIGrantsLocked = true
+		})
+		Expect(locked.addonGrants.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))
+	})
+
+	It("does not seed egress on a legacy permissive owner, but accepts explicit grants", func() {
+		a, stop := startOwner(func(c *config.ApplicationConfig) { c.ChatsEgressCeiling, c.ChatsEgressDefault = "all", "all" })
+		stop()
+		a, _ = startOwner(func(c *config.ApplicationConfig) { c.Addons.FirstInstall = true })
+		snap, err := a.addonHostSettings.Snapshot(human())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(snap.Migration.Source).To(Equal("effective-host-config"))
+		Expect(snap.Policy.Ceiling).To(Equal("all"))
+		Expect(a.addonGrants.InstallDefaultsEnabled()).To(BeFalse())
+		r := packages.PackageReceipt{SourceID: catalog.OfficialLibraryID, SourceURL: catalog.OfficialLibraryURL, Verification: "sha256+sigstore", Digest: digests["/1.2.3.tar"]}
+		r.Manifest.ID = "sandbox"
+		r.Manifest.Capabilities.HostOperations = &contract.HostOperations{Optional: []string{"egress.check"}}
+		stage := addons.GrantStage{Action: "install", AddonID: "sandbox", Generation: 1, Identity: "local:sandbox", OperationID: "install-sandbox", SourceID: r.SourceID, Digest: r.Digest, Version: "1.2.3", Actor: actor, Ops: []string{"egress.check"}}
+		Expect(a.addonGrants.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))
+		Expect(a.addonGrants.Stage(human(), stage)).To(Succeed())
 	})
 
 	It("locks the UI grants while sign-in is off, and opens them only when the administrator says so", func() {

@@ -29,6 +29,8 @@
     },
     "loadFailedTitle": "Pengaturan tidak dapat dimuat.",
     "egress": {
+      "controlUnavailable": "Kebijakan host tidak mengizinkan perintah terisolasi mengakses jaringan di sini. Percakapan tidak dapat mengesampingkan batasan ini.",
+      "publicAccess": "Dengan akses internet publik, perintah dapat mengirim data ke situs publik dan mengunduh data dari situs tersebut.",
       "title": "Jaringan perintah",
       "intro": "Perintah yang berjalan terisolasi menjangkau jaringan hanya melalui proxy yang menanyakan LocalAI untuk setiap koneksi. Atur batas, preset chat baru, port, registri tambahan, dan masa simpan audit di bawah; setiap orang memilih preset tiap chat di menu Alat-nya, sampai batas, dan mengizinkan host yang diblokir lewat kartu.",
       "serves": "Perintah berjalan terisolasi di add-on {{name}}",
