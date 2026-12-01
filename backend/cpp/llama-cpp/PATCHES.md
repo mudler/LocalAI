@@ -20,6 +20,55 @@ patches alive. Other files in `patches/` are not applied.
 | `0006-server-prompt-cache-disk.patch` | Backport of ggml-org/llama.cpp#32303 (open): a disk tier under the RAM prompt cache, `cache_disk_path` and `cache_disk_max_size_mib`. Rebased on the pin (`server_prompt::lora` instead of `lora_changed`; the startup lora config is `server_prompt_cache::lora_disk`). Tests, README and the Python test of the pull request are left out. Drop it when the pin contains #32303. |
 | `0007-prompt-cache-disk-localai.patch` | LocalAI hooks on 0006: cache namespaces (a salt in the prefix hash chain), zero-retention prompts kept off disk, the writer thread, the bounded save on unload, retention (ttl, namespace quota), free-space watermarks, the read-or-recompute gate and fewer checkpoints per file. See "Disk prompt cache" below. |
 | `0008-llguidance-template-grammars.patch` | The grammars llama.cpp generates (chat-template tool calls, a response format next to tools) run on llguidance when `common_params_sampling::grammar_llguidance` is set: the GBNF is translated to llguidance Lark at sampler creation, the lazy triggers are kept, and the request falls back to GBNF when translation, compilation or llguidance fails, or when llguidance rejects a sampled token that GBNF accepts. `grpc-server.cpp` sets the field when `grammar_engine` is `llguidance` (`template_grammars_on_llguidance`, `grammar_engine.h`). Rules below. |
+| `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
+| `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
+| `0011-cuda-mmq-moe-force-tiling.patch` | Backport of ggml-org/llama.cpp#33351 (open): NVIDIA MoE (`MUL_MAT_ID`) MMQ launches use plain tiling instead of stream-k when the tiles already saturate the GPU. Drop it when the pin contains #33351. |
+| `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
+| `0013-vulkan-mmvq-kquant-dequant-hoist.patch` | Backport of ggml-org/llama.cpp#31022 (open): the Vulkan `mul_mat_vecq` shader unpacks each K-quant and i-quant block once per row instead of once per token column; legacy types keep the old path. Drop it when the pin contains #31022. |
+
+## Upstream speed backports (0009-0013)
+
+These patches carry open upstream pull requests that make CUDA or Vulkan
+inference faster, so LocalAI users get the speed before upstream merges them.
+They change only ggml kernel code: no API, option or file format. Each patch
+is the source part of the pull request at the head commit named in its
+header, regenerated against the pin; the `tests/test-backend-ops.cpp` cases
+of the pull requests are left out, because LocalAI does not build that test
+and the file changes on almost every bump.
+
+The gains below are the claims of each pull request's author, measured on
+the author's hardware. LocalAI has not measured them.
+
+| Patch | Pull request | Claimed gain (author's numbers) |
+|---|---|---|
+| 0009 | #33427 | +16% decode with a unified KV cache, q8_0 K/V and several populated slots (RTX 3060 Ti). No change with idle slots saved to RAM. |
+| 0010 | #32921 | Up to +26% prompt processing at micro-batch 256 and 512 on a 48-SM GPU (GB10, 27B Q8_0; 0% to +16% for the other models); within noise on a 188-SM GPU. Results are not bit-exact with the old order. |
+| 0011 | #33351 | +1% to +13% prompt processing for MoE models (NVIDIA Thor, 20 SMs); decode unchanged. |
+| 0012 | #31641 | 1.24x to 1.42x flash attention for GQA ratios 5 and 6 at batches of 32 to 2048; +6% to +14% pp512 end to end on Qwen2.5-1.5B (RTX 3070 Ti, sm_86 only). |
+| 0013 | #31022 | Aggregate decode at 8 parallel requests on RX 9070 XT: +5% for the first revision, +1.6% for the current one (7B Q4_K_M); single stream unchanged. |
+
+Rules for each bump:
+
+1. Check each pull request: `gh pr view N -R ggml-org/llama.cpp --json
+   state,mergeCommit`. When it is merged, check that the pin contains the
+   merge commit (`git merge-base --is-ancestor <mergeCommit> <pin>` in a
+   llama.cpp clone) and delete the patch in the bump pull request.
+   `upstream-watch.sh` probes for each one too (run it on the unpatched
+   pin); a probe can miss a pull request that changed before it merged, so
+   `gh` is the check that counts.
+2. When the pull request is closed without a merge, delete the patch.
+3. When a patch stops applying, rebase it on the pin from the pull request's
+   current head (`gh pr diff N`) and regenerate it with `git diff` from a
+   checkout of the pin with 0001 to the previous patch applied. If the
+   rebase is not simple, delete the patch: it is an optimisation, and the
+   bump must not wait for it.
+4. Keep the header of the patch: the pull request number, the head commit
+   it was taken from, and the drop condition.
+
+0009 to 0012 touch only `ggml/src/ggml-cuda/`, 0013 only the Vulkan
+shaders, so a failure there never blocks the CPU, Metal or SYCL builds of the
+pin. 0010 and 0011 both change `mmq.cuh` but apply on their own, so either
+can be dropped first.
 
 ## Rules for 0008
 
@@ -292,7 +341,7 @@ the new pin.
 | ggml-org/llama.cpp#32219 request priority (open) | `int priority` in `tools/server/server-task.h` at the pin | Drop 0003; 0004 keeps its own ordering on top | hol, collide |
 | ggml-org/llama.cpp#10718 chunked prefill (open) | `n_chunk_pp` or a new budget field in `common.h` | Delete H4, map `prefill_budget` to the upstream field | mixed, budget arms vs upstream |
 | Preemption TODO in `decode()` ("try to terminate only the largest active slot") | the TODO is gone, or a new preempt symbol | Delete H5 and H6, keep H3 if upstream has no admission, map `paged_preempt` | overcommit-preempt, parity |
-| ggml-org/llama.cpp#32520 quantized-KV `kv_rows` on CUDA (open) | `kv_rows` in `ggml/src/ggml-cuda/fattn-vec*` | No hunk change; update the docs; add a q8_0 KV arm | steady, single on GPU |
+| ggml-org/llama.cpp#32520 quantized-KV `kv_rows` on CUDA (merged) | `kv_rows` in `ggml/src/ggml-cuda/fattn-vec*` | No hunk change; update the docs; add a q8_0 KV arm | steady, single on GPU |
 | ggml-org/llama.cpp#32303 disk prompt cache (open) | `cache_disk_path` in `common/common.h` | Drop 0006; re-port 0007 onto the merged version (file names, lora handling) | reload warm, zero-retention, other user |
 | ggml-org/llama.cpp#24124 `--kv-unified-per-slot` (merged) | `kv_unified_per_slot` in `common.h` (`HAS_KV_UNIFIED_PER_SLOT`) | Nothing to do; H3 respects `n_ctx_slot()` | overcommit with a per-slot cap |
 
