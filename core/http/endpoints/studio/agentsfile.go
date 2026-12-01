@@ -57,7 +57,9 @@ func agentFileVersion(folders int, hasSwitches, hasProject bool) int {
 // @Description Returns the definition as a JSON file (version, kind localai-agent, agent). It holds no ID, owner or time. An agent of a project is version 5: it carries projectRef (id, name and slug of the project it was made in, a hint only) and folders as the project-relative paths files (with its mode) and memory (read); it holds no node ID and no path of your files, and a server that knows only versions up to 4 refuses it. An agent with one folder is version 2 and carries folder {path, mode}; an agent with several is version 3 and carries folders [{path, mode}], the folder's home-relative path now (empty when the folder is missing, not chosen, or outside your home, even if readable); importing an empty path preserves the scope as unset with a warning; a server that knows only version 1 refuses it. An agent with switches of built-in tool groups (builtins_off, builtins_on) is version 4. An agent without a folder or switches is version 1. The builtins list (builtin grants) is an extra field of any version: a server that does not know it ignores it, so the agent comes back without the grants. POST /api/chats/agents/import reads it. This replaces the old /api/agents/{name}/export.
 // @Tags chats
 // @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentExport "The agent file"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/export [get]
 func (h *Handlers) ExportAgent(c echo.Context) error {
 	owner, ok := h.agentOwner(c)
@@ -150,8 +152,10 @@ func fileSafe(name string) string {
 // @Param file formData file false "the agent file (multipart)"
 // @Param project_id query string false "one of your own active projects to make the agent a project agent of"
 // @Param create_project query bool false "make a project from the project name in the file and put the agent in it"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 201 {object} schema.ChatsAgentImportResult "The new agent and what the import changed"
 // @Failure 409 {object} schema.ChatsAgentProjectRequired "The file is a project agent and no project was chosen (error type project_required)"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/import [post]
 func (h *Handlers) ImportAgent(c echo.Context) error {
 	var raw []byte
@@ -405,16 +409,22 @@ func (h *Handlers) BuiltinGrants(c echo.Context) error {
 // @Tags chats
 // @Param id path string true "the template's id"
 // @Param request body schema.ChatsAgentTemplateUse false "a name to use instead of the template's"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 201 {object} schema.ChatsAgent "The saved agent"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/templates/{id}/create [post]
 func (h *Handlers) CreateAgentFromTemplate(c echo.Context) error {
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
 	var req schema.ChatsAgentTemplateUse
 	if c.Request().ContentLength != 0 {
 		if err := c.Bind(&req); err != nil {
 			return fail(c, http.StatusBadRequest, "invalid_request_error", "the body is not valid JSON")
 		}
 	}
-	a, err := h.svc.CreateAgentFromTemplate(c.Request().Context(), userID(c), c.Param("id"), req.Name)
+	a, err := h.svc.CreateAgentFromTemplate(c.Request().Context(), owner, c.Param("id"), req.Name)
 	if err != nil {
 		return failFor(c, err)
 	}
@@ -427,10 +437,16 @@ func (h *Handlers) CreateAgentFromTemplate(c echo.Context) error {
 // @Tags chats
 // @Param id path string true "the agent's id"
 // @Param limit query int false "most runs to list (default 50, at most 200)"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentHistory "The runs and the counts"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/runs [get]
 func (h *Handlers) AgentRuns(c echo.Context) error {
-	hist, err := h.svc.AgentRuns(c.Request().Context(), userID(c), c.Param("id"), intParam(c, "limit", defaultListLimit, maxListLimit))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	hist, err := h.svc.AgentRuns(c.Request().Context(), owner, c.Param("id"), intParam(c, "limit", defaultListLimit, maxListLimit))
 	if err != nil {
 		return failFor(c, err)
 	}

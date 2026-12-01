@@ -10,7 +10,6 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
-	"github.com/mudler/xlog"
 )
 
 // folderOut is the folder of an agent as the API shows it, or nil for an
@@ -137,43 +136,18 @@ func (h *Handlers) sharedOut(a agents.Agent, acc studiosvc.AgentAccess) schema.C
 		a = agents.Agent{ID: a.ID, Name: a.Name, Description: a.Description, Model: a.Model, Created: a.Created, Updated: a.Updated}
 	}
 	out := agentOut(a)
+	// The owner's user id stays private: the person it is shared with
+	// sees the display name in access.owner only.
+	out.Owner = ""
 	out.Access = h.accessOut(acc, a)
 	return out
 }
 
-// agentOwner resolves the owner principal for an agent request. Normal
-// callers act on their own agents; an administrator may act on behalf of
-// another user by passing ?user_id=<id>, the same parameter project routes use.
-// A caller who is not an administrator and names another user gets 403.
+// agentOwner resolves the owner principal for a saved-agent request, with the
+// same rules as projectOwner: an administrator may name another user with
+// ?user_id=, anyone else who names another user gets 403.
 func (h *Handlers) agentOwner(c echo.Context) (string, bool) {
-	caller := userID(c)
-	target := c.QueryParam(auth.UserIDQueryParam)
-	if target == "" || target == caller {
-		return caller, true
-	}
-	if !auth.CanImpersonate(c) {
-		_ = fail(c, http.StatusForbidden, typeAuthz, "only an administrator can act on behalf of another user")
-		return "", false
-	}
-	if !userIDPattern.MatchString(target) {
-		_ = fail(c, http.StatusBadRequest, typeInvalid, "user_id must be a user id: letters, digits, '-' and '_'")
-		return "", false
-	}
-	known := false
-	if h.userExists != nil {
-		var err error
-		if known, err = h.userExists(c.Request().Context(), target); err != nil {
-			xlog.Error("studio: user lookup failed", "error", err)
-			_ = fail(c, http.StatusInternalServerError, typeServerError, "could not look up the user")
-			return "", false
-		}
-	}
-	if !known {
-		_ = fail(c, http.StatusNotFound, typeNotFound, "user not found")
-		return "", false
-	}
-	auth.LogImpersonation(caller, target, c.Path())
-	return target, true
+	return h.projectOwner(c)
 }
 
 // ListAgents lists the saved agents.
@@ -221,14 +195,19 @@ func (h *Handlers) ListAgents(c echo.Context) error {
 // @Description Makes the agent's record in the sharing API on the first call and returns it on every call. Share the agent with /api/shares/agent/{id}/grants/{principal}, roles use and viewer, or @everyone. Sharing the agent does not share what it uses: share each collection or connection by itself. Only the owner may call it.
 // @Tags chats
 // @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentShareRef "The sharing ID"
 // @Failure 400 {object} schema.ErrorResponse "The agent belongs to a project; project agents cannot be shared"
-// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours"
+// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours; or user_id names another user and you are not an administrator"
 // @Failure 404 {object} schema.ErrorResponse "No such agent"
 // @Failure 409 {object} schema.ErrorResponse "Agents cannot be shared on this server"
 // @Router /api/chats/agents/{id}/share [post]
 func (h *Handlers) ShareAgent(c echo.Context) error {
-	ref, err := h.svc.AgentShareRef(c.Request().Context(), userID(c), c.Param("id"))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	ref, err := h.svc.AgentShareRef(c.Request().Context(), owner, c.Param("id"))
 	if err != nil {
 		return failFor(c, err)
 	}
@@ -240,12 +219,17 @@ func (h *Handlers) ShareAgent(c echo.Context) error {
 // @Description The add-ons, collections, skills, folders, connections, add-on resources, MCP servers and built-in grants the agent names, with a label each. share says how a reference can be shared with a person you share the agent with; without it the person needs access of their own. Only the owner may call it.
 // @Tags chats
 // @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentReferenceList "The references"
-// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours"
+// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours; or user_id names another user and you are not an administrator"
 // @Failure 404 {object} schema.ErrorResponse "No such agent"
 // @Router /api/chats/agents/{id}/references [get]
 func (h *Handlers) AgentReferences(c echo.Context) error {
-	refs, err := h.svc.AgentReferences(c.Request().Context(), userID(c), c.Param("id"))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	refs, err := h.svc.AgentReferences(c.Request().Context(), owner, c.Param("id"))
 	if err != nil {
 		return failFor(c, err)
 	}
@@ -265,11 +249,17 @@ func (h *Handlers) AgentReferences(c echo.Context) error {
 // @Description For your agent or an agent shared with you: each thing the agent uses, by label, with its state for you. ok: you have it. missing: it is not shared with you (ask the owner, or use your own). unavailable: this server or your account does not offer it. ask: the agent asks for a network (kind network) or a group of built-in tools (kind tool-group) that your chat starts without; you may turn it on in the chat. Nothing else about a thing you cannot see is returned.
 // @Tags chats
 // @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentNeedList "What the agent needs"
 // @Failure 404 {object} schema.ErrorResponse "No such agent, or it is not shared with you"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/needs [get]
 func (h *Handlers) AgentNeeds(c echo.Context) error {
-	needs, err := h.svc.AgentNeeds(c.Request().Context(), userID(c), c.Param("id"))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	needs, err := h.svc.AgentNeeds(c.Request().Context(), owner, c.Param("id"))
 	if err != nil {
 		return failFor(c, err)
 	}

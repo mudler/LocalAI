@@ -15,12 +15,18 @@ import (
 // @Tags chats
 // @Param id path string true "the agent's id"
 // @Param request body schema.ChatsAgentMove true "the target project and the options"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentMoveReport "What the move did, or would do"
 // @Failure 400 {object} schema.ErrorResponse "The target or the folders are not valid, or the target is archived"
 // @Failure 404 {object} schema.ErrorResponse "No such agent or project, or it is another user's"
 // @Failure 409 {object} schema.ErrorResponse "The move is blocked (agent_move_blocked)"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/project [put]
 func (h *Handlers) MoveAgentProject(c echo.Context) error {
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
 	var req schema.ChatsAgentMove
 	if err := c.Bind(&req); err != nil {
 		return fail(c, http.StatusBadRequest, typeInvalid, "the body must be JSON")
@@ -29,7 +35,7 @@ func (h *Handlers) MoveAgentProject(c echo.Context) error {
 	for _, f := range req.Folders {
 		folders = append(folders, studiosvc.AgentFolderWrite{Path: f.Path, Mode: f.Mode})
 	}
-	rep, err := h.svc.MoveAgentProject(c.Request().Context(), userID(c), c.Param("id"), studiosvc.AgentMove{
+	rep, err := h.svc.MoveAgentProject(c.Request().Context(), owner, c.Param("id"), studiosvc.AgentMove{
 		ProjectID: req.ProjectID, DryRun: req.DryRun, FilesMode: req.FilesMode, Folders: folders, WholeHome: req.WholeHome,
 		RevokeShares: req.RevokeShares, DisableTriggers: req.DisableTriggers,
 	})
