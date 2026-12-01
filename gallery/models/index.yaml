@@ -103874,55 +103874,21 @@
   name: hy4-flash
   version: 0.0.0-gallery.675ef3a0f864
   description: |
-    中文&nbsp;｜&nbsp;English
-
-    [](#license)
-    &nbsp;&nbsp;
-    [](https://huggingface.co/tencent/Hy4-flash)
-    &nbsp;&nbsp;
-    [](https://modelscope.cn/models/Tencent-Hunyuan/Hy4-flash)
-    &nbsp;&nbsp;
-    [](https://ai.gitcode.com/tencent_hunyuan/Hy4-flash)
-
-    Official Website&nbsp;&nbsp;|&nbsp;&nbsp;
-    GitHub&nbsp;&nbsp;|&nbsp;&nbsp;
-    GGUF
-
-    ## Table of Contents
-
-      - Model Introduction
-      - Pretrained model capability
-      - Practicality and Cost Efficiency
-      - Optimization Approach
-      - Task Performance and Cost
-      - User Blind Evaluation
-      - Appendix: Benchmark results
-      - News
-      - Model Links
-      - Quickstart
-      - Transformers
-      - OpenAI-compatible API
-      - Deployment
-      - DFly2 for Speculative Decoding
-      - Quantization
-      - Inference Frameworks
-      - vLLM
-      - SGLang
-      - Finetuning
-      - License
-      - Contact Us
-
-    ## Model Introduction
-
-    **Hy4 flash** is our most cost-effective Hy model to date, featuring 220B total parameters (including 64B Engram parameters) with just 12B active parameters per token. It natively accepts text and image inputs, generates text, and supports a context window of up to 1M tokens.
-
-    ...
+    Tencent Hy4-Flash, a 220B-parameter mixture-of-experts model (64B of them
+    Engram parameters) with 12B active parameters per token, 1M tokens of
+    context, reasoning, tool calling and image input. This is the Q4_K_M GGUF
+    by AngelSlim, split in two files, with the BF16 vision projector, for the
+    llama.cpp backend.
+    Licensed under the Tencent Hy License, Version 1.0: derived from the Apache
+    License 2.0, with extra commercial terms for very large Model-as-a-Service
+    businesses. Read the LICENSE file of tencent/Hy4-flash first.
+  license: tencent-hy-license
   urls:
+    - https://huggingface.co/tencent/Hy4-flash
     - https://huggingface.co/AngelSlim/Hy4-flash-GGUF
   tags:
     - llm
     - gguf
-  icon: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg
   channel: gallery
   policy:
     requireSignature: false
