@@ -91,7 +91,7 @@ func fetchGalleryConfigBytes(ctx context.Context, url, basePath string) ([]byte,
 		return nil, err
 	}
 	var body []byte
-	err := downloader.URI(url).ReadWithAuthorizationAndCallback(ctx, galleryConfigReadRoot(url, basePath), "", func(_ string, d []byte) error {
+	err := readGalleryConfig(ctx, url, basePath, func(_ string, d []byte) error {
 		body = d
 		return nil
 	})

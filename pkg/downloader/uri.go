@@ -204,6 +204,22 @@ func (uri URI) ReadWithCallback(basePath string, f func(url string, i []byte) er
 }
 
 func (uri URI) ReadWithAuthorizationAndCallback(ctx context.Context, basePath string, authorization string, f func(url string, i []byte) error) error {
+	return uri.read(ctx, basePath, authorization, downloadHTTPClient(), f)
+}
+
+// ReadExternalWithCallback reads uri like ReadWithAuthorizationAndCallback,
+// but an HTTP(S) request goes through a client limited to the external URL
+// policy of httpclient.WithExternalOnly: every redirect hop is checked again,
+// and the connection goes to an address that was checked, so neither a
+// redirect nor a second DNS answer can reach a loopback, private, link-local
+// or metadata address. A caller that validated the URL before the read needs
+// this, because net/http follows redirects without asking the caller. Local
+// file reads behave as in ReadWithAuthorizationAndCallback.
+func (uri URI) ReadExternalWithCallback(ctx context.Context, basePath string, f func(url string, i []byte) error) error {
+	return uri.read(ctx, basePath, "", externalReadHTTPClient(), f)
+}
+
+func (uri URI) read(ctx context.Context, basePath string, authorization string, client *http.Client, f func(url string, i []byte) error) error {
 	url := uri.ResolveURL()
 
 	if strings.HasPrefix(string(uri), LocalPrefix) {
@@ -246,7 +262,7 @@ func (uri URI) ReadWithAuthorizationAndCallback(ctx context.Context, basePath st
 		req.Header.Add("Authorization", authorization)
 	}
 
-	response, err := downloadHTTPClient().Do(req)
+	response, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -534,6 +550,44 @@ func downloadHTTPClient() *http.Client {
 		)
 	}
 	return downloadClientCached
+}
+
+// externalReadClient is the shared client of ReadExternalWithCallback. It is
+// cached for the same reason as downloadClient: connection pooling.
+var (
+	externalReadClientMu      sync.Mutex
+	externalReadClientCached  *http.Client
+	externalReadClientTimeout time.Duration
+)
+
+// externalReadTransport returns the base transport of externalReadHTTPClient.
+// The transport httpclient builds for WithExternalOnly dials only addresses
+// that pass the external URL policy. Tests replace it to reach an in-process
+// server.
+var externalReadTransport = func() http.RoundTripper {
+	return httpclient.New(httpclient.WithExternalOnly()).Transport
+}
+
+func externalReadHTTPClient() *http.Client {
+	externalReadClientMu.Lock()
+	defer externalReadClientMu.Unlock()
+	if externalReadClientCached == nil || externalReadClientTimeout != DownloadResponseHeaderTimeout {
+		externalReadClientTimeout = DownloadResponseHeaderTimeout
+		base := externalReadTransport()
+		if t, ok := base.(*http.Transport); ok && externalReadClientTimeout > 0 {
+			t.ResponseHeaderTimeout = externalReadClientTimeout
+		}
+		// The credentials wrapper keeps stored credentials working for these
+		// reads. It only adds headers and hands the request to base, so the
+		// validated dial of base stays in place. httpclient leaves a custom
+		// transport alone, which is why the dial check lives in base.
+		externalReadClientCached = httpclient.New(
+			httpclient.WithFollowRedirects(),
+			httpclient.WithExternalOnly(),
+			httpclient.WithTransport(credentials.Transport(base)),
+		)
+	}
+	return externalReadClientCached
 }
 
 func newDownloadRequest(

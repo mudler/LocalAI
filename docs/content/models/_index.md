@@ -804,6 +804,14 @@ curl http://localhost:8080/models/available | jq '.[] | .urls | select(. != null
 
 Models can be installed by passing the full URL of the YAML config file, or either an identifier of the model in the gallery. The gallery is a repository of models that can be installed by passing the model name.
 
+A model config read from a plain `http://` or `https://` URL must come from a
+public address. LocalAI refuses a URL whose host is a loopback, private,
+link-local or cloud metadata address, and checks each redirect again in the
+same way. It also connects only to the address that it checked. These reads do
+not use a proxy from the environment (`HTTP_PROXY`, `HTTPS_PROXY`). The same
+rules apply when the config URL of a gallery entry is such a URL. They do not apply to the
+gallery index in `GALLERIES` or to the model files in `files[].uri`.
+
 To install a model from the gallery repository, you can pass the model name in the `id` field. For instance, to install the `bert-embeddings` model, you can use the following command:
 
 ```bash
