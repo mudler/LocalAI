@@ -47,6 +47,7 @@ description. `patch` ignores all of it.
 | `0061-fit-auto.patch` | fit_stream, the host-memory part of the memory fit: sizes the MoE cache from the GPU memory the fit left free, and when the host weights do not fit in the available RAM, loads them from the mapped file (mmap, no repack, no pinned host buffer) with random access advice and expert-keyed read-ahead instead of running out of memory. Model option `fit_stream` (auto by default), `LLAMA_LOCALAI_FIT_STREAM`. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
+| `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), unmodified: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
 
 ## Runtime switches
 
@@ -191,6 +192,65 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 `-o FLASH_ATTN_EXT`. 0071 depends on the layout of the vec reduce buffer and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
+
+## MoE streaming backports (0080)
+
+These patches are the base of the MoE expert streaming work: running an
+MoE model whose experts do not fit in RAM and VRAM by reading the experts
+from the SSD as the router selects them. Each is the unmodified diff of
+an open upstream pull request, so a bump refreshes them mechanically. They are
+larger than the 30-line rule for LocalAI patches because they are not
+LocalAI code: do not edit them. An adaptation that cannot be avoided goes in a
+separate small fix-up patch after them.
+
+| Patch | Pull request | Head commit | Files (lines added / removed) |
+|---|---|---|---|
+| 0080 | #33248 `llama_moe_cache: add disk-backed host cache` | `f2c2b94e6e` | `src/llama-moe-cache.cpp` 299/17, `src/llama-mmap.cpp` 128/0, `src/llama-model.cpp` 44/0, `src/llama-model.h` 11/0, `common/arg.cpp` 13/0, `src/llama-model-loader.{h,cpp}` 7/6, small lines in `common/common.{h,cpp}`, `common/speculative.cpp`, `include/llama.h`, `docs/moe-cache.md`; tests `test-arg-parser.cpp`, `test-llama-archs.cpp`, `test-llama-mmap.cpp` 93/7 |
+
+What 0080 does when `moe_cache_host_size` is above 0:
+
+- Every routed expert tensor of a layer that the MoE cache serves becomes a
+  forced-lazy tensor: it is never read at load. The model keeps the GGUF
+  files open and records each expert tensor's file, offset and stride
+  (`llama_model::moe_cache_source`).
+- On a device-cache miss, inside the scheduler copy callback, a second
+  ClassLRU plans the host tier, a pool of 6 threads reads the missing experts
+  with `pread`, and the host slots are uploaded to the device slots. The
+  callback waits for the reads.
+- Only ubatches of 32 tokens or fewer use the slot path. Larger ubatches
+  (prompt processing) upload uncached experts from the lazy mapping.
+- The MoE cache needs a GPU backend; CPU-only builds compile the code and
+  never use it.
+
+With the option at 0 (the default, and what LocalAI sets today), no tensor
+changes its load mode and the upstream path runs. `grpc-server.cpp` does not
+set `moe_cache_host_size` yet: the model option comes with the streaming
+engine patches.
+
+The parity benchmark for this work is in `bench/moe-stream/` (see its
+README).
+
+Rules for each bump:
+
+1. Check each pull request with `gh pr view N -R ggml-org/llama.cpp --json
+   state,mergeCommit,headRefOid`. When it is merged and the pin contains the
+   merge commit, delete the patch.
+2. When the head commit has moved, take `gh pr diff N -R ggml-org/llama.cpp`,
+   put the header back (pull request, head commit, drop condition) and check
+   that the whole stack applies with `patch -p1` and no fuzz.
+3. When it stops applying and the pull request has not moved, rebase it on
+   the pin from the pull request's head, regenerate it with `git diff` from a
+   checkout of the pin with the earlier patches applied, and say "rebased" in
+   the header.
+4. When a pull request is closed without a merge, delete its patch and the
+   streaming patches that build on it, or carry a LocalAI port with a new
+   header.
+
+Upstream invariants 0080 relies on, which a bump can break even when the
+diff still applies: `llama_moe_cache` keeps its ClassLRU planner and the
+scheduler copy callback (`sched_copy_experts`); `llama_file` can be opened
+twice on one path; the model loader keeps `TENSOR_READ_LAZY` for tensors
+read on demand.
 
 ## Rules for 0017
 

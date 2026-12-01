@@ -1,0 +1,1283 @@
+Backport of ggml-org/llama.cpp#33248 at f2c2b94e6e4432a5ff64b96e2fbee6b07a752555
+("llama_moe_cache: add disk-backed host cache"), the unmodified pull request
+diff (4 commits, tests and docs included). With --moe-cache-host-mib N
+(common_params::moe_cache_host_size, needs --moe-cache-mib) the routed expert
+tensors are not loaded: the MoE cache reads them from the GGUF files into a
+RAM cache with pread and uploads them from there to the device cache. Off
+(0, the default) keeps the upstream path. Drop this patch when the pin
+contains #33248.
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index c322b5c0fcfc..ec92b5575dbc 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -1289,6 +1289,9 @@ bool common_params_parse(int argc, char ** argv, common_params & params, llama_e
+             common_params_print_completion(ctx_arg);
+             exit(0);
+         }
++        if (ctx_arg.params.moe_cache_host_size > 0 && ctx_arg.params.moe_cache_size == 0) {
++            throw std::invalid_argument("--moe-cache-host-mib requires --moe-cache-mib");
++        }
+         params.lr.init();
+     } catch (const std::invalid_argument & ex) {
+         fprintf(stderr, "%s\n", ex.what());
+@@ -2758,6 +2761,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.moe_cache_size = (size_t) value*1024*1024;
+         }
+     ).set_env("LLAMA_ARG_MOE_CACHE_MIB"));
++    add_opt(common_arg(
++        {"--moe-cache-host-mib"}, "N",
++        "RAM cache size in MiB for recently used routed MoE experts. on a miss, read the expert from the GGUF file. use with --moe-cache-mib. each context gets a cache of this size, split among GPUs like the layers (default: 0, disabled)",
++        [](common_params & params, int value) {
++            if (value < 0) {
++                throw std::invalid_argument("invalid value");
++            }
++            params.moe_cache_host_size = (size_t) value*1024*1024;
++        }
++    ).set_env("LLAMA_ARG_MOE_CACHE_HOST_MIB"));
+     add_opt(common_arg(
+         {"--moe-cache-cpu-share"}, "F",
+         string_format("share of the MoE cache misses that the CPU computes from the host experts instead of uploading them to the GPU once the cache is full, from 0 to 1 (default: %.2f)", (double) params.moe_cache_cpu_share),
+diff --git a/common/common.cpp b/common/common.cpp
+index b009d460d697..ac21cc4b7cd4 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1704,6 +1704,7 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
+     mparams.check_tensors   = params.check_tensors;
+     mparams.use_extra_bufts = !params.no_extra_bufts;
+     mparams.no_host         = params.no_host;
++    mparams.moe_cache_host_size = params.moe_cache_host_size;
+ 
+     if (params.kv_overrides.empty()) {
+         mparams.kv_overrides = NULL;
+diff --git a/common/common.h b/common/common.h
+index 22724e817436..a4006728caac 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -617,6 +617,7 @@ struct common_params {
+     ggml_type cache_type_v = GGML_TYPE_F16; // KV cache data type for the V
+ 
+     size_t moe_cache_size      = 0;    // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
++    size_t moe_cache_host_size = 0;    // host cache size in bytes for routed MoE experts read from the model files
+     float  moe_cache_cpu_share = 0.0f; // share of the MoE cache misses computed on the CPU instead of uploaded
+ 
+     common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index db54aef53086..60850187d176 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3196,7 +3196,8 @@ common_params common_base_params_to_speculative(const common_params & params) {
+     }
+ 
+     // the MoE cache is only used by the target context
+-    result.moe_cache_size = 0;
++    result.moe_cache_size      = 0;
++    result.moe_cache_host_size = 0;
+ 
+     // dflash/dspark decode the whole noise block in a single pass and sample every block position on the backend
+     // TODO: refactor such properties to be announced by the speculative types
+diff --git a/docs/moe-cache.md b/docs/moe-cache.md
+index 7491a2a31d0a..3fc1add49de5 100644
+--- a/docs/moe-cache.md
++++ b/docs/moe-cache.md
+@@ -5,8 +5,11 @@ When the experts of MoE layers stay in host memory (`-cmoe`, `-ncmoe`, `-ot`), t
+ | Argument | |
+ |---|---|
+ | `--moe-cache-mib N` | cache size in MiB, split among the GPUs like the layers (default: 0, disabled) |
++| `--moe-cache-host-mib N` | RAM cache size in MiB for experts read from the GGUF files (default: 0, disabled) |
+ | `--moe-cache-cpu-share F` | share of the cache misses computed on the CPU from the host experts instead of uploaded, once the cache is full (default: 0) |
+ 
++`--moe-cache-host-mib` adds a RAM cache between the GGUF files and the device cache. Use it with `--moe-cache-mib`, `-cmoe` is not required. Existing mmap-backed weights remain the fallback for large batches, CPU and partially offloaded layers, CPU share, and steps that do not fit in the RAM cache.
++
+ The cache hits run on the device. With `--moe-cache-cpu-share F` the CPU computes a share `F` of the misses while the device computes the hits and uploads the other misses into the cache. This is faster when the CPU reads the host experts faster than the device can upload them, for example with fast RAM, a PCIe 4 link or experts that are not in pinned memory. The host experts are pinned with `-lm none`, `-lm mlock` and `-lm dio`, unless `--no-host`, but not when they are mmap'd (the default). The device uploads pinned experts at the full speed of the link, so the CPU share often does not help then. Until the cache is full every miss is uploaded, so the cache fills as fast as without the CPU share. The best share depends on the machine, the model and the cache size.
+ 
+ ## Picking the arguments
+diff --git a/include/llama.h b/include/llama.h
+index 9cc17a82b529..2d79acd39775 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -358,6 +358,8 @@ extern "C" {
+         // override key-value pairs of the model meta data
+         const struct llama_model_kv_override * kv_overrides;
+ 
++        size_t moe_cache_host_size; // host cache in bytes for routed MoE experts read from the model files, per context [EXPERIMENTAL]
++
+         // Keep the booleans together to avoid misalignment during copy-by-value.
+         bool vocab_only;      // only load the vocabulary, no weights
+         bool check_tensors;   // validate model tensor data
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+index 02e4ede7c4d6..2fcfca30a0e3 100644
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -9,6 +9,7 @@
+ #include <stdexcept>
+ #include <cerrno>
+ #include <algorithm>
++#include <limits>
+ 
+ #ifdef __has_include
+     #if __has_include(<unistd.h>)
+@@ -68,6 +69,7 @@ struct llama_file::impl {
+     // Keep the buffered handle as the logical cursor; the direct handle only issues aligned I/O.
+     HANDLE fp_win32        = INVALID_HANDLE_VALUE;
+     HANDLE fp_win32_direct = INVALID_HANDLE_VALUE;
++    HANDLE fp_win32_read   = INVALID_HANDLE_VALUE;
+ 
+     std::string GetErrorMessageWin32(DWORD error_code) const {
+         std::string ret;
+@@ -170,6 +172,16 @@ struct llama_file::impl {
+             throw std::runtime_error(format("failed to open %s: %s", fname.c_str(), strerror(errno)));
+         }
+         fp_win32 = (HANDLE) _get_osfhandle(_fileno(fp));
++        if (std::strcmp(mode, "rb") == 0) {
++            fp_win32_read = ReOpenFile(
++                fp_win32,
++                GENERIC_READ,
++                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                FILE_FLAG_OVERLAPPED);
++            if (fp_win32_read == INVALID_HANDLE_VALUE) {
++                fp_win32_read_error = GetLastError();
++            }
++        }
+         seek(0, SEEK_END);
+         size = tell();
+         seek(0, SEEK_SET);
+@@ -178,6 +190,14 @@ struct llama_file::impl {
+     impl(FILE * file) : fname("(file*)"), owns_fp(false) {
+         fp = file;
+         fp_win32 = (HANDLE) _get_osfhandle(_fileno(fp));
++        fp_win32_read = ReOpenFile(
++            fp_win32,
++            GENERIC_READ,
++            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++            FILE_FLAG_OVERLAPPED);
++        if (fp_win32_read == INVALID_HANDLE_VALUE) {
++            fp_win32_read_error = GetLastError();
++        }
+         seek(0, SEEK_END);
+         size = tell();
+         seek(0, SEEK_SET);
+@@ -359,6 +379,56 @@ struct llama_file::impl {
+         }
+     }
+ 
++    void read_at(void * ptr, size_t len, size_t offset) const {
++        if (offset > size || len > size - offset) {
++            throw std::runtime_error("unexpectedly reached end of file");
++        }
++        if (len == 0) {
++            return;
++        }
++        if (fp_win32_read == INVALID_HANDLE_VALUE) {
++            throw std::runtime_error(format("failed to open file for positional reads: %s", GetErrorMessageWin32(fp_win32_read_error).c_str()));
++        }
++
++        HANDLE event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
++        if (event == nullptr) {
++            throw std::runtime_error(format("failed to create read event: %s", GetErrorMessageWin32(GetLastError()).c_str()));
++        }
++
++        size_t done = 0;
++        while (done < len) {
++            ResetEvent(event);
++            const uint64_t pos = offset + done;
++            OVERLAPPED ov = {};
++            ov.Offset     = (DWORD) pos;
++            ov.OffsetHigh = (DWORD) (pos >> 32);
++            ov.hEvent     = event;
++
++            const DWORD to_read = (DWORD) std::min<size_t>(len - done, MAXDWORD);
++            DWORD n_read = 0;
++            BOOL ok = ReadFile(fp_win32_read, static_cast<uint8_t *>(ptr) + done, to_read, nullptr, &ov);
++            if (!ok) {
++                const DWORD error = GetLastError();
++                if (error != ERROR_IO_PENDING) {
++                    CloseHandle(event);
++                    throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(error).c_str()));
++                }
++            }
++            ok = GetOverlappedResult(fp_win32_read, &ov, &n_read, TRUE);
++            if (!ok) {
++                const DWORD error = GetLastError();
++                CloseHandle(event);
++                throw std::runtime_error(format("read error: %s", GetErrorMessageWin32(error).c_str()));
++            }
++            if (n_read == 0) {
++                CloseHandle(event);
++                throw std::runtime_error("unexpectedly reached end of file");
++            }
++            done += n_read;
++        }
++        CloseHandle(event);
++    }
++
+     uint32_t read_u32() {
+         uint32_t val;
+         read_raw(&val, sizeof(val));
+@@ -391,6 +461,9 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        if (fp_win32_read != INVALID_HANDLE_VALUE) {
++            CloseHandle(fp_win32_read);
++        }
+         if (fp_win32_direct != INVALID_HANDLE_VALUE) {
+             CloseHandle(fp_win32_direct);
+         }
+@@ -399,6 +472,7 @@ struct llama_file::impl {
+         }
+     }
+     std::string fname;
++    DWORD fp_win32_read_error = ERROR_SUCCESS;
+ #else
+     impl(const char * fname, const char * mode, [[maybe_unused]] const bool use_direct_io = false) : fname(fname) {
+ #ifdef __linux__
+@@ -421,6 +495,14 @@ struct llama_file::impl {
+         fd = open(fname.c_str(), O_RDONLY | O_DIRECT);
+ 
+         if (fd != -1) {
++            fd_read = open(fname.c_str(), O_RDONLY);
++            if (fd_read == -1) {
++                const int error = errno;
++                close(fd);
++                fd = -1;
++                errno = error;
++                return false;
++            }
+             struct stat file_stats{};
+             fstat(fd, &file_stats);
+ 
+@@ -442,6 +524,10 @@ struct llama_file::impl {
+         if (fp == NULL) {
+             throw std::runtime_error(format("failed to open %s: %s", fname.c_str(), strerror(errno)));
+         }
++        if (fd_read != -1) {
++            close(fd_read);
++            fd_read = -1;
++        }
+         seek(0, SEEK_END);
+         size = tell();
+         seek(0, SEEK_SET);
+@@ -452,6 +538,10 @@ struct llama_file::impl {
+         seek(0, SEEK_END);
+         size = tell();
+         seek(0, SEEK_SET);
++        fd_read = dup(fileno(fp));
++        if (fd_read == -1) {
++            fd_read_error = errno;
++        }
+     }
+ 
+     size_t tell() const {
+@@ -592,6 +682,38 @@ struct llama_file::impl {
+         }
+     }
+ 
++    void read_at(void * ptr, size_t len, size_t offset) const {
++        if (offset > size || len > size - offset) {
++            throw std::runtime_error("unexpectedly reached end of file");
++        }
++        if (len == 0) {
++            return;
++        }
++        const int read_fd = fd_read != -1 ? fd_read : (owns_fp && fp != nullptr ? fileno(fp) : -1);
++        if (read_fd == -1) {
++            if (fd_read_error != 0) {
++                throw std::runtime_error(format("failed to open file for positional reads: %s", strerror(fd_read_error)));
++            }
++            throw std::runtime_error("file is not open for positional reads");
++        }
++
++        size_t done = 0;
++        while (done < len) {
++            const size_t to_read = std::min(len - done, (size_t) std::numeric_limits<ssize_t>::max());
++            const ssize_t n_read = pread(read_fd, static_cast<uint8_t *>(ptr) + done, to_read, (off_t) (offset + done));
++            if (n_read < 0 && errno == EINTR) {
++                continue;
++            }
++            if (n_read < 0) {
++                throw std::runtime_error(format("read error: %s", strerror(errno)));
++            }
++            if (n_read == 0) {
++                throw std::runtime_error("unexpectedly reached end of file");
++            }
++            done += (size_t) n_read;
++        }
++    }
++
+     uint32_t read_u32() {
+         uint32_t ret;
+         read_raw(&ret, sizeof(ret));
+@@ -618,6 +740,9 @@ struct llama_file::impl {
+     }
+ 
+     ~impl() {
++        if (fd_read != -1) {
++            close(fd_read);
++        }
+         if (fd != -1) {
+             close(fd);
+         } else if (fp && owns_fp) {
+@@ -625,6 +750,8 @@ struct llama_file::impl {
+         }
+     }
+     int fd = -1;
++    int fd_read = -1;
++    int fd_read_error = 0;
+     std::string fname;
+ #endif
+ 
+@@ -670,6 +797,7 @@ int llama_file::file_id() const {
+ void llama_file::seek(size_t offset, int whence) const { pimpl->seek(offset, whence); }
+ void llama_file::read_raw(void * ptr, size_t len) { pimpl->read_raw(ptr, len); }
+ void llama_file::read_raw_unsafe(void * ptr, size_t len) { pimpl->read_raw_unsafe(ptr, len); }
++void llama_file::read_at(void * ptr, size_t len, size_t offset) const { pimpl->read_at(ptr, len, offset); }
+ 
+ uint32_t llama_file::read_u32() { return pimpl->read_u32(); }
+ 
+diff --git a/src/llama-mmap.h b/src/llama-mmap.h
+index 39715bfc38b5..36fb7a3bb86a 100644
+--- a/src/llama-mmap.h
++++ b/src/llama-mmap.h
+@@ -32,6 +32,7 @@ struct llama_file {
+     void read_raw(void * ptr, size_t len);
+     void read_raw_unsafe(void * ptr, size_t len);
+     void read_aligned_chunk(void * dest, size_t size);
++    void read_at(void * ptr, size_t len, size_t offset) const;
+     uint32_t read_u32();
+ 
+     void write_raw(const void * ptr, size_t len) const;
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index 83c8c042ba48..f8b483830e2d 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -1182,14 +1182,14 @@ ggml_backend_buffer_type_t llama_model_loader::lazy_read::buft() {
+     return ggml_backend_dev_buffer_type(cpu_dev);
+ }
+ 
+-bool llama_model_loader::lazy_read::add(const std::string & name, const ggml_tensor * t, const llama_tensor_weight * w) {
+-    if (mode == LLAMA_LAZY_MODE_OFF) {
++bool llama_model_loader::lazy_read::add(const std::string & name, const ggml_tensor * t, const llama_tensor_weight * w, bool force) {
++    if (!force && mode == LLAMA_LAZY_MODE_OFF) {
+         return false;
+     }
+ 
+     // do not lazy-read small tensors, it has significant overhead and is not worth it
+     constexpr size_t auto_min_size = 4ull * 1024 * 1024 * 1024;
+-    if (mode != LLAMA_LAZY_MODE_ON && ggml_nbytes(t) <= auto_min_size) {
++    if (!force && mode != LLAMA_LAZY_MODE_ON && ggml_nbytes(t) <= auto_min_size) {
+         return false;
+     }
+ 
+@@ -1497,9 +1497,9 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+         return NULL;
+     }
+ 
+-    if (flags & TENSOR_READ_LAZY) {
++    if (flags & (TENSOR_READ_LAZY | TENSOR_READ_LAZY_FORCE)) {
+         // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
+-        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()));
++        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), flags & TENSOR_READ_LAZY_FORCE);
+     }
+ 
+     ggml_tensor t_meta = *cur;
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index e2db7395bcf7..d2e82555591a 100644
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -69,6 +69,7 @@ struct llama_model_loader {
+     static const int TENSOR_ALLOW_RESHAPE   = 1 << 4;
+     static const int TENSOR_READ_LAZY       = 1 << 5; // read rows on demand instead of loading whole tensor; requires mmap for now
+     static const int TENSOR_NO_SCALE        = 1 << 6; // this weight takes no dequantization scale
++    static const int TENSOR_READ_LAZY_FORCE = 1 << 7; // read rows on demand regardless of the configured lazy mode
+ 
+     int n_kv      = 0;
+     int n_tensors = 0;
+@@ -91,7 +92,7 @@ struct llama_model_loader {
+ 
+         // decide whether this tensor is read lazily
+         // pass w to also record it, or nullptr to only ask
+-        bool add(const std::string & name, const ggml_tensor * t, const llama_tensor_weight * w);
++        bool add(const std::string & name, const ggml_tensor * t, const llama_tensor_weight * w, bool force);
+ 
+         bool any() const {
+             return !ranges.empty();
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index f06ea2ec03ce..8056313100d0 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -1453,6 +1453,9 @@ struct llama_model::impl {
+     // model memory mapped files
+     llama_mmaps mappings;
+ 
++    llama_files moe_cache_files;
++    std::unordered_map<const ggml_tensor *, llama_moe_cache_source> moe_cache_sources;
++
+     // objects representing data potentially being locked in memory
+     llama_mlocks mlock_bufs;
+     llama_mlocks mlock_mmaps;
+@@ -2129,6 +2132,9 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+     }
+ 
+     if (ml.no_alloc) {
++        if (!pimpl->moe_cache_sources.empty()) {
++            pimpl->moe_cache_files = std::move(ml.files);
++        }
+         return true;
+     }
+ 
+@@ -2159,6 +2165,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+ 
+     load_tensors_hadamard();
+ 
++    if (!pimpl->moe_cache_sources.empty()) {
++        pimpl->moe_cache_files = std::move(ml.files);
++    }
++
+     return true;
+ }
+ 
+@@ -2505,10 +2515,30 @@ ggml_tensor * llama_model_base::create_tensor(llama_model_loader & ml, const LLM
+         // blocks that are not model layers (e.g. the blocks of a head) go with the output
+         buft_list_layer = (size_t) tn.bid < pimpl->dev_layer.size() ? pimpl->dev_layer.at(tn.bid).buft_list : pimpl->dev_output.buft_list;
+     }
++    const bool routed_expert =
++        tn.tensor == LLM_TENSOR_FFN_GATE_EXPS ||
++        tn.tensor == LLM_TENSOR_FFN_UP_EXPS ||
++        tn.tensor == LLM_TENSOR_FFN_DOWN_EXPS ||
++        tn.tensor == LLM_TENSOR_FFN_GATE_UP_EXPS;
++    const bool file_backed = params.moe_cache_host_size > 0 && !ml.files.empty() && routed_expert && tn.suffix != nullptr &&
++        strcmp(tn.suffix, "weight") == 0 && !(flags & (TENSOR_SKIP | TENSOR_DUPLICATED));
++
++    if (file_backed) {
++        flags |= llama_model_loader::TENSOR_READ_LAZY_FORCE;
++    }
++
+     ggml_tensor * t = ml.create_tensor(
+         hparams, &pimpl->cpu_buft_list, pimpl->dev_input.buft_list, pimpl->dev_output.buft_list, buft_list_layer,
+         tn, ne, flags);
+ 
++    if (file_backed && t != nullptr) {
++        const auto & weight = ml.require_weight(tn.str().c_str());
++        const bool inserted = pimpl->moe_cache_sources.emplace(t, llama_moe_cache_source {
++            ml.files.at(weight.idx).get(), weight.offs, t->nb[2],
++        }).second;
++        GGML_ASSERT(inserted);
++    }
++
+     if (tn.suffix == nullptr || strcmp(tn.suffix, "weight") != 0 || (flags & llama_model_loader::TENSOR_NO_SCALE)) {
+         return t;
+     }
+@@ -2598,10 +2628,23 @@ llama_split_mode llama_model::split_mode() const {
+     return params.split_mode;
+ }
+ 
++bool llama_model::no_host() const {
++    return params.no_host;
++}
++
+ bool llama_model::no_alloc() const {
+     return params.no_alloc;
+ }
+ 
++size_t llama_model::moe_cache_host_size() const {
++    return pimpl->moe_cache_sources.empty() ? 0 : params.moe_cache_host_size;
++}
++
++const llama_moe_cache_source * llama_model::moe_cache_source(const ggml_tensor * tensor) const {
++    const auto it = pimpl->moe_cache_sources.find(tensor);
++    return it == pimpl->moe_cache_sources.end() ? nullptr : &it->second;
++}
++
+ std::map<ggml_backend_buffer_type_t, size_t> llama_model::memory_breakdown() const {
+     std::map<ggml_backend_buffer_type_t, size_t> ret;
+     for (const auto & [ctx, bufs] : pimpl->ctxs_bufs) {
+@@ -3638,6 +3681,7 @@ llama_model_params llama_model_default_params() {
+         /*.progress_callback           =*/ nullptr,
+         /*.progress_callback_user_data =*/ nullptr,
+         /*.kv_overrides                =*/ nullptr,
++        /*.moe_cache_host_size         =*/ 0,
+         /*.vocab_only                  =*/ false,
+         /*.check_tensors               =*/ false,
+         /*.use_extra_bufts             =*/ true,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index c3334469d239..8e62310aac3d 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -15,6 +15,7 @@
+ #include <vector>
+ 
+ struct llama_cparams;
++struct llama_file;
+ struct llama_ubatch;
+ struct llama_model_loader;
+ struct llama_model;
+@@ -811,6 +812,12 @@ struct llama_rope_params {
+     ggml_tensor * k_norm  = nullptr; // K norm weight applied after RoPE, a K-shift has to undo it
+ };
+ 
++struct llama_moe_cache_source {
++    const llama_file * file = nullptr;
++    size_t offset = 0;
++    size_t stride = 0;
++};
++
+ struct llama_model {
+     llm_type type = LLM_TYPE_UNKNOWN;
+     llm_arch arch = LLM_ARCH_UNKNOWN;
+@@ -1023,8 +1030,12 @@ struct llama_model {
+ 
+     uint32_t n_gpu_layers() const;
+     llama_split_mode split_mode() const;
++    bool no_host() const;
+     bool no_alloc() const;
+ 
++    size_t moe_cache_host_size() const;
++    const llama_moe_cache_source * moe_cache_source(const ggml_tensor * tensor) const;
++
+     std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const;
+ 
+     // total number of parameters in the model
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index db30860ca3e9..040c0f5e314e 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -3,6 +3,7 @@
+ #include "llama-graph.h"
+ #include "llama-impl.h"
+ #include "llama-memory.h"
++#include "llama-mmap.h"
+ #include "llama-model.h"
+ 
+ #include "ggml-cpp.h"
+@@ -10,10 +11,14 @@
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
++#include <condition_variable>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
++#include <exception>
++#include <mutex>
+ #include <stdexcept>
++#include <thread>
+ #include <unordered_map>
+ #include <vector>
+ 
+@@ -290,6 +295,122 @@ struct moe_cache_lru {
+ 
+ using llama_moe_cache_scales = std::array<ggml_tensor *, LLAMA_MOE_CACHE_SCALE_COUNT>;
+ 
++template <typename F>
++static void llama_moe_cache_for_each_fill_run(const std::vector<moe_cache_lru::fill> & fills, F && fn) {
++    for (size_t i = 0; i < fills.size();) {
++        size_t n = 1;
++        while (i + n < fills.size() &&
++                fills[i + n].expert == fills[i].expert + (int32_t) n &&
++                fills[i + n].slot == fills[i].slot + (int32_t) n) {
++            n++;
++        }
++        fn(fills[i], n);
++        i += n;
++    }
++}
++
++struct moe_cache_io_task {
++    const llama_file * file;
++    void * data;
++    size_t size;
++    size_t offset;
++};
++
++struct moe_cache_io_pool {
++    explicit moe_cache_io_pool(size_t n_threads) {
++        threads.reserve(n_threads);
++        try {
++            for (size_t i = 0; i < n_threads; ++i) {
++                threads.emplace_back([this] { worker(); });
++            }
++        } catch (...) {
++            shutdown();
++            throw;
++        }
++    }
++
++    ~moe_cache_io_pool() {
++        shutdown();
++    }
++
++    void run(std::vector<moe_cache_io_task> & batch) {
++        if (batch.empty()) {
++            return;
++        }
++        if (batch.size() == 1) {
++            const moe_cache_io_task & task = batch[0];
++            task.file->read_at(task.data, task.size, task.offset);
++            batch.clear();
++            return;
++        }
++
++        std::unique_lock<std::mutex> lock(mutex);
++        GGML_ASSERT(tasks.empty() && pending == 0);
++        tasks.swap(batch);
++        next = 0;
++        pending = tasks.size();
++        error = nullptr;
++        cv_work.notify_all();
++        cv_done.wait(lock, [this] { return pending == 0; });
++        tasks.clear();
++        tasks.swap(batch);
++        if (error != nullptr) {
++            std::rethrow_exception(error);
++        }
++    }
++
++private:
++    void shutdown() {
++        {
++            std::lock_guard<std::mutex> lock(mutex);
++            stop = true;
++        }
++        cv_work.notify_all();
++        for (std::thread & thread : threads) {
++            if (thread.joinable()) {
++                thread.join();
++            }
++        }
++    }
++
++    void worker() {
++        for (;;) {
++            std::unique_lock<std::mutex> lock(mutex);
++            cv_work.wait(lock, [this] { return stop || next < tasks.size(); });
++            if (stop) {
++                return;
++            }
++            const moe_cache_io_task task = tasks[next++];
++            lock.unlock();
++
++            std::exception_ptr task_error;
++            try {
++                task.file->read_at(task.data, task.size, task.offset);
++            } catch (...) {
++                task_error = std::current_exception();
++            }
++
++            lock.lock();
++            if (task_error != nullptr && error == nullptr) {
++                error = task_error;
++            }
++            if (--pending == 0) {
++                cv_done.notify_one();
++            }
++        }
++    }
++
++    std::mutex mutex;
++    std::condition_variable cv_work;
++    std::condition_variable cv_done;
++    std::vector<std::thread> threads;
++    std::vector<moe_cache_io_task> tasks;
++    size_t next = 0;
++    size_t pending = 0;
++    std::exception_ptr error;
++    bool stop = false;
++};
++
+ // gate, up, down or gate_up, down
+ static std::vector<ggml_tensor *> llama_moe_cache_layer_experts(const llama_layer & layer, const llama_weight_scales * ws = nullptr, std::vector<llama_moe_cache_scales> * scales = nullptr) {
+     std::vector<ggml_tensor *> res;
+@@ -329,6 +450,7 @@ struct llama_moe_cache::impl {
+     struct device {
+         ggml_backend_t backend;
+         ggml_backend_buffer_type_t buft;
++        ggml_backend_buffer_type_t host_buft;
+         size_t host_bytes = 0; // host experts of the layers it caches
+         double split = 0.0;    // share of the budget
+ 
+@@ -336,6 +458,10 @@ struct llama_moe_cache::impl {
+         ggml_context_ptr ctx;
+         ggml_backend_buffer_ptr buf;
+         size_t buf_size = 0;
++
++        ggml_context_ptr host_ctx;
++        ggml_backend_buffer_ptr host_buf;
++        size_t host_buf_size = 0;
+     };
+ 
+     // layers of the same device with the same expert tensor layout share the banks and the LRU of a group
+@@ -347,9 +473,13 @@ struct llama_moe_cache::impl {
+         std::vector<std::array<int64_t, LLAMA_MOE_CACHE_SCALE_COUNT>> scale_rows;
+         std::vector<llama_moe_cache_scales> scale_banks;
+         size_t n_scalar = 0; // per-tensor scales of all layers
++        std::vector<ggml_tensor *> host_banks;
+         size_t host_bytes = 0;
+         int32_t n_slots = 0;
++        int32_t n_host_slots = 0;
++        bool file_backed = false;
+         moe_cache_lru lru;
++        moe_cache_lru host_lru;
+     };
+ 
+     struct layer {
+@@ -362,6 +492,8 @@ struct llama_moe_cache::impl {
+         int32_t n_used = 0;                 // experts selected per token by the graph, set by build_lookup
+         std::vector<ggml_tensor *> experts; // host expert tensors, in the order of the banks
+         std::vector<std::array<std::vector<float>, LLAMA_MOE_CACHE_SCALE_COUNT>> scales;
++        std::vector<const llama_moe_cache_source *> sources;
++        std::vector<int32_t> host_slot_map;
+     };
+ 
+     struct binding {
+@@ -378,13 +510,23 @@ struct llama_moe_cache::impl {
+         size_t bytes  = 0;
+     };
+ 
++    struct host_stats {
++        size_t hits             = 0;
++        size_t misses           = 0;
++        size_t reads            = 0;
++        size_t fallback_experts = 0;
++        size_t bytes            = 0;
++    };
++
+     static constexpr int64_t max_batch = 32;
++    static constexpr size_t n_io_threads = 6;
+ 
+     int32_t n_expert_used;
+ 
+     stats stats_small; // up to 8 tokens per ubatch
+     stats stats_large;
+     stats stats_copy;  // experts copied from the cache for large batches
++    host_stats stats_host;
+ 
+     std::vector<device> devices;
+     std::vector<group> groups;
+@@ -395,6 +537,10 @@ struct llama_moe_cache::impl {
+     std::vector<int32_t> ids;
+     std::vector<moe_cache_lru::fill> fills;
+     std::vector<moe_cache_lru::fill> cpu;
++    std::vector<moe_cache_lru::fill> host_fills;
++    std::vector<int32_t> host_ids;
++    std::vector<moe_cache_io_task> io_tasks;
++    std::unique_ptr<moe_cache_io_pool> io_pool;
+ 
+     float    cpu_share = 0.0f;
+     uint32_t cpu_share_q = 0; // cpu_share in 1/65536, integer so that a simulator can reproduce the rounding
+@@ -417,8 +563,12 @@ struct llama_moe_cache::impl {
+             const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
+             if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+                 auto & d = devices.emplace_back();
+-                d.backend = backends[i];
+-                d.buft    = bufts[i];
++                d.backend   = backends[i];
++                d.buft      = bufts[i];
++                d.host_buft = model.no_host() ? nullptr : ggml_backend_dev_host_buffer_type(ggml_backend_get_device(backends[i]));
++                if (d.host_buft == nullptr) {
++                    d.host_buft = ggml_backend_cpu_buffer_type();
++                }
+             }
+         }
+         if (devices.empty()) {
+@@ -464,9 +614,10 @@ struct llama_moe_cache::impl {
+             if (it == groups.end()) {
+                 groups.emplace_back();
+                 it = groups.end() - 1;
+-                it->id  = id;
+-                it->ref = experts;
+-                it->scale_rows = scale_rows;
++                it->id          = id;
++                it->ref         = experts;
++                it->scale_rows  = scale_rows;
++                it->file_backed = model.moe_cache_host_size() > 0;
+             }
+             it->layers.push_back(il);
+             it->n_scalar += n_scalar;
+@@ -498,6 +649,14 @@ struct llama_moe_cache::impl {
+             res += g.n_scalar*GGML_PAD(sizeof(float), alignment);
+             return res;
+         };
++        auto alloc_size_host = [&](const group & g, int32_t n_slots) {
++            const size_t alignment = ggml_backend_buft_get_alignment(devices[g.id].host_buft);
++            size_t res = 0;
++            for (const ggml_tensor * t : g.ref) {
++                res += GGML_PAD(t->nb[2]*n_slots, alignment);
++            }
++            return res;
++        };
+ 
+         // the budget is split among the devices with host experts like the layers, by the tensor split or by default by free memory
+         const float * tensor_split = model.tensor_split();
+@@ -539,12 +698,15 @@ struct llama_moe_cache::impl {
+             write_trace_header(split_sum);
+         }
+         std::vector<size_t> n_tensors(devices.size(), 0);
++        std::vector<size_t> n_tensors_host_cache(devices.size(), 0);
+         size_t n_tensors_host = 0;
+         for (group & g : groups) {
+             const device & d = devices[g.id];
+-            const int32_t n_expert  = g.ref[0]->ne[2];
+-            const size_t  budget    = (size_t) ((double) size*d.split/split_sum*g.host_bytes/d.host_bytes);
+-            const int32_t max_slots = g.layers.size()*n_expert;
++            const double  budget_fraction = d.split/split_sum*g.host_bytes/d.host_bytes;
++            const int32_t n_expert        = g.ref[0]->ne[2];
++            const size_t  budget          = (size_t) (size*budget_fraction);
++            const size_t  budget_host     = (size_t) (model.moe_cache_host_size()*budget_fraction);
++            const int32_t max_slots       = g.layers.size()*n_expert;
+             while (g.n_slots < max_slots && alloc_size(g, g.n_slots + 1) <= budget) {
+                 g.n_slots++;
+             }
+@@ -558,9 +720,21 @@ struct llama_moe_cache::impl {
+             for (const auto & rows : g.scale_rows) {
+                 n_scales += std::count_if(rows.begin(), rows.end(), [](int64_t r) { return r > 0; });
+             }
++            if (g.file_backed) {
++                while (g.n_host_slots < max_slots && alloc_size_host(g, g.n_host_slots + 1) <= budget_host) {
++                    g.n_host_slots++;
++                }
++                if (g.n_host_slots > 0) {
++                    g.host_lru.init(model.layers.size(), n_expert, g.n_host_slots);
++                    n_tensors_host_cache[g.id] += g.ref.size();
++                }
++            }
+             n_tensors[g.id] += (g.ref.size() + n_scales)*(1 + g.layers.size()) + g.n_scalar;
+             n_tensors_host  += g.layers.size()*(n_zero > 0 ? 3 : 1); // slot maps and CPU map
+         }
++        if (!no_alloc && std::any_of(n_tensors_host_cache.begin(), n_tensors_host_cache.end(), [](size_t n) { return n > 0; })) {
++            io_pool = std::make_unique<moe_cache_io_pool>(n_io_threads);
++        }
+         if (n_tensors_host == 0) {
+             throw std::runtime_error("MoE cache is too small to hold the experts of one token");
+         }
+@@ -581,6 +755,9 @@ struct llama_moe_cache::impl {
+             if (n_tensors[id] > 0) {
+                 devices[id].ctx = init_ctx(n_tensors[id]);
+             }
++            if (n_tensors_host_cache[id] > 0) {
++                devices[id].host_ctx = init_ctx(n_tensors_host_cache[id]);
++            }
+         }
+         ctx_host  = init_ctx(n_tensors_host);
+         ctx_views = init_ctx(2);
+@@ -611,12 +788,32 @@ struct llama_moe_cache::impl {
+                 }
+                 g.scale_banks.push_back(scale_banks);
+             }
++            if (g.n_host_slots > 0) {
++                ggml_context * ctx_host_cache = devices[g.id].host_ctx.get();
++                for (const ggml_tensor * t : g.ref) {
++                    ggml_tensor * bank = ggml_new_tensor_3d(ctx_host_cache, t->type, t->ne[0], t->ne[1], g.n_host_slots);
++                    GGML_ASSERT(bank->nb[2] == t->nb[2]);
++                    ggml_format_name(bank, "moe_cache.host.%zu.%s", ig, t->name);
++                    g.host_banks.push_back(bank);
++                }
++            }
+             for (int32_t il : g.layers) {
+                 layer & l = layers[il];
+                 l.ig      = (int32_t) ig;
+                 std::vector<llama_moe_cache_scales> scales;
+                 l.experts = llama_moe_cache_layer_experts(model.layers[il], &model.w_scales, &scales);
+                 l.scales.resize(l.experts.size());
++                if (g.n_host_slots > 0) {
++                    for (const ggml_tensor * expert : l.experts) {
++                        const llama_moe_cache_source * source = model.moe_cache_source(expert);
++                        if (source == nullptr || source->stride != expert->nb[2]) {
++                            throw std::runtime_error("failed to bind a routed expert tensor to its model file");
++                        }
++                        l.sources.push_back(source);
++                    }
++                    l.host_slot_map.assign(g.ref[0]->ne[2], g.host_lru.empty);
++                    g.host_lru.slot_map[il] = l.host_slot_map.data();
++                }
+                 for (size_t ip = 0; ip < l.experts.size(); ++ip) {
+                     ggml_tensor * bank   = g.banks[ip];
+                     ggml_tensor * cached = ggml_view_3d(ctx, bank, bank->ne[0], bank->ne[1], g.n_slots + n_zero, bank->nb[1], bank->nb[2], 0);
+@@ -659,6 +856,7 @@ struct llama_moe_cache::impl {
+                 }
+             }
+             devices[g.id].buf_size += alloc_size(g, g.n_slots);
++            devices[g.id].host_buf_size += alloc_size_host(g, g.n_host_slots);
+         }
+ 
+         // with no_alloc, dummy buffers are attached so the memory use can still be measured, see llama_context::memory_breakdown
+@@ -671,6 +869,12 @@ struct llama_moe_cache::impl {
+                 ggml_backend_buffer_clear(d.buf.get(), 0);
+                 d.buf_size = ggml_backend_buffer_get_size(d.buf.get());
+             }
++            if (d.host_ctx) {
++                d.host_buf = llama_memory_bufs::alloc_buf(d.host_ctx.get(), d.host_buft, no_alloc, "MoE host cache");
++                if (!no_alloc) {
++                    d.host_buf_size = ggml_backend_buffer_get_size(d.host_buf.get());
++                }
++            }
+         }
+         buf_host = llama_memory_bufs::alloc_buf(ctx_host.get(), buft_host, no_alloc, "MoE cache slot maps");
+         if (!no_alloc) {
+@@ -719,11 +923,19 @@ struct llama_moe_cache::impl {
+             }
+             LLAMA_LOG_INFO("%s: %10s MoE cache size = %8.2f MiB for %.2f MiB of host experts, %.0f%% of the misses on the CPU\n", __func__,
+                 ggml_backend_buft_name(d.buft), d.buf_size/1024.0/1024.0, d.host_bytes/1024.0/1024.0, 100.0*cpu_share);
++            if (d.host_buf) {
++                LLAMA_LOG_INFO("%s: %10s MoE host cache size = %8.2f MiB\n", __func__,
++                    ggml_backend_buft_name(d.host_buft), d.host_buf_size/1024.0/1024.0);
++            }
+             for (const group & g : groups) {
+                 if (g.id == (int32_t) id) {
+                     LLAMA_LOG_INFO("%s: %2zu layers, %s: %5d slots (%.1f%%, %.1f tokens worth)\n", __func__,
+                         g.layers.size(), ggml_type_name(g.ref.back()->type), g.n_slots, 100.0*g.n_slots/(g.layers.size()*g.ref[0]->ne[2]),
+                         (double) g.n_slots/(g.layers.size()*n_expert_used));
++                    if (g.n_host_slots > 0) {
++                        LLAMA_LOG_INFO("%s: %2zu layers, host: %5d slots (%.1f%%)\n", __func__,
++                            g.layers.size(), g.n_host_slots, 100.0*g.n_host_slots/(g.layers.size()*g.ref[0]->ne[2]));
++                    }
+                 }
+             }
+         }
+@@ -827,6 +1039,57 @@ struct llama_moe_cache::impl {
+         return it != bindings.end() ? it->second.scales[kind] : nullptr;
+     }
+ 
++    bool fill_host_cache(int32_t il, layer & l, group & g, const std::vector<moe_cache_lru::fill> & device_fills) {
++        if (!g.file_backed) {
++            return false;
++        }
++        if (g.n_host_slots == 0) {
++            stats_host.fallback_experts += device_fills.size();
++            return false;
++        }
++        GGML_ASSERT(l.sources.size() == l.experts.size());
++
++        host_ids.clear();
++        host_ids.reserve(device_fills.size());
++        for (const auto & fill : device_fills) {
++            host_ids.push_back(fill.expert);
++        }
++
++        std::vector<moe_cache_lru::fill> no_cpu;
++        size_t n_hit = 0;
++        if (!g.host_lru.plan(
++                il, host_ids.data(), host_ids.size(), 1, (int32_t) host_ids.size(), 0,
++                [](size_t) { return (size_t) 0; }, host_fills, no_cpu, n_hit)) {
++            stats_host.fallback_experts += device_fills.size();
++            return false;
++        }
++
++        size_t bytes = 0;
++        io_tasks.clear();
++        for (size_t ip = 0; ip < l.sources.size(); ++ip) {
++            const llama_moe_cache_source & source = *l.sources[ip];
++            ggml_tensor * bank = g.host_banks[ip];
++            llama_moe_cache_for_each_fill_run(host_fills, [&](const moe_cache_lru::fill & fill, size_t n) {
++                const size_t size = n*source.stride;
++                io_tasks.push_back({
++                    source.file,
++                    (uint8_t *) bank->data + (size_t) fill.slot*source.stride,
++                    size,
++                    source.offset + (size_t) fill.expert*source.stride,
++                });
++                bytes += size;
++            });
++        }
++        GGML_ASSERT(io_pool != nullptr);
++        stats_host.reads += io_tasks.size();
++        io_pool->run(io_tasks);
++
++        stats_host.hits   += n_hit;
++        stats_host.misses += host_fills.size();
++        stats_host.bytes  += bytes;
++        return true;
++    }
++
+     int64_t copy_experts(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst, int64_t e, int64_t last) {
+         const auto it = bindings.find(w);
+         if (it == bindings.end()) {
+@@ -935,27 +1198,37 @@ struct llama_moe_cache::impl {
+ 
+         // upload the missing experts, consecutive experts going to consecutive slots are uploaded together
+         size_t bytes = 0;
++        const bool use_host_cache = !fills.empty() && fill_host_cache(il, l, g, fills);
+         for (size_t ip = 0; ip < l.experts.size(); ++ip) {
+             const ggml_tensor * w    = l.experts[ip];
+             ggml_tensor       * bank = g.banks[ip];
+             const size_t expert_size = w->nb[2];
+-            for (size_t i = 0; i < fills.size();) {
+-                size_t n = 1;
+-                while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
+-                    n++;
++            if (use_host_cache) {
++                const ggml_tensor * bank_host  = g.host_banks[ip];
++                const int32_t     * slots_host = g.host_lru.slot_map[il];
++                for (const auto & fill : fills) {
++                    ggml_backend_tensor_set_async(backend, bank,
++                        (const uint8_t *) bank_host->data + (size_t) slots_host[fill.expert]*expert_size,
++                        (size_t) fill.slot*expert_size,
++                        expert_size);
++                    bytes += expert_size;
+                 }
+-                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
+-                bytes += n*expert_size;
++            } else {
++                llama_moe_cache_for_each_fill_run(fills, [&](const moe_cache_lru::fill & fill, size_t n) {
++                    ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fill.expert*expert_size, fill.slot*expert_size, n*expert_size);
++                    bytes += n*expert_size;
++                });
++            }
++            llama_moe_cache_for_each_fill_run(fills, [&](const moe_cache_lru::fill & fill, size_t n) {
+                 for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+                     if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+                         const int64_t rows = g.scale_rows[ip][k];
+                         const size_t scale_size = rows*sizeof(float);
+-                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fills[i].expert*rows, fills[i].slot*scale_size, n*scale_size);
++                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fill.expert*rows, fill.slot*scale_size, n*scale_size);
+                         bytes += n*scale_size;
+                     }
+                 }
+-                i += n;
+-            }
++            });
+         }
+ 
+         stats & st = ids.size() <= (size_t) 8*n_expert_used ? stats_small : stats_large;
+@@ -984,6 +1257,12 @@ struct llama_moe_cache::impl {
+         if (stats_copy.hits > 0) {
+             LLAMA_LOG_INFO("llama_moe_cache: large batches: %zu experts copied from the cache, %.2f MiB\n", stats_copy.hits, stats_copy.bytes/1024.0/1024.0);
+         }
++        const size_t n_host = stats_host.hits + stats_host.misses;
++        if (n_host > 0 || stats_host.fallback_experts > 0) {
++            LLAMA_LOG_INFO("llama_moe_cache: device misses: host hits = %zu, host misses = %zu, fallback experts = %zu, host hit rate = %.2f%%; disk: reads = %zu, read = %.2f MiB\n",
++                stats_host.hits, stats_host.misses, stats_host.fallback_experts,
++                n_host > 0 ? 100.0*stats_host.hits/n_host : 0.0, stats_host.reads, stats_host.bytes/1024.0/1024.0);
++        }
+     }
+ };
+ 
+@@ -1093,6 +1372,9 @@ std::map<ggml_backend_buffer_type_t, size_t> llama_moe_cache::memory_breakdown()
+         if (d.buf) {
+             res[ggml_backend_buffer_get_type(d.buf.get())] += d.buf_size;
+         }
++        if (d.host_buf) {
++            res[ggml_backend_buffer_get_type(d.host_buf.get())] += d.host_buf_size;
++        }
+     }
+     if (pimpl->buf_host) {
+         res[ggml_backend_buffer_get_type(pimpl->buf_host.get())] += pimpl->buf_host_size;
+diff --git a/tests/test-arg-parser.cpp b/tests/test-arg-parser.cpp
+index 36624ba867a8..49c45e4b350f 100644
+--- a/tests/test-arg-parser.cpp
++++ b/tests/test-arg-parser.cpp
+@@ -96,12 +96,16 @@ static void test(void) {
+         base.n_parallel = 4;
+         base.n_outputs_max_per_seq = 8;
+         base.n_ubatch = 512;
++        base.moe_cache_size = 1024;
++        base.moe_cache_host_size = 2048;
+ 
+         {
+             const auto draft = common_base_params_to_speculative(base);
+             assert(draft.n_outputs_max == 4);
+             assert(draft.n_outputs_max_per_seq == 1);
+             assert(draft.n_ubatch == 512); // inherits the target by default
++            assert(draft.moe_cache_size == 0);
++            assert(draft.moe_cache_host_size == 0);
+         }
+ 
+         base.speculative.draft.n_ubatch = 8;
+@@ -335,6 +339,20 @@ static void test(void) {
+     assert(true == common_params_parse(argv.size(), list_str_to_char(argv).data(), params, LLAMA_EXAMPLE_COMMON));
+     assert(params.load_mode == LLAMA_LOAD_MODE_DIRECT_IO);
+ 
++    {
++        common_params moe_cache_params;
++        argv = {"binary_name", "-m", "model.gguf", "--moe-cache-mib", "64", "--moe-cache-host-mib", "123"};
++        assert(true == common_params_parse(argv.size(), list_str_to_char(argv).data(), moe_cache_params, LLAMA_EXAMPLE_COMMON));
++        assert(moe_cache_params.moe_cache_host_size == 123*1024*1024);
++
++        moe_cache_params = {};
++        argv = {"binary_name", "-m", "model.gguf", "--moe-cache-host-mib", "123"};
++        assert(false == common_params_parse(argv.size(), list_str_to_char(argv).data(), moe_cache_params, LLAMA_EXAMPLE_COMMON));
++
++        argv = {"binary_name", "-m", "model.gguf", "--moe-cache-host-mib", "-1"};
++        assert(false == common_params_parse(argv.size(), list_str_to_char(argv).data(), moe_cache_params, LLAMA_EXAMPLE_COMMON));
++    }
++
+     // multi-value args (CSV)
+     argv = {"binary_name", "--lora", "file1.gguf,\"file2,2.gguf\",\"file3\"\"3\"\".gguf\",file4\".gguf"};
+     assert(true == common_params_parse(argv.size(), list_str_to_char(argv).data(), params, LLAMA_EXAMPLE_COMMON));
+diff --git a/tests/test-llama-archs.cpp b/tests/test-llama-archs.cpp
+index d7ecf29bf519..ef3a91bf236b 100644
+--- a/tests/test-llama-archs.cpp
++++ b/tests/test-llama-archs.cpp
+@@ -949,7 +949,8 @@ static llama_model_ptr get_model(
+         struct gguf_context * gguf_ctx, FILE * file, const size_t seed, const float stdev,
+         const std::vector<ggml_backend_dev_t> & devs,
+         const llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER,
+-        const llama_model_tensor_buft_override * tensor_buft_overrides = nullptr) {
++        const llama_model_tensor_buft_override * tensor_buft_overrides = nullptr,
++        const size_t moe_cache_host_size = 0) {
+     GGML_ASSERT((gguf_ctx == nullptr) != (file == nullptr));
+     llama_model_params model_params = llama_model_default_params();
+     model_params.progress_callback = silent_model_load_progress;
+@@ -958,6 +959,7 @@ static llama_model_ptr get_model(
+     model_params.devices = devs_copy.data();
+     model_params.split_mode = split_mode;
+     model_params.tensor_buft_overrides = tensor_buft_overrides;
++    model_params.moe_cache_host_size = moe_cache_host_size;
+ 
+     tensor_data_params tensor_params = { seed, stdev };
+     llama_model_ptr model(gguf_ctx != nullptr ?
+@@ -973,8 +975,9 @@ static std::pair<llama_model_ptr, llama_context_ptr> get_model_and_ctx(
+         struct gguf_context * gguf_ctx, FILE * file, const size_t seed, const float stdev,
+         const std::vector<ggml_backend_dev_t> & devs,
+         const llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER, bool encode = false,
+-        const llama_model_tensor_buft_override * tensor_buft_overrides = nullptr, const size_t moe_cache_size = 0) {
+-    llama_model_ptr model = get_model(gguf_ctx, file, seed, stdev, devs, split_mode, tensor_buft_overrides);
++        const llama_model_tensor_buft_override * tensor_buft_overrides = nullptr, const size_t moe_cache_size = 0,
++        const size_t moe_cache_host_size = 0) {
++    llama_model_ptr model = get_model(gguf_ctx, file, seed, stdev, devs, split_mode, tensor_buft_overrides, moe_cache_host_size);
+ 
+     llama_context_params ctx_params = llama_context_default_params();
+     ctx_params.n_ctx = 0;
+@@ -1416,9 +1419,12 @@ static int test_backends(const std::string & arch_filter, const size_t seed, con
+         llama_split_mode                split_mode;
+         bool                            host_experts; // keep the experts in host memory, see host_experts_test
+         size_t                          moe_cache_size;
++        size_t                          moe_cache_host_size;
+ 
+-        device_config(std::vector<ggml_backend_dev_t> devs, std::string name, llama_split_mode split_mode, bool host_experts = false, size_t moe_cache_size = 0)
+-            : devs(std::move(devs)), label(std::move(name)), split_mode(split_mode), host_experts(host_experts), moe_cache_size(moe_cache_size) {}
++        device_config(std::vector<ggml_backend_dev_t> devs, std::string name, llama_split_mode split_mode, bool host_experts = false,
++                size_t moe_cache_size = 0, size_t moe_cache_host_size = 0)
++            : devs(std::move(devs)), label(std::move(name)), split_mode(split_mode), host_experts(host_experts),
++              moe_cache_size(moe_cache_size), moe_cache_host_size(moe_cache_host_size) {}
+     };
+ 
+     const llama_model_tensor_buft_override host_experts_overrides[] = {
+@@ -1464,6 +1470,10 @@ static int test_backends(const std::string & arch_filter, const size_t seed, con
+             if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+                 dev_configs.emplace_back(std::vector<ggml_backend_dev_t>{devices_meta[0]}, "MoE cache", LLAMA_SPLIT_MODE_LAYER, true, 1536*1024);
+                 max_device_label_length = std::max(max_device_label_length, dev_configs.back().label.length());
++                dev_configs.emplace_back(std::vector<ggml_backend_dev_t>{devices_meta[0]}, "MoE host cache", LLAMA_SPLIT_MODE_LAYER, false, 4*1024*1024, 5*1024*1024);
++                max_device_label_length = std::max(max_device_label_length, dev_configs.back().label.length());
++                dev_configs.emplace_back(std::vector<ggml_backend_dev_t>{devices_meta[0]}, "MoE host fallback", LLAMA_SPLIT_MODE_LAYER, false, 4*1024*1024, 1);
++                max_device_label_length = std::max(max_device_label_length, dev_configs.back().label.length());
+                 // each GPU caches the layers assigned to it
+                 if (devices_meta.size() > 1) {
+                     dev_configs.emplace_back(devices_meta, "MoE cache, layer split", LLAMA_SPLIT_MODE_LAYER, true, 1536*1024);
+@@ -1526,6 +1536,10 @@ static int test_backends(const std::string & arch_filter, const size_t seed, con
+                 if (dc.host_experts && (!moe || !host_experts_test(arch))) {
+                     continue;
+                 }
++                const bool host_cache = dc.moe_cache_host_size > 0;
++                if (host_cache && (!moe || arch != LLM_ARCH_QWEN3MOE || !llama_arch_supports_save(arch))) {
++                    continue;
++                }
+                 const llama_model_tensor_buft_override * overrides = dc.host_experts ? host_experts_overrides : nullptr;
+ 
+                 // print test config first; should anything fail during model loading or inference, at least we know which test case caused it
+@@ -1550,7 +1564,21 @@ static int test_backends(const std::string & arch_filter, const size_t seed, con
+                     }
+                     if (dc.split_mode != LLAMA_SPLIT_MODE_TENSOR || llama_arch_supports_sm_tensor(arch)) {
+                         test_executed = true;
+-                        model_and_ctx_dev = get_model_and_ctx(gguf_ctx.get(), nullptr, seed, stdev, dc.devs, dc.split_mode, encode, overrides, dc.moe_cache_size);
++                        std::string host_cache_path;
++                        FILE * host_cache_file = nullptr;
++                        if (host_cache) {
++                            host_cache_path = get_tmp_gguf_path();
++                            llama_model_save_to_file(model_and_ctx_cpu.first.get(), host_cache_path.c_str());
++                            host_cache_file = fopen(host_cache_path.c_str(), "rb");
++                            GGML_ASSERT(host_cache_file != nullptr);
++                        }
++                        model_and_ctx_dev = get_model_and_ctx(
++                            host_cache ? nullptr : gguf_ctx.get(), host_cache_file, seed, stdev, dc.devs, dc.split_mode, encode,
++                            overrides, dc.moe_cache_size, dc.moe_cache_host_size);
++                        if (host_cache_file != nullptr) {
++                            fclose(host_cache_file);
++                            host_cache_file = nullptr;
++                        }
+                         logits_dev = get_logits(model_and_ctx_dev.first.get(), model_and_ctx_dev.second.get(), tokens, encode);
+                         const double nmse_val = nmse(logits_cpu, logits_dev);
+                         snprintf(nmse_str, sizeof(nmse_str), "(%.2e)", nmse_val);
+@@ -1616,9 +1644,15 @@ static int test_backends(const std::string & arch_filter, const size_t seed, con
+                                 test_ok = false;
+                             }
+                         }
++
++                        if (host_cache) {
++                            model_and_ctx_dev.second.reset();
++                            model_and_ctx_dev.first.reset();
++                            std::filesystem::remove(host_cache_path);
++                        }
+                     }
+ 
+-                    if (llama_arch_supports_save(arch) && dc.split_mode != LLAMA_SPLIT_MODE_TENSOR) {
++                    if (!host_cache && llama_arch_supports_save(arch) && dc.split_mode != LLAMA_SPLIT_MODE_TENSOR) {
+                         test_executed = true;
+                         GGML_ASSERT(model_and_ctx_dev.first && model_and_ctx_dev.second);
+                         // FIXME: when adding a tensor to a gguf_context a copy is made, this changes the pointer which the meta backend
+diff --git a/tests/test-llama-mmap.cpp b/tests/test-llama-mmap.cpp
+index 06f0be188135..ca634f09a990 100644
+--- a/tests/test-llama-mmap.cpp
++++ b/tests/test-llama-mmap.cpp
+@@ -9,6 +9,7 @@
+ #include <cstdlib>
+ #include <filesystem>
+ #include <fstream>
++#include <future>
+ #include <stdexcept>
+ #include <string>
+ #include <system_error>
+@@ -118,6 +119,23 @@ static void check_file(testing & t, const std::filesystem::path & path, bool use
+     t.assert_equal(test_file_size, file.size());
+     t.assert_true("read alignment is nonzero", file.read_alignment() != 0);
+ 
++    file.seek(17, SEEK_SET);
++    std::vector<uint8_t> positional(test_io_size);
++    file.read_at(positional.data(), positional.size(), test_file_size - positional.size());
++    t.assert_true("positional read expected bytes", matches(positional.data(), test_file_size - positional.size(), positional.size()));
++    t.assert_equal(size_t(17), file.tell());
++
++    auto read_range = [&](size_t offset) {
++        std::vector<uint8_t> data(test_io_size);
++        file.read_at(data.data(), data.size(), offset);
++        return matches(data.data(), offset, data.size());
++    };
++    auto read_first = std::async(std::launch::async, read_range, size_t(1));
++    auto read_last  = std::async(std::launch::async, read_range, test_file_size - test_io_size - 1);
++    t.assert_true("parallel positional read at start", read_first.get());
++    t.assert_true("parallel positional read at end", read_last.get());
++    t.assert_equal(size_t(17), file.tell());
++
+     const size_t alignment = file.read_alignment();
+     const std::vector<std::pair<size_t, size_t>> ranges = {
+         { 0, 1 },
+@@ -168,6 +186,21 @@ static void check_file(testing & t, const std::filesystem::path & path, bool use
+     }
+ }
+ 
++static void check_file_ptr_lifetime(testing & t, const std::filesystem::path & path) {
++    FILE * fp = fopen(path.string().c_str(), "rb");
++    if (!t.assert_true("open FILE pointer", fp != nullptr)) {
++        return;
++    }
++
++    llama_file file(fp);
++    fclose(fp);
++
++    std::vector<uint8_t> data(test_io_size);
++    const size_t offset = test_file_size - data.size();
++    file.read_at(data.data(), data.size(), offset);
++    t.assert_true("positional read after FILE pointer is closed", matches(data.data(), offset, data.size()));
++}
++
+ static void check_direct_io_fallback(testing & t, const std::filesystem::path & path) {
+     llama_file file(path.string().c_str(), "rb", true);
+     if (!file.has_direct_io()) {
+@@ -226,6 +259,7 @@ int main() {
+ 
+     t.test("llama_file.buffered", [&] (testing & t) { check_file(t, test_file.path, false); });
+     t.test("llama_file.direct", [&] (testing & t) { check_file(t, test_file.path, true); });
++    t.test("llama_file.file_ptr_lifetime", [&] (testing & t) { check_file_ptr_lifetime(t, test_file.path); });
+     t.test("llama_file.direct_fallback", [&] (testing & t) { check_direct_io_fallback(t, test_file.path); });
+     t.test("llama_mmap", [&] (testing & t) { check_mmap(t, test_file.path); });
+     return t.summary();
