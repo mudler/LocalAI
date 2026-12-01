@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../Icon'
 import StatusChip from '../ui/StatusChip'
@@ -81,6 +81,32 @@ export function AppIcon({ src, id, name, size = 36 }) {
       {monogram(name || id)}
     </span>
   )
+}
+
+// The glyph of an add-on: the mark of its icon without the tile, drawn as a
+// mask in the current text colour, so it follows the theme, hover and the
+// disabled state like the host's own icons. Used where a coloured tile would
+// stand out among plain glyphs, such as the chat composer buttons. Without a
+// glyph, or when it does not load, it is the outlined letter of AppIcon,
+// never the tile. Only a same-origin path is accepted.
+const GLYPH_PATH = /^\/[A-Za-z0-9_\-./?=&%]*$/
+
+export function AddonGlyph({ src, id, name, size = 20 }) {
+  const usable = typeof src === 'string' && GLYPH_PATH.test(src)
+  const [failed, setFailed] = useState('')
+  useEffect(() => {
+    if (!usable) return undefined
+    // A mask reports no load error, so an image of the same URL tells.
+    const probe = new Image()
+    probe.onerror = () => setFailed(src)
+    probe.src = src
+    return () => { probe.onerror = null }
+  }, [src, usable])
+  // The URL is runtime data, so it reaches the style sheet as a custom
+  // property (see .ad-glyph in addons.css).
+  const setMask = useCallback((el) => { el?.style.setProperty('--ad-glyph', `url("${src}")`) }, [src])
+  if (!usable || failed === src) return <AppIcon src="" id={id} name={name} size={size} />
+  return <span ref={setMask} className="ad-glyph" data-size={size} aria-hidden="true" data-glyph={src} />
 }
 
 // A built-in page add-on: its own glyph on the neutral tile.

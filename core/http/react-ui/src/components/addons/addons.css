@@ -152,6 +152,23 @@
 .ad-icon--mark[data-hue="9"] { --ad-h: 300; }
 .ad-icon--mark[data-hue="10"] { --ad-h: 335; }
 .ad-icon--mark[data-hue="11"] { --ad-h: 5; }
+/* The glyph of an add-on: its mark as a mask filled with the text colour. */
+.ad-glyph {
+  flex: none;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask-image: var(--ad-glyph);
+  mask-image: var(--ad-glyph);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.ad-composer-btn .ad-glyph { width: 18px; height: 18px; }
 /* In a chat composer button the icon sits on the bar like the glyphs of the
    attach buttons beside it: no tile behind it. The drawn letter takes the
    button's colour inside a thin outline, so it changes with hover, focus and
