@@ -185,6 +185,32 @@ var _ = Describe("Load progress from the backend", func() {
 		Expect(lp.count()).To(Equal(2))
 	})
 
+	It("stops asking a backend that times out on several polls in a row", func() {
+		// A backend with one gRPC worker thread (the Python backends) queues
+		// every poll behind LoadModel, so each one times out.
+		lp.set(nil, status.Error(codes.DeadlineExceeded, "context deadline exceeded"))
+		for i := range loadProgressMaxTimeouts + 2 {
+			s.sampleOperationProgress(context.Background(), base.Add(time.Duration(i)*2*time.Second))
+		}
+		Expect(lp.count()).To(Equal(loadProgressMaxTimeouts))
+		p, _ := progressOf(s, "gen-1")
+		Expect(p.LoadProgress).To(BeNil())
+	})
+
+	It("keeps asking when a timeout is followed by an answer", func() {
+		for i := range 2 * loadProgressMaxTimeouts {
+			if i%2 == 0 {
+				lp.set(nil, status.Error(codes.DeadlineExceeded, "slow"))
+			} else {
+				lp.set(&pb.LoadProgressResponse{Reported: true, Progress: 0.1 * float32(i)}, nil)
+			}
+			s.sampleOperationProgress(context.Background(), base.Add(time.Duration(i)*2*time.Second))
+		}
+		lp.set(&pb.LoadProgressResponse{Reported: true, Progress: 0.9}, nil)
+		s.sampleOperationProgress(context.Background(), base.Add(time.Minute))
+		Expect(lp.count()).To(Equal(2*loadProgressMaxTimeouts + 1))
+	})
+
 	It("does not dial a backend that does not answer health checks yet", func() {
 		s.mu.Lock()
 		s.processes["model#0"].serving = false
