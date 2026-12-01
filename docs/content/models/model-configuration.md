@@ -1126,6 +1126,24 @@ feature_flags:
   another_feature: false
 ```
 
+## Concurrency Limits
+
+`limits` caps how many requests one model serves at the same time:
+
+```yaml
+limits:
+  max_concurrent: 1        # 0 or unset means no limit
+  retry_after_seconds: 30  # 0 or unset means 1 second
+```
+
+When the model already serves `max_concurrent` requests, LocalAI refuses a new one with HTTP `429`, `type: "rate_limit_error"`, `code: "admission_rejected"` and a `Retry-After` header set to `retry_after_seconds`. It does not queue the request. The limit applies to every inference endpoint that names the model: chat, completions, edits, embeddings, moderations, `/v1/responses`, Anthropic messages, audio transcription, speech, diarization and classification, and image generation, inpainting and upscaling. Realtime sessions do not count against it.
+
+A request with `background: true` on `/v1/responses` holds its slot only until the response is queued, not while it runs.
+
+The count is kept per LocalAI instance. With several frontends, each one applies the limit on its own.
+
+Unlike `--max-concurrent-backend-requests`, which counts the requests of all models together, this limit is per model. For example, `max_concurrent: 1` on a whisper model refuses a second transcription while chat requests to other models continue.
+
 ## MCP Configuration
 
 Model Context Protocol (MCP) configuration:

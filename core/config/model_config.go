@@ -242,7 +242,7 @@ type CompressionConfig struct {
 
 // @Description Admission-control limits applied per request. The
 // admission middleware enforces these before invoking the handler;
-// requests that exceed a limit get 503 with a Retry-After hint so
+// requests that exceed a limit get 429 with a Retry-After hint so
 // clients back off rather than pile on. Per-model so cloud passthroughs
 // can have a stricter ceiling than local models.
 type LimitsConfig struct {

@@ -88,6 +88,7 @@ func openResponsesMiddleware(re *middleware.RequestExtractor, application *appli
 		re.BuildFilteredFirstAvailableDefaultModel(config.BuildUsecaseFilterFn(config.FLAG_CHAT)),
 		re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.OpenResponsesRequest) }),
 		setOpenResponsesRequestContext(re),
+		middleware.AdmissionControl(application.AdmissionLimiter(), application.PIIEvents()),
 		// PII filtering runs once the model config is resolved and merged
 		// (it gates on the served model's pii block), and before the handler
 		// turns the input items into prompt messages. Without it, content

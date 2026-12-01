@@ -32,6 +32,11 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 	// image generation/inpainting) so distributed-mode operators can observe
 	// which worker served each request.
 	nodeHeaderMiddleware := middleware.ExposeNodeHeader(application.ApplicationConfig())
+	// Per-model limits.max_concurrent. Every chain that resolves a model
+	// config and runs inference carries it, after the request is parsed so
+	// a malformed request still gets its 400 first. Chains without a
+	// resolved config pass through untouched.
+	admissionMiddleware := middleware.AdmissionControl(application.AdmissionLimiter(), application.PIIEvents())
 
 	// realtime
 	// TODO: Modify/disable the API key middleware for this endpoint to allow ephemeral keys created by sessions
@@ -84,7 +89,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 		// model's limits apply — a router fanout that lands on a
 		// saturated downstream gets rejected even when the requested
 		// router-model has slack.
-		middleware.AdmissionControl(application.AdmissionLimiter(), application.PIIEvents()),
+		admissionMiddleware,
 		// PII redaction runs after RouteModel has resolved the actual served
 		// model and before compression. This makes per-model PII
 		// configs honour the routed target (e.g., a router fans out to
@@ -111,6 +116,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 		pii.RequestMiddleware(application.PIIRedactor(), application.PIIEvents(), piiadapter.OpenAICompletion(), application.FallbackUser(), pii.WithNERResolver(application.PIINERResolver()), pii.WithPolicyResolver(application.PIIPolicyResolver())),
 	}
 	app.POST("/v1/edits", editHandler, editMiddleware...)
@@ -133,6 +139,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 		pii.RequestMiddleware(application.PIIRedactor(), application.PIIEvents(), piiadapter.OpenAICompletion(), application.FallbackUser(), pii.WithNERResolver(application.PIINERResolver()), pii.WithPolicyResolver(application.PIIPolicyResolver())),
 	}
 	app.POST("/v1/completions", completionHandler, completionMiddleware...)
@@ -148,7 +155,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 		re.BuildFilteredFirstAvailableDefaultModel(config.BuildUsecaseFilterFn(config.FLAG_COMPLETION)),
 		re.BuildConstantDefaultModelNameMiddleware("gpt-4o"),
 		re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.ModerationRequest) }),
-		middleware.AdmissionControl(application.AdmissionLimiter(), application.PIIEvents()),
+		admissionMiddleware,
 	}
 	app.POST("/v1/moderations", moderationHandler, moderationMiddleware...)
 	app.POST("/moderations", moderationHandler, moderationMiddleware...)
@@ -168,6 +175,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 		pii.RequestMiddleware(application.PIIRedactor(), application.PIIEvents(), piiadapter.OpenAICompletion(), application.FallbackUser(), pii.WithNERResolver(application.PIINERResolver()), pii.WithPolicyResolver(application.PIIPolicyResolver())),
 	}
 	app.POST("/v1/embeddings", embeddingHandler, embeddingMiddleware...)
@@ -189,6 +197,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 	}
 	// audio
 	app.POST("/v1/audio/transcriptions", audioHandler, audioMiddleware...)
@@ -207,6 +216,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 	}
 	app.POST("/v1/audio/diarization", diarizationHandler, diarizationMiddleware...)
 	app.POST("/audio/diarization", diarizationHandler, diarizationMiddleware...)
@@ -224,6 +234,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 	}
 	app.POST("/v1/audio/classification", soundClassificationHandler, soundClassificationMiddleware...)
 	app.POST("/audio/classification", soundClassificationHandler, soundClassificationMiddleware...)
@@ -234,6 +245,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 		traceMiddleware,
 		re.BuildFilteredFirstAvailableDefaultModel(config.BuildUsecaseFilterFn(config.FLAG_TTS)),
 		re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.TTSRequest) }),
+		admissionMiddleware,
 	}
 
 	app.POST("/v1/audio/speech", audioSpeechHandler, audioSpeechMiddleware...)
@@ -257,6 +269,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 	}
 
 	app.POST("/v1/images/generations", imageHandler, imageMiddleware...)
@@ -287,6 +300,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 				return next(c)
 			}
 		},
+		admissionMiddleware,
 	}
 
 	upscaleHandler := openai.UpscaleEndpoint(application.ModelConfigLoader(), application.ModelLoader(), application.ApplicationConfig())
