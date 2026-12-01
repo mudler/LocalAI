@@ -3,10 +3,12 @@
 
 usage: balloon.py <keep-available-GiB> <ready-file>
 
-Reads MemAvailable, allocates the difference as anonymous memory, locks it
-when the memory lock limit allows (else touches it every few seconds so it
-stays resident), writes <ready-file> with what it holds, and keeps it until
-it is killed. On machines with unified memory this caps GPU allocations too,
+Reads MemAvailable, allocates the difference as anonymous memory, locks it,
+writes <ready-file> with what it holds, and keeps it until it is killed.
+When the memory cannot be locked (RLIMIT_MEMLOCK, no CAP_IPC_LOCK) it stops
+with an error: an unlocked balloon is pushed to swap and the host can stall
+under the pressure (a Jetson Thor rebooted that way). BALLOON_UNLOCKED_OK=1
+keeps an unlocked balloon anyway, touched every few seconds. On machines with unified memory this caps GPU allocations too,
 which a cgroup does not. Linux only. Standard library only.
 """
 
@@ -45,6 +47,8 @@ def main():
             buf = (ctypes.c_char * n).from_buffer(m)
             if libc.mlock(ctypes.addressof(buf), ctypes.c_size_t(n)) != 0:
                 locked = False
+                if os.environ.get("BALLOON_UNLOCKED_OK") != "1":
+                    raise SystemExit("balloon: cannot lock memory (raise the memlock limit, or set BALLOON_UNLOCKED_OK=1)")
             del buf
         chunks.append(m)
         held += n

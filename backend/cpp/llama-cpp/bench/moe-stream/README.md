@@ -50,7 +50,7 @@ python3 lib/report.py <run dir>/results.jsonl --title "P1 gb10 IQ3_XXS 24 GiB" \
 
 | Profile | Box | Arms | Memory budget |
 |---|---|---|---|
-| `m4-16g.conf` | Apple M4, 16 GB, Metal | `mmap`, `mmapgpu`, `hostcache`, `strata` | none: the model is larger than the memory |
+| `m4-16g.conf` | Apple M4, 16 GB, Metal | `mmap`, `hostcache`, `strata` (`mmapgpu` runs out of GPU memory) | none: the model is larger than the memory |
 | `gb10.conf` | NVIDIA GB10, 128 GB unified | `mmap`, `mmapp0`, `hostcache` (+ `strata` with `mmap_experts`) | balloon, 24 GiB available, MoE cache 12 GiB device + 1 GiB host |
 | `thor.conf` | NVIDIA Jetson Thor, 128 GB unified | as GB10 | as GB10 |
 | `cpu.conf` | CPU only, 90 GB RAM | `cpummap`, `cpummapp0` | systemd scope, MemoryMax 24 GiB, no swap |
@@ -117,13 +117,16 @@ repetition (5 by default), so no arm always runs first or last.
 |---|---|---|---|
 | `systemd` | `systemd-run --scope -p MemoryMax=… -p MemorySwapMax=0` (with `sudo -n` when not root) | process memory and its page cache | Linux hosts with systemd |
 | `cgroup` | a child cgroup with `memory.max` | the same | containers with a writable cgroup v2 |
-| `balloon` | `lib/balloon.py` holds all but `MEMCAP_GIB` of the available memory (locked when the memlock limit allows) | everything, GPU allocations included | unified-memory boxes; containers without a writable cgroup |
+| `balloon` | `lib/balloon.py` holds all but `MEMCAP_GIB` of the available memory, locked; it refuses to run unlocked unless `BALLOON_UNLOCKED_OK=1` | everything, GPU allocations included | unified-memory boxes; containers without a writable cgroup |
 | `none` | - | - | machines smaller than the model |
 
 On unified memory a cgroup does not cap GPU allocations, so use the balloon
 and also cap the MoE cache tiers explicitly (`DEV_CACHE_MIB`,
-`HOST_CACHE_MIB`). An unlocked balloon can be swapped out; the results record
-swap use after each case so a leak is visible.
+`HOST_CACHE_MIB`). The balloon needs a memlock limit as large as what it
+holds (or CAP_IPC_LOCK). An unlocked balloon is pushed to swap, and with the
+model paging at the same time the host can stall: a Jetson Thor with swap
+rebooted during the first unlocked run. The results record swap use after
+each case.
 
 ## Results format
 

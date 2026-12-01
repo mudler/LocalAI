@@ -104,6 +104,7 @@ def run(args):
     pieces = []
     usage = None
     timings = None
+    stream_error = None
     try:
         with urllib.request.urlopen(req, timeout=args.timeout) as r:
             for raw in r:
@@ -118,6 +119,8 @@ def run(args):
                 except ValueError:
                     continue
                 now = time.monotonic()
+                if ev.get("error"):
+                    stream_error = ev["error"]
                 if ev.get("usage"):
                     usage = ev["usage"]
                 if ev.get("timings"):
@@ -142,7 +145,11 @@ def run(args):
         return res
 
     out = "".join(pieces)
-    res["ok"] = True
+    res["ok"] = stream_error is None and n_chunks > 0
+    if stream_error is not None:
+        res["error"] = stream_error if isinstance(stream_error, str) else json.dumps(stream_error)
+    elif n_chunks == 0:
+        res["error"] = "no tokens in the stream"
     res["wall_s"] = t_end - t0
     res["ttft_s"] = (t_first if t_first is not None else t_end) - t0
     res["chunks"] = n_chunks
