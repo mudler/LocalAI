@@ -55,10 +55,11 @@ LocalAI also permits the requests needed for health checks, credential acquisiti
 - Health checks: `GET /healthz` and `GET /readyz`.
 - Authentication status and token login: `GET /api/auth/status` and `POST /api/auth/token-login`.
 - Local registration and login: `POST /api/auth/register` and `POST /api/auth/login`.
+- Password reset: `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`.
 - GitHub OAuth: `GET /api/auth/github/login` and `GET /api/auth/github/callback`.
 - OIDC: `GET /api/auth/oidc/login` and `GET /api/auth/oidc/callback`.
 - CORS preflight requests: `OPTIONS` on every path. A cross-origin preflight cannot carry credentials by HTTP spec, so these requests are never gated on auth; the CORS middleware answers them, which grants no API access.
-- SPA shell routes: `GET /`, `HEAD /`, and `GET` requests at `/app`, `/browse`, `/login`, and `/invite/*`. Subpaths under `/app/` and `/browse/` are also available through `GET`.
+- SPA shell routes: `GET /`, `HEAD /`, and `GET` requests at `/app`, `/browse`, `/login`, `/reset-password`, and `/invite/*`. Subpaths under `/app/` and `/browse/` are also available through `GET`.
 - SPA assets: `GET /favicon.svg` and `GET` requests under `/assets/`, `/locales/`, and `/static/`.
 - Branding reads: `GET /api/branding` and `GET` requests under `/branding/asset/`. Branding mutations still require admin credentials.
 
@@ -242,13 +243,12 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_AUTH_LEGACY_OWNER` | | Email address of the account that keeps the root storage area (data created while auth was off) |
 | `LOCALAI_REGISTRATION_MODE` | `approval` | Registration mode: `open`, `approval`, or `invite` |
 | `LOCALAI_DISABLE_LOCAL_AUTH` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only deployments) |
-
-| `LOCALAI_SMTP_HOST` | | Outbound SMTP server hostname for password reset and invite emails |
+| `LOCALAI_SMTP_HOST` | | Outbound SMTP server hostname for password reset and invite emails. See [Password reset and invite emails](#password-reset-and-invite-emails) |
 | `LOCALAI_SMTP_PORT` | `587` | Outbound SMTP server port |
-| `LOCALAI_SMTP_USER` | | Outbound SMTP authentication username |
-| `LOCALAI_SMTP_PASSWORDWORD` | | Outbound SMTP authentication password |
-| `LOCALAI_SMTP_FROM` | | Sender email address (e.g. `LocalAI <noreply@example.com>`) |
-| `LOCALAI_SMTP_TLS` | `starttls` | Outbound SMTP TLS mode: `starttls`, `tls` (implicit TLS/465), or `none` |
+| `LOCALAI_SMTP_USER` | | Outbound SMTP username (optional) |
+| `LOCALAI_SMTP_PASSWORD` | | Outbound SMTP password (optional) |
+| `LOCALAI_SMTP_FROM` | | Sender address, e.g. `LocalAI <noreply@example.com>` |
+| `LOCALAI_SMTP_TLS` | `starttls` | Outbound SMTP TLS mode: `starttls`, `tls` (implicit TLS, usually port 465), or `none` |
 
 > **Note: network-backed storage.** File-based SQLite relies on POSIX file locking, which is unreliable over network filesystems (SMB/CIFS/NFS, e.g. Azure Files / Azure Container Apps shared volumes). On such storage the auth DB can fail to migrate with `database is locked`. Use PostgreSQL (`LOCALAI_AUTH_DATABASE_URL=postgres://...`) when the data directory lives on shared or network storage, or place `database.db` on a local volume.
 
@@ -541,6 +541,8 @@ In the web UI, the **API keys** tab of the Account page and **Administration →
 | `POST` | `/api/auth/token-login` | Exchange a user or legacy API key for a browser session | No |
 | `POST` | `/api/auth/register` | Register with email and password | No |
 | `POST` | `/api/auth/login` | Log in with email and password | No |
+| `POST` | `/api/auth/forgot-password` | Email a password reset link to a local account | No |
+| `POST` | `/api/auth/reset-password` | Set a new password with the token from the reset link | No |
 | `GET` | `/api/auth/github/login` | Start GitHub OAuth | No |
 | `GET` | `/api/auth/github/callback` | GitHub OAuth callback (internal) | No |
 | `GET` | `/api/auth/oidc/login` | Start OIDC login | No |
@@ -563,6 +565,7 @@ In the web UI, the **API keys** tab of the Account page and **Administration →
 | `POST` | `/api/auth/admin/invites` | Create invite link | Admin |
 | `GET` | `/api/auth/admin/invites` | List all invites | Admin |
 | `DELETE` | `/api/auth/admin/invites/:id` | Revoke unused invite | Admin |
+| `POST` | `/api/auth/admin/smtp/test` | Send a test email (`{"to": "..."}`, default: your own email) | Admin |
 
 ## Usage Tracking
 
@@ -722,18 +725,39 @@ go build ./cmd/local-ai
 The `auth` build tag is only left on some tests. The pure-Go driver reads and
 writes the file format of SQLite, so an existing `database.db` opens as it is.
 
-## Outbound SMTP & Password Reset
+## Password reset and invite emails
 
-LocalAI supports outbound SMTP delivery for self-service password reset links (`/api/auth/forgot-password` and `/api/auth/reset-password`) and user invitation emails. When SMTP is configured, `/api/auth/status` returns `"smtpEnabled": true` and the sign-in screen enables the password recovery flow.
+LocalAI can send email through an SMTP server for two things: password reset links for local accounts, and invite links. Set the SMTP server and the external base URL of the instance:
 
-### SMTP Environment Variables
+```bash
+LOCALAI_AUTH=true \
+LOCALAI_BASE_URL=https://localai.example.com \
+LOCALAI_SMTP_HOST=smtp.example.com \
+LOCALAI_SMTP_PORT=587 \
+LOCALAI_SMTP_USER=localai@example.com \
+LOCALAI_SMTP_PASSWORD=<password> \
+LOCALAI_SMTP_FROM="LocalAI <noreply@example.com>" \
+local-ai run
+```
 
-| Variable | CLI Flag | Description | Example |
-| :--- | :--- | :--- | :--- |
-| `LOCALAI_SMTP_HOST` | `--smtp-host` | Hostname or IP of the outbound SMTP server | `172.17.0.1` |
-| `LOCALAI_SMTP_PORT` | `--smtp-port` | SMTP server port (`25`, `465`, `587`, or `1025`) | `1025` |
-| `LOCALAI_SMTP_USER` | `--smtp-user` | Username for SMTP authentication (optional) | `user@example.com` |
-| `LOCALAI_SMTP_PASSWORD` | `--smtp-password` | Password for SMTP authentication (optional) | `secret` |
-| `LOCALAI_SMTP_FROM` | `--smtp-from` | Sender address shown on outgoing emails | `LocalAI <noreply@secure-transaction.co>` |
-| `LOCALAI_SMTP_TLS` | `--smtp-tls` | TLS mode (`starttls`, `tls`, or `none`) | `none` |
-| `LOCALAI_BASE_URL` | `--base-url` | Public base URL used to generate reset and invite links | `https://secure-transaction.co` |
+| Environment Variable | CLI Flag | Default | Description |
+|---|---|---|---|
+| `LOCALAI_SMTP_HOST` | `--smtp-host` | | SMTP server hostname |
+| `LOCALAI_SMTP_PORT` | `--smtp-port` | `587` | SMTP server port |
+| `LOCALAI_SMTP_USER` | `--smtp-user` | | SMTP username. Leave it empty for a server without authentication |
+| `LOCALAI_SMTP_PASSWORD` | `--smtp-password` | | SMTP password |
+| `LOCALAI_SMTP_FROM` | `--smtp-from` | | Sender address |
+| `LOCALAI_SMTP_TLS` | `--smtp-tls` | `starttls` | `starttls`, `tls` (implicit TLS, usually port 465), or `none` |
+| `LOCALAI_BASE_URL` | `--external-base-url` | | External base URL. The links in the emails start with it |
+
+The links in the emails are built only from `LOCALAI_BASE_URL`, never from the `Host` or `X-Forwarded-*` headers of the request: these headers come from the client, and a link built from them could send a reset token to another host. When SMTP is set but `LOCALAI_BASE_URL` is not, LocalAI logs a warning at startup and sends no emails.
+
+When email is available, `GET /api/auth/status` returns `"smtpEnabled": true` and the sign-in page shows a **Forgot password?** link on the password step.
+
+**Password reset.** `POST /api/auth/forgot-password` with `{"email": "..."}` sends a link to `/reset-password?token=...` to the active local account with that email. The link is valid for one hour and works once. A new request makes the earlier links of the account invalid. The answer is the same, and comes back as fast, whether or not the account exists: LocalAI sends the email in the background, so a failed delivery shows only in the server log. `POST /api/auth/reset-password` with `{"token": "...", "password": "..."}` sets the new password and signs the account out of all its sessions. Accounts that sign in with GitHub or OIDC cannot reset a password here.
+
+**Invites.** Add `"email"` to the body of `POST /api/auth/admin/invites` to send the invite link to that address. The answer has `"emailSent": true` when the email went out. The invite is created even when the email fails, and the answer still holds the code.
+
+**Test.** `POST /api/auth/admin/smtp/test` sends a test email to the `to` address in the body, or to your own email. It answers `502` with the SMTP error when the delivery fails.
+
+The server log does not contain the recipient addresses.

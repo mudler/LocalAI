@@ -245,7 +245,7 @@ type RunCMD struct {
 	DisableLocalAuth     bool   `env:"LOCALAI_DISABLE_LOCAL_AUTH" default:"false" help:"Disable local email/password registration and login (use with OAuth/OIDC-only setups)" group:"auth"`
 	AuthAPIKeyHMACSecret string `env:"LOCALAI_AUTH_HMAC_SECRET" help:"HMAC secret for API key hashing (auto-generated if empty)" group:"auth"`
 	DefaultAPIKeyExpiry  string `env:"LOCALAI_DEFAULT_API_KEY_EXPIRY" help:"Default expiry for API keys (e.g. 90d, 1y; empty = no expiry)" group:"auth"`
-	SMTPHost             string `env:"LOCALAI_SMTP_HOST" help:"Outbound SMTP server hostname for auth emails" group:"auth"`
+	SMTPHost             string `env:"LOCALAI_SMTP_HOST" help:"Outbound SMTP server hostname for password reset and invite emails (needs --external-base-url)" group:"auth"`
 	SMTPPort             int    `env:"LOCALAI_SMTP_PORT" default:"587" help:"Outbound SMTP server port" group:"auth"`
 	SMTPUser             string `env:"LOCALAI_SMTP_USER" help:"Outbound SMTP username" group:"auth"`
 	SMTPPassword         string `env:"LOCALAI_SMTP_PASSWORD" help:"Outbound SMTP password" group:"auth"`

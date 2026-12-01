@@ -240,8 +240,7 @@ The collections service is the knowledge base that the chats search. The old
 | `--auth-legacy-owner-email` | | Email address of the account that keeps the data created while auth was off (root storage area) | `$LOCALAI_AUTH_LEGACY_OWNER` |
 | `--auth-registration-mode` | `open` | Registration mode: `open`, `approval`, or `invite` | `$LOCALAI_REGISTRATION_MODE` |
 | `--disable-local-auth` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only setups) | `$LOCALAI_DISABLE_LOCAL_AUTH` |
-
-| `--smtp-host` | | Outbound SMTP server hostname for auth emails | `$LOCALAI_SMTP_HOST` |
+| `--smtp-host` | | Outbound SMTP server hostname for password reset and invite emails (needs `--external-base-url`) | `$LOCALAI_SMTP_HOST` |
 | `--smtp-port` | `587` | Outbound SMTP server port | `$LOCALAI_SMTP_PORT` |
 | `--smtp-user` | | Outbound SMTP username | `$LOCALAI_SMTP_USER` |
 | `--smtp-password` | | Outbound SMTP password | `$LOCALAI_SMTP_PASSWORD` |
