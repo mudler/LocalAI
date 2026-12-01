@@ -28,6 +28,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0` runs the upstream code everywhere. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0` runs the upstream code. Rules below. |
+| `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0` runs the upstream code. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -544,6 +545,95 @@ of the paired ratio (llama-bench, `-ngl 99`):
 Drop it when the pin changes the RDNA3.5 Q6_K case of
 `ggml_cuda_should_use_mmq` (no open upstream pull request does this at the
 pin), after a new A/B at micro-batch 512 and 1024.
+
+## Rules for 0041 (HIP flash attention without GQA on RDNA3.5)
+
+Scope: the HIP build of `ggml-cuda`, RDNA3.5 GPUs. New file
+`ggml/src/ggml-cuda/localai-rdna35-fa.cuh` (the switch), an include and a
+branch in `fattn.cu`, and one condition in `fattn-mma-f16.cuh`.
+
+Upstream uses the WMMA flash attention kernel on RDNA only when the GQA
+optimization applies (two or more query heads per K/V head). A model with one
+query head per K/V head (OLMoE and other MHA models) runs prompt attention on
+the generic tile kernel, which on gfx1151 took about twice as long as the
+Vulkan backend for the same op. The kernel's `ncols2 == 1` variants are not
+compiled for AMD WMMA upstream. The patch compiles them on RDNA3.5 for head
+sizes up to 128 (an `#if defined(RDNA3_5)` around the device-code guard; other
+architectures keep the upstream guard, so their binaries do not grow) and
+selects the WMMA kernel for prompts of more than 8 tokens when: no GQA, a
+mask, no ALiBi, head size 64 or 128 for K and V, F16 K and V, KV length a
+multiple of `FATTN_KQ_STRIDE`. Decode and GQA models keep the upstream
+kernels.
+
+`LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0` (read once per process) restores the
+upstream kernel choice; the extra device code stays in the binary. It is on
+by default: it passes all 4466 `test-backend-ops -o FLASH_ATTN_EXT` cases
+with the switch on, and was faster on both MHA models measured, with no
+change on GQA models or decode.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| F1 | `localai-rdna35-fa.cuh` in `fattn.cu` | Include of the switch. |
+| F2 | `LocalAI: patch 0041` in `fattn.cu` | In `ggml_cuda_get_best_fattn_kernel`, just above the "AMD WMMA is faster than the tile kernel" branch: return `BEST_FATTN_KERNEL_MMA_F16` under the conditions above. |
+| F3 | `LocalAI: patch 0041` in `fattn-mma-f16.cuh` | In `flash_attn_ext_f16`, the `AMD_WMMA_AVAILABLE` guard that skips `ncols2 == 1` keeps those variants for DKQ <= 128 when `RDNA3_5` is defined. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_get_best_fattn_kernel` computes `gqa_ratio`, `max_bias`,
+   `n_kv` and `cc` before the AMD WMMA branch, and that branch is still gated
+   on `gqa_opt_applies`. If upstream opens WMMA to `gqa_ratio == 1`, drop the
+   patch.
+2. `ggml_cuda_flash_attn_ext_mma_f16_switch_ncols2` picks `ncols2 = 1` when
+   the GQA optimization does not apply, and `switch_ncols1` reaches the
+   `ncols1 = 16/32/64` instances for prompts.
+3. `RDNA3_5` is defined in `vendors/hip.h` for gfx1150 to gfx1153.
+
+Measured on Radeon 8060S, same binary switch off and on, alternated, 4 to 5
+pairs, warm, medians of the paired ratio:
+
+| Model | Run | off (t/s) | on (t/s) | on/off |
+|---|---|---|---|---|
+| OLMoE-1B-7B Q8_0 (MHA) | pp512 / pp2048 | 4383 / 3980 | 4422 / 4194 | +1.9% / +6.2% |
+| OLMoE-1B-7B Q8_0 | tg64 at depth 2048 | 114.3 | 114.3 | 0% |
+| Qwen3-8B Q4_K_M (GQA) | pp512, tg64 | | | 0% (not selected) |
+| OLMoE-1B-7B Q8_0 | `llama-batched-bench` 512+128, 1 / 8 sequences, prompt | 4371 / 4212 | 4349 / 4322 | -0.2% / +2.8% (6 pairs, spread about 5%) |
+
+Drop it when the pin runs MHA prompt attention on the WMMA kernel for
+RDNA3.5 (no open upstream pull request does this at the pin; check every
+change to the AMD WMMA branch of `ggml_cuda_get_best_fattn_kernel`).
+
+### 0040 and 0041 together
+
+Same binary, both switches off against the defaults (both on), 4 pairs:
+
+| Model | pp512 | pp2048 | tg128 |
+|---|---|---|---|
+| Qwen3-8B Q6_K | +8.7% (894 -> 971) | +10.1% (873 -> 961) | 0% |
+| Qwen3-8B Q4_K_M | +3.6% (1256 -> 1307) | +2.1% (1252 -> 1278) | 0% |
+| Llama-3.1-8B Q4_K_M | +3.4% (1273 -> 1327) | +2.6% (1261 -> 1293) | 0% |
+| OLMoE-1B-7B Q8_0 | +4.0% (4309 -> 4481) | +4.0% (3997 -> 4158) | 0% |
+| OLMoE-1B-7B Q4_K_M | +2.9% (4272 -> 4375) | +5.5% (3891 -> 4099) | 0% |
+
+`test-backend-ops` with the defaults: MUL_MAT 2815/2815, MUL_MAT_ID
+1097/1097, FLASH_ATTN_EXT 4466/4466, GET_ROWS 239/239.
+
+AMD ideas measured on the same GPU and not carried (do not add them back
+without new numbers):
+
+- 4-byte loads from 2-byte aligned Q8_0/Q6_K/Q4_0 blocks in `get_int_b2`
+  (the decode idea behind repacked "Q8_0 planes"): OLMoE Q8_0 and Qwen3-8B
+  decode and prompt unchanged (within 0.3%). Decode is not bound by load
+  instructions here.
+- rocBLAS through hipBLASLt (`ROCBLAS_USE_HIPBLASLT=1`): +1.0% to +1.3%
+  prompt on Qwen3-8B Q4_K_M before 0040. With 0040 the Q6_K GEMMs no longer
+  reach hipBLAS at micro-batch 512, so the remaining hipBLAS calls (the F32
+  MoE router, small) do not pay for a patch. Users can still set the
+  variable.
+- The ggml-cuda kernels built for gfx1151 with ROCm 7.2.4 were checked for
+  the LDS wait the compiler can drop before a barrier
+  (llvm/llvm-project#220357, not in the ROCm 7.2.4 compiler): no barrier is
+  reachable with an LDS store in flight (0 of 19901 barriers, with 0040 and
+  0041). Re-check after a ROCm or pin bump.
 
 ## Rules for 0070 (Metal MUL_MAT_ID with few tokens)
 
