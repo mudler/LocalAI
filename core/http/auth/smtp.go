@@ -18,6 +18,11 @@ import (
 
 var ErrSMTPNotConfigured = errors.New("SMTP is not configured")
 
+// smtpTimeout bounds the whole SMTP exchange. net/smtp sets no deadlines, so a
+// server that accepts the connection and then stalls would hold the sender
+// forever.
+const smtpTimeout = time.Minute
+
 type SMTPMailer struct {
 	cfg config.SMTPConfig
 }
@@ -65,6 +70,7 @@ func (m *SMTPMailer) Send(to, subject, body string) error {
 		if err != nil {
 			return fmt.Errorf("smtp tls dial failed: %w", err)
 		}
+		_ = conn.SetDeadline(time.Now().Add(smtpTimeout))
 		client, err = smtp.NewClient(conn, host)
 		if err != nil {
 			_ = conn.Close()
@@ -75,6 +81,7 @@ func (m *SMTPMailer) Send(to, subject, body string) error {
 		if err != nil {
 			return fmt.Errorf("smtp dial failed: %w", err)
 		}
+		_ = conn.SetDeadline(time.Now().Add(smtpTimeout))
 		client, err = smtp.NewClient(conn, host)
 		if err != nil {
 			_ = conn.Close()
