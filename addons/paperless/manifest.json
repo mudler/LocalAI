@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "paperless",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "executable": "paperless",
   "os": "linux",
   "arch": "amd64",
@@ -285,9 +285,47 @@
           "description": "Let your agents search and read the documents of your Paperless-ngx server, with the API token of your own Paperless account. The add-on only reads.",
           "senderHint": "Not used: this connection does not listen for messages",
           "delivery": "pull",
-          "toolOnly": true
+          "toolOnly": true,
+          "page": "paperless"
         }
       ]
+    },
+    "ui": {
+      "entry": "ui/paperless.js",
+      "css": [
+        "ui/paperless.css"
+      ],
+      "sdk": {
+        "min": 2,
+        "max": 2
+      },
+      "pages": [
+        "paperless"
+      ],
+      "mainPage": "paperless",
+      "icon": "ui/icon.png",
+      "title": {
+        "en": "Paperless-ngx",
+        "it": "Paperless-ngx",
+        "de": "Paperless-ngx",
+        "es": "Paperless-ngx",
+        "fr": "Paperless-ngx",
+        "pt-BR": "Paperless-ngx",
+        "zh-CN": "Paperless-ngx",
+        "ko": "Paperless-ngx",
+        "id": "Paperless-ngx"
+      },
+      "description": {
+        "en": "Let your agents search and read the documents of your Paperless-ngx server with your own account. The add-on only reads.",
+        "it": "Lascia che i tuoi agenti cerchino e leggano i documenti del tuo server Paperless-ngx con il tuo account. L'add-on legge soltanto.",
+        "de": "Lassen Sie Ihre Agenten die Dokumente Ihres Paperless-ngx-Servers mit Ihrem eigenen Konto durchsuchen und lesen. Das Add-on liest nur.",
+        "es": "Permite que tus agentes busquen y lean los documentos de tu servidor Paperless-ngx con tu propia cuenta. El complemento solo lee.",
+        "fr": "Laissez vos agents chercher et lire les documents de votre serveur Paperless-ngx avec votre propre compte. Le module ne fait que lire.",
+        "pt-BR": "Deixe seus agentes pesquisarem e lerem os documentos do seu servidor Paperless-ngx com a sua própria conta. O complemento apenas lê.",
+        "zh-CN": "让你的智能体用你自己的账户搜索和阅读你的 Paperless-ngx 服务器中的文档。此插件只读。",
+        "ko": "에이전트가 본인 계정으로 Paperless-ngx 서버의 문서를 검색하고 읽을 수 있게 합니다. 이 애드온은 읽기만 합니다.",
+        "id": "Izinkan agen Anda mencari dan membaca dokumen di server Paperless-ngx Anda dengan akun Anda sendiri. Add-on ini hanya membaca."
+      }
     }
   }
 }

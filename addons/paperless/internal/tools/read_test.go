@@ -90,6 +90,26 @@ var _ = Describe("the manifest", func() {
 		Fail("no search-documents tool")
 	})
 
+	// Without a page the connections list offers no "new connection" for the
+	// kind and sends the person back to the add-on list (chatConnectors.js
+	// newHref), so a Paperless connection could not be made in the web UI.
+	It("names its own page for every connector kind, so a connection can be added in the web UI", func() {
+		b, err := os.ReadFile("../../manifest.json")
+		Expect(err).NotTo(HaveOccurred())
+		m, err := contract.ParseManifest(b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(m.Capabilities.Connector).NotTo(BeNil())
+		Expect(m.Capabilities.Connector.Kinds).NotTo(BeEmpty())
+		Expect(m.Capabilities.UI).NotTo(BeNil(), "the manifest declares no capabilities.ui")
+		ui := m.Capabilities.UI
+		Expect(ui.Entry).To(Equal("ui/paperless.js"))
+		Expect(ui.MainPage).To(BeElementOf(ui.Pages))
+		for _, k := range m.Capabilities.Connector.Kinds {
+			Expect(k.Page).NotTo(BeEmpty(), "connector kind %s declares no page", k.ID)
+			Expect(ui.Pages).To(ContainElement(k.Page), "connector kind %s names page %q, which capabilities.ui.pages does not list", k.ID, k.Page)
+		}
+	})
+
 	It("keeps every hint for the person within what the host carries", func() {
 		for _, s := range []int{401, 403, 404, 406, 400} {
 			h := tools.UpstreamHint(s)

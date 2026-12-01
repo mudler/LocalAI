@@ -10,6 +10,8 @@ schema: 1
 addon: paperless
 executable: paperless
 manifest: addons/paperless/manifest.json
+# The directory whose content is laid at the package root (ui/paperless.js ...).
+ui: addons/paperless/ui/dist
 # The skills laid at the package root as skills/ (skills/paperless/SKILL.md).
 skills: addons/paperless/skills
 platforms:
