@@ -25,6 +25,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0011-cuda-mmq-moe-force-tiling.patch` | Backport of ggml-org/llama.cpp#33351 (open): NVIDIA MoE (`MUL_MAT_ID`) MMQ launches use plain tiling instead of stream-k when the tiles already saturate the GPU. Drop it when the pin contains #33351. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0013-vulkan-mmvq-kquant-dequant-hoist.patch` | Backport of ggml-org/llama.cpp#31022 (open): the Vulkan `mul_mat_vecq` shader unpacks each K-quant and i-quant block once per row instead of once per token column; legacy types keep the old path. Drop it when the pin contains #31022. |
+| `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0` runs the upstream code. Rules below. |
 
 ## Upstream speed backports (0009-0013)
 
@@ -66,9 +67,10 @@ Rules for each bump:
    it was taken from, and the drop condition.
 
 0009 to 0012 touch only `ggml/src/ggml-cuda/`, 0013 only the Vulkan
-shaders, so a failure there never blocks the CPU, Metal or SYCL builds of the
-pin. 0010 and 0011 both change `mmq.cuh` but apply on their own, so either
-can be dropped first.
+shaders. `prepare.sh` still applies every patch for every build, so a patch
+that stops applying fails all builds of the bump, CPU included: drop or
+rebase it rather than hold the bump. 0010 and 0011 both change `mmq.cuh` but
+apply on their own, so either can be dropped first.
 
 ## Rules for 0008
 
@@ -178,6 +180,76 @@ triggers (probe: `llguidance` next to `grammar_lazy` or `grammar_triggers` in
 emit llguidance grammars directly. If upstream changes `common_llg`, the
 tokenizer in `llguidance.cpp` or the grammar branch of `common_sampler_init`,
 re-port L2 to L5 from the anchors above.
+
+## Rules for 0070 (Metal MUL_MAT_ID with few tokens)
+
+Scope: the Metal backend only. New files
+`ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal` (the kernel) and
+`ggml/src/ggml-metal/ggml-metal-localai-moe.cpp` (the dispatch), one line each
+in `ggml/src/ggml-metal/CMakeLists.txt` and `ggml-metal-device.m` to build and
+load them, a branch in `ggml-metal-ops.cpp`, and test cases in
+`tests/test-backend-ops.cpp`.
+
+Below 32 tokens, upstream runs `kernel_mul_mv_id`: one mat-vec per (token,
+slot) pair. Tokens routed to the same expert each read and dequantize that
+expert's weights. `kernel_localai_mul_mv_id_fewrow` keeps the same grid; the
+threadgroup of the first pair of an expert computes every pair routed to that
+expert (the 32 threads of a simdgroup split K, load the activation chunk of up
+to 4 pairs once and use it for 4 weight rows), and the other pairs exit.
+
+It is used only where it measured faster than upstream on an Apple M4: Q8_0
+experts, 8 to 31 tokens, F32 activations, at most 256 (token, slot) pairs.
+For Q4_0, Q4_K, Q6_K and MXFP4 experts, and below 8 tokens, the kernel was
+slower (the generic dequantization costs more than the weight reads it saves),
+so those cases run the upstream kernels. Measurements are below.
+
+`LLAMA_LOCALAI_METAL_MOE_FEWROW=0` (read once per process) turns it off; the
+op then runs exactly the upstream code. It is on by default: it passes `test-backend-ops -o MUL_MAT_ID` and was
+faster in every model run where it applies, with no regression where it does
+not.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| M1 | `ggml_metal_localai_moe_fewrow_encode` in `ggml-metal-ops.cpp` | In `ggml_metal_op_mul_mat_id`, an `else if` between the `use_mm` branch and the upstream mat-vec branch: when the helper encodes the op, the upstream branch is skipped. Plus the prototype above the function. |
+| M2 | `localai_moe_fewrow` in `ggml-metal-device.m` | One `X(...)` entry in `GGML_METAL_LIBS`, so the kernel file is compiled and its functions are indexed. |
+| M3 | `ggml-metal-localai-moe.cpp`, `localai_moe_fewrow.metal` in `ggml-metal/CMakeLists.txt` | The host file in `ggml_add_backend_library` and the kernel in `METALLIB_KERNEL_SOURCES`. |
+| M4 | `LocalAI: patches/0070` in `tests/test-backend-ops.cpp` | Eval cases (Q8_0 on 4 experts, so tokens share experts, 8 to 31 tokens, broadcast and skipped slots) and perf cases (Q8_0 and Q4_K, 64 experts top-8 and 8 experts top-2, 1 to 31 tokens). |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_metal_op_mul_mat_id` ends with `if (use_mm) {...} else {mat-vec}`
+   and the mat-vec branch is `kernel_mul_mv_id` with one threadgroup per
+   (row block, pair). M1 sits between the two branches.
+2. `ggml_metal_kargs_mul_mv_id` has `nei0`, `nei1`, `nbi1`, `ne00`, `ne01`,
+   `nb01`, `nb02`, `ne11`, `nb11`, `nb12`, `ne0`, `ne1`; the kernel reads
+   them by name.
+3. The ids are int32, `-1` marks a skipped slot, and its output row is zero.
+4. `kernels/dequantize.h` has `dequantize_q8_0(block, il, float4x4)` with
+   16 weights per `il`.
+5. The per-kind library table (`GGML_METAL_LIBS`) and the embed loop in
+   `CMakeLists.txt` load every file of `METALLIB_KERNEL_SOURCES`.
+
+Measured on an Apple M4 (10-core GPU, 16 GB), pin `779b413a67`, the same
+binary with the switch off and on, alternated, 3 runs each, medians (spread
+under 3% unless noted):
+
+| Run | off | on | on/off |
+|---|---|---|---|
+| op, Q8_0, 64 experts top-8, m 1024, k 2048: 8 / 16 / 31 tokens (us) | 1046 / 1985 / 3662 | 941 / 1411 / 2124 | 1.11 / 1.41 / 1.72 |
+| op, Q8_0, 8 experts top-2, m 4096, k 4096: 8 / 16 / 31 tokens (us) | 1409 / 2715 / 4998 | 1437 / 2201 / 4410 | 0.98 / 1.23 / 1.13 |
+| OLMoE-1B-7B Q8_0, `llama-batched-bench` decode, 8 / 16 sequences (t/s) | 133.8 / 142.5 | 201.6 / 245.8 | 1.51 / 1.73 |
+| OLMoE-1B-7B Q8_0, `llama-perplexity -c 512 --chunks 3`, `-ub 8` / `-ub 16` (s, wall) | 11.21 / 10.55 | 7.37 / 6.13 | 1.52 / 1.72 |
+| same, 1 and 4 sequences, `-ub 4`, pp512, tg128; OLMoE Q4_K_M | | | 1.00 |
+
+Perplexity is unchanged (4.7501 and 4.7503 at `-ub 8`). `llama-perplexity`
+with a small `-ub` stands in for a speculative verify window: each batch is
+8 or 16 consecutive tokens of real text. The batched-bench sequences decode
+random tokens, so their experts overlap less than in real use.
+
+Drop it when the pin contains an equivalent: watch ggml-org/llama.cpp#30047
+(few-row MMA kernels for MUL_MAT_ID) or any upstream change that shares
+expert weight reads below 32 tokens. `upstream-watch.sh` probes for
+`mul_mv_mma_id`.
 
 ## Rules for 0002
 

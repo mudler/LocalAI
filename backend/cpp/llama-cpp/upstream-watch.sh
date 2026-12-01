@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 #
 # Checks a llama.cpp checkout for the upstream changes that make parts of
-# patches/0002-paged-serving.patch redundant (see "Upstream watch" in
-# PATCHES.md). Prints one line per item; "LANDED" means: read PATCHES.md and
-# re-benchmark before the bump merges. Exit status is 0 either way.
+# patches/0002-paged-serving.patch or a Metal patch redundant (see "Upstream
+# watch" and the rules of each patch in PATCHES.md). Prints one line per
+# item; "LANDED" means: read PATCHES.md and re-benchmark before the bump
+# merges. Exit status is 0 either way.
 #
 # usage: upstream-watch.sh [llama.cpp dir]   (default: ./llama.cpp)
 set -u
@@ -38,6 +39,7 @@ probe "#32921 CUDA MMQ stream-k column order (drop patches/0010)" 'mmq_iter_orde
 probe "#33351 CUDA MMQ MoE force_tiling (drop patches/0011)" 'GGML_CUDA_CC_IS_NVIDIA\(cc\) && args\.ids_dst != nullptr' "$G/ggml-cuda/mmq.cuh"
 probe "#31641 CUDA FA MMA ncols2 head padding (drop patches/0012)" 'padded\(n\) < padded\(ncols2\)' "$G/ggml-cuda/fattn.cu"
 probe "#31022 Vulkan mul_mat_vecq dequant hoist (drop patches/0013)" 'MMVQ_USE_HOIST' "$G/ggml-vulkan/vulkan-shaders/mul_mat_vecq.comp"
+probe "#30047 Metal few-row MUL_MAT_ID kernels (drop patches/0070 if equivalent)" 'mul_mv_mma_id' "$D"/ggml/src/ggml-metal/kernels/*.metal
 if grep -q "try to terminate only the largest active slot" "$D/tools/server/server-context.cpp" 2>/dev/null; then
     echo "absent   upstream preemption (H5, H6): the decode() TODO is still there"
 else
