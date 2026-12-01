@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 14.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 15.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -96,6 +96,9 @@ level**: one integer that counts the additive manifest features it understands.
   `capabilities.events` (see [Events]({{% relref "/addons/contract-reference/host-operations#events" %}})) is level 12.
   `preparation` and `progress` on a tool definition (see [Preparing a provider resource]({{% relref "/addons/contract-reference/manifest-extensions#preparing-a-provider-resource-feature-level-13" %}})) are level 13.
   `ui.glyph` (see below) is level 14.
+  Level 15 adds no manifest field: a host of level 15 sends the privacy level of each call
+  (see [Privacy level of a call](#privacy-level-of-a-call)) to an add-on that declares
+  `featureLevel: 15` or higher.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -137,6 +140,23 @@ needs none of them.
 | `ui.icon` | A packaged image: `.png`, `.webp`, `.jpg` or `.jpeg`, a normalized package-relative path of at most 256 bytes, at most 256 KiB. A remote URL, a `data:` URL, an absolute path and a traversal are rejected. It cannot also be the module or a stylesheet. |
 | `ui.glyph` | Optional, feature level 14. The mark of the icon alone: one colour on a transparent canvas, with the shape in the alpha channel. `.png` or `.webp` only (a JPEG has no alpha), under the same path and size rules as `ui.icon`, and a file of its own (not the icon, the module or a stylesheet). The host draws it as a mask in the text colour where a coloured tile would not fit, such as the chat composer buttons. Without it the host draws the first letter of the title there. |
 | `ui.title`, `ui.description` | Plain text: one string, or a map of BCP 47 language tag to string (at most 16 tags). At most 80 and 280 characters. Markup characters (`<`, `>`), control characters and direction overrides are rejected. |
+
+### Privacy level of a call
+
+A web UI chat can be incognito (see [Incognito chats]({{%relref "/features/chats-and-agents/incognito" %}})).
+The host puts the level of the call in `request.privacy` of the envelope: `memory-off` or
+`zero-retention`. A call with no incognito promise has no field. The host sets the field
+alone and replaces any value a caller sent.
+
+The host sends the field only to an add-on that declares `featureLevel: 15` or higher,
+because the strict request reader of an older SDK refuses a field it does not know. An
+add-on of a lower level gets no field, and its calls are not refused.
+
+Before an add-on keeps anything of a call (a new or changed record, a history entry, a
+copy of a file), it asks `env.Request.KeepsContent()`. It is false for `zero-retention`:
+the add-on skips the write and says so in its answer instead of claiming it saved
+something. Deleting is always allowed. `memory-off` keeps the long-term memory of the
+host out of the chat, and an add-on may still keep what the person asked for.
 
 ### Translated text
 

@@ -21,7 +21,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 14,
+  "featureLevel": 15,
   "capabilities": {
     "actions": true,
     "ownerData": true,

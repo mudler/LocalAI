@@ -892,7 +892,13 @@
           "refuses more than eight settings that are not approval settings",
           "does not count against the cap of eight other settings",
           "retains the original output wire shape without chat extensions",
-          "takes a glyph with alpha at feature level 14, under the icon path rules"
+          "takes a glyph with alpha at feature level 14, under the icon path rules",
+          "a request with no level keeps content",
+          "a memory-off request keeps content",
+          "a zero-retention request keeps nothing",
+          "a request with an unknown level keeps nothing",
+          "accepts the known levels and refuses any other value",
+          "is a host feature level of its own"
         ]
       },
       {
@@ -1906,7 +1912,13 @@
           "accepts an empty list in memory that receipt.json leaves out",
           "refuses a receipt.json that differs from the journal receipt",
           "refuses a receipt.json that is not a receipt",
-          "preserves a committed opt-in receipt on malformed output without changing legacy validation"
+          "preserves a committed opt-in receipt on malformed output without changing legacy validation",
+          "uses the names of the host's levels",
+          "a normal request carries no level",
+          "a memory-off request carries memory-off",
+          "a zero-retention request carries zero-retention",
+          "does not send the field to an add-on of a lower feature level, whose reader would refuse it",
+          "replaces a level that the caller put in the request with the level of the call"
         ]
       },
       {
@@ -4618,7 +4630,13 @@
           "accepts an empty list in memory that receipt.json leaves out",
           "refuses a receipt.json that differs from the journal receipt",
           "refuses a receipt.json that is not a receipt",
-          "preserves a committed opt-in receipt on malformed output without changing legacy validation"
+          "preserves a committed opt-in receipt on malformed output without changing legacy validation",
+          "uses the names of the host's levels",
+          "a normal request carries no level",
+          "a memory-off request carries memory-off",
+          "a zero-retention request carries zero-retention",
+          "does not send the field to an add-on of a lower feature level, whose reader would refuse it",
+          "replaces a level that the caller put in the request with the level of the call"
         ]
       },
       {

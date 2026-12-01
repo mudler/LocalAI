@@ -147,7 +147,10 @@ func (r VersionRange) isHostAPI() bool {
 // Level 13: optional resource preparation actions and per-invocation progress readers.
 // Level 14: capabilities.ui.glyph (a one-colour mark the host draws in the
 // text colour, beside the tile icon).
-const HostFeatureLevel uint64 = 14
+// Level 15: request.privacy (the incognito level of a call). It is not a
+// manifest field: an add-on declares the level to receive it, see
+// PrivacyFeatureLevel.
+const HostFeatureLevel uint64 = 15
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1

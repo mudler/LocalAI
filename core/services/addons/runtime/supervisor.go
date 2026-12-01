@@ -592,6 +592,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 		return nil, failed(StageHandshakeProtocol, "the endpoint the process reported is not a loopback http endpoint; "+detail)
 	}
 	p.client = c
+	c.featureLevel = pkg.Manifest.RequiredFeatureLevel()
 	if hostListener != nil {
 		if hostCredential == c.credential {
 			s.terminate(p)

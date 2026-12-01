@@ -103,6 +103,20 @@ const maxExport = 900 << 10
 
 var errArgs = errors.New("the arguments do not match the tool")
 
+// notKept is the answer to a tool that would save content in a call of which
+// nothing may be kept.
+const notKept = "not saved: the request is incognito with zero retention, so nothing of it is kept"
+
+// keepsContent reports whether the tool writes the content of the call.
+// Deleting keeps nothing and stays allowed.
+func keepsContent(tool string) bool {
+	switch tool {
+	case ToolContactCreate, ToolUIContactCreate, ToolContactUpdate, ToolUIContactUpdate:
+		return true
+	}
+	return false
+}
+
 func args(raw []byte, v any) error {
 	if protocol.DecodeArgs(raw, v) != nil {
 		return errArgs
@@ -111,6 +125,11 @@ func args(raw []byte, v any) error {
 }
 
 func (r *Runtime) run(ctx context.Context, env contract.Envelope, tool string) (contract.Result, error) {
+	// A zero-retention call keeps nothing: the contact is not saved, and the
+	// answer says so instead of claiming it was.
+	if keepsContent(tool) && !env.Request.KeepsContent() {
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": false, "error": notKept})}, nil
+	}
 	owner := env.Authority.Actor.UserID
 	raw := env.Request.Arguments
 	var out any

@@ -92,7 +92,7 @@ func (r *Runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 	case ToolHistoryList:
 		out, err = r.list(ctx, owner, raw)
 	case ToolHistoryPut:
-		out, err = r.put(ctx, owner, raw)
+		out, err = r.put(ctx, owner, raw, env.Request.KeepsContent())
 	case ToolHistoryDelete:
 		out, err = r.remove(ctx, owner, raw)
 	case ToolHistoryClear:
@@ -155,9 +155,13 @@ type putResult struct {
 	Refused []refused `json:"refused"`
 }
 
+// notKept is the reason of an entry that a zero-retention call sent.
+const notKept = "not kept: the request is incognito with zero retention"
+
 // put saves each entry on its own: one that was deleted or is not valid does
-// not stop the others, and the answer says what became of each.
-func (r *Runtime) put(ctx context.Context, owner string, raw []byte) (any, error) {
+// not stop the others, and the answer says what became of each. A call of
+// which nothing may be kept saves nothing and refuses every entry.
+func (r *Runtime) put(ctx context.Context, owner string, raw []byte, keep bool) (any, error) {
 	var a struct {
 		tool
 		Entries []struct {
@@ -176,6 +180,10 @@ func (r *Runtime) put(ctx context.Context, owner string, raw []byte) (any, error
 	}
 	out := putResult{OK: true, Saved: []saved{}, Deleted: []string{}, Refused: []refused{}}
 	for _, in := range a.Entries {
+		if !keep {
+			out.Refused = append(out.Refused, refused{ID: in.ID, Error: notKept})
+			continue
+		}
 		e, err := r.Store.Put(ctx, owner, store.Entry{ID: in.ID, Type: in.Type, Entry: in.Entry, CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt})
 		switch {
 		case errors.Is(err, store.ErrDeleted):

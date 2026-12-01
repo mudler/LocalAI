@@ -234,6 +234,8 @@ contract: field Request.Arguments json.RawMessage "json:\"arguments\" swaggertyp
 contract: field Request.ResourceKey string "json:\"resourceKey,omitempty\""
 contract: field Request.Credential string "json:\"credential,omitempty\" swaggerignore:\"true\""
 contract: field Request.GrantedScopes []string "json:\"grantedScopes,omitempty\" swaggerignore:\"true\""
+contract: field Request.Privacy string "json:\"privacy,omitempty\" swaggerignore:\"true\""
+contract: method (Request) KeepsContent() bool
 contract: type ResourceTools struct
 contract: field ResourceTools.Noun string "json:\"noun,omitempty\""
 contract: field ResourceTools.NounPlural string "json:\"nounPlural,omitempty\""

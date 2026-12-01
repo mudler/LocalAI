@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/httpclient"
@@ -47,6 +48,9 @@ type Client struct {
 	// inflight, when set, records the envelope of each call while it runs, so
 	// a host operation of this add-on can find the request it belongs to.
 	inflight *hostops.InFlight
+	// featureLevel is the level the manifest of the running package declares.
+	// It decides whether a request carries the privacy level of the call.
+	featureLevel uint64
 }
 
 var _ contract.Runtime = (*Client)(nil)
@@ -148,6 +152,23 @@ func (c *Client) admitIn(p pool) (func(), error) {
 	c.active++
 	var once sync.Once
 	return func() { once.Do(func() { c.mu.Lock(); c.active--; c.mu.Unlock() }) }, nil
+}
+
+// withPrivacy sets the privacy level of the call that ctx carries in the
+// request, replacing any value a caller put there. An add-on that declares a
+// feature level below contract.PrivacyFeatureLevel gets no field: its SDK
+// refuses a request with a field it does not know.
+func (c *Client) withPrivacy(ctx context.Context, e *contract.Envelope) {
+	e.Request.Privacy = ""
+	if c.featureLevel < contract.PrivacyFeatureLevel {
+		return
+	}
+	switch privacy.FromContext(ctx) {
+	case privacy.MemoryOff:
+		e.Request.Privacy = contract.PrivacyMemoryOff
+	case privacy.ZeroRetention:
+		e.Request.Privacy = contract.PrivacyZeroRetention
+	}
 }
 func (c *Client) valid(e contract.Envelope, scope string) error {
 	if e.Validate(time.Now(), c.limits) != nil || e.Authority.Scope != scope || e.Request.AddonID != c.registration.AddonID || e.Request.Generation != c.registration.Generation {
@@ -320,6 +341,7 @@ func (c *Client) Read(ctx context.Context, v contract.Envelope) (contract.Result
 	if e := c.valid(v, "read"); e != nil {
 		return r, e
 	}
+	c.withPrivacy(ctx, &v)
 	e := c.call(ctx, "/read", &v, v, &r, c.limits.ReadTimeout)
 	if e == nil {
 		e = r.Validate(c.limits)
@@ -341,6 +363,7 @@ func (c *Client) Act(ctx context.Context, v contract.Envelope) (contract.Result,
 	if e := c.valid(v, "act"); e != nil {
 		return r, e
 	}
+	c.withPrivacy(ctx, &v)
 	slot, refusal := c.reserveJobLease(v)
 	if refusal != nil {
 		return *refusal, nil
@@ -504,6 +527,7 @@ func (c *Client) Preview(ctx context.Context, v contract.Envelope) (contract.Pre
 	if e := c.valid(v, "preview"); e != nil {
 		return r, e
 	}
+	c.withPrivacy(ctx, &v)
 	e := c.call(ctx, "/preview", &v, v, &r, c.limits.PreviewTimeout)
 	if e == nil {
 		e = r.Validate(time.Now(), c.limits)
@@ -534,6 +558,7 @@ func (c *Client) Apply(ctx context.Context, v contract.Envelope, revision contra
 	if revision.Schema == 0 {
 		return r, ErrNotSent
 	}
+	c.withPrivacy(ctx, &v)
 	if c.chatOutputTool(v.Request.Arguments) {
 		var wire chatApplyReceipt
 		if err := c.call(ctx, "/apply", &v, ApplyRequest{v, revision}, &wire, c.limits.ApplyTimeout); err != nil {
@@ -571,6 +596,7 @@ func (c *Client) OpenOutput(ctx context.Context, v contract.Envelope, handle str
 	if e := c.valid(v, "output"); e != nil {
 		return nil, e
 	}
+	c.withPrivacy(ctx, &v)
 	if (contract.Receipt{OperationID: handle, State: contract.ReceiptUnknown}).Validate(c.limits) != nil {
 		return nil, ErrRuntime
 	}
