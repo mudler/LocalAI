@@ -66,21 +66,27 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 // "required" array (an empty one is valid JSON Schema). Providers that
 // validate against a metaschema treat a missing "required" key as null and
 // reject the whole tool list, so fill it in recursively.
+//
+// The walk follows only the keywords that hold subschemas. A generic walk
+// over every map would treat the "properties" map (property name to schema)
+// as a schema, so a property named "properties" or "required" would get a
+// bogus "required" key or lose its own schema. Values under "enum", "const",
+// "default" and "examples" are data and stay as they are.
 func normalizeObjectSchemas(node any) map[string]any {
 	m, ok := node.(map[string]any)
 	if !ok {
 		return nil
 	}
-	for k, v := range m {
-		switch vv := v.(type) {
-		case map[string]any:
-			m[k] = normalizeObjectSchemas(vv)
-		case []any:
-			for i, item := range vv {
-				if child, ok := item.(map[string]any); ok {
-					vv[i] = normalizeObjectSchemas(child)
-				}
+	for _, kw := range schemaMapKeywords {
+		if named, ok := m[kw].(map[string]any); ok {
+			for _, sub := range named {
+				normalizeSubschema(sub)
 			}
+		}
+	}
+	for _, kw := range schemaKeywords {
+		if sub, ok := m[kw]; ok {
+			normalizeSubschema(sub)
 		}
 	}
 	_, hasProperties := m["properties"]
@@ -95,6 +101,31 @@ func normalizeObjectSchemas(node any) map[string]any {
 		m["required"] = []any{}
 	}
 	return m
+}
+
+// schemaMapKeywords hold a map from a name to a subschema.
+var schemaMapKeywords = []string{"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+
+// schemaKeywords hold one subschema or a list of subschemas.
+var schemaKeywords = []string{
+	"items", "prefixItems", "additionalItems", "additionalProperties",
+	"unevaluatedItems", "unevaluatedProperties", "contains", "propertyNames",
+	"not", "if", "then", "else", "allOf", "anyOf", "oneOf",
+}
+
+// normalizeSubschema normalizes a subschema in place. A boolean schema or
+// any other non-object value is left alone.
+func normalizeSubschema(v any) {
+	switch vv := v.(type) {
+	case map[string]any:
+		normalizeObjectSchemas(vv)
+	case []any:
+		for _, item := range vv {
+			if child, ok := item.(map[string]any); ok {
+				normalizeObjectSchemas(child)
+			}
+		}
+	}
 }
 
 func (s *toolServer) start(ctx context.Context) {
