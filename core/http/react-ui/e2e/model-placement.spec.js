@@ -22,6 +22,18 @@ async function setup(page, { url = page_('qwen3-14b-instruct'), ledger = {}, pla
 
 const entry = (name) => GALLERY.find(e => e.name === name)
 
+// A page of a loaded model whose memory_fit report GET /system returns.
+async function loaded(page, memoryFit) {
+  await mockLedger(page)
+  await mockPlacement(page)
+  // Registered last, so it answers first.
+  await page.route('**/system', route => route.fulfill({
+    json: { loaded_models: [{ id: 'qwen3-14b-instruct', backend: 'llama-cpp', memory_fit: memoryFit }] },
+  }))
+  await page.goto(page_('qwen3-14b-instruct'))
+  await expect(page.getByTestId('placement')).toBeVisible({ timeout: 15_000 })
+}
+
 // The laptop's GPU with plenty of system memory behind it, for the spill cases
 // that are about the GPU and not about running out of memory.
 const laptopBigRam = { ...PROFILES.laptop, ram: { total: 64 * GB, used: 8 * GB, free: 56 * GB, available: 56 * GB, usage_percent: 12 } }
@@ -43,26 +55,72 @@ test.describe('Placement - modes', () => {
   })
 
   test('Auto is the recommended choice and, for a loaded model, says what llama.cpp fitted', async ({ page }) => {
-    await mockLedger(page)
-    await mockPlacement(page)
-    // Registered last, so it answers first. PLACEHOLDER field (utils/autofit.js):
-    // the server does not report it yet.
-    await page.route('**/system', route => route.fulfill({
-      json: { loaded_models: [{ id: 'qwen3-14b-instruct', autofit: { gpu_layers: 30, layers: 40, moe_cpu_layers: 10 } }] },
-    }))
-    await page.goto(page_('qwen3-14b-instruct'))
-    await expect(page.getByTestId('placement')).toBeVisible({ timeout: 15_000 })
+    await loaded(page, { status: 'adjusted', auto_layers: true, gpu_layers: 30, total_layers: 40, expert_host_layers: 10, context_size: 8192, context_requested: 8192 })
     await expect(mode(page, 'auto')).toContainText('Auto (recommended)')
     await expect(page.getByTestId('placement-autofit')).toHaveText('Auto: 30/40 layers on the GPU, experts of 10 layers in system memory.')
+    await expect(page.getByTestId('placement-streaming')).toHaveCount(0)
     // Only for Auto: a placement set by hand is not what fit chose.
     await mode(page, 'custom').click()
     await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+  })
+
+  test('a fit that changed nothing says every layer is on the GPU', async ({ page }) => {
+    await loaded(page, { status: 'unchanged', auto_layers: true, gpu_layers: 41, total_layers: 41, expert_host_layers: 0, context_size: 8192, context_requested: 8192 })
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto: all 41 layers on the GPU.')
+  })
+
+  test('a fit that gave up says why in a plain line', async ({ page }) => {
+    await loaded(page, { status: 'failed', reason: 'no device has enough free memory', auto_layers: true, gpu_layers: 0, total_layers: 41, expert_host_layers: 0 })
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto could not place the model, so the load used the values of the model file: no device has enough free memory')
+  })
+
+  test('a fit that could not measure the model says so', async ({ page }) => {
+    await loaded(page, { status: 'error', auto_layers: true, gpu_layers: 0, total_layers: 0, expert_host_layers: 0 })
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto could not measure the model.')
+  })
+
+  test('no line when the fit is off or the model was not placed by Auto', async ({ page }) => {
+    await loaded(page, { status: 'off', auto_layers: false, gpu_layers: 41, total_layers: 41, expert_host_layers: 0 })
+    await expect(page.getByTestId('placement-auto-hint')).toBeVisible()
+    await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+    await expect(page.getByTestId('placement-streaming')).toHaveCount(0)
+  })
+
+  test('a model read from the SSD says so with the numbers, whatever the placement', async ({ page }) => {
+    await loaded(page, {
+      status: 'adjusted', auto_layers: true, gpu_layers: 30, total_layers: 40, expert_host_layers: 10,
+      fit_stream: 'auto', streaming: true, host_weights_mib: 48128, ram_avail_mib: 22630, moe_cache_mib: 6144,
+      stream_reasons: ['host memory needs 48128 MiB, 22630 MiB available less 2048 MiB: streaming the host weights from the mapped file'],
+    })
+    const line = page.getByTestId('placement-streaming')
+    await expect(line).toContainText('Disk streaming is on.')
+    await expect(line).toContainText('The model needs 47.0 GiB of system memory and 22.1 GiB are available, so experts are read from the SSD. The expert cache on the GPU is 6.0 GiB. Expect slower replies.')
+    // The fit line is Auto's; the SSD line is true of every placement.
+    await expect(page.getByTestId('placement-autofit')).toBeVisible()
+    await mode(page, 'custom').click()
+    await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+    await expect(line).toBeVisible()
+    await mode(page, 'cpu').click()
+    await expect(line).toBeVisible()
+  })
+
+  test('streaming set to On says so when the model fits, and a mode of Off or no streaming has no line', async ({ page }) => {
+    await loaded(page, { status: 'adjusted', auto_layers: true, gpu_layers: 41, total_layers: 41, expert_host_layers: 0, fit_stream: 'on', streaming: true, host_weights_mib: 8192, ram_avail_mib: 32768 })
+    await expect(page.getByTestId('placement-streaming')).toContainText('Streaming is set to On, so experts are read from the SSD even when the model fits in memory.')
+    await expect(page.getByTestId('placement-streaming')).not.toContainText('expert cache')
+  })
+
+  test('a model that fits in memory has no SSD line', async ({ page }) => {
+    await loaded(page, { status: 'unchanged', auto_layers: true, gpu_layers: 41, total_layers: 41, expert_host_layers: 0, fit_stream: 'auto', streaming: false, host_weights_mib: 8192, ram_avail_mib: 32768 })
+    await expect(page.getByTestId('placement-autofit')).toBeVisible()
+    await expect(page.getByTestId('placement-streaming')).toHaveCount(0)
   })
 
   test('a model that is not loaded, or a server that says nothing, has no fit line', async ({ page }) => {
     await setup(page)
     await expect(page.getByTestId('placement-auto-hint')).toBeVisible()
     await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+    await expect(page.getByTestId('placement-streaming')).toHaveCount(0)
   })
 
   test('CPU only writes gpu_layers: 0, says the model runs on the CPU and saves exactly that', async ({ page }) => {
@@ -89,7 +147,7 @@ test.describe('Placement - modes', () => {
     const { patches } = await setup(page)
     await mode(page, 'custom').click()
     await expect(page.getByTestId('placement-layers')).toHaveValue('All')
-    await expect(file(page)).toContainText('gpu_layers: 99999999')
+    await expect(file(page)).toContainText(/gpu_layers: 999(?!\d)/)
     await page.getByTestId('placement-layers').fill('12')
     await expect(file(page).locator('[data-written="true"]', { hasText: 'gpu_layers: 12' })).toBeVisible()
     await expect(mode(page, 'custom')).toContainText('gpu_layers: 12')
@@ -97,24 +155,25 @@ test.describe('Placement - modes', () => {
     await expect.poll(() => patches).toEqual([{ name: 'qwen3-14b-instruct', patch: { gpu_layers: 12 } }])
   })
 
-  test('All layers writes the value LocalAI already uses by default', async ({ page }) => {
+  test('All layers writes 999, which forces every layer, never the 99999999 that means Auto', async ({ page }) => {
     const { patches } = await setup(page)
     await mode(page, 'custom').click()
     await page.getByTestId('placement-layers').fill('7')
     await expect(file(page)).toContainText('gpu_layers: 7')
     await page.getByTestId('placement-all-layers').click()
-    await expect(file(page)).toContainText('gpu_layers: 99999999')
+    await expect(file(page)).toContainText(/gpu_layers: 999(?!\d)/)
+    await expect(file(page)).not.toContainText('99999999')
     await expect(page.getByTestId('placement-layers')).toHaveValue('All')
     await expect(page.getByTestId('placement-all-layers')).toHaveAttribute('aria-pressed', 'true')
     await save(page).click()
-    await expect.poll(() => patches).toEqual([{ name: 'qwen3-14b-instruct', patch: { gpu_layers: 99999999 } }])
+    await expect.poll(() => patches).toEqual([{ name: 'qwen3-14b-instruct', patch: { gpu_layers: 999 } }])
   })
 
   test('typing the word all, in any case, means all layers', async ({ page }) => {
     await setup(page, { url: page_('llama-3.3-70b-instruct-iq2') })
     await expect(page.getByTestId('placement-layers')).toHaveValue('20')
     await page.getByTestId('placement-layers').fill('ALL')
-    await expect(file(page)).toContainText('gpu_layers: 99999999')
+    await expect(file(page)).toContainText(/gpu_layers: 999(?!\d)/)
   })
 
   test('a model already set to all layers opens in Custom with All selected', async ({ page }) => {
@@ -156,7 +215,7 @@ test.describe('Placement - modes', () => {
     await mode(page, 'custom').click()
     await expect(page.getByTestId('placement-slider')).toHaveCount(0)
     await expect(page.getByTestId('placement-no-slider')).toContainText('not reported')
-    await expect(page.getByTestId('placement-no-slider')).toContainText('99999999')
+    await expect(page.getByTestId('placement-no-slider')).toContainText(/which writes 999\./)
   })
 })
 
@@ -478,7 +537,7 @@ test.describe('Placement - Fit it for me', () => {
     await setup(page)
     await page.getByTestId('placement-fit').click()
     await expect(page.getByTestId('placement-applied')).toContainText('Set to all layers')
-    await expect(file(page)).toContainText('gpu_layers: 99999999')
+    await expect(file(page)).toContainText(/gpu_layers: 999(?!\d)/)
   })
 
   test('when not even one layer fits it changes nothing and says what to lower', async ({ page }) => {

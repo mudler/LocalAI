@@ -23,6 +23,15 @@ func readBackendFile(name string) string {
 	return string(b)
 }
 
+// notSwitches are LLAMA_LOCALAI variables a patch reads that do not turn the
+// patch on or off, with the reason. They have no switch in the editor.
+var notSwitches = map[string]string{
+	"LLAMA_LOCALAI_FIT_STREAM":       "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
+	"LLAMA_LOCALAI_RAM_MIB":          "overrides the RAM budget of disk streaming, to test a model that does not fit",
+	"LLAMA_LOCALAI_STREAM_MADV":      "turns off the mapping advice of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_EXPERT_READAHEAD": "turns off the expert read-ahead of disk streaming, for A/B tests",
+}
+
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 	It("lists the switch of each patch that reads a LLAMA_LOCALAI variable", func() {
 		got := map[string]string{}
@@ -56,7 +65,12 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		for _, s := range lc.PatchSwitches {
 			listed[s.Env] = s.Patch
 		}
-		Expect(listed).To(Equal(read), "a patch reads a variable the table lacks, or the table names the wrong patch file")
+		for env, why := range notSwitches {
+			Expect(read).To(HaveKey(env), "notSwitches lists %s, which no patch reads any more", env)
+			Expect(listed).ToNot(HaveKey(env), "%s is in the switch table, so it is not one of notSwitches (%s)", env, why)
+			listed[env] = read[env]
+		}
+		Expect(listed).To(Equal(read), "a patch reads a variable the table lacks, or the table names the wrong patch file; a variable that is no switch goes in notSwitches with a reason")
 	})
 
 	It("has one LocalAI-only bool setting per switch, in the patches group, with its variable and hardware", func() {

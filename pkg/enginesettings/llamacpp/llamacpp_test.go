@@ -702,6 +702,32 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(res.Warnings).To(ConsistOf(ContainSubstring("read by LocalAI")))
 	})
 
+	It("has a disk streaming setting of Auto, On and Off in the Memory group, LocalAI only", func() {
+		var f es.Flag
+		for _, x := range engine.Schema().Flags {
+			if x.Key == "fit_stream" {
+				f = x
+			}
+		}
+		Expect(f.Option).To(Equal("fit_stream"))
+		Expect(f.Target).To(Equal(es.TargetOption))
+		Expect(f.Path).To(Equal("options"))
+		Expect(f.Type).To(Equal(es.TypeEnum))
+		Expect(f.Enum).To(Equal([]string{"auto", "on", "off"}))
+		Expect(f.Default).To(Equal("auto"))
+		Expect(f.Group).To(Equal(lc.GroupMemory))
+		Expect(f.LocalAIOnly).To(BeTrue())
+		Expect(f.CLI).To(BeEmpty())
+		Expect(f.Doc).To(ContainSubstring("LOCALAI_FIT_STREAM"))
+		Expect(f.Doc).To(ContainSubstring("never writes"))
+
+		// The option goes in the file as written and stays out of the command.
+		res, err := engine.BuildCommand(es.Config{"options": []any{"fit_stream:off"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.Command).To(Equal("llama-server"))
+		Expect(res.Warnings).To(ConsistOf(ContainSubstring("read by LocalAI")))
+	})
+
 	It("keeps the paged serving options in the file and out of the command", func() {
 		res, err := engine.BuildCommand(es.Config{"options": []any{"paged_serving:true", "paged_preempt:false", "max_prefill_tokens:512", "parallel:8"}})
 		Expect(err).ToNot(HaveOccurred())

@@ -189,6 +189,19 @@ var flags = []es.Flag{
 		OptionAliases: []string{"fit_params"},
 		OptionalValue: true, BareValue: "on",
 	},
+	// Disk streaming is a patch of LocalAI's llama.cpp backend (fit_stream),
+	// not a llama-server flag. The instance-wide default is the environment
+	// variable LOCALAI_FIT_STREAM; the option of a model wins over it.
+	{
+		Key: "fit_stream", Target: es.TargetOption, Path: "options", Option: "fit_stream",
+		Type: es.TypeEnum, Enum: []string{"auto", "on", "off"}, Default: "auto", Group: GroupMemory, LocalAIOnly: true,
+		Doc: "What to do when the model does not fit in system memory. " +
+			"Auto reads the experts from the SSD only when the model does not fit in memory. " +
+			"On always reads them from the SSD. " +
+			"Off refuses to load such a model, with a clear error, instead of reading from the SSD. " +
+			"The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. " +
+			"Streaming only reads from the SSD and never writes to it.",
+	},
 	{
 		Key: "no_op_offload", Target: es.TargetOption, Path: "options", Option: "no_op_offload",
 		CLI: []string{"--no-op-offload"}, CLINegated: []string{"--op-offload"}, Type: es.TypeBool,

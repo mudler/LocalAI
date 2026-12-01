@@ -117,6 +117,35 @@ test.describe('Runtime tuning: fields', () => {
     expect(patch.options).toEqual(['keep_me:true', 'ubatch:64', 'use_jinja:true', 'fit:off', 'no_op_offload:true'])
   })
 
+  test('disk streaming is a Memory setting of Auto, On and Off that writes fit_stream and says what Off does', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    const streaming = field(page, 'options-fit_stream-field')
+    await expect(page.getByTestId('rt-group-memory')).toContainText('Disk streaming')
+    await expect(streaming).toContainText('What to do when the model does not fit in system memory.')
+    await expect(field(page, 'options-fit_stream-')).toHaveText('Default (Auto)')
+    await expect(field(page, 'options-fit_stream-')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-fit_stream-on')).toHaveText('On')
+    await expect(field(page, 'options-fit_stream-off')).toHaveText('Off')
+    // The rest of the hint, the default of the instance and the promise not to write, is under More.
+    await streaming.locator('summary').click()
+    await expect(streaming).toContainText('LOCALAI_FIT_STREAM')
+    await expect(streaming).toContainText('never writes to it')
+    // It is a setting of LocalAI's backend: no llama-server flag.
+    await page.getByTestId('rt-flags-toggle').click()
+    await expect(field(page, 'options-fit_stream-flag')).toHaveCount(0)
+
+    await field(page, 'options-fit_stream-off').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'fit_stream:off'])
+
+    await field(page, 'options-fit_stream-').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(2)
+    expect(lastPatch(state).options).toEqual(['keep_me:true'])
+  })
+
   test('back to Default removes the setting from the file', async ({ page }) => {
     const state = await open(page)
     await ready(page)

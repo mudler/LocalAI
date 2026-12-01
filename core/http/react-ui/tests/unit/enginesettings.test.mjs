@@ -7,7 +7,7 @@ import {
   rawOptionFor, applyPreset, applyParsed, describeChanges, undoChanges, diffPaths, unflatten,
   optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET, PATCHES_SET, PATCHES_GROUP,
 } from '../../src/utils/engineSettings.js'
-import { isAllLayers } from '../../src/utils/placement.js'
+import { ALL_LAYERS, isAllLayers } from '../../src/utils/placement.js'
 // The answers of the real handlers (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
 import INKLING from '../../e2e/fixtures/engine-llamacpp-parse-inkling.json' with { type: 'json' }
@@ -140,6 +140,30 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   assert.equal(readItem(values, item), true)
   writeItem(values, item, false)
   assert.deepEqual(values.options, ['keep:1', 'localai_moe_group_small:false'])
+  writeItem(values, item, undefined)
+  assert.deepEqual(values.options, ['keep:1'])
+})
+
+test('engine settings: disk streaming is an Auto, On or Off setting of the Memory group that writes fit_stream', () => {
+  const item = byId['options.fit_stream']
+  assert.equal(item.type, 'enum')
+  assert.deepEqual(item.enum, ['auto', 'on', 'off'])
+  assert.equal(item.default, 'auto')
+  assert.equal(item.group, 'memory')
+  assert.equal(item.localAIOnly, true)
+  assert.equal(item.flag, undefined)
+  assert.match(item.doc, /LOCALAI_FIT_STREAM/)
+  assert.ok(groupItems(schema).some(b => b.id === 'memory' && b.items.some(i => i.id === 'options.fit_stream')),
+    'the Memory section draws the setting')
+  const values = { options: ['keep:1'] }
+  assert.equal(readItem(values, item), undefined)
+  for (const mode of ['off', 'on', 'auto']) {
+    assert.deepEqual(validate(item, mode), { ok: true, value: mode })
+    writeItem(values, item, mode)
+    assert.deepEqual(values.options, ['keep:1', `fit_stream:${mode}`])
+    assert.equal(readItem(values, item), mode)
+  }
+  assert.equal(validate(item, 'sometimes').ok, false)
   writeItem(values, item, undefined)
   assert.deepEqual(values.options, ['keep:1'])
 })
@@ -289,8 +313,10 @@ test('engine settings: a preset fills settings, lists them and undoes them', () 
   assert.deepEqual(bigMoe.placement, { mode: 'experts_cpu_all' })
   applyPreset(schema, draft, bigMoe, '-ot:\\.ffn_.*_exps.*=CPU')
   assert.equal(draft.flash_attention, 'on')
-  // "All layers" is stored as the short value, not the 99999999 sentinel, and still reads as all layers.
+  // "All layers" is stored as 999, not the 99999999 sentinel that the llama.cpp backend reads as Auto,
+  // and a file that still holds the sentinel reads as all layers.
   assert.equal(draft.gpu_layers, 999)
+  assert.equal(draft.gpu_layers, ALL_LAYERS)
   assert.equal(isAllLayers(draft.gpu_layers), true)
   assert.equal(isAllLayers(99999999), true)
   assert.equal(isAllLayers(998), false)

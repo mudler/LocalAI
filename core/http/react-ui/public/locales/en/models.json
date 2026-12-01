@@ -749,7 +749,19 @@
       "all": "Auto: all {{total}} layers on the GPU.",
       "someMoe": "Auto: {{gpu}}/{{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
       "allMoe": "Auto: all {{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
-      "cpu": "Auto: all {{total}} layers on the CPU."
+      "cpu": "Auto: all {{total}} layers on the CPU.",
+      "failed": "Auto could not place the model, so the load used the values of the model file: {{reason}}",
+      "failedNoReason": "Auto could not place the model, so the load used the values of the model file.",
+      "error": "Auto could not measure the model: {{reason}}",
+      "errorNoReason": "Auto could not measure the model."
+    },
+    "streaming": {
+      "title": "Disk streaming is on.",
+      "noFit": "The model needs {{need}} of system memory and {{avail}} are available, so experts are read from the SSD.",
+      "on": "Streaming is set to On, so experts are read from the SSD even when the model fits in memory.",
+      "plain": "Experts are read from the SSD.",
+      "cache": "The expert cache on the GPU is {{size}}.",
+      "slow": "Expect slower replies."
     },
     "title": "Placement",
     "runOn": "Run this model on",

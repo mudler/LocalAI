@@ -70,6 +70,7 @@
             "threads": "Threads",
             "options_threads_batch": "Batch threads",
             "options_fit": "Fit to free memory",
+            "options_fit_stream": "Disk streaming",
             "options_no_op_offload": "No op offload",
             "parameters_temperature": "Temperature",
             "parameters_top_p": "Top-p",
@@ -598,7 +599,8 @@
             "options_localai_rdna35_q6k_mmq": "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo.",
             "options_localai_rdna35_fa_wmma_nogqa": "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
             "options_localai_metal_moe_fewrow": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
-            "options_localai_metal_fa_gqa": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context."
+            "options_localai_metal_fa_gqa": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context.",
+            "options_fit_stream": "What to do when the model does not fit in system memory. Auto reads the experts from the SSD only when the model does not fit in memory. On always reads them from the SSD. Off refuses to load such a model, with a clear error, instead of reading from the SSD. The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. Streaming only reads from the SSD and never writes to it."
         },
         "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing.",
         "patches": {

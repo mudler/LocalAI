@@ -415,6 +415,22 @@
       "group": "memory"
     },
     {
+      "key": "fit_stream",
+      "target": "option",
+      "path": "options",
+      "option": "fit_stream",
+      "type": "enum",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ],
+      "default": "auto",
+      "doc": "What to do when the model does not fit in system memory. Auto reads the experts from the SSD only when the model does not fit in memory. On always reads them from the SSD. Off refuses to load such a model, with a clear error, instead of reading from the SSD. The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. Streaming only reads from the SSD and never writes to it.",
+      "group": "memory",
+      "localai_only": true
+    },
+    {
       "key": "no_op_offload",
       "target": "option",
       "path": "options",

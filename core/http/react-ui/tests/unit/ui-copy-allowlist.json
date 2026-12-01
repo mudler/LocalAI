@@ -11,6 +11,7 @@
   "media:voiceLibrary.api.endpointNote": "not shown by the host UI: the voice add-on carries its own copy; developer API note",
   "modelEditor:tabs.yaml": "admin: the model editor edits the model configuration file",
   "modelEditor:tabs.yamlDescription": "admin: the model editor edits the model configuration file",
+  "modelEditor:engineSettings.fieldHints.options_fit_stream": "admin: the engine settings of the model editor name the environment variable that sets the default of the whole instance, which the admin sets where LocalAI starts",
   "tools:form.uploadHint": "admin: the file types a fine-tuning dataset upload accepts",
   "tools:fineTune.badConfig": "admin: the format of the configuration this page exports",
   "traffic:usage.sourceAdmin": "admin: says which request facts the usage records keep",
