@@ -211,6 +211,22 @@ var _ = Describe("Load progress from the backend", func() {
 		Expect(lp.count()).To(Equal(2*loadProgressMaxTimeouts + 1))
 	})
 
+	It("reads the pid of a backend without holding the supervisor lock", func() {
+		// The pid comes from the process manager, which reads a file.
+		var heldDuringRead bool
+		s.pidOf = func(*backendProcess) int {
+			if s.mu.TryLock() {
+				s.mu.Unlock()
+			} else {
+				heldDuringRead = true
+			}
+			return 4242
+		}
+		lp.set(&pb.LoadProgressResponse{Reported: false}, nil)
+		s.sampleOperationProgress(context.Background(), base)
+		Expect(heldDuringRead).To(BeFalse())
+	})
+
 	It("does not dial a backend that does not answer health checks yet", func() {
 		s.mu.Lock()
 		s.processes["model#0"].serving = false

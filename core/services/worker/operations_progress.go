@@ -101,11 +101,12 @@ func (s *backendSupervisor) runOperationProgress(ctx context.Context) {
 }
 
 // sampleOperationProgress takes one sample of every load whose process
-// exists. The reads run outside s.mu: they touch the filesystem.
+// exists. The reads run outside s.mu: they touch the filesystem. That includes
+// the pid, which the process manager reads from a file.
 func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now time.Time) {
 	type target struct {
 		op   *loadOperation
-		pid  int
+		bp   *backendProcess
 		addr string
 		// ask is true when the backend should be asked for its load
 		// progress: it answers health checks and did not refuse the RPC.
@@ -118,7 +119,7 @@ func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now tim
 		if !ok || (op.instance != "" && bp.instance != op.instance) {
 			continue
 		}
-		targets = append(targets, target{op: op, pid: s.processPID(bp), addr: bp.addr,
+		targets = append(targets, target{op: op, bp: bp, addr: bp.addr,
 			ask: bp.serving && !op.progress.loadUnsupported})
 	}
 	s.mu.Unlock()
@@ -128,8 +129,8 @@ func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now tim
 	var wg sync.WaitGroup
 	for _, t := range targets {
 		wg.Go(func() {
-			if t.pid > 0 {
-				if n, ok := s.readBytes(t.pid); ok {
+			if pid := s.processPID(t.bp); pid > 0 {
+				if n, ok := s.readBytes(pid); ok {
 					s.mu.Lock()
 					t.op.progress.observeReadBytes(n, now)
 					s.mu.Unlock()
