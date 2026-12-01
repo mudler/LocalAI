@@ -13,8 +13,8 @@ import (
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/pkg/downloader"
+	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/system"
-	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/LocalAI/pkg/vram"
 	"github.com/mudler/LocalAI/pkg/xsync"
 	"github.com/mudler/xlog"
@@ -33,7 +33,9 @@ import (
 // See https://github.com/mudler/LocalAI/issues/10665
 func validateGalleryConfigURL(rawURL string) error {
 	if isPlainHTTPURL(rawURL) {
-		return utils.ValidateExternalURL(rawURL)
+		// The read goes through the environment proxy when one applies, and
+		// then a name that only the proxy can resolve is fine.
+		return httpclient.ValidateExternalURLWithProxy(rawURL)
 	}
 	return nil
 }

@@ -79,6 +79,12 @@ func IsPublicIP(ip net.IP) bool {
 // Server-Side Request Forgery (SSRF) where a user-supplied URL could be used
 // to probe internal services or cloud metadata endpoints.
 func ValidateExternalURL(rawURL string) error {
+	return validateURL(rawURL, false)
+}
+
+// validateURL is ValidateExternalURL. With allowUnresolved, a host name that
+// does not resolve here passes; see ValidateProxiedURL.
+func validateURL(rawURL string, allowUnresolved bool) error {
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -104,6 +110,9 @@ func ValidateExternalURL(rawURL string) error {
 
 	ips, err := net.LookupHost(hostname)
 	if err != nil {
+		if allowUnresolved && net.ParseIP(hostname) == nil {
+			return nil
+		}
 		return fmt.Errorf("failed to resolve hostname: %w", err)
 	}
 	for _, ipStr := range ips {

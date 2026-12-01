@@ -213,8 +213,13 @@ func (uri URI) ReadWithAuthorizationAndCallback(ctx context.Context, basePath st
 // and the connection goes to an address that was checked, so neither a
 // redirect nor a second DNS answer can reach a loopback, private, link-local
 // or metadata address. A caller that validated the URL before the read needs
-// this, because net/http follows redirects without asking the caller. Local
-// file reads behave as in ReadWithAuthorizationAndCallback.
+// this, because net/http follows redirects without asking the caller.
+//
+// When HTTP_PROXY, HTTPS_PROXY and NO_PROXY send a request to a proxy, the
+// request goes through the proxy (httpclient.WithEnvironmentProxy). Its URL
+// and every redirect hop are still checked, but the proxy makes the
+// connection, so the address is not pinned. Local file reads behave as in
+// ReadWithAuthorizationAndCallback.
 func (uri URI) ReadExternalWithCallback(ctx context.Context, basePath string, f func(url string, i []byte) error) error {
 	return uri.read(ctx, basePath, "", externalReadHTTPClient(), f)
 }
@@ -562,10 +567,11 @@ var (
 
 // externalReadTransport returns the base transport of externalReadHTTPClient.
 // The transport httpclient builds for WithExternalOnly dials only addresses
-// that pass the external URL policy. Tests replace it to reach an in-process
-// server.
-var externalReadTransport = func() http.RoundTripper {
-	return httpclient.New(httpclient.WithExternalOnly()).Transport
+// that pass the external URL policy. With WithEnvironmentProxy, a request that
+// HTTP_PROXY, HTTPS_PROXY and NO_PROXY send to a proxy goes there instead,
+// after its URL is checked. Tests replace it to reach an in-process server.
+var externalReadTransport = func(headerTimeout time.Duration) http.RoundTripper {
+	return httpclient.New(httpclient.WithExternalOnly(), httpclient.WithEnvironmentProxy(), httpclient.WithResponseHeaderTimeout(headerTimeout)).Transport
 }
 
 func externalReadHTTPClient() *http.Client {
@@ -573,10 +579,7 @@ func externalReadHTTPClient() *http.Client {
 	defer externalReadClientMu.Unlock()
 	if externalReadClientCached == nil || externalReadClientTimeout != DownloadResponseHeaderTimeout {
 		externalReadClientTimeout = DownloadResponseHeaderTimeout
-		base := externalReadTransport()
-		if t, ok := base.(*http.Transport); ok && externalReadClientTimeout > 0 {
-			t.ResponseHeaderTimeout = externalReadClientTimeout
-		}
+		base := externalReadTransport(externalReadClientTimeout)
 		// The credentials wrapper keeps stored credentials working for these
 		// reads. It only adds headers and hands the request to base, so the
 		// validated dial of base stays in place. httpclient leaves a custom
@@ -584,6 +587,7 @@ func externalReadHTTPClient() *http.Client {
 		externalReadClientCached = httpclient.New(
 			httpclient.WithFollowRedirects(),
 			httpclient.WithExternalOnly(),
+			httpclient.WithEnvironmentProxy(),
 			httpclient.WithTransport(credentials.Transport(base)),
 		)
 	}
