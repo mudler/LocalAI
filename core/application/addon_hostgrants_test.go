@@ -376,11 +376,11 @@ var _ = Describe("host grants on the owner", func() {
 			c.AddonHostUIGrantsWithoutAuth = false
 			c.Addons.FirstInstall = firstinstall.Pending(ownerData, dir)
 		}
-		a, stop := startOwner(noAuth)
+		_, stop := startOwner(noAuth)
 		stop()
 		// The first add-on may be installed on a subsequent server start.
 		Expect(firstinstall.Pending(ownerData, dir)).To(BeFalse())
-		a, stop = startOwner(noAuth)
+		a, stop := startOwner(noAuth)
 		g := a.addonGrants
 		Expect(g.lockedReason).To(Equal(gateway.LockedNoAuth))
 		r := packages.PackageReceipt{SourceID: catalog.OfficialLibraryID, SourceURL: catalog.OfficialLibraryURL, Verification: "sha256+sigstore", Digest: digests["/1.2.3.tar"]}
@@ -404,9 +404,9 @@ var _ = Describe("host grants on the owner", func() {
 	})
 
 	It("does not seed egress on a legacy permissive owner, but accepts explicit grants", func() {
-		a, stop := startOwner(func(c *config.ApplicationConfig) { c.ChatsEgressCeiling, c.ChatsEgressDefault = "all", "all" })
+		_, stop := startOwner(func(c *config.ApplicationConfig) { c.ChatsEgressCeiling, c.ChatsEgressDefault = "all", "all" })
 		stop()
-		a, _ = startOwner(func(c *config.ApplicationConfig) { c.Addons.FirstInstall = true })
+		a, _ := startOwner(func(c *config.ApplicationConfig) { c.Addons.FirstInstall = true })
 		snap, err := a.addonHostSettings.Snapshot(human())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(snap.Migration.Source).To(Equal("effective-host-config"))
