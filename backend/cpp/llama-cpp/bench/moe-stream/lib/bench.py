@@ -129,7 +129,8 @@ def run(args):
                     piece = ""
                     if "delta" in ch:
                         d = ch["delta"] or {}
-                        piece = (d.get("content") or "") + (d.get("reasoning_content") or "")
+                        # content, reasoning_content or reasoning, whichever the server uses
+                        piece = "".join(v for k, v in d.items() if k != "role" and isinstance(v, str))
                     else:
                         piece = ch.get("text") or ""
                     if piece:
