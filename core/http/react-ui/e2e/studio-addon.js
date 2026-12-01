@@ -75,5 +75,23 @@ export async function installStudioAddons(page, { ids = ['studio', 'talk'], ...o
       body: fs.readFileSync(path.join(dir, file)),
     })
   })
-  return mockAddons(page, { apps: ids.map(id => packagedApp(id)), ...options })
+  const state = await mockAddons(page, { apps: ids.map(id => packagedApp(id)), ...options })
+  if (ids.includes('studio')) await stubStudioHistory(page)
+  return state
+}
+
+// The Studio page reads and writes its history through its own page tools
+// (ui-history-*). No Studio executable runs behind the specs, so the dispatch
+// stub of mockAddons refuses those reads with 403, and the browser logs each
+// refusal as a console error.
+// Answer them here with a refusal in the payload, so no request fails. The
+// Studio then keeps the history in the browser, under the plain keys the
+// specs read. Other dispatches go on to the next handler.
+async function stubStudioHistory(page) {
+  await page.route('**/api/addons/dispatch', route => {
+    let body = {}
+    try { body = route.request().postDataJSON() || {} } catch { /* not JSON */ }
+    if (body.addonId !== 'studio' || !String(body.arguments?.tool || '').startsWith('ui-history-')) return route.fallback()
+    return route.fulfill({ json: { payload: { ok: false, error: 'no history in the test server' } } })
+  })
 }
