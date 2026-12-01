@@ -989,6 +989,15 @@
 .action-menu__item:hover:not(:disabled) .action-menu__icon { color: var(--dk-text); }
 .action-menu__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .action-menu__shortcut { flex: none; color: var(--dk-muted); font-family: var(--dk-font-mono); font-size: var(--fs-meta); }
+/* An item with a description: the label, and under it one quieter line. */
+.action-menu__item--described { align-items: flex-start; padding-block: 8px; }
+.action-menu__item--described .action-menu__icon { margin-top: 2px; }
+.action-menu__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.action-menu__desc { color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 400; line-height: 1.35; white-space: normal; }
+/* One choice of a set: the check shows on the chosen item and keeps its room
+   on the others, so the labels line up. */
+.action-menu__check { color: var(--dk-accent-text); }
+.action-menu__check.is-off { visibility: hidden; }
 .action-menu__item.is-danger,
 .action-menu__item.is-danger .action-menu__icon { color: var(--dk-error-text); }
 .action-menu__item.is-danger:hover:not(:disabled),

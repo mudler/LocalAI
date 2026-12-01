@@ -402,5 +402,51 @@
     "toastDone_other": "{{name}}에 연결했습니다. 모델 {{count}}개를 추가했습니다.",
     "toastSkipped": "모델 {{count}}개는 추가되지 않았습니다.",
     "toastSkipped_other": "모델 {{count}}개는 추가되지 않았습니다."
+  },
+  "host": {
+    "chipAria": "호스트: {{summary}}. 메모리, GPU, 디스크를 표시합니다.",
+    "gpu": "GPU",
+    "memory": "메모리",
+    "disk": "디스크",
+    "noGpu": "찾을 수 없음",
+    "ramValue": "{{total}} 중 {{free}} 사용 가능",
+    "diskValue": "{{total}} 중 {{free}} 사용 가능",
+    "memoryShort": "메모리 {{memory}}",
+    "cluster": "{{node}}의 {{memory}} ({{nodes}}개 노드 중 가장 큼)",
+    "node": "{{node}}의 {{memory}}",
+    "diskText": "모델 디스크 {{total}} 중 {{free}} 사용 가능. {{low}}"
+  },
+  "add": {
+    "menuLabel": "모델을 추가하는 방법",
+    "writeLabel": "구성 작성",
+    "writeDescription": "백엔드, 파일, 옵션을 직접 설정합니다.",
+    "importLabel": "모델 가져오기",
+    "importDescription": "Hugging Face 참조, URL 또는 이 호스트의 경로에서 가져옵니다.",
+    "remoteDescription": "다른 서버나 서비스에서 실행되는 모델을 사용합니다."
+  },
+  "toolbar": {
+    "contextButton": "컨텍스트 {{size}}",
+    "contextTitle": "컨텍스트 길이",
+    "contextHelp": "이 페이지의 크기와 적합성은 이 컨텍스트 길이로 추정합니다.",
+    "filtersAria": "필터, {{count}}개 적용됨",
+    "clearAll": "모두 지우기",
+    "done": "완료",
+    "useCases": "사용 사례",
+    "backend": "백엔드",
+    "activeLabel": "적용된 필터",
+    "remove": "필터 제거: {{name}}",
+    "clear": "지우기",
+    "backendChip": "백엔드: {{name}}",
+    "everyBuild": "모든 빌드",
+    "p2pSource": "P2P 소스",
+    "basisGpu": "GPU 메모리 {{memory}} 기준",
+    "basisRam": "메모리 {{memory}} 기준",
+    "basisCluster": "{{node}}의 {{memory}} 기준",
+    "keysTitle": "키보드 단축키",
+    "keysButtonTitle": "키보드 단축키 (?)",
+    "keysOpen": "모델 페이지 열기",
+    "keysHelp": "이 목록 표시",
+    "densityTitle": "좁은 행 (D)",
+    "reloadTitle": "디스크에서 모델 구성을 다시 읽기"
   }
 }

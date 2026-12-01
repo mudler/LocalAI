@@ -10,9 +10,11 @@
 
 /* --- Header -------------------------------------------------------------- */
 
-/* PageHeader: the title, one line, the disk and the add actions. Then one
-   underline row of tabs, the same as Administration's. */
-.models-head.page-header { flex: none; margin-bottom: var(--sp-6); }
+/* PageHeader: the title with the view switcher beside it (the kit's compact
+   hub tabs, counts kept), and on the right the host chip and the add menu. */
+.models-head.page-header { flex: none; align-items: center; margin-bottom: var(--sp-5); }
+.models-head .page-title-row { flex-wrap: nowrap; gap: var(--sp-5); min-width: 0; }
+.models-head .models-tabs { flex: none; }
 .models-bar__actions {
   display: flex;
   align-items: center;
@@ -21,75 +23,37 @@
   gap: var(--sp-2);
 }
 
-.models-tabsrow {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  margin-bottom: var(--sp-5);
-  box-shadow: inset 0 -1px 0 var(--dk-edge);
-}
-.models-tabsrow__count {
-  margin-left: auto;
-  font-size: var(--fs-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--dk-muted);
-}
-.models-page .models-tabs {
-  flex: none;
-  gap: var(--sp-6);
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.models-page .models-tabs .dk-hubtab {
-  height: 40px;
-  padding: 0;
-  gap: var(--sp-2);
-  border-radius: 0;
-  background: transparent;
-  color: var(--dk-muted);
-  font: 500 var(--fs-small) / 1 var(--font-sans);
-  transition: color var(--dur-instant) var(--ease-out);
-}
-.models-page .models-tabs .dk-hubtab:hover { background: transparent; color: var(--dk-text); }
-.models-page .models-tabs .dk-hubtab[aria-current="page"] {
-  background: transparent;
-  color: var(--dk-text);
-  box-shadow: inset 0 -2px 0 currentColor;
-}
-.models-page .models-tabs .dk-hubtab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.models-page .models-tabs .dk-hubtab-count { background: var(--dk-inset); font-family: var(--font-sans); }
+/* --- Host chip ------------------------------------------------------------ */
 
-/* --- Disk strip ---------------------------------------------------------- */
-
+/* A chip of the control height: what is free on the models disk and a thin
+   bar. It opens "Your host". */
 .ledger-disk {
   display: inline-flex;
   align-items: center;
   gap: var(--dk-space-2);
-  min-height: 40px;
-  padding: 4px var(--dk-space-3);
+  height: var(--ctl-h);
+  padding: 0 var(--dk-space-3);
   border: 1px solid var(--dk-control-edge);
   border-radius: var(--dk-radius-2);
   background: var(--dk-card);
   color: var(--dk-text);
-  font: var(--dk-weight-semibold) var(--dk-text-13) / 1.1 var(--dk-font-body);
+  font: var(--dk-weight-semibold) var(--dk-text-13) / 1 var(--dk-font-body);
+  white-space: nowrap;
   cursor: pointer;
-  text-align: left;
   transition: background-color var(--dk-dur-1) ease, transform var(--dk-dur-1) var(--dk-ease-out);
 }
-.ledger-disk:hover { background: var(--dk-hover); }
+.ledger-disk:hover, .ledger-disk[aria-expanded="true"] { background: var(--dk-hover); }
 .ledger-disk:active { transform: scale(var(--dk-press-scale-nav)); }
+.ledger-disk:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ledger-disk[data-low="true"] { border-color: var(--dk-warn); }
 .ledger-disk__icon { color: var(--dk-muted); font-size: 16px; }
-.ledger-disk__text { display: grid; gap: 1px; white-space: nowrap; }
 .ledger-disk__free { font-variant-numeric: tabular-nums; }
 .ledger-disk__low { font-size: var(--dk-text-12); font-weight: var(--dk-weight-semibold); color: var(--dk-warn-text); }
 .ledger-disk__bar {
   flex: none;
   display: flex;
-  width: 72px;
-  height: 8px;
+  width: 48px;
+  height: 6px;
   border-radius: var(--dk-radius-pill);
   background: var(--dk-inset);
   box-shadow: inset 0 0 0 1px var(--dk-edge);
@@ -99,44 +63,41 @@
 .ledger-disk__fill { display: block; flex: none; width: var(--ledger-fit, 0%); height: 100%; }
 .ledger-disk__fill--other { background: var(--dk-control-edge); opacity: .55; }
 .ledger-disk__fill--models { background: var(--dk-accent); }
-.ledger-disk[data-low="true"] .ledger-disk__fill--models { background: var(--dk-warn); }
-.ledger-disk__chev { color: var(--dk-muted); font-size: 14px; }
+.ledger-disk[data-low="true"] .ledger-disk__fill--models,
+.host-pop__bar[data-low="true"] .ledger-disk__fill--models { background: var(--dk-warn); }
 
-/* --- Controls ------------------------------------------------------------ */
+/* "Your host": the GPU, the memory and the disk, the cleanup, and on Explore
+   the models that fit best. */
+.host-pop.popover { width: 400px; max-height: min(640px, 80vh); }
+.host-pop__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); overflow-y: auto; }
+.host-pop__title {
+  margin: 0;
+  font: 600 var(--fs-meta) / var(--lh-meta) var(--font-sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--dk-muted);
+}
+.host-pop__facts { display: grid; gap: var(--sp-2); margin: 0; }
+.host-pop__fact { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; }
+.host-pop__fact dt { font-size: var(--fs-meta); color: var(--dk-muted); }
+.host-pop__fact dd { margin: 0; font-size: var(--fs-small); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.host-pop__bar { width: 100%; height: 8px; }
+.host-pop__actions { display: flex; }
+.host-pop__more { padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); }
 
+/* --- Toolbar --------------------------------------------------------------- */
+
+/* One row: the library, the search, the context, Filters and the density. */
 .ledger-controls {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--dk-space-3);
-  margin-bottom: var(--dk-space-3);
-}
-
-/* On a desk the filters sit in the row; the sheet wrapper is transparent and
-   its phone-only parts are hidden. The facet row takes a line of its own. */
-.models-filters__sheet { display: contents; }
-.models-filters__sheet > .ledger-controls__row--facets { flex: 1 1 100%; min-width: 0; }
-.models-filters__toggle,
-.models-filters__scrim,
-.models-filters__sheet-head { display: none; }
-.models-filters__sheet-title { margin: 0; font: 600 var(--fs-section) / var(--lh-section) var(--font-sans); }
-
-.ledger-controls__row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--dk-space-3);
-}
-
-.ledger-controls__end {
-  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--dk-space-2);
-  margin-left: auto;
+  margin-bottom: var(--dk-space-2);
 }
 
-.ledger-search { flex: 1 1 280px; min-width: 200px; max-width: 520px; }
+.ledger-search { position: relative; flex: 1 1 280px; min-width: 160px; }
 .ledger-search .dk-input { width: 100%; padding-right: 44px; }
 .ledger-search__key {
   position: absolute;
@@ -146,47 +107,62 @@
   pointer-events: none;
 }
 
-.ledger-refine {
+.models-filters-btn__n { margin-left: var(--sp-1); }
+
+/* The Filters popover: a head, the groups, and Clear all / Done. */
+.models-filter-pop.popover { width: 420px; max-height: min(600px, 80vh); }
+.models-filter-pop__head { flex: none; padding: var(--sp-4) var(--sp-4) 0; }
+.models-filter-pop__title { margin: 0; font: 600 var(--fs-section) / var(--lh-section) var(--font-sans); }
+.models-filter-pop__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); overflow-y: auto; }
+.models-filter-pop__foot {
+  flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--dk-space-3) var(--dk-space-4);
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--dk-edge);
+}
+.models-filter-pop__section { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.models-filter-pop__section--row { flex-direction: row; align-items: center; justify-content: space-between; }
+.models-filter-pop__legend {
+  margin: 0;
+  font: 600 var(--fs-meta) / var(--lh-meta) var(--font-sans);
+  color: var(--dk-muted);
+}
+
+.ledger-refine {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--dk-space-1);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .ledger-refine .filter-bar-group__toggle {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--dk-space-2);
+  gap: var(--dk-space-3);
   width: auto;
+  min-height: 36px;
   padding: 0;
   font-size: var(--dk-text-13);
   color: var(--dk-text);
   cursor: pointer;
 }
 
-.ledger-density { margin-left: auto; }
-.ledger-density .dk-seg { width: 36px; padding: 0; justify-content: center; }
-
 /* The backend filter is a ListPicker chip. */
-.models-filters__backend { flex: 0 0 auto; min-width: 0; }
+.models-filters__backend { flex: none; }
+.models-filters__backend > .list-picker { align-self: flex-start; }
 
-/* Facets: one row that scrolls sideways instead of wrapping into a block. */
-.ledger-controls__row--facets { flex-wrap: nowrap; }
-
+/* Use cases: chips that wrap inside the popover. */
 .ledger-facets {
   display: flex;
-  flex: 1 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
-  gap: var(--dk-space-1);
-  padding: 3px 24px 7px 3px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  /* The row can be longer than the page is wide. A soft end says so, so a chip
-     is never cut in half without a hint that more follow. */
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  gap: var(--dk-space-2);
 }
 
 .ledger-facet { flex: none; }
@@ -199,19 +175,46 @@
 .dk-chip[aria-pressed="true"] .ledger-facet__count { color: inherit; }
 .ledger-facet__count[data-stale="true"] { opacity: .55; }
 
+/* The context length: a slider with its value, in the Context popover (and
+   as one line in the phone sheet). */
 .models-filters__context {
-  flex: none;
   display: flex;
   align-items: center;
-  gap: var(--dk-space-2);
-  width: 260px;
-  margin-left: auto;
+  gap: var(--dk-space-3);
+  width: 100%;
 }
 .models-filters__context label {
+  flex: none;
   font: 500 var(--fs-meta) / 1 var(--font-sans);
   color: var(--dk-muted);
 }
 .models-filters__context .dk-range-wrap { flex: 1; min-width: 0; }
+.models-context-pop.popover { width: 320px; }
+.models-context-pop__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+.models-context-pop__help { margin: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
+
+/* The line under the toolbar: the chips in force and Clear (or the row
+   count), and the basis of the fit at the right. */
+.models-active {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: 32px;
+  margin-bottom: var(--dk-space-2);
+}
+.models-active__chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.models-active__chip { gap: var(--sp-1); }
+.models-active__x { font-size: var(--fs-meta); color: var(--dk-muted); }
+.models-active__chip:hover .models-active__x { color: var(--dk-text); }
+.models-active__count,
+.models-active__basis {
+  font-size: var(--dk-text-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--dk-muted);
+}
+.models-active__basis { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .ledger-states { max-width: 100%; }
 
@@ -267,8 +270,6 @@
   position: relative;
 }
 
-.ledger-bar { flex: none; justify-content: space-between; flex-wrap: nowrap; margin-bottom: var(--dk-space-2); min-height: 28px; }
-.ledger-bar__basis { font-size: var(--dk-text-12); color: var(--dk-muted); }
 .ledger-bar__count {
   font: var(--dk-weight-regular) var(--dk-text-12) / 1 var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -277,18 +278,31 @@
 .ledger-bar__count--foot { margin: var(--dk-space-2) 0 0; line-height: 1.5; }
 .ledger-bar__warn { color: var(--dk-warn-text); }
 
-.ledger-pager { flex: none; justify-content: center; margin-top: var(--dk-space-2); }
+.ledger-pager { flex: none; justify-content: center; margin: 0; }
 
-.ledger-keys {
+/* Under the table: the pager in the middle, the shortcuts button at the end. */
+.ledger-foot {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dk-space-2) var(--dk-space-4);
-  margin: var(--dk-space-3) 0 0;
-  font-size: var(--dk-text-12);
-  color: var(--dk-muted);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--dk-space-3);
+  min-height: 36px;
+  margin-top: var(--dk-space-2);
 }
-.ledger-keys span { display: inline-flex; align-items: center; gap: 4px; }
+.ledger-foot > .ledger-pager { grid-column: 2; }
+.ledger-foot__end { grid-column: 3; justify-self: end; }
+.ledger-foot--installed { grid-template-columns: minmax(0, 1fr) auto; }
+.ledger-foot--installed .ledger-bar__count--foot { margin: 0; }
+.ledger-foot--installed .ledger-foot__end { grid-column: 2; }
+
+/* The list of shortcuts the "?" button and key open. */
+.models-keys-pop__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+.models-keys-pop__title { margin: 0; font: 600 var(--fs-small) / var(--lh-small, 1.4) var(--font-sans); }
+.models-keys-pop__list { display: grid; gap: var(--sp-2); margin: 0; }
+.models-keys-pop__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+.models-keys-pop__row dt { display: flex; gap: 4px; }
+.models-keys-pop__row dd { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); }
 
 /* --- Table --------------------------------------------------------------- */
 
@@ -395,8 +409,7 @@ tr[data-selected="true"] .ledger-mark {
 .ledger-group__count { margin-left: auto; font-family: var(--font-sans); font-weight: var(--dk-weight-regular); font-variant-numeric: tabular-nums; }
 
 /* Skeleton rows keep the table's own shape while the gallery loads. */
-.ledger-skeleton .dk-skeleton, .zero-pane__hero .dk-skeleton { display: block; height: 12px; border-radius: var(--r-sm); background: var(--dk-hover); }
-.zero-pane__hero .dk-skeleton--title { width: 60%; height: 24px; }
+.ledger-skeleton .dk-skeleton { display: block; height: 12px; border-radius: var(--r-sm); background: var(--dk-hover); }
 .ledger-skeleton__name { width: 55%; margin-bottom: 8px; }
 .ledger-skeleton__sub { width: 35%; height: 10px !important; }
 .ledger-skeleton__action { width: 72px; margin-left: auto; height: 28px !important; border-radius: var(--dk-radius-1) !important; }
@@ -682,45 +695,25 @@ tr[data-selected="true"] .ledger-mark {
 .ledger-confirm__warn { color: var(--dk-warn-text); }
 
 /* --- Room for the controls ------------------------------------------------
-   Tabs choose the view, so they are the larger and more strongly marked
-   control; filters narrow what the view shows and stay a step smaller. Every
-   control here has a hit area of at least 36px, tabs 40px. */
+   Every control here has a hit area of at least 36px, 44px on a phone. */
 
-.models-page .cat-bar { margin-bottom: var(--dk-space-3); }
-
-.models-page .ledger-controls { gap: var(--dk-space-3) var(--dk-space-4); margin-bottom: var(--dk-space-4); }
-.models-page .ledger-controls__row { gap: var(--dk-space-3) var(--dk-space-4); }
-
-/* Toggles: the label is part of the target. */
-.models-page .ledger-refine { gap: var(--dk-space-2) var(--dk-space-5); }
-.models-page .ledger-refine .filter-bar-group__toggle { min-height: 40px; gap: var(--dk-space-3); }
-
-/* Facet chips: taller, and spaced so neighbours are not hit by mistake. */
-.models-page .ledger-facets { gap: var(--dk-space-2); padding: 4px 32px 8px 4px; }
-.models-page .ledger-facets .dk-chip { height: 36px; padding: 0 var(--dk-space-4); }
-.models-page .ledger-facets .dk-chip[aria-pressed="true"] {
+/* Facet chips: spaced so neighbours are not hit by mistake. */
+.ledger-facets .dk-chip { height: 36px; padding: 0 var(--dk-space-3); }
+.ledger-facets .dk-chip[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dk-accent-text) 40%, transparent);
 }
-
-/* The density segment. */
-.models-page .ledger-density { padding: 4px; }
-.models-page .ledger-density .dk-seg { width: 40px; height: 36px; }
-
-.models-page .ledger-bar { margin-bottom: var(--dk-space-3); min-height: 32px; }
 
 @media (max-width: 640px) {
   /* Thumb-sized targets. */
   .models-page .models-tabs .dk-hubtab { height: 44px; }
-  .models-page .ledger-refine .filter-bar-group__toggle { min-height: 44px; }
-  .models-page .ledger-facets .dk-chip { height: 40px; }
-  .models-page .ledger-density .dk-seg { width: 44px; height: 40px; }
+  .ledger-refine .filter-bar-group__toggle { min-height: 44px; }
+  .ledger-facets .dk-chip { height: 44px; }
 }
 
 /* --- Narrow ---------------------------------------------------------------- */
 
 @media (max-width: 1100px) {
   .ledger { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); }
-  .models-filters__context { width: 200px; }
 }
 
 @media (max-width: 900px) {
@@ -731,59 +724,59 @@ tr[data-selected="true"] .ledger-mark {
   /* A selected model is the page; the table steps aside and comes back with
      the close button. With nothing selected the table is the page. */
   .ledger--detail .ledger__table-col { display: none; }
-  .ledger:not(.ledger--detail) .ledger__pane { display: none; }
   .ledger__pane { overflow: visible; }
-  .ledger-controls__row--facets { flex-wrap: wrap; }
-  .models-filters__context { width: 100%; margin-left: 0; }
-  .ledger-density { margin-left: 0; }
   /* With a model open the inspector is the page; the controls above it would
      only push it down. */
-  .models-page:has(.ledger--detail) .ledger-controls { display: none; }
-  .ledger-bar { flex-wrap: wrap; }
-  .ledger-bar__basis { display: none; }
+  .models-page:has(.ledger--detail) .ledger-controls,
+  .models-page:has(.ledger--detail) .models-active { display: none; }
+  .models-head .page-title-row { flex-wrap: wrap; }
 }
 
 @media (max-width: 640px) {
-  .models-tabsrow__count { display: none; }
-  .models-head.page-header { margin-bottom: var(--sp-4); }
-  .models-tabsrow { margin-bottom: var(--sp-4); }
-  .models-bar__actions { width: 100%; margin-left: 0; justify-content: flex-start; }
-  .ledger-disk { flex: 1 1 100%; min-height: 44px; }
-  .ledger-disk__bar { flex: 1; width: auto; }
-  .ledger-search { flex: 1 1 0; min-width: 0; max-width: none; }
-  .ledger-controls__end { width: 100%; justify-content: flex-end; }
+  /* The header: the title, the host chip and "+" on one line, the view
+     switcher under them at full width. */
+  .models-head.page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "tabs tabs";
+    align-items: center;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+  }
+  .models-head .page-header__lead,
+  .models-head .page-title-row { display: contents; }
+  .models-head .page-title { grid-area: title; }
+  .models-head .page-header__meta { grid-area: actions; }
+  .models-head .models-tabs { grid-area: tabs; width: 100%; }
+  .models-head .models-tabs .dk-hubtab { flex: 1 1 0; justify-content: center; }
+  .models-bar__actions { flex-wrap: nowrap; }
+  .models-bar__actions .dk-btn { min-width: 44px; height: 44px; }
+  .ledger-disk { height: 44px; }
+  .ledger-disk__bar { width: 32px; }
+  .host-pop.popover { width: auto; }
 
-  /* Filters: nine rows of controls stood before the first model. Now the
-     search and one "Filters (n)" button do; the rest opens as a bottom
-     sheet. */
-  .models-filters__toggle { display: inline-flex; flex: none; }
-  .models-filters__sheet { display: none; }
-  .models-filters__sheet[data-open="true"] {
+  .ledger-search { flex: 1 1 0; min-width: 0; }
+  .ledger-controls .dk-input, .ledger-controls .dk-btn { height: 44px; }
+  .ledger-controls .models-filters-btn { min-width: 44px; }
+
+  /* Filters: the search and one Filters button stand before the first
+     model; the rest opens as a bottom sheet. */
+  .models-filter-sheet {
     position: fixed;
     inset: auto 0 0 0;
     z-index: var(--dk-z-dialog);
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
     max-height: 85dvh;
-    overflow-y: auto;
-    padding: var(--sp-4) var(--sp-4) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     background: var(--dk-card);
     box-shadow: var(--dk-shadow-float);
     animation: dk-sheet-up-in var(--dur-slow) var(--ease-out-strong) both;
   }
-  .models-filters__sheet[data-open="true"]:focus { outline: none; }
-  .models-filters__sheet[data-open="true"] .models-filters__sheet-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-3);
-  }
-  .models-filters__sheet[data-open="true"] .models-filters__backend > .list-picker { width: 100%; }
-  .models-filters__sheet[data-open="true"] .ledger-refine { flex-direction: column; align-items: stretch; }
-  .models-filters__sheet[data-open="true"] .ledger-density { margin-left: 0; align-self: flex-start; }
-  .models-filters__sheet[data-open="true"] .ledger-facets { flex-wrap: wrap; overflow: visible; padding: 0; mask-image: none; }
+  .models-filter-sheet:focus { outline: none; }
+  .models-filter-sheet .models-filter-pop__foot .dk-btn { height: 44px; }
+  .models-filter-pop__section--phone .dk-btn { align-self: flex-start; }
   .models-filters__scrim {
     display: block;
     position: fixed;
@@ -792,6 +785,7 @@ tr[data-selected="true"] .ledger-mark {
     background: var(--dk-scrim);
     animation: dk-veil-in var(--dur-base) var(--ease-out) both;
   }
+  .models-filters__backend > .list-picker { width: 100%; }
 
   /* Rows: name over fit, with the action at the end. The size column goes.
      The table, its header and its body stop being a table so a row can be a
@@ -850,7 +844,7 @@ tr[data-selected="true"] .ledger-mark {
 
 /* A phone has no keyboard to teach. */
 @media (pointer: coarse) {
-  .ledger-keys { display: none; }
+  .models-keys-btn { display: none; }
 }
 
 /* The undo toast sits in the open part of the page, beside a side sheet and
@@ -871,17 +865,6 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
    uppercase headers and mono numbers. */
 .models-page .dk-table thead th { text-transform: none; letter-spacing: 0; }
 .models-page .dk-table td.dk-num { font-family: var(--font-sans); }
-
-/* The inspector with nothing selected: a sans eyebrow, a section-size
-   statement, and use-case lanes named in sentence case. */
-.models-page .zero-pane__eyebrow {
-  font: 600 var(--fs-meta) / var(--lh-meta) var(--font-sans);
-  letter-spacing: .06em;
-  color: var(--dk-muted);
-}
-.models-page .zero-pane__title { font-size: var(--fs-section); line-height: var(--lh-section); letter-spacing: 0; font-weight: 600; }
-.models-page .zero-pane__shelf-meta { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-.models-page .lane__tag { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0; text-transform: none; }
 
 /* Sizes in the cleanup legend: sans, tabular figures. */
 .ledger-space__fig { font-variant-numeric: tabular-nums; }

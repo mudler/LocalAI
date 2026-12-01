@@ -431,5 +431,51 @@
     "toastDone_other": "{{name}} terhubung. {{count}} model ditambahkan.",
     "toastSkipped": "{{count}} model tidak ditambahkan.",
     "toastSkipped_other": "{{count}} model tidak ditambahkan."
+  },
+  "host": {
+    "chipAria": "Host Anda: {{summary}}. Tampilkan memori, GPU, dan disk.",
+    "gpu": "GPU",
+    "memory": "Memori",
+    "disk": "Disk",
+    "noGpu": "Tidak ditemukan",
+    "ramValue": "{{free}} kosong dari {{total}}",
+    "diskValue": "{{free}} kosong dari {{total}}",
+    "memoryShort": "Memori {{memory}}",
+    "cluster": "{{memory}} di {{node}}, yang terbesar dari {{nodes}} node",
+    "node": "{{memory}} di {{node}}",
+    "diskText": "{{free}} kosong dari {{total}} di disk model. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Cara menambahkan model",
+    "writeLabel": "Tulis konfigurasi",
+    "writeDescription": "Atur backend, file, dan opsi secara manual.",
+    "importLabel": "Impor model",
+    "importDescription": "Dari referensi Hugging Face, URL, atau path di host ini.",
+    "remoteDescription": "Gunakan model yang berjalan di server atau layanan lain."
+  },
+  "toolbar": {
+    "contextButton": "Konteks {{size}}",
+    "contextTitle": "Panjang konteks",
+    "contextHelp": "Ukuran dan kecocokan di halaman ini diperkirakan pada panjang konteks ini.",
+    "filtersAria": "Filter, {{count}} aktif",
+    "clearAll": "Hapus semua",
+    "done": "Selesai",
+    "useCases": "Kasus penggunaan",
+    "backend": "Backend",
+    "activeLabel": "Filter aktif",
+    "remove": "Hapus filter: {{name}}",
+    "clear": "Hapus",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Semua build",
+    "p2pSource": "Sumber peer-to-peer",
+    "basisGpu": "Kecocokan untuk memori GPU {{memory}}",
+    "basisRam": "Kecocokan untuk memori {{memory}}",
+    "basisCluster": "Kecocokan untuk {{memory}} di {{node}}",
+    "keysTitle": "Pintasan keyboard",
+    "keysButtonTitle": "Pintasan keyboard (?)",
+    "keysOpen": "buka halaman model",
+    "keysHelp": "tampilkan daftar ini",
+    "densityTitle": "Baris ringkas (D)",
+    "reloadTitle": "Baca ulang konfigurasi model dari disk"
   }
 }

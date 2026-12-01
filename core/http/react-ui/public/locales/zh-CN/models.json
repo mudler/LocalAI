@@ -1055,5 +1055,51 @@
     "toastDone_other": "已连接 {{name}}，添加了 {{count}} 个模型。",
     "toastSkipped": "有 {{count}} 个模型未添加。",
     "toastSkipped_other": "有 {{count}} 个模型未添加。"
+  },
+  "host": {
+    "chipAria": "你的主机:{{summary}}。显示内存、GPU 和磁盘。",
+    "gpu": "GPU",
+    "memory": "内存",
+    "disk": "磁盘",
+    "noGpu": "未找到",
+    "ramValue": "{{total}} 中可用 {{free}}",
+    "diskValue": "{{total}} 中可用 {{free}}",
+    "memoryShort": "{{memory}} 内存",
+    "cluster": "{{node}} 上的 {{memory}},{{nodes}} 个节点中最大的",
+    "node": "{{node}} 上的 {{memory}}",
+    "diskText": "模型磁盘 {{total}} 中可用 {{free}}。{{low}}"
+  },
+  "add": {
+    "menuLabel": "添加模型的方式",
+    "writeLabel": "编写配置",
+    "writeDescription": "手动设置后端、文件和选项。",
+    "importLabel": "导入模型",
+    "importDescription": "从 Hugging Face 引用、URL 或本主机上的路径导入。",
+    "remoteDescription": "使用在其他服务器或服务上运行的模型。"
+  },
+  "toolbar": {
+    "contextButton": "上下文 {{size}}",
+    "contextTitle": "上下文长度",
+    "contextHelp": "本页的大小和适配情况按此上下文长度估算。",
+    "filtersAria": "筛选,{{count}} 个生效",
+    "clearAll": "全部清除",
+    "done": "完成",
+    "useCases": "用途",
+    "backend": "后端",
+    "activeLabel": "生效的筛选",
+    "remove": "移除筛选:{{name}}",
+    "clear": "清除",
+    "backendChip": "后端:{{name}}",
+    "everyBuild": "所有构建",
+    "p2pSource": "点对点来源",
+    "basisGpu": "按 {{memory}} GPU 显存估算适配",
+    "basisRam": "按 {{memory}} 内存估算适配",
+    "basisCluster": "按 {{node}} 上的 {{memory}} 估算适配",
+    "keysTitle": "键盘快捷键",
+    "keysButtonTitle": "键盘快捷键 (?)",
+    "keysOpen": "打开模型页面",
+    "keysHelp": "显示此列表",
+    "densityTitle": "紧凑行 (D)",
+    "reloadTitle": "从磁盘重新读取模型配置"
   }
 }

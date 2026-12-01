@@ -9,6 +9,7 @@ import NodeDistributionChip from '../components/NodeDistributionChip'
 import DetailHeader from '../components/split/DetailHeader'
 import StatGrid from '../components/split/StatGrid'
 import { rowKeyDown, useRestoreRowFocus } from '../components/models/rowKeys'
+import { ActiveFilters, DensityToggle, FiltersControl } from '../components/models/LedgerToolbar'
 import { gbLabel } from '../utils/modelLedger'
 import { diskEntry, sharedWith } from '../utils/modelStorage'
 import { formatBytes } from '../utils/format'
@@ -131,9 +132,9 @@ export default function InstalledModels({
   density,
   onDensity,
   searchRef,
-  onOpenCleanup,
-  disk,
   remotes,
+  phone = false,
+  shortcuts = null,
 }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -522,54 +523,58 @@ export default function InstalledModels({
 
   return (
     <>
-      <div className="ledger-controls">
-        <div className="ledger-controls__row">
-          <div className="dk-input-icon ledger-search">
-            <Icon name="search" className="dk-icon" />
-            <input
-              ref={searchRef}
-              className="dk-input"
-              data-testid="models-search"
-              placeholder={t('lifecycle.installed.searchPlaceholder')}
-              aria-label={t('lifecycle.installed.searchPlaceholder')}
-              aria-keyshortcuts="/"
-              value={query ?? ''}
-              onChange={e => onQueryChange(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }}
-            />
-            <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
-          </div>
-          <div className="ledger-controls__end">
-            {disk && (
-              <Button variant="ghost" size="sm" icon="broom" onClick={onOpenCleanup} data-testid="installed-cleanup">
-                {t('disk.freeUp')}
-              </Button>
-            )}
-            <div className="dk-segmented ledger-density" role="group" aria-label={t('ledger.density.label')}>
-              <button type="button" className="dk-seg" aria-pressed={density === 'comfortable'} aria-label={t('ledger.density.comfortable')} title={t('ledger.density.comfortable')} onClick={() => onDensity('comfortable')}>
-                <Icon name="list" />
-              </button>
-              <button type="button" className="dk-seg" aria-pressed={density === 'compact'} aria-label={t('ledger.density.compact')} title={t('ledger.density.compact')} onClick={() => onDensity('compact')}>
-                <Icon name="equals" />
-              </button>
-            </div>
-            <Button variant="secondary" size="sm" onClick={handleReload} disabled={pendingActions.has('models')}>
-              <Icon name={pendingActions.has('models') ? 'spinner' : 'refresh'} spin={Boolean(pendingActions.has('models'))} />
-              {pendingActions.has('models') ? t('lifecycle.actions.reloading') : t('lifecycle.actions.reload')}
-            </Button>
-          </div>
-        </div>
-        <div className="ledger-controls__row">
-          <Segmented
-            className="ledger-states"
-            label={t('lifecycle.installed.filterLabel')}
-            value={state}
-            onChange={onStateChange}
-            testId="ledger-states"
-            options={filters.map(f => ({ id: f.key, label: f.label, count: f.count }))}
+      {/* The same toolbar row as Explore: the search, the Filters button (the
+          state of the models), the density and Reload. */}
+      <div className="ledger-controls models-toolbar" data-testid="models-toolbar">
+        <div className="dk-input-icon ledger-search">
+          <Icon name="search" className="dk-icon" />
+          <input
+            ref={searchRef}
+            className="dk-input"
+            data-testid="models-search"
+            placeholder={t('lifecycle.installed.searchPlaceholder')}
+            aria-label={t('lifecycle.installed.searchPlaceholder')}
+            aria-keyshortcuts="/"
+            value={query ?? ''}
+            onChange={e => onQueryChange(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }}
           />
+          <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
         </div>
+        <FiltersControl count={state !== 'all' ? 1 : 0} phone={phone} onClear={() => onStateChange('all')}>
+          <div className="models-filter-pop__section">
+            <h3 className="models-filter-pop__legend">{t('lifecycle.installed.filterLabel')}</h3>
+            <Segmented
+              className="ledger-states"
+              label={t('lifecycle.installed.filterLabel')}
+              value={state}
+              onChange={onStateChange}
+              testId="ledger-states"
+              options={filters.map(f => ({ id: f.key, label: f.label, count: f.count }))}
+            />
+          </div>
+          {phone && (
+            <div className="models-filter-pop__section models-filter-pop__section--row">
+              <span className="models-filter-pop__legend">{t('ledger.density.label')}</span>
+              <DensityToggle density={density} onChange={onDensity} />
+            </div>
+          )}
+        </FiltersControl>
+        {!phone && <DensityToggle density={density} onChange={onDensity} />}
+        <Button
+          icon="refresh"
+          busy={pendingActions.has('models')}
+          onClick={handleReload}
+          disabled={pendingActions.has('models')}
+          aria-label={pendingActions.has('models') ? t('lifecycle.actions.reloading') : t('lifecycle.actions.reload')}
+          title={t('toolbar.reloadTitle')}
+          data-testid="installed-reload"
+        />
       </div>
+      <ActiveFilters
+        chips={state !== 'all' ? [{ key: `state-${state}`, label: filters.find(f => f.key === state)?.label || state, onRemove: () => onStateChange('all') }] : []}
+        onClear={onClearFilters}
+      />
 
       {loadError && (
         <div className="ledger-banner ledger-banner--error" role="alert">
@@ -717,6 +722,7 @@ export default function InstalledModels({
                 </table>
               </div>
             )}
+            <div className="ledger-foot ledger-foot--installed">
             {!firstLoad && models.length > 0 && (
               <p className="ledger-bar__count ledger-bar__count--foot">
                 {t('lifecycle.installed.count', { shown: visibleModels.length, total: models.length })}
@@ -730,6 +736,8 @@ export default function InstalledModels({
                 )}
               </p>
             )}
+            {shortcuts && <span className="ledger-foot__end dk-hide-phone">{shortcuts}</span>}
+            </div>
           </div>
           {selectedModel && (
             <aside className="ledger__pane" data-testid="installed-models-pane" aria-label={t('ledger.inspector')}>

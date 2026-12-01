@@ -62,24 +62,30 @@ export function useRestoreRowFocus(selectedId, containerRef) {
 }
 
 // Keys that work anywhere on a ledger page: "/" jumps to search, "d" flips the
-// row density, "o" opens the selected model's own page, Escape closes the
-// inspector. They stand down while the user is
+// row density, "o" opens the selected model's own page, "?" shows the list of
+// shortcuts, Escape closes the inspector. They stand down while the user is
 // typing and while a dialog (the cleanup sheet, a confirmation) is open.
-export function useLedgerKeys({ enabled, searchRef, onToggleDensity, hasSelection, onClose, onOpen }) {
+export function useLedgerKeys({ enabled, searchRef, onToggleDensity, hasSelection, onClose, onOpen, onHelp }) {
   const latest = useRef({})
-  latest.current = { onToggleDensity, hasSelection, onClose, onOpen }
+  latest.current = { onToggleDensity, hasSelection, onClose, onOpen, onHelp }
   useEffect(() => {
     if (!enabled) return undefined
     const onKey = (e) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
       if (isTypingTarget(e.target)) return
       if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
+      // An open popover or menu takes Escape for itself; the same press must
+      // not also close the inspector under it.
+      if (e.key === 'Escape' && document.querySelector('.popover')) return
       if (e.key === '/') {
         e.preventDefault()
         searchRef.current?.focus()
         searchRef.current?.select()
       } else if (e.key === 'd' || e.key === 'D') {
         latest.current.onToggleDensity()
+      } else if (e.key === '?' && latest.current.onHelp) {
+        e.preventDefault()
+        latest.current.onHelp()
       } else if ((e.key === 'o' || e.key === 'O') && latest.current.hasSelection && latest.current.onOpen) {
         latest.current.onOpen()
       } else if (e.key === 'Escape' && latest.current.hasSelection) {

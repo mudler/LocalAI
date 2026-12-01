@@ -1055,5 +1055,51 @@
     "toastDone_other": "{{name}} bağlandı. {{count}} model eklendi.",
     "toastSkipped": "{{count}} model eklenmedi.",
     "toastSkipped_other": "{{count}} model eklenmedi."
+  },
+  "host": {
+    "chipAria": "Ana makineniz: {{summary}}. Belleği, GPU'yu ve diski göster.",
+    "gpu": "GPU",
+    "memory": "Bellek",
+    "disk": "Disk",
+    "noGpu": "Bulunamadı",
+    "ramValue": "{{total}} içinde {{free}} boş",
+    "diskValue": "{{total}} içinde {{free}} boş",
+    "memoryShort": "{{memory}} bellek",
+    "cluster": "{{node}} üzerinde {{memory}}, {{nodes}} düğümün en büyüğü",
+    "node": "{{node}} üzerinde {{memory}}",
+    "diskText": "Model diskinde {{total}} içinde {{free}} boş. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Model eklemenin yolları",
+    "writeLabel": "Yapılandırma yaz",
+    "writeDescription": "Arka ucu, dosyaları ve seçenekleri elle ayarlayın.",
+    "importLabel": "Model içe aktar",
+    "importDescription": "Bir Hugging Face referansından, URL'den veya bu makinedeki bir yoldan.",
+    "remoteDescription": "Başka bir sunucuda veya hizmette çalışan modelleri kullanın."
+  },
+  "toolbar": {
+    "contextButton": "Bağlam {{size}}",
+    "contextTitle": "Bağlam uzunluğu",
+    "contextHelp": "Bu sayfadaki boyutlar ve uyum bu bağlam uzunluğuna göre tahmin edilir.",
+    "filtersAria": "Filtreler, {{count}} etkin",
+    "clearAll": "Tümünü temizle",
+    "done": "Bitti",
+    "useCases": "Kullanım alanları",
+    "backend": "Arka uç",
+    "activeLabel": "Etkin filtreler",
+    "remove": "Filtreyi kaldır: {{name}}",
+    "clear": "Temizle",
+    "backendChip": "Arka uç: {{name}}",
+    "everyBuild": "Tüm derlemeler",
+    "p2pSource": "Eşler arası kaynak",
+    "basisGpu": "{{memory}} GPU belleği için uyum",
+    "basisRam": "{{memory}} bellek için uyum",
+    "basisCluster": "{{node}} üzerinde {{memory}} için uyum",
+    "keysTitle": "Klavye kısayolları",
+    "keysButtonTitle": "Klavye kısayolları (?)",
+    "keysOpen": "model sayfasını aç",
+    "keysHelp": "bu listeyi göster",
+    "densityTitle": "Sıkı satırlar (D)",
+    "reloadTitle": "Model yapılandırmalarını diskten yeniden oku"
   }
 }

@@ -418,5 +418,51 @@
     "toastDone_other": "{{name}} verbunden. {{count}} Modelle hinzugefügt.",
     "toastSkipped": "{{count}} Modell wurde nicht hinzugefügt.",
     "toastSkipped_other": "{{count}} Modelle wurden nicht hinzugefügt."
+  },
+  "host": {
+    "chipAria": "Ihr Host: {{summary}}. Arbeitsspeicher, GPU und Festplatte anzeigen.",
+    "gpu": "GPU",
+    "memory": "Arbeitsspeicher",
+    "disk": "Festplatte",
+    "noGpu": "Keine gefunden",
+    "ramValue": "{{free}} frei von {{total}}",
+    "diskValue": "{{free}} frei von {{total}}",
+    "memoryShort": "{{memory}} Arbeitsspeicher",
+    "cluster": "{{memory}} auf {{node}}, dem größten von {{nodes}} Knoten",
+    "node": "{{memory}} auf {{node}}",
+    "diskText": "{{free}} frei von {{total}} auf der Modellfestplatte. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Möglichkeiten, ein Modell hinzuzufügen",
+    "writeLabel": "Konfiguration schreiben",
+    "writeDescription": "Backend, Dateien und Optionen von Hand festlegen.",
+    "importLabel": "Modell importieren",
+    "importDescription": "Aus einer Hugging-Face-Referenz, einer URL oder einem Pfad auf diesem Host.",
+    "remoteDescription": "Modelle nutzen, die auf einem anderen Server oder Dienst laufen."
+  },
+  "toolbar": {
+    "contextButton": "Kontext {{size}}",
+    "contextTitle": "Kontextlänge",
+    "contextHelp": "Größen und Passung auf dieser Seite werden für diese Kontextlänge geschätzt.",
+    "filtersAria": "Filter, {{count}} aktiv",
+    "clearAll": "Alle zurücksetzen",
+    "done": "Fertig",
+    "useCases": "Anwendungsfälle",
+    "backend": "Backend",
+    "activeLabel": "Aktive Filter",
+    "remove": "Filter entfernen: {{name}}",
+    "clear": "Zurücksetzen",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Jeder Build",
+    "p2pSource": "Peer-to-Peer-Quelle",
+    "basisGpu": "Passung für {{memory}} GPU-Speicher",
+    "basisRam": "Passung für {{memory}} Arbeitsspeicher",
+    "basisCluster": "Passung für {{memory}} auf {{node}}",
+    "keysTitle": "Tastenkürzel",
+    "keysButtonTitle": "Tastenkürzel (?)",
+    "keysOpen": "Modellseite öffnen",
+    "keysHelp": "diese Liste anzeigen",
+    "densityTitle": "Kompakte Zeilen (D)",
+    "reloadTitle": "Modellkonfigurationen erneut von der Festplatte lesen"
   }
 }

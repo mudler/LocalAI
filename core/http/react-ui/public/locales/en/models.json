@@ -967,5 +967,51 @@
     "toastDone_other": "Connected {{name}}. Added {{count}} models.",
     "toastSkipped": "{{count}} model was not added.",
     "toastSkipped_other": "{{count}} models were not added."
+  },
+  "host": {
+    "chipAria": "Your host: {{summary}}. Show the memory, GPU and disk.",
+    "gpu": "GPU",
+    "memory": "Memory",
+    "disk": "Disk",
+    "noGpu": "None found",
+    "ramValue": "{{free}} free of {{total}}",
+    "diskValue": "{{free}} free of {{total}}",
+    "memoryShort": "{{memory}} memory",
+    "cluster": "{{memory}} on {{node}}, the largest of {{nodes}} nodes",
+    "node": "{{memory}} on {{node}}",
+    "diskText": "{{free}} free of {{total}} on the models disk. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Ways to add a model",
+    "writeLabel": "Write a configuration",
+    "writeDescription": "Set the backend, the files and the options by hand.",
+    "importLabel": "Import a model",
+    "importDescription": "From a Hugging Face reference, a URL or a path on this host.",
+    "remoteDescription": "Use models that run on another server or service."
+  },
+  "toolbar": {
+    "contextButton": "Context {{size}}",
+    "contextTitle": "Context length",
+    "contextHelp": "Sizes and fit on this page are estimated at this context length.",
+    "filtersAria": "Filters, {{count}} active",
+    "clearAll": "Clear all",
+    "done": "Done",
+    "useCases": "Use cases",
+    "backend": "Backend",
+    "activeLabel": "Active filters",
+    "remove": "Remove filter: {{name}}",
+    "clear": "Clear",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Every build",
+    "p2pSource": "Peer-to-peer source",
+    "basisGpu": "Fit for {{memory}} of GPU memory",
+    "basisRam": "Fit for {{memory}} of memory",
+    "basisCluster": "Fit for {{memory}} on {{node}}",
+    "keysTitle": "Keyboard shortcuts",
+    "keysButtonTitle": "Keyboard shortcuts (?)",
+    "keysOpen": "open the model page",
+    "keysHelp": "show this list",
+    "densityTitle": "Compact rows (D)",
+    "reloadTitle": "Read the model configurations from disk again"
   }
 }

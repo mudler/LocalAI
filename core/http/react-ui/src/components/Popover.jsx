@@ -20,7 +20,11 @@ import { createPortal } from 'react-dom'
 //   ariaLabel: accessible label for the dialog
 //   className: extra class, so a page can restyle the surface (for example as
 //              a bottom sheet on a phone)
-export default function Popover({ anchor, open, onClose, children, ariaLabel, className = '' }) {
+//   align:     'start' (default) puts the left edges together; 'end' puts the
+//              right edges together, for a trigger at the right of a row
+//   id:        an id for the surface, so the trigger can name it in
+//              aria-controls
+export default function Popover({ anchor, open, onClose, children, ariaLabel, className = '', align = 'start', id }) {
   const popoverRef = useRef(null)
   const wasOpenRef = useRef(open)
   const [pos, setPos] = useState({ top: 0, left: 0, flipped: false })
@@ -36,11 +40,14 @@ export default function Popover({ anchor, open, onClose, children, ariaLabel, cl
     const flipped = popoverHeight > spaceBelow - 16 && rect.top > popoverHeight
     const top = flipped ? rect.top - popoverHeight - 8 : rect.bottom + 8
     // Prefer left-aligned; clamp so we don't go off-screen right. The
-    // popover's own width once it is drawn, 320 before.
+    // popover measures its own width once it is drawn (312 before), so a wide
+    // end-aligned one still lines up with the right edge of its trigger.
     const width = popoverRef.current?.offsetWidth || 312
-    const left = Math.min(rect.left, window.innerWidth - width - 8)
+    const left = align === 'end'
+      ? Math.min(rect.right - width, window.innerWidth - width - 8)
+      : Math.min(rect.left, window.innerWidth - width - 8)
     setPos({ top, left: Math.max(8, left), flipped })
-  }, [anchor])
+  }, [anchor, align])
 
   // useLayoutEffect so we measure + place the popover before the browser
   // paints — otherwise it flashes at its initial {0,0} for a frame.
@@ -95,6 +102,7 @@ export default function Popover({ anchor, open, onClose, children, ariaLabel, cl
   return createPortal(
     <div
       ref={popoverRef}
+      id={id}
       role="dialog"
       aria-label={ariaLabel}
       className={`popover${pos.flipped ? ' popover--up' : ''}${className ? ` ${className}` : ''}`}

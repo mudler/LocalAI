@@ -418,5 +418,51 @@
     "toastDone_other": "{{name}} conectado. Se añadieron {{count}} modelos.",
     "toastSkipped": "{{count}} modelo no se añadió.",
     "toastSkipped_other": "{{count}} modelos no se añadieron."
+  },
+  "host": {
+    "chipAria": "Tu equipo: {{summary}}. Mostrar memoria, GPU y disco.",
+    "gpu": "GPU",
+    "memory": "Memoria",
+    "disk": "Disco",
+    "noGpu": "No se encontró ninguna",
+    "ramValue": "{{free}} libres de {{total}}",
+    "diskValue": "{{free}} libres de {{total}}",
+    "memoryShort": "{{memory}} de memoria",
+    "cluster": "{{memory}} en {{node}}, el mayor de {{nodes}} nodos",
+    "node": "{{memory}} en {{node}}",
+    "diskText": "{{free}} libres de {{total}} en el disco de modelos. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Formas de añadir un modelo",
+    "writeLabel": "Escribir una configuración",
+    "writeDescription": "Define a mano el backend, los archivos y las opciones.",
+    "importLabel": "Importar un modelo",
+    "importDescription": "Desde una referencia de Hugging Face, una URL o una ruta en este equipo.",
+    "remoteDescription": "Usa modelos que se ejecutan en otro servidor o servicio."
+  },
+  "toolbar": {
+    "contextButton": "Contexto {{size}}",
+    "contextTitle": "Longitud de contexto",
+    "contextHelp": "Los tamaños y el ajuste de esta página se estiman con esta longitud de contexto.",
+    "filtersAria": "Filtros, {{count}} activos",
+    "clearAll": "Quitar todos",
+    "done": "Listo",
+    "useCases": "Casos de uso",
+    "backend": "Backend",
+    "activeLabel": "Filtros activos",
+    "remove": "Quitar filtro: {{name}}",
+    "clear": "Quitar",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Todas las compilaciones",
+    "p2pSource": "Fuente entre pares",
+    "basisGpu": "Ajuste para {{memory}} de memoria GPU",
+    "basisRam": "Ajuste para {{memory}} de memoria",
+    "basisCluster": "Ajuste para {{memory}} en {{node}}",
+    "keysTitle": "Atajos de teclado",
+    "keysButtonTitle": "Atajos de teclado (?)",
+    "keysOpen": "abrir la página del modelo",
+    "keysHelp": "mostrar esta lista",
+    "densityTitle": "Filas compactas (D)",
+    "reloadTitle": "Volver a leer las configuraciones de modelos del disco"
   }
 }

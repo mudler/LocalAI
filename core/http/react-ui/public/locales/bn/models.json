@@ -1049,5 +1049,51 @@
     "toastDone_other": "সংযুক্ত {{name}}। যোগ করা হয়েছে {{count}} মডেলগুলি।",
     "toastSkipped": "{{count}} মডেলটি যুক্ত করা হয়নি।",
     "toastSkipped_other": "{{count}} মডেলগুলো যোগ করা হয়নি।"
+  },
+  "host": {
+    "chipAria": "আপনার হোস্ট: {{summary}}। মেমরি, GPU এবং ডিস্ক দেখান।",
+    "gpu": "GPU",
+    "memory": "মেমরি",
+    "disk": "ডিস্ক",
+    "noGpu": "পাওয়া যায়নি",
+    "ramValue": "{{total}} এর মধ্যে {{free}} খালি",
+    "diskValue": "{{total}} এর মধ্যে {{free}} খালি",
+    "memoryShort": "{{memory}} মেমরি",
+    "cluster": "{{node}} এ {{memory}}, {{nodes}}টি নোডের মধ্যে সবচেয়ে বড়",
+    "node": "{{node}} এ {{memory}}",
+    "diskText": "মডেল ডিস্কে {{total}} এর মধ্যে {{free}} খালি। {{low}}"
+  },
+  "add": {
+    "menuLabel": "মডেল যোগ করার উপায়",
+    "writeLabel": "একটি কনফিগারেশন লিখুন",
+    "writeDescription": "ব্যাকএন্ড, ফাইল এবং অপশন নিজে সেট করুন।",
+    "importLabel": "একটি মডেল ইমপোর্ট করুন",
+    "importDescription": "একটি Hugging Face রেফারেন্স, URL বা এই হোস্টের একটি পাথ থেকে।",
+    "remoteDescription": "অন্য সার্ভার বা সার্ভিসে চলা মডেল ব্যবহার করুন।"
+  },
+  "toolbar": {
+    "contextButton": "কনটেক্সট {{size}}",
+    "contextTitle": "কনটেক্সটের দৈর্ঘ্য",
+    "contextHelp": "এই পাতার আকার এবং ফিট এই কনটেক্সট দৈর্ঘ্যে অনুমান করা হয়।",
+    "filtersAria": "ফিল্টার, {{count}}টি সক্রিয়",
+    "clearAll": "সব মুছুন",
+    "done": "সম্পন্ন",
+    "useCases": "ব্যবহারের ক্ষেত্র",
+    "backend": "ব্যাকএন্ড",
+    "activeLabel": "সক্রিয় ফিল্টার",
+    "remove": "ফিল্টার সরান: {{name}}",
+    "clear": "মুছুন",
+    "backendChip": "ব্যাকএন্ড: {{name}}",
+    "everyBuild": "সব বিল্ড",
+    "p2pSource": "পিয়ার-টু-পিয়ার উৎস",
+    "basisGpu": "{{memory}} GPU মেমরির জন্য ফিট",
+    "basisRam": "{{memory}} মেমরির জন্য ফিট",
+    "basisCluster": "{{node}} এ {{memory}} এর জন্য ফিট",
+    "keysTitle": "কীবোর্ড শর্টকাট",
+    "keysButtonTitle": "কীবোর্ড শর্টকাট (?)",
+    "keysOpen": "মডেলের পাতা খুলুন",
+    "keysHelp": "এই তালিকা দেখান",
+    "densityTitle": "সংক্ষিপ্ত সারি (D)",
+    "reloadTitle": "ডিস্ক থেকে মডেল কনফিগারেশন আবার পড়ুন"
   }
 }

@@ -418,5 +418,51 @@
     "toastDone_other": "{{name}} connesso. Aggiunti {{count}} modelli.",
     "toastSkipped": "{{count}} modello non è stato aggiunto.",
     "toastSkipped_other": "{{count}} modelli non sono stati aggiunti."
+  },
+  "host": {
+    "chipAria": "Il tuo host: {{summary}}. Mostra memoria, GPU e disco.",
+    "gpu": "GPU",
+    "memory": "Memoria",
+    "disk": "Disco",
+    "noGpu": "Nessuna trovata",
+    "ramValue": "{{free}} liberi su {{total}}",
+    "diskValue": "{{free}} liberi su {{total}}",
+    "memoryShort": "{{memory}} di memoria",
+    "cluster": "{{memory}} su {{node}}, il più grande di {{nodes}} nodi",
+    "node": "{{memory}} su {{node}}",
+    "diskText": "{{free}} liberi su {{total}} sul disco dei modelli. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Modi per aggiungere un modello",
+    "writeLabel": "Scrivi una configurazione",
+    "writeDescription": "Imposta a mano backend, file e opzioni.",
+    "importLabel": "Importa un modello",
+    "importDescription": "Da un riferimento Hugging Face, un URL o un percorso su questo host.",
+    "remoteDescription": "Usa modelli che girano su un altro server o servizio."
+  },
+  "toolbar": {
+    "contextButton": "Contesto {{size}}",
+    "contextTitle": "Lunghezza del contesto",
+    "contextHelp": "Dimensioni e compatibilità in questa pagina sono stimate con questa lunghezza di contesto.",
+    "filtersAria": "Filtri, {{count}} attivi",
+    "clearAll": "Cancella tutto",
+    "done": "Fatto",
+    "useCases": "Casi d'uso",
+    "backend": "Backend",
+    "activeLabel": "Filtri attivi",
+    "remove": "Rimuovi filtro: {{name}}",
+    "clear": "Cancella",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Ogni build",
+    "p2pSource": "Fonte peer-to-peer",
+    "basisGpu": "Compatibilità per {{memory}} di memoria GPU",
+    "basisRam": "Compatibilità per {{memory}} di memoria",
+    "basisCluster": "Compatibilità per {{memory}} su {{node}}",
+    "keysTitle": "Scorciatoie da tastiera",
+    "keysButtonTitle": "Scorciatoie da tastiera (?)",
+    "keysOpen": "apri la pagina del modello",
+    "keysHelp": "mostra questo elenco",
+    "densityTitle": "Righe compatte (D)",
+    "reloadTitle": "Rileggi le configurazioni dei modelli dal disco"
   }
 }

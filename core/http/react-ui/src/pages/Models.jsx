@@ -23,6 +23,9 @@ import RecommendedModels from '../components/RecommendedModels'
 import ExploreTable from '../components/models/ExploreTable'
 import FacetBar from '../components/models/FacetBar'
 import DiskStrip from '../components/models/DiskStrip'
+import { ActiveFilters, ContextControl, ContextSlider, DensityToggle, FiltersControl, ShortcutsHelp } from '../components/models/LedgerToolbar'
+import ActionMenu from '../components/ActionMenu'
+import { usePhone } from '../hooks/usePhone'
 // eslint-disable-next-line no-unused-vars
 import CleanupSheet from '../components/models/CleanupSheet'
 import { useLedgerKeys } from '../components/models/rowKeys'
@@ -44,6 +47,7 @@ import { useRemotes } from '../hooks/useRemotes'
 import { idsText } from '../utils/remotes'
 import { useAuth } from '../context/AuthContext'
 import KindLibraries from '../components/catalog/KindLibraries'
+import { sourceState } from '../components/catalog/catalogState'
 // eslint-disable-next-line no-unused-vars
 import RemoteNotice from '../components/models/RemoteNotice'
 import { readStored, writeStored } from '../utils/storage'
@@ -134,19 +138,6 @@ const FILTERS = [
 ]
 const FACET_KEYS = FILTERS.map(f => f.key)
 
-// The families the discovery pane offers as ways in. Each picks one facet.
-const USE_CASE_LANES = [
-  { id: 'text', labelKey: 'groups.text', icon: 'brain', pick: 'chat', blurbKey: 'shelves.pickText' },
-  { id: 'vision', labelKey: 'groups.vision', icon: 'eye', pick: 'vision', blurbKey: 'shelves.pickVision' },
-  { id: 'audio', labelKey: 'groups.audio', icon: 'waveform', pick: 'tts', blurbKey: 'shelves.pickAudio' },
-  { id: 'visual', labelKey: 'groups.visual', icon: 'image', pick: 'image', blurbKey: 'shelves.pickVisual' },
-]
-
-// CSS custom property for the context slider's filled part.
-function rangeStyle(index) {
-  return { '--dk-fill': `${(index / (CONTEXT_SIZES.length - 1)) * 100}%` }
-}
-
 function ModelsTabs({ activeView, searchParams, installedCount, remotesCount, showRemotes, t }) {
   const hrefFor = view => {
     const next = new URLSearchParams(searchParams)
@@ -157,7 +148,7 @@ function ModelsTabs({ activeView, searchParams, installedCount, remotesCount, sh
   }
 
   return (
-    <nav className="dk-hubtabs models-tabs" aria-label={t('lifecycle.navLabel')}>
+    <nav className="dk-hubtabs models-tabs" aria-label={t('lifecycle.navLabel')} data-testid="models-tabs">
       <Link
         className="dk-hubtab"
         to={hrefFor('explore')}
@@ -245,15 +236,24 @@ export default function Models() {
   const [contextSize, setContextSize] = useState(CONTEXT_SIZES[0])
   const [density, setDensity] = useState(readDensity)
   const [sheetOpen, setSheetOpen] = useState(false)
-  // Below 640 px the filters live in a bottom sheet behind one button.
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  const filtersToggleRef = useRef(null)
-  const filtersSheetRef = useRef(null)
-  useEffect(() => { if (filtersOpen) filtersSheetRef.current?.focus() }, [filtersOpen])
+  // Below 640 px the filters live in a bottom sheet behind one button, and the
+  // library and the context length move into it.
+  const phone = usePhone()
+  const { t: ta } = useTranslation('addons')
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // The model libraries, for the library menu. Settings links here with
+  // ?libraries=1 to land on the open panel.
+  const [libraries, setLibraries] = useState([])
+  const [librariesOpen, setLibrariesOpen] = useState(() => new URLSearchParams(location.search).get('libraries') === '1')
   // Bumped when a removal finishes, so the Installed table and the cleanup
   // sheet read the list again.
   const [refreshToken, setRefreshToken] = useState(0)
   const [librarySource, setLibrarySource] = useState(null)
+  // The picked library went off or was removed in the panel: the page goes
+  // back to All instead of filtering by a library the menu no longer lists.
+  useEffect(() => {
+    if (librarySource && !libraries.some(src => src.id === librarySource.id && sourceState(src) === 'enabled')) setLibrarySource(null)
+  }, [libraries, librarySource])
   // An online source (Hugging Face, Pirate Face) in place of the gallery. It is
   // in the address, so a search is linkable and Back leaves it.
   //
@@ -951,6 +951,7 @@ export default function Models() {
     hasSelection: !!selectedName,
     onClose: () => selectModel(null),
     onOpen: () => openPage(selectedName),
+    onHelp: () => setShortcutsOpen(true),
   })
 
   // The list, and over it, when one is open, a model's page.
@@ -1004,39 +1005,93 @@ export default function Models() {
     </SideSheet>
   )
 
-  const headerActions = (
-    <div className="models-bar__actions">
-      <DiskStrip disk={disk} open={sheetOpen} onOpen={() => setSheetOpen(true)} />
-      <Button icon="plus" onClick={() => navigate('/app/model-editor', { state: fromState(location, t('models')) })}>
-        {t('actions.addModel')}
-      </Button>
-      <Button icon="upload" onClick={() => navigate('/app/import-model')}>
-        {t('actions.importModel')}
-      </Button>
-      {isAdmin && !remotesState.unsupported && (
-        <Button icon="plug" onClick={() => setConnectOpen(true)} data-testid="models-connect-remote">
-          {t('remotes.connectButton')}
-        </Button>
-      )}
-    </div>
-  )
+  // What "Your host" says under the chip: the GPU (or that there is none) and
+  // the memory. A cluster reading names the node the fit is measured on.
+  const hostFacts = []
+  if (budget.scope === 'cluster' && totalGpuMemory > 0) {
+    hostFacts.push({
+      key: 'gpu',
+      label: t('host.gpu'),
+      value: t(budget.nodeCount > 1 ? 'host.cluster' : 'host.node', { memory: formatBytes(totalGpuMemory), node: budget.nodeName, nodes: budget.nodeCount }),
+    })
+  } else {
+    hostFacts.push({ key: 'gpu', label: t('host.gpu'), value: hasGpu && totalGpuMemory > 0 ? t('ledger.hostOnly.gpu', { memory: formatBytes(totalGpuMemory) }) : t('host.noGpu') })
+  }
+  if (resources?.ram?.total > 0) {
+    hostFacts.push({ key: 'memory', label: t('host.memory'), value: t('host.ramValue', { free: formatBytes(ramAvailable ?? 0), total: formatBytes(resources.ram.total) }) })
+  }
+  const hostSummary = totalGpuMemory > 0
+    ? t(hasGpu ? 'ledger.hostOnly.gpu' : 'host.memoryShort', { memory: formatBytes(totalGpuMemory) })
+    : ''
 
-  // One header for both views: the title, what the page is for, and the disk
-  // and add actions; the two views are an underline tab row under it.
-  const pageHead = (count) => (
+  // One "Add model" menu: write a configuration, import a model, or (for an
+  // administrator) connect a remote. On a phone it is a "+" button.
+  const addItems = [
+    {
+      key: 'write',
+      icon: 'file-code',
+      label: t('add.writeLabel'),
+      description: t('add.writeDescription'),
+      testId: 'models-add-write',
+      onClick: () => navigate('/app/model-editor', { state: fromState(location, t('models')) }),
+    },
+    {
+      key: 'import',
+      icon: 'upload',
+      label: t('add.importLabel'),
+      description: t('add.importDescription'),
+      testId: 'models-add-import',
+      onClick: () => navigate('/app/import-model'),
+    },
+    {
+      key: 'remote',
+      icon: 'plug',
+      label: t('remotes.connectButton'),
+      description: t('add.remoteDescription'),
+      testId: 'models-connect-remote',
+      hidden: !isAdmin || remotesState.unsupported,
+      onClick: () => setConnectOpen(true),
+    },
+  ]
+
+  // The header: the title with the view switcher beside it, then the host
+  // chip and the one add menu. `hostExtra` goes under the host facts.
+  const pageHead = (hostExtra = null) => (
     <>
-      <PageHeader className="models-head" title={t('lifecycle.title')} supporting={t('lifecycle.supporting')} actions={headerActions} />
-      <div className="models-tabsrow">
-        <ModelsTabs
-          activeView={activeView}
-          searchParams={searchParams}
-          installedCount={statsLoaded ? stats.installed : 0}
-          remotesCount={remotesState.remotes.length}
-          showRemotes={isAdmin && !remotesState.unsupported}
-          t={t}
-        />
-        {count}
-      </div>
+      <PageHeader
+        className="models-head"
+        title={t('lifecycle.title')}
+        description={t('lifecycle.supporting')}
+        titleAside={(
+          <ModelsTabs
+            activeView={activeView}
+            searchParams={searchParams}
+            installedCount={statsLoaded ? stats.installed : 0}
+            remotesCount={remotesState.remotes.length}
+            showRemotes={isAdmin && !remotesState.unsupported}
+            t={t}
+          />
+        )}
+        actions={(
+          <div className="models-bar__actions">
+            <DiskStrip disk={disk} facts={hostFacts} summary={hostSummary} onCleanup={() => setSheetOpen(true)}>
+              {hostExtra}
+            </DiskStrip>
+            <ActionMenu
+              items={addItems}
+              label={phone ? undefined : t('actions.addModel')}
+              icon="plus"
+              buttonVariant="primary"
+              buttonIcon="plus"
+              buttonIconOnly={phone}
+              buttonTestId="models-add-menu"
+              triggerLabel={phone ? t('actions.addModel') : undefined}
+              ariaLabel={t('add.menuLabel')}
+              align="end"
+            />
+          </div>
+        )}
+      />
       {connectSheet}
     </>
   )
@@ -1110,9 +1165,9 @@ export default function Models() {
           density={density}
           onDensity={setDensity}
           searchRef={searchRef}
-          onOpenCleanup={() => setSheetOpen(true)}
-          disk={disk}
           remotes={remotesState.remotes}
+          phone={phone}
+          shortcuts={<ShortcutsHelp open={shortcutsOpen} onOpenChange={setShortcutsOpen} explore={false} />}
         />
         {overlays}
       </div>,
@@ -1120,15 +1175,12 @@ export default function Models() {
   }
 
   const activeFilterCount = filters.length + (backendFilter ? 1 : 0) + (fitsFilter ? 1 : 0) + (collapseVariants ? 0 : 1)
-  const closeFilters = () => {
-    setFiltersOpen(false)
-    filtersToggleRef.current?.focus()
-  }
-  const onFiltersKey = (event) => {
-    if (filtersOpen && event.key === 'Escape') {
-      event.stopPropagation()
-      closeFilters()
-    }
+  const clearFilters = () => {
+    setFilters([])
+    setBackendFilter('')
+    setFitsFilter(false)
+    setCollapseVariants(COLLAPSE_VARIANTS_DEFAULT)
+    setPage(1)
   }
 
   // What an online source shows in place of the table when it has no rows.
@@ -1259,26 +1311,176 @@ export default function Models() {
         ? t('ledger.basis.gpu', { memory: formatBytes(totalGpuMemory) })
         : t('ledger.basis.ram', { memory: formatBytes(totalGpuMemory) })
 
+  // The library menu: All, each library that is on, each online source, and
+  // the panels that manage them. A library and an online source are one
+  // choice: picking either drops the other.
+  const enabledLibraries = libraries.filter(src => sourceState(src) === 'enabled')
+  const showSourcesItem = installedSources.length > 1 || missingSources.length > 0 || sources.length === 0
+  const libraryItems = [
+    {
+      key: 'all',
+      label: ta('catalog.allLibraries'),
+      checked: !remote && !librarySource,
+      testId: 'library-all',
+      onClick: () => { if (remote) pickSource(null); setLibrarySource(null) },
+    },
+    ...enabledLibraries.map(src => ({
+      key: `lib-${src.id}`,
+      label: src.name,
+      checked: !remote && librarySource?.id === src.id,
+      testId: `library-${src.id}`,
+      onClick: () => { if (remote) pickSource(null); setLibrarySource(src) },
+    })),
+    ...sources.map(src => ({
+      key: `src-${src.id}`,
+      label: sourceName(src),
+      description: src.p2p ? t('toolbar.p2pSource') : undefined,
+      checked: remote?.id === src.id,
+      testId: `source-chip-${src.id}`,
+      onClick: () => pickSource(remote?.id === src.id ? null : src.id),
+    })),
+    { divider: true },
+    { key: 'manage', icon: 'store', label: ta('libraries.manage'), testId: 'manage-libraries', onClick: () => setLibrariesOpen(true) },
+    { key: 'sources', icon: 'cloud', label: t('remote.sourcesButton'), testId: 'model-sources-open', hidden: !showSourcesItem, onClick: () => setSourcesOpen(true) },
+  ]
+  const libraryLabel = remote ? sourceName(remote) : librarySource ? librarySource.name : ta('catalog.allLibraries')
+  const libraryMenu = (
+    <ActionMenu
+      items={libraryItems}
+      label={libraryLabel}
+      buttonIcon={remote ? 'cloud' : 'store'}
+      buttonTestId="models-library-menu"
+      ariaLabel={ta('catalog.libraries')}
+    />
+  )
+
+  // The chips of the filters in force, each with its own way out.
+  const filterChips = [
+    ...filters.map(key => {
+      const facet = FILTERS.find(f => f.key === key)
+      return { key: `facet-${key}`, label: facet ? t(facet.labelKey) : key, onRemove: () => toggleFilter(key) }
+    }),
+    ...(backendFilter ? [{ key: 'backend', label: t('toolbar.backendChip', { name: backendFilter }), onRemove: () => { setBackendFilter(''); setPage(1) } }] : []),
+    ...(fitsFilter ? [{ key: 'fits', label: hasGpu ? t('filters.fitsGpu') : t('filters.fitsMemory'), onRemove: () => setFitsFilter(false) }] : []),
+    ...(!collapseVariants && !remote ? [{ key: 'builds', label: t('toolbar.everyBuild'), onRemove: () => { setCollapseVariants(true); setPage(1) } }] : []),
+  ]
+  const basisShort = totalGpuMemory <= 0
+    ? null
+    : budget.scope === 'cluster'
+      ? t('toolbar.basisCluster', { memory: formatBytes(totalGpuMemory), node: budget.nodeName })
+      : t(hasGpu ? 'toolbar.basisGpu' : 'toolbar.basisRam', { memory: formatBytes(totalGpuMemory) })
+  const countLine = (remote || statsLoaded) && (
+    remote
+      ? <span className="models-active__count" data-testid="remote-count">{t('remote.resultCount', { count: visibleModels.length })}{remoteSearch.dropped > 0 && <> · <span data-testid="remote-dropped">{t('remote.dropped', { count: remoteSearch.dropped })}</span></>}</span>
+      : <span className="models-active__count" data-testid="models-count">{t('rail.showingCount', { shown: visibleModels.length + onlineShown, total: stats.total + onlineShown })}</span>
+  )
+  const contextSlider = (
+    <ContextSlider index={contextIndex} labels={CONTEXT_LABELS} onChange={i => setContextSize(CONTEXT_SIZES[i])} inline={phone} />
+  )
+
+  // What the Filters button opens. The switches first, because they decide
+  // how many rows the rest refines over; then the use cases, then the backend.
+  // Picking a backend disables the use cases it cannot serve
+  // (isFilterAvailable). On a phone the library and the context length are
+  // here too, since the toolbar has room only for the search.
+  const filterBody = (
+    <>
+      {phone && (
+        <div className="models-filter-pop__section models-filter-pop__section--phone">
+          {libraryMenu}
+          {contextSlider}
+        </div>
+      )}
+      <div className="models-filter-pop__section models-filters__refine ledger-refine" data-testid="models-filters-refine">
+        {/* Turning it off is the only way to page through every build the
+            gallery holds; searching reaches a specific one but cannot
+            enumerate them. */}
+        {!remote && (
+          <label className="filter-bar-group__toggle" data-testid="models-collapse-variants">
+            <Switch
+              checked={collapseVariants}
+              label={t('filters.collapseVariants')}
+              onChange={(v) => { setCollapseVariants(v); setPage(1) }}
+            />
+            <span>{t('filters.collapseVariants')}</span>
+          </label>
+        )}
+        {sectionIds.length > 0 && (
+          <label className="filter-bar-group__toggle" data-testid="remote-gguf-only">
+            <Switch checked={ggufOnly} label={t('remote.ggufOnly')} onChange={(v) => { setGgufOnly(v); setRemoteLimit(REMOTE_PAGE_STEP); setSectionLimits({}) }} />
+            <span>{t('remote.ggufOnly')}</span>
+          </label>
+        )}
+        {totalGpuMemory > 0 && (
+          <label className="filter-bar-group__toggle">
+            <Switch checked={fitsFilter} label={hasGpu ? t('filters.fitsGpu') : t('filters.fitsMemory')} onChange={setFitsFilter} />
+            <span>{hasGpu ? t('filters.fitsGpu') : t('filters.fitsMemory')}</span>
+          </label>
+        )}
+        {sectionIds.length > 0 && (
+          <SourceFilters
+            sources={sources.filter(src => sectionIds.includes(src.id) && src.filters.length > 0)}
+            values={filterValues}
+            lang={lang}
+            showSource={!remote}
+            onChange={(sourceId, id, v) => {
+              setFilterValues(prev => ({ ...prev, [sourceId]: { ...prev[sourceId], [id]: v } }))
+              setRemoteLimit(REMOTE_PAGE_STEP)
+              setSectionLimits({})
+            }}
+          />
+        )}
+      </div>
+      {!remote && (
+        <div className="models-filter-pop__section">
+          <h3 className="models-filter-pop__legend">{t('toolbar.useCases')}</h3>
+          <FacetBar
+            facets={FILTERS}
+            active={filters}
+            counts={allFacetCounts}
+            stale={facetsStale || onlineLoading}
+            isAvailable={isFilterAvailable}
+            onToggle={toggleFilter}
+            t={t}
+            ariaLabel={t('filters.useCaseLabel')}
+          />
+        </div>
+      )}
+      {!remote && allBackends.length > 0 && (
+        <div className="models-filter-pop__section models-filters__backend">
+          <h3 className="models-filter-pop__legend">{t('toolbar.backend')}</h3>
+          <SearchableSelect
+            value={backendFilter}
+            onChange={(v) => { setBackendFilter(v); setPage(1) }}
+            options={allBackends}
+            variant="chip"
+            placeholder={t('filters.allBackends')}
+            allOption={t('filters.allBackends')}
+            searchPlaceholder={t('filters.searchBackends')}
+          />
+        </div>
+      )}
+      {phone && (
+        <div className="models-filter-pop__section models-filter-pop__section--row">
+          <span className="models-filter-pop__legend">{t('ledger.density.label')}</span>
+          <DensityToggle density={density} onChange={setDensity} />
+        </div>
+      )}
+    </>
+  )
+
   return withDetail(
     <div className="page page--full page--app models-page">
-      {pageHead((remote || statsLoaded) && (
-        remote
-          ? <span className="models-tabsrow__count" data-testid="remote-count">{t('remote.resultCount', { count: visibleModels.length })}{remoteSearch.dropped > 0 && <> · <span data-testid="remote-dropped">{t('remote.dropped', { count: remoteSearch.dropped })}</span></>}</span>
-          : <span className="models-tabsrow__count">{t('rail.showingCount', { shown: visibleModels.length + onlineShown, total: stats.total + onlineShown })}</span>
-      ))}
+      {pageHead(!galleryEmpty && <RecommendedModels addToast={addToast} installedCount={statsLoaded ? stats.installed : 0} />)}
 
       <KindLibraries
         kind="model"
+        bare
+        onSources={setLibraries}
         onSelect={setLibrarySource}
         onChanged={() => setRefreshToken(n => n + 1)}
-        extraChips={sources.map(src => ({ id: src.id, label: sourceName(src), tag: src.p2p ? t('remote.p2p') : '' }))}
-        extraActions={(installedSources.length > 1 || missingSources.length > 0 || sources.length === 0) && (
-          <Button variant="ghost" size="sm" icon="cloud" data-testid="model-sources-open" onClick={() => setSourcesOpen(true)}>
-            {t('remote.sourcesButton')}
-          </Button>
-        )}
-        extraPicked={remote?.id || ''}
-        onExtraPick={pickSource}
+        panelOpen={librariesOpen}
+        onPanelOpen={setLibrariesOpen}
       />
       {(missingSources.length > 0 || (searchSources.overview && sources.length === 0)) && (
         <p className="source-hint" data-testid="source-hint">
@@ -1309,152 +1511,38 @@ export default function Models() {
         />
       )}
 
-      {/* Filters, in two bands.
-          1. Query scope: free-text search, the backend select, and the
-             refinements that narrow a listing the user is already reading
-             (one row per model, fits in GPU). The backend select comes before
-             the facets because picking a backend disables the facets that
-             backend cannot serve (see isFilterAvailable).
-          2. Facets: the capability chips with counts, and the context length
-             the VRAM estimate is computed at. The estimate is exactly what the
-             fits filter tests against, so the two controls sit together. */}
-      <div className="ledger-controls models-filters" onKeyDown={onFiltersKey}>
-          <div className="dk-input-icon ledger-search" data-testid="models-search-wrap">
-            <Icon name="search" className="dk-icon" />
-            <input
-              ref={searchRef}
-              className="dk-input"
-              data-testid="models-search"
-              type="text"
-              placeholder={remote ? t('remote.placeholder', { source: sourceLabel }) : t('search.placeholder')}
-              aria-label={remote ? t('remote.placeholder', { source: sourceLabel }) : t('search.placeholder')}
-              aria-keyshortcuts="/"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur() }}
-            />
-            <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
-          </div>
-          {/* Phone only: the controls below collapse into a sheet behind this. */}
-          <Button
-            ref={filtersToggleRef}
-            className="models-filters__toggle"
-            icon="filter"
-            aria-expanded={filtersOpen}
-            aria-controls="models-filter-sheet"
-            onClick={() => setFiltersOpen(true)}
-          >
-            {activeFilterCount > 0 ? t('filters.sheetButtonCount', { count: activeFilterCount }) : t('filters.sheetButton')}
-          </Button>
-          {filtersOpen && <div className="models-filters__scrim" aria-hidden="true" onClick={closeFilters} />}
-          <div
-            id="models-filter-sheet"
-            ref={filtersSheetRef}
-            className="models-filters__sheet"
-            data-open={filtersOpen ? 'true' : undefined}
-            role={filtersOpen ? 'dialog' : undefined}
-            aria-modal={filtersOpen ? 'true' : undefined}
-            aria-labelledby={filtersOpen ? 'models-filter-sheet-title' : undefined}
-            tabIndex={-1}
-          >
-          <div className="models-filters__sheet-head">
-            <h2 className="models-filters__sheet-title" id="models-filter-sheet-title">{t('filters.sheetTitle')}</h2>
-            <Button variant="primary" size="sm" onClick={closeFilters}>{t('filters.sheetDone')}</Button>
-          </div>
-          {!remote && allBackends.length > 0 && (
-            <div className="models-filters__backend">
-              <SearchableSelect
-                value={backendFilter}
-                onChange={(v) => { setBackendFilter(v); setPage(1) }}
-                options={allBackends}
-                variant="chip"
-                placeholder={t('filters.allBackends')}
-                allOption={t('filters.allBackends')}
-                searchPlaceholder={t('filters.searchBackends')}
-              />
-            </div>
-          )}
-          <div className="models-filters__refine ledger-refine" data-testid="models-filters-refine">
-            {/* Leads the band because it decides how many rows the other one
-                refines over, and because unlike fits-in-GPU it is always
-                present: a host with no GPU still browses builds. Turning it
-                off is the only way to page through every build the gallery
-                holds; searching reaches a specific one but cannot enumerate
-                them. */}
-            {!remote && (
-              <label className="filter-bar-group__toggle" data-testid="models-collapse-variants">
-                <Switch
-                  checked={collapseVariants}
-                  label={t('filters.collapseVariants')}
-                  onChange={(v) => { setCollapseVariants(v); setPage(1) }}
-                />
-                <span>{t('filters.collapseVariants')}</span>
-              </label>
-            )}
-            {sectionIds.length > 0 && (
-              <label className="filter-bar-group__toggle" data-testid="remote-gguf-only">
-                <Switch checked={ggufOnly} label={t('remote.ggufOnly')} onChange={(v) => { setGgufOnly(v); setRemoteLimit(REMOTE_PAGE_STEP); setSectionLimits({}) }} />
-                <span>{t('remote.ggufOnly')}</span>
-              </label>
-            )}
-            {sectionIds.length > 0 && (
-              <SourceFilters
-                sources={sources.filter(src => sectionIds.includes(src.id) && src.filters.length > 0)}
-                values={filterValues}
-                lang={lang}
-                showSource={!remote}
-                onChange={(sourceId, id, v) => {
-                  setFilterValues(prev => ({ ...prev, [sourceId]: { ...prev[sourceId], [id]: v } }))
-                  setRemoteLimit(REMOTE_PAGE_STEP)
-                  setSectionLimits({})
-                }}
-              />
-            )}
-            {totalGpuMemory > 0 && (
-              <label className="filter-bar-group__toggle">
-                <Switch checked={fitsFilter} label={hasGpu ? t('filters.fitsGpu') : t('filters.fitsMemory')} onChange={setFitsFilter} />
-                <span>{hasGpu ? t('filters.fitsGpu') : t('filters.fitsMemory')}</span>
-              </label>
-            )}
-          </div>
-          <div className="dk-segmented ledger-density" role="group" aria-label={t('ledger.density.label')}>
-            <button
-              type="button"
-              className="dk-seg"
-              aria-pressed={density === 'comfortable'}
-              aria-label={t('ledger.density.comfortable')}
-              title={t('ledger.density.comfortable')}
-              data-testid="density-comfortable"
-              onClick={() => setDensity('comfortable')}
-            >
-              <Icon name="list" />
-            </button>
-            <button
-              type="button"
-              className="dk-seg"
-              aria-pressed={density === 'compact'}
-              aria-label={t('ledger.density.compact')}
-              title={t('ledger.density.compact')}
-              data-testid="density-compact"
-              onClick={() => setDensity('compact')}
-            >
-              <Icon name="equals" />
-            </button>
-          </div>
-        {!remote && <div className="ledger-controls__row ledger-controls__row--facets">
-          <FacetBar
-            facets={FILTERS}
-            active={filters}
-            counts={allFacetCounts}
-            stale={facetsStale || onlineLoading}
-            isAvailable={isFilterAvailable}
-            onToggle={toggleFilter}
-            t={t}
-            ariaLabel={t('filters.useCaseLabel')}
+      {/* One toolbar row: the library, the search, the context length the
+          estimates are computed at, the Filters button and the density. */}
+      <div className="ledger-controls models-toolbar" data-testid="models-toolbar">
+        {!phone && libraryMenu}
+        <div className="dk-input-icon ledger-search" data-testid="models-search-wrap">
+          <Icon name="search" className="dk-icon" />
+          <input
+            ref={searchRef}
+            className="dk-input"
+            data-testid="models-search"
+            type="text"
+            placeholder={remote ? t('remote.placeholder', { source: sourceLabel }) : t('search.placeholder')}
+            aria-label={remote ? t('remote.placeholder', { source: sourceLabel }) : t('search.placeholder')}
+            aria-keyshortcuts="/"
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur() }}
           />
-        </div>}
-          </div>
+          <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
+        </div>
+        {!phone && <ContextControl index={contextIndex} labels={CONTEXT_LABELS} onChange={i => setContextSize(CONTEXT_SIZES[i])} basis={basis} />}
+        <FiltersControl count={activeFilterCount} phone={phone} onClear={clearFilters}>
+          {filterBody}
+        </FiltersControl>
+        {!phone && <DensityToggle density={density} onChange={setDensity} />}
       </div>
+      <ActiveFilters
+        chips={filterChips}
+        onClear={clearFilters}
+        lead={countLine}
+        basis={basisShort ? { short: basisShort, full: basis } : null}
+      />
 
       {remote && remoteFailed && visibleModels.length > 0 && (
         <Callout
@@ -1481,35 +1569,12 @@ export default function Models() {
         </Callout>
       )}
 
-      {/* The gallery, as a table to scan and an inspector that answers.
-          The inspector has two jobs and no third: with nothing selected it is
-          the discovery page, and with a model selected it is that model's
-          quick look. Below the breakpoint the two cannot both survive, so a
-          selected model means the inspector is the page. */}
-      <div className={`ledger${selectedModel ? ' ledger--detail' : ''}`} data-testid="discover">
+      {/* The gallery, as a table to scan, and the inspector beside it once a
+          model is picked. With nothing picked the table has the width. Below
+          the breakpoint the two cannot both survive, so a selected model means
+          the inspector is the page. */}
+      <div className={`ledger${selectedModel ? ' ledger--detail' : ' ledger--solo'}`} data-testid="discover">
         <div className="ledger__table-col">
-          <div className="dk-table-bar ledger-bar">
-            {basis && <span className="ledger-bar__basis" data-testid="fit-basis">{basis}</span>}
-            <div className="models-filters__context">
-              <label htmlFor="models-context-size">{t('filters.contextSize')}</label>
-              <div className="dk-range-wrap">
-                <input
-                  id="models-context-size"
-                  className="dk-range"
-                  type="range"
-                  min={0}
-                  max={CONTEXT_SIZES.length - 1}
-                  value={contextIndex}
-                  style={rangeStyle(contextIndex)}
-                  // The slider steps over an index, so the raw value ("2") is
-                  // meaningless to a screen reader; announce the size instead.
-                  aria-valuetext={contextLabel}
-                  onChange={(e) => setContextSize(CONTEXT_SIZES[e.target.value])}
-                />
-                <output className="dk-range-value models-filters__context-value" htmlFor="models-context-size">{contextLabel}</output>
-              </div>
-            </div>
-          </div>
           {remote && remoteEmpty ? remoteEmpty : (
           <>
           {!remote && !firstLoad && visibleModels.length === 0 && !onlineHasContent && (
@@ -1597,28 +1662,26 @@ export default function Models() {
             </div>
           )}
 
-          {!remote && totalPages > 1 && (
-            <div className="pagination split-view__pager ledger-pager">
-              <button className="pagination-btn" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} aria-label={t('rail.previousPage')}>
-                <Icon name="chevron-left" />
-              </button>
-              <span className="split-view__pager-label">{page} / {totalPages}</span>
-              <button className="pagination-btn" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label={t('rail.nextPage')}>
-                <Icon name="chevron-right" />
-              </button>
-            </div>
-          )}
-          <p className="ledger-keys dk-hide-phone" aria-hidden="true">
-            <span><kbd className="dk-kbd">/</kbd> {t('ledger.keys.search')}</span>
-            <span><kbd className="dk-kbd">&uarr;</kbd><kbd className="dk-kbd">&darr;</kbd> {t('ledger.keys.move')}</span>
-            <span><kbd className="dk-kbd">&crarr;</kbd> {t('ledger.keys.install')}</span>
-            <span><kbd className="dk-kbd">d</kbd> {t('ledger.keys.density')}</span>
-            <span><kbd className="dk-kbd">esc</kbd> {t('ledger.keys.close')}</span>
-          </p>
+          <div className="ledger-foot">
+            {!remote && totalPages > 1 && (
+              <div className="pagination split-view__pager ledger-pager">
+                <button className="pagination-btn" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} aria-label={t('rail.previousPage')}>
+                  <Icon name="chevron-left" />
+                </button>
+                <span className="split-view__pager-label">{page} / {totalPages}</span>
+                <button className="pagination-btn" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} aria-label={t('rail.nextPage')}>
+                  <Icon name="chevron-right" />
+                </button>
+              </div>
+            )}
+            <span className="ledger-foot__end dk-hide-phone">
+              <ShortcutsHelp open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+            </span>
+          </div>
         </div>
 
+        {selectedModel && (
         <aside className="ledger__pane" data-testid="discover-pane" aria-label={t('ledger.inspector')}>
-          {selectedModel ? (
             <DiscoverDetail
               model={selRemote ? remoteDetail.model : selectedModel}
               estimate={selRemote ? remoteDetail.estimate : estimates[selectedName]}
@@ -1656,79 +1719,8 @@ export default function Models() {
               onLoadVariantDetail={loadVariantDetail}
               t={t}
             />
-          ) : (
-            <div className="zero-pane">
-              <div className="zero-pane__hero">
-                <span className="zero-pane__eyebrow">{t('shelves.hostLabel')}</span>
-                {!statsLoaded && !loadError ? (
-                  <span className="dk-skeleton dk-skeleton--title" aria-hidden="true" />
-                ) : (
-                <h2 className="zero-pane__title">
-                  {/* The resources endpoint reports system RAM when there is
-                      no accelerator, so calling it "GPU memory" was a claim
-                      the data did not support. Without a list there is no
-                      count to state, so the line is the machine alone. */}
-                  {!statsLoaded
-                    ? (totalGpuMemory <= 0
-                      ? t('ledger.hostOnly.none')
-                      : t(hasGpu ? 'ledger.hostOnly.gpu' : 'ledger.hostOnly.ram', { memory: formatBytes(totalGpuMemory) }))
-                    : totalGpuMemory <= 0
-                    ? t('shelves.heroNoGpu', { count: stats.total })
-                    : budget.scope === 'cluster'
-                      // Naming the node is the point: a cluster figure with
-                      // no owner reads as this machine's, which is the very
-                      // confusion the cluster reading exists to end.
-                      ? t(budget.nodeCount > 1 ? 'shelves.heroWithCluster' : 'shelves.heroWithNode', {
-                        vram: formatBytes(totalGpuMemory), node: budget.nodeName, nodes: budget.nodeCount, count: stats.total,
-                      })
-                      : hasGpu
-                        ? t('shelves.heroWithGpu', { vram: formatBytes(totalGpuMemory), count: stats.total })
-                        : t('shelves.heroWithRam', { ram: formatBytes(totalGpuMemory), count: stats.total })}
-                </h2>
-                )}
-                {galleryEmpty
-                  ? <p className="zero-pane__text">{t('ledger.emptyGalleryHint')}</p>
-                  : statsLoaded && <p className="zero-pane__text">{t('shelves.heroHint')}</p>}
-              </div>
-
-              {/* The hardware-fit strip is the curation, and here it finally
-                  gets the width to argue for a model rather than list one.
-                  Once a model is installed it narrows to the best fit. */}
-              {!galleryEmpty && <RecommendedModels addToast={addToast} installedCount={statsLoaded ? stats.installed : 0} />}
-
-              {/* Somewhere to start when the recommendations are not it.
-                  These set the use-case filter rather than fetching a second
-                  list, so a shelf costs nothing and cannot go stale. */}
-              {!galleryEmpty && statsLoaded && (
-              <div className="zero-pane__shelf">
-                <div className="zero-pane__shelf-head">
-                  <h3 className="zero-pane__shelf-title">{t('shelves.byUseCase')}</h3>
-                </div>
-                {/* Lanes, not tiles. These are a list of ways in, read in
-                    order — a grid of equal cards asks the reader to compare
-                    them, which is not the choice being offered. */}
-                <ul className="lanes lanes--usecase">
-                  {USE_CASE_LANES.map(lane => (
-                    <li key={lane.id}>
-                      <button
-                        type="button"
-                        className="lane"
-                        onClick={() => { setFilters([lane.pick]); setPage(1) }}
-                      >
-                        <span className="lane__tag">
-                          <Icon name={lane.icon} /> {t(lane.labelKey)}
-                        </span>
-                        <span className="lane__desc">{t(lane.blurbKey)}</span>
-                        <span className="lane__go" aria-hidden="true">→</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              )}
-            </div>
-          )}
         </aside>
+        )}
       </div>
       {overlays}
     </div>,

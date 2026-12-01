@@ -506,5 +506,51 @@
     "toastDone_other": "{{name}} connecté. {{count}} modèles ajoutés.",
     "toastSkipped": "{{count}} modèle n'a pas été ajouté.",
     "toastSkipped_other": "{{count}} modèles n'ont pas été ajoutés."
+  },
+  "host": {
+    "chipAria": "Votre hôte : {{summary}}. Afficher la mémoire, le GPU et le disque.",
+    "gpu": "GPU",
+    "memory": "Mémoire",
+    "disk": "Disque",
+    "noGpu": "Aucun trouvé",
+    "ramValue": "{{free}} libres sur {{total}}",
+    "diskValue": "{{free}} libres sur {{total}}",
+    "memoryShort": "{{memory}} de mémoire",
+    "cluster": "{{memory}} sur {{node}}, le plus grand des {{nodes}} nœuds",
+    "node": "{{memory}} sur {{node}}",
+    "diskText": "{{free}} libres sur {{total}} sur le disque des modèles. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Façons d'ajouter un modèle",
+    "writeLabel": "Écrire une configuration",
+    "writeDescription": "Définissez à la main le backend, les fichiers et les options.",
+    "importLabel": "Importer un modèle",
+    "importDescription": "Depuis une référence Hugging Face, une URL ou un chemin sur cet hôte.",
+    "remoteDescription": "Utilisez des modèles qui tournent sur un autre serveur ou service."
+  },
+  "toolbar": {
+    "contextButton": "Contexte {{size}}",
+    "contextTitle": "Longueur de contexte",
+    "contextHelp": "Les tailles et l'adéquation de cette page sont estimées pour cette longueur de contexte.",
+    "filtersAria": "Filtres, {{count}} actifs",
+    "clearAll": "Tout effacer",
+    "done": "Terminé",
+    "useCases": "Cas d'usage",
+    "backend": "Backend",
+    "activeLabel": "Filtres actifs",
+    "remove": "Retirer le filtre : {{name}}",
+    "clear": "Effacer",
+    "backendChip": "Backend : {{name}}",
+    "everyBuild": "Toutes les versions",
+    "p2pSource": "Source pair à pair",
+    "basisGpu": "Adéquation pour {{memory}} de mémoire GPU",
+    "basisRam": "Adéquation pour {{memory}} de mémoire",
+    "basisCluster": "Adéquation pour {{memory}} sur {{node}}",
+    "keysTitle": "Raccourcis clavier",
+    "keysButtonTitle": "Raccourcis clavier (?)",
+    "keysOpen": "ouvrir la page du modèle",
+    "keysHelp": "afficher cette liste",
+    "densityTitle": "Lignes compactes (D)",
+    "reloadTitle": "Relire les configurations des modèles sur le disque"
   }
 }
