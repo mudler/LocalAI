@@ -332,7 +332,8 @@
       "approximateShort": "粗略估算",
       "moreShort": "+{{size}}",
       "lessShort": "−{{size}}",
-      "drafting": "草稿"
+      "drafting": "草稿",
+      "placement": "放置"
     },
     "profiles": {
       "balanced": {
@@ -410,6 +411,13 @@
         "text": "由模型的多 token 预测头起草，使用 LocalAI 为 MTP 设定的值。仅适用于带 MTP 头的模型。",
         "bestFor": "带 MTP 头的模型：无需加载第二个模型。",
         "line": "由模型自身的 MTP 头起草。"
+      },
+      "placementAuto": {
+        "name": "自动（推荐）",
+        "short": "自动（推荐）",
+        "text": "llama.cpp 在加载时让模型适应空闲内存：决定多少层放到 GPU 上，以及哪些 MoE 专家留在系统内存中。",
+        "bestFor": "大多数模型。只有需要手动放置模型时才更改。",
+        "line": "llama.cpp 在加载时按空闲内存放置模型。"
       }
     },
     "choiceHints": {

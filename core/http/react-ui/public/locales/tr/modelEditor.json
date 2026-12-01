@@ -444,7 +444,8 @@
             "approximateShort": "Kaba tahmin",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Taslak"
+            "drafting": "Taslak",
+            "placement": "Yerleşim"
         },
         "profiles": {
             "balanced": {
@@ -522,6 +523,13 @@
                 "text": "Modelin çoklu token tahmin başlığı, LocalAI'nin MTP için kullandığı değerlerle taslak oluşturur. Yalnızca MTP başlığı olan bir model için.",
                 "bestFor": "MTP başlığı olan modeller: yüklenecek ikinci bir model yok.",
                 "line": "Modelin kendi MTP başlığı taslak oluşturur."
+            },
+            "placementAuto": {
+                "name": "Otomatik (önerilen)",
+                "short": "Otomatik (önerilen)",
+                "text": "llama.cpp modeli yüklerken boş belleğe sığdırır: kaç katmanın GPU'ya gideceğine ve hangi MoE uzmanlarının sistem belleğinde kalacağına karar verir.",
+                "bestFor": "Çoğu model. Yalnızca modeli elle yerleştirmek için değiştirin.",
+                "line": "llama.cpp modeli yüklerken boş belleğe göre yerleştirir."
             }
         },
         "choiceHints": {

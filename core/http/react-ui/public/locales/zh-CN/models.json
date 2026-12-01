@@ -954,6 +954,13 @@
       "cacheHint": "A cache on the GPU for experts held in system memory. It takes GPU memory. A cache that is too small thrashes. Experimental.",
       "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
       "estimateNote": "The estimate does not include expert placement."
+    },
+    "autofit": {
+      "some": "自动：{{gpu}}/{{total}} 层在 GPU 上。",
+      "all": "自动：全部 {{total}} 层在 GPU 上。",
+      "someMoe": "自动：{{gpu}}/{{total}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
+      "allMoe": "自动：全部 {{total}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
+      "cpu": "自动：全部 {{total}} 层在 CPU 上。"
     }
   },
   "remote": {

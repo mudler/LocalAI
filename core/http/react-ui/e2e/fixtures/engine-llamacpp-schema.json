@@ -1949,6 +1949,26 @@
   ],
   "presets": [
     {
+      "id": "placementAuto",
+      "name": "Auto (recommended)",
+      "description": "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
+      "settings": {
+        "fit": null,
+        "gpu_layers": null,
+        "moe_cache_cpu_share": null,
+        "n_cpu_ffn": null,
+        "override_tensor": null
+      },
+      "profile": true,
+      "set": "placement",
+      "clears": [
+        "cpu_moe",
+        "n_cpu_moe",
+        "moe_cache_mib"
+      ],
+      "best_for": "Most models. Override it only to place the model by hand."
+    },
+    {
       "id": "balanced",
       "name": "Balanced",
       "description": "The default batch sizes: LocalAI picks them for the GPU.",

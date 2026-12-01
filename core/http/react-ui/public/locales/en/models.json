@@ -741,11 +741,18 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto: {{gpu}}/{{total}} layers on the GPU.",
+      "all": "Auto: all {{total}} layers on the GPU.",
+      "someMoe": "Auto: {{gpu}}/{{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
+      "allMoe": "Auto: all {{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
+      "cpu": "Auto: all {{total}} layers on the CPU."
+    },
     "title": "Placement",
     "runOn": "Run this model on",
     "modes": {
       "cpu": "CPU only",
-      "auto": "Auto",
+      "auto": "Auto (recommended)",
       "custom": "Custom",
       "autoWrites": "writes nothing"
     },

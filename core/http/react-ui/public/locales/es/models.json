@@ -297,6 +297,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto: {{gpu}}/{{total}} capas en la GPU.",
+      "all": "Auto: las {{total}} capas en la GPU.",
+      "someMoe": "Auto: {{gpu}}/{{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "allMoe": "Auto: las {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "cpu": "Auto: las {{total}} capas en la CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

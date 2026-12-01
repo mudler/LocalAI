@@ -313,6 +313,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto: {{gpu}}/{{total}} camadas na GPU.",
+      "all": "Auto: todas as {{total}} camadas na GPU.",
+      "someMoe": "Auto: {{gpu}}/{{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
+      "allMoe": "Auto: todas as {{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
+      "cpu": "Auto: todas as {{total}} camadas na CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

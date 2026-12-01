@@ -297,6 +297,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto: {{gpu}}/{{total}} Schichten auf der GPU.",
+      "all": "Auto: alle {{total}} Schichten auf der GPU.",
+      "someMoe": "Auto: {{gpu}}/{{total}} Schichten auf der GPU, Experten von {{moe}} Schichten im Systemspeicher.",
+      "allMoe": "Auto: alle {{total}} Schichten auf der GPU, Experten von {{moe}} Schichten im Systemspeicher.",
+      "cpu": "Auto: alle {{total}} Schichten auf der CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

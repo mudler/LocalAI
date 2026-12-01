@@ -217,6 +217,25 @@ var drafting = &es.Drafting{
 	},
 }
 
+// placementProfiles hold the one placement setup of the quick setup, Auto:
+// nothing about placement is written, so llama.cpp's fitting (-fit, on by
+// default) decides how many layers go to the GPU and which MoE experts stay in
+// system memory, from the free memory of the device when the model loads. The
+// fields, the tensor placement block, the MoE entries of the placement section
+// and the manual presets are the ways to override it; any of them reads back
+// as Custom.
+var placementProfiles = []es.Preset{
+	{
+		ID: "placementAuto", Name: "Auto (recommended)", Profile: true, Set: es.ProfileSetPlacement,
+		Description: "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
+		BestFor:     "Most models. Override it only to place the model by hand.",
+		Settings: map[string]any{
+			"gpu_layers": nil, "override_tensor": nil, "n_cpu_ffn": nil, "moe_cache_cpu_share": nil, "fit": nil,
+		},
+		Clears: []string{"cpu_moe", "n_cpu_moe", "moe_cache_mib"},
+	},
+}
+
 // draftProfiles are the drafting setups of the quick setup. Measured on
 // NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model at 1, 4 and 8
 // streams: the adaptive draft length was 33%, 22% and 59% faster than a
@@ -281,7 +300,7 @@ var presets = []es.Preset{
 
 // allPresets lists the profiles, then the one-shot presets.
 func allPresets() []es.Preset {
-	out := append(append([]es.Preset{}, profiles...), draftProfiles...)
+	out := append(append(append([]es.Preset{}, placementProfiles...), profiles...), draftProfiles...)
 	return append(append(out, presets...), upstreamPreset())
 }
 

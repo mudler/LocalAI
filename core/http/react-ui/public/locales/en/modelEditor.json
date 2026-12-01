@@ -332,7 +332,8 @@
             "approximateShort": "Rough estimate",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Drafting"
+            "drafting": "Drafting",
+            "placement": "Placement"
         },
         "profiles": {
             "balanced": {
@@ -410,6 +411,13 @@
                 "text": "The model's multi-token prediction head drafts, with the values LocalAI uses for MTP. Only for a model with an MTP head.",
                 "bestFor": "Models with an MTP head: no second model to load.",
                 "line": "The model's own MTP head drafts."
+            },
+            "placementAuto": {
+                "name": "Auto (recommended)",
+                "short": "Auto (recommended)",
+                "text": "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
+                "bestFor": "Most models. Override it only to place the model by hand.",
+                "line": "llama.cpp places the model to fit the free memory when it loads."
             }
         },
         "choiceHints": {

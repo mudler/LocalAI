@@ -213,6 +213,9 @@ export function normalizeSchema(raw) {
     streams: Number(p.streams) > 0 ? Number(p.streams) : 0,
     bestFor: p.best_for ? String(p.best_for) : '',
     draftMode: p.profile && p.draft_mode ? String(p.draft_mode) : '',
+    // Options entries (by name) another section writes, which the profile
+    // removes and which must be absent for it to be current.
+    clears: p.profile && Array.isArray(p.clears) ? p.clears.map(String) : [],
     memory: Object.fromEntries(Object.entries(p.profile && p.memory ? p.memory : {}).map(([kind, m]) => [kind, {
       settings: mapKeys(m?.settings),
       tight: mapKeys(m?.tight),
@@ -244,6 +247,8 @@ export function normalizeSchema(raw) {
     // The drafting setups: each picks a drafting mode (draftMode) and the
     // settings that suit one use. Only with the drafting capability.
     draftProfiles: drafting ? presets.filter(p => p.profile && p.set === DRAFTING_SET) : [],
+    // Who places the model: llama.cpp's fitting (Auto) or the fields.
+    placementProfiles: presets.filter(p => p.profile && p.set === PLACEMENT_SET),
     memory: normalizeMemory(raw?.memory),
     // The groups drawn closed: rarely used or risky settings.
     collapsed: new Set(Array.isArray(raw?.collapsed_groups) ? raw.collapsed_groups.map(groupId) : []),
@@ -260,6 +265,8 @@ export function normalizeSchema(raw) {
 export const CONCURRENCY_SET = 'concurrency'
 // The set of the drafting profiles.
 export const DRAFTING_SET = 'drafting'
+// The set of the placement profiles.
+export const PLACEMENT_SET = 'placement'
 
 // The memory kinds, in the order the editor offers them.
 export const MEMORY_KINDS = ['unified', 'discrete', 'system']
@@ -650,6 +657,11 @@ export function applyPreset(schema, draft, preset, placementEntry) {
     const item = itemById(schema, id)
     if (item) writeItem(draft, item, value)
   }
+  if (preset.clears?.length) {
+    const rest = listOf(draft.options).filter(e => !preset.clears.includes(splitEntry(e).name))
+    if (rest.length) draft.options = rest
+    else delete draft.options
+  }
   if (preset.placement && placementEntry && schema.placement) {
     const next = writeEntry(draft.options, schema.placement.names, placementEntry)
     if (next) draft.options = next
@@ -676,6 +688,7 @@ export function resolveProfile(profile, kind, tight = false) {
 // The profiles of a set.
 function profilesIn(schema, set = '') {
   if (set === DRAFTING_SET) return schema?.draftProfiles || []
+  if (set === PLACEMENT_SET) return schema?.placementProfiles || []
   return set ? schema?.concurrency || [] : schema?.profiles || []
 }
 
@@ -700,6 +713,7 @@ function holds(schema, values, settings) {
 export function heldProfile(schema, values, { set = '', kind, mode } = {}) {
   for (const p of profilesIn(schema, set)) {
     if (p.draftMode && p.draftMode !== mode) continue
+    if (p.clears?.length && listOf(values.options).some(e => p.clears.includes(splitEntry(e).name))) continue
     const plain = resolveProfile(p, kind, false)
     if (holds(schema, values, plain.settings)) return plain
     const tight = resolveProfile(p, kind, true)

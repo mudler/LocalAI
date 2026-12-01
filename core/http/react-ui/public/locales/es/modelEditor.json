@@ -296,7 +296,8 @@
             "approximateShort": "Estimación aproximada",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Borrador"
+            "drafting": "Borrador",
+            "placement": "Ubicación"
         },
         "profiles": {
             "balanced": {
@@ -374,6 +375,13 @@
                 "text": "La cabeza de predicción multitoken del modelo hace el borrador, con los valores que LocalAI usa para MTP. Solo para un modelo con cabeza MTP.",
                 "bestFor": "Modelos con cabeza MTP: sin un segundo modelo que cargar.",
                 "line": "La propia cabeza MTP del modelo hace el borrador."
+            },
+            "placementAuto": {
+                "name": "Auto (recomendado)",
+                "short": "Auto (recomendado)",
+                "text": "llama.cpp ajusta el modelo a la memoria libre al cargarlo: cuántas capas van a la GPU y qué expertos MoE quedan en la memoria del sistema.",
+                "bestFor": "La mayoría de los modelos. Cámbialo solo para ubicar el modelo a mano.",
+                "line": "llama.cpp ubica el modelo según la memoria libre al cargarlo."
             }
         },
         "choiceHints": {

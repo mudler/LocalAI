@@ -42,6 +42,29 @@ test.describe('Placement - modes', () => {
     expect(patches).toEqual([])
   })
 
+  test('Auto is the recommended choice and, for a loaded model, says what llama.cpp fitted', async ({ page }) => {
+    await mockLedger(page)
+    await mockPlacement(page)
+    // Registered last, so it answers first. PLACEHOLDER field (utils/autofit.js):
+    // the server does not report it yet.
+    await page.route('**/system', route => route.fulfill({
+      json: { loaded_models: [{ id: 'qwen3-14b-instruct', autofit: { gpu_layers: 30, layers: 40, moe_cpu_layers: 10 } }] },
+    }))
+    await page.goto(page_('qwen3-14b-instruct'))
+    await expect(page.getByTestId('placement')).toBeVisible({ timeout: 15_000 })
+    await expect(mode(page, 'auto')).toContainText('Auto (recommended)')
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto: 30/40 layers on the GPU, experts of 10 layers in system memory.')
+    // Only for Auto: a placement set by hand is not what fit chose.
+    await mode(page, 'custom').click()
+    await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+  })
+
+  test('a model that is not loaded, or a server that says nothing, has no fit line', async ({ page }) => {
+    await setup(page)
+    await expect(page.getByTestId('placement-auto-hint')).toBeVisible()
+    await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
+  })
+
   test('CPU only writes gpu_layers: 0, says the model runs on the CPU and saves exactly that', async ({ page }) => {
     const { patches } = await setup(page)
     await mode(page, 'cpu').click()

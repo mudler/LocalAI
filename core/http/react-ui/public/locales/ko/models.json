@@ -281,6 +281,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "자동: GPU에 {{gpu}}/{{total}}개 레이어.",
+      "all": "자동: {{total}}개 레이어 모두 GPU에.",
+      "someMoe": "자동: GPU에 {{gpu}}/{{total}}개 레이어, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
+      "allMoe": "자동: {{total}}개 레이어 모두 GPU에, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
+      "cpu": "자동: {{total}}개 레이어 모두 CPU에."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

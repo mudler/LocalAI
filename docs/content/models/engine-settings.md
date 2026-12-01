@@ -33,7 +33,7 @@ An engine description has these parts:
 | Combined controls | Optional. One control that writes several settings, such as a load mode that writes `mmap`, `mmlock` and `direct_io`. |
 | Presets | Optional. Whole-setup starting points. A preset marked as a profile is one of a set of exclusive setups over the same keys; the editor shows the profiles of each `Set` as one choice and reads the current one back from the file. A profile of the `drafting` set names a
 drafting mode (`DraftMode`), which the editor writes through the `drafting`
-capability before the settings. A profile can give other values per memory kind (`Memory`: unified, discrete, system), with a floor on the memory size and `Tight` values for when the estimate does not fit. A `null` value in a preset unsets the key. |
+capability before the settings. A profile can give other values per memory kind (`Memory`: unified, discrete, system), with a floor on the memory size and `Tight` values for when the estimate does not fit. A `null` value in a preset unsets the key. A profile can also remove `options` entries that another part of LocalAI writes (`Clears`, names from `ReservedOptions`); it is current only while none of them is in the file. |
 | Memory | Optional. What each memory kind means, the kind to assume when the host is unknown, the share of memory an estimate may take, and advice for a control per kind (for example the load mode on unified memory). |
 | Estimate | Optional. Maps the fields of `POST /api/models/vram-estimate` (`context_size`, `gpu_layers`, `cache_type_k`, `cache_type_v`, `batch`, `ubatch`) to flag keys, so the editor can show what a setup costs in memory. |
 | Capabilities | Optional features. `command-line`: the engine reads a pasted command and writes the command of a config. `tensor-placement`: the engine builds and reads an `options` entry that keeps MoE expert tensors on the CPU. `drafting`: the engine describes its speculative decoding as a few modes, each with the drafting kinds it reads back, the fields it shows and the values it writes, plus an optional bool setting (`AdaptiveKey`) drawn under every mode except Off. |
@@ -209,9 +209,10 @@ the model's backend is `llama-cpp` (or a build of it, or no backend at all),
 the **Interactive** tab has a **Runtime tuning** section with the badge
 `llama.cpp`.
 
-- **Quick setup.** Three choices at the top of the section: the **Batch**
-  (Balanced, Long prompts or **Custom**), the **Concurrency** (Default, 8,
-  16 or 32+ streams) and the **Drafting** (Off, Chat, Code or MTP, see
+- **Quick setup.** Four choices at the top of the section: the **Placement**
+  (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
+  or **Custom**), the **Concurrency** (Default, 8, 16 or 32+ streams) and the
+  **Drafting** (Off, Chat, Code or MTP, see
   [Drafting setups](#drafting-setups)). The chosen setup has one line that says what it is for.
   Each other setup shows how much more (+) or less (−) memory it needs than
   the current values; a setup with about the same memory shows no figure. The
@@ -246,6 +247,7 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
 
   | Setup | Unified memory | Discrete GPU | No GPU |
   |---|---|---|---|
+  | **Auto (recommended)** | Removes `gpu_layers`, the tensor placement (`-ot` and its other names), `n_cpu_ffn`, `moe_cache_cpu_share`, `fit`, and the MoE entries of the Placement section (`cpu_moe`, `n_cpu_moe`, `moe_cache_mib`). llama.cpp's fitting then decides, when the model loads, how many layers go to the GPU and which MoE experts stay in system memory. | Same. | Same. |
   | **Balanced** | Removes `parameters.batch` and `ubatch`. | Same. | Same. |
   | **Long prompts** | `parameters.batch: 2048`, `ubatch:2048`. | `parameters.batch: 2048`, `ubatch:1024` (the compute buffer must fit one card). | `parameters.batch: 2048`, `ubatch:512`. |
   | **Default** | Removes `parallel`, `paged_kv`, `paged_preempt`, and what a stream setup wrote. | Same. | Same. |
@@ -265,8 +267,13 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   mmap on CUDA, ROCm and Vulkan integrated GPUs, where a mapped model is held
   twice while it is copied to the GPU.
 
-  Batch, concurrency and drafting setups touch different settings, so one does
-  not undo the other. Within one choice, a switch removes only what the previous setup
+  **Auto** is the placement of a model that sets none of these. Setting any of
+  them, in a field, in the tensor placement block, in the Placement section or
+  with a preset such as **Big MoE on a small GPU**, shows **Custom**: you place
+  the model by hand.
+
+  Placement, batch, concurrency and drafting setups touch different settings,
+  so one does not undo the other. Within one choice, a switch removes only what the previous setup
   wrote: a flash attention value that you set stays. The choice shows the
   setup the file holds. A file with any other value of these settings shows
   **Custom**. **Custom** changes nothing: set the fields yourself. The section

@@ -829,11 +829,18 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Otomatik: {{gpu}}/{{total}} katman GPU'da.",
+      "all": "Otomatik: {{total}} katmanın tamamı GPU'da.",
+      "someMoe": "Otomatik: {{gpu}}/{{total}} katman GPU'da, {{moe}} katmanın uzmanları sistem belleğinde.",
+      "allMoe": "Otomatik: {{total}} katmanın tamamı GPU'da, {{moe}} katmanın uzmanları sistem belleğinde.",
+      "cpu": "Otomatik: {{total}} katmanın tamamı CPU'da."
+    },
     "title": "Yerleşim",
     "runOn": "Bu modeli şurada çalıştır",
     "modes": {
       "cpu": "Yalnızca CPU",
-      "auto": "Otomatik",
+      "auto": "Otomatik (önerilen)",
       "custom": "Özel",
       "autoWrites": "hiçbir şey yazmaz"
     },

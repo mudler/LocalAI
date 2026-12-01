@@ -297,6 +297,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto: {{gpu}}/{{total}} layer sulla GPU.",
+      "all": "Auto: tutti i {{total}} layer sulla GPU.",
+      "someMoe": "Auto: {{gpu}}/{{total}} layer sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
+      "allMoe": "Auto: tutti i {{total}} layer sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
+      "cpu": "Auto: tutti i {{total}} layer sulla CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

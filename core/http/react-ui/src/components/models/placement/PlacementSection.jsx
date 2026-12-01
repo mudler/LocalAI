@@ -10,6 +10,8 @@ import {
 import {
   MOE_CACHE_PRESETS, cacheLabel, isLlamaCppBackend, parseMoeOptions, setMoeOptions,
 } from '../../../utils/moePlacement'
+import { autofitWords } from '../../../utils/autofit'
+import { useAutofit } from '../../../hooks/useAutofit'
 import Icon from '../../Icon'
 import './placement.css'
 // eslint-disable-next-line no-unused-vars
@@ -41,6 +43,8 @@ export default function PlacementSection({ model, values, onChange, headerAction
   const devices = useMemo(() => devicesFrom(resources), [resources])
 
   const mode = placementMode(values.gpu_layers)
+  // What llama.cpp's fitting chose, for a loaded model on Auto.
+  const autofit = autofitWords(useAutofit(model, mode === 'auto'))
   const layers = estimateLayers(mode, values.gpu_layers)
   const contextValue = Number(values.context_size) > 0 ? Number(values.context_size) : 0
   const estimate = usePlacementEstimate({
@@ -281,6 +285,12 @@ export default function PlacementSection({ model, values, onChange, headerAction
         {noGpuReason && <p className="dk-hint placement__hint" data-testid="placement-nogpu">{noGpuReason}</p>}
         {mode === 'auto' && !noGpuReason && (
           <p className="dk-hint placement__hint" data-testid="placement-auto-hint">{t('placement.autoHint')}</p>
+        )}
+        {mode === 'auto' && autofit && (
+          <p className="placement__hint placement__autofit" role="status" data-testid="placement-autofit">
+            <Icon name="cpu" className="placement__autofit-icon" />
+            <span>{t(autofit.key, autofit.values)}</span>
+          </p>
         )}
         {resourcesError && !resources && (
           <p className="dk-hint placement__hint" role="status">{t('placement.noMachine')}</p>

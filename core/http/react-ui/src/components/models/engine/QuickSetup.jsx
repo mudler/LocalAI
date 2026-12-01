@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, Segmented } from '../../ui'
 import {
-  CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, readCombined, readProfile, resolveProfile, withProfile,
+  CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, readProfile, resolveProfile, withProfile,
 } from '../../../utils/engineSettings'
 import { modeAvailable, modelFacts, shownDraftMode } from '../../../utils/drafting'
 import {
@@ -18,10 +18,10 @@ import { useStoredChoice } from '../../../hooks/useStoredChoice'
 const NOW = '__now'
 const KIND_KEY = 'localai.runtime.memoryKind'
 
-// Quick setup: the exclusive profiles of the engine as up to three choices,
-// the batch (Balanced, Long prompts), the concurrency (Default, 8, 16, 32+
-// streams) and the drafting (Off, Chat, Code, MTP), plus Custom for the fields
-// below. Each choice shows the profile the values
+// Quick setup: the exclusive profiles of the engine as up to four choices,
+// the placement (Auto, the recommended default, or Custom), the batch
+// (Balanced, Long prompts), the concurrency (Default, 8, 16, 32+ streams) and
+// the drafting (Off, Chat, Code, MTP), plus Custom for the fields below. Each choice shows the profile the values
 // hold, so a file saved with one opens on it. Each profile shows how much more
 // or less memory it needs than the current values, from the VRAM estimate of
 // the server; nothing is applied until the person picks one.
@@ -67,6 +67,12 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
     return choice ? { advice: a, combined: c, choice } : null
   }).filter(Boolean)
 
+  // Auto writes nothing, so it changes no memory figure the editor can know:
+  // llama.cpp decides at load time.
+  const placement = useProfileSet({
+    t, set: PLACEMENT_SET, schema, values, kind, profiles: schema.placementProfiles || [], estimates, hasEstimate,
+    customInChoice: true, onPick, readOnly, noMemory: true,
+  })
   const batch = useProfileSet({ t, set: '', schema, values, kind, profiles: schema.profiles, estimates, hasEstimate, customInChoice: true, onPick, readOnly })
   const conc = useProfileSet({
     t, set: CONCURRENCY_SET, schema, values, kind, profiles: schema.concurrency, estimates, hasEstimate,
@@ -100,6 +106,9 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
         )}
       </div>
 
+      {schema.placementProfiles?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
+      )}
       <ProfileChoice t={t} testId="rt-quick" title={t('engineSettings.quick.batch')} state={batch} />
       {schema.concurrency.length > 0 && (
         <ProfileChoice t={t} testId="rt-conc" title={t('engineSettings.quick.concurrency')} state={conc} />
@@ -147,6 +156,9 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
             <p className="text-meta rt-quick__kind-doc" data-testid="rt-memory-doc">
               {t(`engineSettings.memory.kinds.${kind}.doc`, { defaultValue: kindInfo.doc || '' })}
             </p>
+          )}
+          {schema.placementProfiles?.length > 0 && (
+            <ProfileTable t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
           )}
           <ProfileTable t={t} testId="rt-quick" title={t('engineSettings.quick.batch')} state={batch} />
           {schema.concurrency.length > 0 && (

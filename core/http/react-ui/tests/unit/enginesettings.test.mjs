@@ -5,7 +5,7 @@ import {
   readEntry, readCombined, writeCombined, placementRequest, placementModes, choiceFromPlacement, patternOf,
   validateOverride, ownedOptionNames, rawOptions, replaceRawOptions, validateRawOption,
   rawOptionFor, applyPreset, applyParsed, describeChanges, undoChanges, diffPaths, unflatten,
-  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET,
+  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET,
 } from '../../src/utils/engineSettings.js'
 import { isAllLayers } from '../../src/utils/placement.js'
 // The answers of the real handlers (pkg/enginesettings), saved for the specs.
@@ -400,6 +400,32 @@ test('engine settings: concurrency profiles are a set of their own, with values 
   assert.equal(withProfile(schema, { flash_attention: 'off', options: ['parallel:8', 'paged_kv:true', 'paged_preempt:true'] }, tier('concurrencyDefault', 'discrete')).flash_attention, 'off')
   // A slot count off every tier is custom.
   assert.equal(readProfile(schema, { options: ['parallel:4', 'paged_kv:true'] }, { ...set, kind: 'discrete' }), CUSTOM_PROFILE)
+})
+
+test('engine settings: placement is Auto until a field, a tensor placement or an expert entry places the model', () => {
+  assert.deepEqual(schema.placementProfiles.map(p => p.id), ['placementAuto'])
+  const auto = schema.placementProfiles[0]
+  assert.deepEqual(auto.clears, ['cpu_moe', 'n_cpu_moe', 'moe_cache_mib'])
+  const held = (values) => readProfile(schema, values, { set: PLACEMENT_SET })
+  assert.equal(held({}), 'placementAuto')
+  assert.equal(held({ context_size: 8192, options: ['ubatch:64'] }), 'placementAuto')
+  assert.equal(held({ gpu_layers: 99 }), CUSTOM_PROFILE)
+  assert.equal(held({ options: ['-ot:exps=CPU'] }), CUSTOM_PROFILE)
+  assert.equal(held({ options: ['n_cpu_moe:10'] }), CUSTOM_PROFILE)
+  assert.equal(held({ options: ['fit:off'] }), CUSTOM_PROFILE)
+  // Auto removes every one of them and keeps the rest.
+  const placed = {
+    gpu_layers: 999, context_size: 8192,
+    options: ['keep:1', '-ot:exps=CPU', 'override_tensor:token_embd=CPU', 'cpu_moe:true', 'moe_cache_mib:2048', 'n_cpu_ffn:2', 'fit:off'],
+  }
+  const after = withProfile(schema, placed, resolveProfile(auto, 'discrete'))
+  assert.equal(after.gpu_layers, undefined)
+  assert.equal(after.context_size, 8192)
+  assert.deepEqual(after.options, ['keep:1'])
+  assert.equal(held(after), 'placementAuto')
+  // The manual presets stay, and read back as Custom.
+  const big = withProfile(schema, {}, schema.presets.find(p => p.id === 'bigMoe'))
+  assert.equal(held(big), CUSTOM_PROFILE)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

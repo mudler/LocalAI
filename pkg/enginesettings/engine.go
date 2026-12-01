@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -159,10 +160,14 @@ type Preset struct {
 	// only when it came from a profile. A profile has no placement.
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
-	// set; ProfileSetConcurrency is the slot count and ProfileSetDrafting the
-	// drafting mode. A switch within a set only unsets the keys of that set's
+	// set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+	// drafting mode and ProfileSetPlacement where the model is placed. A switch within a set only unsets the keys of that set's
 	// profiles. Profiles only.
 	Set string `json:"set,omitempty"`
+	// Clears lists options entries, by name, that a profile removes and that
+	// must be absent for it to be current: entries another part of LocalAI
+	// writes (ReservedOptions), which are not in the flag table. Profiles only.
+	Clears []string `json:"clears,omitempty"`
 	// DraftMode is the drafting mode (a Drafting.Modes id) a profile of the
 	// ProfileSetDrafting set picks. A client writes the mode through the
 	// drafting capability, then the settings. The profile is current when the
@@ -397,6 +402,14 @@ func (e *Engine) Validate() error {
 		}
 		if p.Placement != nil && e.Placement == nil {
 			bad("engine %s: preset %s has a placement but the engine has no placement capability", e.ID, p.ID)
+		}
+		if len(p.Clears) > 0 && !p.Profile {
+			bad("engine %s: preset %s clears options but is not a profile", e.ID, p.ID)
+		}
+		for _, name := range p.Clears {
+			if !slices.Contains(e.ReservedOptions, name) {
+				bad("engine %s: profile %s clears %q, which is not a reserved option", e.ID, p.ID, name)
+			}
 		}
 		if p.Profile && p.Placement != nil {
 			bad("engine %s: profile %s has a placement", e.ID, p.ID)

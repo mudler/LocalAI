@@ -385,6 +385,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Auto : {{gpu}}/{{total}} couches sur le GPU.",
+      "all": "Auto : les {{total}} couches sur le GPU.",
+      "someMoe": "Auto : {{gpu}}/{{total}} couches sur le GPU, experts de {{moe}} couches en mémoire système.",
+      "allMoe": "Auto : les {{total}} couches sur le GPU, experts de {{moe}} couches en mémoire système.",
+      "cpu": "Auto : les {{total}} couches sur le CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

@@ -481,7 +481,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(14))
+		Expect(s.Presets).To(HaveLen(15))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p
@@ -492,6 +492,47 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.ReservedOptions).To(ContainElement("n_cpu_moe"))
 		Expect(s.Estimate).To(HaveKeyWithValue("ubatch", "ubatch"))
 		Expect(s.Estimate).To(HaveKeyWithValue("cache_type_v", "cache_type_v"))
+	})
+
+	Describe("the placement setup", func() {
+		It("has one profile, Auto, that leaves placement to llama.cpp's fitting", func() {
+			var auto []es.Preset
+			for _, p := range engine.Schema().Presets {
+				if p.Set == es.ProfileSetPlacement {
+					auto = append(auto, p)
+				}
+			}
+			Expect(auto).To(HaveLen(1))
+			p := auto[0]
+			Expect(p.ID).To(Equal("placementAuto"))
+			Expect(p.Name).To(ContainSubstring("recommended"))
+			Expect(p.Profile).To(BeTrue())
+			// It writes nothing: every placement setting is unset.
+			Expect(p.Settings).To(HaveLen(5))
+			for _, k := range []string{"gpu_layers", "override_tensor", "n_cpu_ffn", "moe_cache_cpu_share", "fit"} {
+				Expect(p.Settings).To(HaveKeyWithValue(k, BeNil()), k)
+			}
+			Expect(p.Clears).To(ConsistOf("cpu_moe", "n_cpu_moe", "moe_cache_mib"))
+		})
+
+		It("keeps the manual presets", func() {
+			ids := map[string]bool{}
+			for _, p := range engine.Schema().Presets {
+				ids[p.ID] = true
+			}
+			for _, id := range []string{"bigMoe", "maxContext", "lowVram"} {
+				Expect(ids).To(HaveKey(id))
+			}
+		})
+
+		It("refuses a profile that clears an option no other part writes", func() {
+			e := lc.Engine()
+			e.Presets = append(e.Presets, es.Preset{ID: "x", Name: "x", Profile: true, Set: es.ProfileSetPlacement, Clears: []string{"ubatch"}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("not a reserved option")))
+			e = lc.Engine()
+			e.Presets = append(e.Presets, es.Preset{ID: "y", Name: "y", Clears: []string{"cpu_moe"}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("not a profile")))
+		})
 	})
 
 	Describe("the memory decision table", func() {

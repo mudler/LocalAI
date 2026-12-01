@@ -332,7 +332,8 @@
             "approximateShort": "Perkiraan kasar",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Draf"
+            "drafting": "Draf",
+            "placement": "Penempatan"
         },
         "profiles": {
             "balanced": {
@@ -410,6 +411,13 @@
                 "text": "Head prediksi multi-token milik model membuat draf, dengan nilai yang dipakai LocalAI untuk MTP. Hanya untuk model dengan head MTP.",
                 "bestFor": "Model dengan head MTP: tanpa model kedua yang perlu dimuat.",
                 "line": "Head MTP milik model sendiri membuat draf."
+            },
+            "placementAuto": {
+                "name": "Otomatis (disarankan)",
+                "short": "Otomatis (disarankan)",
+                "text": "llama.cpp menyesuaikan model dengan memori bebas saat memuat: berapa layer ke GPU, dan expert MoE mana yang tetap di memori sistem.",
+                "bestFor": "Sebagian besar model. Ubah hanya untuk menempatkan model secara manual.",
+                "line": "llama.cpp menempatkan model sesuai memori bebas saat memuat."
             }
         },
         "choiceHints": {

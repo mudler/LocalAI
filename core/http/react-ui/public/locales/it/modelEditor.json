@@ -296,7 +296,8 @@
             "approximateShort": "Stima approssimativa",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Bozze"
+            "drafting": "Bozze",
+            "placement": "Posizionamento"
         },
         "profiles": {
             "balanced": {
@@ -374,6 +375,13 @@
                 "text": "La testa di predizione multi-token del modello propone le bozze, con i valori che LocalAI usa per MTP. Solo per un modello con una testa MTP.",
                 "bestFor": "Modelli con una testa MTP: nessun secondo modello da caricare.",
                 "line": "La testa MTP del modello propone le bozze."
+            },
+            "placementAuto": {
+                "name": "Auto (consigliato)",
+                "short": "Auto (consigliato)",
+                "text": "llama.cpp adatta il modello alla memoria libera quando lo carica: quanti layer vanno sulla GPU e quali esperti MoE restano nella memoria di sistema.",
+                "bestFor": "La maggior parte dei modelli. Cambialo solo per posizionare il modello a mano.",
+                "line": "llama.cpp posiziona il modello nella memoria libera quando lo carica."
             }
         },
         "choiceHints": {

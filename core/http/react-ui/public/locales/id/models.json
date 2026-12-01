@@ -310,6 +310,13 @@
     }
   },
   "placement": {
+    "autofit": {
+      "some": "Otomatis: {{gpu}}/{{total}} layer di GPU.",
+      "all": "Otomatis: semua {{total}} layer di GPU.",
+      "someMoe": "Otomatis: {{gpu}}/{{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "allMoe": "Otomatis: semua {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "cpu": "Otomatis: semua {{total}} layer di CPU."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",

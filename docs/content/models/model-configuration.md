@@ -300,6 +300,10 @@ and `context_size` and nothing else.
   layer (`99999999`), and the `llama-cpp` backend lowers that to what fits in the
   free device memory unless the model turns off `fit_params` (see [GPU auto-fit settings](#gpu-auto-fit-mode)). Other backends read
   an unset value as their own default.
+  It is the recommended choice, **Auto (recommended)**. For a loaded model on
+  Auto, a line under the choice says what llama.cpp's fitting decided, for
+  example "Auto: 30/40 layers on the GPU, experts of 10 layers in system
+  memory", when the server reports it.
 - **Custom** writes the number you enter. **All layers** writes `99999999`, the
   value LocalAI uses when the key is unset. A slider appears when the memory
   estimate reports the model's layer count (`block_count`); today it does not, so

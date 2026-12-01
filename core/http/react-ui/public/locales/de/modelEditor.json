@@ -296,7 +296,8 @@
             "approximateShort": "Grobe Schätzung",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Entwürfe"
+            "drafting": "Entwürfe",
+            "placement": "Platzierung"
         },
         "profiles": {
             "balanced": {
@@ -374,6 +375,13 @@
                 "text": "Der Multi-Token-Vorhersagekopf des Modells entwirft, mit den Werten, die LocalAI für MTP nutzt. Nur für ein Modell mit MTP-Kopf.",
                 "bestFor": "Modelle mit MTP-Kopf: kein zweites Modell zu laden.",
                 "line": "Der eigene MTP-Kopf des Modells entwirft."
+            },
+            "placementAuto": {
+                "name": "Auto (empfohlen)",
+                "short": "Auto (empfohlen)",
+                "text": "llama.cpp passt das Modell beim Laden an den freien Speicher an: wie viele Schichten auf die GPU kommen und welche MoE-Experten im Systemspeicher bleiben.",
+                "bestFor": "Die meisten Modelle. Ändere es nur, um das Modell von Hand zu platzieren.",
+                "line": "llama.cpp platziert das Modell beim Laden passend zum freien Speicher."
             }
         },
         "choiceHints": {

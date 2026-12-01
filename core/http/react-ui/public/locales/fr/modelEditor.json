@@ -296,7 +296,8 @@
             "approximateShort": "Estimation approximative",
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
-            "drafting": "Brouillon"
+            "drafting": "Brouillon",
+            "placement": "Placement"
         },
         "profiles": {
             "balanced": {
@@ -374,6 +375,13 @@
                 "text": "La tête de prédiction multi-jetons du modèle fait le brouillon, avec les valeurs que LocalAI utilise pour MTP. Seulement pour un modèle avec une tête MTP.",
                 "bestFor": "Modèles avec une tête MTP : pas de second modèle à charger.",
                 "line": "La tête MTP du modèle fait le brouillon."
+            },
+            "placementAuto": {
+                "name": "Auto (recommandé)",
+                "short": "Auto (recommandé)",
+                "text": "llama.cpp ajuste le modèle à la mémoire libre au chargement : combien de couches vont sur le GPU, et quels experts MoE restent en mémoire système.",
+                "bestFor": "La plupart des modèles. Changez-le seulement pour placer le modèle à la main.",
+                "line": "llama.cpp place le modèle selon la mémoire libre au chargement."
             }
         },
         "choiceHints": {

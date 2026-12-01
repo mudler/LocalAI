@@ -332,7 +332,8 @@
       "approximateShort": "Estimativa aproximada",
       "moreShort": "+{{size}}",
       "lessShort": "−{{size}}",
-      "drafting": "Rascunho"
+      "drafting": "Rascunho",
+      "placement": "Posicionamento"
     },
     "profiles": {
       "balanced": {
@@ -410,6 +411,13 @@
         "text": "A cabeça de previsão de vários tokens do modelo faz o rascunho, com os valores que o LocalAI usa para MTP. Só para um modelo com cabeça MTP.",
         "bestFor": "Modelos com cabeça MTP: nenhum segundo modelo para carregar.",
         "line": "A própria cabeça MTP do modelo faz o rascunho."
+      },
+      "placementAuto": {
+        "name": "Auto (recomendado)",
+        "short": "Auto (recomendado)",
+        "text": "O llama.cpp ajusta o modelo à memória livre ao carregar: quantas camadas vão para a GPU e quais especialistas MoE ficam na memória do sistema.",
+        "bestFor": "A maioria dos modelos. Mude só para posicionar o modelo à mão.",
+        "line": "O llama.cpp posiciona o modelo conforme a memória livre ao carregar."
       }
     },
     "choiceHints": {

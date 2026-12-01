@@ -12,6 +12,9 @@
 
 .placement__block { display: grid; gap: var(--dk-space-3); min-width: 0; }
 .placement__hint { margin: 0; }
+/* What llama.cpp's fitting decided for a loaded model on Auto. */
+.placement__autofit { display: flex; align-items: center; gap: var(--dk-space-2); color: var(--dk-text); font-weight: var(--dk-weight-semibold); }
+.placement__autofit-icon { flex: none; color: var(--dk-accent); }
 
 .placement__modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dk-space-3); }
 .placement__mode {
