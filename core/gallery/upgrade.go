@@ -311,6 +311,18 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 		return UpgradeBackend(ctx, systemState, modelLoader, galleries, installed.Metadata.MetaBackendFor, downloadStatus, requireIntegrity, opts...)
 	}
 
+	// The requested name can be an alias, which may also be the name of
+	// another backend's directory. The build to replace is the directory of
+	// the run file the name resolves to; upgrade it under its own name.
+	dirName := filepath.Base(filepath.Dir(installed.RunFile))
+	if filepath.Dir(filepath.Dir(installed.RunFile)) != filepath.Clean(systemState.Backend.BackendsPath) {
+		return WithUpgradeCode(UpgradeFailureUnknown, fmt.Errorf("%w: backend %q is not a directory of the backends path", ErrInvalidBackendName, backendName))
+	}
+	if dirName != backendName {
+		xlog.Info("Backend name resolves to another directory, upgrading that one", "name", backendName, "directory", dirName)
+		return UpgradeBackend(ctx, systemState, modelLoader, galleries, dirName, downloadStatus, requireIntegrity, opts...)
+	}
+
 	options := upgradeOptions{}
 	for _, opt := range opts {
 		if opt != nil {
@@ -318,6 +330,10 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 		}
 	}
 
+	// Upgrades of one backend directory run one at a time: they share its
+	// .upgrade-tmp and .backup paths, so a second one would delete the first
+	// one's staged build or its rollback copy. The lock is taken on the
+	// directory the name resolved to, after the meta and alias hops.
 	backendPath := filepath.Join(systemState.Backend.BackendsPath, backendName)
 	release, err := backendOperations.acquire(ctx, backendPath, options.skipIfBusy)
 	if err != nil {
@@ -333,19 +349,7 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 	}
 	installed, ok = installedBackends.Get(backendName)
 	if !ok {
-		return fmt.Errorf("backend %q: %w", backendName, ErrBackendNotFound)
-	}
-
-	// The requested name can be an alias, which may also be the name of
-	// another backend's directory. The build to replace is the directory of
-	// the run file the name resolves to; upgrade it under its own name.
-	dirName := filepath.Base(filepath.Dir(installed.RunFile))
-	if filepath.Dir(filepath.Dir(installed.RunFile)) != filepath.Clean(systemState.Backend.BackendsPath) {
-		return WithUpgradeCode(UpgradeFailureUnknown, fmt.Errorf("%w: backend %q is not a directory of the backends path", ErrInvalidBackendName, backendName))
-	}
-	if dirName != backendName {
-		xlog.Info("Backend name resolves to another directory, upgrading that one", "name", backendName, "directory", dirName)
-		return UpgradeBackend(ctx, systemState, modelLoader, galleries, dirName, downloadStatus, requireIntegrity)
+		return WithUpgradeCode(UpgradeFailureNotInstalled, fmt.Errorf("backend %q: %w", backendName, ErrBackendNotFound))
 	}
 
 	// Find the gallery entry. Unfiltered for the same reason as the check

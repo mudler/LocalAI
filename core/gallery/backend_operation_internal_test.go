@@ -176,3 +176,44 @@ func TestUpgradeBackendUsesResolvedConcretePath(t *testing.T) {
 		t.Fatal("manual upgrade did not continue after concrete backend was released")
 	}
 }
+
+// An alias resolves to another backend's directory. The lock must be taken on
+// that directory, and a background upgrade must still back off.
+func TestUpgradeBackendLocksTheDirectoryOfAnAlias(t *testing.T) {
+	backendsPath := t.TempDir()
+	state, err := system.GetSystemState(system.WithBackendPath(backendsPath))
+	if err != nil {
+		t.Fatalf("get system state: %v", err)
+	}
+
+	concreteName := "concrete-backend"
+	concretePath := filepath.Join(backendsPath, concreteName)
+	if err := os.MkdirAll(concretePath, 0750); err != nil {
+		t.Fatalf("create concrete backend: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(concretePath, runFile), []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatalf("write concrete run file: %v", err)
+	}
+	if err := writeBackendMetadata(concretePath, &BackendMetadata{Name: concreteName, Alias: "short-name", Version: "1"}); err != nil {
+		t.Fatalf("write concrete metadata: %v", err)
+	}
+
+	release, err := backendOperations.acquire(context.Background(), concretePath, false)
+	if err != nil {
+		t.Fatalf("hold concrete backend operation: %v", err)
+	}
+	defer release()
+
+	done := make(chan error, 1)
+	go func() {
+		done <- UpgradeBackend(context.Background(), state, nil, nil, "short-name", nil, false, WithSkipIfBackendBusy())
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrBackendOperationInProgress) {
+			t.Fatalf("auto-upgrade through the alias: error = %v, want ErrBackendOperationInProgress", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("auto-upgrade through the alias waited for the busy directory instead of backing off")
+	}
+}
