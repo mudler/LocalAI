@@ -22,12 +22,16 @@ const (
 	maxGrammarRepetition = 2000
 )
 
-func schemaBound(schema map[string]any, key string) (int, bool, error) {
+// schemaBound reads an integer bound such as minLength or maxItems. A value
+// that is not a non-negative integer is an error. A value above the
+// repetition cap is returned as is; schemaBounds drops it.
+func schemaBound(schema map[string]any, key string) (int64, bool, error) {
 	raw, ok := schema[key]
 	if !ok {
 		return 0, false, nil
 	}
 
+	invalid := fmt.Errorf("%s must be a non-negative integer", key)
 	var value int64
 	switch n := raw.(type) {
 	case int:
@@ -37,20 +41,28 @@ func schemaBound(schema map[string]any, key string) (int, bool, error) {
 	case int64:
 		value = n
 	case float64:
-		if math.Trunc(n) != n || n < 0 || n > maxGrammarRepetition {
-			return 0, false, fmt.Errorf("%s must be an integer between 0 and %d", key, maxGrammarRepetition)
+		if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n || n < 0 {
+			return 0, false, invalid
+		}
+		if n > math.MaxInt32 {
+			n = math.MaxInt32
 		}
 		value = int64(n)
 	default:
-		return 0, false, fmt.Errorf("%s must be an integer between 0 and %d", key, maxGrammarRepetition)
+		return 0, false, invalid
 	}
 
-	if value < 0 || value > maxGrammarRepetition {
-		return 0, false, fmt.Errorf("%s must be an integer between 0 and %d", key, maxGrammarRepetition)
+	if value < 0 {
+		return 0, false, invalid
 	}
-	return int(value), true, nil
+	return value, true, nil
 }
 
+// schemaBounds returns the lower and upper bound of a repetition (-1: no
+// upper bound) and whether any bound applies. A bound above
+// maxGrammarRepetition cannot be expressed in a grammar the backend accepts,
+// so it is dropped: the repetition is unbounded on that side, as it was
+// before bounds were honored, instead of failing the whole grammar.
 func schemaBounds(schema map[string]any, minKey, maxKey string) (int, int, bool, error) {
 	minValue, hasMin, err := schemaBound(schema, minKey)
 	if err != nil {
@@ -63,10 +75,16 @@ func schemaBounds(schema map[string]any, minKey, maxKey string) (int, int, bool,
 	if hasMin && hasMax && minValue > maxValue {
 		return 0, 0, false, fmt.Errorf("%s cannot exceed %s", minKey, maxKey)
 	}
+	if minValue > maxGrammarRepetition {
+		minValue, hasMin = 0, false
+	}
+	if maxValue > maxGrammarRepetition {
+		maxValue, hasMax = 0, false
+	}
 	if !hasMax {
 		maxValue = -1
 	}
-	return minValue, maxValue, hasMin || hasMax, nil
+	return int(minValue), int(maxValue), hasMin || hasMax, nil
 }
 
 func buildRepetition(item string, minItems, maxItems int, separator string) string {

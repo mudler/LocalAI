@@ -642,15 +642,29 @@ var _ = Describe("JSON schema collection and string bounds", func() {
 		Expect(grammar).To(ContainSubstring(`root ::= "[" space (string ("," space string)*)? "]" space`))
 	})
 
+	It("drops a bound above the repetition cap instead of failing the grammar", func() {
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"string","maxLength":5000}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).ToNot(ContainSubstring("char{"))
+		Expect(grammar).To(ContainSubstring(`)* "\"" space`))
+
+		grammar, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"array","minItems":2,"maxItems":1e9,"items":{"type":"string"}}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`root ::= "[" space string ("," space string)+ "]" space`))
+
+		grammar, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"string","minLength":3000,"maxLength":4000}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).ToNot(ContainSubstring("char{"))
+	})
+
 	DescribeTable("rejects invalid schema bounds",
 		func(schema, message string) {
 			_, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
 			Expect(err).To(MatchError(ContainSubstring(message)))
 		},
-		Entry("negative", `{"type":"array","minItems":-1,"items":{"type":"string"}}`, "minItems must be an integer"),
-		Entry("fractional", `{"type":"string","maxLength":1.5}`, "maxLength must be an integer"),
+		Entry("negative", `{"type":"array","minItems":-1,"items":{"type":"string"}}`, "minItems must be a non-negative integer"),
+		Entry("fractional", `{"type":"string","maxLength":1.5}`, "maxLength must be a non-negative integer"),
 		Entry("inverted", `{"type":"array","minItems":5,"maxItems":4,"items":{"type":"string"}}`, "minItems cannot exceed maxItems"),
-		Entry("parser limit", `{"type":"string","maxLength":2001}`, "maxLength must be an integer between 0 and 2000"),
 	)
 })
 
