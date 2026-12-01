@@ -148,6 +148,7 @@ export async function mockSwarm(page, {
   nodes = clusterNodes(), replicas = clusterReplicas(), rules = clusterRules(), features = { distributed: true },
   nodeModels = {}, nodeBackends = {}, chains = CHAINS, aliases = [], log = [], onNodes,
   cluster = clusterSettingsFixture(), clusterStatus = 200, onMint,
+  role = 'admin', evictionCluster = null,
 } = {}) {
   let settings = { ...cluster }
   let minted = 0
@@ -156,7 +157,7 @@ export async function mockSwarm(page, {
   let current = [...rules]
   await page.route('**/api/auth/status', route => route.fulfill(json({
     authEnabled: true, staticApiKeyRequired: false, providers: ['local'],
-    user: { id: 'admin', name: 'Admin', role: 'admin', provider: 'local' },
+    user: { id: 'admin', name: 'Admin', role, provider: 'local' },
   })))
   await page.route('**/api/features', route => route.fulfill(json(features)))
   await page.route('**/api/**', async route => {
@@ -209,6 +210,12 @@ export async function mockSwarm(page, {
       tokens.delete(decodeURIComponent(revoked[1]))
       return route.fulfill(json({ message: 'join token revoked', id: revoked[1] }))
     }
+    // The cluster switch "unload idle models to make room", when a spec sets it.
+    if (path === '/api/settings' && method === 'GET' && evictionCluster !== null) {
+      const real = await route.fetch()
+      const body = await real.json().catch(() => ({}))
+      return route.fulfill(json({ ...body, memory_scope: 'cluster', distributed_memory_eviction: evictionCluster }))
+    }
     if (path === '/api/nodes/models') {
       return replicas === null ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"controller unavailable"}' }) : route.fulfill(json(replicas))
     }
@@ -251,6 +258,15 @@ export async function mockSwarm(page, {
         return route.fulfill(json({ message: 'ok' }))
       }
       if (rest?.startsWith('labels') || rest === 'max-replicas-per-model' || rest === 'vram-budget') { record(); return route.fulfill(json({})) }
+      if (rest === 'limits' && method === 'PUT' && 'distributed_memory_eviction' in (request.postDataJSON() || {})) {
+        // Like the server: allow and never are the admin's value for the node, inherit follows the cluster.
+        record()
+        const mode = request.postDataJSON().distributed_memory_eviction
+        if (found) found.distributed_memory_eviction = mode === 'inherit' ? { allowed: Boolean(evictionCluster), source: 'cluster' } : { allowed: mode === 'allow', source: 'override' }
+        return route.fulfill(json({ max_active_backends: 0, vram_budget: '', memory_reclaimer_enabled: false, memory_reclaimer_threshold: 0.95, model_swap: true,
+          distributed_memory_eviction: found?.distributed_memory_eviction.allowed ?? false,
+          sources: { max_active_backends: 'cluster', vram_budget: 'cluster', memory_reclaimer_threshold: 'cluster', model_swap: 'cluster', distributed_memory_eviction: found?.distributed_memory_eviction.source } }))
+      }
       if (rest === 'limits') {
         if (method !== 'GET') record()
         return route.fulfill(json({ max_active_backends: 0, vram_budget: '', memory_reclaimer_enabled: false, memory_reclaimer_threshold: 0.95, model_swap: true,
