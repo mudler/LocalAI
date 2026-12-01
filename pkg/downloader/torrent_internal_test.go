@@ -3,6 +3,7 @@ package downloader
 import (
 	"time"
 
+	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -15,6 +16,23 @@ var _ = Describe("torrent internals", func() {
 		{Path: "q8/model.gguf", Length: 200, Offset: 110},
 		{Path: "pad", Length: 5, Offset: 310, Pad: true},
 	}
+
+	It("waits for verified pieces even when every selected byte is reported", func() {
+		// The selected file starts in one piece and ends in the next. The
+		// peer has supplied every chunk, but the boundary piece is still hashing.
+		pieces := []torrent.FilePieceState{{Bytes: 512}, {Bytes: 1024}}
+		for i := range pieces {
+			pieces[i].Ok = true
+		}
+		pieces[0].Complete = true
+		pieces[1].Hashing = true
+		states := func() []torrent.FilePieceState { return pieces }
+		Expect(torrentFileComplete(1536, 1536, states)).To(BeFalse())
+		pieces[1].Hashing = false
+		Expect(torrentFileComplete(1536, 1536, states)).To(BeFalse())
+		pieces[1].Complete = true
+		Expect(torrentFileComplete(1536, 1536, states)).To(BeTrue())
+	})
 
 	Describe("selectTorrentFile", func() {
 		It("takes an exact path from the selector", func() {
