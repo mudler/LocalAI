@@ -4637,6 +4637,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4674,6 +4680,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4711,6 +4723,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4748,6 +4766,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4785,6 +4809,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "tables"
   name: Tables
