@@ -403,8 +403,9 @@ export function useServerChat({ seed = null } = {}) {
         } finally {
           // The record holds the turn now, and a piece that slipped in while the
           // loop waited is in that read. Flushing it onto the cleared live turn
-          // would draw it twice.
-          buffer.cancel()
+          // would draw it twice. A piece of a turn that started meanwhile is
+          // not in that read: it stays.
+          if (epochRef.current === epoch) buffer.cancel()
         }
         refreshList()
       },
