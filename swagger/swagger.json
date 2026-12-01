@@ -169,6 +169,77 @@
                 }
             }
         },
+        "/api/addons/apps/{id}/glyph": {
+            "get": {
+                "description": "Streams the immutable glyph image of the app at the generation named in the query: the mark of the icon alone, one colour on a transparent canvas, which the UI draws as a mask in the text colour. The rules are those of the icon route: the image comes from the verified package on the owner, is served only for an app the caller may see at the listed generation, and an unknown app, a hidden app, an app without a verified glyph and a stale generation give the same 403. The response is an image with X-Content-Type-Options nosniff and Cache-Control private, no-store.",
+                "produces": [
+                    "image/png",
+                    "image/webp"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "Read the glyph of an addon app",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Addon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Installed generation from the apps list",
+                        "name": "generation",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Glyph bytes",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "headers": {
+                            "Cache-Control": {
+                                "type": "string",
+                                "description": "private, no-store"
+                            },
+                            "X-Content-Type-Options": {
+                                "type": "string",
+                                "description": "nosniff"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Missing or malformed generation",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Named authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Feature denied, or the app is unknown, hidden, has no glyph or the generation is stale",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Addons or the owner are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/apps/{id}/icon": {
             "get": {
                 "description": "Streams the immutable icon image of the app at the generation named in the query. The image comes from the verified package on the owner, relayed through the receiving frontend; it is never served from an addon process and never from a URL the manifest names. It is served only for an app the caller may see at the generation that was listed. An unknown app, a hidden app, an app without a verified icon and a stale generation give the same 403. The response is an image with X-Content-Type-Options nosniff and Cache-Control private, no-store.",
@@ -25392,6 +25463,11 @@
                     "type": "integer",
                     "example": 3
                 },
+                "glyph": {
+                    "description": "Glyph is a same-origin URL of the verified glyph of this generation:\nthe mark of the icon alone, one colour on a transparent canvas, for\nplaces where the UI draws it in the text colour. It is absent when the\nmanifest declares none.",
+                    "type": "string",
+                    "example": "/api/addons/apps/notes/glyph?generation=3"
+                },
                 "hasUI": {
                     "description": "HasUI is true when the addon contributes any UI.",
                     "type": "boolean"
@@ -27086,14 +27162,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {

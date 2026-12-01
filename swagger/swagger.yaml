@@ -364,6 +364,14 @@ definitions:
           carry the value that was listed; a stale value is denied.
         example: 3
         type: integer
+      glyph:
+        description: |-
+          Glyph is a same-origin URL of the verified glyph of this generation:
+          the mark of the icon alone, one colour on a transparent canvas, for
+          places where the UI draws it in the text colour. It is absent when the
+          manifest declares none.
+        example: /api/addons/apps/notes/glyph?generation=3
+        type: string
       hasUI:
         description: HasUI is true when the addon contributes any UI.
         type: boolean
@@ -1823,14 +1831,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -20132,6 +20140,62 @@ paths:
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
       summary: List the addon apps the caller may use
+      tags:
+      - Addons
+  /api/addons/apps/{id}/glyph:
+    get:
+      description: 'Streams the immutable glyph image of the app at the generation
+        named in the query: the mark of the icon alone, one colour on a transparent
+        canvas, which the UI draws as a mask in the text colour. The rules are those
+        of the icon route: the image comes from the verified package on the owner,
+        is served only for an app the caller may see at the listed generation, and
+        an unknown app, a hidden app, an app without a verified glyph and a stale
+        generation give the same 403. The response is an image with X-Content-Type-Options
+        nosniff and Cache-Control private, no-store.'
+      parameters:
+      - description: Addon ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Installed generation from the apps list
+        in: query
+        name: generation
+        required: true
+        type: integer
+      produces:
+      - image/png
+      - image/webp
+      responses:
+        "200":
+          description: Glyph bytes
+          headers:
+            Cache-Control:
+              description: private, no-store
+              type: string
+            X-Content-Type-Options:
+              description: nosniff
+              type: string
+          schema:
+            type: string
+        "400":
+          description: Missing or malformed generation
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "401":
+          description: Named authentication required
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Feature denied, or the app is unknown, hidden, has no glyph
+            or the generation is stale
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Addons or the owner are unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Read the glyph of an addon app
       tags:
       - Addons
   /api/addons/apps/{id}/icon:
