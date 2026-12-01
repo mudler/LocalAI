@@ -1885,7 +1885,11 @@
       "notApplied": "Non applicata",
       "previewStart": "La prima parte del file.",
       "downloadButton": "Scarica",
-      "downloadFile": "Scarica {{name}}"
+      "downloadFile": "Scarica {{name}}",
+      "review": "Controlla e conferma",
+      "reviewUnavailable": "Il componente aggiuntivo è disattivato o non può mostrare qui la sua approvazione, quindi questa modifica non si può aprire dalla chat.",
+      "held_one": "1 modifica attende la tua conferma",
+      "held_other": "{{count}} modifiche attendono la tua conferma"
     }
   }
 }

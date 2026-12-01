@@ -1885,7 +1885,11 @@
       "notApplied": "Non appliquée",
       "previewStart": "Le début du fichier.",
       "downloadButton": "Télécharger",
-      "downloadFile": "Télécharger {{name}}"
+      "downloadFile": "Télécharger {{name}}",
+      "review": "Vérifier et confirmer",
+      "reviewUnavailable": "Le module est désactivé ou ne peut pas afficher son approbation ici : cette modification ne peut donc pas être ouverte depuis la discussion.",
+      "held_one": "1 modification attend votre confirmation",
+      "held_other": "{{count}} modifications attendent votre confirmation"
     }
   }
 }

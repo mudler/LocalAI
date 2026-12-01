@@ -8,6 +8,7 @@
 // command) are shown as text only.
 
 import { toolArg, toolVerb } from './toolLabels.js'
+import { validProposalId } from '../addons/slots.js'
 
 const NAME = /^addon__([a-z][a-z0-9-]{0,63})__([a-z][a-z0-9-]{0,63})$/
 // The shapes the host uses: an operation ID and a resource ID. A button is drawn
@@ -57,8 +58,10 @@ function connectionName(line) {
 
 // { kind: 'applied', id, addonId, tool, summary, action, count, undoable,
 // changeId, resourceId, undo, reason, connection, exitCode, files } for a change
-// made at once, { kind: 'proposed', id, addonId, tool, summary } for one that is
-// left waiting (the host could not apply it), or null for any other entry.
+// made at once, { kind: 'proposed', id, addonId, tool, summary, proposalId } for
+// one that is left waiting (its connection asks first), or null for any other
+// entry. proposalId is set only for an ID of the host's proposal shape, so the
+// card can open the approval of exactly that proposal.
 // undoable is true only with a change ID and a resource ID that can be sent;
 // reason says why a change cannot be undone, when the add-on said so. id is the
 // operation; files and exitCode are set for a tool that publishes its output
@@ -97,7 +100,11 @@ export function addonChange(text) {
     }
   }
   if (doc.kind === 'proposal') {
-    return { kind: 'proposed', id: str(doc.proposal?.id).slice(0, 128), addonId: m[1], tool: m[2], summary }
+    const proposalId = doc.proposal?.id
+    return {
+      kind: 'proposed', id: str(proposalId).slice(0, 128), addonId: m[1], tool: m[2], summary,
+      proposalId: validProposalId(proposalId) ? proposalId : '',
+    }
   }
   return null
 }
@@ -150,7 +157,9 @@ export function groupAddonChanges(entries) {
     const out = calls.map(({ key, change, duration }) => {
       const files = (change.files || []).filter(f => !seen.has(f.id) && seen.add(f.id))
       const arg = change.summary === CONFIRMED ? '' : toolArg(change.summary)
-      return { key, change, duration, arg, files, failed: change.exitCode !== null && change.exitCode !== 0 }
+      // Only a command that ran and said so failed: a change that waits has no
+      // exit code at all.
+      return { key, change, duration, arg, files, failed: Number.isInteger(change.exitCode) && change.exitCode !== 0 }
     })
     const applied = out.filter(x => x.change.kind === 'applied')
     const notUndoable = applied.filter(x => !x.change.undoable)

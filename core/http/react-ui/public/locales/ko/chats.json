@@ -1885,7 +1885,11 @@
       "notApplied": "적용 안 됨",
       "previewStart": "파일의 앞부분입니다.",
       "downloadButton": "다운로드",
-      "downloadFile": "{{name}} 다운로드"
+      "downloadFile": "{{name}} 다운로드",
+      "review": "검토하고 확인",
+      "reviewUnavailable": "애드온이 꺼져 있거나 여기에서 승인을 보여줄 수 없어 이 변경 내용을 채팅에서 열 수 없습니다.",
+      "held_one": "변경 1건이 확인을 기다립니다",
+      "held_other": "변경 {{count}}건이 확인을 기다립니다"
     }
   }
 }

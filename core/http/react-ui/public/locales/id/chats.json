@@ -1885,7 +1885,11 @@
       "notApplied": "Tidak diterapkan",
       "previewStart": "Bagian awal berkas.",
       "downloadButton": "Unduh",
-      "downloadFile": "Unduh {{name}}"
+      "downloadFile": "Unduh {{name}}",
+      "review": "Tinjau dan konfirmasi",
+      "reviewUnavailable": "Add-on ini nonaktif atau tidak dapat menampilkan persetujuannya di sini, jadi perubahan ini tidak dapat dibuka dari obrolan.",
+      "held_one": "1 perubahan menunggu konfirmasi Anda",
+      "held_other": "{{count}} perubahan menunggu konfirmasi Anda"
     }
   }
 }

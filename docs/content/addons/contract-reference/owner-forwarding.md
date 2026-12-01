@@ -258,7 +258,10 @@ them as `tool_outcomes`. They reset when the server restarts.
 ### Confirming a held write in the chat
 
 A write tool waits for a person when the write mode of its connection is **ask first**.
-In the web UI the owner confirms it on the Add-ons page. In a messaging chat the host
+In the web UI the owner confirms it on the Add-ons page, or right from the web chat that
+made the call: the card of the held change has a **Review and confirm** button that opens
+the host approval of that proposal (see [Changes that wait in a web
+chat]({{% relref "/features/chats-and-agents/chats-tools#changes-that-wait-in-a-web-chat" %}})). In a messaging chat the host
 now asks in the chat itself, when the bot has `proposals.confirm` enabled and at least one
 sender is paired with it.
 
