@@ -993,6 +993,8 @@
       "basics": "Bağlantı",
       "name": "Ad",
       "nameHelp": "Bir sohbetin Araçlar menüsünde gösterilir.",
+      "agentsOnly": "Yalnızca ajanlar için",
+      "agentsOnlyHelp": "Ajan olmayan sohbetlerde sunulmaz. Adını belirten kayıtlı bir ajan onu yine kullanır.",
       "url": "Adres",
       "urlHelp": "Özel ağdaki sunucular, bir yönetici izin vermedikçe reddedilir.",
       "command": "Komut",
