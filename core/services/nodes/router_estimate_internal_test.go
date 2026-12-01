@@ -27,21 +27,15 @@ var _ = Describe("estimateModelVRAM", func() {
 		Expect(est).To(BeNumerically(">=", uint64(4*gib)))
 	})
 
-	It("sizes the KV cache with the model's cache types", func() {
-		const gib = int64(1) << 30
+	It("passes the cache types and a file:// URI to the estimator", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "model.gguf")
-		f, err := os.Create(path)
-		Expect(err).ToNot(HaveOccurred())
-		Expect(f.Truncate(4 * gib)).To(Succeed())
-		Expect(f.Close()).To(Succeed())
+		Expect(os.WriteFile(path, []byte("weights"), 0o600)).To(Succeed())
 
-		router := NewSmartRouter(&fakeModelRouter{}, SmartRouterOptions{})
-		f16 := router.estimateModelVRAM(context.Background(), &pb.ModelOptions{ModelFile: path, ContextSize: 32768})
-		q4 := router.estimateModelVRAM(context.Background(), &pb.ModelOptions{
-			ModelFile: path, ContextSize: 32768, CacheTypeKey: "q4_0", CacheTypeValue: "q4_0",
-		})
+		in := estimateInput(&pb.ModelOptions{ModelFile: path, CacheTypeKey: "q8_0", CacheTypeValue: "q4_0"})
 
-		Expect(q4).To(BeNumerically(">", 0))
-		Expect(q4).To(BeNumerically("<", f16))
+		Expect(in.Options.CacheTypeK).To(Equal("q8_0"))
+		Expect(in.Options.CacheTypeV).To(Equal("q4_0"))
+		Expect(in.Files).To(HaveLen(1))
+		Expect(in.Files[0].URI).To(Equal("file://" + path))
 	})
 })

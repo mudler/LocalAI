@@ -1929,6 +1929,20 @@ func (r *SmartRouter) estimateModelVRAM(ctx context.Context, opts *pb.ModelOptio
 		ctxSize = 8192
 	}
 
+	input := estimateInput(opts)
+	if len(input.Files) == 0 && input.HFRepo == "" && input.Size == "" {
+		return 0
+	}
+
+	result, err := vram.EstimateModelMultiContext(estCtx, input, []uint32{ctxSize})
+	if err != nil {
+		return 0
+	}
+	return result.VRAMForContext(ctxSize)
+}
+
+// estimateInput is the estimator input for the options of a model load.
+func estimateInput(opts *pb.ModelOptions) vram.ModelEstimateInput {
 	input := vram.ModelEstimateInput{
 		Options: vram.EstimateOptions{
 			GPULayers: int(opts.NGPULayers),
@@ -1952,16 +1966,7 @@ func (r *SmartRouter) estimateModelVRAM(ctx context.Context, opts *pb.ModelOptio
 			input.HFRepo = repoID
 		}
 	}
-
-	if len(input.Files) == 0 && input.HFRepo == "" && input.Size == "" {
-		return 0
-	}
-
-	result, err := vram.EstimateModelMultiContext(estCtx, input, []uint32{ctxSize})
-	if err != nil {
-		return 0
-	}
-	return result.VRAMForContext(ctxSize)
+	return input
 }
 
 // installBackendOnNode sends a NATS backend.install request-reply to the node
