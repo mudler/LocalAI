@@ -303,6 +303,7 @@ forwarded verbatim:
 ```bash
 local-ai chat plugin install https://github.com/user/plugin
 local-ai chat skill list
+local-ai chat login openai
 local-ai chat mcp add my-server -- npx -y @modelcontextprotocol/server-filesystem /tmp
 local-ai chat --config-dir /srv/agent plugin list   # flags first
 ```

@@ -226,6 +226,9 @@ var _ = Describe("prepare", func() {
 			},
 			Entry("plugin", "plugin", "list"),
 			Entry("skill", "skill", "list"),
+			Entry("login", "login", "--list"),
+			Entry("logout", "logout", "openai"),
+			Entry("cleanup", "cleanup"),
 			Entry("mcp add", "mcp", "add", "srv"),
 			Entry("mcp list", "mcp", "list"),
 			// The shell snippet is what a user puts in their rc file, long
