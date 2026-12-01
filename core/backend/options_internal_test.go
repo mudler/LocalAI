@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/pkg/functions"
@@ -706,5 +709,33 @@ var _ = Describe("grpcModelOpts mmap", func() {
 		cfg.SetDefaults()
 		Expect(cfg.MMap).To(BeNil())
 		Expect(gRPCPredictOpts(cfg, "/tmp/models").MMap).To(BeTrue())
+	})
+})
+
+var _ = Describe("grpcModelOpts gpu_layers", func() {
+	opts := func(layers *int) *pb.ModelOptions {
+		threads := 1
+		cfg := config.ModelConfig{Threads: &threads}
+		cfg.NGPULayers = layers
+		return grpcModelOpts(cfg, "/tmp/models")
+	}
+
+	It("sends the unset value when the model config has no gpu_layers", func() {
+		Expect(opts(nil).NGPULayers).To(Equal(int32(config.DefaultNGPULayers)))
+	})
+
+	It("keeps an explicit gpu_layers, a preset's 999 included", func() {
+		for _, n := range []int{0, 20, 999, config.DefaultNGPULayers - 1} {
+			Expect(opts(&n).NGPULayers).To(Equal(int32(n)), "gpu_layers %d", n)
+		}
+	})
+
+	// The llama.cpp backend maps the unset value to its auto value (-1) so
+	// that its memory fit can place layers and experts. The two constants
+	// live in different languages; this keeps them equal.
+	It("matches the unset value the llama.cpp backend maps to auto", func() {
+		src, err := os.ReadFile(filepath.Join("..", "..", "backend", "cpp", "llama-cpp", "fit_report.h"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(src)).To(ContainSubstring(fmt.Sprintf("kUnsetGPULayers = %d;", config.DefaultNGPULayers)))
 	})
 })

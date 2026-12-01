@@ -106,6 +106,10 @@ cp -r llg_template_grammars_check.cpp llama.cpp/tools/grpc-server/
 cp -r gemma4_thinking_check.cpp llama.cpp/tools/grpc-server/
 # moe_cache_mib option parsing and its standalone regression test.
 cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
+# gpu_layers mapping (included by grpc-server.cpp) and its standalone
+# regression test.
+cp -r fit_report.h llama.cpp/tools/grpc-server/
+cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/

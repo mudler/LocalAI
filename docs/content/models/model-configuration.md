@@ -290,7 +290,7 @@ These settings apply to most LLM backends (llama.cpp, vLLM, etc.):
 | `threads` | int | `processor count` | Number of threads for parallel computation. A per-model value overrides the server-wide `--threads`/`LOCALAI_THREADS` setting |
 | `context_size` | int | automatic | Maximum context size in tokens. A value that you set is always kept, whatever its size. When it is unset (or `0`), the server-wide `--context-size` applies if one is set; otherwise, for a GGUF model that can serve chats, LocalAI aims at `32768` tokens, capped by the model's trained window and stepped down (`24576`, `16384`, then `8192`, `6144`, `4096`) to what fits the detected memory (the memory of the smallest GPU, or on a host with no GPU memory detected, system memory: the model plus its context cache may take about 60% of it, and the window stays at `16384` or more while the model fits in memory at all). Embedding, rerank and other models that cannot serve a chat use at most `8192`. Without readable GGUF metadata the window is `4096`. The chat agent needs at least `16384` tokens (`24576` for an administrator's chat): see [the context window a chat needs]({{% relref "/features/chats-and-agents/chats-long-conversations#the-context-window-a-chat-needs" %}}). Set to `-1` to auto-use the model's full trained context from GGUF metadata (raw max, no VRAM capping; a warning is logged if it may not fit detected VRAM). |
 | `f16` | bool | `false` | Use 16-bit floating point for memory and the KV cache. Does not enable the GPU. The `--f16` flag only sets this default for models that do not set `f16` |
-| `gpu_layers` | int | `99999999` | Number of layers to offload to GPU. The default requests all layers; `0` keeps model layers on CPU. See [mixed CPU/GPU inference](#mixed-cpugpu-inference). |
+| `gpu_layers` | int | unset | Number of layers to offload to GPU. `0` keeps model layers on CPU. When it is unset, `llama-cpp` lets llama.cpp's memory fit place layers and MoE experts in the free device memory ([GPU auto-fit](#gpu-auto-fit-mode)); other backends offload all layers. See [mixed CPU/GPU inference](#mixed-cpugpu-inference). |
 
 ### Memory Management
 
@@ -316,16 +316,18 @@ section for the keys above. It edits `gpu_layers`, `tensor_split`, `main_gpu`
 and `context_size` and nothing else.
 
 - **CPU only** writes `gpu_layers: 0`.
-- **Auto** leaves `gpu_layers` unset. LocalAI then asks the backend for every
-  layer (`99999999`), and the `llama-cpp` backend lowers that to what fits in the
-  free device memory unless the model turns off `fit_params` (see [GPU auto-fit settings](#gpu-auto-fit-mode)). Other backends read
-  an unset value as their own default.
-  It is the recommended choice, **Auto (recommended)**. For a loaded model on
-  Auto, a line under the choice says what llama.cpp's fitting decided, for
-  example "Auto: 30/40 layers on the GPU, experts of 10 layers in system
-  memory", when the server reports it.
-- **Custom** writes the number you enter. **All layers** writes `99999999`, the
-  value LocalAI uses when the key is unset. A slider appears when the memory
+- **Auto** leaves `gpu_layers` unset. LocalAI then sends `99999999` to the
+  backend. The `llama-cpp` backend reads it as "not set" and lets llama.cpp's
+  memory fit choose how many layers go to the GPU and which MoE experts stay in
+  system memory, unless the model turns off `fit_params` (see [GPU auto-fit](#gpu-auto-fit-mode)).
+  Other backends offload every layer. It is the recommended choice,
+  **Auto (recommended)**. For a loaded model on Auto, a line under the choice
+  says what the fit decided, for example "Auto: 30/40 layers on the GPU,
+  experts of 10 layers in system memory", when the server reports it.
+- **Custom** writes the number you enter. **All layers** writes `999`, which
+  forces every layer onto the GPU and keeps the fit from placing layers
+  (`99999999`, the value LocalAI sends when the key is unset, means Auto for
+  `llama-cpp`). A slider appears when the memory
   estimate reports the model's layer count (`block_count`); today it does not, so
   you enter a number.
 - With two or more GPUs, **Split across GPUs** writes `tensor_split` as
@@ -1535,17 +1537,30 @@ feature_flags:
 
 ### GPU Auto-Fit Mode
 
-**Note**: By default, LocalAI sets `gpu_layers` to a very large value (99999999), which effectively disables llama-cpp's auto-fit functionality. This is intentional to work with LocalAI's VRAM-based model unloading mechanism.
+The `llama-cpp` backend runs llama.cpp's memory fit (`fit_params`, on by
+default) at every load. The fit measures the model, its context and the free
+memory of each GPU, and changes only what the model config leaves open:
 
-To enable llama-cpp's auto-fit mode, set `gpu_layers: -1` in your model configuration. However, be aware of the following:
+- **`gpu_layers` unset** (the default): if the model and its context do not fit
+  in the free GPU memory less a margin (`fit_target`, 1024 MiB per GPU by
+  default), the fit keeps layers on the CPU. For a mixture-of-experts (MoE)
+  model it first keeps the dense weights of every layer on the GPU and moves
+  the expert weights of the front layers to system memory, which is much faster
+  than moving whole layers. A model that fits loads as before, with every layer
+  on the GPU.
+- **`gpu_layers` set** (any number, `999` included), `tensor_split` with two or
+  more GPUs, or a tensor override (`cpu_moe`, `n_cpu_moe`, `override_tensor`):
+  the fit does not place layers or experts. It logs why and the load uses your
+  values.
+- **`context_size`**: LocalAI usually sends one (set by you, or sized
+  automatically for the detected memory), and the fit keeps it. It places the
+  layers and experts around that context and never shrinks it. Only a context of
+  `0` would let the fit choose the context.
 
-1. **Trade-off**: Enabling auto-fit conflicts with LocalAI's built-in VRAM threshold-based unloading. Auto-fit attempts to fit all tensors into GPU memory automatically, while LocalAI's unloading mechanism removes models when VRAM usage exceeds thresholds.
+Set `fit_params:false` in `options` to turn the fit off; the backend then
+offloads every layer when `gpu_layers` is unset. With `split_mode:tensor` the
+fit does not run (see [tensor split]({{%relref "/models/gpu-acceleration#llama-cpp-tensor-split" %}})).
 
-2. **Known Issues**: Setting `gpu_layers: -1` may trigger `tensor_buft_override` buffer errors in some configurations, particularly when the model exceeds available GPU memory.
-
-3. **Recommendation**: 
-   - Use the default settings for most use cases (LocalAI manages VRAM automatically)
-   - Only enable `gpu_layers: -1` if you understand the implications and have tested on your specific hardware
-   - Monitor VRAM usage carefully when using auto-fit mode
-
-This is a known limitation being tracked in issue [#8562](https://github.com/mudler/LocalAI/issues/8562). A future implementation may provide a runtime toggle or custom logic to reconcile auto-fit with threshold-based unloading.
+LocalAI's own memory estimate (the model page, the scheduler) still assumes
+every layer on the GPU. When the fit moves experts or layers to system memory,
+the model uses less GPU memory than that estimate.

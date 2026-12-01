@@ -87,6 +87,7 @@
 #include "load_progress.h"
 #include "message_content.h"
 #include "moe_cache_option.h"
+#include "fit_report.h"
 #include "option_parse.h"
 #include "patch_switches.h"
 #include "passthrough_options.h"
@@ -818,7 +819,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     params.n_ctx = request->contextsize();
     //params.memory_f16 = request->f16memory();
     params.cpuparams.n_threads = request->threads();
-    params.n_gpu_layers = request->ngpulayers();
+    // A model config without gpu_layers sends kUnsetGPULayers; llama.cpp's
+    // memory fit places layers and MoE experts only from -1 (auto).
+    params.n_gpu_layers = llama_grpc::gpu_layers_from_request(request->ngpulayers());
     params.n_batch = request->nbatch();
     //params.verbosity = INT_MAX;
     // Enable all debug logs by setting verbosity threshold to maximum

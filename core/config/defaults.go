@@ -46,8 +46,11 @@ const (
 	// serves no chat. It is display-only and never sizes a load.
 	DefaultEstimateContextSize = harnessctx.RecommendedContext
 
-	// DefaultNGPULayers means "offload all layers"; the backend (fit_params)
-	// clamps to what actually fits in device memory.
+	// DefaultNGPULayers is what a model config without gpu_layers sends. To
+	// most backends it means "offload all layers". The llama.cpp backend maps
+	// it to llama.cpp's auto value (-1, backend/cpp/llama-cpp/fit_report.h),
+	// so that its memory fit (--fit) places layers and MoE experts to fit
+	// device memory; an explicit gpu_layers turns that placement off.
 	DefaultNGPULayers = 99999999
 
 	// DefaultFlashAttention is the flash-attention mode default; "auto" lets the
