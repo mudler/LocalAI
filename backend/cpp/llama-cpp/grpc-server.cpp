@@ -2200,9 +2200,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     }
 #endif
 
-    // Paged serving and the prefill budget are on unless the model turns them
-    // off. Decided here, after the passthrough flags, on the final kv_unified,
-    // context_shift and cont_batching.
+    // Paged serving is on unless the model turns it off, and the prefill
+    // budget follows it unless the model sets prefill_budget. Decided here,
+    // after the passthrough flags, on the final kv_unified, context_shift and
+    // cont_batching.
     paged_load_error.clear();
 #if LOCALAI_HAS_SERVING_POLICY
     {
@@ -2213,8 +2214,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
         params.paged_serving     = paged.on;
         params.paged_preempt     = paged.on && paged_preempt.value_or(true);
-        params.prefill_budget    = prefill_budget.value_or(serving_policy::default_prefill_budget);
+        params.prefill_budget    = serving_policy::resolve_prefill_budget(prefill_budget, paged.on);
         params.prefill_long      = prefill_long.value_or(serving_policy::default_prefill_long);
+        SRV_INF("paged serving: %s, prefill budget=%d (-1 = adaptive, 0 = off), prefill_long=%d\n",
+                paged.on ? "on" : "off", params.prefill_budget, params.prefill_long);
         params.kv_output_reserve = kv_output_reserve;
         params.paged_attach      = paged.on && slot_attach.value_or(true);
 #if LOCALAI_HAS_ADMISSION_ORDER

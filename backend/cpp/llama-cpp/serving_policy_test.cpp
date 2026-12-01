@@ -183,7 +183,42 @@ static void test_resolve_paged() {
     EXPECT(!c.on && c.info.empty() && c.error.empty(), "off and conflicting: quiet");
 
     EXPECT(paged_default_parallel == 8, "paged serving defaults to 8 slots");
-    EXPECT(default_prefill_budget == 256, "default prefill budget");
+}
+
+static void test_resolve_prefill_budget() {
+    // Paging off: no budget unless the model sets one, as in upstream.
+    EXPECT(resolve_prefill_budget(std::nullopt, false) == 0, "paging off: budget off by default");
+    EXPECT(resolve_prefill_budget(256, false) == 256, "paging off: an explicit budget is kept");
+    EXPECT(resolve_prefill_budget(prefill_budget_adaptive, false) == prefill_budget_adaptive, "paging off: explicit auto is kept");
+    // Paging on: the paged default, adaptive unless switched back to a fixed value.
+    EXPECT(resolve_prefill_budget(std::nullopt, true) == default_prefill_budget_paged, "paging on: the paged default");
+    EXPECT(default_prefill_budget_paged == prefill_budget_adaptive, "the paged default is adaptive");
+    EXPECT(resolve_prefill_budget(256, true) == 256, "paging on: an explicit budget is kept");
+    EXPECT(resolve_prefill_budget(0, true) == 0, "paging on: an explicit 0 turns it off");
+
+    // The prompt-fill limit of one step, as the server loop computes it.
+    auto fill_limit = [](int32_t option, int32_t n_generating, int32_t n_in_batch, int32_t n_batch, int64_t n_prompt) {
+        const int32_t budget = step_prefill_budget(option, n_generating, n_batch);
+        const int32_t n_fill_max = budget <= 0 ? n_batch :
+            std::min(n_batch, n_in_batch + prefill_tokens_this_step(budget, n_in_batch, n_batch));
+        return budget_applies(n_prompt, default_prefill_long) ? n_fill_max : n_batch;
+    };
+    // The adaptive budget (the paged default, pinned above).
+    const int32_t paged_default = prefill_budget_adaptive;
+    const int32_t off_default   = resolve_prefill_budget(std::nullopt, false);
+    for (int32_t n_batch : {512, 2048}) {
+        // One long prompt alone, or next to one decoding stream: the whole batch.
+        EXPECT(fill_limit(paged_default, 0, 0, n_batch, 65536) == n_batch, "adaptive, no decoder: the whole batch");
+        EXPECT(fill_limit(paged_default, 1, 1, n_batch, 65536) == n_batch, "adaptive, one decoder: the whole batch");
+        EXPECT(fill_limit(off_default, 8, 8, n_batch, 65536) == n_batch, "paging off: the whole batch whatever the load");
+        // A short prompt is read whole under load.
+        EXPECT(fill_limit(paged_default, 8, 8, n_batch, 400) == n_batch, "adaptive: a short prompt is not held back");
+    }
+    // Under load the step shrinks: 2048 / n_decoding, never below 128.
+    EXPECT(fill_limit(paged_default, 2, 2, 2048, 65536) == 1024, "two decoders: half of 2048");
+    EXPECT(fill_limit(paged_default, 8, 8, 2048, 65536) == 256, "eight decoders: 256");
+    EXPECT(fill_limit(paged_default, 32, 32, 2048, 65536) == 128, "32 decoders: floor at 128");
+    EXPECT(fill_limit(paged_default, 4, 4, 512, 65536) == 512, "four decoders: 2048/4 is the whole of a 512 batch");
 }
 
 static void test_unique_cells() {
@@ -343,6 +378,7 @@ int main() {
     test_demand();
     test_pick_victim();
     test_resolve_paged();
+    test_resolve_prefill_budget();
     test_unique_cells();
     test_preemption_cap();
     test_readmission();

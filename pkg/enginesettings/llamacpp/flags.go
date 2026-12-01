@@ -129,15 +129,15 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "prefill_budget", Target: es.TargetOption, Path: "options", Option: "prefill_budget",
-		Type: es.TypeString, Default: "256 in builds with paged serving", Group: GroupServing, LocalAIOnly: true,
+		Type: es.TypeString, Default: "auto with paged serving, 0 without", Group: GroupServing, LocalAIOnly: true,
 		Doc: "Prompt tokens read per step while other requests generate, so a long prompt does not stall them. " +
-			"A number, 0 to turn it off, or auto to follow the load.",
+			"A number, 0 to turn it off, or auto to follow the load: the whole batch while at most one stream decodes, less as more streams decode. A number also caps a long prompt that runs alone.",
 		OptionAliases: []string{"max_prefill_tokens"},
 	},
 	{
 		Key: "prefill_long", Target: es.TargetOption, Path: "options", Option: "prefill_long",
 		Type: es.TypeInt, Min: es.F64(0), Default: "1024", Group: GroupServing, LocalAIOnly: true,
-		Doc: "With paged serving: the prefill budget applies only to prompts longer than this many tokens; shorter prompts are read whole. 0 applies it to every prompt.",
+		Doc: "The prefill budget applies only to prompts longer than this many tokens; shorter prompts are read whole. 0 applies it to every prompt. No effect while the budget is off.",
 	},
 	{
 		Key: "kv_pool_tokens", Target: es.TargetOption, Path: "options", Option: "kv_pool_tokens",

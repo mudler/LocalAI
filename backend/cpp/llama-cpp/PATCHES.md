@@ -143,13 +143,18 @@ re-port L2 to L5 from the anchors above.
   `serving_policy_test.cpp`). `prepare.sh` copies it to `tools/server/` before
   the build. The hooks only collect slot state and act on the decisions.
 - Every hook runs only when `params_base.paged_serving` is set, or, for the
-  prefill budget, when `params_base.prefill_budget > 0`. With the fields off
-  (`paged_kv:false`, `prefill_budget:0`), the server behaves exactly as
-  upstream. Keep it that way: no moved statements, no changed upstream
-  defaults. The fields default to off in `common.h`; LocalAI turns them on in
-  `grpc-server.cpp` (`serving_policy::resolve_paged`,
-  `default_prefill_budget`), so a plain `llama-server` built from the patched
-  tree is unchanged.
+  prefill budget, when `params_base.prefill_budget != 0`. With the fields off,
+  the server behaves exactly as upstream. Keep it that way: no moved
+  statements, no changed upstream defaults. The fields default to off in
+  `common.h`; LocalAI sets them in `grpc-server.cpp`
+  (`serving_policy::resolve_paged`, `serving_policy::resolve_prefill_budget`),
+  so a plain `llama-server` built from the patched tree is unchanged.
+- Defaults in LocalAI: paged serving is on unless the model sets
+  `paged_kv:false` or an option it cannot run with. The prefill budget follows
+  it: adaptive (`default_prefill_budget_paged`) with paged serving, 0 without.
+  So `paged_kv:false` alone gives the upstream server: prompts are read in
+  `n_batch` steps. A model that sets `prefill_budget` keeps its value in both
+  modes. `prefill_long` (1024) matters only while a budget is on.
 - `grpc-server.cpp` checks `LOCALAI_HAS_SERVING_POLICY` (a `prepare.sh` probe
   for `paged_serving` in `common.h`). Forks that drop `patches/` (bonsai,
   turboquant, olala) still build and run without paged serving. They warn

@@ -238,8 +238,25 @@ inline int64_t unique_cells(const std::vector<slot_cells> & s) {
 // mode does nothing.
 constexpr int paged_default_parallel = 8;
 
-// Default of prefill_budget when the model does not set it (0 turns it off).
-constexpr int default_prefill_budget = 256;
+// Default of prefill_budget with paged serving, when the model does not set
+// it. Adaptive: one long prompt with no stream or one stream decoding gets the
+// whole n_batch per step, and the budget shrinks as more streams decode (see
+// adaptive_prefill_budget). A fixed budget threw away a larger n_batch: on a
+// GB10 with one 64K-token prompt and n_batch 2048, a budget of 256 gave 39%
+// less prefill throughput than the adaptive budget. To go back to a fixed
+// budget, set a positive value here.
+constexpr int32_t default_prefill_budget_paged = prefill_budget_adaptive;
+
+// The prefill budget a model runs with. An explicit prefill_budget option
+// always wins. Without one, the budget is off when paged serving is off, so
+// prompts are read in n_batch steps as in upstream llama.cpp; with paged
+// serving it is default_prefill_budget_paged.
+inline int32_t resolve_prefill_budget(const std::optional<int> & option, bool paged_on) {
+    if (option) {
+        return *option;
+    }
+    return paged_on ? default_prefill_budget_paged : 0;
+}
 
 // Whether paged serving runs for a model, and what to tell the user.
 struct paged_choice {
