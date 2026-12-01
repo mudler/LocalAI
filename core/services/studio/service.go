@@ -141,6 +141,10 @@ type Deps struct {
 	// the reasoning of earlier turns (see provider.Params.PreserveThinking).
 	// Nil: it asks.
 	PreserveThinking func(model string) bool
+	// NodeName returns the registry name of a worker node, or "" when it is
+	// not known. The node header carries only the ID, which means nothing to
+	// a person reading the chat. Nil: the events carry the ID only.
+	NodeName func(ctx context.Context, nodeID string) string
 	// Bus carries live events and control messages between the frontends that
 	// serve a chat. Nil: a bus for this process only.
 	Bus Bus
@@ -2033,21 +2037,40 @@ func (s *Service) startInference(a workspace.Actor) provider.InferenceCall {
 	}
 	send := r.chat.ModelEvents()
 	callID := newID()
-	emit := func(kind session.EventKind, node string, success *bool) {
-		send(session.Event{Kind: kind, RunID: r.id, CallID: callID, Node: node, Success: success})
+	emit := func(ev session.Event) {
+		ev.RunID, ev.CallID = r.id, callID
+		send(ev)
 	}
-	emit(session.KindInferenceStarted, "", nil)
+	emit(session.Event{Kind: session.KindInferenceStarted})
 	return provider.InferenceCall{
-		Routed:   func(node string) { emit(session.KindInferenceRouted, node, nil) },
-		Finished: func(success bool) { emit(session.KindInferenceFinished, "", &success) },
+		Routed: func(node string) {
+			emit(session.Event{Kind: session.KindInferenceRouted, Node: node, NodeName: s.nodeName(node)})
+		},
+		Finished: func(success bool) { emit(session.Event{Kind: session.KindInferenceFinished, Success: &success}) },
 	}
+}
+
+// nodeNameTimeout bounds the registry read. Routed runs before the answer's
+// body reaches the chat, so a slow registry must not hold up the first token.
+const nodeNameTimeout = 250 * time.Millisecond
+
+// nodeName reads the name of a worker node from the registry on each call. No
+// cache: a lookup by primary key is cheap next to a model call, and a cache
+// would be per-instance state that a rename must invalidate.
+func (s *Service) nodeName(nodeID string) string {
+	if nodeID == "" || s.d.NodeName == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), nodeNameTimeout)
+	defer cancel()
+	return s.d.NodeName(ctx, nodeID)
 }
 
 // reportUsage tells the watchers of the chat what one model request used.
 func (s *Service) reportUsage(a workspace.Actor, u provider.Usage, model string, limit int) {
 	ev := session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
 		Used: u.PromptTokens, Limit: limit, Completion: u.CompletionTokens, TokensPerSecond: u.TokensPerSecond,
-		Model: model, Node: u.Node, PromptMillis: u.PromptMillis,
+		Model: model, Node: u.Node, NodeName: s.nodeName(u.Node), PromptMillis: u.PromptMillis,
 	}}
 	k := key(a.Principal, a.ChatID)
 	s.mu.Lock()

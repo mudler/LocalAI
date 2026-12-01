@@ -12,6 +12,10 @@ const HISTORY = [
 ]
 const usage = (used, extra = {}) => ({ kind: 'usage', usage: { used, limit: 32768, completion: 180, tokens_per_second: 41.3, ...extra } })
 
+// A worker node as the registry knows it: the events carry the UUID and the name.
+const NODE_ID = '3f2a9c1e-0b7d-4e55-9a10-6c2d8e4f7b31'
+const NODE_NAME = 'gpu-box-1'
+
 const state = (page) => page.getByTestId('chat-state')
 const meter = (page) => page.getByTestId('chat-context-meter')
 const bar = (page) => meter(page).locator('.cx-meter__bar')
@@ -419,7 +423,7 @@ test.describe('Chat status line on a phone', () => {
 
 for (const width of [1280, 390]) {
   for (const theme of ['light', 'dark']) {
-    test(`long serving ID leaves room for the meter and Continue (${width}px, ${theme})`, async ({ page }, info) => {
+    test(`long serving node name leaves room for the meter and Continue (${width}px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 844 })
       await page.addInitScript(mode => localStorage.setItem('localai.theme', mode), theme)
       const detail = await open(page, { running: true })
@@ -427,7 +431,7 @@ for (const width of [1280, 390]) {
       const node = 'worker-' + '0123456789abcdef'.repeat(8)
       await emit(page, 'usage', usage(12345))
       await emit(page, 'inference_started', call)
-      await emit(page, 'inference_routed', { ...call, node })
+      await emit(page, 'inference_routed', { ...call, node: NODE_ID, node_name: node })
       const hint = live(page).locator('.cx-foot__node')
       await expect(hint).toContainText(node)
       expect(await hint.evaluate(el => el.clientWidth > 0 && el.clientWidth < el.scrollWidth)).toBe(true)
@@ -445,3 +449,53 @@ for (const width of [1280, 390]) {
     })
   }
 }
+
+test.describe('Chat serving node', () => {
+  const call = { run_id: 'r', call_id: 'c' }
+
+  test('shows the node by name, with a link to its page and the ID as the title', async ({ page }) => {
+    const detail = await open(page, { running: true })
+    await emit(page, 'inference_started', call)
+    await emit(page, 'inference_routed', { ...call, node: NODE_ID, node_name: NODE_NAME })
+    await expect(live(page)).toHaveText(`Generating · Node: ${NODE_NAME}`)
+    const link = live(page).getByRole('link', { name: NODE_NAME })
+    await expect(link).toHaveAttribute('href', `/app/nodes/${NODE_ID}`)
+    await expect(link).toHaveAttribute('title', NODE_ID)
+    await expect(live(page)).not.toContainText(NODE_ID)
+    detail.running = false
+    await emit(page, 'usage', usage(12345, { node: NODE_ID, node_name: NODE_NAME }))
+    await emit(page, 'inference_finished', { ...call, success: true })
+    await emit(page, 'turn_end', {})
+    await expect(live(page)).toHaveText(`Ready · Last served by: ${NODE_NAME}`)
+    // The details of the last request name the node the same way.
+    await meter(page).click()
+    const row = page.getByTestId('chat-meter-node')
+    await expect(row).toContainText(NODE_NAME)
+    await expect(row.getByRole('link', { name: NODE_NAME })).toHaveAttribute('href', `/app/nodes/${NODE_ID}`)
+    await page.keyboard.press('Escape')
+    await page.route(`**/api/nodes/${NODE_ID}*`, route => route.fulfill({ json: { id: NODE_ID, name: NODE_NAME, status: 'healthy' } }))
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`/app/nodes/${NODE_ID}$`))
+  })
+
+  test('falls back to a short ID when the server sends no name', async ({ page }) => {
+    await open(page, { running: true })
+    await emit(page, 'inference_started', call)
+    await emit(page, 'inference_routed', { ...call, node: NODE_ID })
+    await expect(live(page)).toHaveText('Generating · Node: 3f2a9c1e')
+    await expect(live(page).getByRole('link', { name: '3f2a9c1e' })).toHaveAttribute('title', NODE_ID)
+  })
+
+  test('a user who cannot open the node page gets the name as plain text', async ({ page }) => {
+    await page.route('**/api/auth/status', route => route.fulfill({ json: {
+      authEnabled: true, staticApiKeyRequired: false, providers: ['local'], hasUsers: true,
+      user: { id: 'u1', name: 'Sam', role: 'user', permissions: { chats: true } },
+    } }))
+    await open(page, { running: true })
+    await emit(page, 'inference_started', call)
+    await emit(page, 'inference_routed', { ...call, node: NODE_ID, node_name: NODE_NAME })
+    await expect(live(page)).toHaveText(`Generating · Node: ${NODE_NAME}`)
+    await expect(live(page).getByRole('link')).toHaveCount(0)
+    await expect(live(page).getByTestId('chat-node')).toHaveAttribute('title', NODE_ID)
+  })
+})

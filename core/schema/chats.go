@@ -940,13 +940,16 @@ type ChatsMessageList struct {
 type ChatsEvent struct {
 	// turn_start identifies the run. The inference events also identify the call;
 	// only routed carries a node and only finished carries a success flag.
-	RunID   string `json:"run_id,omitempty"`
-	CallID  string `json:"call_id,omitempty"`
-	Node    string `json:"node,omitempty"`
-	Success *bool  `json:"success,omitempty"`
-	Kind    string `json:"kind"`
-	Turn    int    `json:"turn,omitempty"`
-	Text    string `json:"text,omitempty"`
+	// NodeName is the name of the node in the registry, when the server could
+	// resolve it; Node stays its ID.
+	RunID    string `json:"run_id,omitempty"`
+	CallID   string `json:"call_id,omitempty"`
+	Node     string `json:"node,omitempty"`
+	NodeName string `json:"node_name,omitempty"`
+	Success  *bool  `json:"success,omitempty"`
+	Kind     string `json:"kind"`
+	Turn     int    `json:"turn,omitempty"`
+	Text     string `json:"text,omitempty"`
 	// Tool is set for tool_start, tool_progress and tool_end.
 	Tool *ChatsToolEvent `json:"tool,omitempty"`
 	// IDs names the messages of pending_delivered, the conversation of
@@ -987,6 +990,9 @@ type ChatsUsage struct {
 	// Node is the worker node that served the request. It is set only when
 	// the server exposes the node header (--expose-node-header).
 	Node string `json:"node,omitempty"`
+	// NodeName is the name of Node in the registry, when the server could
+	// resolve it.
+	NodeName string `json:"node_name,omitempty"`
 	// PromptMs is the time the backend took to read the prompt, in
 	// milliseconds, when the backend reports it.
 	PromptMs float64 `json:"prompt_ms,omitempty"`

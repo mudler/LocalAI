@@ -134,9 +134,14 @@ The chat page (`/app/chats/<id>`) shows one chat.
   the last model request (from the `usage` events). It turns amber above 80
   percent of the window and red above 90.
   When the server discloses a worker ID (`--expose-node-header`), the footer
-  shows `Node: <id>` while that worker generates a response. After a successful
-  call it shows `Last served by: <id>`. The next model call clears the ID,
-  even within the same turn. With disclosure off, no worker ID appears.
+  shows `Node: <name>` while that worker generates a response. After a
+  successful call it shows `Last served by: <name>`. The name is the one on the
+  Nodes page; the full ID shows when you point at it. When the server cannot
+  find the name (for example, the node was removed), the footer shows the first
+  8 characters of the ID. For an admin the name is a link to the node's page.
+  The next model call clears the node, even within the same turn. With
+  disclosure off, no node appears. The `inference_routed` and `usage` events
+  carry the ID in `node` and the name in `node_name`.
 - **Tools, Skills and Sub-agents** menus over the message box switch tools and
   skills for this chat (see [Tools in a chat]({{% relref "/features/chats-and-agents/chats-tools#switch-tools-off-for-one-chat" %}}); a skill is switched by its `id`, and the Skills menu has Select all, Disable all and a search), and list
   the sub-agents of the chat with their transcript and a **Stop** for a

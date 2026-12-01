@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+// eslint-disable-next-line no-unused-vars -- Trans is used as JSX
+import { Trans, useTranslation } from 'react-i18next'
+// eslint-disable-next-line no-unused-vars
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import Icon from '../Icon'
 // eslint-disable-next-line no-unused-vars
 import Popover from '../Popover'
@@ -10,6 +14,7 @@ import { CONTEXT_HOT_PCT, CONTEXT_WARN_PCT, contextReading, tokenCount } from '.
 import { averageSpeed, liveRate, speedView, speedValue } from '../../utils/chatFoot'
 import { formatDuration } from '../../utils/toolLabels'
 import { goalProgress } from '../../utils/chatGoal'
+import { nodeLabel } from '../../utils/inferenceCall'
 
 // How often the line reads the pace of a stream: at most twice a second, so
 // the speed does not jitter with every piece.
@@ -78,8 +83,11 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
         : (state.key === 'failed' || state.key === 'interrupted' || state.key === 'paused') ? status : ''
 
   const node = chat.inference?.node
-  const nodeHint = !node ? '' : state.key === 'generating' ? t('foot.servingNode', { node })
-    : chat.inference.finished && ['ready', 'thinking', 'answering', 'tool', 'paused'].includes(state.key) ? t('foot.lastServed', { node }) : ''
+  const nodeKey = !node ? '' : state.key === 'generating' ? 'foot.servingNode'
+    : chat.inference.finished && ['ready', 'thinking', 'answering', 'tool', 'paused'].includes(state.key) ? 'foot.lastServed' : ''
+  const nodeName = nodeLabel(node, chat.inference?.nodeName)
+  // The words of the hint as plain text, for the title of the clipped line.
+  const nodeHint = nodeKey ? t(nodeKey, { node: nodeName }).replace(/<\/?node>/g, '') : ''
 
   const n = (v) => new Intl.NumberFormat(i18n.language || undefined).format(v)
   // The line: used / limit, or the percentage where the line is narrow, and
@@ -127,7 +135,15 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
           {/* Keyed by the state, so a new state fades in. */}
           <span key={state.key} className="cx-foot__word">{word}</span>
           {detail && <span className="cx-foot__detail" title={detail}>{detail}</span>}
-          {nodeHint && <span className="cx-foot__node" title={nodeHint}> · {nodeHint}</span>}
+          {nodeKey && (
+            <span className="cx-foot__node" title={nodeHint}> · <Trans
+              t={t}
+              i18nKey={nodeKey}
+              values={{ node: nodeName }}
+              components={{ node: <NodeRef id={node} /> }}
+            />
+            </span>
+          )}
         </span>
         {onContinue && (
           <button type="button" className="cx-foot__continue" data-testid="chat-continue" title={t('foot.paused.continueTitle')} onClick={onContinue}>
@@ -183,6 +199,20 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
   )
 }
 
+// A worker node by name. The title keeps the ID. An admin gets a link to the
+// node's page; the page is for admins only, so anyone else gets plain text,
+// not a link that sends them back to the home page.
+// eslint-disable-next-line no-unused-vars -- used as JSX
+function NodeRef({ id, children }) {
+  const { isAdmin } = useAuth()
+  if (!isAdmin) return <span className="cx-node" data-testid="chat-node" title={id}>{children}</span>
+  return (
+    <Link className="cx-node" data-testid="chat-node" title={id} to={`/app/nodes/${encodeURIComponent(id)}`}>
+      {children}
+    </Link>
+  )
+}
+
 // The bar of the meter. Decorative: the figures beside it say the same.
 // eslint-disable-next-line no-unused-vars -- used as JSX
 function MeterBar({ pct, wide = false }) {
@@ -217,7 +247,7 @@ function MeterDetails({ bodyRef, meter, usage, model, backend, speed, average, f
   const rows = [
     model && { key: 'model', label: t('foot.details.model'), value: model, mono: true },
     backend && { key: 'backend', label: t('foot.details.backend'), value: backend, mono: true },
-    usage?.node && { key: 'node', label: t('foot.details.node'), value: usage.node, mono: true },
+    usage?.node && { key: 'node', label: t('foot.details.node'), value: <NodeRef id={usage.node}>{nodeLabel(usage.node, usage.node_name)}</NodeRef>, mono: !usage.node_name },
     { key: 'in', label: t('foot.details.tokensIn'), value: n(usage?.used || 0) },
     usage?.completion > 0 && { key: 'out', label: t('foot.details.tokensOut'), value: n(usage.completion) },
     firstTokenMs !== null && firstTokenMs !== undefined && { key: 'ttft', label: t('foot.details.firstToken'), value: formatDuration(firstTokenMs, t, lng) },

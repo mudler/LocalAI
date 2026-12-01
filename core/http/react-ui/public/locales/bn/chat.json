@@ -696,8 +696,8 @@
     }
   },
   "foot": {
-    "servingNode": "নোড: {{node}}",
-    "lastServed": "সর্বশেষ উত্তর দিয়েছে: {{node}}",
+    "servingNode": "নোড: <node>{{node}}</node>",
+    "lastServed": "সর্বশেষ উত্তর দিয়েছে: <node>{{node}}</node>",
     "state": {
       "generating": "তৈরি হচ্ছে",
       "ready": "প্রস্তুত",

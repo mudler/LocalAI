@@ -696,8 +696,8 @@
     }
   },
   "foot": {
-    "servingNode": "节点： {{node}}",
-    "lastServed": "上次提供服务的节点： {{node}}",
+    "servingNode": "节点： <node>{{node}}</node>",
+    "lastServed": "上次提供服务的节点： <node>{{node}}</node>",
     "state": {
       "generating": "正在生成",
       "ready": "就绪",

@@ -625,8 +625,8 @@
     }
   },
   "foot": {
-    "servingNode": "Simpul: {{node}}",
-    "lastServed": "Terakhir dilayani oleh: {{node}}",
+    "servingNode": "Simpul: <node>{{node}}</node>",
+    "lastServed": "Terakhir dilayani oleh: <node>{{node}}</node>",
     "state": {
       "generating": "Menghasilkan",
       "ready": "Siap",

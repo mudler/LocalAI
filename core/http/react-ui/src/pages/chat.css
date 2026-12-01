@@ -832,6 +832,9 @@ button.cx-step__head:hover,
 .cx-foot__live { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
 .cx-foot__word { flex: none; font-weight: 500; animation: dk-veil-in var(--dur-fast) var(--ease-out); }
 .cx-foot__node { flex: 0 1 auto; max-width: 44cqi; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A node in a sentence: the line's own type. An admin gets it as a link. */
+a.cx-node { color: var(--dk-accent-text); text-decoration: none; }
+a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .cx-foot__detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cx-foot__detail::before { content: "·"; margin-right: 6px; }
 /* A new chat: the state is said by the empty state; the hint can stay. */

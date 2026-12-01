@@ -166,6 +166,7 @@ func (a *Application) initStudioService() {
 		MCPContent:        studioMCPContent{a: a},
 		AgentOptions:      a.studioAgentOptions,
 		PreserveThinking:  a.studioPreserveThinking,
+		NodeName:          a.studioNodeName,
 		Persistent:        a.studioStoreKind != "memory",
 		Files:             a.StudioFiles(),
 		Media:             media.New(a.studioProvider, media.UserLookup(a.studioUsers()), a.studioHelperModel).WithVisionChooser(a.studioVisionModel).WithClient(a.studioMediaClient),
@@ -426,6 +427,22 @@ func (a *Application) studioContextTokens(model string) int {
 		return 0
 	}
 	return corebackend.EffectiveRequestContextSize(cfg)
+}
+
+// studioNodeName returns the registry name of a worker node, for the chat to
+// show next to the node ID. It reads the registry at call time: the
+// distributed services start after the chat service. "" outside distributed
+// mode or when the node is gone.
+func (a *Application) studioNodeName(ctx context.Context, nodeID string) string {
+	d := a.Distributed()
+	if d == nil || d.Registry == nil {
+		return ""
+	}
+	node, err := d.Registry.Get(ctx, nodeID)
+	if err != nil || node == nil {
+		return ""
+	}
+	return node.Name
 }
 
 // studioPreserveThinking says whether a chat asks the model's chat template

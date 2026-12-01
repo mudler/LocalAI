@@ -713,13 +713,13 @@ func (h *Handlers) Events(c echo.Context) error {
 }
 
 func eventJSON(ev session.Event) schema.ChatsEvent {
-	out := schema.ChatsEvent{RunID: ev.RunID, CallID: ev.CallID, Node: ev.Node, Success: ev.Success,
+	out := schema.ChatsEvent{RunID: ev.RunID, CallID: ev.CallID, Node: ev.Node, NodeName: ev.NodeName, Success: ev.Success,
 		Kind: string(ev.Kind), Turn: ev.Turn, Text: ev.Text, IDs: ev.IDs, Before: ev.Before, After: ev.After, Steps: ev.Steps,
 		Code: ev.Code, Model: ev.Model, Retry: ev.Retry, Detail: ev.Detail, Backend: ev.Backend}
 	if u := ev.Usage; u != nil {
 		out.Usage = &schema.ChatsUsage{
 			Used: u.Used, Limit: u.Limit, Completion: u.Completion, TokensPerSecond: u.TokensPerSecond,
-			Model: u.Model, Node: u.Node, PromptMs: u.PromptMillis,
+			Model: u.Model, Node: u.Node, NodeName: u.NodeName, PromptMs: u.PromptMillis,
 		}
 	}
 	if ev.Tool != nil {

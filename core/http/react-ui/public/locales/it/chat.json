@@ -543,8 +543,8 @@
     }
   },
   "foot": {
-    "servingNode": "Nodo: {{node}}",
-    "lastServed": "Ultima risposta da: {{node}}",
+    "servingNode": "Nodo: <node>{{node}}</node>",
+    "lastServed": "Ultima risposta da: <node>{{node}}</node>",
     "state": {
       "generating": "Generazione in corso",
       "ready": "Pronto",

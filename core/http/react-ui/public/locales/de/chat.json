@@ -543,8 +543,8 @@
     }
   },
   "foot": {
-    "servingNode": "Knoten: {{node}}",
-    "lastServed": "Zuletzt bedient von: {{node}}",
+    "servingNode": "Knoten: <node>{{node}}</node>",
+    "lastServed": "Zuletzt bedient von: <node>{{node}}</node>",
     "state": {
       "generating": "Generiert",
       "ready": "Bereit",

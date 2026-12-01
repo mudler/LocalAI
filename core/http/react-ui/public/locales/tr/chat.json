@@ -696,8 +696,8 @@
     }
   },
   "foot": {
-    "servingNode": "Düğüm: {{node}}",
-    "lastServed": "Son yanıtı veren: {{node}}",
+    "servingNode": "Düğüm: <node>{{node}}</node>",
+    "lastServed": "Son yanıtı veren: <node>{{node}}</node>",
     "state": {
       "generating": "Üretiliyor",
       "ready": "Hazır",

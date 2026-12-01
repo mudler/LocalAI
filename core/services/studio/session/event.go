@@ -119,11 +119,13 @@ type Event struct {
 	// and after a compaction (compacted only).
 	Before, After int
 	// Steps is the step limit that the turn reached (paused only).
-	Steps   int    `json:",omitempty"`
-	RunID   string `json:",omitempty"`
-	CallID  string `json:",omitempty"`
-	Node    string `json:",omitempty"`
-	Success *bool  `json:",omitempty"`
+	Steps  int    `json:",omitempty"`
+	RunID  string `json:",omitempty"`
+	CallID string `json:",omitempty"`
+	Node   string `json:",omitempty"`
+	// NodeName is the registry name of Node, when the server could resolve it.
+	NodeName string `json:",omitempty"`
+	Success  *bool  `json:",omitempty"`
 	// Usage is set on KindUsage.
 	Usage *UsageEvent `json:",omitempty"`
 }
@@ -140,7 +142,8 @@ type UsageEvent struct {
 	// Model is the model the request used.
 	Model string
 	// Node is the worker that served the request, when the server exposes it.
-	Node string
+	// NodeName is its registry name, when the server could resolve it.
+	Node, NodeName string
 	// PromptMillis is the backend's prompt processing time, or 0 when it is
 	// not known.
 	PromptMillis float64

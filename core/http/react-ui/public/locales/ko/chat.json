@@ -543,8 +543,8 @@
     }
   },
   "foot": {
-    "servingNode": "노드: {{node}}",
-    "lastServed": "마지막 응답 노드: {{node}}",
+    "servingNode": "노드: <node>{{node}}</node>",
+    "lastServed": "마지막 응답 노드: <node>{{node}}</node>",
     "state": {
       "generating": "생성 중",
       "ready": "준비됨",

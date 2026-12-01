@@ -18,6 +18,7 @@ var _ = Describe("eventJSON", func() {
 		}{
 			{session.Event{Kind: session.KindInferenceStarted}, `{"kind":"inference_started","run_id":"r","call_id":"c"}`},
 			{session.Event{Kind: session.KindInferenceRouted, Node: "worker"}, `{"kind":"inference_routed","run_id":"r","call_id":"c","node":"worker"}`},
+			{session.Event{Kind: session.KindInferenceRouted, Node: "worker", NodeName: "gpu-box"}, `{"kind":"inference_routed","run_id":"r","call_id":"c","node":"worker","node_name":"gpu-box"}`},
 			{session.Event{Kind: session.KindInferenceFinished, Success: &ok}, `{"kind":"inference_finished","run_id":"r","call_id":"c","success":false}`},
 		} {
 			tc.ev.RunID, tc.ev.CallID = "r", "c"
@@ -30,7 +31,7 @@ var _ = Describe("eventJSON", func() {
 	It("carries the model, the node and the prompt time of a usage event", func() {
 		raw, err := json.Marshal(eventJSON(session.Event{Kind: session.KindUsage, Usage: &session.UsageEvent{
 			Used: 1200, Limit: 8192, Completion: 40, TokensPerSecond: 32.5,
-			Model: "qwen3-8b", Node: "worker-2", PromptMillis: 180,
+			Model: "qwen3-8b", Node: "worker-2", NodeName: "gpu-box", PromptMillis: 180,
 		}}))
 		Expect(err).ToNot(HaveOccurred())
 		var got struct {
@@ -39,6 +40,7 @@ var _ = Describe("eventJSON", func() {
 		Expect(json.Unmarshal(raw, &got)).To(Succeed())
 		Expect(got.Usage).To(HaveKeyWithValue("model", "qwen3-8b"))
 		Expect(got.Usage).To(HaveKeyWithValue("node", "worker-2"))
+		Expect(got.Usage).To(HaveKeyWithValue("node_name", "gpu-box"))
 		Expect(got.Usage).To(HaveKeyWithValue("prompt_ms", BeNumerically("==", 180)))
 		Expect(got.Usage).To(HaveKeyWithValue("tokens_per_second", BeNumerically("==", 32.5)))
 	})

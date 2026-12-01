@@ -71,7 +71,7 @@ func mergeable(prev, ev session.Event) bool {
 }
 
 func eventSize(ev session.Event) int {
-	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node)
+	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node) + len(ev.NodeName)
 	if ev.Tool != nil {
 		n += len(ev.Tool.Name) + len(ev.Tool.Summary) + len(ev.Tool.Output)
 	}
