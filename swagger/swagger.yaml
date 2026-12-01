@@ -1944,6 +1944,11 @@ definitions:
     type: object
   enginesettings.Drafting:
     properties:
+      adaptive_key:
+        description: |-
+          AdaptiveKey is the flag key of a bool flag a client draws under every
+          mode but Off, such as an adaptive draft length. Optional.
+        type: string
       group:
         description: |-
           Group is the editor section the modes are drawn in. A client draws
@@ -1994,7 +1999,17 @@ definitions:
         items:
           type: string
         type: array
+      env:
+        description: |-
+          Env is the environment variable the backend sets from this option, for
+          a switch the engine reads from the environment. Optional; LocalAI only.
+        type: string
       group:
+        type: string
+      hardware:
+        description: |-
+          Hardware names the hardware the setting changes, such as "Apple Metal".
+          Elsewhere it does nothing. Optional.
         type: string
       key:
         description: Key is a stable identifier, unique in the table.
@@ -2195,7 +2210,23 @@ definitions:
       best_for:
         description: BestFor says in one line which use the profile fits. Optional.
         type: string
+      clears:
+        description: |-
+          Clears lists options entries, by name, that a profile removes and that
+          must be absent for it to be current: entries another part of LocalAI
+          writes (ReservedOptions), which are not in the flag table. Profiles only.
+        items:
+          type: string
+        type: array
       description:
+        type: string
+      draft_mode:
+        description: |-
+          DraftMode is the drafting mode (a Drafting.Modes id) a profile of the
+          ProfileSetDrafting set picks. A client writes the mode through the
+          drafting capability, then the settings. The profile is current when the
+          config reads back as that mode and every setting holds. A mode that
+          needs a draft model file leaves the file to the person. Optional.
         type: string
       id:
         type: string
@@ -2227,8 +2258,9 @@ definitions:
       set:
         description: |-
           Set groups the profiles into independent choices. Empty is the default
-          set; ProfileSetConcurrency is the slot count. A switch within a set
-          only unsets the keys of that set's profiles. Profiles only.
+          set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+          drafting mode and ProfileSetPlacement where the model is placed. A switch within a set only unsets the keys of that set's
+          profiles. Profiles only.
         type: string
       settings:
         additionalProperties: {}
@@ -11441,12 +11473,16 @@ definitions:
         type: string
       node:
         type: string
+      node_name:
+        type: string
       retry:
         type: integer
       run_id:
         description: |-
           turn_start identifies the run. The inference events also identify the call;
           only routed carries a node and only finished carries a success flag.
+          NodeName is the name of the node in the registry, when the server could
+          resolve it; Node stays its ID.
         type: string
       steps:
         description: Steps is the step limit that a paused turn reached (paused only).
@@ -14792,6 +14828,11 @@ definitions:
         description: |-
           Node is the worker node that served the request. It is set only when
           the server exposes the node header (--expose-node-header).
+        type: string
+      node_name:
+        description: |-
+          NodeName is the name of Node in the registry, when the server could
+          resolve it.
         type: string
       prompt_ms:
         description: |-
