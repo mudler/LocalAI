@@ -122,7 +122,7 @@ function TrashList({ ws, t, onPurge }) {
         <p className="ws-trash__summary" data-testid="ws-trash-summary">
           {empty ? t('trash.empty') : t('trash.summary', { what: whatText(ws.trashTotals, t) })}
         </p>
-        <Button variant="danger" size="sm" icon="trash" data-testid="ws-empty-trash" disabled={empty || ws.busy} onClick={() => onPurge({ all: true })}>
+        <Button variant="danger" size="sm" icon="trash" data-testid="ws-empty-trash" disabled={empty} onClick={() => onPurge({ all: true })}>
           {t('trash.emptyAll')}
         </Button>
       </div>
@@ -134,22 +134,26 @@ function TrashList({ ws, t, onPurge }) {
       )}
       {ws.trash.length > 0 && (
         <ul className="ws-list" aria-label={t('tabs.trash')}>
-          {ws.trash.map((e) => (
-            <li key={e.rev} className="ws-row" data-testid="ws-trash-row">
-              <Icon name="trash" className="ws-row__icon" />
-              <span className="ws-row__name ws-row__name--static">{e.paths.join(', ')}</span>
-              <span className="ws-row__size" data-testid="ws-trash-size">{whatText(e, t)}</span>
-              <span className="ws-row__size">{new Date(e.at).toLocaleString()}</span>
-              <span className="ws-row__actions">
-                <Button size="sm" icon="undo" disabled={ws.busy} onClick={() => ws.restore(e.rev)}>
-                  {t('trash.restore')}
-                </Button>
-                <Button variant="danger-ghost" size="sm" icon="trash" data-testid="ws-purge" disabled={ws.busy} aria-label={t('trash.purgeNamed', { name: e.paths.join(', ') })} onClick={() => onPurge({ entry: e })}>
-                  {t('trash.purge')}
-                </Button>
-              </span>
-            </li>
-          ))}
+          {ws.trash.map((e) => {
+            const working = ws.restoring.has(e.rev)
+            return (
+              <li key={e.rev} className="ws-row" data-testid="ws-trash-row" aria-busy={working || undefined}>
+                <Icon name="trash" className="ws-row__icon" />
+                <span className="ws-row__name ws-row__name--static">{e.paths.join(', ')}</span>
+                {working && <span className="ws-managed-tag" role="status" data-testid="ws-trash-working">{t('trash.restoring')}</span>}
+                <span className="ws-row__size" data-testid="ws-trash-size">{whatText(e, t)}</span>
+                <span className="ws-row__size">{new Date(e.at).toLocaleString()}</span>
+                <span className="ws-row__actions">
+                  <Button size="sm" icon="undo" disabled={working} onClick={() => ws.restore(e.rev)}>
+                    {t('trash.restore')}
+                  </Button>
+                  <Button variant="danger-ghost" size="sm" icon="trash" data-testid="ws-purge" disabled={working} aria-label={t('trash.purgeNamed', { name: e.paths.join(', ') })} onClick={() => onPurge({ entry: e })}>
+                    {t('trash.purge')}
+                  </Button>
+                </span>
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
@@ -610,7 +614,7 @@ export default function Workspace() {
   const paths = order.map(e => e.path)
   const selectOnly = (p) => { setSelected(new Set([p])); setAnchor(p); setCursor(p) }
   const ctx = {
-    t, locale: i18n.language, now, taken, touch, menuItems, agentMark, shareMark, projectMark,
+    t, locale: i18n.language, now, taken, touch, extracting: ws.extracting, menuItems, agentMark, shareMark, projectMark,
     onOpen: openEntry,
     onRowClick: (entry, e) => {
       if (e.target.closest('button, a, input')) return

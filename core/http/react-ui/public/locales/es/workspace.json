@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "¿Eliminar definitivamente?",
       "message": "{{path}}: se eliminarán definitivamente {{what}}, con sus versiones anteriores. No se puede deshacer."
-    }
+    },
+    "restoring": "Restaurando…"
   },
   "shared": {
     "adminTitle": "Carpetas compartidas",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Abrir el proyecto {{name}}"
-  }
+  },
+  "extracting": "Extrayendo…"
 }

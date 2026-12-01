@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deleteEntries, visibleEntries, withPaths } from '../../src/utils/workspaceOps.js'
+import { deleteEntries, trashTotalsWithout, undoAll, visibleEntries, visibleTrash, withPaths } from '../../src/utils/workspaceOps.js'
 
 const entries = [{ path: '/a' }, { path: '/b' }, { path: '/c' }]
 
@@ -43,4 +43,29 @@ test('workspaceOps: a failed delete rejects and stops the later ones', async () 
   }
   await assert.rejects(deleteEntries(api, [{ path: '/a' }, { path: '/b' }, { path: '/c' }]), /boom/)
   assert.deepEqual(removed, ['/a'])
+})
+
+const trash = [
+  { rev: 9, files: 2, folders: 1, bytes: 30 },
+  { rev: 7, files: 1, folders: 0, bytes: 5 },
+]
+
+test('workspaceOps: hidden Trash entries leave the rows and the totals', () => {
+  const hidden = new Set([9])
+  assert.deepEqual(visibleTrash(trash, hidden).map(e => e.rev), [7])
+  assert.deepEqual(trashTotalsWithout({ files: 3, folders: 1, bytes: 35 }, trash, hidden), { files: 1, folders: 0, bytes: 5 })
+  assert.equal(visibleTrash(trash, new Set()), trash)
+})
+
+test('workspaceOps: totals never go below zero', () => {
+  assert.deepEqual(trashTotalsWithout({ files: 1, folders: 0, bytes: 1 }, trash, new Set([9, 7])), { files: 0, folders: 0, bytes: 0 })
+})
+
+test('workspaceOps: undoAll reverts the newest revision first and stops at a failure', async () => {
+  const seen = []
+  await undoAll({ undo: async (r) => { seen.push(r) } }, [3, 8, 5])
+  assert.deepEqual(seen, [8, 5, 3])
+  const later = []
+  await assert.rejects(undoAll({ undo: async (r) => { if (r === 5) throw new Error('boom'); later.push(r) } }, [3, 8, 5]), /boom/)
+  assert.deepEqual(later, [8])
 })

@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "영구 삭제하시겠습니까?",
       "message": "{{path}}: {{what}}이(가) 이전 버전과 함께 영구 삭제됩니다. 되돌릴 수 없습니다."
-    }
+    },
+    "restoring": "복원하는 중…"
   },
   "shared": {
     "adminTitle": "공유 폴더",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "프로젝트 {{name}} 열기"
-  }
+  },
+  "extracting": "압축을 푸는 중…"
 }

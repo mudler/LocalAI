@@ -38,7 +38,8 @@
     "confirmOne": {
       "title": "স্থায়ীভাবে মুছে ফেলবেন?",
       "message": "{{path}}: this permanently deletes {{what}}, with earlier versions. It cannot be undone."
-    }
+    },
+    "restoring": "পুনরুদ্ধার হচ্ছে…"
   },
   "history": {
     "empty": "এখনও কোনো পরিবর্তন হয়নি।",
@@ -1301,5 +1302,6 @@
   },
   "projectMark": {
     "open": "প্রকল্প খুলুন {{name}}"
-  }
+  },
+  "extracting": "এক্সট্র্যাক্ট হচ্ছে…"
 }

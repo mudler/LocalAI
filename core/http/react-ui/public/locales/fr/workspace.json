@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "Supprimer définitivement ?",
       "message": "{{path}} : cela supprime définitivement {{what}}, avec leurs versions précédentes. Cette action est irréversible."
-    }
+    },
+    "restoring": "Restauration en cours…"
   },
   "shared": {
     "adminTitle": "Dossiers partagés",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Ouvrir le projet {{name}}"
-  }
+  },
+  "extracting": "Extraction en cours…"
 }

@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "Hapus permanen?",
       "message": "{{path}}: ini menghapus permanen {{what}} beserta versi sebelumnya. Tindakan ini tidak dapat dibatalkan."
-    }
+    },
+    "restoring": "Memulihkan…"
   },
   "shared": {
     "adminTitle": "Folder bersama",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Buka proyek {{name}}"
-  }
+  },
+  "extracting": "Mengekstrak…"
 }

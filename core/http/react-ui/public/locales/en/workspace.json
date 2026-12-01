@@ -38,7 +38,8 @@
     "confirmOne": {
       "title": "Delete permanently?",
       "message": "{{path}}: this permanently deletes {{what}}, with earlier versions. It cannot be undone."
-    }
+    },
+    "restoring": "Restoring…"
   },
   "history": {
     "empty": "No changes yet.",
@@ -1301,5 +1302,6 @@
   },
   "projectMark": {
     "open": "Open project {{name}}"
-  }
+  },
+  "extracting": "Extracting…"
 }

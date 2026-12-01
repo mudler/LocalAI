@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "Endgültig löschen?",
       "message": "{{path}}: Dadurch werden {{what}} samt früherer Versionen endgültig gelöscht. Das lässt sich nicht rückgängig machen."
-    }
+    },
+    "restoring": "Wird wiederhergestellt …"
   },
   "shared": {
     "adminTitle": "Geteilte Ordner",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Projekt {{name}} öffnen"
-  }
+  },
+  "extracting": "Wird entpackt …"
 }

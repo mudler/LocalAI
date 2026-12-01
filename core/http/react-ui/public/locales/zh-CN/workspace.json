@@ -38,7 +38,8 @@
     "confirmOne": {
       "title": "永久删除？",
       "message": "{{path}}：这将永久删除 {{what}}及其历史版本，且无法撤销。"
-    }
+    },
+    "restoring": "正在恢复…"
   },
   "history": {
     "empty": "尚无更改。",
@@ -1301,5 +1302,6 @@
   },
   "projectMark": {
     "open": "打开项目 {{name}}"
-  }
+  },
+  "extracting": "正在解压…"
 }

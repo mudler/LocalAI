@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "Excluir permanentemente?",
       "message": "{{path}}: isto exclui permanentemente {{what}}, com as versões anteriores. Não é possível desfazer."
-    }
+    },
+    "restoring": "Restaurando…"
   },
   "shared": {
     "adminTitle": "Pastas compartilhadas",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Abrir o projeto {{name}}"
-  }
+  },
+  "extracting": "Extraindo…"
 }

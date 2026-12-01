@@ -115,6 +115,143 @@ test.describe('Files page with a stubbed API', () => {
     await expect(row).toBeVisible()
   })
 
+  // A stub of the files API whose slow calls wait for release(). state holds
+  // what the server "has": folder entries and Trash entries.
+  async function stubFiles(page, { entries, trash, slow = [], fail = [] }) {
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    const state = { entries: [...entries], trash: [...trash] }
+    const totals = () => ({ files: state.trash.length, folders: 0, bytes: 0 })
+    const boom = route => route.fulfill({ status: 500, json: { error: { message: 'boom', code: 500 } } })
+    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, async route => {
+      if (route.request().method() === 'DELETE') {
+        if (slow.includes('empty')) await gate
+        if (fail.includes('empty')) return boom(route)
+        const out = { files: state.trash.length, folders: 0, bytes: 0 }
+        state.trash = []
+        return route.fulfill({ json: out })
+      }
+      return route.fulfill({ json: { entries: state.trash, totals: totals() } })
+    })
+    await page.route(/\/api\/chats\/files\/trash\/\d+(\?.*)?$/, async route => {
+      if (slow.includes('purge')) await gate
+      if (fail.includes('purge')) return boom(route)
+      state.trash = state.trash.filter(e => `/api/chats/files/trash/${e.rev}` !== new URL(route.request().url()).pathname)
+      return route.fulfill({ json: { files: 1, folders: 0, bytes: 0 } })
+    })
+    await page.route('**/api/chats/files/undo', async route => {
+      if (slow.includes('undo')) await gate
+      if (fail.includes('undo')) return boom(route)
+      const rev = route.request().postDataJSON().rev
+      const gone = state.trash.find(e => e.rev === rev)
+      state.trash = state.trash.filter(e => e.rev !== rev)
+      state.entries.push({ path: gone.paths[0], name: gone.paths[0].slice(1), kind: 'file', size: 1, version: 1 })
+      return route.fulfill({ json: { rev: rev + 1 } })
+    })
+    await page.route('**/api/chats/files/extract', async route => {
+      if (slow.includes('extract')) await gate
+      if (fail.includes('extract')) return boom(route)
+      state.entries.push({ path: '/pack', name: 'pack', kind: 'dir', version: 1 })
+      return route.fulfill({ json: { dest: '/pack', files: 2, rev: 9 } })
+    })
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { path: '/', entries: state.entries } }))
+    return { release, state }
+  }
+  const trashed = (rev, name) => ({ rev, paths: [`/${name}`], title: name, at: Date.now(), files: 1, folders: 0, bytes: 1 })
+  const zip = { path: '/pack.zip', name: 'pack.zip', kind: 'file', size: 9, version: 1 }
+
+  async function extractZip(page) {
+    await page.goto('/app/files')
+    const row = page.getByTestId('ws-row').filter({ hasText: 'pack.zip' })
+    await row.getByRole('button', { name: 'More actions for pack.zip' }).click()
+    await page.getByRole('menuitem', { name: 'Extract here' }).click()
+    return row
+  }
+
+  test('a slow extract marks the archive and leaves the page usable', async ({ page }) => {
+    const { release } = await stubFiles(page, { entries: [zip], trash: [], slow: ['extract'] })
+    const row = await extractZip(page)
+    await expect(row.getByTestId('ws-extracting')).toBeVisible()
+    // The page answers meanwhile: the Trash tab opens and closes.
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await expect(row.getByTestId('ws-extracting')).toBeVisible()
+    release()
+    await expect(row.getByTestId('ws-extracting')).toHaveCount(0)
+    await expect(page.getByTestId('ws-row')).toHaveCount(2)
+  })
+
+  test('a failed extract clears the marker and shows the error', async ({ page }) => {
+    await stubFiles(page, { entries: [zip], trash: [], fail: ['extract'] })
+    const row = await extractZip(page)
+    await expect(page.getByRole('alert')).toContainText('boom')
+    await expect(row.getByTestId('ws-extracting')).toHaveCount(0)
+  })
+
+  test('a slow restore keeps the entry in the Trash with a marker, and out of the file list', async ({ page }) => {
+    const { release } = await stubFiles(page, { entries: [], trash: [trashed(5, 'a.txt')], slow: ['undo'] })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    const row = page.getByTestId('ws-trash-row').filter({ hasText: 'a.txt' })
+    await row.getByRole('button', { name: 'Restore' }).click()
+    await expect(row.getByTestId('ws-trash-working')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Restore' })).toBeDisabled()
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await expect(page.getByTestId('ws-row')).toHaveCount(0)
+    release()
+    await expect(page.getByTestId('ws-row').filter({ hasText: 'a.txt' })).toBeVisible()
+  })
+
+  test('a failed restore clears the marker and shows the error', async ({ page }) => {
+    await stubFiles(page, { entries: [], trash: [trashed(5, 'a.txt')], fail: ['undo'] })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    const row = page.getByTestId('ws-trash-row').filter({ hasText: 'a.txt' })
+    await row.getByRole('button', { name: 'Restore' }).click()
+    await expect(page.getByRole('alert')).toContainText('boom')
+    await expect(row.getByTestId('ws-trash-working')).toHaveCount(0)
+    await expect(row.getByRole('button', { name: 'Restore' })).toBeEnabled()
+  })
+
+  test('a slow permanent delete hides the row at once', async ({ page }) => {
+    const { release, state } = await stubFiles(page, { entries: [], trash: [trashed(5, 'a.txt'), trashed(6, 'b.txt')], slow: ['purge'] })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await page.getByTestId('ws-trash-row').filter({ hasText: 'a.txt' }).getByTestId('ws-purge').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete permanently' }).click()
+    await expect(page.getByTestId('ws-trash-row')).toHaveCount(1)
+    await expect(page.getByTestId('ws-trash-row').filter({ hasText: 'b.txt' })).toBeVisible()
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    release()
+    await expect(page.getByTestId('ws-trash-done')).toBeVisible()
+    expect(state.trash.map(e => e.rev)).toEqual([6])
+  })
+
+  test('a failed permanent delete restores the row and shows the error', async ({ page }) => {
+    await stubFiles(page, { entries: [], trash: [trashed(5, 'a.txt')], fail: ['purge'] })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await page.getByTestId('ws-purge').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete permanently' }).click()
+    await expect(page.getByRole('alert')).toContainText('boom')
+    await expect(page.getByTestId('ws-trash-row')).toHaveCount(1)
+  })
+
+  test('Empty Trash hides every row at once and restores them when it fails', async ({ page }) => {
+    const { release } = await stubFiles(page, { entries: [], trash: [trashed(5, 'a.txt'), trashed(6, 'b.txt')], slow: ['empty'], fail: ['empty'] })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await page.getByTestId('ws-empty-trash').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: /Delete permanently|Empty/ }).click()
+    await expect(page.getByTestId('ws-trash-row')).toHaveCount(0)
+    await page.getByRole('tab', { name: /Files/ }).click()
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    release()
+    await expect(page.getByRole('alert')).toContainText('boom')
+    await expect(page.getByTestId('ws-trash-row')).toHaveCount(2)
+  })
+
   test('a folder that cannot be read says so and offers Try again', async ({ page }) => {
     await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     let lists = 0

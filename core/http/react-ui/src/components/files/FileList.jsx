@@ -138,6 +138,7 @@ function Row({ entry, view, selected, cursor, dropping, previewing, renaming, ct
         <span className="ws-row__main">
           <span className="ws-row__line">
             {nameEl}
+            {ctx.extracting?.has(entry.path) && <span className="ws-managed-tag" role="status" data-testid="ws-extracting">{t('extracting')}</span>}
             {isDir && entry.managed && <span className="ws-managed-tag" data-testid="ws-managed-tag">{t('managed.marker')}</span>}
             {shared && <SharedByBadge entry={{ role: 'owner', sharedWith: shared.sharedWith }} hideRole testId="ws-shared-mark" />}
             {project && (

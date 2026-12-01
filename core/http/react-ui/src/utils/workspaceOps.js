@@ -36,3 +36,30 @@ export async function deleteEntries(api, list) {
   }
   return revs
 }
+
+// visibleTrash returns the Trash entries without the ones whose revision is
+// in hidden.
+export function visibleTrash(trash, hidden) {
+  if (!hidden || hidden.size === 0) return trash
+  return trash.filter(e => !hidden.has(e.rev))
+}
+
+// trashTotalsWithout takes the hidden entries off the totals of the Trash, so
+// the summary agrees with the rows that show. Counts never go below zero.
+export function trashTotalsWithout(totals, trash, hidden) {
+  if (!hidden || hidden.size === 0) return totals
+  const out = { ...totals }
+  for (const e of trash) {
+    if (!hidden.has(e.rev)) continue
+    out.files = Math.max(0, (out.files || 0) - (e.files || 0))
+    out.folders = Math.max(0, (out.folders || 0) - (e.folders || 0))
+    out.bytes = Math.max(0, (out.bytes || 0) - (e.bytes || 0))
+  }
+  return out
+}
+
+// undoAll reverts change sets, newest first, with api.undo.
+export async function undoAll(api, revs) {
+  for (const rev of [...revs].sort((a, b) => b - a)) await api.undo(rev)
+  return true
+}

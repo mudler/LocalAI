@@ -702,7 +702,8 @@
     "confirmOne": {
       "title": "Eliminare definitivamente?",
       "message": "{{path}}: verranno eliminati definitivamente {{what}}, con le versioni precedenti. L'operazione non può essere annullata."
-    }
+    },
+    "restoring": "Ripristino in corso…"
   },
   "shared": {
     "adminTitle": "Cartelle condivise",
@@ -1280,5 +1281,6 @@
   },
   "projectMark": {
     "open": "Apri il progetto {{name}}"
-  }
+  },
+  "extracting": "Estrazione in corso…"
 }

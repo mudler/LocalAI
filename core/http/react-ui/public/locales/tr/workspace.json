@@ -38,7 +38,8 @@
     "confirmOne": {
       "title": "Kalıcı olarak silinsin mi?",
       "message": "{{path}}: bu işlem {{what}} öğesini önceki sürümleriyle birlikte kalıcı olarak siler. Geri alınamaz."
-    }
+    },
+    "restoring": "Geri yükleniyor…"
   },
   "history": {
     "empty": "Henüz değişiklik yok.",
@@ -1301,5 +1302,6 @@
   },
   "projectMark": {
     "open": "{{name}} projesini aç"
-  }
+  },
+  "extracting": "Çıkarılıyor…"
 }
