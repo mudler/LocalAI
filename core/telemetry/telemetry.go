@@ -9,10 +9,10 @@
 // The configuration is the standard OTLP environment contract
 // (OTEL_EXPORTER_OTLP_*, OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES,
 // OTEL_TRACES_SAMPLER), so an operator can point LocalAI at any OTLP
-// collector without a LocalAI-specific knob. Plaintext OTLP is refused for
-// non-loopback endpoints: trace payloads carry operation names and token
-// counts, and silently downgrading to cleartext would be worse than dropping
-// telemetry.
+// collector without a LocalAI-specific knob. Plaintext OTLP to a non-loopback
+// endpoint is refused unless OTEL_EXPORTER_OTLP_INSECURE is set: trace
+// payloads carry operation names and token counts, and silently downgrading
+// to cleartext would be worse than dropping telemetry.
 package telemetry
 
 import (
@@ -201,12 +201,16 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		ResourceAttributes: map[string]string{},
 		Headers:            map[string]string{},
 		Sampler:            "parentbased_always_on",
-		Timeout:            10 * time.Second,
+		// The spec default ratio: a ratio sampler with no argument keeps
+		// every trace rather than dropping all of them.
+		SamplerArg: 1.0,
+		Timeout:    10 * time.Second,
 	}
 
 	exporters := splitList(getenv(EnvTracesExporter))
 	cfg.Enabled = contains(exporters, "otlp")
-	if getenv(EnvSDKDisabled) == "true" {
+	// The spec reads boolean variables case-insensitively.
+	if strings.EqualFold(strings.TrimSpace(getenv(EnvSDKDisabled)), "true") {
 		cfg.Enabled = false
 	}
 	if !cfg.Enabled {
@@ -288,12 +292,14 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	cfg.TLS = useTLS
 
 	if !cfg.TLS {
-		// Plaintext is only ever acceptable on loopback: trace payloads
-		// carry operation names, model names and token counts, and a
-		// cleartext export off the host would be worse than no export.
+		// Plaintext off the host needs an explicit OTEL_EXPORTER_OTLP_INSECURE:
+		// trace payloads carry operation names, model names and token counts,
+		// so an http:// scheme alone is not taken as consent. A collector on
+		// the same pod or private network (a sidecar, a compose service) is
+		// the common case the flag is for.
 		host, _, splitErr := net.SplitHostPort(hostPort)
-		if splitErr != nil || !isLoopback(host) {
-			return cfg, fmt.Errorf("refusing plaintext OTLP to %q: plaintext is only allowed for a loopback collector, use https", hostPort)
+		if splitErr != nil || (!isLoopback(host) && !cfg.Insecure) {
+			return cfg, fmt.Errorf("refusing plaintext OTLP to %q: use https, or set %s=true to allow plaintext to a non-loopback collector", hostPort, envInsecure)
 		}
 	}
 	return cfg, nil
@@ -514,20 +520,29 @@ func parseKeyValues(raw string) (map[string]string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return out, nil
 	}
-	for _, pair := range strings.Split(raw, ",") {
+	// Errors name the entry by position, never by content: the headers
+	// variable usually carries a collector credential, and these errors are
+	// logged.
+	for i, pair := range strings.Split(raw, ",") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
 			continue
 		}
 		key, value, ok := strings.Cut(pair, "=")
 		if !ok {
-			return nil, fmt.Errorf("entry %q is not key=value", pair)
+			return nil, fmt.Errorf("entry %d is not key=value", i+1)
 		}
 		key = strings.TrimSpace(key)
 		if key == "" {
-			return nil, fmt.Errorf("entry %q has an empty key", pair)
+			return nil, fmt.Errorf("entry %d has an empty key", i+1)
 		}
-		out[key] = strings.TrimSpace(value)
+		// Values are percent-encoded (W3C Baggage format), so a header such
+		// as "Authorization=Bearer%20token" carries a space.
+		decoded, err := url.PathUnescape(strings.TrimSpace(value))
+		if err != nil {
+			return nil, fmt.Errorf("entry for key %q has an invalid percent-encoding", key)
+		}
+		out[key] = decoded
 	}
 	return out, nil
 }

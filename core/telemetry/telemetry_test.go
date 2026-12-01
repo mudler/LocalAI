@@ -51,6 +51,35 @@ var _ = Describe("OTLP configuration", func() {
 			Expect(err.Error()).To(ContainSubstring("plaintext"))
 		})
 
+		It("allows plaintext to a non-loopback endpoint only with the insecure flag", func() {
+			cfg, err := ConfigFromEnv(envMap(map[string]string{
+				EnvTracesExporter: "otlp",
+				envTracesEndpoint: "http://otel-collector:4318",
+				envInsecure:       "true",
+			}))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.TLS).To(BeFalse())
+			Expect(cfg.Endpoint).To(Equal("otel-collector:4318"))
+		})
+
+		It("keeps every trace when a ratio sampler has no argument", func() {
+			cfg, err := ConfigFromEnv(envMap(map[string]string{
+				EnvTracesExporter: "otlp",
+				envTracesSampler:  "parentbased_traceidratio",
+			}))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.SamplerArg).To(Equal(1.0), "the spec default ratio is 1.0")
+		})
+
+		It("reads OTEL_SDK_DISABLED case-insensitively", func() {
+			cfg, err := ConfigFromEnv(envMap(map[string]string{
+				EnvTracesExporter: "otlp",
+				EnvSDKDisabled:    "TRUE",
+			}))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.Enabled).To(BeFalse())
+		})
+
 		It("allows plaintext to the default loopback collector", func() {
 			cfg, err := ConfigFromEnv(envMap(map[string]string{EnvTracesExporter: "otlp"}))
 			Expect(err).NotTo(HaveOccurred())
@@ -215,9 +244,17 @@ var _ = Describe("OTLP configuration", func() {
 			Expect(got).To(Equal(map[string]string{"a": "1", "b": "two", "empty": ""}))
 		})
 
-		It("rejects an entry without =", func() {
-			_, err := parseKeyValues("broken")
+		It("percent-decodes values", func() {
+			got, err := parseKeyValues("authorization=Bearer%20abc,x-tenant=a%2Cb")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(HaveKeyWithValue("authorization", "Bearer abc"))
+			Expect(got).To(HaveKeyWithValue("x-tenant", "a,b"))
+		})
+
+		It("rejects an entry without = and does not echo its content", func() {
+			_, err := parseKeyValues("authorization: Bearer secret-token")
 			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).NotTo(ContainSubstring("secret-token"))
 		})
 
 		It("rejects an empty key", func() {
