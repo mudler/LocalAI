@@ -1850,5 +1850,42 @@
     "discardTitle": "시크릿 채팅을 끝낼까요?",
     "discardMessage": "채팅이 삭제되며 다시 열 수 없습니다.",
     "discardConfirm": "채팅 끝내기"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "명령 1개 실행",
+      "ran_other": "명령 {{count}}개 실행",
+      "ranOn_one": "{{name}}에서 명령 1개 실행",
+      "ranOn_other": "{{name}}에서 명령 {{count}}개 실행",
+      "changed_one": "변경 1건",
+      "changed_other": "변경 {{count}}건",
+      "changedOn_one": "{{name}}에서 변경 1건",
+      "changedOn_other": "{{name}}에서 변경 {{count}}건",
+      "files_one": "출력 파일 1개",
+      "files_other": "출력 파일 {{count}}개",
+      "failed_one": "1개 실패",
+      "failed_other": "{{count}}개 실패",
+      "waiting_one": "1건 적용 안 됨",
+      "waiting_other": "{{count}}건 적용 안 됨",
+      "canUndo_one": "1건 실행 취소 가능",
+      "canUndo_other": "{{count}}건 실행 취소 가능",
+      "applied_one": "{{count}}건 적용",
+      "applied_other": "{{count}}건 적용",
+      "noUndoRun_one": "명령이 이미 실행되어 실행 취소할 수 없습니다.",
+      "noUndoRun_other": "명령이 이미 실행되어 실행 취소할 수 없습니다.",
+      "noUndo_one": "이 변경은 실행 취소할 수 없습니다.",
+      "noUndo_other": "이 변경들은 실행 취소할 수 없습니다.",
+      "noUndoWhy_one": "이 변경은 실행 취소할 수 없습니다: {{reason}}.",
+      "noUndoWhy_other": "이 변경들은 실행 취소할 수 없습니다: {{reason}}.",
+      "someNoUndo_one": "이 변경 중 1건은 실행 취소할 수 없습니다.",
+      "someNoUndo_other": "이 변경 중 {{count}}건은 실행 취소할 수 없습니다.",
+      "noUndoTag": "실행 취소 불가",
+      "download": "여기에는 파일의 앞부분만 표시됩니다. 전체를 보려면 다운로드하세요.",
+      "exit": "종료 코드 {{code}}",
+      "notApplied": "적용 안 됨",
+      "previewStart": "파일의 앞부분입니다.",
+      "downloadButton": "다운로드",
+      "downloadFile": "{{name}} 다운로드"
+    }
   }
 }

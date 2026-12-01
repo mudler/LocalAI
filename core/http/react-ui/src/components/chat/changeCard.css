@@ -1,0 +1,144 @@
+/* What the change tools of an add-on did in a turn: one card per add-on. The
+   header is the fold button; the body lists one row per operation and the
+   files each one left in the chat. Theme roles only, so light and dark follow. */
+.cx-ccard {
+  max-width: var(--cx-prose-width, 720px);
+  margin: var(--sp-2) 0 0;
+  border-radius: var(--r-lg);
+  background: var(--dk-card);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+  overflow: hidden;
+}
+/* The thread is a flex column, where margins do not collapse: only the last
+   card of a run keeps the room before the answer. */
+.cx-ccard:not(:has(+ .cx-ccard)) { margin-bottom: var(--sp-3); }
+.cx-ccard__head { display: flex; align-items: center; gap: var(--sp-2); padding-right: var(--sp-3); }
+.cx-ccard__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border: 0;
+  background: none;
+  color: var(--dk-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cx-ccard__head:has(.cx-ccard__toggle:hover) { background: var(--dk-hover); }
+.cx-ccard__toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--r-lg); }
+.cx-ccard__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  background: var(--dk-accent-wash);
+  color: var(--dk-accent-text);
+}
+.cx-ccard__icon > .lai-icon { width: 18px; height: 18px; }
+.cx-ccard__titles { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.cx-ccard__title,
+.cx-ccard__facts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-ccard__title { font-size: var(--fs-small); font-weight: 600; line-height: 20px; }
+.cx-ccard__facts { color: var(--dk-muted); font-size: var(--fs-meta); line-height: 18px; font-variant-numeric: tabular-nums; }
+.cx-ccard__noundo { flex: none; }
+.cx-ccard__chev { flex: none; width: 16px; height: 16px; color: var(--dk-muted); transition: transform var(--dur-base) var(--ease-out); }
+.cx-ccard[data-open] .cx-ccard__chev { transform: rotate(90deg); }
+.cx-ccard__action { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
+
+.cx-ccard__body {
+  border-top: 1px solid var(--dk-edge);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+@starting-style { .cx-ccard__body { opacity: 0; transform: translateY(-4px); } }
+.cx-ccard__calls { margin: 0; padding: 0; list-style: none; }
+.cx-ccard__call { padding: var(--sp-2) var(--sp-3); }
+.cx-ccard__call + .cx-ccard__call { border-top: 1px solid var(--dk-edge); }
+.cx-ccard__row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: var(--ctl-h-sm); font-size: var(--fs-small); }
+.cx-ccard__mark { flex: none; width: 15px; height: 15px; color: var(--dk-ok-text); }
+.cx-ccard__call[data-state="failed"] .cx-ccard__mark { color: var(--dk-error-text); }
+.cx-ccard__call[data-state="waiting"] .cx-ccard__mark { color: var(--dk-warn-text); }
+.cx-ccard__what {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  color: var(--dk-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-ccard__meta { flex: none; color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-ccard__time { flex: none; margin-left: auto; color: var(--dk-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.cx-ccard__undo-state { color: var(--color-text-secondary); font-size: var(--fs-meta); }
+
+/* The files of a call: chips a finger can hit (44 px). */
+.cx-ccard__files { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-1) 23px; }
+.cx-ccard__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+  color: var(--dk-text);
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.cx-ccard__file:hover { background: var(--dk-hover); }
+.cx-ccard__file:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cx-ccard__file-icon { flex: none; width: 16px; height: 16px; color: var(--dk-muted); }
+.cx-ccard__file-name { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.cx-ccard__file-size { flex: none; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+.cx-ccard__file-chev { flex: none; width: 14px; height: 14px; color: var(--dk-muted); transition: transform var(--dur-base) var(--ease-out); }
+.cx-ccard__file[aria-expanded="true"] .cx-ccard__file-chev { transform: rotate(90deg); }
+.cx-ccard__preview {
+  flex-basis: 100%;
+  min-width: 0;
+  border-radius: var(--r-md);
+  background: var(--dk-inset);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+}
+.cx-ccard__preview-text {
+  max-height: 240px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  color: var(--dk-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  white-space: pre;
+}
+.cx-ccard__preview-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); padding: 0 var(--sp-2) var(--sp-2) var(--sp-3); }
+.cx-ccard__preview-foot .cx-ccard__meta { margin-right: auto; }
+.cx-ccard__note {
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--dk-edge);
+  color: var(--dk-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .cx-ccard__toggle { gap: var(--sp-2); padding-left: var(--sp-2); }
+  .cx-ccard__files { padding-left: 0; }
+}

@@ -139,6 +139,14 @@ export function useAddonTitle(addonId) {
   return app ? (localizedText(app, 'title', language) || app.id) : ''
 }
 
+// The glyph URL an add-on declares, or '' (see AddonGlyph). Call it beside
+// useAddonTitle, which loads the list.
+export function useAddonGlyph(addonId) {
+  const registry = useContext(RegistryContext)
+  const app = addonId && registry ? registry.apps.find(a => a.id === addonId) : null
+  return app && typeof app.glyph === 'string' ? app.glyph : ''
+}
+
 // Home holds the existing registry, not addon modules. Disabled and failed
 // installations remain live consumers so recovery is observed automatically.
 export function useAddonHomeCommands() {

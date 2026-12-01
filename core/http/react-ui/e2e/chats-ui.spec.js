@@ -485,8 +485,12 @@ test.describe('Chat add-on changes', () => {
     ] } }))
     await page.goto('/app/chats/c1')
 
-    await expect(page.getByText('Changed tables: 2 applied.')).toBeVisible()
-    await expect(page.getByText('This cannot be undone.')).toBeVisible()
+    const card = page.getByTestId('addon-change-card')
+    await expect(card.getByText('Made 1 change')).toBeVisible()
+    await expect(card.getByTestId('addon-change-noundo')).toHaveText('No undo')
+    await card.getByTestId('addon-change-toggle').click()
+    await expect(card.getByText('2 applied')).toBeVisible()
+    await expect(card.getByTestId('addon-change-note')).toHaveText('This change cannot be undone.')
     await expect(page.getByRole('button', { name: 'Confirm' })).toHaveCount(0)
   })
 
@@ -499,7 +503,8 @@ test.describe('Chat add-on changes', () => {
       { seq: 2, turn: 1, role: 'tool', text: `addon__tables__rows-delete: {"table":"t"}\n${applied}`, at: '2026-10-25T10:00:01Z' },
     ] } }))
     await page.goto('/app/chats/c1')
-    await expect(page.getByText('This cannot be undone: the data it changed is too large to keep.')).toBeVisible()
+    await page.getByTestId('addon-change-toggle').click()
+    await expect(page.getByTestId('addon-change-note')).toHaveText('This change cannot be undone: the data it changed is too large to keep.')
     await expect(page.getByTestId('undo-change')).toHaveCount(0)
   })
 
@@ -528,8 +533,8 @@ test.describe('Chat add-on changes', () => {
 
   test('offers Undo for a change that has a change set, and says Undone after it', async ({ page }) => {
     const calls = await withUndoableChange(page, route => route.fulfill({ json: { resourceId: RES, changeId: 't0123abc', operationId: 'x', revision: { schema: 2, data: 3 } } }))
-    await expect(page.getByText('Changed tables: 2 applied.')).toBeVisible()
-    await expect(page.getByText('This cannot be undone.')).toHaveCount(0)
+    await expect(page.getByTestId('addon-change-card').getByText('Made 1 change')).toBeVisible()
+    await expect(page.getByTestId('addon-change-noundo')).toHaveCount(0)
     const button = page.getByTestId('undo-change')
     await expect(button).toHaveText('Undo')
     await expect(button).toHaveAttribute('title', 'Delete the 2 rows added to People')

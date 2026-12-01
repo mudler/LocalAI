@@ -1850,5 +1850,42 @@
     "discardTitle": "¿Terminar el chat de incógnito?",
     "discardMessage": "El chat se elimina y no se puede volver a abrir.",
     "discardConfirm": "Terminar chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "Se ejecutó 1 comando",
+      "ran_other": "Se ejecutaron {{count}} comandos",
+      "ranOn_one": "Se ejecutó 1 comando en {{name}}",
+      "ranOn_other": "Se ejecutaron {{count}} comandos en {{name}}",
+      "changed_one": "Se hizo 1 cambio",
+      "changed_other": "Se hicieron {{count}} cambios",
+      "changedOn_one": "Se hizo 1 cambio en {{name}}",
+      "changedOn_other": "Se hicieron {{count}} cambios en {{name}}",
+      "files_one": "1 archivo de salida",
+      "files_other": "{{count}} archivos de salida",
+      "failed_one": "1 falló",
+      "failed_other": "{{count}} fallaron",
+      "waiting_one": "1 sin aplicar",
+      "waiting_other": "{{count}} sin aplicar",
+      "canUndo_one": "1 se puede deshacer",
+      "canUndo_other": "{{count}} se pueden deshacer",
+      "applied_one": "{{count}} aplicado",
+      "applied_other": "{{count}} aplicados",
+      "noUndoRun_one": "El comando se ejecutó, así que no se puede deshacer.",
+      "noUndoRun_other": "Los comandos se ejecutaron, así que no se pueden deshacer.",
+      "noUndo_one": "Este cambio no se puede deshacer.",
+      "noUndo_other": "Estos cambios no se pueden deshacer.",
+      "noUndoWhy_one": "Este cambio no se puede deshacer: {{reason}}.",
+      "noUndoWhy_other": "Estos cambios no se pueden deshacer: {{reason}}.",
+      "someNoUndo_one": "1 de estos cambios no se puede deshacer.",
+      "someNoUndo_other": "{{count}} de estos cambios no se pueden deshacer.",
+      "noUndoTag": "Sin deshacer",
+      "download": "Aquí un archivo muestra solo su primera parte. Descárgalo para leerlo completo.",
+      "exit": "Código de salida {{code}}",
+      "notApplied": "Sin aplicar",
+      "previewStart": "La primera parte del archivo.",
+      "downloadButton": "Descargar",
+      "downloadFile": "Descargar {{name}}"
+    }
   }
 }

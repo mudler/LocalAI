@@ -1850,5 +1850,42 @@
     "discardTitle": "Terminer le chat privé ?",
     "discardMessage": "Le chat est supprimé et ne peut plus être rouvert.",
     "discardConfirm": "Terminer le chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "1 commande exécutée",
+      "ran_other": "{{count}} commandes exécutées",
+      "ranOn_one": "1 commande exécutée sur {{name}}",
+      "ranOn_other": "{{count}} commandes exécutées sur {{name}}",
+      "changed_one": "1 modification faite",
+      "changed_other": "{{count}} modifications faites",
+      "changedOn_one": "1 modification faite dans {{name}}",
+      "changedOn_other": "{{count}} modifications faites dans {{name}}",
+      "files_one": "1 fichier de sortie",
+      "files_other": "{{count}} fichiers de sortie",
+      "failed_one": "1 en échec",
+      "failed_other": "{{count}} en échec",
+      "waiting_one": "1 non appliquée",
+      "waiting_other": "{{count}} non appliquées",
+      "canUndo_one": "1 peut être annulée",
+      "canUndo_other": "{{count}} peuvent être annulées",
+      "applied_one": "{{count}} appliquée",
+      "applied_other": "{{count}} appliquées",
+      "noUndoRun_one": "La commande a été exécutée, elle ne peut donc pas être annulée.",
+      "noUndoRun_other": "Les commandes ont été exécutées, elles ne peuvent donc pas être annulées.",
+      "noUndo_one": "Cette modification ne peut pas être annulée.",
+      "noUndo_other": "Ces modifications ne peuvent pas être annulées.",
+      "noUndoWhy_one": "Cette modification ne peut pas être annulée : {{reason}}.",
+      "noUndoWhy_other": "Ces modifications ne peuvent pas être annulées : {{reason}}.",
+      "someNoUndo_one": "1 de ces modifications ne peut pas être annulée.",
+      "someNoUndo_other": "{{count}} de ces modifications ne peuvent pas être annulées.",
+      "noUndoTag": "Pas d’annulation",
+      "download": "Ici, un fichier ne montre que son début. Téléchargez-le pour tout lire.",
+      "exit": "Code de sortie {{code}}",
+      "notApplied": "Non appliquée",
+      "previewStart": "Le début du fichier.",
+      "downloadButton": "Télécharger",
+      "downloadFile": "Télécharger {{name}}"
+    }
   }
 }

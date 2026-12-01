@@ -1850,5 +1850,42 @@
     "discardTitle": "Encerrar o chat anônimo?",
     "discardMessage": "O chat é excluído e não pode ser aberto de novo.",
     "discardConfirm": "Encerrar chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "1 comando executado",
+      "ran_other": "{{count}} comandos executados",
+      "ranOn_one": "1 comando executado em {{name}}",
+      "ranOn_other": "{{count}} comandos executados em {{name}}",
+      "changed_one": "1 alteração feita",
+      "changed_other": "{{count}} alterações feitas",
+      "changedOn_one": "1 alteração feita em {{name}}",
+      "changedOn_other": "{{count}} alterações feitas em {{name}}",
+      "files_one": "1 arquivo de saída",
+      "files_other": "{{count}} arquivos de saída",
+      "failed_one": "1 falhou",
+      "failed_other": "{{count}} falharam",
+      "waiting_one": "1 não aplicada",
+      "waiting_other": "{{count}} não aplicadas",
+      "canUndo_one": "1 pode ser desfeita",
+      "canUndo_other": "{{count}} podem ser desfeitas",
+      "applied_one": "{{count}} aplicada",
+      "applied_other": "{{count}} aplicadas",
+      "noUndoRun_one": "O comando foi executado, então não pode ser desfeito.",
+      "noUndoRun_other": "Os comandos foram executados, então não podem ser desfeitos.",
+      "noUndo_one": "Esta alteração não pode ser desfeita.",
+      "noUndo_other": "Estas alterações não podem ser desfeitas.",
+      "noUndoWhy_one": "Esta alteração não pode ser desfeita: {{reason}}.",
+      "noUndoWhy_other": "Estas alterações não podem ser desfeitas: {{reason}}.",
+      "someNoUndo_one": "1 destas alterações não pode ser desfeita.",
+      "someNoUndo_other": "{{count}} destas alterações não podem ser desfeitas.",
+      "noUndoTag": "Sem desfazer",
+      "download": "Aqui um arquivo mostra só a primeira parte. Baixe-o para ler tudo.",
+      "exit": "Código de saída {{code}}",
+      "notApplied": "Não aplicada",
+      "previewStart": "A primeira parte do arquivo.",
+      "downloadButton": "Baixar",
+      "downloadFile": "Baixar {{name}}"
+    }
   }
 }

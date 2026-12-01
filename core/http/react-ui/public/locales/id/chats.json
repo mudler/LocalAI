@@ -1850,5 +1850,42 @@
     "discardTitle": "Akhiri chat penyamaran?",
     "discardMessage": "Chat dihapus dan tidak dapat dibuka lagi.",
     "discardConfirm": "Akhiri chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "Menjalankan 1 perintah",
+      "ran_other": "Menjalankan {{count}} perintah",
+      "ranOn_one": "Menjalankan 1 perintah di {{name}}",
+      "ranOn_other": "Menjalankan {{count}} perintah di {{name}}",
+      "changed_one": "Membuat 1 perubahan",
+      "changed_other": "Membuat {{count}} perubahan",
+      "changedOn_one": "Membuat 1 perubahan di {{name}}",
+      "changedOn_other": "Membuat {{count}} perubahan di {{name}}",
+      "files_one": "1 berkas keluaran",
+      "files_other": "{{count}} berkas keluaran",
+      "failed_one": "1 gagal",
+      "failed_other": "{{count}} gagal",
+      "waiting_one": "1 tidak diterapkan",
+      "waiting_other": "{{count}} tidak diterapkan",
+      "canUndo_one": "1 bisa dibatalkan",
+      "canUndo_other": "{{count}} bisa dibatalkan",
+      "applied_one": "{{count}} diterapkan",
+      "applied_other": "{{count}} diterapkan",
+      "noUndoRun_one": "Perintah sudah berjalan, jadi tidak bisa dibatalkan.",
+      "noUndoRun_other": "Perintah-perintah sudah berjalan, jadi tidak bisa dibatalkan.",
+      "noUndo_one": "Perubahan ini tidak bisa dibatalkan.",
+      "noUndo_other": "Perubahan ini tidak bisa dibatalkan.",
+      "noUndoWhy_one": "Perubahan ini tidak bisa dibatalkan: {{reason}}.",
+      "noUndoWhy_other": "Perubahan ini tidak bisa dibatalkan: {{reason}}.",
+      "someNoUndo_one": "1 dari perubahan ini tidak bisa dibatalkan.",
+      "someNoUndo_other": "{{count}} dari perubahan ini tidak bisa dibatalkan.",
+      "noUndoTag": "Tanpa batal",
+      "download": "Di sini berkas hanya menampilkan bagian awalnya. Unduh untuk membaca semuanya.",
+      "exit": "Kode keluar {{code}}",
+      "notApplied": "Tidak diterapkan",
+      "previewStart": "Bagian awal berkas.",
+      "downloadButton": "Unduh",
+      "downloadFile": "Unduh {{name}}"
+    }
   }
 }

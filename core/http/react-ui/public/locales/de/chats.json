@@ -1850,5 +1850,42 @@
     "discardTitle": "Inkognito-Chat beenden?",
     "discardMessage": "Der Chat wird gelöscht und kann nicht wieder geöffnet werden.",
     "discardConfirm": "Chat beenden"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "1 Befehl ausgeführt",
+      "ran_other": "{{count}} Befehle ausgeführt",
+      "ranOn_one": "1 Befehl auf {{name}} ausgeführt",
+      "ranOn_other": "{{count}} Befehle auf {{name}} ausgeführt",
+      "changed_one": "1 Änderung vorgenommen",
+      "changed_other": "{{count}} Änderungen vorgenommen",
+      "changedOn_one": "1 Änderung in {{name}} vorgenommen",
+      "changedOn_other": "{{count}} Änderungen in {{name}} vorgenommen",
+      "files_one": "1 Ausgabedatei",
+      "files_other": "{{count}} Ausgabedateien",
+      "failed_one": "1 fehlgeschlagen",
+      "failed_other": "{{count}} fehlgeschlagen",
+      "waiting_one": "1 nicht angewendet",
+      "waiting_other": "{{count}} nicht angewendet",
+      "canUndo_one": "1 kann rückgängig gemacht werden",
+      "canUndo_other": "{{count}} können rückgängig gemacht werden",
+      "applied_one": "{{count}} angewendet",
+      "applied_other": "{{count}} angewendet",
+      "noUndoRun_one": "Der Befehl wurde ausgeführt und kann nicht rückgängig gemacht werden.",
+      "noUndoRun_other": "Die Befehle wurden ausgeführt und können nicht rückgängig gemacht werden.",
+      "noUndo_one": "Diese Änderung kann nicht rückgängig gemacht werden.",
+      "noUndo_other": "Diese Änderungen können nicht rückgängig gemacht werden.",
+      "noUndoWhy_one": "Diese Änderung kann nicht rückgängig gemacht werden: {{reason}}.",
+      "noUndoWhy_other": "Diese Änderungen können nicht rückgängig gemacht werden: {{reason}}.",
+      "someNoUndo_one": "1 dieser Änderungen kann nicht rückgängig gemacht werden.",
+      "someNoUndo_other": "{{count}} dieser Änderungen können nicht rückgängig gemacht werden.",
+      "noUndoTag": "Kein Rückgängig",
+      "download": "Hier steht nur der Anfang einer Datei. Laden Sie sie herunter, um alles zu lesen.",
+      "exit": "Exit-Code {{code}}",
+      "notApplied": "Nicht angewendet",
+      "previewStart": "Der Anfang der Datei.",
+      "downloadButton": "Herunterladen",
+      "downloadFile": "{{name}} herunterladen"
+    }
   }
 }

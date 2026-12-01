@@ -13,7 +13,7 @@ import { openChatFile } from './chatActions'
 // eslint-disable-next-line no-unused-vars
 import StreamingMarkdown from './StreamingMarkdown'
 // eslint-disable-next-line no-unused-vars
-import ChangeNote from './ChangeNote'
+import ChangeNote, { AddonChanges } from './ChangeNote'
 // eslint-disable-next-line no-unused-vars
 import ChatAppFrame from '../ChatAppFrame'
 // eslint-disable-next-line no-unused-vars
@@ -419,15 +419,14 @@ function ToolStep({ text, duration, card }) {
 // is one line, a note is quiet commentary, a call is a line of its own, and
 // calls in a row group from GROUP_MIN calls (the same rule as the live turn).
 // A stored turn starts folded. Add-on changes, refusals and trigger proposals
-// are listed under the fold, so their buttons and reasons stay in sight.
+// are listed under the fold (one card per add-on, see AddonChanges), so their
+// buttons and reasons stay in sight.
 export function ActivityGroup({ items, id, proposalTick = 0, withProposals = true, failedHint = 0 }) {
   const { chatId } = useContext(EgressCardsContext)
   const [expanded, setExpanded] = useState(false)
   const { t, i18n } = useTranslation('chat')
-  const { t: tc } = useTranslation('chats')
 
   if (!items || items.length === 0) return null
-  const changes = items.filter(item => item.role === 'tool' && (addonChange(item.text) || toolRefusal(item.text)))
   const icon = items.some(i => i.role === 'reasoning') ? 'lightbulb' : 'wrench'
   const { steps } = runTimes(items)
   const dur = (i) => (steps[i] !== null ? formatDuration(steps[i], t, i18n.language) : '')
@@ -471,7 +470,7 @@ export function ActivityGroup({ items, id, proposalTick = 0, withProposals = tru
       >
         {list}
       </FoldFrame>
-      {changes.map((item) => <ChangeNote chatId={chatId} key={`c-${item.seq}`} text={item.text} t={tc} />)}
+      <AddonChanges items={items} durations={steps} chatId={chatId} />
       <NetworkCards items={items} />
       {withProposals && <ActivityProposals items={items} proposalTick={proposalTick} />}
     </>

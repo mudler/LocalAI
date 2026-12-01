@@ -1850,5 +1850,42 @@
     "discardTitle": "Terminare la chat in incognito?",
     "discardMessage": "La chat viene eliminata e non si può più riaprire.",
     "discardConfirm": "Termina chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "Eseguito 1 comando",
+      "ran_other": "Eseguiti {{count}} comandi",
+      "ranOn_one": "Eseguito 1 comando su {{name}}",
+      "ranOn_other": "Eseguiti {{count}} comandi su {{name}}",
+      "changed_one": "Fatta 1 modifica",
+      "changed_other": "Fatte {{count}} modifiche",
+      "changedOn_one": "Fatta 1 modifica in {{name}}",
+      "changedOn_other": "Fatte {{count}} modifiche in {{name}}",
+      "files_one": "1 file di output",
+      "files_other": "{{count}} file di output",
+      "failed_one": "1 non riuscito",
+      "failed_other": "{{count}} non riusciti",
+      "waiting_one": "1 non applicata",
+      "waiting_other": "{{count}} non applicate",
+      "canUndo_one": "1 annullabile",
+      "canUndo_other": "{{count}} annullabili",
+      "applied_one": "{{count}} applicata",
+      "applied_other": "{{count}} applicate",
+      "noUndoRun_one": "Il comando è stato eseguito, quindi non si può annullare.",
+      "noUndoRun_other": "I comandi sono stati eseguiti, quindi non si possono annullare.",
+      "noUndo_one": "Questa modifica non si può annullare.",
+      "noUndo_other": "Queste modifiche non si possono annullare.",
+      "noUndoWhy_one": "Questa modifica non si può annullare: {{reason}}.",
+      "noUndoWhy_other": "Queste modifiche non si possono annullare: {{reason}}.",
+      "someNoUndo_one": "1 di queste modifiche non si può annullare.",
+      "someNoUndo_other": "{{count}} di queste modifiche non si possono annullare.",
+      "noUndoTag": "Non annullabile",
+      "download": "Qui un file mostra solo la prima parte. Scaricalo per leggerlo tutto.",
+      "exit": "Codice di uscita {{code}}",
+      "notApplied": "Non applicata",
+      "previewStart": "La prima parte del file.",
+      "downloadButton": "Scarica",
+      "downloadFile": "Scarica {{name}}"
+    }
   }
 }
