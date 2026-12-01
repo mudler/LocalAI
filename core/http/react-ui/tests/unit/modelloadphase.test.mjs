@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadPhaseView, LOAD_PHASES } from '../../src/utils/modelLoadPhase.js'
+import { loadPhaseView, LOAD_PHASES, loadStatusPollStart, loadStatusPollStep } from '../../src/utils/modelLoadPhase.js'
 
 const now = Date.parse('2026-01-01T00:10:00Z')
 
@@ -34,13 +34,45 @@ test('modelloadphase: loading shows the backend progress, or no bar when there i
   assert.equal(loadPhaseView({ state: 'loading', load_progress: 140 }, now).progress, 100)
 })
 
-test('modelloadphase: elapsed time and budget of the phase', () => {
+test('modelloadphase: budget of the phase', () => {
   const v = loadPhaseView({ state: 'loading', phase_started_at: '2026-01-01T00:08:00Z', phase_budget_seconds: 1700 }, now)
-  assert.equal(v.elapsedSeconds, 120)
   assert.equal(v.budgetSeconds, 1700)
-  const bare = loadPhaseView({ state: 'installing' }, now)
-  assert.equal(bare.elapsedSeconds, null)
-  assert.equal(bare.budgetSeconds, null)
+  assert.equal('elapsedSeconds' in v, false)
+  assert.equal(loadPhaseView({ state: 'installing' }, now).budgetSeconds, null)
+})
+
+const notFound = Object.assign(new Error('HTTP 404'), { status: 404 })
+
+test('modelloadphase: polling stops when the server keeps answering 404', () => {
+  // A server that is not distributed has no loads to report.
+  let s = loadStatusPollStart()
+  assert.equal(s.stopped, false)
+  s = loadStatusPollStep(s, { error: notFound })
+  assert.equal(s.stopped, false, 'the load may not be claimed yet')
+  s = loadStatusPollStep(s, { error: notFound })
+  assert.equal(s.stopped, true)
+})
+
+test('modelloadphase: polling stops on the 404 after a load ended', () => {
+  let s = loadStatusPollStep(loadStatusPollStart(), { status: { state: 'staging' } })
+  assert.equal(s.stopped, false)
+  s = loadStatusPollStep(s, { error: notFound })
+  assert.equal(s.stopped, true)
+})
+
+test('modelloadphase: other failures do not stop polling', () => {
+  let s = loadStatusPollStart()
+  for (let i = 0; i < 5; i++) s = loadStatusPollStep(s, { error: Object.assign(new Error('HTTP 503'), { status: 503 }) })
+  assert.equal(s.stopped, false)
+  s = loadStatusPollStep(s, { error: new Error('network') })
+  assert.equal(s.stopped, false)
+})
+
+test('modelloadphase: a new reply wait polls again', () => {
+  let s = loadStatusPollStart()
+  s = loadStatusPollStep(loadStatusPollStep(s, { error: notFound }), { error: notFound })
+  assert.equal(s.stopped, true)
+  assert.equal(loadStatusPollStart().stopped, false)
 })
 
 test('modelloadphase: the weights-read hint is passed through only when true', () => {
