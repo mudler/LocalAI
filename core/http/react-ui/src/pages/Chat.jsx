@@ -21,7 +21,7 @@ import { foldNotes, isConnectorChat } from '../utils/connectorChat'
 import { ConnectorHeader, HostNote, ThreadContext } from '../components/chat/ConnectorChat'
 import { highlightAll, enhanceCodeBlocks } from '../utils/markdown'
 import {
-  threadRows, liveAppRows, placeProposals, streamingParts, lastUserText, chatMarkdown, menuChats, downloadFrom, chatFromExport,
+  threadRows, liveAppRows, liveBusy, placeProposals, streamingParts, lastUserText, chatMarkdown, menuChats, downloadFrom, chatFromExport,
 } from '../utils/chatThread'
 import { NO_LIVE } from '../utils/chatLive'
 import { useThrottledValue } from '../hooks/useThrottledValue'
@@ -1078,7 +1078,10 @@ function ChatPage() {
   // The transcript is built once per messages change, and the live turn adds
   // only its app rows: during a pure text stream `liveTools` does not change,
   // so `rows` keeps its identity and the settled messages stop re-rendering.
-  const thread = useMemo(() => threadRows(messages, NO_LIVE), [messages])
+  // Whether a live turn is on screen changes once per turn, not per piece; it
+  // tells threadRows that the last turn's answer may still be on its way.
+  const streamingTurn = liveBusy(chat.live)
+  const thread = useMemo(() => threadRows(messages, NO_LIVE, { streaming: streamingTurn }), [messages, streamingTurn])
   const liveTools = chat.live.tools
   const liveApps = useMemo(() => liveAppRows(messages, { text: '', reasoning: '', tools: liveTools }), [messages, liveTools])
   const placed = useMemo(() => placeProposals([...thread, ...liveApps], { streaming: chat.running }), [thread, liveApps, chat.running])

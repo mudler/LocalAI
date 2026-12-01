@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyLive, NO_LIVE, toolStart, toolEnd, cardResult } from '../../src/utils/chatLive.js'
 import {
-  threadRows, placeProposals, streamingParts, toolLine, toolOutput, lastUserText, chatMarkdown, markdownFileName, menuChats, liveAppRows,
+  threadRows, placeProposals, streamingParts, toolLine, toolOutput, lastUserText, chatMarkdown, markdownFileName, menuChats, liveAppRows, liveBusy,
 } from '../../src/utils/chatThread.js'
 
 const app = { server: 's', tool: 'clock', resource_uri: 'ui://c', visibility: ['model', 'app'] }
@@ -178,4 +178,18 @@ test('live app rows: the split matches threadRows for a live app', () => {
     threadRows(messages, live).map((r) => ({ kind: r.kind, key: r.key })),
     [...threadRows(messages, NO_LIVE), ...liveAppRows(messages, live)].map((r) => ({ kind: r.kind, key: r.key })),
   )
+})
+
+test('live app rows: the transcript alone keeps the notes of a turn whose answer is streaming', () => {
+  // The model spoke, then called a tool; its answer is arriving in the live turn.
+  const messages = [
+    { seq: 1, role: 'user', text: 'time?', turn: 1 },
+    { seq: 2, role: 'assistant', text: 'Let me check the clock.', turn: 1 },
+    { seq: 3, role: 'tool', text: 'clock: now', turn: 1 },
+  ]
+  const live = { ...emptyLive(), text: 'It is' }
+  const shape = (rows) => rows.map((r) => ({ kind: r.kind, key: r.key, roles: (r.items || []).map((m) => m.role) }))
+  const together = shape(threadRows(messages, live))
+  assert.ok(together.some((r) => r.roles.includes('note')), 'the words before the call are a note')
+  assert.deepEqual(shape(threadRows(messages, NO_LIVE, { streaming: liveBusy(live) })), together)
 })
