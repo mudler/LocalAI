@@ -671,7 +671,11 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 						u, err := processStream(predInput, input, config, cl, startupOptions, ml, responses, id, created)
 						ended <- streamWorkerResult{usage: u, err: err}
 					} else {
-						u, err := processStreamWithTools(noActionName, strictMode, predInput, input, config, cl, startupOptions, ml, responses, id, created, &textContentToReturn)
+						// Only LocalAI's own strict grammar can put the arguments
+						// before the function name. With no_grammar the backend
+						// parses tool calls itself, so content can stream as usual.
+						strictGrammar := strictMode && !config.FunctionsConfig.GrammarConfig.NoGrammar
+						u, err := processStreamWithTools(noActionName, strictGrammar, predInput, input, config, cl, startupOptions, ml, responses, id, created, &textContentToReturn)
 						ended <- streamWorkerResult{usage: u, err: err}
 					}
 				}()
