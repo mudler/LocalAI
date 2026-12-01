@@ -26,19 +26,21 @@ import (
 // on it. Like the real one it counts a staged entry only after its operation
 // completed, and it asks the manager for that without the manager lock.
 type grantSim struct {
-	mu        sync.Mutex
-	m         *Manager
-	staged    map[string]GrantStage
-	aborted   []string
-	removed   []string
-	hint      []bool
-	deny      map[string]bool
-	blanket   []string
-	locked    bool
-	stageErr  error
-	onStage   func()
-	reconcil  int
-	removeErr error
+	mu           sync.Mutex
+	m            *Manager
+	staged       map[string]GrantStage
+	aborted      []string
+	removed      []string
+	hint         []bool
+	deny         map[string]bool
+	held         []string
+	locked       bool
+	blanketCalls int
+	blanket      []string
+	stageErr     error
+	onStage      func()
+	reconcil     int
+	removeErr    error
 }
 
 func newGrantSim(m *Manager) *grantSim {
@@ -95,6 +97,7 @@ func (g *grantSim) InstallDefaultsEnabled() bool { return !g.locked }
 func (g *grantSim) Blanket(_ context.Context, q BlanketQuery) ([]string, string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.blanketCalls++
 	if len(g.blanket) == 0 {
 		return nil, ""
 	}
@@ -105,6 +108,9 @@ func (g *grantSim) Allows(addon, op string) (bool, hostops.Reason) {
 	defer g.mu.Unlock()
 	if g.deny[op] {
 		return false, hostops.ReasonDeniedByAdmin
+	}
+	if slices.Contains(g.held, op) {
+		return true, hostops.ReasonNone
 	}
 	for id, s := range g.staged {
 		if s.AddonID == addon && slices.Contains(s.Ops, op) && g.m.OperationCompleted(id) {
@@ -233,6 +239,115 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 			Expect(errors.As(err, &stale)).To(BeTrue())
 			Expect(g.staged).To(BeEmpty())
 		})
+		It("plans only the verified defaults when grants are locked by sign-in being off", func() {
+			m.LockHostGrants()
+			Expect(planned()).To(Equal([]string{"egress.audit", "egress.check"}))
+			cmd.Approval = &HostApproval{Digest: rc.Digest, ReviewedSourceID: rc.SourceID, ReviewedSourceFingerprint: sourceFingerprint(rc.SourceURL), ReviewedOfficial: true,
+				SandboxDefaults: true, Ops: []string{"egress.check", "workspace.admin"}}
+			Expect(planned()).To(Equal([]string{"egress.check"}))
+			cmd.Approval.SandboxDefaults = false
+			Expect(planned()).To(BeEmpty())
+		})
+		It("refuses to stage anything but the verified defaults when locked", func() {
+			m.LockHostGrants()
+			_ = planned()
+			err := m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, []string{"workspace.admin"}, "")
+			var refusal *HostRequirementsRefusal
+			Expect(errors.As(err, &refusal)).To(BeTrue())
+			Expect(g.staged).To(BeEmpty())
+		})
+	})
+
+	Context("with host grants locked", func() {
+		var r *updateRig
+		var g *grantSim
+		var fingerprint string
+		const required = "workspace.materialize"
+		const optional = "egress.check"
+		BeforeEach(func() {
+			r = newUpdateRig(false)
+			g = newGrantSim(r.m)
+			fingerprint = sourceFingerprint(r.lib.server.URL + "/library.yaml")
+			g.blanket = []string{required, optional}
+			r.m.LockHostGrants()
+		})
+		AfterEach(func() {
+			Expect(g.staged).To(BeEmpty())
+			Expect(g.aborted).To(BeEmpty())
+			Expect(g.removed).To(BeEmpty())
+			Expect(g.blanketCalls).To(BeZero())
+			Expect(g.reconcil).To(BeZero())
+		})
+
+		It("runs a queued review with no host operations", func() {
+			rel := r.lib.publish("1.2.3-dev", "development", "locked", catalog.Requirements{})
+			r.lib.refresh()
+			cmd := LifecycleCommand{OperationID: "empty", AddonID: "sample", Action: "install", SourceID: "test", Version: "development",
+				Approval: &HostApproval{Digest: rel.Digest, ReviewedSourceID: "test", ReviewedSourceFingerprint: fingerprint, FromIndex: true}}
+			_, err := r.m.AcceptInstall(ctx, actor, cmd)
+			Expect(err).NotTo(HaveOccurred())
+			st, err := r.m.RunAccepted(ctx, actor, cmd.OperationID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(st.Phase).To(Equal("completed"))
+			Expect(st.HostOperations).To(BeNil())
+		})
+
+		DescribeTable("installs using only existing access", func(reviewed bool, req []string) {
+			g.held = req
+			rel := publish(r, req, []string{optional}, "locked")
+			var ap *HostApproval
+			if reviewed {
+				ap = &HostApproval{ReviewedSourceID: "test", ReviewedSourceFingerprint: fingerprint, Digest: rel.Digest, Ops: []string{required, optional}}
+			}
+			st, err := install(r, "existing", ap)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(st.Phase).To(Equal("completed"))
+			Expect(st.HostOperations.MissingOptional).To(ConsistOf(optional))
+		}, Entry("reviewed with no required operations", true, []string{}),
+			Entry("reviewed with an existing required permission", true, []string{required}),
+			Entry("blanket configured, but not applied", false, []string{required}))
+
+		DescribeTable("refuses missing required access at execution", func(reviewed, denied bool) {
+			rel := publish(r, []string{required}, nil, "locked")
+			cmd := LifecycleCommand{OperationID: "missing", AddonID: "sample", Action: "install", SourceID: "test", Version: "development"}
+			var err error
+			if reviewed {
+				cmd.Approval = &HostApproval{ReviewedSourceID: "test", ReviewedSourceFingerprint: fingerprint, Digest: rel.Digest, Ops: []string{required}}
+				g.held = []string{required}
+				_, err = r.m.AcceptInstall(ctx, actor, cmd)
+				Expect(err).NotTo(HaveOccurred())
+				g.held = nil
+			}
+			g.deny[required] = denied
+			if reviewed {
+				_, err = r.m.RunAccepted(ctx, actor, cmd.OperationID)
+			} else {
+				_, err = r.m.Submit(ctx, actor, cmd)
+			}
+			var refusal *HostRequirementsRefusal
+			Expect(errors.As(err, &refusal)).To(BeTrue())
+			Expect(refusal.Blocked()).To(Equal(denied))
+			Expect(refusal.Summary.MissingRequired).To(ConsistOf(required))
+			st, err := r.m.Status(ctx, "sample")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(st.Installed).To(BeFalse())
+		}, Entry("queued approval, required no longer held", true, false),
+			Entry("queued approval, required denied", true, true), Entry("blanket cannot grant required", false, false))
+
+		DescribeTable("refuses stale review before install", func(change func(*HostApproval)) {
+			rel := publish(r, nil, []string{optional}, "locked")
+			ap := HostApproval{Digest: rel.Digest, ReviewedSourceID: "test", ReviewedSourceFingerprint: fingerprint}
+			change(&ap)
+			_, err := install(r, "changed", &ap)
+			var stale *ApprovalStaleError
+			Expect(errors.As(err, &stale)).To(BeTrue())
+		}, Entry("other source", func(a *HostApproval) { a.ReviewedSourceID = "other" }),
+			Entry("no reviewed source", func(a *HostApproval) { a.ReviewedSourceID = "" }),
+			Entry("missing source URL fingerprint", func(a *HostApproval) { a.ReviewedSourceFingerprint = "" }),
+			Entry("changed signer", func(a *HostApproval) { a.ReviewedSigner = "other" }),
+			Entry("no longer official", func(a *HostApproval) { a.ReviewedOfficial = true }),
+			Entry("changed digest", func(a *HostApproval) { a.Digest = "other" }),
+			Entry("unreviewed optional operation in verified manifest", func(a *HostApproval) { a.FromIndex, a.Unpinned = true, true }))
 	})
 
 	It("refuses an install that needs an operation nobody approved, and says to approve it", func() {

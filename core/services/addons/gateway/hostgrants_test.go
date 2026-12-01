@@ -168,6 +168,9 @@ var _ = Describe("The host access owner service", func() {
 		It("accepts only the owner's default operations for a no-auth Sandbox install", func() {
 			f := newHGFixture(func(c *HostGrantsConfig) { c.Locked, c.LockedReason = true, LockedNoAuth })
 			f.mgr.release.AddonID = "sandbox"
+			// The Sandbox requires nothing: a required operation it does not
+			// hold would stop a locked install before the manager.
+			f.mgr.release.Required = nil
 			f.mgr.release.InstallDefaults = []string{"egress.check"}
 			f.mgr.release.Optional = []string{"egress.check", "workspace.admin"}
 			install := func(id string, ops []string) error {
@@ -194,7 +197,7 @@ var _ = Describe("The host access owner service", func() {
 				Expect(op.Hint).To(Equal(op.Name == "egress.check"), op.Name)
 			}
 			// Simulate unticking the default: only the required operation is approved.
-			ap, err := f.svc.approval(human, admin, "sandbox", "i1", HostGrantsApprove{Digest: v.Digest, Ops: []string{"workspace.materialize"}, Revision: v.Revision, Nonce: v.Nonce})
+			ap, err := f.svc.approval(human, admin, "official", "", "sandbox", "i1", HostGrantsApprove{Digest: v.Digest, Ops: []string{"workspace.materialize"}, Revision: v.Revision, Nonce: v.Nonce})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ap.SandboxDefaults).To(BeTrue())
 			Expect(ap.Ops).To(Equal([]string{"workspace.materialize"}))
@@ -271,6 +274,25 @@ var _ = Describe("The host access owner service", func() {
 		prev := func(f *hgFixture) HostGrantsPreviewView {
 			return data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})))
 		}
+		It("accepts a reviewed library under the lock without passing grant requests", func() {
+			f := newHGFixture(func(c *HostGrantsConfig) { c.Locked = true })
+			f.mgr.release.Required = nil
+			f.mgr.release.SourceFingerprint = "reviewed-library-fingerprint"
+			v := prev(f)
+			Expect(v.CanInstall).To(BeTrue())
+			// Naming an operation to grant is a grant change: the lock refuses it.
+			_, err := f.svc.Serve(human, admin, call(HostGrantsInstall, "i0", "", req(v, "i0")))
+			Expect(typeOf(err)).To(Equal(HostGrantsLocked))
+			Expect(f.mgr.submitted).To(BeEmpty())
+			v = prev(f)
+			r := req(v, "i1")
+			r.Approve.Ops = nil
+			_, err = f.svc.Serve(human, admin, call(HostGrantsInstall, "i1", "", r))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(f.mgr.submitted).To(HaveLen(1))
+			Expect(f.mgr.submitted[0].Approval.Ops).To(BeEmpty())
+			Expect(f.mgr.submitted[0].Approval.ReviewedSourceFingerprint).To(Equal(f.mgr.release.SourceFingerprint))
+		})
 		It("passes the approval to the manager and answers the operation", func() {
 			f := newHGFixture()
 			v := prev(f)

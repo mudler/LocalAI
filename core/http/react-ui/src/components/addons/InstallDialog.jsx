@@ -8,11 +8,11 @@ import Dialog from '../Dialog'
 import { EntryAdds, UnknownNotice, UntrustedNotice } from './AddonBits'
 import { shortDigest, signedBy, skillShadowNotes, untrustedSource } from './addonState'
 import { skillInstallNoticeKey } from '../../utils/chatSkills'
-import { describeOutcome } from './errors'
+import { describeInstallRefusal, describeOutcome, lockWords } from './errors'
 import Callout from '../ui/Callout'
 import HostAccessList from './HostAccessList'
 import { useHostPreview } from './useHostPreview'
-import { approvalBody, hostErrorKey, installBlock, needsStep } from './hostGrantsState'
+import { approvalBody, installBlock, installBlockWords, needsStep } from './hostGrantsState'
 import { fileAction, fileGate } from './fileInstall'
 import { batchPosition } from '../../utils/addonQueue'
 import { newOperationId } from '../catalog/catalogState'
@@ -67,7 +67,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
 
   if (!entry) return null
   const showHost = host.status === 'ready' && needsStep(host.preview)
-  const block = showHost ? installBlock(host.preview) : null
+  const block = host.status === 'ready' ? installBlock(host.preview) : null
   const gate = local ? fileGate(local, { downgradeTicked: downgrade, locked: Boolean(host.preview && host.preview.locked) }) : { allowed: true }
   const start = () => {
     if (queued) {
@@ -81,7 +81,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
       approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade })
       return actions.installAndTurnOn(entry, { approval: approval.current, turnOn: !local.installed })
     }
-    approval.current = showHost
+    approval.current = showHost || host.preview?.locked
       ? approvalBody(host.preview, host.ticked, { action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version })
       : null
     return actions.installAndTurnOn(entry, approval.current ? { approval: approval.current } : {})
@@ -95,7 +95,9 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   }
   const place = batchPosition(batch)
   const several = queued && place.total > 1
-  const reason = step === 'failed' ? describeOutcome(flow.outcome, t, flow.error) : ''
+  const reason = step !== 'failed' ? ''
+    : flow.error?.type === 'locked_by_deployment' ? describeInstallRefusal(flow.error, t)
+      : describeOutcome(flow.outcome, t, flow.error)
   return (
     <Dialog
       role="alertdialog"
@@ -136,7 +138,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
             </Callout>
           )}
           {local && host.preview && host.preview.locked && (
-            <Callout tone="error" role="alert" testId="install-file-locked">{t(host.preview.lockedReason === 'no_auth' ? 'hostAccess.lockedNoAuth' : 'hostAccess.locked')}</Callout>
+            <Callout tone="error" role="alert" testId="install-file-locked">{lockWords(host.preview.lockedReason, t)}</Callout>
           )}
           {local && local.relation === 'upgrade' && (
             <p className="ad-quiet" data-testid="install-file-upgrade">{t('file.relation.upgrade', { installed: local.installedVersion, version: local.version })}</p>
@@ -175,18 +177,18 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
             <Callout tone="warn" testId="install-unpinned">{t('queue.unpinned')}</Callout>
           )}
           {queued && host.status === 'ready' && !needsStep(host.preview) && <p className="ad-quiet" data-testid="install-asks-nothing">{t('hostAccess.asksNothing')}</p>}
-          {showHost && (
+          {(showHost || block) && (
             <section className="ad-hostaccess" aria-labelledby="install-host-title" data-testid="install-host-access">
               <h3 id="install-host-title" className="ad-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
               <p>{t('hostAccess.stepIntro', { name: entry.title })}</p>
               <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} locked={host.preview.locked} />
-              {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{t(host.preview.lockedReason === 'no_auth' ? 'hostAccess.lockedNoAuth' : 'hostAccess.locked')}</Callout>}
+              {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
               {block && (
                 <Callout tone="error" role="alert" testId="hostaccess-blocked">
-                  {t(block.kind === 'blocked' ? 'hostAccess.cannotInstallBlocked' : 'hostAccess.cannotInstallUnsupported', { ops: block.ops.join(', ') })}
+                  {installBlockWords(block, t)}
                 </Callout>
               )}
-              <p className="ad-quiet">{t('hostAccess.stepFooter')}</p>
+              <p className="ad-quiet">{t(host.preview.locked && !local ? 'hostAccess.existingGrants' : 'hostAccess.stepFooter')}</p>
             </section>
           )}
           {local ? (

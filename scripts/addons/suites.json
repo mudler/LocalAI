@@ -1697,7 +1697,31 @@
       "a journal without a kind",
       "a corrupt state",
       "removes nothing when a journaled package is outside the package folder",
-      "does not follow a link out of the package folder"
+      "does not follow a link out of the package folder",
+      "stages exactly the proxy check and audit until the install completes",
+      "does not add an omitted operation to an explicit approval",
+      "never grants undeclared or denied operations or writes under a deployment lock",
+      "does not restore a missing grant on upgrade or reinstall",
+      "requires the official source, signature and exact Sandbox ID",
+      "does not carry official grants to an approved in-place lookalike",
+      "rejects a preselected index approval if the staged receipt is not official",
+      "plans only the verified defaults when grants are locked by sign-in being off",
+      "refuses to stage anything but the verified defaults when locked",
+      "runs a queued review with no host operations",
+      "reviewed with no required operations",
+      "reviewed with an existing required permission",
+      "blanket configured, but not applied",
+      "queued approval, required no longer held",
+      "blanket cannot grant required",
+      "queued approval, required denied",
+      "other source",
+      "no reviewed source",
+      "missing source URL fingerprint",
+      "changed signer",
+      "no longer official",
+      "changed digest",
+      "unreviewed optional operation in verified manifest",
+      "refuses even a reviewed zero-operation unsigned file when host grants are locked"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2255,7 +2279,12 @@
           "carries the credential-slot words and the translated resource nouns of an app",
           "names the signer of a package from a signed source that is not official",
           "classifies the lifecycle actions that run for minutes and keeps quick calls short",
-          "lets an owner answer an install after the short deadline and the server write deadline"
+          "lets an owner answer an install after the short deadline and the server write deadline",
+          "never invokes a legacy UI read named tool-progress, even if the polling frontend requested it",
+          "accepts only the owner's default operations for a no-auth Sandbox install",
+          "preselects only grantable install defaults and binds them to the approval",
+          "accepts a reviewed library under the lock without passing grant requests",
+          "persists a search-index default and dispatches only its declared action through the owner"
         ]
       },
       {
@@ -2477,7 +2506,9 @@
           "answers 202 with the run and no job, and the run later runs the caller's recorded operation",
           "is the one another frontend runs when it takes the run over",
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
-          "serves and stores every setting of an add-on that declares more than eight"
+          "serves and stores every setting of an add-on that declares more than eight",
+          "deployment lock",
+          "sign-in off"
         ]
       },
       {
@@ -2990,7 +3021,8 @@
       "does not let a person's browser confirm through a chat turn mark",
       "does not let the messaging-chat mark confirm it, even for a credential that stands for a person",
       "never runs a cancelled or an expired proposal",
-      "keeps today's behavior for a tool without approval always"
+      "keeps today's behavior for a tool without approval always",
+      "reads the operation the provider actually received during preview and apply"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -3309,7 +3341,8 @@
           "never runs a cancelled or an expired proposal",
           "keeps today's behavior for a tool without approval always",
           "returns a proposal that waits and runs nothing until a person confirms",
-          "still applies a tool without approval always at once"
+          "still applies a tool without approval always at once",
+          "reads the operation the provider actually received during preview and apply"
         ]
       },
       {
@@ -3531,7 +3564,9 @@
           "answers 202 with the run and no job, and the run later runs the caller's recorded operation",
           "is the one another frontend runs when it takes the run over",
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
-          "serves and stores every setting of an add-on that declares more than eight"
+          "serves and stores every setting of an add-on that declares more than eight",
+          "deployment lock",
+          "sign-in off"
         ]
       }
     ]
@@ -3888,7 +3923,12 @@
           "carries the credential-slot words and the translated resource nouns of an app",
           "names the signer of a package from a signed source that is not official",
           "classifies the lifecycle actions that run for minutes and keeps quick calls short",
-          "lets an owner answer an install after the short deadline and the server write deadline"
+          "lets an owner answer an install after the short deadline and the server write deadline",
+          "accepts only the owner's default operations for a no-auth Sandbox install",
+          "preselects only grantable install defaults and binds them to the approval",
+          "accepts a reviewed library under the lock without passing grant requests",
+          "persists a search-index default and dispatches only its declared action through the owner",
+          "never invokes a legacy UI read named tool-progress, even if the polling frontend requested it"
         ]
       },
       {
@@ -4110,7 +4150,9 @@
           "answers 202 with the run and no job, and the run later runs the caller's recorded operation",
           "is the one another frontend runs when it takes the run over",
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
-          "serves and stores every setting of an add-on that declares more than eight"
+          "serves and stores every setting of an add-on that declares more than eight",
+          "deployment lock",
+          "sign-in off"
         ]
       }
     ]
@@ -4365,7 +4407,31 @@
           "a journal without a kind",
           "a corrupt state",
           "removes nothing when a journaled package is outside the package folder",
-          "does not follow a link out of the package folder"
+          "does not follow a link out of the package folder",
+          "refuses even a reviewed zero-operation unsigned file when host grants are locked",
+          "stages exactly the proxy check and audit until the install completes",
+          "does not add an omitted operation to an explicit approval",
+          "never grants undeclared or denied operations or writes under a deployment lock",
+          "does not restore a missing grant on upgrade or reinstall",
+          "requires the official source, signature and exact Sandbox ID",
+          "does not carry official grants to an approved in-place lookalike",
+          "rejects a preselected index approval if the staged receipt is not official",
+          "plans only the verified defaults when grants are locked by sign-in being off",
+          "refuses to stage anything but the verified defaults when locked",
+          "runs a queued review with no host operations",
+          "reviewed with no required operations",
+          "reviewed with an existing required permission",
+          "blanket configured, but not applied",
+          "queued approval, required no longer held",
+          "blanket cannot grant required",
+          "queued approval, required denied",
+          "other source",
+          "no reviewed source",
+          "missing source URL fingerprint",
+          "changed signer",
+          "no longer official",
+          "changed digest",
+          "unreviewed optional operation in verified manifest"
         ]
       },
       {
@@ -4733,7 +4799,9 @@
           "answers 202 with the run and no job, and the run later runs the caller's recorded operation",
           "is the one another frontend runs when it takes the run over",
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
-          "serves and stores every setting of an add-on that declares more than eight"
+          "serves and stores every setting of an add-on that declares more than eight",
+          "deployment lock",
+          "sign-in off"
         ]
       }
     ]

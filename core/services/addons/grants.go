@@ -86,6 +86,12 @@ type GrantStore interface {
 	Blanket(ctx context.Context, q BlanketQuery) (ops []string, name string)
 }
 
+// LockHostGrants restricts installs and upgrades to existing host access. The
+// owner calls it at startup before accepting work. There is no runtime unlock.
+func (m *Manager) LockHostGrants() {
+	m.grantsLocked.Store(true)
+}
+
 // SetGrantStore sets the store of UI grants. The first call wins. Without one,
 // an approval can grant nothing and the deployment's policy is the only source.
 func (m *Manager) SetGrantStore(s GrantStore) {
@@ -288,7 +294,7 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	if cmd.Action == "install" && cmd.AddonID == r.Manifest.ID && store != nil && store.InstallDefaultsEnabled() {
 		defaults = defaultSandboxEgress(r.Manifest.ID, OfficialReceipt(r), st)
 	}
-	if prev, ok := currentReceipt(st); ok && store != nil {
+	if prev, ok := currentReceipt(st); ok && (store != nil || m.grantsLocked.Load()) {
 		// Grants are bound to storage and add-on ID. Even a fresh review
 		// cannot make an in-place replacement forget grants it already holds.
 		// Require uninstall (which removes them) before moving an official
@@ -296,14 +302,41 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		if st.Installed && r.Manifest.ID == "sandbox" && OfficialReceipt(prev) && !OfficialReceipt(r) {
 			return nil, "", fmt.Errorf("uninstall the official Sandbox before installing it from another source")
 		}
-		if cmd.Approval == nil && (prev.SourceID != r.SourceID || prev.Verification != r.Verification) {
+		// A package from another library or signer must not inherit the
+		// grants without a person looking at it: it is held like an upgrade
+		// that asks for more. Under a lock the existing grants are the only
+		// authority, so a changed library URL or signer counts too.
+		if cmd.Approval == nil && (prev.SourceID != r.SourceID || prev.Verification != r.Verification ||
+			(m.grantsLocked.Load() && (prev.SourceURL != r.SourceURL || prev.Signer != r.Signer))) {
 			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
 		}
 	}
-	if cmd.Approval != nil {
-		if !approvalMatches(*cmd.Approval, r) || (cmd.Approval.SandboxDefaults && len(defaults) == 0) {
+	if ap := cmd.Approval; ap != nil {
+		if !approvalMatches(*ap, r) || (ap.SandboxDefaults && len(defaults) == 0) ||
+			(m.grantsLocked.Load() && (ap.ReviewedSourceID == "" || ap.ReviewedSourceFingerprint == "")) {
 			return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
 		}
+	}
+	if m.grantsLocked.Load() {
+		// The review authenticates the package, not a grant. MissingRequired
+		// includes denied and unsupported operations, so a required operation
+		// the add-on does not hold stops the install; optional ones stay off.
+		if len(s.MissingRequired) != 0 {
+			return nil, "", &HostRequirementsRefusal{Summary: s}
+		}
+		// Only the verified first-install egress defaults can still be staged,
+		// and stageGrants sends them through the store's restricted path.
+		switch ap := cmd.Approval; {
+		case ap == nil:
+			grant = grantable(defaults)
+		case ap.SandboxDefaults:
+			for _, op := range grantable(ap.Ops) {
+				if slices.Contains(defaults, op) {
+					grant = append(grant, op)
+				}
+			}
+		}
+	} else if cmd.Approval != nil {
 		if store != nil {
 			grant = grantable(cmd.Approval.Ops)
 		}
@@ -336,6 +369,10 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 // index that lists fewer operations than the package requests is never a
 // grant of the rest.
 func approvalMatches(a HostApproval, r packages.PackageReceipt) bool {
+	if a.ReviewedSourceID != "" && (a.ReviewedSourceID != r.SourceID || a.ReviewedSourceFingerprint != sourceFingerprint(r.SourceURL) ||
+		a.ReviewedSigner != r.Signer || a.ReviewedOfficial != OfficialReceipt(r)) {
+		return false
+	}
 	if a.Unpinned && !a.FromIndex {
 		return false
 	}
@@ -367,6 +404,9 @@ func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor c
 	var e error
 	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedSandboxDefaults(stage, r) {
 		e = store.StageInstallDefaults(ctx, stage, r)
+	} else if m.grantsLocked.Load() {
+		// Defense in depth: approvedGrant plans nothing else under a lock.
+		return &HostRequirementsRefusal{Summary: m.requests(r)}
 	} else {
 		e = store.Stage(ctx, stage)
 	}

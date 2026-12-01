@@ -109,9 +109,11 @@ const (
 // envelope with status 200, because typedError would map several of these
 // to other statuses than the routes answer.
 type HostGrantsError struct {
-	Type    string `json:"type"`
-	Message string `json:"message"`
-	Status  int    `json:"status"`
+	LockedReason string `json:"lockedReason,omitempty"`
+	Operation    string `json:"operation,omitempty"`
+	Type         string `json:"type"`
+	Message      string `json:"message"`
+	Status       int    `json:"status"`
 }
 
 func (e *HostGrantsError) Error() string { return e.Message }
@@ -209,14 +211,17 @@ type HostApproval struct {
 	Nonce    string
 	// These fields come from the owner's record of the
 	// preview, never from the request: see addons.HostApproval.
-	SandboxDefaults bool
-	FromIndex       bool
-	Reviewed        []string
-	Unpinned        bool
+	ReviewedSourceID, ReviewedSourceFingerprint, ReviewedSigner string
+	ReviewedOfficial                                            bool
+	SandboxDefaults                                             bool
+	FromIndex                                                   bool
+	Reviewed                                                    []string
+	Unpinned                                                    bool
 }
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
 type ReleaseAccess struct {
+	SourceFingerprint       string
 	AddonID, Title, Version string
 	// Digest is the digest of the staged package.
 	Digest string

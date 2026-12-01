@@ -866,6 +866,8 @@
       "typeLabel": "Zur Bestätigung tippe: {{phrase}}",
       "withOptional": "Optionale Operationen sind eingeschlossen."
     },
+    "requiredNotAllowed": "Für diese erforderlichen Aktionen fehlt die Berechtigung: {{ops}}.",
+    "existingGrants": "Diese Installation nutzt nur bestehende Berechtigungen und gewährt keinen neuen Host-Zugriff.",
     "cannotInstallBlocked": "Dieses Add-on braucht {{ops}}, was deine Administratorrichtlinie blockiert. Es kann nicht installiert werden.",
     "cannotInstallUnsupported": "Dieses Add-on braucht {{ops}}, was dieses LocalAI nicht unterstützt. Es kann nicht installiert werden.",
     "chip": "Wartet auf Freigabe",
@@ -905,7 +907,9 @@
       "approval_required": "Dieses Add-on braucht Host-Zugriff. Gib ihn im Installationsdialog im Browser frei.",
       "approval_stale": "Das Paket hat sich geändert, seit du es angesehen hast. Prüfe die neue Liste und gib erneut frei.",
       "blocked_by_policy": "Die Administratorrichtlinie blockiert eine Operation, die dieses Add-on braucht. Nichts wurde geändert.",
-      "locked_by_deployment": "Das Deployment hat den Host-Zugriff gesperrt. Du kannst ihn hier nicht ändern.",
+      "locked_by_deployment": "Der Host-Zugriff ist gesperrt. Du kannst ihn hier nicht ändern.",
+      "install_locked_deployment": "Installation nicht eingereiht. Der Serveradministrator hat Änderungen der Host-Berechtigungen im Browser deaktiviert.",
+      "install_locked_no_auth": "Installation nicht eingereiht. Die Benutzeranmeldung ist aus, daher erlaubt dieser Server keine Änderungen der Host-Berechtigungen im Browser.",
       "not_human_surface": "Ein Administrator muss diese Änderung in diesem Browser vornehmen. Ein API-Schlüssel oder ein Werkzeug kann das nicht.",
       "revision_conflict": "Der Host-Zugriff hat sich anderswo geändert. Die Seite wurde neu gelesen. Prüfe sie und versuche es erneut."
     },
