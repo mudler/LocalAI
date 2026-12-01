@@ -495,12 +495,6 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				break
 			}
 		}
-		for _, t := range input.Tools {
-			if t.Function.Strict {
-				strictMode = true
-				break
-			}
-		}
 
 		// Allow the user to set custom actions via config file
 		// to be "embedded" in each model

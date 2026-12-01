@@ -259,6 +259,8 @@ function:
   - "(?P<function>\w+)\s*\((?P<arguments>.*)\)"
 ```
 
+`no_grammar` also applies to tools that set `"strict": true`. LocalAI does not build its own tool grammar for them. On llama.cpp with `use_tokenizer_template`, the tools go to the chat template, and the backend uses the grammar that the template generates.
+
 The response regex have to be a regex with named parameters to allow to scan the function name and the arguments. For instance, consider:
 
 ```
