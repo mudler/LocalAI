@@ -287,7 +287,7 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 							Index:     0,
 							Id:        "call_mock_123",
 							Name:      toolName,
-							Arguments: `{"query":"localai"}`,
+							Arguments: mockToolArgsFromRequest(in, `{"query":"localai"}`),
 						},
 					},
 				},
@@ -347,7 +347,7 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 		}
 	} else if toolName != "" && !promptHasToolResults(in.Prompt) {
 		// First call with tools: return a tool call so the MCP loop executes it.
-		response = fmt.Sprintf(`{"name": "%s", "arguments": {"location": "San Francisco"}}`, toolName)
+		response = fmt.Sprintf(`{"name": %q, "arguments": %s}`, toolName, mockToolArgsFromRequest(in, `{"location": "San Francisco"}`))
 	} else if toolName != "" {
 		// Subsequent call: tool results already in prompt, return final text.
 		response = "Based on the tool results, the weather in San Francisco is sunny, 72°F."
@@ -453,7 +453,7 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 							Index:     0,
 							Id:        "call_mock_123",
 							Name:      toolName,
-							Arguments: `{"query":"localai"}`,
+							Arguments: mockToolArgsFromRequest(in, `{"query":"localai"}`),
 						},
 					},
 				},
@@ -540,7 +540,7 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 		toStream = fmt.Sprintf(`{"name": %q, "arguments": %s}`, addonName, addonArgs)
 		wholeChunk = true
 	case toolName != "" && !promptHasToolResults(in.Prompt):
-		toStream = fmt.Sprintf(`{"name": "%s", "arguments": {"location": "San Francisco"}}`, toolName)
+		toStream = fmt.Sprintf(`{"name": %q, "arguments": %s}`, toolName, mockToolArgsFromRequest(in, `{"location": "San Francisco"}`))
 	case toolName != "":
 		toStream = "Based on the tool results, the weather in San Francisco is sunny, 72°F."
 	case strings.Contains(in.Prompt, "MOCK_LEAK_EMAIL"):
@@ -580,6 +580,60 @@ func mockToolNameFromRequest(in *pb.PredictOptions) string {
 		return ""
 	}
 	return tools[0].Function.Name
+}
+
+// mockToolArgsFromRequest returns arguments for a call to the first tool of
+// the request that fit its schema, since LocalAI drops a tool call whose
+// arguments do not: "San Francisco" for a location property, and a value of
+// the declared type for every other required property. A request without
+// tools, or a tool whose schema lists no properties, gets fallback.
+func mockToolArgsFromRequest(in *pb.PredictOptions, fallback string) string {
+	if in.Tools == "" {
+		return fallback
+	}
+	var tools []struct {
+		Function struct {
+			Parameters struct {
+				Properties map[string]struct {
+					Type any `json:"type"`
+				} `json:"properties"`
+				Required []string `json:"required"`
+			} `json:"parameters"`
+		} `json:"function"`
+	}
+	if err := json.Unmarshal([]byte(in.Tools), &tools); err != nil || len(tools) == 0 {
+		return fallback
+	}
+	params := tools[0].Function.Parameters
+	if len(params.Properties) == 0 {
+		return fallback
+	}
+	args := map[string]any{}
+	if _, ok := params.Properties["location"]; ok {
+		args["location"] = "San Francisco"
+	}
+	for _, name := range params.Required {
+		if _, ok := args[name]; ok {
+			continue
+		}
+		switch t, _ := params.Properties[name].Type.(string); t {
+		case "integer", "number":
+			args[name] = 1
+		case "boolean":
+			args[name] = true
+		case "array":
+			args[name] = []any{}
+		case "object":
+			args[name] = map[string]any{}
+		default:
+			args[name] = "localai"
+		}
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return fallback
+	}
+	return string(b)
 }
 
 func (m *MockBackend) Embedding(ctx context.Context, in *pb.PredictOptions) (*pb.EmbeddingResult, error) {

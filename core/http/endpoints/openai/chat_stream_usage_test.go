@@ -378,7 +378,7 @@ var _ = Describe("streaming workers surface final TokenUsage (issue #9927)", fun
 			done := drainResponses(responses)
 			var textContent string
 
-			actual, err := processStreamWithTools("none", false, "prompt", req, cfg, nil, appCfg, nil, responses, "req-1", 0, &textContent)
+			actual, err := processStreamWithTools("none", false, "prompt", req, cfg, nil, appCfg, nil, responses, "req-1", 0, &textContent, nil)
 			<-done
 
 			Expect(err).ToNot(HaveOccurred())
@@ -401,7 +401,7 @@ var _ = Describe("streaming workers surface final TokenUsage (issue #9927)", fun
 			done := drainResponses(responses)
 			var textContent string
 
-			actual, err := processStreamWithTools("none", false, "prompt", req, cfg, nil, appCfg, nil, responses, "req-1", 0, &textContent)
+			actual, err := processStreamWithTools("none", false, "prompt", req, cfg, nil, appCfg, nil, responses, "req-1", 0, &textContent, nil)
 			<-done
 
 			Expect(err).ToNot(HaveOccurred())
