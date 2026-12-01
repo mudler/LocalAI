@@ -85,7 +85,7 @@
       },
       {
         "name": "upload",
-        "description": "Send one of the person's files to the remote machine as the connection user. The source is a path among the person's files, not text. It writes a temporary name and moves it into place, checks size and sha256, and refuses to replace a file unless overwrite is true. At most 16 MiB. It may require confirmation; do not claim it was sent before the result.",
+        "description": "Send one file to the remote machine as the connection user. The source is a file among the person's files or a chat file published by a tool, not text. It writes a temporary name and moves it into place, checks size and sha256, and refuses to replace a file unless overwrite is true. At most 16 MiB. It may require confirmation; do not claim it was sent before the result.",
         "kind": "write",
         "inputSchema": {
           "type": "object",
@@ -99,7 +99,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 512,
-              "description": "Path of the file to send, among the person's files (for example /notes/report.pdf or /workspace/chat/data.csv). Files published by a command (read with read_file) are not a source."
+              "description": "Path of the file to send, among the person's files (for example /notes/report.pdf), or a file published to this chat by a tool (the files[].path of a download or run result, under /workspace/output/)."
             },
             "path": {
               "type": "string",

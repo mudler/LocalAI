@@ -335,6 +335,25 @@ var _ = Describe("upload and download", func() {
 			Expect(open(rc, 0)).To(Equal(data))
 		})
 
+		It("downloads a file and uploads the published copy with the same sha256", func() {
+			data := make([]byte, 50_000)
+			for i := range data {
+				data[i] = byte(i*13 + 5)
+			}
+			Expect(os.WriteFile(filepath.Join(r.home, "src.bin"), data, 0o640)).To(Succeed())
+			rc, rp, err := get("d", "src.bin")
+			Expect(err).NotTo(HaveOccurred())
+			// The host serves the published copy at its chat path.
+			published := "/workspace/output/0123456789abcdef0123456789abcdef/" + rc.Result.Outputs[0].Name
+			hh.files[published] = open(rc, 0)
+			_, up, err := do("rt2", tools.ToolUpload, map[string]any{"source": published, "path": "copy.bin"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(up.Data).To(HaveKeyWithValue("uploaded", true))
+			Expect(up.Data).To(HaveKeyWithValue("sha256", rp.Data["sha256"]))
+			got, _ := os.ReadFile(filepath.Join(r.home, "copy.bin"))
+			Expect(got).To(Equal(data))
+		})
+
 		It("shows host, path and size in the preview and reads nothing", func() {
 			Expect(os.WriteFile(filepath.Join(r.home, "a.txt"), []byte("hello"), 0o644)).To(Succeed())
 			p, err := f.rt.Preview(ctx, f.env("d1", tools.ToolDownload, map[string]any{"path": "a.txt"}))

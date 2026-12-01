@@ -50,6 +50,13 @@ type WorkspaceHost struct {
 	// action tool always works for one chat, and its resource is the key of
 	// that chat. "" (or a nil Chat) means no chat, and the call is refused.
 	Chat func(ctx context.Context, principal, resourceID string) string
+	// Outputs opens a file that a tool published to the chat (a chat file,
+	// outside the user's folders). ok is false when the path is not one of
+	// those, and the path is then resolved as any other. The actor names the
+	// user and the chat of the call, so only the files of that chat open: a
+	// call that no chat made, or a path of another chat or user, is refused.
+	// A nil Outputs leaves such paths unreachable, as before.
+	Outputs func(ctx context.Context, a workspace.Actor, guest string) (rc io.ReadCloser, size int64, ok bool, err error)
 }
 
 // errNoChat is the refusal of a call whose chat the host cannot resolve: the
@@ -470,35 +477,58 @@ func (h *WorkspaceHost) export(ctx context.Context, c Call) (json.RawMessage, er
 	if err != nil {
 		return nil, err
 	}
-	abs, _, err := target(x, a.Path)
-	if err != nil {
-		return nil, fmt.Errorf("%w: path", ErrBadRequest)
+	var rc io.ReadCloser
+	var size, version int64
+	var abs string
+	if h.Outputs != nil {
+		var ok bool
+		rc, size, ok, err = h.Outputs(ctx, x.Actor(), a.Path)
+		if ok && err != nil {
+			return nil, workspaceErr(err)
+		}
+		if !ok {
+			rc = nil
+		}
+	}
+	if rc != nil {
+		defer func() { _ = rc.Close() }()
+	} else {
+		abs, _, err = target(x, a.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%w: path", ErrBadRequest)
+		}
 	}
 	dstDir, dst, err := h.dataFile(c.AddonID, a.To, true)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = dstDir.Close() }()
-	rc, node, err := h.Store.Open(ctx, x.Actor(), abs)
-	if err != nil {
-		return nil, workspaceErr(err)
+	if rc == nil {
+		var node workspace.Node
+		if rc, node, err = h.Store.Open(ctx, x.Actor(), abs); err != nil {
+			return nil, workspaceErr(err)
+		}
+		defer func() { _ = rc.Close() }()
+		if node.Kind != workspace.KindFile {
+			return nil, fmt.Errorf("%w: not a file, or too large", ErrBadRequest)
+		}
+		size, version = node.Size, node.Version
 	}
-	defer func() { _ = rc.Close() }()
-	if node.Kind != workspace.KindFile || node.Size > maxCopyBytes {
+	if size > maxCopyBytes {
 		return nil, fmt.Errorf("%w: not a file, or too large", ErrBadRequest)
 	}
-	out, err := dstDir.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscallNoFollow, 0o600)
+	f, err := dstDir.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscallNoFollow, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("%w: cannot write the file", ErrBadRequest)
 	}
-	_, cerr := io.Copy(out, io.LimitReader(rc, maxCopyBytes))
-	if e := out.Close(); cerr == nil {
+	_, cerr := io.Copy(f, io.LimitReader(rc, maxCopyBytes))
+	if e := f.Close(); cerr == nil {
 		cerr = e
 	}
 	if cerr != nil {
 		return nil, cerr
 	}
-	return json.Marshal(map[string]int64{"version": node.Version})
+	return json.Marshal(map[string]int64{"version": version})
 }
 
 // importFile writes one file of the data directory of the add-on into a folder

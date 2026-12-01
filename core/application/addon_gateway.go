@@ -32,6 +32,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
@@ -216,6 +217,19 @@ func (a *Application) RegisterAddonWorkspace(f *files.Service) error {
 				return svc.ChatOfAction(ctx, principal, rid)
 			}
 			return ""
+		},
+		// A file that a tool published to the chat is outside the user's
+		// folders. The actor carries the user and the chat of the call, and
+		// the store opens only the outputs of that chat.
+		Outputs: func(ctx context.Context, actor workspace.Actor, guest string) (io.ReadCloser, int64, bool, error) {
+			if !strings.HasPrefix(guest, files.OutputPrefix) {
+				return nil, 0, false, nil
+			}
+			rd, node, err := f.OpenOutput(ctx, actor, guest)
+			if err != nil {
+				return nil, 0, true, err
+			}
+			return rd, node.Size, true, nil
 		},
 	})
 }
