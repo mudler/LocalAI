@@ -83,13 +83,29 @@ var _ = Describe("VerifyBlobVolume", func() {
 		Expect(id).To(BeEmpty())
 	})
 
-	objectNode := func() *Workspace {
+	objectNodeWith := func(o Options) *Workspace {
 		GinkgoHelper()
 		obj, err := storage.NewFilesystemStore(GinkgoT().TempDir())
 		Expect(err).ToNot(HaveOccurred())
-		s, err := New(db, blob.NewObjectStore(obj, GinkgoT().TempDir()), Options{Admin: "admin"})
+		o.Admin = "admin"
+		s, err := New(db, blob.NewObjectStore(obj, GinkgoT().TempDir()), o)
 		Expect(err).ToNot(HaveOccurred())
 		return s
+	}
+	objectNode := func() *Workspace { return objectNodeWith(Options{}) }
+	backend := func() string {
+		GinkgoHelper()
+		v, err := node(root).metaValue(ctx, backendKey)
+		Expect(err).ToNot(HaveOccurred())
+		return v
+	}
+	// readOnlyMeta makes every later write to studio_ws_meta fail, so a check
+	// that writes there fails too.
+	readOnlyMeta := func() {
+		GinkgoHelper()
+		for _, op := range []string{"INSERT", "UPDATE", "DELETE"} {
+			Expect(db.Exec(`CREATE TRIGGER meta_ro_` + op + ` BEFORE ` + op + ` ON studio_ws_meta BEGIN SELECT RAISE(ABORT, 'meta is read-only'); END`).Error).To(Succeed())
+		}
 	}
 
 	It("records and accepts matching object-store nodes without writing blob_volume", func() {
@@ -118,5 +134,61 @@ var _ = Describe("VerifyBlobVolume", func() {
 		_, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?)`, volumeKey, "legacy-vol")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(s.VerifyBlobVolume(ctx)).To(MatchError(ErrBackendMismatch))
+	})
+
+	It("only reads the database when the backend is unchanged", func() {
+		Expect(objectNode().VerifyBlobVolume(ctx)).To(Succeed())
+		// Opened first: New runs the schema setup, which is not under test.
+		again := objectNode()
+		readOnlyMeta()
+		Expect(again.VerifyBlobVolume(ctx)).To(Succeed())
+	})
+
+	It("only reads the database on a shared filesystem that is unchanged", func() {
+		Expect(node(root).VerifyBlobVolume(ctx)).To(Succeed())
+		again := node(root)
+		readOnlyMeta()
+		Expect(again.VerifyBlobVolume(ctx)).To(Succeed())
+	})
+
+	It("accepts a planned switch to the backend that the setting names", func() {
+		Expect(node(root).VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(objectNodeWith(Options{AcceptBlobBackend: BlobBackendObjectStore}).VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(backend()).To(Equal(BlobBackendObjectStore))
+		id, err := objectNode().volumeID(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(id).To(BeEmpty())
+		// The record is changed once: other nodes then pass without the
+		// setting, and the old backend is refused.
+		Expect(objectNode().VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(node(root).VerifyBlobVolume(ctx)).To(MatchError(ErrBackendMismatch))
+	})
+
+	It("names a new blob folder after a switch back to the filesystem", func() {
+		Expect(objectNode().VerifyBlobVolume(ctx)).To(Succeed())
+		// The identity of a folder used before the database moved to S3.
+		Expect(db.Exec(`INSERT INTO studio_ws_meta (key, value) VALUES (?, ?)`, volumeKey, "stale").Error).To(Succeed())
+		fs, err := blob.NewFS(root)
+		Expect(err).ToNot(HaveOccurred())
+		s, err := New(db, fs, Options{Admin: "admin", AcceptBlobBackend: BlobBackendFilesystem})
+		Expect(err).ToNot(HaveOccurred())
+		s.sharedFilesystem = true
+		Expect(s.VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(backend()).To(Equal(BlobBackendFilesystem))
+		Expect(node(root).VerifyBlobVolume(ctx)).To(Succeed())
+	})
+
+	It("ignores a setting that names a backend this node does not use", func() {
+		Expect(node(root).VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(objectNodeWith(Options{AcceptBlobBackend: BlobBackendFilesystem}).VerifyBlobVolume(ctx)).To(MatchError(ErrBackendMismatch))
+		Expect(backend()).To(Equal(BlobBackendFilesystem))
+	})
+
+	It("accepts a switch from a database that only has a legacy blob_volume marker", func() {
+		s := objectNodeWith(Options{AcceptBlobBackend: BlobBackendObjectStore})
+		_, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?)`, volumeKey, "legacy-vol")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(s.VerifyBlobVolume(ctx)).To(Succeed())
+		Expect(backend()).To(Equal(BlobBackendObjectStore))
 	})
 })

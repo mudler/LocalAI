@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 
 	. "github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -45,6 +46,12 @@ type Options struct {
 	MaxFileSize int64
 	// Now returns the time recorded in change sets. Nil means time.Now.
 	Now func() time.Time
+	// AcceptBlobBackend lets VerifyBlobVolume record a new blob backend after
+	// a planned move of the blobs: when it names the backend of this node
+	// (BlobBackendFilesystem or BlobBackendObjectStore) and the database
+	// records the other one, the database is changed to this backend instead
+	// of refusing the node. Empty means no switch is accepted.
+	AcceptBlobBackend string
 }
 
 // Workspace is a workspace.Store.
@@ -56,6 +63,7 @@ type Workspace struct {
 	now              func() time.Time
 	grace            time.Duration
 	sharedFilesystem bool
+	acceptBackend    string
 	life             context.Context // ends the removals that wait for their grace
 	endLife          context.CancelFunc
 }
@@ -95,7 +103,7 @@ func New(db *gorm.DB, blobs blob.Store, o Options) (*Workspace, error) {
 	}
 	fs, direct := blobs.(blob.Filesystem)
 	life, endLife := context.WithCancel(context.Background())
-	return &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", life: life, endLife: endLife}, nil
+	return &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", acceptBackend: o.AcceptBlobBackend, life: life, endLife: endLife}, nil
 }
 
 // Close ends the blob removals that still wait for their grace. It does not
@@ -238,11 +246,17 @@ const (
 	backendKey = "blob_backend"
 )
 
+// The blob backends that the database records.
+const (
+	BlobBackendFilesystem  = "filesystem"
+	BlobBackendObjectStore = "objectstore"
+)
+
 func (s *Workspace) blobBackend() string {
 	if fs, ok := s.blobs.(blob.Filesystem); ok && fs.IsFilesystem() {
-		return "filesystem"
+		return BlobBackendFilesystem
 	}
-	return "objectstore"
+	return BlobBackendObjectStore
 }
 
 // VerifyBlobVolume checks that this node uses the same blob backend (filesystem
@@ -299,6 +313,10 @@ func (s *Workspace) VerifyBlobVolume(ctx context.Context) error {
 	return nil
 }
 
+// verifyBlobBackend compares the blob backend of this node with the one the
+// database records. It writes to the database only when there is no record
+// yet, or when AcceptBlobBackend accepts a switch, so a normal start only
+// reads.
 func (s *Workspace) verifyBlobBackend(ctx context.Context) error {
 	want := s.blobBackend()
 	got, err := s.metaValue(ctx, backendKey)
@@ -306,18 +324,20 @@ func (s *Workspace) verifyBlobBackend(ctx context.Context) error {
 		return err
 	}
 	if got == "" {
-		// A database initialized before backend tracking may already carry
-		// a shared-filesystem volume marker; infer filesystem from it so an
-		// object-store node cannot silently attach to it.
+		// A database set up before the backend was recorded may already
+		// carry the identity of a shared blob folder. That means filesystem,
+		// so an object-store node cannot attach to it silently.
 		volID, err := s.metaValue(ctx, volumeKey)
 		if err != nil {
 			return err
 		}
 		if volID != "" {
-			got = "filesystem"
+			got = BlobBackendFilesystem
 		}
 	}
 	if got == "" {
+		// Several nodes may race here; the first insert wins and the others
+		// read it back.
 		if _, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, backendKey, want); err != nil {
 			return err
 		}
@@ -325,9 +345,31 @@ func (s *Workspace) verifyBlobBackend(ctx context.Context) error {
 			return err
 		}
 	}
-	if got != want {
-		return fmt.Errorf("%w: database expects %q, node is configured for %q; every node must use the same blob backend", ErrBackendMismatch, got, want)
+	if got == want {
+		if s.acceptBackend != "" {
+			xlog.Warn("The database already uses this blob backend; remove the setting that accepts a backend switch", "backend", want)
+		}
+		return nil
 	}
+	if s.acceptBackend == want {
+		return s.switchBlobBackend(ctx, got, want)
+	}
+	return fmt.Errorf("%w: the database uses %q and this node uses %q; every node must use the same blob backend. After you move the blobs to %q on purpose, start one node once with LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND=%s", ErrBackendMismatch, got, want, want, want)
+}
+
+// switchBlobBackend records a new blob backend after a planned move. The
+// identity of the old blob folder is removed first: it belongs to the old
+// backend, and a filesystem backend names its new folder on this start. If
+// the second statement fails, the next start with the same setting does it
+// again.
+func (s *Workspace) switchBlobBackend(ctx context.Context, from, to string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM studio_ws_meta WHERE key = ?`, volumeKey); err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, backendKey, to); err != nil {
+		return err
+	}
+	xlog.Warn("Accepted a blob backend switch: the database now uses the backend of this node. Files that were not moved to it are missing", "from", from, "to", to)
 	return nil
 }
 

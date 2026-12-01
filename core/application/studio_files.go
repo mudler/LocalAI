@@ -113,8 +113,13 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 	a.transfers().UseBlobs(blobs)
 	ws, closer, err := a.openWorkspaceIndex(root, blobs)
 	if err != nil {
-		if errors.Is(err, gormstore.ErrBackendMismatch) || errors.Is(err, gormstore.ErrVolumeMismatch) {
-			return fmt.Errorf("workspace index: %w", err)
+		if !strict && errors.Is(err, gormstore.ErrBackendMismatch) {
+			// One node on SQLite: the other files stay usable and the server
+			// starts, as before the backend was recorded, but the reason
+			// must be easy to find.
+			xlog.Error("Files disabled: the blob storage is not the one the database was set up with", "error", err)
+			a.studioFiles = files.Disabled("Files are off: the file storage is not the one they were set up with. See the server log.")
+			return nil
 		}
 		return stop("workspace index", err, "Files are off: the workspace could not be started.")
 	}
@@ -233,13 +238,13 @@ func addonSkillSync(f *files.Service) addons.SkillSync {
 // application itself.
 func (a *Application) openWorkspaceIndex(root string, blobs blob.Store) (workspace.Store, io.Closer, error) {
 	if a.authDB != nil {
-		ws, err := gormstore.New(a.authDB, blobs, gormstore.Options{Admin: files.AdminPrincipal, MaxFileSize: studioMaxFileSize})
+		ws, err := gormstore.New(a.authDB, blobs, gormstore.Options{Admin: files.AdminPrincipal, MaxFileSize: studioMaxFileSize, AcceptBlobBackend: a.applicationConfig.Distributed.StorageAcceptBlobBackend})
 		if err != nil {
 			return nil, nil, err
 		}
-		// Verify that every node sharing the database uses the same blob
-		// backend (S3 vs filesystem) and, without S3 on PostgreSQL, mounts
-		// the same blob folder so files are not silently split or orphaned.
+		// Every node that shares the database must use the same blob backend
+		// (S3 or filesystem) and, without S3 on PostgreSQL, mount the same
+		// blob folder; otherwise files are split or lost without a word.
 		if err := ws.VerifyBlobVolume(context.Background()); err != nil {
 			_ = ws.Close()
 			return nil, nil, err

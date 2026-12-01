@@ -205,23 +205,44 @@ var _ = Describe("automatic workspace", func() {
 		_, direct := blob.NewObjectStore(&sharedFilesObjectSpy{}, GinkgoT().TempDir()).(interface{ IsFilesystem() bool })
 		Expect(direct).To(BeFalse())
 	})
-	DescribeTable("refuses startup when participants sharing a database disagree on S3 vs filesystem", func(firstS3 bool) {
-		first := newApp(GinkgoT().TempDir())
-		withSQLite(first)
-		second := newApp(GinkgoT().TempDir())
-		second.authDB = first.authDB
-		spy := &workspaceS3Spy{bytes: map[string]string{}}
-		constructor := func(context.Context, storage.S3Config) (storage.ObjectStore, error) { return spy, nil }
+	Describe("a database whose blob backend differs from this node's", func() {
+		var (
+			first, second *Application
+			constructor   func(context.Context, storage.S3Config) (storage.ObjectStore, error)
+		)
 		enableS3 := func(app *Application) {
 			app.applicationConfig.Distributed.StorageURL = "http://s3.invalid:9000"
 			app.applicationConfig.Distributed.StorageBucket = "workspace"
 		}
-		if firstS3 {
-			enableS3(first)
-		} else {
+		BeforeEach(func() {
+			first = newApp(GinkgoT().TempDir())
+			withSQLite(first)
+			second = newApp(GinkgoT().TempDir())
+			second.authDB = first.authDB
+			spy := &workspaceS3Spy{bytes: map[string]string{}}
+			constructor = func(context.Context, storage.S3Config) (storage.ObjectStore, error) { return spy, nil }
+		})
+
+		It("refuses startup of a node with S3", func() {
 			enableS3(second)
-		}
-		Expect(first.initStudioFilesWithS3(constructor)).To(Succeed())
-		Expect(second.initStudioFilesWithS3(constructor)).To(MatchError(gormstore.ErrBackendMismatch))
-	}, Entry("S3 first then filesystem", true), Entry("filesystem first then S3", false))
+			Expect(first.initStudioFilesWithS3(constructor)).To(Succeed())
+			Expect(second.initStudioFilesWithS3(constructor)).To(MatchError(gormstore.ErrBackendMismatch))
+		})
+
+		It("turns Files off on a single SQLite server without S3, as before", func() {
+			enableS3(first)
+			Expect(first.initStudioFilesWithS3(constructor)).To(Succeed())
+			Expect(second.initStudioFilesWithS3(constructor)).To(Succeed())
+			Expect(second.StudioFiles().Available()).To(BeFalse())
+			Expect(second.StudioFiles().Unavailable()).To(ContainSubstring("not the one they were set up with"))
+		})
+
+		It("accepts a planned switch with LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND", func() {
+			enableS3(first)
+			Expect(first.initStudioFilesWithS3(constructor)).To(Succeed())
+			second.applicationConfig.Distributed.StorageAcceptBlobBackend = gormstore.BlobBackendFilesystem
+			Expect(second.initStudioFilesWithS3(constructor)).To(Succeed())
+			Expect(second.StudioFiles().Available()).To(BeTrue())
+		})
+	})
 })

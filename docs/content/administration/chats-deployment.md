@@ -192,11 +192,13 @@ live in the selected backend. Per-instance caches and scratch are disposable.
 For filesystem storage, every Files consumer must mount the same existing data
 directory/backing storage and use the same PostgreSQL database: frontends, the
 add-on owner and optional chat workers. Inference-only nodes need no Files mount.
-Equal path strings do not prove shared volume identity. At startup, the database
-records which blob backend (`filesystem` or `objectstore`) owns its workspace
-metadata and refuses to start any node configured for a different backend,
-preventing silent S3/filesystem split-brain or accidental backend switches. With
-PostgreSQL on filesystem storage, the first node to start also writes a random
+Equal path strings do not prove shared volume identity. The first node to start
+records the blob backend of the Files (`filesystem` or `objectstore`) in the
+database. Every node compares its own backend with the record at startup. On a
+mismatch, a node with S3 or PostgreSQL stops with an error, so files are not split
+between S3 and a filesystem without a word. A single server on SQLite without S3
+starts, turns Files off and logs the error. To switch the backend on purpose, see
+the callout below. With PostgreSQL on filesystem storage, the first node to start also writes a random
 `.volume-id` file in `DataPath/chats/blobs` and records the same id in the
 database; every node compares the two at startup and refuses to start on a
 mismatch or when the file is missing. This catches a volume that is not shared. The check covers the Files blob folder only. It doesn't check the models directory of distributed mode. It does not prove that the storage is coherent.
@@ -228,3 +230,20 @@ backend requires a separately planned blob copy and verification procedure, with
 all participants switching consistently. Mixed S3/local/shared backends on the
 same metadata can produce missing content.
 {{% /callout %}}
+
+To switch the backend after you copied and checked the blobs:
+
+1. Stop every node that uses Files.
+2. Change the configuration of every node to the new backend (set or remove
+   `LOCALAI_STORAGE_URL`).
+3. Start one node with `LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND` set to the new
+   backend, `filesystem` or `objectstore`. The node records the new backend in
+   the database and logs a warning. The setting has an effect only when the
+   database records the other backend and the node itself uses the backend that
+   the setting names. For a switch to `filesystem` with PostgreSQL, the identity
+   of the old blob folder is removed and the node names the new folder.
+4. Remove the setting from that node and start the other nodes.
+
+A node that keeps the setting after the switch logs a warning at each start.
+Remove it: while it is set, a node that has the backend it names can change the
+record again.
