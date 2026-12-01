@@ -27,6 +27,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0` runs the upstream code. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0` runs the upstream code everywhere. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
+| `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0` runs the upstream code. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -495,6 +496,54 @@ not kept.
 
 Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
 expert-grouped MMVQ MoE path.
+
+## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
+
+Scope: the HIP build of `ggml-cuda`, RDNA3.5 GPUs (gfx115x, for example
+Radeon 8060S). New file `ggml/src/ggml-cuda/localai-rdna35-q6k.cuh` (the
+switch), one include and one branch in `mmq.cu`.
+
+Upstream `ggml_cuda_should_use_mmq` sends a Q6_K weight with more than 256
+columns (`ne11`, the tokens of the micro-batch) to dequantize-to-F16 plus a
+hipBLAS GEMM on RDNA3.5. Up to 512 columns, MMQ (int8 WMMA) is faster on
+that GPU. That covers the default micro-batch of 512: the Q6_K tensors of a
+Q4_K_M model (half of `ffn_down` and `attn_v`) and every weight of a Q6_K
+model. From 1024 columns hipBLAS is faster again, so the patch stops at 512.
+
+`LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0` (read once per process) restores the
+upstream choice. It is on by default: it passes `test-backend-ops -o MUL_MAT`
+(the stock cases, and the model's own Q6_K shapes with 512 columns through
+`--test-file`) and is faster on every model it touches at micro-batch 512,
+with no change elsewhere.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| Q1 | `localai-rdna35-q6k.cuh` in `mmq.cu` | Include of the switch. |
+| Q2 | `LocalAI: patch 0040` in `mmq.cu` | In the RDNA3/RDNA4_M branch of `ggml_cuda_should_use_mmq`, `case GGML_TYPE_Q6_K`: on RDNA3.5 with the switch on, return `ne11 <= 512`. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_should_use_mmq(type, cc, ne11, n_experts)` has an
+   `amd_wmma_available(cc)` branch with a per-type `switch` that returns
+   `ne11 <= 256` for Q6_K on RDNA3.5.
+2. `GGML_CUDA_CC_IS_RDNA3_5(cc)` exists in `common.cuh`.
+
+Measured on Radeon 8060S (gfx1151, ROCm 7.2.4), pin `75bfc7de2e`, the same
+binary with the switch off and on, alternated, 4 to 6 pairs, warm, medians
+of the paired ratio (llama-bench, `-ngl 99`):
+
+| Model | Run | off (t/s) | on (t/s) | on/off |
+|---|---|---|---|---|
+| Qwen3-8B Q6_K | pp512 | 889 | 962 | +8.3% |
+| Qwen3-8B Q6_K | pp1024, `-ub 1024` (all columns) | 1067 | 969 | -9.2% (why the patch stops at 512) |
+| Qwen3-8B Q4_K_M | pp512 / pp2048 | 1292 / 1253 | 1322 / 1282 | +2.5% / +2.3% |
+| Llama-3.1-8B Q4_K_M | pp512 / pp2048 | 1310 / 1265 | 1338 / 1297 | +2.3% / +2.5% |
+| Qwen3-8B Q4_K_M | pp2048, `-ub 2048` (all columns) | 1273 | 1249 | -1.9% (why the patch stops at 512) |
+| all | tg128, pp256 `-ub 256` | | | 0% |
+
+Drop it when the pin changes the RDNA3.5 Q6_K case of
+`ggml_cuda_should_use_mmq` (no open upstream pull request does this at the
+pin), after a new A/B at micro-batch 512 and 1024.
 
 ## Rules for 0070 (Metal MUL_MAT_ID with few tokens)
 
