@@ -24,8 +24,9 @@ type toolServer struct {
 }
 
 // newToolServer returns the server, the client side transport for nib, and
-// nothing else: the tools pass through chat.HostTransport.
-func newToolServer(tools []session.Tool, withProgress func(context.Context, func(*contract.ToolProgress)) context.Context, emit func(session.Event)) (*toolServer, mcp.Transport, error) {
+// nothing else: the tools pass through chat.HostTransport. guard answers a
+// call that repeats itself with a note instead of running it again.
+func newToolServer(tools []session.Tool, withProgress func(context.Context, func(*contract.ToolProgress)) context.Context, emit func(session.Event), guard *repeatGuard) (*toolServer, mcp.Transport, error) {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "session-tools", Version: "v1"}, nil)
 	for _, tl := range tools {
 		if tl.Name == "" || tl.Run == nil {
@@ -35,7 +36,7 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 		if err := json.Unmarshal(tl.Schema, &schema); err != nil {
 			return nil, nil, fmt.Errorf("nib: tool %q: bad schema: %w", tl.Name, err)
 		}
-		run := tl.Run
+		run, name := tl.Run, tl.Name
 		srv.AddTool(&mcp.Tool{Name: tl.Name, Description: tl.Description, InputSchema: schema},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				// Cogito sets this metadata from ToolChoice.ID on tools/call. Never
@@ -49,10 +50,16 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 						emit(session.NewToolProgress(id, progress))
 					})
 				}
+				key := repeatKey(name, req.Params.Arguments)
+				if note := guard.before(key); note != "" {
+					return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: note}}}, nil
+				}
 				out, err := run(ctx, req.Params.Arguments)
 				if err != nil {
+					guard.after(key, "error: "+err.Error())
 					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
 				}
+				guard.after(key, out)
 				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: out}}}, nil
 			})
 	}

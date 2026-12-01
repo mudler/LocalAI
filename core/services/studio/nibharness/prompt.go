@@ -27,7 +27,28 @@ func withoutNibText(s string) string {
 }
 
 // hostPromptLLM cuts nib's own text from the system messages of each request.
-type hostPromptLLM struct{ cogito.LLM }
+// Once guard has stopped the tool loop of the turn, it also takes the tools out
+// of the request, so the model answers in text and the loop ends the way it
+// ends at its step limit.
+type hostPromptLLM struct {
+	cogito.LLM
+	guard *repeatGuard
+}
+
+// finalAnswer is the message the tool loop adds when it reaches its step
+// limit; the guard asks for the final answer with the same words.
+const finalAnswer = "Provide a final response to the user based on the results above. Do not call any tools or output any tool call syntax."
+
+// prepare cleans req and, when the guard has stopped the loop, makes it a
+// request for the final answer.
+func (l hostPromptLLM) prepare(req openai.ChatCompletionRequest) openai.ChatCompletionRequest {
+	req.Messages = clean(req.Messages)
+	if len(req.Tools) > 0 && l.guard != nil && l.guard.stopped() {
+		req.Tools, req.ToolChoice, req.ParallelToolCalls = nil, nil, nil
+		req.Messages = append(req.Messages, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, Content: finalAnswer})
+	}
+	return req
+}
 
 func clean(msgs []openai.ChatCompletionMessage) []openai.ChatCompletionMessage {
 	out := make([]openai.ChatCompletionMessage, len(msgs))
@@ -46,8 +67,7 @@ func (l hostPromptLLM) Ask(ctx context.Context, f cogito.Fragment) (cogito.Fragm
 }
 
 func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
-	req.Messages = clean(req.Messages)
-	return l.LLM.CreateChatCompletion(ctx, req)
+	return l.LLM.CreateChatCompletion(ctx, l.prepare(req))
 }
 
 // hostPromptStreamingLLM is the same for a model that streams.
@@ -57,14 +77,14 @@ type hostPromptStreamingLLM struct {
 }
 
 func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
-	req.Messages = clean(req.Messages)
-	return l.stream.CreateChatCompletionStream(ctx, req)
+	return l.stream.CreateChatCompletionStream(ctx, l.prepare(req))
 }
 
-// forHost wraps llm so that its requests carry the host's prompt only.
-func forHost(llm cogito.LLM) cogito.LLM {
+// forHost wraps llm so that its requests carry the host's prompt only, and
+// offer no tools once guard has stopped the tool loop.
+func forHost(llm cogito.LLM, guard *repeatGuard) cogito.LLM {
 	if s, ok := llm.(cogito.StreamingLLM); ok {
-		return hostPromptStreamingLLM{hostPromptLLM: hostPromptLLM{llm}, stream: s}
+		return hostPromptStreamingLLM{hostPromptLLM: hostPromptLLM{LLM: llm, guard: guard}, stream: s}
 	}
-	return hostPromptLLM{llm}
+	return hostPromptLLM{LLM: llm, guard: guard}
 }
