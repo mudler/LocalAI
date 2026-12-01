@@ -120,6 +120,12 @@ var _ = Describe("Route auth coverage", func() {
 			{method: http.MethodGet, path: "/api/auth/oidc/login"}:      {},
 			{method: http.MethodGet, path: "/api/auth/oidc/callback"}:   {},
 
+			// Password reset is for a user who cannot sign in. The request
+			// answers the same way for every email, and the reset itself needs
+			// the single-use token from the email.
+			{method: http.MethodPost, path: "/api/auth/forgot-password"}: {},
+			{method: http.MethodPost, path: "/api/auth/reset-password"}:  {},
+
 			// A paired client redeems its one-time pairing code here. It has no
 			// credential yet. The handler limits tries by address, and answers
 			// every wrong code the same way.
