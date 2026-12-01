@@ -1,6 +1,7 @@
 // Builds the Tables UI package files, laid out as the package root expects
-// them: dist/ui/tables.js (one ES module), dist/ui/tables.css and
-// dist/ui/icon.png. The manifest names exactly these paths. It uses the bundler the host UI already
+// them: dist/ui/tables.js (one ES module), dist/ui/tables.css,
+// dist/ui/icon.png and dist/ui/glyph.png. The manifest names exactly these
+// paths. It uses the bundler the host UI already
 // has installed (core/http/react-ui/node_modules) so that a package build
 // needs nothing to download, and it compiles JSX to React.createElement
 // calls on the `h` of each factory: there is no JSX runtime import and no
@@ -82,6 +83,8 @@ export async function build() {
   const committed = join(here, 'icon.png')
   if (existsSync(committed)) copyFileSync(committed, join(out, 'ui/icon.png'))
   else writeFileSync(join(out, 'ui/icon.png'), icon())
+  // The committed glyph (the icon's mark without its tile) ships unchanged.
+  if (existsSync(join(here, 'glyph.png'))) copyFileSync(join(here, 'glyph.png'), join(out, 'ui/glyph.png'))
   const js = readFileSync(join(out, 'ui/tables.js'), 'utf8')
   if (/from\s+['"](react|react-dom)/.test(js) || /require\(/.test(js)) throw new Error('the bundle must not import React')
   return out

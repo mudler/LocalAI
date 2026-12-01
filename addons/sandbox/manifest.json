@@ -625,6 +625,7 @@
       },
       "entry": "ui/sandbox.js",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "mainPage": "sandbox",
       "pages": [
         "sandbox"
@@ -658,7 +659,7 @@
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 13,
+  "featureLevel": 14,
   "host": {
     "max": 1,
     "min": 1

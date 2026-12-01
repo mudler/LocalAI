@@ -21,6 +21,7 @@
     "min": 1,
     "max": 1
   },
+  "featureLevel": 14,
   "capabilities": {
     "tools": [
       "search",
@@ -415,6 +416,7 @@
         }
       ],
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "title": {
         "en": "Google Drive",
         "it": "Google Drive",

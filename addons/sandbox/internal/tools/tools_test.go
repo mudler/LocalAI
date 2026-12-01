@@ -295,9 +295,9 @@ var _ = Describe("Sandbox tools", func() {
 		// add-on's own page, with the default grant of egress.check.
 		Expect(m.Capabilities.UI.Controls).To(Equal([]string{contract.ControlNetworkPolicy, contract.ControlToolProviders, contract.ControlSandboxProfiles}))
 		Expect(contract.EntitledControls(m, []string{"workspace.", "egress."})).To(Equal(m.Capabilities.UI.Controls))
-		// Selection preparation needs feature level 13.
+		// Selection preparation needs feature level 13, the UI glyph 14.
 		Expect(m.Capabilities.ExecutionProvider).To(Equal(tools.ExecutionProvider()))
-		Expect(m.RequiredFeatureLevel()).To(Equal(uint64(13)))
+		Expect(m.RequiredFeatureLevel()).To(Equal(uint64(14)))
 		want := tools.Definitions()
 		Expect(m.Capabilities.ToolDefinitions).To(HaveLen(len(want)))
 		for i, d := range m.Capabilities.ToolDefinitions {

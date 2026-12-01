@@ -18,7 +18,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 2,
+  "featureLevel": 14,
   "capabilities": {
     "tools": [
       "resource-exists",
@@ -598,6 +598,7 @@
       ],
       "mainPage": "databases",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "title": {
         "en": "Tables",
         "it": "Tabelle",

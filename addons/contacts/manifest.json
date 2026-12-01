@@ -21,7 +21,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 3,
+  "featureLevel": 14,
   "capabilities": {
     "actions": true,
     "ownerData": true,
@@ -554,6 +554,7 @@
       ],
       "mainPage": "contacts",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "title": {
         "en": "Contacts",
         "it": "Contatti",

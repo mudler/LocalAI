@@ -437,8 +437,9 @@ you can still confirm.
 ## Package and build
 
 The UI source is `addons/tables/ui`. `node addons/tables/ui/build.mjs` writes
-`dist/ui/tables.js`, `dist/ui/tables.css` and `dist/ui/icon.png`, which the
-manifest names under `capabilities.ui` (`entry`, `css`, `icon`, `pages`,
+`dist/ui/tables.js`, `dist/ui/tables.css`, `dist/ui/icon.png` and
+`dist/ui/glyph.png`, which the manifest names under `capabilities.ui` (`entry`,
+`css`, `icon`, `glyph`, `pages`,
 `navigation`, `mainPage`, `chatActions`). The package declares no
 dependencies, so it has no lockfile: the build uses the bundler that the host UI
 already has installed (`core/http/react-ui/node_modules`) and needs nothing to

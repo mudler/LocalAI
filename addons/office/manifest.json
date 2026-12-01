@@ -521,6 +521,7 @@
       },
       "entry": "ui/office.js",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "mainPage": "office",
       "pages": [
         "office"
@@ -559,6 +560,7 @@
     "min": 1
   },
   "executable": "office",
+  "featureLevel": 14,
   "host": {
     "max": 1,
     "min": 1

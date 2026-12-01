@@ -29,16 +29,21 @@ var _ = Describe("feature level in the library index", func() {
 		Expect(entries).NotTo(BeEmpty())
 		return entries
 	}
-	// "web" declares no featureLevel of its own, so it stands for a manifest at
-	// the base level and needsTwo adds the only featureLevel key. An add-on that
-	// already declares a level would get the key twice, which the strict manifest
-	// reader rejects as a duplicate.
+	// "web" declares no field above the base level but its glyph, so without
+	// the glyph and its featureLevel it stands for a manifest at the base level,
+	// and needsTwo adds the only featureLevel key. A manifest that still declared
+	// a level would get the key twice, which the strict manifest reader rejects
+	// as a duplicate.
+	base := func(s string) string {
+		s = strings.Replace(s, `"featureLevel": 14,`, "", 1)
+		return strings.Replace(s, `"glyph": "ui/glyph.png",`, "", 1)
+	}
 	needsTwo := func(s string) string {
-		return strings.Replace(s, `"schemaVersion": 1,`, `"schemaVersion": 1, "featureLevel": 2,`, 1)
+		return strings.Replace(base(s), `"schemaVersion": 1,`, `"schemaVersion": 1, "featureLevel": 2,`, 1)
 	}
 	It("writes nothing for a manifest at the base level, with or without the flag", func() {
 		for _, extra := range [][]string{nil, {"--feature-level-in-index"}} {
-			for _, e := range render("web", func(s string) string { return s }, extra...) {
+			for _, e := range render("web", base, extra...) {
 				Expect(e.Requires.FeatureLevel).To(BeZero())
 			}
 		}
@@ -54,7 +59,7 @@ var _ = Describe("feature level in the library index", func() {
 			Expect(e.Requires.FeatureLevel).To(BeZero())
 		}
 		for _, e := range render("tables", same, "--feature-level-in-index") {
-			Expect(e.Requires.FeatureLevel).To(Equal(uint64(2)))
+			Expect(e.Requires.FeatureLevel).To(Equal(uint64(14)), "the glyph is a level 14 field")
 		}
 	})
 	It("writes the level the manifest needs when asked to", func() {

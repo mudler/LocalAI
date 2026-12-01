@@ -58,6 +58,54 @@ test('a committed icon.png next to src is copied unchanged and no square is gene
   assert.equal(out.readUInt32BE(16), 256, 'the committed icon keeps its own size, not the 128 pixel square')
 })
 
+test('a committed glyph.png next to src is copied unchanged, and none is made without one', async () => {
+  const root = join(here, 'fixture-icon')
+  const dist = await buildAddonUI({ root, name: 'fixture', rgb: [26, 62, 138] })
+  assert.ok(readFileSync(join(dist, 'ui/glyph.png')).equals(readFileSync(join(root, 'glyph.png'))))
+  const plain = await buildAddonUI({ root: join(here, 'fixture'), name: 'fixture', rgb: [26, 62, 138] })
+  assert.ok(!existsSync(join(plain, 'ui/glyph.png')))
+})
+
+test('glyphFromIcon keeps the white mark of a tile on a transparent canvas', async () => {
+  const { tileIcon } = await import('../uibuild.mjs')
+  const { glyphFromIcon, GLYPH_BOX } = await import('../glyph.mjs')
+  const tile = await decode(tileIcon([52, 99, 160], 'mail'))
+  const glyph = await decode(glyphFromIcon(tileIcon([52, 99, 160], 'mail')))
+  assert.equal(glyph.size, GLYPH_BOX.size)
+  let ink = 0, partial = 0
+  for (let y = 0; y < glyph.size; y++) {
+    for (let x = 0; x < glyph.size; x++) {
+      const g = glyph.pixel(x, y), t = tile.pixel(x + GLYPH_BOX.x, y + GLYPH_BOX.y)
+      assert.deepEqual(g.slice(0, 3), [255, 255, 255], 'the glyph is one colour; the alpha carries the shape')
+      if (t[0] === 52 && t[1] === 99 && t[2] === 160) assert.equal(g[3], 0, 'the tile is transparent')
+      if (t[0] === 255 && t[1] === 255 && t[2] === 255) { assert.equal(g[3], 255, 'the mark is opaque'); ink++ }
+      if (g[3] > 0 && g[3] < 255) partial++
+    }
+  }
+  assert.ok(ink > 1000, 'the mark is there')
+  assert.ok(partial > 100, 'anti-aliased edges keep partial alpha')
+})
+
+test('every add-on that declares a glyph commits the glyph glyph.mjs makes from its icon', async () => {
+  const { readdirSync } = await import('node:fs')
+  const { glyphFromIcon } = await import('../glyph.mjs')
+  const root = join(here, '../../..')
+  let checked = 0
+  for (const id of readdirSync(root)) {
+    const manifest = join(root, id, 'manifest.json')
+    if (!existsSync(manifest)) continue
+    const ui = JSON.parse(readFileSync(manifest, 'utf8')).capabilities?.ui
+    if (!ui?.glyph) continue
+    assert.equal(ui.glyph, 'ui/glyph.png', id)
+    const glyph = join(root, id, 'ui/glyph.png')
+    assert.ok(existsSync(glyph), `${id} declares a glyph but commits no ui/glyph.png`)
+    assert.ok(readFileSync(glyph).equals(glyphFromIcon(readFileSync(join(root, id, 'ui/icon.png')))),
+      `${id}: ui/glyph.png is stale; run node addons/internal/uibuild/glyph.mjs addons ${id}`)
+    checked++
+  }
+  assert.ok(checked > 0, 'the first-party add-ons declare glyphs')
+})
+
 test('the bundle is an ES module that exports createAddon and calls h for JSX', async () => {
   const dist = await buildAddonUI({ root: join(here, 'fixture'), name: 'fixture', rgb: [1, 2, 3] })
   const js = readFileSync(join(dist, 'ui/fixture.js'), 'utf8')

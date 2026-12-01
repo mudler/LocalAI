@@ -215,6 +215,7 @@
       },
       "entry": "ui/web.js",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "mainPage": "web",
       "pages": [
         "web"
@@ -248,6 +249,7 @@
     "min": 1
   },
   "executable": "web",
+  "featureLevel": 14,
   "host": {
     "max": 1,
     "min": 1

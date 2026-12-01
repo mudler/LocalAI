@@ -5,6 +5,7 @@
   "executable": "quantization",
   "os": "linux",
   "arch": "amd64",
+  "featureLevel": 14,
   "host": {
     "min": 1,
     "max": 1
@@ -163,6 +164,7 @@
       "navigation": [],
       "mainPage": "jobs",
       "icon": "ui/icon.png",
+      "glyph": "ui/glyph.png",
       "title": {
         "en": "Quantization",
         "it": "Quantizzazione",

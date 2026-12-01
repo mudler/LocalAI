@@ -142,6 +142,27 @@ Every add-on has an icon. The page picks it in this order:
 
 The page never loads an icon from another host.
 
+#### The glyph
+
+The chat composer draws an add-on button like the host's own buttons: a
+one-colour glyph in the text colour, not the coloured tile. Set `ui.glyph` in
+the manifest (feature level 14) to a PNG or WebP of the mark alone, white on a
+transparent canvas. Only the alpha channel counts. Without a glyph the button
+shows the first letter of the title in an outline. The gallery, settings and
+the other pages keep the tile.
+
+First-party add-ons commit the glyph as `ui/glyph.png` next to `ui/icon.png`,
+and the builders copy it into the package. Make it from the icon with:
+
+```sh
+node addons/internal/uibuild/glyph.mjs addons <id>
+```
+
+It keeps the white mark of the tile, with smooth edges, and makes the tile
+transparent. A test fails when a committed glyph is not the one the script
+makes from the committed icon, so run the script again after you change an
+icon.
+
 The first-party add-ons for services (Slack, Telegram, Discord, GitHub, Gmail,
 Google Drive, Home Assistant and Jellyfin) use the logo mark of the service on their tile, taken
 from [Simple Icons](https://simpleicons.org) (CC0 data) and drawn in white on
