@@ -148,6 +148,8 @@ If speaker diarization fails after transcription succeeded, the WhisperX backend
 
 The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled).
 
+The `language` field holds the requested language. With the `whisper` backend, when the request has no `language` (or has `auto`), it holds the language that whisper detected, for example `it`. The `json` response and the final `transcript.text.done` stream event carry the same value. Backends that do not report a language leave the field out.
+
 ## Streaming transcriptions
 
 Set `-F stream=true` to receive token-by-token SSE events as the backend produces them. The event shape matches the OpenAI streaming transcription format:

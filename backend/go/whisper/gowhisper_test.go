@@ -52,6 +52,7 @@ func ensureLibLoaded() {
 		purego.RegisterLibFunc(&CppNTokens, gosd, "n_tokens")
 		purego.RegisterLibFunc(&CppGetTokenID, gosd, "get_token_id")
 		purego.RegisterLibFunc(&CppGetSegmentSpeakerTurnNext, gosd, "get_segment_speaker_turn_next")
+		purego.RegisterLibFunc(&CppGetDetectedLanguage, gosd, "get_detected_language")
 		purego.RegisterLibFunc(&CppSetAbort, gosd, "set_abort")
 		purego.RegisterLibFunc(&CppSetNewSegmentCallback, gosd, "set_new_segment_callback")
 	})
@@ -170,5 +171,29 @@ var _ = Describe("Whisper", func() {
 			Expect(assembled.String()).To(Equal(finalText),
 				"concat(deltas) must equal final.Text")
 		})
+	})
+})
+
+var _ = Describe("resultLanguage", func() {
+	detected := func() string { return "it" }
+
+	It("returns the requested language unchanged", func() {
+		Expect(resultLanguage("de", detected)).To(Equal("de"))
+	})
+
+	It("returns the detected language when none was requested", func() {
+		Expect(resultLanguage("", detected)).To(Equal("it"))
+	})
+
+	It("returns the detected language when auto was requested", func() {
+		Expect(resultLanguage("auto", detected)).To(Equal("it"))
+	})
+
+	It("returns empty when detection reports nothing", func() {
+		Expect(resultLanguage("", func() string { return "" })).To(BeEmpty())
+	})
+
+	It("falls back to the request when the library has no detection hook", func() {
+		Expect(resultLanguage("", nil)).To(BeEmpty())
 	})
 })

@@ -67,6 +67,7 @@ func main() {
 		{&CppNTokens, "n_tokens"},
 		{&CppGetTokenID, "get_token_id"},
 		{&CppGetSegmentSpeakerTurnNext, "get_segment_speaker_turn_next"},
+		{&CppGetDetectedLanguage, "get_detected_language"},
 		{&CppSetAbort, "set_abort"},
 		{&CppSetNewSegmentCallback, "set_new_segment_callback"},
 	}

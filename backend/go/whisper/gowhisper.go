@@ -29,6 +29,7 @@ var (
 	CppNTokens                   func(i int) int
 	CppGetTokenID                func(i int, j int) int
 	CppGetSegmentSpeakerTurnNext func(i int) bool
+	CppGetDetectedLanguage       func() string
 	CppSetAbort                  func(v int)
 	// Set by main.go via purego.RegisterLibFunc. Installs (or clears with cb=0)
 	// the C-side trampoline that whisper.cpp invokes per new segment.
@@ -272,9 +273,23 @@ func (w *Whisper) AudioTranscription(ctx context.Context, opts *pb.TranscriptReq
 	return pb.TranscriptResult{
 		Segments: segments,
 		Text:     strings.TrimSpace(text),
-		Language: opts.Language,
+		Language: resultLanguage(opts.Language, CppGetDetectedLanguage),
 		Duration: duration,
 	}, nil
+}
+
+// resultLanguage picks the language reported in a TranscriptResult. A
+// language the client asked for is returned unchanged. Without one (empty
+// or "auto"), whisper.cpp detected the language itself, and the client
+// can only learn which one from the result.
+func resultLanguage(requested string, detected func() string) string {
+	if requested != "" && requested != "auto" {
+		return requested
+	}
+	if detected == nil {
+		return requested
+	}
+	return strings.Clone(detected())
 }
 
 // AudioTranscriptionStream runs whisper_full() and emits deltas via
@@ -387,7 +402,7 @@ func (w *Whisper) AudioTranscriptionStream(ctx context.Context, opts *pb.Transcr
 	final := &pb.TranscriptResult{
 		Segments: segments,
 		Text:     state.assembled.String(),
-		Language: opts.Language,
+		Language: resultLanguage(opts.Language, CppGetDetectedLanguage),
 		Duration: duration,
 	}
 	results <- &pb.TranscriptStreamResponse{FinalResult: final}
