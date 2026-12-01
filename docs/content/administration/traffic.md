@@ -109,10 +109,15 @@ For HTTP, a generic `OTEL_EXPORTER_OTLP_ENDPOINT` is a base URL and `/v1/traces`
 is appended to its path (`https://host/otel` posts to `/otel/v1/traces`). An
 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is the complete URL and is used as given.
 
-TLS is the default. An endpoint without a scheme is treated as `https`, and
-`OTEL_EXPORTER_OTLP_INSECURE=true` is only accepted for a loopback collector:
-LocalAI refuses to send traces in cleartext to another host rather than
-downgrade silently.
+Header and resource attribute values are percent-encoded, as the OTLP
+specification requires: write `Authorization=Bearer%20<token>` for a header
+value that contains a space.
+
+TLS is the default. An endpoint without a scheme is treated as `https`.
+Plaintext (`http://`) is accepted for a loopback collector. For a collector on
+another host, such as a sidecar or a service on a private network, also set
+`OTEL_EXPORTER_OTLP_INSECURE=true`. Without that flag LocalAI refuses to send
+traces in cleartext to another host and logs an error at startup.
 
 Two kinds of span are produced:
 
@@ -127,8 +132,11 @@ Two kinds of span are produced:
   instead, so it is not mistaken for a chat turn.
 
 An inbound W3C `traceparent` is continued, so LocalAI's spans join the trace a
-gateway already started. That is the direction out: LocalAI does not inject
-`traceparent` into calls to remote models.
+gateway already started. LocalAI does not inject `traceparent` into its own
+outbound calls. The `gen_ai` span is measured by the LocalAI instance that
+received the request, so it covers the whole backend call, including the gRPC
+hop to a backend process or to a worker node in distributed mode. Backends and
+worker nodes do not export spans of their own.
 
 Prompts, completions, tool arguments and reasoning tokens are never exported,
 and neither are error messages: a failed span carries an error status and the
