@@ -23,9 +23,12 @@ import (
 type deadlineBackend struct {
 	grpc.Backend // embedded: unused methods panic if called
 
-	mu       sync.Mutex
-	deadline time.Time
-	hadOne   bool
+	mu sync.Mutex
+	// remaining is the time left until the deadline when LoadModel was
+	// called. It is measured in the call: what Route does after LoadModel
+	// returns must not count against it.
+	remaining time.Duration
+	hadOne    bool
 }
 
 func (b *deadlineBackend) HealthCheck(_ context.Context) (bool, error) { return true, nil }
@@ -35,7 +38,9 @@ func (b *deadlineBackend) IsBusy() bool { return false }
 func (b *deadlineBackend) LoadModel(ctx context.Context, _ *pb.ModelOptions, _ ...ggrpc.CallOption) (*pb.Result, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.deadline, b.hadOne = loadModelDeadline(ctx)
+	var deadline time.Time
+	deadline, b.hadOne = loadModelDeadline(ctx)
+	b.remaining = time.Until(deadline)
 	return &pb.Result{Success: true}, nil
 }
 
@@ -59,7 +64,7 @@ func (b *deadlineBackend) budget() time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	Expect(b.hadOne).To(BeTrue(), "LoadModel must be called with a deadline")
-	return time.Until(b.deadline).Round(time.Second)
+	return b.remaining.Round(time.Second)
 }
 
 type deadlineClientFactory struct{ client *deadlineBackend }
