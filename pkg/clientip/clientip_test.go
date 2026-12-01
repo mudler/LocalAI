@@ -111,3 +111,36 @@ func TestTrustsPeer(t *testing.T) {
 		t.Error("empty resolver must trust nobody")
 	}
 }
+
+func TestSchemeExtractor(t *testing.T) {
+	cases := []struct {
+		name    string
+		trusted string
+		peer    string
+		proto   string
+		want    string
+	}{
+		{"configured public proxy", "192.0.2.0/24", "192.0.2.10:1", "https", "https"},
+		{"public peer not configured", "10.0.0.0/8", "192.0.2.10:1", "https", "http"},
+		{"empty list, public peer", "", "192.0.2.10:1", "https", "http"},
+		{"empty list, loopback proxy", "", "127.0.0.1:1", "https", "https"},
+		{"empty list, private proxy", "", "10.0.0.5:1", "https", "https"},
+		{"configured proxy, no header", "192.0.2.0/24", "192.0.2.10:1", "", "http"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := Parse(tc.trusted)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.RemoteAddr = tc.peer
+			if tc.proto != "" {
+				req.Header.Set("X-Forwarded-Proto", tc.proto)
+			}
+			if got := r.SchemeExtractor()(req); got != tc.want {
+				t.Fatalf("scheme = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

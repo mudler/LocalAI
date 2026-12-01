@@ -283,6 +283,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 		return nil, fmt.Errorf("invalid --trusted-proxies: %w", err)
 	}
 	e.IPExtractor = clientAddrs.Extractor()
+	e.SchemeExtractor = clientAddrs.SchemeExtractor()
 
 	// Set body limit
 	e.Use(middleware.BodyLimitWithConfig(middleware.BodyLimitConfig{

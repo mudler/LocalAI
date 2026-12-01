@@ -145,6 +145,23 @@ func (r *Resolver) Extractor() echo.IPExtractor {
 	return func(req *http.Request) string { return r.Resolve(req) }
 }
 
+// SchemeExtractor returns an echo.SchemeExtractor that believes the
+// forwarding headers of the peers echo trusts by default (loopback, private
+// and link-local addresses, unix sockets) and also of the configured trusted
+// proxies. Set it as Echo.SchemeExtractor: echo's default alone ignores
+// X-Forwarded-Proto from a trusted proxy on a public address, so a
+// deployment behind one would see http and set cookies without Secure.
+func (r *Resolver) SchemeExtractor() echo.SchemeExtractor {
+	byDefault := echo.ExtractSchemeFromHeaders()
+	fromHeaders := echo.LegacySchemeExtractor()
+	return func(req *http.Request) string {
+		if req.TLS == nil && r.TrustsPeer(req) {
+			return fromHeaders(req)
+		}
+		return byDefault(req)
+	}
+}
+
 // parseAddr parses one forwarding header value: an IP, optionally with a
 // port, in brackets for IPv6, with an optional zone.
 func parseAddr(s string) (netip.Addr, bool) {
