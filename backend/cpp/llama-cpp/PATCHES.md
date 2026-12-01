@@ -74,6 +74,31 @@ Measured and not carried (do not add them back without new numbers):
   Halo (RADV gfx1151), Qwen3-8B Q4_K_M decode with 8 sequences is 6% to 8%
   slower; single-stream decode is unchanged.
 
+- Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
+  the output rows after the MTP attention; 12 lines in each of
+  `src/models/qwen35.cpp` and `qwen35moe.cpp`, the same crop the
+  `nemotron_h_moe`, `qwen3next` and `glm5-next` MTP graphs already do): it is
+  exact (identical greedy text, draft counts and acceptance with and without
+  it), but it is not measurably faster. On Thor, Ornith-1.5-35B-A3B Q8_0 with
+  `draft-mtp`, time to first token for 2K, 8K and 32K prompts is 1.0%, 0.3% and
+  0.3% lower, inside the 1.5% spread between server launches (6 runs each,
+  two launches per setting). MTP adds about 8% to the time to first token
+  there; the FFN of the MTP layer is only a small part of that. Qwen3-8B
+  (no MTP graph) is unchanged. GB10 not measured.
+- Merged projection weights for Inkling 2 (q, k, v, gate, relative bias and
+  sink weights of a layer share one input, so one matmul could do the work of
+  up to six): with a prototype that copies the weights into one tensor per
+  group (+635 MiB), Thor decode is +2.8% (`-n 128`) and +1.6% at 4 and 8
+  sequences, prompt processing +0.3%; Strix (Vulkan) is within noise. Prompt
+  batches are not bit-exact (the greedy text differs from the first token on
+  with the default micro-batch; decode one token at a time is identical).
+  A version without the copy needs the loader to allocate the weights of a
+  group as one tensor and the originals as views: on CUDA, quantized tensors
+  are padded at the end to 512 columns, so separately allocated weights are
+  never adjacent, and a loader change (a group allocation, mmap and the
+  repacked and split buffer types left out) is well over the size a LocalAI
+  patch should have. Not worth it for the gain.
+
 Rules for each bump:
 
 1. Check each pull request: `gh pr view N -R ggml-org/llama.cpp --json
