@@ -731,5 +731,68 @@
       "cluster": "Cluster",
       "default": "Default"
     }
+  },
+  "eviction": {
+    "column": "Unload idle models",
+    "title": "Unload idle models to make room",
+    "intro": "Choose what this node does when a new model needs space. Saved as soon as you choose.",
+    "readOnly": "Only an administrator can change this. The value in effect is shown below.",
+    "inEffect": "In effect",
+    "inherit": "Inherit",
+    "allow": "Allow",
+    "never": "Never",
+    "chosen": "(chosen)",
+    "saved": "Saved for {{node}}: {{value}}.",
+    "failed": "Could not save for {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Allowed, from cluster",
+      "allowedNode": "Allowed, set on this node",
+      "neverNode": "Never, set on this node",
+      "neverCluster": "Never, from cluster"
+    },
+    "why": {
+      "inheritOn": "This node follows the cluster setting, which is on.",
+      "inheritOff": "This node follows the cluster setting, which is off.",
+      "inheritUnknown": "This node follows the cluster setting.",
+      "allowOn": "This node unloads idle models to make room.",
+      "allowOff": "This node unloads idle models to make room, although the cluster setting is off.",
+      "allowUnknown": "This node unloads idle models to make room.",
+      "neverOn": "This node never unloads a model to make room, although the cluster setting is on.",
+      "neverOff": "This node never unloads a model to make room.",
+      "neverUnknown": "This node never unloads a model to make room.",
+      "workerAllow": "The node itself is set to unload idle models to make room.",
+      "workerNever": "The node itself is set never to unload a model to make room."
+    },
+    "what": {
+      "allowed": "When it is full, it unloads a model that is idle to make room for the new one.",
+      "never": "When it is full, a model that does not fit fails to load."
+    },
+    "note": "A model that is in use is never unloaded. An unloaded model loads again on its next request.",
+    "clusterSetting": "Cluster setting:",
+    "on": "On",
+    "off": "Off",
+    "change": "Change in Settings",
+    "help": {
+      "summary": "What do Inherit, Allow and Never mean?",
+      "inherit": "Follow the cluster setting. This is the default, and it changes when the cluster setting changes.",
+      "allow": "Unload idle models here when space is needed, even if the cluster setting is off.",
+      "never": "Never unload a model here to make room for a new one, even if the cluster setting is on. The Models kept loaded settings still apply on this node. Use it for a node that must keep its models loaded."
+    },
+    "lineLead": "Unloading idle models to make room:",
+    "clusterOn": "On for the cluster.",
+    "clusterOff": "Off for the cluster.",
+    "overrides_one": "{{count}} node overrides it.",
+    "overrides_other": "{{count}} nodes override it.",
+    "overridesNone": "No node overrides it.",
+    "settings": {
+      "default": "Default: off",
+      "follow_one": "{{count}} node follows this",
+      "follow_other": "{{count}} nodes follow this",
+      "allow_one": "{{count}} always allows it",
+      "allow_other": "{{count}} always allow it",
+      "never_one": "{{count}} never does",
+      "never_other": "{{count}} never do",
+      "review": "Review per node"
+    }
   }
 }

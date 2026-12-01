@@ -232,5 +232,68 @@
     "reloadDrain": "viene caricato su un altro nodo sano adatto mentre questo continua a servirlo, poi lascia questo nodo. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso. La memoria libera qui non viene confrontata.",
     "reloadNoneDrain": "non ha un altro nodo sano su cui spostarsi, quindi continua a servire qui fino alla scadenza dello svuotamento, poi si ferma. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso.",
     "blockedDrain": "continua a servire qui fino alla scadenza dello svuotamento, poi si ferma: la sua regola consente solo {{selector}} e nessun altro nodo sano ha quelle etichette."
+  },
+  "eviction": {
+    "column": "Scarica i modelli inattivi",
+    "title": "Scarica i modelli inattivi per fare spazio",
+    "intro": "Scegli cosa fa questo nodo quando un nuovo modello ha bisogno di spazio. Salvato appena scegli.",
+    "readOnly": "Solo un amministratore può cambiarlo. Il valore in vigore è mostrato sotto.",
+    "inEffect": "In vigore",
+    "inherit": "Eredita",
+    "allow": "Consenti",
+    "never": "Mai",
+    "chosen": "(scelto)",
+    "saved": "Salvato per {{node}}: {{value}}.",
+    "failed": "Impossibile salvare per {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Consentito, dal cluster",
+      "allowedNode": "Consentito, impostato su questo nodo",
+      "neverNode": "Mai, impostato su questo nodo",
+      "neverCluster": "Mai, dal cluster"
+    },
+    "why": {
+      "inheritOn": "Questo nodo segue l'impostazione del cluster, che è attiva.",
+      "inheritOff": "Questo nodo segue l'impostazione del cluster, che è disattiva.",
+      "inheritUnknown": "Questo nodo segue l'impostazione del cluster.",
+      "allowOn": "Questo nodo scarica i modelli inattivi per fare spazio.",
+      "allowOff": "Questo nodo scarica i modelli inattivi per fare spazio, anche se l'impostazione del cluster è disattiva.",
+      "allowUnknown": "Questo nodo scarica i modelli inattivi per fare spazio.",
+      "neverOn": "Questo nodo non scarica mai un modello per fare spazio, anche se l'impostazione del cluster è attiva.",
+      "neverOff": "Questo nodo non scarica mai un modello per fare spazio.",
+      "neverUnknown": "Questo nodo non scarica mai un modello per fare spazio.",
+      "workerAllow": "Il nodo stesso è impostato per scaricare i modelli inattivi e fare spazio.",
+      "workerNever": "Il nodo stesso è impostato per non scaricare mai un modello per fare spazio."
+    },
+    "what": {
+      "allowed": "Quando è pieno, scarica un modello inattivo per fare spazio al nuovo.",
+      "never": "Quando è pieno, un modello che non ci sta non si carica."
+    },
+    "note": "Un modello in uso non viene mai scaricato. Un modello scaricato si ricarica alla richiesta successiva.",
+    "clusterSetting": "Impostazione del cluster:",
+    "on": "Attiva",
+    "off": "Disattiva",
+    "change": "Cambia nelle impostazioni",
+    "help": {
+      "summary": "Che cosa significano Eredita, Consenti e Mai?",
+      "inherit": "Segui l'impostazione del cluster. È il valore predefinito e cambia quando cambia l'impostazione del cluster.",
+      "allow": "Scarica qui i modelli inattivi quando serve spazio, anche se l'impostazione del cluster è disattiva.",
+      "never": "Non scaricare mai qui un modello per fare spazio a uno nuovo, anche se l'impostazione del cluster è attiva. Le impostazioni dei modelli tenuti in memoria valgono ancora su questo nodo. Usalo per un nodo che deve tenere i suoi modelli caricati."
+    },
+    "lineLead": "Scarico dei modelli inattivi per fare spazio:",
+    "clusterOn": "Attivo per il cluster.",
+    "clusterOff": "Disattivo per il cluster.",
+    "overrides_one": "{{count}} nodo lo sostituisce.",
+    "overrides_other": "{{count}} nodi lo sostituiscono.",
+    "overridesNone": "Nessun nodo lo sostituisce.",
+    "settings": {
+      "default": "Predefinito: disattivo",
+      "follow_one": "{{count}} nodo lo segue",
+      "follow_other": "{{count}} nodi lo seguono",
+      "allow_one": "{{count}} lo consente sempre",
+      "allow_other": "{{count}} lo consentono sempre",
+      "never_one": "{{count}} non lo fa mai",
+      "never_other": "{{count}} non lo fanno mai",
+      "review": "Rivedi nodo per nodo"
+    }
   }
 }

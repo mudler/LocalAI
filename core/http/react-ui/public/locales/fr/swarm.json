@@ -232,5 +232,68 @@
     "reloadDrain": "se charge sur un autre nœud sain qui convient pendant que celui-ci continue de le servir, puis quitte ce nœud. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place. La mémoire libre n'est pas comparée ici.",
     "reloadNoneDrain": "n'a aucun autre nœud sain où aller : il continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place.",
     "blockedDrain": "continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête : sa règle n'autorise que {{selector}} et aucun autre nœud sain n'a ces étiquettes."
+  },
+  "eviction": {
+    "column": "Décharger les modèles inactifs",
+    "title": "Décharger les modèles inactifs pour faire de la place",
+    "intro": "Choisissez ce que fait ce nœud quand un nouveau modèle a besoin de place. Enregistré dès que vous choisissez.",
+    "readOnly": "Seul un administrateur peut le modifier. La valeur en vigueur est affichée ci-dessous.",
+    "inEffect": "En vigueur",
+    "inherit": "Hériter",
+    "allow": "Autoriser",
+    "never": "Jamais",
+    "chosen": "(choisi)",
+    "saved": "Enregistré pour {{node}} : {{value}}.",
+    "failed": "Impossible d'enregistrer pour {{node}} : {{error}}",
+    "value": {
+      "allowedCluster": "Autorisé, du cluster",
+      "allowedNode": "Autorisé, défini sur ce nœud",
+      "neverNode": "Jamais, défini sur ce nœud",
+      "neverCluster": "Jamais, du cluster"
+    },
+    "why": {
+      "inheritOn": "Ce nœud suit le réglage du cluster, qui est activé.",
+      "inheritOff": "Ce nœud suit le réglage du cluster, qui est désactivé.",
+      "inheritUnknown": "Ce nœud suit le réglage du cluster.",
+      "allowOn": "Ce nœud décharge les modèles inactifs pour faire de la place.",
+      "allowOff": "Ce nœud décharge les modèles inactifs pour faire de la place, bien que le réglage du cluster soit désactivé.",
+      "allowUnknown": "Ce nœud décharge les modèles inactifs pour faire de la place.",
+      "neverOn": "Ce nœud ne décharge jamais un modèle pour faire de la place, bien que le réglage du cluster soit activé.",
+      "neverOff": "Ce nœud ne décharge jamais un modèle pour faire de la place.",
+      "neverUnknown": "Ce nœud ne décharge jamais un modèle pour faire de la place.",
+      "workerAllow": "Le nœud lui-même est réglé pour décharger les modèles inactifs afin de faire de la place.",
+      "workerNever": "Le nœud lui-même est réglé pour ne jamais décharger un modèle afin de faire de la place."
+    },
+    "what": {
+      "allowed": "Quand il est plein, il décharge un modèle inactif pour faire de la place au nouveau.",
+      "never": "Quand il est plein, un modèle qui ne tient pas ne se charge pas."
+    },
+    "note": "Un modèle en cours d'utilisation n'est jamais déchargé. Un modèle déchargé se recharge à sa prochaine requête.",
+    "clusterSetting": "Réglage du cluster :",
+    "on": "Activé",
+    "off": "Désactivé",
+    "change": "Modifier dans les paramètres",
+    "help": {
+      "summary": "Que signifient Hériter, Autoriser et Jamais ?",
+      "inherit": "Suivre le réglage du cluster. C'est la valeur par défaut, et elle change quand le réglage du cluster change.",
+      "allow": "Décharger ici les modèles inactifs quand il faut de la place, même si le réglage du cluster est désactivé.",
+      "never": "Ne jamais décharger ici un modèle pour faire de la place à un nouveau, même si le réglage du cluster est activé. Les réglages des modèles gardés en mémoire s'appliquent toujours sur ce nœud. À utiliser pour un nœud qui doit garder ses modèles chargés."
+    },
+    "lineLead": "Déchargement des modèles inactifs pour faire de la place :",
+    "clusterOn": "Activé pour le cluster.",
+    "clusterOff": "Désactivé pour le cluster.",
+    "overrides_one": "{{count}} nœud le remplace.",
+    "overrides_other": "{{count}} nœuds le remplacent.",
+    "overridesNone": "Aucun nœud ne le remplace.",
+    "settings": {
+      "default": "Par défaut : désactivé",
+      "follow_one": "{{count}} nœud le suit",
+      "follow_other": "{{count}} nœuds le suivent",
+      "allow_one": "{{count}} l'autorise toujours",
+      "allow_other": "{{count}} l'autorisent toujours",
+      "never_one": "{{count}} ne le fait jamais",
+      "never_other": "{{count}} ne le font jamais",
+      "review": "Vérifier nœud par nœud"
+    }
   }
 }

@@ -731,5 +731,68 @@
       "cluster": "Küme",
       "default": "Varsayılan"
     }
+  },
+  "eviction": {
+    "column": "Boştaki modelleri kaldır",
+    "title": "Yer açmak için boştaki modelleri kaldır",
+    "intro": "Yeni bir model yer istediğinde bu düğümün ne yapacağını seçin. Seçtiğiniz anda kaydedilir.",
+    "readOnly": "Bunu yalnızca bir yönetici değiştirebilir. Geçerli değer aşağıda gösterilir.",
+    "inEffect": "Geçerli",
+    "inherit": "Devral",
+    "allow": "İzin ver",
+    "never": "Asla",
+    "chosen": "(seçili)",
+    "saved": "{{node}} için kaydedildi: {{value}}.",
+    "failed": "{{node}} için kaydedilemedi: {{error}}",
+    "value": {
+      "allowedCluster": "İzinli, kümeden",
+      "allowedNode": "İzinli, bu düğümde ayarlı",
+      "neverNode": "Asla, bu düğümde ayarlı",
+      "neverCluster": "Asla, kümeden"
+    },
+    "why": {
+      "inheritOn": "Bu düğüm, açık olan küme ayarını izler.",
+      "inheritOff": "Bu düğüm, kapalı olan küme ayarını izler.",
+      "inheritUnknown": "Bu düğüm küme ayarını izler.",
+      "allowOn": "Bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "allowOff": "Küme ayarı kapalı olsa da bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "allowUnknown": "Bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "neverOn": "Küme ayarı açık olsa da bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "neverOff": "Bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "neverUnknown": "Bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "workerAllow": "Düğümün kendisi, yer açmak için boştaki modelleri kaldıracak şekilde ayarlı.",
+      "workerNever": "Düğümün kendisi, yer açmak için hiçbir modeli kaldırmayacak şekilde ayarlı."
+    },
+    "what": {
+      "allowed": "Dolduğunda, yenisine yer açmak için boştaki bir modeli kaldırır.",
+      "never": "Dolduğunda, sığmayan bir model yüklenemez."
+    },
+    "note": "Kullanımdaki bir model asla kaldırılmaz. Kaldırılan model bir sonraki istekte yeniden yüklenir.",
+    "clusterSetting": "Küme ayarı:",
+    "on": "Açık",
+    "off": "Kapalı",
+    "change": "Ayarlar'da değiştir",
+    "help": {
+      "summary": "Devral, İzin ver ve Asla ne demek?",
+      "inherit": "Küme ayarını izler. Varsayılandır ve küme ayarı değişince değişir.",
+      "allow": "Küme ayarı kapalı olsa bile yer gerektiğinde burada boştaki modelleri kaldırır.",
+      "never": "Küme ayarı açık olsa bile yeni bir modele yer açmak için burada hiçbir modeli kaldırmaz. Yüklü tutulan modeller ayarları bu düğümde yine geçerlidir. Modellerini yüklü tutması gereken düğümler için kullanın."
+    },
+    "lineLead": "Yer açmak için boştaki modelleri kaldırma:",
+    "clusterOn": "Küme için açık.",
+    "clusterOff": "Küme için kapalı.",
+    "overrides_one": "{{count}} düğüm bunu geçersiz kılıyor.",
+    "overrides_other": "{{count}} düğüm bunu geçersiz kılıyor.",
+    "overridesNone": "Hiçbir düğüm bunu geçersiz kılmıyor.",
+    "settings": {
+      "default": "Varsayılan: kapalı",
+      "follow_one": "{{count}} düğüm bunu izliyor",
+      "follow_other": "{{count}} düğüm bunu izliyor",
+      "allow_one": "{{count}} düğüm her zaman izin veriyor",
+      "allow_other": "{{count}} düğüm her zaman izin veriyor",
+      "never_one": "{{count}} düğüm hiç yapmıyor",
+      "never_other": "{{count}} düğüm hiç yapmıyor",
+      "review": "Düğüm başına gözden geçir"
+    }
   }
 }

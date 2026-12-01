@@ -232,5 +232,68 @@
     "reloadDrain": "se carga en otro nodo sano que encaje mientras este lo sigue sirviendo, y luego deja este nodo. Si no tiene regla y está inactivo (no fijado, sin uso reciente), se elimina en su lugar. Aquí no se compara la memoria libre.",
     "reloadNoneDrain": "no tiene otro nodo sano al que pasar, así que sigue sirviendo aquí hasta el plazo del vaciado y luego se detiene. Si no tiene regla y está inactivo (no fijado, sin uso reciente), se elimina en su lugar.",
     "blockedDrain": "sigue sirviendo aquí hasta el plazo del vaciado y luego se detiene: su regla solo permite {{selector}} y ningún otro nodo sano tiene esas etiquetas."
+  },
+  "eviction": {
+    "column": "Descargar modelos inactivos",
+    "title": "Descargar modelos inactivos para hacer sitio",
+    "intro": "Elige qué hace este nodo cuando un modelo nuevo necesita espacio. Se guarda en cuanto eliges.",
+    "readOnly": "Solo un administrador puede cambiar esto. El valor en vigor se muestra abajo.",
+    "inEffect": "En vigor",
+    "inherit": "Heredar",
+    "allow": "Permitir",
+    "never": "Nunca",
+    "chosen": "(elegido)",
+    "saved": "Guardado para {{node}}: {{value}}.",
+    "failed": "No se pudo guardar para {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Permitido, del clúster",
+      "allowedNode": "Permitido, definido en este nodo",
+      "neverNode": "Nunca, definido en este nodo",
+      "neverCluster": "Nunca, del clúster"
+    },
+    "why": {
+      "inheritOn": "Este nodo sigue el ajuste del clúster, que está activado.",
+      "inheritOff": "Este nodo sigue el ajuste del clúster, que está desactivado.",
+      "inheritUnknown": "Este nodo sigue el ajuste del clúster.",
+      "allowOn": "Este nodo descarga modelos inactivos para hacer sitio.",
+      "allowOff": "Este nodo descarga modelos inactivos para hacer sitio, aunque el ajuste del clúster está desactivado.",
+      "allowUnknown": "Este nodo descarga modelos inactivos para hacer sitio.",
+      "neverOn": "Este nodo nunca descarga un modelo para hacer sitio, aunque el ajuste del clúster está activado.",
+      "neverOff": "Este nodo nunca descarga un modelo para hacer sitio.",
+      "neverUnknown": "Este nodo nunca descarga un modelo para hacer sitio.",
+      "workerAllow": "El propio nodo está configurado para descargar modelos inactivos para hacer sitio.",
+      "workerNever": "El propio nodo está configurado para no descargar nunca un modelo para hacer sitio."
+    },
+    "what": {
+      "allowed": "Cuando está lleno, descarga un modelo inactivo para hacer sitio al nuevo.",
+      "never": "Cuando está lleno, un modelo que no cabe no se carga."
+    },
+    "note": "Un modelo en uso nunca se descarga. Un modelo descargado se vuelve a cargar en su próxima solicitud.",
+    "clusterSetting": "Ajuste del clúster:",
+    "on": "Activado",
+    "off": "Desactivado",
+    "change": "Cambiar en Configuración",
+    "help": {
+      "summary": "¿Qué significan Heredar, Permitir y Nunca?",
+      "inherit": "Seguir el ajuste del clúster. Es el valor por defecto y cambia cuando cambia el ajuste del clúster.",
+      "allow": "Descargar aquí modelos inactivos cuando haga falta espacio, aunque el ajuste del clúster esté desactivado.",
+      "never": "No descargar nunca aquí un modelo para hacer sitio a uno nuevo, aunque el ajuste del clúster esté activado. Los ajustes de modelos mantenidos en memoria siguen aplicándose en este nodo. Úsalo en un nodo que debe mantener sus modelos cargados."
+    },
+    "lineLead": "Descarga de modelos inactivos para hacer sitio:",
+    "clusterOn": "Activada para el clúster.",
+    "clusterOff": "Desactivada para el clúster.",
+    "overrides_one": "{{count}} nodo lo sobrescribe.",
+    "overrides_other": "{{count}} nodos lo sobrescriben.",
+    "overridesNone": "Ningún nodo lo sobrescribe.",
+    "settings": {
+      "default": "Por defecto: desactivado",
+      "follow_one": "{{count}} nodo lo sigue",
+      "follow_other": "{{count}} nodos lo siguen",
+      "allow_one": "{{count}} siempre lo permite",
+      "allow_other": "{{count}} siempre lo permiten",
+      "never_one": "{{count}} nunca lo hace",
+      "never_other": "{{count}} nunca lo hacen",
+      "review": "Revisar por nodo"
+    }
   }
 }

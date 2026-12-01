@@ -232,5 +232,68 @@
     "reloadDrain": "é carregado em outro nó saudável adequado enquanto este continua a servi-lo, e depois deixa este nó. Se não tiver regra e estiver ocioso (não fixado, sem uso recente), é removido em vez disso. A memória livre não é comparada aqui.",
     "reloadNoneDrain": "não tem outro nó saudável para onde ir, então continua servindo aqui até o prazo da drenagem e depois para. Se não tiver regra e estiver ocioso (não fixado, sem uso recente), é removido em vez disso.",
     "blockedDrain": "continua servindo aqui até o prazo da drenagem e depois para: a regra dele só permite {{selector}} e nenhum outro nó saudável tem esses rótulos."
+  },
+  "eviction": {
+    "column": "Descarregar modelos ociosos",
+    "title": "Descarregar modelos ociosos para abrir espaço",
+    "intro": "Escolha o que este nó faz quando um novo modelo precisa de espaço. Salvo assim que você escolhe.",
+    "readOnly": "Só um administrador pode alterar isto. O valor em vigor aparece abaixo.",
+    "inEffect": "Em vigor",
+    "inherit": "Herdar",
+    "allow": "Permitir",
+    "never": "Nunca",
+    "chosen": "(escolhido)",
+    "saved": "Salvo para {{node}}: {{value}}.",
+    "failed": "Não foi possível salvar para {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Permitido, do cluster",
+      "allowedNode": "Permitido, definido neste nó",
+      "neverNode": "Nunca, definido neste nó",
+      "neverCluster": "Nunca, do cluster"
+    },
+    "why": {
+      "inheritOn": "Este nó segue a configuração do cluster, que está ativada.",
+      "inheritOff": "Este nó segue a configuração do cluster, que está desativada.",
+      "inheritUnknown": "Este nó segue a configuração do cluster.",
+      "allowOn": "Este nó descarrega modelos ociosos para abrir espaço.",
+      "allowOff": "Este nó descarrega modelos ociosos para abrir espaço, embora a configuração do cluster esteja desativada.",
+      "allowUnknown": "Este nó descarrega modelos ociosos para abrir espaço.",
+      "neverOn": "Este nó nunca descarrega um modelo para abrir espaço, embora a configuração do cluster esteja ativada.",
+      "neverOff": "Este nó nunca descarrega um modelo para abrir espaço.",
+      "neverUnknown": "Este nó nunca descarrega um modelo para abrir espaço.",
+      "workerAllow": "O próprio nó está configurado para descarregar modelos ociosos e abrir espaço.",
+      "workerNever": "O próprio nó está configurado para nunca descarregar um modelo para abrir espaço."
+    },
+    "what": {
+      "allowed": "Quando está cheio, ele descarrega um modelo ocioso para abrir espaço para o novo.",
+      "never": "Quando está cheio, um modelo que não cabe não é carregado."
+    },
+    "note": "Um modelo em uso nunca é descarregado. Um modelo descarregado é carregado de novo na próxima requisição.",
+    "clusterSetting": "Configuração do cluster:",
+    "on": "Ativada",
+    "off": "Desativada",
+    "change": "Alterar em Configurações",
+    "help": {
+      "summary": "O que significam Herdar, Permitir e Nunca?",
+      "inherit": "Seguir a configuração do cluster. É o padrão e muda quando a configuração do cluster muda.",
+      "allow": "Descarregar aqui modelos ociosos quando precisar de espaço, mesmo que a configuração do cluster esteja desativada.",
+      "never": "Nunca descarregar aqui um modelo para abrir espaço para um novo, mesmo que a configuração do cluster esteja ativada. As configurações de modelos mantidos carregados continuam valendo neste nó. Use em um nó que precisa manter seus modelos carregados."
+    },
+    "lineLead": "Descarregar modelos ociosos para abrir espaço:",
+    "clusterOn": "Ativado para o cluster.",
+    "clusterOff": "Desativado para o cluster.",
+    "overrides_one": "{{count}} nó a substitui.",
+    "overrides_other": "{{count}} nós a substituem.",
+    "overridesNone": "Nenhum nó a substitui.",
+    "settings": {
+      "default": "Padrão: desativado",
+      "follow_one": "{{count}} nó a segue",
+      "follow_other": "{{count}} nós a seguem",
+      "allow_one": "{{count}} sempre a permite",
+      "allow_other": "{{count}} sempre a permitem",
+      "never_one": "{{count}} nunca faz isso",
+      "never_other": "{{count}} nunca fazem isso",
+      "review": "Revisar por nó"
+    }
   }
 }

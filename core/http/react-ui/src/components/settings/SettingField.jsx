@@ -8,6 +8,7 @@ import {
 import { displayValue } from '../../utils/settingsPending'
 import LibrarySourcesField from './LibrarySourcesField'
 import HostListField from './HostListField'
+import EvictionMeta from './EvictionMeta'
 
 // What applying the field does, in words. Only a field the code speaks about
 // has a hint (see settingsSchema.js); the others say nothing.
@@ -186,6 +187,7 @@ export default function SettingField({ field, settings, onChange, assets, showWh
       <div className="st-row__main">
         <div className="st-row__title">
           <label id={labelId} htmlFor={field.kind === 'bool' ? undefined : id} className="st-row__label">{labelOf(field)}</label>
+          {field.tag && <span className="st-tag">{field.tag}</span>}
           {pending && <span className="st-tag" data-tone="draft">Draft</span>}
           {changed && <span className="st-tag" data-tone="changed">Changed</span>}
         </div>
@@ -202,6 +204,7 @@ export default function SettingField({ field, settings, onChange, assets, showWh
               <button type="button" className="st-reset" onClick={() => onChange(setValue(field, settings, field.default))}>Reset</button>
             </span>
           )}
+          {field.key === 'distributed_memory_eviction' && <EvictionMeta settings={settings} />}
           {disabled && <span className="st-note">Needs the setting above it</span>}
         </div>
       </div>

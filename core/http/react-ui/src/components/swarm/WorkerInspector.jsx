@@ -9,6 +9,7 @@ import { formatBytes, timeAgo } from '../nodes/nodeStatus'
 import { Button, StatusChip } from '../ui'
 import Icon from '../Icon'
 import ConnectionChips from './ConnectionChips'
+import NodeEviction from './NodeEviction'
 import SplitServerSwitch from './SplitServerSwitch'
 import { NodePicker, NodeRelay, PathChip } from './SplitParts'
 import { limitsRelay, slowAction, stateOf } from './splitWorkersModel'
@@ -54,7 +55,7 @@ function RouteHealth({ connection, weight, node }) {
 // runs, the facts about it, and the actions that apply to its state. The full
 // page stays one link away.
 export default function WorkerInspector({
-  node, nodes, rows, reasons, busy, weights, updates, onApprove, onDrain, onResume, onRemove, onUpdate, onChanged, addToast,
+  node, nodes, rows, reasons, busy, weights, cluster, canEdit, updates, onApprove, onDrain, onResume, onRemove, onUpdate, onChanged, addToast,
 }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
@@ -97,6 +98,8 @@ export default function WorkerInspector({
           ? <Tile label={t('inspector.cpu')} value={`${Math.round(cpu)}%`} note={t('inspector.cores', { count: Math.round((node.cpu_logical_cores * cpu) / 100) })} />
           : <Tile label={t('inspector.cpu')} value="—" note={t('table.noReading')} />}
       </div>
+
+      {node.node_type !== 'agent' && <NodeEviction node={node} cluster={cluster} canEdit={canEdit} onChanged={onChanged} addToast={addToast} />}
 
       <section className="wk-insp__sec" aria-label={tc('inspector.connections')} data-testid="inspector-connections">
         <h3 className="wk-kick">{tc('inspector.connections')}</h3>

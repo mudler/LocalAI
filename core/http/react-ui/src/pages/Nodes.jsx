@@ -1,15 +1,17 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { nodesApi } from '../utils/api'
+import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
 import { DISTRIBUTED_COMMAND, attentionOf, memoryOf, updateTargets, updateTargetsForNode } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useSplitManagement } from '../hooks/useSplitManagement'
+import { useAuth } from '../context/AuthContext'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
+import { clusterEviction, evictionCounts, canEditEviction } from '../components/nodes/nodeEviction'
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
@@ -55,6 +57,8 @@ export default function Nodes() {
   const cluster = useClusterSettings({ enabled: loadStatus === 'ready' })
   const m = useSplitManagement({ addToast, nodes: loadStatus === 'ready' ? nodes : undefined, enabled: loadStatus === 'ready' })
   const phone = usePhone()
+  const { isAdmin } = useAuth()
+  const canEdit = canEditEviction(isAdmin)
   // Below this width the inspector is a sheet that a chosen row opens, not a column.
   const stacked = usePhone('(max-width: 1199px)')
 
@@ -76,6 +80,15 @@ export default function Nodes() {
   const [confirmNode, setConfirmNode] = useState(null)
   const [oneBusy, setOneBusy] = useState(false)
   const [clusterOpen, setClusterOpen] = useState(false)
+  // The Settings switch that nodes follow, read once and again after a change
+  // of the nodes (it is not part of the node list).
+  const [clusterSettings, setClusterSettings] = useState(null)
+  useEffect(() => {
+    if (loadStatus !== 'ready') return undefined
+    let live = true
+    settingsApi.get().then(data => { if (live) setClusterSettings(data) }).catch(() => {})
+    return () => { live = false }
+  }, [loadStatus])
 
   // Phones do not draw the map: a tangle of lines is no use at 390 px.
   const shownView = phone && view === 'map' ? 'list' : view
@@ -235,6 +248,8 @@ export default function Nodes() {
     )
   }
 
+  const evictionCluster = clusterEviction(clusterSettings, nodes)
+  const evictionTotals = evictionCounts(nodes)
   const inspector = inspected && (isSplit(inspected)
     ? <SplitInspector worker={inspected._split} m={m} />
     : (
@@ -246,6 +261,8 @@ export default function Nodes() {
         rows={replicas.rows.filter(row => row.node_id === inspected.id)}
         reasons={reasons.get(inspected.id)}
         weights={cluster.data}
+        cluster={evictionCluster}
+        canEdit={canEdit}
         busy={oneBusy}
         updates={inspectedNodeTargets?.pairs.length || 0}
         onUpdate={() => planFor(inspectedNodeTargets.pairs)}
@@ -282,6 +299,15 @@ export default function Nodes() {
         <Callout tone="error" role="alert" title={t('nodes.stale')} actions={<Button size="sm" icon="refresh" onClick={refetch}>{t('nodes.retry')}</Button>} />
       )}
       <SplitCallout m={m} />
+      <p className="wk-evict-line" data-testid="eviction-line">
+        <Icon name="swap" />
+        <span>
+          {t('eviction.lineLead')}{' '}
+          {evictionCluster !== null && <strong>{evictionCluster ? t('eviction.clusterOn') : t('eviction.clusterOff')}</strong>}{' '}
+          {evictionTotals.override > 0 ? t('eviction.overrides', { count: evictionTotals.override }) : t('eviction.overridesNone')}
+        </span>
+        <Link className="dk-link" to="/app/settings?group=memory#settings-field-distributed_memory_eviction">{t('eviction.change')}</Link>
+      </p>
 
       <AdminFilterBar
         search={{ value: query, onChange: setQuery, label: tc('page.search'), placeholder: tc('page.searchPlaceholder') }}

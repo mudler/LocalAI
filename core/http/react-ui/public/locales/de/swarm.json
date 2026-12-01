@@ -232,5 +232,68 @@
     "reloadDrain": "wird auf einem anderen passenden gesunden Knoten geladen, während dieser es weiter bedient, und verlässt dann diesen Knoten. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt. Freier Speicher wird hier nicht verglichen.",
     "reloadNoneDrain": "hat keinen anderen gesunden Knoten, auf den es wechseln kann, und bedient daher hier weiter bis zur Frist der Entleerung, dann stoppt es. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt.",
     "blockedDrain": "bedient hier weiter bis zur Frist der Entleerung, dann stoppt es: seine Regel erlaubt nur {{selector}}, und kein anderer gesunder Knoten hat diese Labels."
+  },
+  "eviction": {
+    "column": "Leerlaufende Modelle entladen",
+    "title": "Leerlaufende Modelle entladen, um Platz zu schaffen",
+    "intro": "Lege fest, was dieser Knoten tut, wenn ein neues Modell Platz braucht. Wird gespeichert, sobald du wählst.",
+    "readOnly": "Nur ein Administrator kann das ändern. Der geltende Wert steht unten.",
+    "inEffect": "Gilt aktuell",
+    "inherit": "Erben",
+    "allow": "Erlauben",
+    "never": "Nie",
+    "chosen": "(gewählt)",
+    "saved": "Für {{node}} gespeichert: {{value}}.",
+    "failed": "Speichern für {{node}} fehlgeschlagen: {{error}}",
+    "value": {
+      "allowedCluster": "Erlaubt, vom Cluster",
+      "allowedNode": "Erlaubt, auf diesem Knoten gesetzt",
+      "neverNode": "Nie, auf diesem Knoten gesetzt",
+      "neverCluster": "Nie, vom Cluster"
+    },
+    "why": {
+      "inheritOn": "Dieser Knoten folgt der Cluster-Einstellung, die an ist.",
+      "inheritOff": "Dieser Knoten folgt der Cluster-Einstellung, die aus ist.",
+      "inheritUnknown": "Dieser Knoten folgt der Cluster-Einstellung.",
+      "allowOn": "Dieser Knoten entlädt leerlaufende Modelle, um Platz zu schaffen.",
+      "allowOff": "Dieser Knoten entlädt leerlaufende Modelle, um Platz zu schaffen, obwohl die Cluster-Einstellung aus ist.",
+      "allowUnknown": "Dieser Knoten entlädt leerlaufende Modelle, um Platz zu schaffen.",
+      "neverOn": "Dieser Knoten entlädt nie ein Modell, um Platz zu schaffen, obwohl die Cluster-Einstellung an ist.",
+      "neverOff": "Dieser Knoten entlädt nie ein Modell, um Platz zu schaffen.",
+      "neverUnknown": "Dieser Knoten entlädt nie ein Modell, um Platz zu schaffen.",
+      "workerAllow": "Der Knoten selbst ist so eingestellt, dass er leerlaufende Modelle entlädt, um Platz zu schaffen.",
+      "workerNever": "Der Knoten selbst ist so eingestellt, dass er nie ein Modell entlädt, um Platz zu schaffen."
+    },
+    "what": {
+      "allowed": "Wenn er voll ist, entlädt er ein leerlaufendes Modell, um Platz für das neue zu schaffen.",
+      "never": "Wenn er voll ist, lässt sich ein Modell, das nicht passt, nicht laden."
+    },
+    "note": "Ein Modell, das in Gebrauch ist, wird nie entladen. Ein entladenes Modell wird bei der nächsten Anfrage wieder geladen.",
+    "clusterSetting": "Cluster-Einstellung:",
+    "on": "An",
+    "off": "Aus",
+    "change": "In den Einstellungen ändern",
+    "help": {
+      "summary": "Was bedeuten Erben, Erlauben und Nie?",
+      "inherit": "Der Cluster-Einstellung folgen. Das ist der Standard, und er ändert sich mit der Cluster-Einstellung.",
+      "allow": "Hier leerlaufende Modelle entladen, wenn Platz gebraucht wird, auch wenn die Cluster-Einstellung aus ist.",
+      "never": "Hier nie ein Modell entladen, um Platz für ein neues zu schaffen, auch wenn die Cluster-Einstellung an ist. Die Einstellungen unter „Geladene Modelle“ gelten auf diesem Knoten weiter. Nutze das für einen Knoten, der seine Modelle geladen lassen muss."
+    },
+    "lineLead": "Leerlaufende Modelle entladen, um Platz zu schaffen:",
+    "clusterOn": "An für den Cluster.",
+    "clusterOff": "Aus für den Cluster.",
+    "overrides_one": "{{count}} Knoten überschreibt es.",
+    "overrides_other": "{{count}} Knoten überschreiben es.",
+    "overridesNone": "Kein Knoten überschreibt es.",
+    "settings": {
+      "default": "Standard: aus",
+      "follow_one": "{{count}} Knoten folgt dem",
+      "follow_other": "{{count}} Knoten folgen dem",
+      "allow_one": "{{count}} erlaubt es immer",
+      "allow_other": "{{count}} erlauben es immer",
+      "never_one": "{{count}} tut es nie",
+      "never_other": "{{count}} tun es nie",
+      "review": "Pro Knoten prüfen"
+    }
   }
 }

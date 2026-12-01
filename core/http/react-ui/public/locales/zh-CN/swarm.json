@@ -731,5 +731,68 @@
       "cluster": "集群",
       "default": "默认"
     }
+  },
+  "eviction": {
+    "column": "卸载空闲模型",
+    "title": "卸载空闲模型以腾出空间",
+    "intro": "选择新模型需要空间时，此节点怎么做。选择后立即保存。",
+    "readOnly": "只有管理员可以更改。当前生效的值显示在下方。",
+    "inEffect": "当前生效",
+    "inherit": "继承",
+    "allow": "允许",
+    "never": "从不",
+    "chosen": "（已选）",
+    "saved": "已为 {{node}} 保存：{{value}}。",
+    "failed": "无法为 {{node}} 保存：{{error}}",
+    "value": {
+      "allowedCluster": "允许，来自集群",
+      "allowedNode": "允许，在此节点上设置",
+      "neverNode": "从不，在此节点上设置",
+      "neverCluster": "从不，来自集群"
+    },
+    "why": {
+      "inheritOn": "此节点遵循集群设置，该设置为开启。",
+      "inheritOff": "此节点遵循集群设置，该设置为关闭。",
+      "inheritUnknown": "此节点遵循集群设置。",
+      "allowOn": "此节点会卸载空闲模型以腾出空间。",
+      "allowOff": "虽然集群设置为关闭，此节点仍会卸载空闲模型以腾出空间。",
+      "allowUnknown": "此节点会卸载空闲模型以腾出空间。",
+      "neverOn": "虽然集群设置为开启，此节点从不为腾出空间而卸载模型。",
+      "neverOff": "此节点从不为腾出空间而卸载模型。",
+      "neverUnknown": "此节点从不为腾出空间而卸载模型。",
+      "workerAllow": "节点本身被设置为卸载空闲模型以腾出空间。",
+      "workerNever": "节点本身被设置为从不为腾出空间而卸载模型。"
+    },
+    "what": {
+      "allowed": "满载时，它会卸载一个空闲模型，为新模型腾出空间。",
+      "never": "满载时，放不下的模型会加载失败。"
+    },
+    "note": "正在使用的模型从不会被卸载。已卸载的模型会在下次请求时重新加载。",
+    "clusterSetting": "集群设置：",
+    "on": "开启",
+    "off": "关闭",
+    "change": "在设置中更改",
+    "help": {
+      "summary": "“继承”“允许”“从不”是什么意思？",
+      "inherit": "遵循集群设置。这是默认值，会随集群设置的变化而变化。",
+      "allow": "即使集群设置为关闭，需要空间时也在此处卸载空闲模型。",
+      "never": "即使集群设置为开启，也从不在此处为新模型卸载模型。“保持加载的模型”设置在此节点上仍然有效。适用于必须保持模型加载的节点。"
+    },
+    "lineLead": "卸载空闲模型以腾出空间：",
+    "clusterOn": "集群已开启。",
+    "clusterOff": "集群已关闭。",
+    "overrides_one": "{{count}} 个节点覆盖了它。",
+    "overrides_other": "{{count}} 个节点覆盖了它。",
+    "overridesNone": "没有节点覆盖它。",
+    "settings": {
+      "default": "默认：关闭",
+      "follow_one": "{{count}} 个节点遵循此项",
+      "follow_other": "{{count}} 个节点遵循此项",
+      "allow_one": "{{count}} 个始终允许",
+      "allow_other": "{{count}} 个始终允许",
+      "never_one": "{{count}} 个从不执行",
+      "never_other": "{{count}} 个从不执行",
+      "review": "按节点查看"
+    }
   }
 }

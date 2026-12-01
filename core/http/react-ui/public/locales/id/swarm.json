@@ -232,5 +232,68 @@
     "reloadDrain": "dimuat di node sehat lain yang cocok sementara node ini tetap melayaninya, lalu meninggalkan node ini. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus. Memori bebas tidak dibandingkan di sini.",
     "reloadNoneDrain": "tidak punya node sehat lain untuk berpindah, jadi tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus.",
     "blockedDrain": "tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti: aturannya hanya mengizinkan {{selector}} dan tidak ada node sehat lain yang memiliki label tersebut."
+  },
+  "eviction": {
+    "column": "Lepas model menganggur",
+    "title": "Lepas model menganggur untuk memberi ruang",
+    "intro": "Pilih apa yang dilakukan node ini saat model baru butuh ruang. Disimpan begitu Anda memilih.",
+    "readOnly": "Hanya administrator yang dapat mengubahnya. Nilai yang berlaku ditampilkan di bawah.",
+    "inEffect": "Berlaku",
+    "inherit": "Ikuti",
+    "allow": "Izinkan",
+    "never": "Jangan pernah",
+    "chosen": "(dipilih)",
+    "saved": "Disimpan untuk {{node}}: {{value}}.",
+    "failed": "Gagal menyimpan untuk {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Diizinkan, dari kluster",
+      "allowedNode": "Diizinkan, diatur di node ini",
+      "neverNode": "Jangan pernah, diatur di node ini",
+      "neverCluster": "Jangan pernah, dari kluster"
+    },
+    "why": {
+      "inheritOn": "Node ini mengikuti pengaturan kluster, yang aktif.",
+      "inheritOff": "Node ini mengikuti pengaturan kluster, yang nonaktif.",
+      "inheritUnknown": "Node ini mengikuti pengaturan kluster.",
+      "allowOn": "Node ini melepas model menganggur untuk memberi ruang.",
+      "allowOff": "Node ini melepas model menganggur untuk memberi ruang, meskipun pengaturan kluster nonaktif.",
+      "allowUnknown": "Node ini melepas model menganggur untuk memberi ruang.",
+      "neverOn": "Node ini tidak pernah melepas model untuk memberi ruang, meskipun pengaturan kluster aktif.",
+      "neverOff": "Node ini tidak pernah melepas model untuk memberi ruang.",
+      "neverUnknown": "Node ini tidak pernah melepas model untuk memberi ruang.",
+      "workerAllow": "Node itu sendiri diatur untuk melepas model menganggur guna memberi ruang.",
+      "workerNever": "Node itu sendiri diatur untuk tidak pernah melepas model guna memberi ruang."
+    },
+    "what": {
+      "allowed": "Saat penuh, node melepas model yang menganggur untuk memberi ruang bagi model baru.",
+      "never": "Saat penuh, model yang tidak muat gagal dimuat."
+    },
+    "note": "Model yang sedang dipakai tidak pernah dilepas. Model yang dilepas dimuat lagi pada permintaan berikutnya.",
+    "clusterSetting": "Pengaturan kluster:",
+    "on": "Aktif",
+    "off": "Nonaktif",
+    "change": "Ubah di Pengaturan",
+    "help": {
+      "summary": "Apa arti Ikuti, Izinkan, dan Jangan pernah?",
+      "inherit": "Ikuti pengaturan kluster. Ini bawaan, dan berubah saat pengaturan kluster berubah.",
+      "allow": "Lepas model menganggur di sini saat butuh ruang, meskipun pengaturan kluster nonaktif.",
+      "never": "Jangan pernah melepas model di sini untuk memberi ruang bagi model baru, meskipun pengaturan kluster aktif. Pengaturan model yang tetap dimuat tetap berlaku di node ini. Pakai untuk node yang harus menjaga modelnya tetap dimuat."
+    },
+    "lineLead": "Melepas model menganggur untuk memberi ruang:",
+    "clusterOn": "Aktif untuk kluster.",
+    "clusterOff": "Nonaktif untuk kluster.",
+    "overrides_one": "{{count}} node menimpanya.",
+    "overrides_other": "{{count}} node menimpanya.",
+    "overridesNone": "Tidak ada node yang menimpanya.",
+    "settings": {
+      "default": "Bawaan: nonaktif",
+      "follow_one": "{{count}} node mengikutinya",
+      "follow_other": "{{count}} node mengikutinya",
+      "allow_one": "{{count}} node selalu mengizinkannya",
+      "allow_other": "{{count}} node selalu mengizinkannya",
+      "never_one": "{{count}} node tidak pernah melakukannya",
+      "never_other": "{{count}} node tidak pernah melakukannya",
+      "review": "Tinjau per node"
+    }
   }
 }

@@ -7,6 +7,7 @@ import { formatBytes, timeAgo } from '../nodes/nodeStatus'
 import { cssVars } from '../../utils/modelLedger'
 import { Button, StatusChip } from '../ui'
 import ConnectionChips from './ConnectionChips'
+import EvictionTag from '../nodes/EvictionTag'
 
 const TONE = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
 
@@ -92,6 +93,7 @@ export default function WorkerRoster({
           ))}
         </div>
         <div className="wk-row__conns"><ConnectionChips connections={nodeConnections(node)} label={tc('conn.of', { name: node.name })} /></div>
+        <div className="wk-row__evict">{node.node_type !== 'agent' && node.distributed_memory_eviction ? <EvictionTag node={node} /> : null}</div>
         <div className="wk-row__use"><Usage node={node} down={down} t={t} /></div>
         <div className="wk-row__seen" data-late={down ? '' : undefined}>
           {nodeLifecycleAction(node.status) === 'approve'
@@ -128,6 +130,7 @@ export default function WorkerRoster({
         </button>
         <div className="wk-row__state"><StatusChip tone={state.tone} dot>{t(`split.state.${state.key}`)}</StatusChip></div>
         <div className="wk-row__conns"><ConnectionChips connections={splitConnections(worker)} label={tc('conn.of', { name: row.name })} /></div>
+        <div className="wk-row__evict" aria-hidden="true" />
         <div className="wk-row__use">
           <span className="wk-row__none">{worker.memory_bytes > 0 ? tc('roster.lends', { memory: formatBytes(worker.memory_bytes) }) : t('table.noReading')}</span>
         </div>
@@ -151,6 +154,7 @@ export default function WorkerRoster({
         <span className="wk-head__main">{tc('roster.worker')}</span>
         <span className="wk-head__state">{tc('roster.state')}</span>
         <span className="wk-head__conns">{tc('roster.connections')}</span>
+        <span className="wk-head__evict">{t('eviction.column')}</span>
         <span className="wk-head__use">{tc('roster.load')}</span>
         <span className="wk-head__seen">{tc('roster.seen')}</span>
       </div>
