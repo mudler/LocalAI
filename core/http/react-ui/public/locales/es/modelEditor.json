@@ -124,6 +124,10 @@
             "options_spec_lookup_cache_dynamic": "Archivo de caché n-gram dinámica",
             "draft_model": "Archivo del modelo borrador",
             "options_spec_max_streams": "Pausar el borrador con más de N flujos",
+            "options_localai_pdl_stage": "Precarga de pesos en CUDA",
+            "options_localai_moe_group_small": "Expertos MoE compartidos en CUDA",
+            "options_localai_rdna35_q6k_mmq": "Matmul cuantizado Q6_K en ROCm",
+            "options_localai_rdna35_fa_wmma_nogqa": "Atención del prompt sin GQA en ROCm",
             "options_localai_metal_moe_fewrow": "Expertos MoE compartidos en Metal",
             "options_localai_metal_fa_gqa": "Atención de decodificación GQA en Metal",
             "options_spec_adaptive": "Longitud de borrador adaptativa"
@@ -208,10 +212,6 @@
             "lowVram": {
                 "name": "Poca VRAM",
                 "text": "Contexto de 4K, caché KV de 4 bits y un microlote pequeño."
-            },
-            "upstream": {
-                "name": "llama.cpp original",
-                "text": "Todos los parches de velocidad de LocalAI desactivados, para comparar o depurar frente a llama.cpp original."
             }
         },
         "applied": {
@@ -382,6 +382,20 @@
                 "text": "llama.cpp ajusta el modelo a la memoria libre al cargarlo: cuántas capas van a la GPU y qué expertos MoE quedan en la memoria del sistema.",
                 "bestFor": "La mayoría de los modelos. Cámbialo solo para ubicar el modelo a mano.",
                 "line": "llama.cpp ubica el modelo según la memoria libre al cargarlo."
+            },
+            "patchesRecommended": {
+                "name": "Recomendado (predeterminado)",
+                "short": "Recomendado (predeterminado)",
+                "text": "Cada parche de velocidad de LocalAI hace lo que dice su propio valor predeterminado: se ejecuta en el hardware donde fue más rápido y en ningún otro.",
+                "bestFor": "La mayoría de los modelos.",
+                "line": "Cada parche decide por sí mismo. En el archivo del modelo no queda ningún interruptor."
+            },
+            "patchesUpstream": {
+                "name": "llama.cpp original",
+                "short": "llama.cpp original",
+                "text": "Todos los parches de velocidad de LocalAI desactivados, para comparar o depurar frente a llama.cpp original.",
+                "bestFor": "Comparaciones de velocidad e informes de errores.",
+                "line": "Todos los parches están desactivados. El modelo usa el código original."
             }
         },
         "choiceHints": {
@@ -540,12 +554,19 @@
         },
         "more": "Más",
         "groupLeads": {
-            "localai_patches": "Los cambios propios de LocalAI en llama.cpp. Cada uno funciona solo en el hardware que indica y no hace nada en otro. Desactiva uno para comparar con llama.cpp original. El cambio se aplica la próxima vez que se carga el modelo."
+            "localai_patches": "Los cambios propios de LocalAI en llama.cpp. Cada uno funciona solo en el hardware que indica y no hace nada en otro. Recomendado deja cada parche en su valor predeterminado; llama.cpp original los desactiva todos, para comparar. El cambio se aplica la próxima vez que se carga el modelo."
         },
         "fieldHints": {
+            "options_localai_pdl_stage": "El kernel mat-vec cuantizado precarga sus pesos en la L2 antes de esperar al kernel anterior. Decodificación de un 3 % a un 14 % más rápida en GB10 y cerca de un 6 % en Thor, con resultados idénticos.",
+            "options_localai_moe_group_small": "Modelos MoE con 2 a 8 tokens por paso: cada experto se lee una sola vez para todos los tokens enviados a él. Automático lo usa solo con expertos MXFP4 en GB10, donde gpt-oss-20b decodificó de un 6,5 % a un 12,3 % más rápido con 4 a 8 flujos. Activado lo usa con todos los tipos admitidos en cualquier GPU, lo que fue más lento en Thor. Desactivado usa el código original.",
+            "options_localai_rdna35_q6k_mmq": "Los pesos Q6_K con 257 a 512 tokens de prompt usan el kernel de matmul cuantizado en lugar de una descuantización y un matmul de hipBLAS. Procesamiento del prompt de un 8,7 % a un 10,1 % más rápido con un modelo Q6_K de 8B en Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Los modelos sin atención de consulta agrupada (GQA), como OLMoE, ejecutan la atención del prompt en el kernel WMMA de atención flash. Procesamiento del prompt de un 2 % a un 6 % más rápido con OLMoE en Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelos MoE con expertos Q8_0: de 8 a 31 tokens enviados al mismo experto comparten una sola lectura de sus pesos. OLMoE decodificó de 1,5 a 1,7 veces más rápido con 8 a 16 secuencias.",
             "options_localai_metal_fa_gqa": "La atención de decodificación lee cada elemento K/V una vez para todas las cabezas de consulta de un grupo GQA, desde una KV de 4096 tokens. Hasta 1,10 veces más rápido con un contexto de 32K."
         },
-        "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada."
+        "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada.",
+        "patches": {
+            "title": "Perfil"
+        }
     }
 }

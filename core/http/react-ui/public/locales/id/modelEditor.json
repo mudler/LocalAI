@@ -160,6 +160,10 @@
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamis",
             "draft_model": "Berkas model draf",
             "options_spec_max_streams": "Jeda draf di atas N aliran",
+            "options_localai_pdl_stage": "Prefetch bobot di CUDA",
+            "options_localai_moe_group_small": "Berbagi expert MoE di CUDA",
+            "options_localai_rdna35_q6k_mmq": "Matmul terkuantisasi Q6_K di ROCm",
+            "options_localai_rdna35_fa_wmma_nogqa": "Attention prompt tanpa GQA di ROCm",
             "options_localai_metal_moe_fewrow": "Berbagi expert MoE di Metal",
             "options_localai_metal_fa_gqa": "Attention dekode GQA di Metal",
             "options_spec_adaptive": "Panjang draf adaptif"
@@ -244,10 +248,6 @@
             "lowVram": {
                 "name": "VRAM rendah",
                 "text": "Konteks 4K, cache KV 4-bit, dan micro-batch kecil."
-            },
-            "upstream": {
-                "name": "llama.cpp asli",
-                "text": "Semua patch kecepatan LocalAI dimatikan, untuk membandingkan atau men-debug terhadap llama.cpp asli."
             }
         },
         "applied": {
@@ -418,6 +418,20 @@
                 "text": "llama.cpp menyesuaikan model dengan memori bebas saat memuat: berapa layer ke GPU, dan expert MoE mana yang tetap di memori sistem.",
                 "bestFor": "Sebagian besar model. Ubah hanya untuk menempatkan model secara manual.",
                 "line": "llama.cpp menempatkan model sesuai memori bebas saat memuat."
+            },
+            "patchesRecommended": {
+                "name": "Disarankan (bawaan)",
+                "short": "Disarankan (bawaan)",
+                "text": "Setiap patch kecepatan LocalAI melakukan apa yang dikatakan nilai bawaannya sendiri: berjalan di perangkat keras tempat ia terukur lebih cepat, dan tidak di tempat lain.",
+                "bestFor": "Sebagian besar model.",
+                "line": "Setiap patch memutuskan sendiri. Tidak ada saklar yang diatur di berkas model."
+            },
+            "patchesUpstream": {
+                "name": "llama.cpp asli",
+                "short": "llama.cpp asli",
+                "text": "Semua patch kecepatan LocalAI dimatikan, untuk membandingkan atau men-debug terhadap llama.cpp asli.",
+                "bestFor": "Perbandingan kecepatan dan laporan bug.",
+                "line": "Semua patch dimatikan. Model memakai kode asli."
             }
         },
         "choiceHints": {
@@ -576,12 +590,19 @@
         },
         "more": "Selengkapnya",
         "groupLeads": {
-            "localai_patches": "Perubahan LocalAI sendiri pada llama.cpp. Masing-masing hanya bekerja pada perangkat keras yang disebutkan dan tidak berpengaruh di tempat lain. Matikan salah satunya untuk membandingkan dengan llama.cpp asli. Perubahan berlaku saat model dimuat berikutnya."
+            "localai_patches": "Perubahan LocalAI sendiri pada llama.cpp. Masing-masing hanya bekerja pada perangkat keras yang disebutkan dan tidak berpengaruh di tempat lain. Disarankan membiarkan tiap patch pada nilai bawaannya; llama.cpp asli mematikan semuanya, untuk membandingkan. Perubahan berlaku saat model dimuat berikutnya."
         },
         "fieldHints": {
+            "options_localai_pdl_stage": "Kernel mat-vec terkuantisasi memuat bobotnya lebih dulu ke L2 sebelum menunggu kernel sebelumnya. Dekode 3 sampai 14% lebih cepat di GB10 dan sekitar 6% di Thor, dengan hasil identik.",
+            "options_localai_moe_group_small": "Model MoE dengan 2 sampai 8 token per langkah: setiap expert dibaca sekali untuk semua token yang diarahkan ke sana. Otomatis hanya menjalankannya untuk expert MXFP4 di GB10, tempat gpt-oss-20b mendekode 6,5 sampai 12,3% lebih cepat dengan 4 sampai 8 stream. Aktif menjalankannya untuk setiap tipe yang didukung di setiap GPU, yang lebih lambat di Thor. Nonaktif menjalankan kode asli.",
+            "options_localai_rdna35_q6k_mmq": "Bobot Q6_K dengan 257 sampai 512 token prompt memakai kernel matmul terkuantisasi, bukan dekuantisasi lalu matmul hipBLAS. Pemrosesan prompt 8,7 sampai 10,1% lebih cepat untuk model Q6_K 8B di Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Model tanpa grouped-query attention, seperti OLMoE, menjalankan attention prompt di kernel flash attention WMMA. Pemrosesan prompt 2 sampai 6% lebih cepat untuk OLMoE di Strix Halo.",
             "options_localai_metal_moe_fewrow": "Model MoE dengan expert Q8_0: 8 sampai 31 token yang diarahkan ke expert yang sama berbagi satu kali baca bobotnya. OLMoE mendekode 1,5 sampai 1,7x lebih cepat pada 8 sampai 16 sekuens.",
             "options_localai_metal_fa_gqa": "Attention dekode membaca setiap elemen K/V sekali untuk semua head query dalam satu grup GQA, mulai dari KV 4096 token. Hingga 1,10x lebih cepat pada konteks 32K."
         },
-        "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh."
+        "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh.",
+        "patches": {
+            "title": "Profil"
+        }
     }
 }

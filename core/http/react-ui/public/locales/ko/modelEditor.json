@@ -124,6 +124,10 @@
             "options_spec_lookup_cache_dynamic": "동적 n-gram 캐시 파일",
             "draft_model": "초안 모델 파일",
             "options_spec_max_streams": "스트림이 N개를 넘으면 초안 일시 중지",
+            "options_localai_pdl_stage": "CUDA 가중치 사전 읽기",
+            "options_localai_moe_group_small": "CUDA MoE 전문가 공유",
+            "options_localai_rdna35_q6k_mmq": "ROCm Q6_K 양자화 행렬곱",
+            "options_localai_rdna35_fa_wmma_nogqa": "ROCm GQA 없는 프롬프트 어텐션",
             "options_localai_metal_moe_fewrow": "Metal MoE 전문가 공유",
             "options_localai_metal_fa_gqa": "Metal GQA 디코드 어텐션",
             "options_spec_adaptive": "적응형 초안 길이"
@@ -208,10 +212,6 @@
             "lowVram": {
                 "name": "적은 VRAM",
                 "text": "4K 컨텍스트, 4비트 KV 캐시, 작은 마이크로배치."
-            },
-            "upstream": {
-                "name": "원본 llama.cpp",
-                "text": "LocalAI 속도 패치를 모두 꺼서 원본 llama.cpp와 비교하거나 디버그합니다."
             }
         },
         "applied": {
@@ -382,6 +382,20 @@
                 "text": "llama.cpp가 모델을 불러올 때 남은 메모리에 맞춥니다. GPU에 올릴 레이어 수와 시스템 메모리에 둘 MoE 전문가를 정합니다.",
                 "bestFor": "대부분의 모델. 모델을 직접 배치할 때만 바꾸세요.",
                 "line": "llama.cpp가 불러올 때 남은 메모리에 맞게 모델을 배치합니다."
+            },
+            "patchesRecommended": {
+                "name": "권장 (기본값)",
+                "short": "권장 (기본값)",
+                "text": "모든 LocalAI 속도 패치가 자체 기본값대로 동작합니다. 더 빠르게 측정된 하드웨어에서만 실행되고 다른 곳에서는 실행되지 않습니다.",
+                "bestFor": "대부분의 모델.",
+                "line": "각 패치가 스스로 정합니다. 모델 파일에는 스위치가 설정되지 않습니다."
+            },
+            "patchesUpstream": {
+                "name": "원본 llama.cpp",
+                "short": "원본 llama.cpp",
+                "text": "LocalAI 속도 패치를 모두 꺼서 원본 llama.cpp와 비교하거나 디버그합니다.",
+                "bestFor": "속도 비교와 버그 보고.",
+                "line": "모든 패치가 꺼집니다. 모델이 원본 코드로 실행됩니다."
             }
         },
         "choiceHints": {
@@ -540,12 +554,19 @@
         },
         "more": "더 보기",
         "groupLeads": {
-            "localai_patches": "LocalAI가 llama.cpp에 직접 넣은 변경입니다. 각 변경은 표시된 하드웨어에서만 동작하고 다른 곳에서는 아무 일도 하지 않습니다. 원본 llama.cpp와 비교하려면 하나를 끄세요. 변경은 모델을 다음에 불러올 때 적용됩니다."
+            "localai_patches": "LocalAI가 llama.cpp에 직접 넣은 변경입니다. 각 변경은 표시된 하드웨어에서만 동작하고 다른 곳에서는 아무 일도 하지 않습니다. 권장은 각 패치를 자체 기본값에 맡기고, 원본 llama.cpp는 비교를 위해 모두 끕니다. 변경은 모델을 다음에 불러올 때 적용됩니다."
         },
         "fieldHints": {
+            "options_localai_pdl_stage": "양자화 mat-vec 커널이 이전 커널을 기다리기 전에 가중치를 L2에 미리 읽어 둡니다. 디코드가 GB10에서 3~14%, Thor에서 약 6% 빨라지고 결과는 같습니다.",
+            "options_localai_moe_group_small": "스텝당 토큰이 2~8개인 MoE 모델: 각 전문가를 그쪽으로 보내진 모든 토큰이 한 번만 읽어 공유합니다. 자동은 GB10의 MXFP4 전문가에만 적용하며, gpt-oss-20b가 스트림 4~8개에서 6.5~12.3% 빠르게 디코드했습니다. 켜기는 모든 GPU의 지원되는 모든 타입에 적용하며 Thor에서는 더 느렸습니다. 끄기는 원본 코드를 실행합니다.",
+            "options_localai_rdna35_q6k_mmq": "프롬프트 토큰이 257~512개인 Q6_K 가중치는 역양자화 후 hipBLAS 행렬곱 대신 양자화 행렬곱 커널을 씁니다. Strix Halo에서 Q6_K 8B 모델의 프롬프트 처리가 8.7~10.1% 빨라집니다.",
+            "options_localai_rdna35_fa_wmma_nogqa": "OLMoE처럼 그룹 쿼리 어텐션(GQA)이 없는 모델은 프롬프트 어텐션을 WMMA 플래시 어텐션 커널에서 실행합니다. Strix Halo에서 OLMoE의 프롬프트 처리가 2~6% 빨라집니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 전문가를 쓰는 MoE 모델: 같은 전문가로 보내진 8~31개 토큰이 그 가중치를 한 번만 읽어 공유합니다. OLMoE는 8~16개 시퀀스에서 1.5~1.7배 빠르게 디코드했습니다.",
             "options_localai_metal_fa_gqa": "디코드 어텐션이 KV가 4096 토큰 이상일 때 GQA 그룹의 모든 쿼리 헤드를 위해 각 K/V 요소를 한 번만 읽습니다. 32K 컨텍스트에서 최대 1.10배 빠릅니다."
         },
-        "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다."
+        "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다.",
+        "patches": {
+            "title": "프로필"
+        }
     }
 }

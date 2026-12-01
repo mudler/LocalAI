@@ -160,6 +160,10 @@
             "options_prompt_cache_disk_shared": "Paylaşılan disk önbelleği",
             "options_prompt_cache_disk_low_free_mib": "Disk önbelleği düşük boş alan (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)",
+            "options_localai_pdl_stage": "CUDA ağırlık ön yüklemesi",
+            "options_localai_moe_group_small": "CUDA MoE uzman paylaşımı",
+            "options_localai_rdna35_q6k_mmq": "ROCm Q6_K nicemlenmiş matmul",
+            "options_localai_rdna35_fa_wmma_nogqa": "ROCm GQA'sız istem dikkati",
             "options_localai_metal_moe_fewrow": "Metal MoE uzman paylaşımı",
             "options_localai_metal_fa_gqa": "Metal GQA çözümleme dikkati",
             "options_spec_adaptive": "Uyarlanabilir taslak uzunluğu"
@@ -244,10 +248,6 @@
             "lowVram": {
                 "name": "Düşük VRAM",
                 "text": "4K bağlam, 4 bit KV önbelleği ve küçük bir mikro batch."
-            },
-            "upstream": {
-                "name": "Orijinal llama.cpp",
-                "text": "Tüm LocalAI hız yamaları kapalı; orijinal llama.cpp ile karşılaştırmak ya da hata ayıklamak için."
             }
         },
         "applied": {
@@ -531,6 +531,20 @@
                 "text": "llama.cpp modeli yüklerken boş belleğe sığdırır: kaç katmanın GPU'ya gideceğine ve hangi MoE uzmanlarının sistem belleğinde kalacağına karar verir.",
                 "bestFor": "Çoğu model. Yalnızca modeli elle yerleştirmek için değiştirin.",
                 "line": "llama.cpp modeli yüklerken boş belleğe göre yerleştirir."
+            },
+            "patchesRecommended": {
+                "name": "Önerilen (varsayılan)",
+                "short": "Önerilen (varsayılan)",
+                "text": "Her LocalAI hız yaması kendi varsayılanının dediğini yapar: daha hızlı ölçüldüğü donanımda çalışır, başka hiçbir yerde çalışmaz.",
+                "bestFor": "Çoğu model.",
+                "line": "Her yama kendi kararını verir. Model dosyasında hiçbir anahtar ayarlı değildir."
+            },
+            "patchesUpstream": {
+                "name": "Orijinal llama.cpp",
+                "short": "Orijinal llama.cpp",
+                "text": "Tüm LocalAI hız yamaları kapalı; orijinal llama.cpp ile karşılaştırmak ya da hata ayıklamak için.",
+                "bestFor": "Hız karşılaştırmaları ve hata raporları.",
+                "line": "Tüm yamalar kapalı. Model orijinal kodu çalıştırır."
             }
         },
         "choiceHints": {
@@ -576,12 +590,19 @@
         },
         "more": "Daha fazla",
         "groupLeads": {
-            "localai_patches": "LocalAI'nin llama.cpp üzerindeki kendi değişiklikleri. Her biri yalnızca adı geçen donanımda çalışır, başka yerde hiçbir şey yapmaz. Orijinal llama.cpp ile karşılaştırmak için birini kapatın. Değişiklik model bir sonraki yüklendiğinde geçerli olur."
+            "localai_patches": "LocalAI'nin llama.cpp üzerindeki kendi değişiklikleri. Her biri yalnızca adı geçen donanımda çalışır, başka yerde hiçbir şey yapmaz. Önerilen, her yamayı kendi varsayılanına bırakır; Orijinal llama.cpp karşılaştırmak için hepsini kapatır. Değişiklik model bir sonraki yüklendiğinde geçerli olur."
         },
         "fieldHints": {
+            "options_localai_pdl_stage": "Nicemlenmiş mat-vec çekirdeği, önceki çekirdeği beklemeden önce ağırlıklarını L2'ye önceden yükler. GB10'da çözümleme %3 ile %14 arasında, Thor'da yaklaşık %6 daha hızlı; sonuçlar aynı.",
+            "options_localai_moe_group_small": "Adım başına 2 ila 8 token'lı MoE modelleri: her uzman, kendisine yönlendirilen tüm token'lar için bir kez okunur. Otomatik bunu yalnızca GB10'daki MXFP4 uzmanlar için çalıştırır; gpt-oss-20b orada 4 ila 8 akışta %6,5 ile %12,3 arasında daha hızlı çözümledi. Açık bunu her GPU'da desteklenen her tür için çalıştırır, bu Thor'da daha yavaştı. Kapalı orijinal kodu çalıştırır.",
+            "options_localai_rdna35_q6k_mmq": "257 ila 512 istem token'lı Q6_K ağırlıkları, nicemlemeyi geri açıp hipBLAS matmul çalıştırmak yerine nicemlenmiş matmul çekirdeğini kullanır. Strix Halo'da 8B'lik bir Q6_K modeli için istem işleme %8,7 ile %10,1 arasında daha hızlı.",
+            "options_localai_rdna35_fa_wmma_nogqa": "OLMoE gibi gruplanmış sorgu dikkati (GQA) olmayan modeller, istem dikkatini WMMA flash attention çekirdeğinde çalıştırır. Strix Halo'da OLMoE için istem işleme %2 ile %6 arasında daha hızlı.",
             "options_localai_metal_moe_fewrow": "Q8_0 uzmanlı MoE modelleri: aynı uzmana yönlendirilen 8 ila 31 token, ağırlıklarının tek bir okumasını paylaşır. OLMoE, 8 ila 16 dizide 1,5 ila 1,7 kat daha hızlı çözümledi.",
             "options_localai_metal_fa_gqa": "Çözümleme dikkati, 4096 tokenlık KV'den itibaren her K/V öğesini bir GQA grubunun tüm sorgu başlıkları için bir kez okur. 32K bağlamda 1,10 kata kadar daha hızlı."
         },
-        "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz."
+        "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz.",
+        "patches": {
+            "title": "Profil"
+        }
     }
 }

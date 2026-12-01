@@ -160,6 +160,10 @@
       "options_spec_lookup_cache_dynamic": "动态 n-gram 缓存文件",
       "draft_model": "草稿模型文件",
       "options_spec_max_streams": "超过 N 个流时暂停草稿",
+      "options_localai_pdl_stage": "CUDA 权重预取",
+      "options_localai_moe_group_small": "CUDA MoE 专家共享",
+      "options_localai_rdna35_q6k_mmq": "ROCm Q6_K 量化矩阵乘",
+      "options_localai_rdna35_fa_wmma_nogqa": "ROCm 无 GQA 提示词注意力",
       "options_localai_metal_moe_fewrow": "Metal MoE 专家共享",
       "options_localai_metal_fa_gqa": "Metal GQA 解码注意力",
       "options_spec_adaptive": "自适应草稿长度"
@@ -244,10 +248,6 @@
       "lowVram": {
         "name": "低显存",
         "text": "4K 上下文、4 位 KV 缓存和较小的微批。"
-      },
-      "upstream": {
-        "name": "上游 llama.cpp",
-        "text": "关闭所有 LocalAI 加速补丁，用于与上游 llama.cpp 对比或调试。"
       }
     },
     "applied": {
@@ -418,6 +418,20 @@
         "text": "llama.cpp 在加载时让模型适应空闲内存：决定多少层放到 GPU 上，以及哪些 MoE 专家留在系统内存中。",
         "bestFor": "大多数模型。只有需要手动放置模型时才更改。",
         "line": "llama.cpp 在加载时按空闲内存放置模型。"
+      },
+      "patchesRecommended": {
+        "name": "推荐（默认）",
+        "short": "推荐（默认）",
+        "text": "每个 LocalAI 加速补丁都按自己的默认值行事：只在测得更快的硬件上运行，其他地方不运行。",
+        "bestFor": "大多数模型。",
+        "line": "每个补丁自行决定。模型文件中不设置任何开关。"
+      },
+      "patchesUpstream": {
+        "name": "上游 llama.cpp",
+        "short": "上游 llama.cpp",
+        "text": "关闭所有 LocalAI 加速补丁，用于与上游 llama.cpp 对比或调试。",
+        "bestFor": "速度对比和错误报告。",
+        "line": "所有补丁都已关闭。模型运行上游代码。"
       }
     },
     "choiceHints": {
@@ -576,12 +590,19 @@
     },
     "more": "更多",
     "groupLeads": {
-      "localai_patches": "LocalAI 对 llama.cpp 的自有修改。每一项只在标明的硬件上起作用，在其他硬件上不做任何事。关闭某一项可与上游 llama.cpp 对比。更改在下次加载模型时生效。"
+      "localai_patches": "LocalAI 对 llama.cpp 的自有修改。每一项只在标明的硬件上起作用，在其他硬件上不做任何事。推荐让每个补丁使用自己的默认值；上游 llama.cpp 关闭全部补丁，用于对比。更改在下次加载模型时生效。"
     },
     "fieldHints": {
+      "options_localai_pdl_stage": "量化 mat-vec 内核在等待前一个内核之前，先把权重预取到 L2。解码在 GB10 上快 3% 到 14%，在 Thor 上约快 6%，结果完全相同。",
+      "options_localai_moe_group_small": "每步 2 到 8 个 token 的 MoE 模型：路由到同一专家的所有 token 共用一次该专家的读取。自动仅对 GB10 上的 MXFP4 专家启用，gpt-oss-20b 在 4 到 8 路并发时解码快 6.5% 到 12.3%。开对所有 GPU 上每种受支持的类型启用，这在 Thor 上更慢。关运行上游代码。",
+      "options_localai_rdna35_q6k_mmq": "提示词为 257 到 512 个 token 时，Q6_K 权重使用量化矩阵乘内核，而不是先反量化再用 hipBLAS 矩阵乘。在 Strix Halo 上，8B 的 Q6_K 模型提示词处理快 8.7% 到 10.1%。",
+      "options_localai_rdna35_fa_wmma_nogqa": "没有分组查询注意力（GQA）的模型，例如 OLMoE，在 WMMA Flash Attention 内核上运行提示词注意力。在 Strix Halo 上，OLMoE 的提示词处理快 2% 到 6%。",
       "options_localai_metal_moe_fewrow": "使用 Q8_0 专家的 MoE 模型：路由到同一专家的 8 到 31 个 token 共用一次权重读取。OLMoE 在 8 到 16 条序列时解码快 1.5 到 1.7 倍。",
       "options_localai_metal_fa_gqa": "当 KV 达到 4096 个 token 时，解码注意力为一个 GQA 组的所有查询头只读取每个 K/V 元素一次。在 32K 上下文时最多快 1.10 倍。"
     },
-    "hardware": "只改变 {{hardware}}。在其他硬件上此设置不起作用。"
+    "hardware": "只改变 {{hardware}}。在其他硬件上此设置不起作用。",
+    "patches": {
+      "title": "配置"
+    }
   }
 }
