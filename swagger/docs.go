@@ -4276,6 +4276,184 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/auth/admin/smtp/test": {
+            "post": {
+                "description": "Sends a test email through the configured SMTP server, to the given address or to the email of the calling administrator. Use it to check the SMTP settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Send a test email (admin)",
+                "parameters": [
+                    {
+                        "description": "The recipient; defaults to the administrator's email",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/routes.smtpTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/forgot-password": {
+            "post": {
+                "description": "Sends a single-use password reset link to the email of an active local account. The answer is the same whether or not the account exists, and the email is sent in the background. A new request invalidates the earlier links of the account. Needs SMTP and the external base URL to be configured; otherwise answers 503.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Request a password reset email",
+                "parameters": [
+                    {
+                        "description": "The account email",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/routes.forgotPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/reset-password": {
+            "post": {
+                "description": "Redeems the single-use token from a password reset email and sets a new password. All sessions and the other reset tokens of the account are removed.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Set a new password with a reset token",
+                "parameters": [
+                    {
+                        "description": "The token and the new password",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/routes.resetPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/backend-logs": {
             "get": {
                 "description": "Returns a sorted list of model IDs that have captured backend process output",
@@ -5454,11 +5632,37 @@ const docTemplate = `{
                     "chats"
                 ],
                 "summary": "List your saved agents and the agents shared with you.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Your agents, sorted by name, then the shared ones",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentList"
+                        }
+                    },
+                    "400": {
+                        "description": "user_id is not a well-formed user id",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "user not found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -5478,6 +5682,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentWrite"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5489,6 +5699,18 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "The definition or the folder is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "user not found",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -5589,6 +5811,12 @@ const docTemplate = `{
                         "description": "make a project from the project name in the file and put the agent in it",
                         "name": "create_project",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5596,6 +5824,12 @@ const docTemplate = `{
                         "description": "The new agent and what the import changed",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentImportResult"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "409": {
@@ -5645,6 +5879,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentTemplateUse"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5652,6 +5892,12 @@ const docTemplate = `{
                         "description": "The saved agent",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgent"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -5671,6 +5917,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5678,6 +5930,18 @@ const docTemplate = `{
                         "description": "The agent",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgent"
+                        }
+                    },
+                    "400": {
+                        "description": "user_id is not a well-formed user id",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "404": {
@@ -5710,6 +5974,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentWrite"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5721,6 +5991,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "The definition or the folder is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -5758,6 +6034,12 @@ const docTemplate = `{
                         "description": "what to do with the agent's own notes",
                         "name": "memory",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5772,6 +6054,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "memory is not keep, export or delete",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -5799,6 +6087,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5806,6 +6100,12 @@ const docTemplate = `{
                         "description": "The agent file",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentExport"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -5825,6 +6125,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5832,6 +6138,12 @@ const docTemplate = `{
                         "description": "What the agent needs",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentNeedList"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "404": {
@@ -5866,6 +6178,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentMove"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5877,6 +6195,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "The target or the folders are not valid, or the target is archived",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -5910,6 +6234,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5920,7 +6250,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "The agent is shared with you, not yours",
+                        "description": "The agent is shared with you, not yours; or user_id names another user and you are not an administrator",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -5954,6 +6284,12 @@ const docTemplate = `{
                         "description": "most runs to list (default 50, at most 200)",
                         "name": "limit",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5961,6 +6297,12 @@ const docTemplate = `{
                         "description": "The runs and the counts",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentHistory"
+                        }
+                    },
+                    "403": {
+                        "description": "user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -5980,6 +6322,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -5996,7 +6344,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "The agent is shared with you, not yours",
+                        "description": "The agent is shared with you, not yours; or user_id names another user and you are not an administrator",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -24600,8 +24948,14 @@ const docTemplate = `{
                     "description": "Code repeats the HTTP status. It is absent from outcome_unknown responses.",
                     "type": "integer"
                 },
+                "lockedReason": {
+                    "type": "string"
+                },
                 "message": {
                     "description": "Message describes the failure and never carries owner details.",
+                    "type": "string"
+                },
+                "operation": {
                     "type": "string"
                 },
                 "operationId": {
@@ -25504,6 +25858,13 @@ const docTemplate = `{
                         "$ref": "#/definitions/contract.Renderer"
                     }
                 },
+                "requestedControls": {
+                    "description": "RequestedControls are declarations only, never permission to draw an editor.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "sdk": {
                     "description": "SDK is the range of host SDK versions the module accepts.",
                     "allOf": [
@@ -26257,6 +26618,18 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "partial": {
+                    "type": "boolean"
+                },
+                "preview": {
+                    "type": "string"
+                },
+                "previewTruncated": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                },
                 "size": {
                     "type": "integer"
                 }
@@ -26374,6 +26747,20 @@ const docTemplate = `{
                 }
             }
         },
+        "contract.ResourcePreparation": {
+            "type": "object",
+            "properties": {
+                "keys": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                }
+            }
+        },
         "contract.Result": {
             "type": "object",
             "properties": {
@@ -26384,6 +26771,10 @@ const docTemplate = `{
                     }
                 },
                 "payload": {
+                    "type": "object"
+                },
+                "status": {
+                    "description": "Status is compact, non-sensitive producer metadata safe to keep for replay.",
                     "type": "object"
                 }
             }
@@ -26519,6 +26910,10 @@ const docTemplate = `{
                     "description": "ApprovalOverridable lets the person relax Approval to \"ask never\" for\nthis tool, and nothing else. The choice is a user setting that the\nmanifest declares under ApprovalSettingKey(Name), with the values\nApprovalAsk and ApprovalSkip and the default ApprovalAsk, so the answer\nis the person's own, written from their own browser session only. The\nhost honors ApprovalSkip only for a call that the person makes in their\nown chat, or that a sender paired with the person's bot makes in a\nmessaging chat. Every other caller, and every call without a chat,\nstill waits for a confirmation. Only a tool with Approval \"always\" may\nset it.",
                     "type": "boolean"
                 },
+                "chatOutputs": {
+                    "description": "ChatOutputs opts a write tool into chat-scoped publication of Result.Outputs.",
+                    "type": "boolean"
+                },
                 "deferred": {
                     "description": "Deferred says that a chat offers this tool through the tool search\n(tool_search, tool_describe and tool_call) instead of as a typed tool, so\nits schema is not sent on every turn. It changes the model's prompt only:\nthe tool keeps its name, its kind, its role check and its approval, and\npages, MCP clients, agents and triggers list it as before. It is refused\non a UIOnly tool, which no model is offered, and on a tool that Shadows a\nbuilt-in one, which must keep its name.",
                     "type": "boolean"
@@ -26550,6 +26945,18 @@ const docTemplate = `{
                 "name": {
                     "description": "Name is one of capabilities.tools.",
                     "type": "string"
+                },
+                "preparation": {
+                    "description": "Preparation declares a host-only action that schedules work for a provider-local key.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.ResourcePreparation"
+                        }
+                    ]
+                },
+                "progress": {
+                    "description": "Progress marks the optional per-invocation status reader (feature level 13).",
+                    "type": "boolean"
                 },
                 "shadows": {
                     "description": "Shadows names a built-in chat tool that this tool replaces. When the\nadd-on is installed, running and on for a chat, the model sees one tool\nunder that name, served by the add-on, and the built-in one is hidden.\nOnly a name in ReplaceableTools may be shadowed. A tool without it keeps\nits add-on name (addon__\u003cid\u003e__\u003ctool\u003e).",
@@ -28767,7 +29174,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "hint": {
-                    "description": "Hint is true in a preview when the operation was granted before an\nearlier uninstall, so the dialog may tick it. It grants nothing.",
+                    "description": "Hint preselects a first-install default or a grant held before uninstall.\nIt grants nothing; the administrator can untick the operation.",
                     "type": "boolean"
                 },
                 "name": {
@@ -28886,6 +29293,9 @@ const docTemplate = `{
                 },
                 "blocked": {
                     "description": "Blocked reports that another operation on the resource has an\nunresolved outcome, so confirming is denied until it is resolved. The\noperation itself belongs to its proposer and is shown only to the\nresource's owner role, in the unresolved listing and in the denial.",
+                    "type": "boolean"
+                },
+                "chatOutputs": {
                     "type": "boolean"
                 },
                 "connectionId": {
@@ -31844,6 +32254,10 @@ const docTemplate = `{
         "p2p.MyMintRequest": {
             "type": "object",
             "properties": {
+                "allow_open_relay": {
+                    "description": "AllowOpenRelay can narrow the administrator policy for this invite.",
+                    "type": "boolean"
+                },
                 "label": {
                     "type": "string"
                 },
@@ -31933,6 +32347,10 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "omit_open_relays": {
+                    "description": "OmitOpenRelays narrows the invite routes for future reconnects.",
+                    "type": "boolean"
                 },
                 "platform": {
                     "type": "string"
@@ -34476,6 +34894,36 @@ const docTemplate = `{
                 }
             }
         },
+        "routes.forgotPasswordRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                }
+            }
+        },
+        "routes.resetPasswordRequest": {
+            "type": "object",
+            "properties": {
+                "acknowledge_weak_password": {
+                    "type": "boolean"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "routes.smtpTestRequest": {
+            "type": "object",
+            "properties": {
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.APIError": {
             "type": "object",
             "properties": {
@@ -35414,6 +35862,9 @@ const docTemplate = `{
                 },
                 "network": {
                     "description": "Network is the network preset of the Sandbox commands of the agent's\nunattended runs: off (the default), registries or all, capped by the\nadministrator's ceiling.",
+                    "type": "string"
+                },
+                "owner": {
                     "type": "string"
                 },
                 "plugins": {
@@ -38802,6 +39253,9 @@ const docTemplate = `{
                     "description": "Before and After are context sizes in tokens, for compacted.",
                     "type": "integer"
                 },
+                "call_id": {
+                    "type": "string"
+                },
                 "code": {
                     "description": "Code, Model, Retry and Detail say why a turn failed (error only). Code\nis a stable name of the cause, such as model_backend_missing; Model names\nthe model it is about; Retry is the seconds until a model in cooldown\nloads again; Detail is the error text without addresses and secrets.",
                     "type": "string"
@@ -38822,18 +39276,28 @@ const docTemplate = `{
                 "model": {
                     "type": "string"
                 },
+                "node": {
+                    "type": "string"
+                },
                 "retry": {
                     "type": "integer"
+                },
+                "run_id": {
+                    "description": "turn_start identifies the run. The inference events also identify the call;\nonly routed carries a node and only finished carries a success flag.",
+                    "type": "string"
                 },
                 "steps": {
                     "description": "Steps is the step limit that a paused turn reached (paused only).",
                     "type": "integer"
                 },
+                "success": {
+                    "type": "boolean"
+                },
                 "text": {
                     "type": "string"
                 },
                 "tool": {
-                    "description": "Tool is set for tool_start and tool_end.",
+                    "description": "Tool is set for tool_start, tool_progress and tool_end.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/schema.ChatsToolEvent"
@@ -42191,6 +42655,9 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "call_id": {
+                    "type": "string"
+                },
                 "card": {
                     "description": "Card is the record the result points at, on tool_end; see ChatsMessage.",
                     "allOf": [
@@ -42207,6 +42674,14 @@ const docTemplate = `{
                 },
                 "output": {
                     "type": "string"
+                },
+                "progress": {
+                    "description": "Absent on start/end, explicitly null when a tool_progress clears the message.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsToolProgress"
+                        }
+                    ]
                 },
                 "seq": {
                     "description": "Seq is the sequence number of the call's transcript line, on tool_end. A\nclient that wants the app's input and result reads that one line with\nGET /api/chats/{id}/messages?after=\u003cseq-1\u003e\u0026limit=1.",
@@ -42256,6 +42731,17 @@ const docTemplate = `{
                 },
                 "rev": {
                     "description": "Rev is the change set that last touched the file in this call.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsToolProgress": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "percent": {
                     "type": "integer"
                 }
             }

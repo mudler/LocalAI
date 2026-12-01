@@ -12,8 +12,12 @@ definitions:
         description: Code repeats the HTTP status. It is absent from outcome_unknown
           responses.
         type: integer
+      lockedReason:
+        type: string
       message:
         description: Message describes the failure and never carries owner details.
+        type: string
+      operation:
         type: string
       operationId:
         description: |-
@@ -780,6 +784,12 @@ definitions:
         items:
           $ref: '#/definitions/contract.Renderer'
         type: array
+      requestedControls:
+        description: RequestedControls are declarations only, never permission to
+          draw an editor.
+        items:
+          type: string
+        type: array
       sdk:
         allOf:
         - $ref: '#/definitions/contract.VersionRange'
@@ -1396,6 +1406,14 @@ definitions:
         type: string
       name:
         type: string
+      partial:
+        type: boolean
+      preview:
+        type: string
+      previewTruncated:
+        type: boolean
+      reason:
+        type: string
       size:
         type: integer
     type: object
@@ -1489,6 +1507,15 @@ definitions:
           caller sends.
         type: string
     type: object
+  contract.ResourcePreparation:
+    properties:
+      keys:
+        items:
+          type: string
+        type: array
+      kind:
+        type: string
+    type: object
   contract.Result:
     properties:
       outputs:
@@ -1496,6 +1523,10 @@ definitions:
           $ref: '#/definitions/contract.OutputDescription'
         type: array
       payload:
+        type: object
+      status:
+        description: Status is compact, non-sensitive producer metadata safe to keep
+          for replay.
         type: object
     type: object
   contract.Revision:
@@ -1617,6 +1648,10 @@ definitions:
           still waits for a confirmation. Only a tool with Approval "always" may
           set it.
         type: boolean
+      chatOutputs:
+        description: ChatOutputs opts a write tool into chat-scoped publication of
+          Result.Outputs.
+        type: boolean
       deferred:
         description: |-
           Deferred says that a chat offers this tool through the tool search
@@ -1656,6 +1691,15 @@ definitions:
       name:
         description: Name is one of capabilities.tools.
         type: string
+      preparation:
+        allOf:
+        - $ref: '#/definitions/contract.ResourcePreparation'
+        description: Preparation declares a host-only action that schedules work for
+          a provider-local key.
+      progress:
+        description: Progress marks the optional per-invocation status reader (feature
+          level 13).
+        type: boolean
       shadows:
         description: |-
           Shadows names a built-in chat tool that this tool replaces. When the
@@ -3365,8 +3409,8 @@ definitions:
         type: string
       hint:
         description: |-
-          Hint is true in a preview when the operation was granted before an
-          earlier uninstall, so the dialog may tick it. It grants nothing.
+          Hint preselects a first-install default or a grant held before uninstall.
+          It grants nothing; the administrator can untick the operation.
         type: boolean
       name:
         type: string
@@ -3466,6 +3510,8 @@ definitions:
           unresolved outcome, so confirming is denied until it is resolved. The
           operation itself belongs to its proposer and is shown only to the
           resource's owner role, in the unresolved listing and in the denial.
+        type: boolean
+      chatOutputs:
         type: boolean
       connectionId:
         description: |-
@@ -5734,6 +5780,9 @@ definitions:
     type: object
   p2p.MyMintRequest:
     properties:
+      allow_open_relay:
+        description: AllowOpenRelay can narrow the administrator policy for this invite.
+        type: boolean
       label:
         type: string
       ttl_seconds:
@@ -5799,6 +5848,9 @@ definitions:
         type: string
       name:
         type: string
+      omit_open_relays:
+        description: OmitOpenRelays narrows the invite routes for future reconnects.
+        type: boolean
       platform:
         type: string
       v:
@@ -7658,6 +7710,25 @@ definitions:
       enabled:
         type: boolean
     type: object
+  routes.forgotPasswordRequest:
+    properties:
+      email:
+        type: string
+    type: object
+  routes.resetPasswordRequest:
+    properties:
+      acknowledge_weak_password:
+        type: boolean
+      password:
+        type: string
+      token:
+        type: string
+    type: object
+  routes.smtpTestRequest:
+    properties:
+      to:
+        type: string
+    type: object
   schema.APIError:
     properties:
       code: {}
@@ -8444,6 +8515,8 @@ definitions:
           Network is the network preset of the Sandbox commands of the agent's
           unattended runs: off (the default), registries or all, capped by the
           administrator's ceiling.
+        type: string
+      owner:
         type: string
       plugins:
         description: |-
@@ -11330,6 +11403,8 @@ definitions:
       before:
         description: Before and After are context sizes in tokens, for compacted.
         type: integer
+      call_id:
+        type: string
       code:
         description: |-
           Code, Model, Retry and Detail say why a turn failed (error only). Code
@@ -11350,17 +11425,26 @@ definitions:
         type: string
       model:
         type: string
+      node:
+        type: string
       retry:
         type: integer
+      run_id:
+        description: |-
+          turn_start identifies the run. The inference events also identify the call;
+          only routed carries a node and only finished carries a success flag.
+        type: string
       steps:
         description: Steps is the step limit that a paused turn reached (paused only).
         type: integer
+      success:
+        type: boolean
       text:
         type: string
       tool:
         allOf:
         - $ref: '#/definitions/schema.ChatsToolEvent'
-        description: Tool is set for tool_start and tool_end.
+        description: Tool is set for tool_start, tool_progress and tool_end.
       turn:
         type: integer
       usage:
@@ -13925,6 +14009,8 @@ definitions:
         description: |-
           App is the reference of the MCP App of the call, on tool_end. It has no
           input and no result: read the transcript line for them.
+      call_id:
+        type: string
       card:
         allOf:
         - $ref: '#/definitions/schema.ChatsToolCard'
@@ -13935,6 +14021,11 @@ definitions:
         type: boolean
       output:
         type: string
+      progress:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsToolProgress'
+        description: Absent on start/end, explicitly null when a tool_progress clears
+          the message.
       seq:
         description: |-
           Seq is the sequence number of the call's transcript line, on tool_end. A
@@ -13977,6 +14068,13 @@ definitions:
         type: string
       rev:
         description: Rev is the change set that last touched the file in this call.
+        type: integer
+    type: object
+  schema.ChatsToolProgress:
+    properties:
+      message:
+        type: string
+      percent:
         type: integer
     type: object
   schema.ChatsToolsPanel:
@@ -22641,6 +22739,131 @@ paths:
       summary: Change the default of a feature (admin)
       tags:
       - auth
+  /api/auth/admin/smtp/test:
+    post:
+      consumes:
+      - application/json
+      description: Sends a test email through the configured SMTP server, to the given
+        address or to the email of the calling administrator. Use it to check the
+        SMTP settings.
+      parameters:
+      - description: The recipient; defaults to the administrator's email
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/routes.smtpTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties: true
+            type: object
+        "502":
+          description: Bad Gateway
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Send a test email (admin)
+      tags:
+      - auth
+  /api/auth/forgot-password:
+    post:
+      consumes:
+      - application/json
+      description: Sends a single-use password reset link to the email of an active
+        local account. The answer is the same whether or not the account exists, and
+        the email is sent in the background. A new request invalidates the earlier
+        links of the account. Needs SMTP and the external base URL to be configured;
+        otherwise answers 503.
+      parameters:
+      - description: The account email
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/routes.forgotPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Request a password reset email
+      tags:
+      - auth
+  /api/auth/reset-password:
+    post:
+      consumes:
+      - application/json
+      description: Redeems the single-use token from a password reset email and sets
+        a new password. All sessions and the other reset tokens of the account are
+        removed.
+      parameters:
+      - description: The token and the new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/routes.resetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Set a new password with a reset token
+      tags:
+      - auth
   /api/backend-logs:
     get:
       description: Returns a sorted list of model IDs that have captured backend process
@@ -25249,11 +25472,29 @@ paths:
         of the person who shared it). A shared agent carries its full definition only
         for viewer, and never the owner''s connections, resources or folders: you
         run it with your own.'
+      parameters:
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: Your agents, sorted by name, then the shared ones
           schema:
             $ref: '#/definitions/schema.ChatsAgentList'
+        "400":
+          description: user_id is not a well-formed user id
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: user not found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: List your saved agents and the agents shared with you.
       tags:
       - chats
@@ -25272,6 +25513,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/schema.ChatsAgentWrite'
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "201":
           description: The saved agent
@@ -25279,6 +25525,14 @@ paths:
             $ref: '#/definitions/schema.ChatsAgent'
         "400":
           description: The definition or the folder is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: user not found
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Save an agent.
@@ -25308,6 +25562,11 @@ paths:
         in: query
         name: memory
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: Deleted; a zip file of the agent's notes (memory=export)
@@ -25317,6 +25576,10 @@ paths:
           description: Deleted
         "400":
           description: memory is not keep, export or delete
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "404":
@@ -25335,11 +25598,24 @@ paths:
         name: id
         required: true
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The agent
           schema:
             $ref: '#/definitions/schema.ChatsAgent'
+        "400":
+          description: user_id is not a well-formed user id
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
         "404":
           description: No such agent, or it is another user's and not shared with
             you
@@ -25366,6 +25642,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/schema.ChatsAgentWrite'
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The saved agent
@@ -25373,6 +25654,10 @@ paths:
             $ref: '#/definitions/schema.ChatsAgent'
         "400":
           description: The definition or the folder is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "404":
@@ -25406,11 +25691,20 @@ paths:
         name: id
         required: true
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The agent file
           schema:
             $ref: '#/definitions/schema.ChatsAgentExport'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: Export a saved agent.
       tags:
       - chats
@@ -25429,11 +25723,20 @@ paths:
         name: id
         required: true
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: What the agent needs
           schema:
             $ref: '#/definitions/schema.ChatsAgentNeedList'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
         "404":
           description: No such agent, or it is not shared with you
           schema:
@@ -25474,6 +25777,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/schema.ChatsAgentMove'
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: What the move did, or would do
@@ -25481,6 +25789,10 @@ paths:
             $ref: '#/definitions/schema.ChatsAgentMoveReport'
         "400":
           description: The target or the folders are not valid, or the target is archived
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: user_id names another user and you are not an administrator
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "404":
@@ -25507,13 +25819,19 @@ paths:
         name: id
         required: true
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The references
           schema:
             $ref: '#/definitions/schema.ChatsAgentReferenceList'
         "403":
-          description: The agent is shared with you, not yours
+          description: The agent is shared with you, not yours; or user_id names another
+            user and you are not an administrator
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "404":
@@ -25538,11 +25856,20 @@ paths:
         in: query
         name: limit
         type: integer
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The runs and the counts
           schema:
             $ref: '#/definitions/schema.ChatsAgentHistory'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: Show what an agent has run.
       tags:
       - chats
@@ -25559,6 +25886,11 @@ paths:
         name: id
         required: true
         type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "200":
           description: The sharing ID
@@ -25569,7 +25901,8 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "403":
-          description: The agent is shared with you, not yours
+          description: The agent is shared with you, not yours; or user_id names another
+            user and you are not an administrator
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "404":
@@ -25676,11 +26009,20 @@ paths:
         in: query
         name: create_project
         type: boolean
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "201":
           description: The new agent and what the import changed
           schema:
             $ref: '#/definitions/schema.ChatsAgentImportResult'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
         "409":
           description: The file is a project agent and no project was chosen (error
             type project_required)
@@ -25715,11 +26057,20 @@ paths:
         name: request
         schema:
           $ref: '#/definitions/schema.ChatsAgentTemplateUse'
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
       responses:
         "201":
           description: The saved agent
           schema:
             $ref: '#/definitions/schema.ChatsAgent'
+        "403":
+          description: user_id names another user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: Save a starter agent as your own.
       tags:
       - chats
