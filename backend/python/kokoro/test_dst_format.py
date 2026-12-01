@@ -65,11 +65,11 @@ class TestExtensionlessDestination(unittest.TestCase):
     def test_tts_writes_to_extensionless_destination(self):
         backend = _load_backend()
         servicer = backend.BackendServicer()
-        servicer.pipeline = lambda text, voice: iter([(None, None, [0.0, 0.1])])
+        servicer.pipeline = lambda text, voice, **kwargs: iter([(None, None, [0.0, 0.1])])
 
         with tempfile.TemporaryDirectory() as tmp:
             dst = os.path.join(tmp, "localai-output-1234.tmp")
-            request = types.SimpleNamespace(text="Bonjour.", voice=None, dst=dst)
+            request = types.SimpleNamespace(text="Bonjour.", voice=None, dst=dst, params={})
             result = servicer.TTS(request, None)
 
             self.assertTrue(result.success, result.message)
