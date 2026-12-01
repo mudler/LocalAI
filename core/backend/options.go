@@ -228,6 +228,9 @@ func ModelOptions(c config.ModelConfig, so *config.ApplicationConfig, opts ...mo
 	c.Threads = &threads
 
 	grpcOpts := grpcModelOpts(c, so.SystemState.Model.ModelsPath)
+	// A thread count that nobody set is this host's default. In distributed
+	// mode the node that runs the model replaces it with its own.
+	grpcOpts.ThreadsManaged = c.ThreadsAreDefault() && so.ThreadsAutoDetected
 	// The disk prompt cache settings are global and change at runtime: they
 	// reach the backend at load, and an option of the model wins.
 	pcCfg := so.PromptCache
@@ -522,6 +525,7 @@ func grpcModelOpts(c config.ModelConfig, modelPath string) *pb.ModelOptions {
 		ControlNet:           c.Diffusers.ControlNet,
 		OriginalConfigFile:   c.Diffusers.OriginalConfigFile,
 		ContextSize:          int32(ctxSize),
+		AutoContextTarget:    int32(c.AutoContextTargetUsed()),
 		Seed:                 getSeed(c),
 		NBatch:               int32(b),
 		BatchManaged:         c.BatchIsManaged(),

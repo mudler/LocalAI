@@ -73,6 +73,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// had their say.
 	if options.Threads == 0 {
 		options.Threads = xsysinfo.DefaultThreads()
+		options.ThreadsAutoDetected = true
 	}
 
 	trace.ConfigureBackendTracePersistence(options.DataPath)

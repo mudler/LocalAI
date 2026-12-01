@@ -21,6 +21,7 @@ var (
 	getGPUAggregateInfo = xsysinfo.GetGPUAggregateInfo
 	getSystemRAMInfo    = xsysinfo.GetSystemRAMInfo
 	getCPUInfo          = xsysinfo.GetCPUInfo
+	defaultThreads      = xsysinfo.DefaultThreads
 )
 
 func clampCPUUsage(usage float64) float64 {
@@ -235,6 +236,10 @@ func (cfg *Config) registrationBody() map[string]any {
 		body["available_ram"] = ramInfo.Available
 	}
 	// The registration client adds the registration token and the join token.
+
+	// The thread count this worker would use for a model that sets none. The
+	// frontend has its own CPU, so it cannot know this one.
+	body["default_threads"] = defaultThreads()
 
 	if cpuInfo, err := getCPUInfo(); err != nil {
 		xlog.Debug("Failed to sample worker CPU for registration", "error", err)

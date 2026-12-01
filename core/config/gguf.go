@@ -118,9 +118,11 @@ func guessGGUFFromFile(cfg *ModelConfig, f ggufHeader, defaultCtx int) {
 		}
 		trainedMax := f.TrainedContext
 		if trainedMax > 0 {
-			cSize := autoContextSize(f.footprintAt, f.ramFootprintAt, trainedMax, cfg.AutoContextTarget(f.Architecture))
+			target := cfg.AutoContextTarget(f.Architecture)
+			cSize := autoContextSize(f.footprintAt, f.ramFootprintAt, trainedMax, target)
 			cfg.ContextSize = &cSize
 			cfg.ContextAutoSized = true
+			cfg.autoContextTarget = target
 			if cfg.ServesChat(f.Architecture) && cSize < harnessctx.MinContext {
 				xlog.Warn("[gguf] auto context is below what the chat agent needs; set context_size or use a smaller model",
 					"model", f.Name, "context", cSize, "minimum", harnessctx.MinContext)

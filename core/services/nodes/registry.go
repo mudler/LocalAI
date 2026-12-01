@@ -76,6 +76,11 @@ type BackendNode struct {
 	CPULogicalCores uint64  `gorm:"column:cpu_logical_cores;default:0" json:"cpu_logical_cores"`
 	CPUUsagePercent float64 `gorm:"column:cpu_usage_percent;default:0" json:"cpu_usage_percent"`
 	CPULoad1        float64 `gorm:"column:cpu_load_1;default:0" json:"cpu_load_1"`
+
+	// DefaultThreads is the thread count the worker would use for a model
+	// that sets none: its physical cores, capped by its CPU limit. 0 for a
+	// worker that does not report it.
+	DefaultThreads int `gorm:"column:default_threads;default:0" json:"default_threads,omitempty"`
 	// TotalDisk / AvailableDisk describe the filesystem that BACKS THE WORKER'S
 	// MODELS DIRECTORY, not the root filesystem: staged weights are written
 	// there, so that is the only mount whose free space decides whether a

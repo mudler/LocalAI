@@ -362,8 +362,12 @@ type scheduleLoadResult struct {
 // an upstream host (the GPU-less frontend in distributed mode) guessed higher.
 // Only a batch flagged as managed is touched, so an explicit user batch is never
 // overridden, even one that equals a managed value such as 2048.
+//
+// The context size and the thread count that LocalAI chose for the frontend
+// (the config sets neither) are chosen again for the node, the same way the
+// node would choose them for itself.
 func applyNodeHardwareDefaults(opts *pb.ModelOptions, node *BackendNode, backend string) {
-	if opts == nil || node == nil || config.HardwareDefaultsDisabled() {
+	if opts == nil || node == nil {
 		return
 	}
 	// Gate the throughput heuristics on the node's BUDGETED ceiling, not its
@@ -375,6 +379,10 @@ func applyNodeHardwareDefaults(opts *pb.ModelOptions, node *BackendNode, backend
 	usableVRAM := node.TotalVRAM
 	if node.VRAMBudgetBytes > 0 && node.VRAMBudgetBytes < usableVRAM {
 		usableVRAM = node.VRAMBudgetBytes
+	}
+	applyNodeContextAndThreads(opts, node, usableVRAM)
+	if config.HardwareDefaultsDisabled() {
+		return
 	}
 	gpu := config.GPU{
 		Vendor:            node.GPUVendor,
@@ -410,6 +418,31 @@ func applyNodeHardwareDefaults(opts *pb.ModelOptions, node *BackendNode, backend
 // recurrentStateOf reads the recurrent state of a model file; a var so tests
 // can set it without a GGUF file.
 var recurrentStateOf = config.RecurrentStateForModelFile
+
+// autoContextSizeForNode chooses the window of a model file for a host; a var
+// so tests can set it without a GGUF file.
+var autoContextSizeForNode = config.AutoContextSizeForHost
+
+// applyNodeContextAndThreads replaces the context size and the thread count
+// that the frontend chose for itself with the ones the node would choose.
+// A value the user set is never touched: the frontend marks only the values it
+// chose (AutoContextTarget, ThreadsManaged). A node that reports no memory, or
+// a worker that reports no default thread count (an older one), keeps the
+// frontend's value, as before.
+func applyNodeContextAndThreads(opts *pb.ModelOptions, node *BackendNode, usableVRAM uint64) {
+	if opts.ThreadsManaged && node.DefaultThreads > 0 {
+		opts.Threads = int32(node.DefaultThreads)
+	}
+	if opts.AutoContextTarget <= 0 || (usableVRAM == 0 && node.TotalRAM == 0) {
+		return
+	}
+	hw := config.HostMemory{PerDeviceVRAM: usableVRAM, SystemRAM: node.TotalRAM}
+	if ctx := autoContextSizeForNode(opts.ModelFile, hw, int(opts.AutoContextTarget)); ctx > 0 && int32(ctx) != opts.ContextSize {
+		xlog.Debug("Context size chosen for the node that runs the model",
+			"model", opts.Model, "node", node.Name, "frontend_context", opts.ContextSize, "node_context", ctx)
+		opts.ContextSize = int32(ctx)
+	}
+}
 
 // scheduleAndLoad is the shared core for loading a model on a new node.
 // Used by both Route() (for first-time loads) and ScheduleAndLoadModel() (for reconciler scale-ups).

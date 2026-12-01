@@ -766,6 +766,7 @@ Backend workers report host-wide CPU telemetry in `GET /api/nodes` and
 | `cpu_logical_cores` | Logical processor count, sampled at registration |
 | `cpu_usage_percent` | Utilization across the whole host, clamped to `0..100` |
 | `cpu_load_1` | One-minute system load average |
+| `default_threads` | Thread count the worker uses for a model that sets no `threads`: its physical cores, capped by its CPU limit. Sent at registration |
 
 Utilization and load are sampled at registration and again at each worker
 heartbeat (every 10 seconds by default). The frontend persists heartbeat
@@ -918,6 +919,29 @@ which case every sizing surface falls back to the local host:
 Variant selection (`GET /api/models/variants/:id`) uses the same reading, and
 judges backend compatibility against the union of the capabilities present in
 the cluster, so a CUDA-only build is offered when any worker can run it.
+
+### Context size and threads of the node that runs the model
+
+The frontend reads the model configuration, and it fills two values that the
+configuration does not set from its own hardware: the automatic context size
+(from the GGUF file and the memory of the host) and the thread count (the
+physical cores of the host, capped by its CPU limit). The frontend is often a
+pod without a GPU, so these values fit the frontend and not the worker.
+
+When the router has chosen a node for a load, it chooses both values again for
+that node, the same way the node would choose them for itself:
+
+- **Context size.** A model with no `context_size` gets the window that fits the
+  GPU of the node (its VRAM budget when one is set), or its system memory when it
+  has no GPU. The router reads the GGUF header of the model file on the frontend.
+- **Threads.** A model with no `threads` gets the `default_threads` that the
+  worker reports, when the frontend detected its own default too.
+
+A value that you set is always sent as it is: `context_size` or `threads` in the
+model configuration, and `--threads` / `LOCALAI_THREADS` or a saved threads
+setting on the frontend. A worker from a release that does not report
+`default_threads`, or a node that reports no memory, gets the frontend's value,
+as before.
 
 ### Model configs across frontends
 

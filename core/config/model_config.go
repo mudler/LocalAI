@@ -75,6 +75,12 @@ type ModelConfig struct {
 	// batchFromHardware marks a Batch that ApplyHardwareDefaults wrote, so a
 	// later consumer can tell it from a `batch:` the user set.
 	batchFromHardware bool `yaml:"-" json:"-"`
+	// threadsDefaulted marks Threads written by SetDefaults from the
+	// application default, not set by a `threads:` of the model.
+	threadsDefaulted bool `yaml:"-" json:"-"`
+	// autoContextTarget is the window the automatic context size aimed at
+	// when it chose ContextSize (ContextAutoSized), 0 otherwise.
+	autoContextTarget int `yaml:"-" json:"-"`
 	// recurrentState is the per-sequence recurrent state of a hybrid or
 	// recurrent model from its GGUF header (0 otherwise), which
 	// ApplyHardwareDefaults counts per slot and per context checkpoint.
@@ -2097,6 +2103,7 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 
 	if cfg.Threads == nil {
 		cfg.Threads = &threads
+		cfg.threadsDefaulted = true
 	}
 
 	if cfg.F16 == nil {
@@ -3047,6 +3054,22 @@ func (c *ModelConfig) warnRemovedAgentOptions() {
 		xlog.Warn("Deprecated agent options are ignored: the chats loop has no planning, plan re-evaluation, loop detection or reasoning switch",
 			"model", c.Name, "file", c.modelConfigFile, "options", strings.Join(removed, ", "))
 	}
+}
+
+// ThreadsAreDefault reports whether the thread count comes from the
+// application default rather than a `threads:` of the model.
+func (c *ModelConfig) ThreadsAreDefault() bool {
+	return c.threadsDefaulted
+}
+
+// AutoContextTargetUsed returns the window the automatic context size aimed at
+// when it chose the context size of this model, or 0 when the context size
+// was not chosen that way.
+func (c *ModelConfig) AutoContextTargetUsed() int {
+	if !c.ContextAutoSized {
+		return 0
+	}
+	return c.autoContextTarget
 }
 
 // BatchIsManaged reports whether the physical batch is a LocalAI default

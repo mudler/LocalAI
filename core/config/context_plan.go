@@ -170,3 +170,23 @@ func PlanContext(m MemoryModel, hw HostMemory) ContextPlan {
 	}
 	return plan
 }
+
+// AutoContextSizeForHost is the window the loader gives the GGUF model in
+// modelFile, when its config sets no context_size, on a host with the memory
+// hw. target is the window the choice aims at (see AutoContextTarget). It
+// returns 0 when the file cannot be read or has no trained context; the
+// caller then keeps the window it has.
+//
+// In distributed mode the config is read on the frontend, so the window it
+// chose fits the frontend. The router asks again for the node that runs the
+// model.
+func AutoContextSizeForHost(modelFile string, hw HostMemory, target int) int {
+	if modelFile == "" || target <= 0 {
+		return 0
+	}
+	h, err := loadGGUFHeader(modelFile, gguf.ParseGGUFFile)
+	if err != nil || h.trainedPanic != nil || h.TrainedContext <= 0 {
+		return 0
+	}
+	return autoContextSizeFor(hw.PerDeviceVRAM, hw.SystemRAM, h.footprintAt, h.ramFootprintAt, h.TrainedContext, target)
+}

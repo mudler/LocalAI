@@ -124,6 +124,10 @@ type RegisterNodeRequest struct {
 	CPULogicalCores uint64  `json:"cpu_logical_cores,omitempty"`
 	CPUUsagePercent float64 `json:"cpu_usage_percent,omitempty"`
 	CPULoad1        float64 `json:"cpu_load_1,omitempty"`
+
+	// DefaultThreads is the thread count the worker uses for a model that
+	// sets none. The router sends it in place of the frontend's default.
+	DefaultThreads int `json:"default_threads,omitempty"`
 	// TotalDisk / AvailableDisk describe the filesystem backing the worker's
 	// MODELS directory (where staged weights land), not the root filesystem.
 	// Omitted by workers that predate the fields; the scheduler treats
@@ -462,6 +466,7 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 			TotalRAM:             req.TotalRAM,
 			AvailableRAM:         req.AvailableRAM,
 			CPULogicalCores:      req.CPULogicalCores,
+			DefaultThreads:       req.DefaultThreads,
 			CPUUsagePercent:      req.CPUUsagePercent,
 			CPULoad1:             req.CPULoad1,
 			TotalDisk:            req.TotalDisk,

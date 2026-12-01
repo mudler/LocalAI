@@ -582,6 +582,20 @@ message ModelOptions {
   // support, such as integrated GPUs where mmap loads can hang
   // (ggml-org/llama.cpp#19482). An explicit `mmap:` keeps this false.
   bool MMapManaged = 79;
+
+  // AutoContextTarget is set when ContextSize was chosen by LocalAI from the
+  // model file and the memory of the host that read the config, because the
+  // config sets no context_size. It is the window that choice aimed at. In
+  // distributed mode that host is the frontend, so the router chooses the
+  // window again for the memory of the node that runs the model. 0 means the
+  // context size was set by the user and must reach the backend unchanged.
+  int32 AutoContextTarget = 80;
+
+  // ThreadsManaged is true when Threads is LocalAI's default for the host
+  // that read the config: neither the model config nor the operator set it.
+  // In distributed mode the router replaces it with the default of the node
+  // that runs the model. An explicit `threads:` or --threads is kept.
+  bool ThreadsManaged = 81;
 }
 
 // ProxyOptions configures the cloud-proxy backend. UpstreamURL and

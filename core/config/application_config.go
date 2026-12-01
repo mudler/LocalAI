@@ -167,6 +167,11 @@ type ApplicationConfig struct {
 	UploadLimitMB, Threads, ContextSize int
 	ArtifactDownloadConcurrency         int
 
+	// ThreadsAutoDetected is true when Threads is the default detected on
+	// this host at startup: no flag, environment variable or saved setting
+	// set it. In distributed mode a worker then uses its own default.
+	ThreadsAutoDetected bool
+
 	// MaxConcurrentBackendOperations bounds how many backend install, upgrade
 	// and delete operations run at once. Always >= 1.
 	MaxConcurrentBackendOperations int

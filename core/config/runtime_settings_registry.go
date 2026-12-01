@@ -257,7 +257,14 @@ var runtimeSettingsFields = []fieldSpec{
 	field("threads",
 		func(s *RuntimeSettings) **int { return &s.Threads },
 		func(o *ApplicationConfig) int { return o.Threads },
-		func(o *ApplicationConfig, v int) { o.Threads = v }),
+		func(o *ApplicationConfig, v int) {
+			// A saved value that differs from the detected default is the
+			// operator's choice, which workers must keep.
+			if v != o.Threads {
+				o.ThreadsAutoDetected = false
+			}
+			o.Threads = v
+		}),
 	field("context_size",
 		func(s *RuntimeSettings) **int { return &s.ContextSize },
 		func(o *ApplicationConfig) int { return o.ContextSize },
