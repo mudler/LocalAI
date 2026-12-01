@@ -52,8 +52,14 @@ type ForwardedRequest struct {
 	// the administrator's own browser tab (see WithHumanSurface). It is
 	// covered by the signature and the owner honors it only for a host access
 	// call. Omitted when false, so other requests sign as before.
-	HumanSurface bool   `json:"humanSurface,omitempty"`
-	Signature    []byte `json:"signature"`
+	HumanSurface bool `json:"humanSurface,omitempty"`
+	// ChatTurn says the call ran inside a chat turn on the frontend (see
+	// WithChatTurn). It is covered by the signature, and the owner restores
+	// it into the call's context so a proposal that waits for a person is
+	// not confirmed on behalf of a model. Omitted when false, so other
+	// requests sign as before and an older sender reads as no chat turn.
+	ChatTurn  bool   `json:"chatTurn,omitempty"`
+	Signature []byte `json:"signature"`
 }
 
 // Binding returns the chat binding of the request. Call it only on a request

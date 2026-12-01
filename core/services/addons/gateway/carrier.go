@@ -296,6 +296,11 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 				r = r.WithContext(WithConnection(r.Context(), m.Connection))
 			}
 		}
+		// The chat turn mark is the signed field of this request. It only
+		// restricts what the owner confirms, so it is restored for every call.
+		if m.ChatTurn {
+			r = r.WithContext(WithChatTurn(r.Context()))
+		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
 			http.Error(w, "invalid binding", 400)
@@ -841,6 +846,7 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 	}
 	// Only a host access call carries the mark, whatever the context holds.
 	m.HumanSurface = wire.HostGrants != nil && HumanSurfaceOf(ctx)
+	m.ChatTurn = IsChatTurn(ctx)
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)
 	req, e := http.NewRequestWithContext(ctx, "POST", c.config.OwnerAddress+"/addons/forward", bytes.NewReader(b))
