@@ -141,7 +141,7 @@ test.describe('Add-on updates and the explicit upgrade through the real owner', 
     // A row has one state chip: the pending mark takes the place of the state
     // while an update waits, so the running state is read from the list the
     // page was drawn from, not from the row.
-    await expect(card.locator('.ad-tile__state')).toHaveCount(0)
+    await expect(card.locator('.ao-tile__state')).toHaveCount(0)
     const listed = await pageFetch(state.memberPage, '/api/addons/apps')
     expect(listed.json.apps.find(a => a.id === 'tables')).toMatchObject({ state: 'running', update: 'update-pending' })
     await shoot(state.memberPage, 'updates-pending-chip-1280', 'update-chip')

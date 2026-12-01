@@ -61,7 +61,7 @@ export default function ApproveUpgradeDialog({ addon, sourceId, upgrade, onClose
       {running && <Callout tone="info" role="status" testId="approve-running">{t('hostAccess.approve.running')}</Callout>}
       {op && !failedOp && <AddonOpStatus op={op} name={addon.title} version={addon.version} onCancel={upgrade.cancel} />}
       {!op && note && <AddonOpStatus note={note} name={addon.title} version={addon.version} onDismissNote={upgrade.closeNote} />}
-      {host.status === 'loading' && <p className="ad-quiet" role="status" data-testid="approve-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
+      {host.status === 'loading' && <p className="ao-quiet" role="status" data-testid="approve-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
       {host.status === 'error' && (
         <Callout tone="error" role="alert" testId="approve-preview-error" actions={<Button size="sm" icon="refresh" onClick={host.retry}>{t('catalog.retry')}</Button>}>
           {describeError(host.error, t)}
@@ -94,7 +94,7 @@ export function WaitingBanner({ addon, onReview, busy = false, op = null, note =
   if (stage === 'queued' || stage === 'running') {
     return (
       <Callout tone="info" icon="refresh" title={t('hostAccess.waiting.updatingTitle', names)} testId="host-waiting" data-stage={stage} data-app={addon.id}>
-        {stage === 'queued' && <p className="ad-entry__note" role="status" data-testid="host-waiting-progress">{t('hostAccess.waiting.queuedBody')}</p>}
+        {stage === 'queued' && <p className="ao-entry__note" role="status" data-testid="host-waiting-progress">{t('hostAccess.waiting.queuedBody')}</p>}
         <AddonOpStatus op={op} name={addon.title} version={addon.version} onCancel={upgrade ? upgrade.cancel : undefined} />
       </Callout>
     )
@@ -116,7 +116,7 @@ export function WaitingBanner({ addon, onReview, busy = false, op = null, note =
         data-app={addon.id}
         actions={review(t('hostAccess.waiting.reviewAgain'))}
       >
-        <p className="ad-entry__note" data-tone="error" role="alert" data-testid="host-waiting-failed">{upgradeFailureWords(op.errorKey, t)}</p>
+        <p className="ao-entry__note" data-tone="error" role="alert" data-testid="host-waiting-failed">{upgradeFailureWords(op.errorKey, t)}</p>
       </Callout>
     )
   }

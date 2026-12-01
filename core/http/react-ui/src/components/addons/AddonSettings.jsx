@@ -23,7 +23,7 @@ export default function AddonSettings({ app, title }) {
   const own = declaresSlot(app, 'settings.sections')
   const controls = controlsOf(app)
   return (
-    <div className="ad-settings" data-testid="addon-settings" data-app={app.id}>
+    <div className="ao-settings" data-testid="addon-settings" data-app={app.id}>
       {own && (usable(app)
         ? <AddonSlot slot="settings.sections" context={context} />
         : <Callout tone="info" testId="addon-settings-off">{t('settingsTab.off', { name: title })}</Callout>)}

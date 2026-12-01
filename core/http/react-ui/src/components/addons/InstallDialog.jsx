@@ -101,8 +101,8 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   return (
     <Dialog
       role="alertdialog"
-      className="ad-dialog"
-      bodyClass="ad-confirm"
+      className="ao-dialog"
+      bodyClass="ao-confirm"
       labelId="install-dialog-title"
       testId="install-dialog"
       panelRef={ref}
@@ -125,7 +125,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
     >
       {step === 'ask' && (
         <>
-          {several && <p className="ad-quiet" data-testid="install-position">{t('queue.position', { number: place.number, total: place.total })} {t('queue.batchNote')}</p>}
+          {several && <p className="ao-quiet" data-testid="install-position">{t('queue.position', { number: place.number, total: place.total })} {t('queue.batchNote')}</p>}
           {queued && review && (
             <Callout tone="warn" testId="install-review-again" title={t('queue.reviewTitle')}>{t('queue.reviewBody')}</Callout>
           )}
@@ -141,7 +141,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
             <Callout tone="error" role="alert" testId="install-file-locked">{lockWords(host.preview.lockedReason, t)}</Callout>
           )}
           {local && local.relation === 'upgrade' && (
-            <p className="ad-quiet" data-testid="install-file-upgrade">{t('file.relation.upgrade', { installed: local.installedVersion, version: local.version })}</p>
+            <p className="ao-quiet" data-testid="install-file-upgrade">{t('file.relation.upgrade', { installed: local.installedVersion, version: local.version })}</p>
           )}
           {local && local.relation === 'same' && (
             <Callout tone="error" role="alert" testId="install-file-same">{t('file.relation.same', { version: local.version })}</Callout>
@@ -167,7 +167,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               {t(skillInstallNoticeKey(c), { skill: c.skill, name: c.name })}
             </Callout>
           ))}
-          {host.status === 'loading' && <p className="ad-quiet" role="status" data-testid="hostaccess-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
+          {host.status === 'loading' && <p className="ao-quiet" role="status" data-testid="hostaccess-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
           {host.status === 'error' && (
             <Callout tone="warn" testId="hostaccess-error" actions={<Button size="sm" icon="refresh" onClick={host.retry}>{t('catalog.retry')}</Button>}>
               {t('hostAccess.previewFailed')}
@@ -176,10 +176,10 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
           {queued && host.status === 'ready' && host.preview.digest === 'unpinned' && (
             <Callout tone="warn" testId="install-unpinned">{t('queue.unpinned')}</Callout>
           )}
-          {queued && host.status === 'ready' && !needsStep(host.preview) && <p className="ad-quiet" data-testid="install-asks-nothing">{t('hostAccess.asksNothing')}</p>}
+          {queued && host.status === 'ready' && !needsStep(host.preview) && <p className="ao-quiet" data-testid="install-asks-nothing">{t('hostAccess.asksNothing')}</p>}
           {(showHost || block) && (
-            <section className="ad-hostaccess" aria-labelledby="install-host-title" data-testid="install-host-access">
-              <h3 id="install-host-title" className="ad-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
+            <section className="ao-hostaccess" aria-labelledby="install-host-title" data-testid="install-host-access">
+              <h3 id="install-host-title" className="ao-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
               <p>{t('hostAccess.stepIntro', { name: entry.title })}</p>
               <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} locked={host.preview.locked} />
               {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
@@ -188,13 +188,13 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
                   {installBlockWords(block, t)}
                 </Callout>
               )}
-              <p className="ad-quiet">{t(host.preview.locked && !local ? 'hostAccess.existingGrants' : 'hostAccess.stepFooter')}</p>
+              <p className="ao-quiet">{t(host.preview.locked && !local ? 'hostAccess.existingGrants' : 'hostAccess.stepFooter')}</p>
             </section>
           )}
           {local ? (
             <dl className="dk-kv" data-testid="install-file-facts">
-              <dt>{t('file.facts.file')}</dt><dd className="ad-wrap">{local.name}</dd>
-              <dt>{t('file.facts.sha256')}</dt><dd className="dk-mono ad-wrap" data-testid="install-file-sha">{local.sha256}</dd>
+              <dt>{t('file.facts.file')}</dt><dd className="ao-wrap">{local.name}</dd>
+              <dt>{t('file.facts.sha256')}</dt><dd className="dk-mono ao-wrap" data-testid="install-file-sha">{local.sha256}</dd>
               <dt>{t('file.facts.addon')}</dt><dd>{local.addonId} {local.version}</dd>
               <dt>{t('file.facts.platform')}</dt><dd>{local.platform}</dd>
               <dt>{t('file.facts.api')}</dt><dd>{local.api.min === local.api.max ? local.api.min : `${local.api.min} - ${local.api.max}`}</dd>
@@ -209,11 +209,11 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         </>
       )}
       {step !== 'ask' && (
-        <ol className="ad-steps ad-steps--stack" data-testid="flow-steps" aria-label={t('install.stepsLabel')}>
+        <ol className="ao-steps ao-steps--stack" data-testid="flow-steps" aria-label={t('install.stepsLabel')}>
           {['install', 'turn-on'].map(id => {
             const state = stepState(id)
             return (
-              <li key={id} className="ad-steps__item" data-step={id} data-state={state}>
+              <li key={id} className="ao-steps__item" data-step={id} data-state={state}>
                 <Icon name={state === 'done' ? 'check-circle' : state === 'failed' ? 'alert-circle' : state === 'active' ? 'spinner' : 'circle'} spin={state === 'active'} />
                 <span>{t(`flow.step.${id}`)}</span>
                 <span className="dk-sr-only">{t(`install.state.${state}`)}</span>
@@ -223,18 +223,18 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         </ol>
       )}
       {step === 'done' && (
-        <p className="ad-entry__note" data-tone="ok" role="status">
+        <p className="ao-entry__note" data-tone="ok" role="status">
           {local && local.installed ? t('file.upgraded', { name: entry.title, version: local.version }) : t('browse.installedOn', { name: entry.title })}
           {entry.ui && entry.ui.mainPage && <> <Link to="/app/addons">{t('flow.seeInList')}</Link></>}
         </p>
       )}
       {step === 'failed' && (
-        <p className="ad-entry__note" data-tone="error" role="alert" data-testid="install-dialog-failed">
+        <p className="ao-entry__note" data-tone="error" role="alert" data-testid="install-dialog-failed">
           {flow.failedStep === 'install' ? t('flow.installFailed', { name: entry.title }) : t('flow.turnOnFailed', { name: entry.title })}
           {reason ? ` ${reason}` : ''}
         </p>
       )}
-      {running && <p className="ad-quiet" role="status" data-testid="install-background">{t('flow.background')}</p>}
+      {running && <p className="ao-quiet" role="status" data-testid="install-background">{t('flow.background')}</p>}
       {step === 'failed' && actions.unknown[entry.id] && <UnknownNotice addonId={entry.id} actions={actions} />}
     </Dialog>
   )

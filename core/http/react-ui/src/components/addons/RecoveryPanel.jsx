@@ -86,14 +86,14 @@ export default function RecoveryPanel({ api, addon }) {
   const blocked = restoreBlocked(addon, data)
 
   return (
-    <div className="ad-recovery" data-testid="recovery-panel" data-state={data.state}>
+    <div className="ao-recovery" data-testid="recovery-panel" data-state={data.state}>
       {banner && (
-        <div className="ad-recovery__banner" role="alert" data-tone={banner === 'needs-recovery' ? 'error' : 'warn'} data-testid="recovery-banner">
+        <div className="ao-recovery__banner" role="alert" data-tone={banner === 'needs-recovery' ? 'error' : 'warn'} data-testid="recovery-banner">
           <Icon name={banner === 'needs-recovery' ? 'alert-circle' : 'refresh'} aria-hidden="true" />
           <div>
             <strong>{t(`recovery.banner.${banner}.title`)}</strong>
             <p>{t(`recovery.banner.${banner}.body`)}</p>
-            {data.reason && <p className="ad-mono ad-wrap" data-testid="recovery-reason">{data.reason}</p>}
+            {data.reason && <p className="ao-mono ao-wrap" data-testid="recovery-reason">{data.reason}</p>}
             {progress && <p data-testid="recovery-phase">{t('recovery.phase', { step: t(`recovery.steps.${progress.step}`), index: progress.index, total: progress.total })}</p>}
             {banner === 'needs-recovery' && (
               <p>{data.recoveryBackup ? t('recovery.banner.needs-recovery.hint') : t('recovery.banner.needs-recovery.hintNone')}</p>
@@ -103,45 +103,45 @@ export default function RecoveryPanel({ api, addon }) {
       )}
 
       {notice && (
-        <div className="ad-entry__note" data-tone={notice.tone === 'ok' ? undefined : 'error'} role={notice.tone === 'ok' ? 'status' : 'alert'} data-testid="recovery-notice">
+        <div className="ao-entry__note" data-tone={notice.tone === 'ok' ? undefined : 'error'} role={notice.tone === 'ok' ? 'status' : 'alert'} data-testid="recovery-notice">
           <p>{notice.text}</p>
           {notice.result && Array.isArray(notice.result.warnings) && notice.result.warnings.length > 0 && (
-            <ul className="ad-recovery__warnings" data-testid="recovery-warnings">
+            <ul className="ao-recovery__warnings" data-testid="recovery-warnings">
               {notice.result.warnings.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           )}
         </div>
       )}
 
-      <div className="ad-recovery__bar">
+      <div className="ao-recovery__bar">
         <button type="button" className="dk-btn dk-btn--sm" data-testid="recovery-backup"
           disabled={Boolean(working) || banner === 'restoring' || banner === 'upgrading'}
           onClick={() => run('backup', (operationId) => api.recovery.backup(addon.id, { operationId }), (b) => t('recovery.backedUp', { id: b.id }))}>
           <Icon name="save" aria-hidden="true" /> {working === 'backup' ? t('recovery.backingUp') : t('recovery.backup')}
         </button>
-        <span className="ad-quiet">{t('recovery.retention', { count: data.retention?.keep ?? 3 })}</span>
+        <span className="ao-quiet">{t('recovery.retention', { count: data.retention?.keep ?? 3 })}</span>
       </div>
 
       {backups.length === 0
-        ? <p className="ad-quiet" data-testid="recovery-empty">{t('recovery.none')}</p>
+        ? <p className="ao-quiet" data-testid="recovery-empty">{t('recovery.none')}</p>
         : (
-          <ul className="ad-recovery__list" aria-label={t('recovery.listLabel')} data-testid="recovery-list">
+          <ul className="ao-recovery__list" aria-label={t('recovery.listLabel')} data-testid="recovery-list">
             {backups.map(b => {
               const v = verificationOf(b)
               return (
-                <li key={b.id} className="ad-recovery__item" data-backup={b.id} data-verification={b.verification}>
-                  <div className="ad-recovery__main">
-                    <span className="dk-mono ad-wrap">{b.id}</span>
-                    <span className="ad-quiet">{when(b.created)}</span>
+                <li key={b.id} className="ao-recovery__item" data-backup={b.id} data-verification={b.verification}>
+                  <div className="ao-recovery__main">
+                    <span className="dk-mono ao-wrap">{b.id}</span>
+                    <span className="ao-quiet">{when(b.created)}</span>
                   </div>
-                  <div className="ad-facts">
+                  <div className="ao-facts">
                     <Fact icon={v.key === 'verified' ? 'shield' : 'alert-circle'} tone={v.tone}>{t(`recovery.verification.${v.key}`)}</Fact>
                     <Fact icon="database">{formatBytes(b.size)}</Fact>
                     <Fact icon="clock">{t(`recovery.reason.${b.reason || 'manual'}`)}</Fact>
                     {b.version && <Fact icon="tag">{t('apps.version', { version: b.version })}</Fact>}
                     {b.pinned && <Fact icon="lock" tone="ok">{t('recovery.pinned')}</Fact>}
                   </div>
-                  <div className="ad-recovery__acts">
+                  <div className="ao-recovery__acts">
                     <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm" disabled={Boolean(working)}
                       onClick={() => run(`verify:${b.id}`, (operationId) => api.recovery.verify(addon.id, { operationId, backupId: b.id }), () => t('recovery.verified', { id: b.id }))}>
                       <Icon name="shield" aria-hidden="true" /> {t('recovery.verify')}
@@ -163,15 +163,15 @@ export default function RecoveryPanel({ api, addon }) {
         )}
 
       {data.lastRestore && (
-        <section className="ad-recovery__last" aria-labelledby={`last-restore-${addon.id}`} data-testid="recovery-last-restore">
+        <section className="ao-recovery__last" aria-labelledby={`last-restore-${addon.id}`} data-testid="recovery-last-restore">
           <h4 id={`last-restore-${addon.id}`}>{t('recovery.lastRestore', { when: when(data.lastRestore.at) })}</h4>
-          <ul className="ad-recovery__warnings">
+          <ul className="ao-recovery__warnings">
             {(data.lastRestore.warnings || []).map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         </section>
       )}
 
-      <div className="ad-recovery__purge">
+      <div className="ao-recovery__purge">
         <p>{t('recovery.purgeLead')}</p>
         <button type="button" className="dk-btn dk-btn--danger-ghost dk-btn--sm" data-testid="recovery-purge" disabled={Boolean(working)}
           onClick={() => setDialog({ kind: 'purge' })}>
@@ -202,7 +202,7 @@ export default function RecoveryPanel({ api, addon }) {
 
 function TypedConfirm({ t, addonId, value, onChange, inputRef }) {
   return (
-    <label className="ad-recovery__typed">
+    <label className="ao-recovery__typed">
       <span>{t('recovery.typeToConfirm', { id: addonId })}</span>
       <input ref={inputRef} className="dk-input" type="text" value={value} autoComplete="off" spellCheck={false}
         aria-label={t('recovery.typeToConfirmLabel')} data-testid="recovery-confirm-input"
@@ -228,17 +228,17 @@ function RestoreDialog({ t, addon, status, backup, blocked, when, onCancel, onCo
       onConfirm={() => onConfirm(mapping)}
       onCancel={onCancel}
       message={(
-        <div className="ad-recovery__dialog" data-testid="recovery-restore-dialog">
+        <div className="ao-recovery__dialog" data-testid="recovery-restore-dialog">
           <p>{t('recovery.restoreBody', { when: when(backup.created) })}</p>
-          <ul className="ad-recovery__warnings">
+          <ul className="ao-recovery__warnings">
             <li>{t('recovery.warnLost')}</li>
             <li>{t('recovery.warnAccess')}</li>
             <li>{t('recovery.warnProposals')}</li>
             <li>{t('recovery.warnCopy')}</li>
           </ul>
-          {blocked === 'running' && <p className="ad-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
+          {blocked === 'running' && <p className="ao-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
           {mapped && (
-            <label className="ad-recovery__typed">
+            <label className="ao-recovery__typed">
               <span>{t('recovery.mapping')}</span>
               <input className="dk-input" type="text" value={mapping} autoComplete="off" spellCheck={false}
                 data-testid="recovery-mapping-input" onChange={(e) => setMapping(e.target.value)} />
@@ -268,16 +268,16 @@ function PurgeDialog({ t, addon, status, onCancel, onConfirm }) {
       onConfirm={() => onConfirm(scope)}
       onCancel={onCancel}
       message={(
-        <div className="ad-recovery__dialog" data-testid="recovery-purge-dialog">
+        <div className="ao-recovery__dialog" data-testid="recovery-purge-dialog">
           <p>{t('recovery.purgeBody')}</p>
-          <fieldset className="ad-recovery__scope">
+          <fieldset className="ao-recovery__scope">
             <legend>{t('recovery.scope')}</legend>
             <label><input type="checkbox" className="dk-check" checked={scope.data} onChange={() => flip('data')} data-testid="scope-data" /> {t('recovery.scopeData')}</label>
             <label><input type="checkbox" className="dk-check" checked={scope.backups} onChange={() => flip('backups')} data-testid="scope-backups" /> {t('recovery.scopeBackups', { count: status.backups?.length || 0 })}</label>
             <label><input type="checkbox" className="dk-check" checked={scope.recoveryCopies} onChange={() => flip('recoveryCopies')} data-testid="scope-copies" /> {t('recovery.scopeCopies', { count: status.previousCopies || 0 })}</label>
           </fieldset>
-          {blocked === 'running' && <p className="ad-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
-          {blocked === 'scope' && <p className="ad-quiet" role="status">{t('recovery.scopeNone')}</p>}
+          {blocked === 'running' && <p className="ao-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
+          {blocked === 'scope' && <p className="ao-quiet" role="status">{t('recovery.scopeNone')}</p>}
           <TypedConfirm t={t} addonId={addon.id} value={typed} onChange={setTyped} inputRef={input} />
         </div>
       )}

@@ -118,8 +118,8 @@ export function CodeFile({ path, load, open: openInitially = false, testId = 'pl
     return () => ctl.abort()
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <details className="ad-disclosure pl-file" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId} data-path={path}>
-      <summary><Icon name="chevron-right" aria-hidden="true" className="ad-disclosure__icon" /> <span className="pl-mono">{path}</span></summary>
+    <details className="ao-disclosure pl-file" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId} data-path={path}>
+      <summary><Icon name="chevron-right" aria-hidden="true" className="ao-disclosure__icon" /> <span className="pl-mono">{path}</span></summary>
       {state.status === 'loading' && <LoadingSpinner size="sm" />}
       {state.status === 'error' && <p className="pl-error" role="alert">{t('plugins.review.fileFailed', { error: state.error })}</p>}
       {state.status === 'ready' && <pre className="pl-code" data-testid={`${testId}-text`}>{state.text}</pre>}
@@ -147,13 +147,13 @@ export function PackageFacts({ line = [], more = [], testId = 'plugin-review-fac
   return (
     <div className="pl-facts" data-testid={testId}>
       {line.length > 0 && (
-        <p className="ad-meta pl-facts__line">
-          {line.map((f) => <span key={f.key} className="ad-meta__item">{f.node}</span>)}
+        <p className="ao-meta pl-facts__line">
+          {line.map((f) => <span key={f.key} className="ao-meta__item">{f.node}</span>)}
         </p>
       )}
       {more.length > 0 && (
-        <details className="ad-disclosure pl-facts__more" data-testid={`${testId}-more`}>
-          <summary><Icon name="chevron-right" aria-hidden="true" className="ad-disclosure__icon" /> {t('plugins.facts.more')}</summary>
+        <details className="ao-disclosure pl-facts__more" data-testid={`${testId}-more`}>
+          <summary><Icon name="chevron-right" aria-hidden="true" className="ao-disclosure__icon" /> {t('plugins.facts.more')}</summary>
           <dl className="dk-kv pl-kv">
             {more.map((f) => (
               <Fragment key={f.key}>

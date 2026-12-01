@@ -49,36 +49,36 @@ export default function DenySection({ overview, api, locked, busy, run }) {
   }
 
   return (
-    <section className="ad-host__section" aria-labelledby="host-deny-title" data-testid="host-deny">
-      <h2 id="host-deny-title" className="ad-host__heading">{t('hostAccess.deny.title')}</h2>
-      <p className="ad-host__intro">{t('hostAccess.deny.intro')}</p>
-      {files.length + ui.length === 0 && <p className="ad-quiet" data-testid="deny-empty">{t('hostAccess.deny.none')}</p>}
-      <ul className="ad-deny-list">
+    <section className="ao-host__section" aria-labelledby="host-deny-title" data-testid="host-deny">
+      <h2 id="host-deny-title" className="ao-host__heading">{t('hostAccess.deny.title')}</h2>
+      <p className="ao-host__intro">{t('hostAccess.deny.intro')}</p>
+      {files.length + ui.length === 0 && <p className="ao-quiet" data-testid="deny-empty">{t('hostAccess.deny.none')}</p>}
+      <ul className="ao-deny-list">
         {files.map(r => (
-          <li key={r.key} className="ad-deny-row" data-testid="deny-rule" data-origin="file">
+          <li key={r.key} className="ao-deny-row" data-testid="deny-rule" data-origin="file">
             <Icon name="lock" aria-hidden="true" />
-            <span className="ad-deny-row__text"><strong>{entryLabel(r.entry)}</strong> <span className="ad-quiet">{targetLabel(r.target)}</span></span>
-            <span className="ad-quiet">{t('hostAccess.deny.fromFile')}</span>
+            <span className="ao-deny-row__text"><strong>{entryLabel(r.entry)}</strong> <span className="ao-quiet">{targetLabel(r.target)}</span></span>
+            <span className="ao-quiet">{t('hostAccess.deny.fromFile')}</span>
           </li>
         ))}
         {ui.map(r => (
-          <li key={r.key} className="ad-deny-row" data-testid="deny-rule" data-origin="ui">
+          <li key={r.key} className="ao-deny-row" data-testid="deny-rule" data-origin="ui">
             <Icon name="ban" aria-hidden="true" />
-            <span className="ad-deny-row__text"><strong>{entryLabel(r.entry)}</strong> <span className="ad-quiet">{targetLabel(r.target)}</span></span>
+            <span className="ao-deny-row__text"><strong>{entryLabel(r.entry)}</strong> <span className="ao-quiet">{targetLabel(r.target)}</span></span>
             {!locked && <Button size="sm" variant="ghost" disabled={busy} onClick={() => submitRule(r, false)} aria-label={t('hostAccess.deny.removeNamed', { entry: entryLabel(r.entry), target: targetLabel(r.target) })}>{t('hostAccess.deny.remove')}</Button>}
           </li>
         ))}
       </ul>
       {!locked && (
-        <form className="ad-deny-form" onSubmit={add} data-testid="deny-form" noValidate>
-          <label className="ad-field">
+        <form className="ao-deny-form" onSubmit={add} data-testid="deny-form" noValidate>
+          <label className="ao-field">
             <span>{t('hostAccess.deny.target')}</span>
             <select className="dk-select" value={draft.target} onChange={(e) => setDraft(d => ({ ...d, target: e.target.value }))} data-testid="deny-target">
               <option value="*">{t('hostAccess.deny.allAddons')}</option>
               {overview.addons.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
             </select>
           </label>
-          <label className="ad-field">
+          <label className="ao-field">
             <span>{t('hostAccess.deny.entry')}</span>
             <input className="dk-input" list={listId} value={draft.entry} onChange={(e) => setDraft(d => ({ ...d, entry: e.target.value }))} placeholder="egress." autoComplete="off" spellCheck={false} data-testid="deny-entry" aria-invalid={error ? 'true' : undefined} />
             <datalist id={listId}>
@@ -90,8 +90,8 @@ export default function DenySection({ overview, api, locked, busy, run }) {
           <Button type="submit" disabled={busy || !draft.entry.trim()} data-testid="deny-add">{t('hostAccess.deny.add')}</Button>
         </form>
       )}
-      {!locked && <p className="ad-quiet">{t('hostAccess.deny.hint')}</p>}
-      {error && <Callout tone="error" role="alert" className="ad-callout" testId="deny-error">{error}</Callout>}
+      {!locked && <p className="ao-quiet">{t('hostAccess.deny.hint')}</p>}
+      {error && <Callout tone="error" role="alert" className="ao-callout" testId="deny-error">{error}</Callout>}
       {check && (
         <HostDialog
           testId="deny-confirm-dialog"
@@ -107,13 +107,13 @@ export default function DenySection({ overview, api, locked, busy, run }) {
         >
           <p>{t('hostAccess.deny.confirmBody', { target: targetLabel(check.rule.target) })}</p>
           {check.affects.length === 0
-            ? <p className="ad-quiet" data-testid="deny-affects-none">{t('hostAccess.deny.affectsNone')}</p>
+            ? <p className="ao-quiet" data-testid="deny-affects-none">{t('hostAccess.deny.affectsNone')}</p>
             : (
-              <ul className="ad-plain-list" data-testid="deny-affects">
+              <ul className="ao-plain-list" data-testid="deny-affects">
                 {check.affects.map(a => (
                   <li key={a.id} data-will-stop={a.willStop ? 'true' : undefined}>
-                    <strong>{targetLabel(a.id)}</strong> <span className="ad-quiet">{(a.loses || []).join(', ')}</span>
-                    {a.willStop && <> <span className="ad-warn-text">{t('hostAccess.deny.willStop')}</span></>}
+                    <strong>{targetLabel(a.id)}</strong> <span className="ao-quiet">{(a.loses || []).join(', ')}</span>
+                    {a.willStop && <> <span className="ao-warn-text">{t('hostAccess.deny.willStop')}</span></>}
                   </li>
                 ))}
               </ul>

@@ -12,7 +12,7 @@ export function UpgradeSummary({ addon, t }) {
   const view = updateView(addon.update)
   return (
     <div data-testid="upgrade-confirm">
-      <dl className="dk-kv ad-kv">
+      <dl className="dk-kv ao-kv">
         <dt>{t('updates.confirm.library')}</dt><dd>{addon.sourceId || '—'}</dd>
         <dt>{t('updates.confirm.channel')}</dt><dd>{addon.channel || addon.selection || '—'}</dd>
         <dt>{t('updates.confirm.from')}</dt><dd>{addon.version} <span className="dk-mono">{shortDigest(addon.digest)}</span></dd>

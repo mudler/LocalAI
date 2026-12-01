@@ -185,7 +185,7 @@ export default function AddonRoute() {
           )}
           {extra}
           {outcome && outcome.outcome && describeOutcome(outcome.outcome, t, outcome.error) && (
-            <span className="ad-card__note" data-tone="error" role="alert">{describeOutcome(outcome.outcome, t, outcome.error)}</span>
+            <span className="ao-card__note" data-tone="error" role="alert">{describeOutcome(outcome.outcome, t, outcome.error)}</span>
           )}
         </>
       )
@@ -205,10 +205,10 @@ export default function AddonRoute() {
       )
     }
     return (
-      <div className="page ad-page ad-page--shell" data-testid="addon-unavailable" data-reason={reason} data-state={state || undefined}>
+      <div className="page ao-page ao-page--shell" data-testid="addon-unavailable" data-reason={reason} data-state={state || undefined}>
         <PageHeader title={title} />
         <CatalogEmpty icon="puzzle" title={heading} text={text} role="status">
-          <div className="ad-shell-actions">
+          <div className="ao-shell-actions">
             {acts}
             {back}
           </div>
@@ -228,7 +228,7 @@ export default function AddonRoute() {
   if (registry.status === 'idle' || (registry.status === 'error' && !app)) {
     if (registry.status === 'error') return unavailable('import_failed', reloadButton)
     return (
-      <div className="page ad-page" data-testid="addon-loading"><LoadingSpinner /></div>
+      <div className="page ao-page" data-testid="addon-loading"><LoadingSpinner /></div>
     )
   }
   const isStale = Boolean(instance && instance.status === 'stale')
@@ -247,17 +247,17 @@ export default function AddonRoute() {
   }
   if (!resolved && !isStale) {
     return (
-      <div className="page ad-page ad-page--shell" data-testid="addon-missing-page">
+      <div className="page ao-page ao-page--shell" data-testid="addon-missing-page">
         <PageHeader title={title} />
         <CatalogEmpty icon="puzzle" title={t('shell.pageMissing.title')} text={t('shell.pageMissing.body', { title, page: subpath.split('/')[0] || '' })} role="status">
-          <div className="ad-shell-actions">{back}</div>
+          <div className="ao-shell-actions">{back}</div>
         </CatalogEmpty>
       </div>
     )
   }
   if (!instance || instance.status === 'loading') {
     return (
-      <div className="page ad-page" data-testid="addon-loading">
+      <div className="page ao-page" data-testid="addon-loading">
         <LoadingSpinner />
       </div>
     )
@@ -265,18 +265,18 @@ export default function AddonRoute() {
   // One tree for a live page and a frozen one, so the add-on's own state
   // survives the moment it is withdrawn.
   return (
-    <div className="page ad-page" data-testid={isStale ? 'addon-stale' : 'addon-page'}>
+    <div className="page ao-page" data-testid={isStale ? 'addon-stale' : 'addon-page'}>
       {/* The add-on draws its own title; the shell adds none. Its settings
           live on the Settings tab of its details, and the shell links there. */}
       {!isStale && isAdmin && app && hasAddonSettings(app) && (
-        <div className="ad-shellbar">
+        <div className="ao-shellbar">
           <Link className="dk-btn dk-btn--ghost dk-btn--sm" to={addonSettingsAddress(addonId)} data-testid="addon-page-settings">
             <Icon name="settings" /> {t('settingsTab.pageLink')}
           </Link>
         </div>
       )}
       {isStale && (
-        <div className="ad-banner" role="alert">
+        <div className="ao-banner" role="alert">
           <span>{t('shell.stale', { title })}</span>
           {reloadButton}
         </div>
@@ -296,7 +296,7 @@ function AddonSurface({ id, instance, resolved, search = '', frozen = false, t }
   }
   return (
     <div
-      className={frozen ? 'ad-host ad-host--frozen' : 'ad-host'}
+      className={frozen ? 'ao-host ao-host--frozen' : 'ao-host'}
       data-addon={id}
       data-generation={instance.generation}
       data-testid="addon-surface"

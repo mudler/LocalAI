@@ -19,7 +19,7 @@ export function opNote(op, t) {
 export default function HostAccessList({ ops, ticked, onTick, added = [], testId = 'hostaccess', locked = false }) {
   const { t } = useTranslation('addons')
   return (
-    <div className="ad-hostlist" data-testid={`${testId}-list`}>
+    <div className="ao-hostlist" data-testid={`${testId}-list`}>
       {groupOps(ops).map(g => (
         <SwitchGroup key={g.family} title={t(`hostAccess.family.${g.family}`, { defaultValue: g.family })} testId={`${testId}-group-${g.family}`}>
           {g.ops.map(op => {

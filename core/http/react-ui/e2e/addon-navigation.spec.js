@@ -390,7 +390,7 @@ test.describe('Add-on navigation', () => {
   test('a built-in tile draws its icon centred in the icon box', async ({ page }) => {
     await setup(page, { builtin: [{ id: 'guide', kind: 'page', titleKey: 'items.chat', icon: 'palette', mainPath: '/app/chat' }], studio: false })
     await page.goto('/app/addons')
-    const box = page.locator('.ad-icon').first()
+    const box = page.locator('.ao-icon').first()
     await expect(box.locator('svg[data-icon="palette"]')).toBeVisible()
     const offsets = await box.evaluate(el => {
       const outer = el.getBoundingClientRect()
@@ -475,7 +475,7 @@ test.describe('Add-on navigation', () => {
     await page.goto('/app/addons')
     const tile = page.locator('[data-testid="addon-tile"][data-app="notes"]')
     await expect(tile).toHaveAttribute('data-state', 'stopped')
-    await tile.locator('.ad-tile__open').click()
+    await tile.locator('.ao-tile__open').click()
     await expect(page).toHaveURL(/\/app\/addons\?detail=notes$/)
     await expect(page.getByTestId('addon-detail')).toBeVisible()
   })

@@ -96,14 +96,14 @@ export default function ArtifactCard({ artifactId }) {
   })()
 
   return (
-    <div className="ad-approval ad-pcard ad-artifact" data-testid="artifact-card" data-state={state} data-artifact={validArtifactId(artifactId) ? artifactId : ''}>
-      <p className="ad-approval__from">{t('artifact.title')}</p>
+    <div className="ao-approval ao-pcard ao-artifact" data-testid="artifact-card" data-state={state} data-artifact={validArtifactId(artifactId) ? artifactId : ''}>
+      <p className="ao-approval__from">{t('artifact.title')}</p>
       {phase === 'loading' && !record && <p role="status" data-testid="artifact-loading">{t('artifact.loading')}</p>}
       {phase === 'withdrawn' && !record && <p role="alert" data-testid="artifact-withdrawn">{t('artifact.withdrawn')}</p>}
       {phase === 'unavailable' && !record && <p role="alert" data-testid="artifact-unavailable">{t('artifact.unavailable')}</p>}
       {record && (
         <>
-          <dl className="ad-approval__facts ad-pcard__facts">
+          <dl className="ao-approval__facts ao-pcard__facts">
             <div><dt>{t('artifact.name')}</dt><dd data-testid="artifact-name">{facts.name}</dd></div>
             {facts.size !== null && <div><dt>{t('artifact.size')}</dt><dd data-testid="artifact-size">{formatBytes(facts.size)}</dd></div>}
             {facts.expiresAt && <div><dt>{t('artifact.expires')}</dt><dd data-testid="artifact-expires"><time dateTime={new Date(facts.expiresAt).toISOString()}>{new Date(facts.expiresAt).toLocaleString(i18n.language)}</time></dd></div>}
@@ -113,7 +113,7 @@ export default function ArtifactCard({ artifactId }) {
           {state === 'failed' && <p role="alert" data-testid="artifact-failed">{t('artifact.failed')}</p>}
           {state === 'expired' && <p role="status" data-testid="artifact-expired">{t('artifact.expired')}</p>}
           {facts.downloadable && (
-            <div className="ad-approval__foot">
+            <div className="ao-approval__foot">
               <a className="dk-btn dk-btn--primary" data-testid="artifact-download" href={apiUrl(artifactDownloadPath(facts.id))} download={facts.name || undefined} rel="noopener"
                 aria-busy={saving === 'busy' ? 'true' : undefined} onClick={save}>
                 {t('artifact.download')}

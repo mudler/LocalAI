@@ -59,7 +59,7 @@ export default function MarketplacesView({ api, isAdmin, onChanged, addToast }) 
         <EmptyState icon="store" title={t('plugins.marketplaces.emptyTitle')} body={t(isAdmin ? 'plugins.marketplaces.emptyAdmin' : 'plugins.marketplaces.emptyUser')} actions={add} testId="plugins-marketplaces-empty" />
       )}
       {list.status === 'ready' && list.data.length > 0 && (
-        <ul className="ad-tiles">
+        <ul className="ao-tiles">
           {list.data.map((m) => {
             const chip = marketplaceChip(m)
             const when = relativeTime(m.refreshedAt, i18n.language)
@@ -67,26 +67,26 @@ export default function MarketplacesView({ api, isAdmin, onChanged, addToast }) 
               { key: 'remove', icon: 'trash', label: t('plugins.marketplaces.remove'), danger: true, onClick: () => setToRemove(m) },
             ]
             return (
-              <li key={m.id} className="ad-tile pl-tile" data-testid="plugins-marketplace-row" data-id={m.id}>
-                <div className="ad-tile__open pl-tile__static">
+              <li key={m.id} className="ao-tile pl-tile" data-testid="plugins-marketplace-row" data-id={m.id}>
+                <div className="ao-tile__open pl-tile__static">
                   <BuiltinIcon name={m.default ? 'shield' : 'store'} />
-                  <span className="ad-tile__text">
-                    <span className="ad-tile__head">
-                      <span className="ad-tile__title">{m.name || m.id}</span>
+                  <span className="ao-tile__text">
+                    <span className="ao-tile__head">
+                      <span className="ao-tile__title">{m.name || m.id}</span>
                       <StatusChip tone={chip.tone} label={t(`plugins.marketplaces.state.${chip.key}`)} title={m.lastError || undefined} testId="plugins-marketplace-state" />
                       {m.default && <Tag icon="shield" testId="plugins-marketplace-curated">{t('plugins.browse.curated')}</Tag>}
                     </span>
-                    <span className="ad-meta">
-                      <span className="ad-meta__item pl-mono" title={m.location}><Icon name={m.kind === 'url' ? 'link' : 'git-branch'} aria-hidden="true" /> {m.location}{m.ref ? `@${m.ref}` : ''}</span>
-                      {m.headSha && <span className="ad-meta__item"><Sha sha={m.headSha} /></span>}
-                      {when && <span className="ad-meta__item" title={m.refreshedAt}><Icon name="clock" aria-hidden="true" /> {t('plugins.marketplaces.refreshedAt', { when })}</span>}
-                      {m.lastError && <span className="ad-meta__item pl-error">{t('plugins.marketplaces.lastError', { code: m.lastError })}</span>}
+                    <span className="ao-meta">
+                      <span className="ao-meta__item pl-mono" title={m.location}><Icon name={m.kind === 'url' ? 'link' : 'git-branch'} aria-hidden="true" /> {m.location}{m.ref ? `@${m.ref}` : ''}</span>
+                      {m.headSha && <span className="ao-meta__item"><Sha sha={m.headSha} /></span>}
+                      {when && <span className="ao-meta__item" title={m.refreshedAt}><Icon name="clock" aria-hidden="true" /> {t('plugins.marketplaces.refreshedAt', { when })}</span>}
+                      {m.lastError && <span className="ao-meta__item pl-error">{t('plugins.marketplaces.lastError', { code: m.lastError })}</span>}
                     </span>
                   </span>
                 </div>
                 {isAdmin && (
-                  <div className="ad-tile__side">
-                    <span className="ad-tile__act">
+                  <div className="ao-tile__side">
+                    <span className="ao-tile__act">
                       <Button size="sm" icon="refresh" busy={busy[m.id]} disabled={busy[m.id] || !m.active} onClick={() => run(m, () => api.marketplaces.refresh(m.id), t('plugins.marketplaces.refreshed', { name: m.name || m.id }))}
                         aria-label={t('plugins.marketplaces.refreshNamed', { name: m.name || m.id })} data-testid="plugins-marketplace-refresh">{t('plugins.marketplaces.refresh')}</Button>
                     </span>

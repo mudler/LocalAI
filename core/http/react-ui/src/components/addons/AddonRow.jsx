@@ -28,12 +28,12 @@ export default function AddonRow({ tile, pinned, selected = false, attention = '
 
   let chip = null
   if (app) {
-    if (app.operation || upgrading) chip = <OperationChip app={app} upgrading={upgrading} className="ad-tile__state" />
+    if (app.operation || upgrading) chip = <OperationChip app={app} upgrading={upgrading} className="ao-tile__state" />
     else if (waitingApproval) chip = <ApprovalChip />
-    else if (attention === 'failed') chip = <StateChip app={app} className="ad-tile__state" />
-    else if (setup) chip = <span className="ad-state ad-tile__state" data-state="needs-setup" data-testid="needs-setup-chip"><StatusChip tone="warn" label={t("state.needsSetup")} /></span>
+    else if (attention === 'failed') chip = <StateChip app={app} className="ao-tile__state" />
+    else if (setup) chip = <span className="ao-state ao-tile__state" data-state="needs-setup" data-testid="needs-setup-chip"><StatusChip tone="warn" label={t("state.needsSetup")} /></span>
     else if (updating) chip = <UpdateChip version={updateVersion} />
-    else chip = <StateChip app={app} className="ad-tile__state" />
+    else chip = <StateChip app={app} className="ao-tile__state" />
   }
 
   // The one action. A failure or a missing setup leads to the details; an
@@ -43,16 +43,16 @@ export default function AddonRow({ tile, pinned, selected = false, attention = '
   if (attention === 'failed' || setup) {
     action = <Button size="sm" onClick={() => onOpenDetail(tile.id)} aria-label={t(setup ? 'card.setUpNamed' : 'card.reviewNamed', { name: title })} data-testid="tile-fix">{t(setup ? 'card.setUp' : 'card.review')}</Button>
   } else if (upgrade && upgradeInline) {
-    action = <span className="ad-tile__act" data-testid="tile-upgrade">{upgrade}</span>
+    action = <span className="ao-tile__act" data-testid="tile-upgrade">{upgrade}</span>
   } else if (tile.target) {
     action = <Button size="sm" to={tile.target} aria-label={t('card.openNamed', { name: title })}>{t('apps.open')}</Button>
   }
 
   return (
-    <li className="ad-tile" data-testid="addon-tile" data-app={tile.id} data-state={tile.state} data-attention={attention || (setup ? 'setup' : undefined)} data-selected={selected ? 'true' : undefined}>
+    <li className="ao-tile" data-testid="addon-tile" data-app={tile.id} data-state={tile.state} data-attention={attention || (setup ? 'setup' : undefined)} data-selected={selected ? 'true' : undefined}>
       <button
         type="button"
-        className="ad-tile__open"
+        className="ao-tile__open"
         aria-pressed={selected}
         aria-label={`${title}, ${stateText}`}
         onClick={() => onOpenDetail(tile.id)}
@@ -60,26 +60,26 @@ export default function AddonRow({ tile, pinned, selected = false, attention = '
         {tile.source === 'builtin'
           ? <BuiltinIcon name={tile.iconName} size={44} />
           : <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={title} size={44} />}
-        <span className="ad-tile__text">
-          <span className="ad-tile__head">
-            <span className="ad-tile__title">{title}</span>
+        <span className="ao-tile__text">
+          <span className="ao-tile__head">
+            <span className="ao-tile__title">{title}</span>
             {chip}
           </span>
-          {tile.description && <span className="ad-tile__desc">{tile.description}</span>}
-          <span className="ad-meta">
+          {tile.description && <span className="ao-tile__desc">{tile.description}</span>}
+          <span className="ao-meta">
             {(added.page || added.tools > 0) && (
-              <span className="ad-meta__group" data-testid="tile-adds">
-                {added.page && <span className="ad-meta__item"><Icon name="file" aria-hidden="true" /> {t('card.addsPage')}</span>}
-                {added.tools > 0 && <span className="ad-meta__item"><Icon name="wrench" aria-hidden="true" /> {t('card.chatTools', { count: added.tools })}</span>}
+              <span className="ao-meta__group" data-testid="tile-adds">
+                {added.page && <span className="ao-meta__item"><Icon name="file" aria-hidden="true" /> {t('card.addsPage')}</span>}
+                {added.tools > 0 && <span className="ao-meta__item"><Icon name="wrench" aria-hidden="true" /> {t('card.chatTools', { count: added.tools })}</span>}
               </span>
             )}
-            {!app && <span className="ad-meta__item">{t('meta.builtinLong')}</span>}
-            {app && <span className="ad-meta__item"><VersionText version={app.version} /></span>}
-            {app && isLocalFile(sourceId) && <span className="ad-meta__item" data-source={sourceId}><Icon name="shield" aria-hidden="true" /> {t('file.badge')}</span>}
+            {!app && <span className="ao-meta__item">{t('meta.builtinLong')}</span>}
+            {app && <span className="ao-meta__item"><VersionText version={app.version} /></span>}
+            {app && isLocalFile(sourceId) && <span className="ao-meta__item" data-source={sourceId}><Icon name="shield" aria-hidden="true" /> {t('file.badge')}</span>}
           </span>
         </span>
       </button>
-      <div className="ad-tile__side">
+      <div className="ao-tile__side">
         {action}
         <AddonMenu
           name={title}
@@ -90,8 +90,8 @@ export default function AddonRow({ tile, pinned, selected = false, attention = '
           onRemove={onRemove && app ? () => onRemove(tile) : undefined}
         />
       </div>
-      {upgrade && !upgradeInline && <div className="ad-tile__upgrade" data-testid="tile-upgrade">{upgrade}</div>}
-      {operation && <div className="ad-tile__op">{operation}</div>}
+      {upgrade && !upgradeInline && <div className="ao-tile__upgrade" data-testid="tile-upgrade">{upgrade}</div>}
+      {operation && <div className="ao-tile__op">{operation}</div>}
     </li>
   )
 }

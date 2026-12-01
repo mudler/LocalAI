@@ -87,11 +87,11 @@ export default function Addons() {
   // Add-ons and Pages are one family: installed software here, pages a person
   // or an agent made on the Pages screen. Say where the other kind lives.
   const pagesNote = hasFeature('chats') && hasFeature('pages')
-    ? <span className="ad-family"><Trans t={t} i18nKey="family.pages" components={{ go: <Link to="/app/pages" /> }} /></span>
+    ? <span className="ao-family"><Trans t={t} i18nKey="family.pages" components={{ go: <Link to="/app/pages" /> }} /></span>
     : null
   const showFind = isAdmin && tab === 'apps' && Boolean(summary) && !summary.firstRun
   return (
-    <Page width="full" className="ad-page" data-testid="addons">
+    <Page width="full" className="ao-page" data-testid="addons">
       <PageHeader
         title={t('title')}
         supporting={<>{t('supporting')}{pagesNote && <> {pagesNote}</>}</>}
@@ -121,7 +121,7 @@ export default function Addons() {
       {isAdmin && <AddonQueue queue={queue} />}
       {isAdmin && <FileInstallBanner install={fileInstall} onRetry={() => select('apps')} />}
 
-      <div role="tabpanel" id={`ad-panel-${tab}`} aria-labelledby={tabs.length > 1 ? `ad-tab-${tab}` : undefined} aria-label={tabs.length > 1 ? undefined : t('tabs.apps')} className="ad-panel">
+      <div role="tabpanel" id={`ao-panel-${tab}`} aria-labelledby={tabs.length > 1 ? `ao-tab-${tab}` : undefined} aria-label={tabs.length > 1 ? undefined : t('tabs.apps')} className="ao-panel">
         {tab === 'apps' && <AppsView key={`${listKey}:${queue.tick}`} api={addonsApi} adapter={addonsCatalog} onSummary={setSummary} grants={grants} queue={queue} fileOp={fileInstall.activity} />}
         {tab === 'browse' && <BrowseView api={addonsApi} adapter={addonsCatalog} queue={queue} />}
         {tab === 'libraries' && <LibrariesView adapter={addonsCatalog} />}

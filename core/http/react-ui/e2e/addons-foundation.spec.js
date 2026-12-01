@@ -40,7 +40,7 @@ const card = (page) => page.locator(`[data-testid="addon-tile"][data-app="${ID}"
 const sheetCard = (page) => page.getByTestId('addon-detail').filter({ has: page.locator(`[data-app="${ID}"]`) })
 // The state as the sheet's header shows it. The Details area repeats the
 // observed state under Health, so a bare role query would match both.
-const sheetState = (page, name) => sheetCard(page).locator('.ad-pane__meta').getByRole('img', { name: `State: ${name}` })
+const sheetState = (page, name) => sheetCard(page).locator('.ao-pane__meta').getByRole('img', { name: `State: ${name}` })
 
 test.describe.configure({ mode: 'serial' })
 
@@ -70,7 +70,7 @@ test.describe('Add-ons foundation through real servers', () => {
       const { context, page } = await browserAs(browser, node, 'member')
       await page.goto('/app/addons')
       await expect(card(page)).toBeVisible({ timeout: 30_000 })
-      await expect(card(page).locator('.ad-tile__state')).toHaveText('Running')
+      await expect(card(page).locator('.ao-tile__state')).toHaveText('Running')
       await context.close()
     }
   })

@@ -150,7 +150,7 @@ test.describe('Plugins tab', () => {
     const api = await stub(page, { installs: INSTALLED.map((i) => ({ ...i })) })
     await page.goto('/app/addons?tab=plugins&view=installed')
     await expect(page.getByTestId('plugins-group-instance')).toContainText('For everyone')
-    await page.getByTestId('plugin-row').filter({ hasText: 'docs-helper' }).locator('.ad-tile__open').click()
+    await page.getByTestId('plugin-row').filter({ hasText: 'docs-helper' }).locator('.ao-tile__open').click()
     const pane = page.getByTestId('plugin-details')
     await expect(pane).toContainText('docs-helper:review')
     await page.getByTestId('plugins-view-marketplaces').click()

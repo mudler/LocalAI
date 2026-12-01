@@ -26,14 +26,14 @@ test.describe('Add-ons: installed', () => {
     await expect(groups.nth(2).getByTestId('addon-tile')).toHaveCount(1)
     // One chip in the head of every row, and no row with two buttons beside its menu.
     for (const row of await page.getByTestId('addon-tile').all()) {
-      await expect(row.locator('.ad-tile__head .ui-chip')).toHaveCount(1)
-      await expect(row.locator('.ad-tile__side').getByRole('button').or(row.locator('.ad-tile__side a.dk-btn'))).not.toHaveCount(3)
-      expect(await row.locator('.ad-tile__side .dk-btn:not(.action-menu__trigger)').count()).toBeLessThanOrEqual(1)
+      await expect(row.locator('.ao-tile__head .ui-chip')).toHaveCount(1)
+      await expect(row.locator('.ao-tile__side').getByRole('button').or(row.locator('.ao-tile__side a.dk-btn'))).not.toHaveCount(3)
+      expect(await row.locator('.ao-tile__side .dk-btn:not(.action-menu__trigger)').count()).toBeLessThanOrEqual(1)
     }
     // Open for a running page, Upgrade for an update, nothing for a tool-only add-on.
     await expect(tile(page, 'slack').getByRole('link', { name: 'Open Slack' })).toBeVisible()
     await expect(tile(page, 'sandbox').getByTestId('update-upgrade-card')).toBeVisible()
-    await expect(tile(page, 'github').locator('.ad-tile__side .dk-btn:not(.action-menu__trigger)')).toHaveCount(0)
+    await expect(tile(page, 'github').locator('.ao-tile__side .dk-btn:not(.action-menu__trigger)')).toHaveCount(0)
   })
 
   test('one strip names what needs setup, and its button opens the details', async ({ page }) => {
@@ -76,8 +76,8 @@ test.describe('Add-ons: installed', () => {
     await expect(conns.getByTestId('addon-connections-manage')).toHaveAttribute('href', '/app/addons/telegram/bots')
     await expect(pane.getByRole('heading', { name: 'What it can do' })).toBeVisible()
     // Remove is the last thing in the body of the pane.
-    const last = await pane.locator('.ad-pane__body > *').last().getAttribute('class')
-    expect(last).toContain('ad-pane__danger')
+    const last = await pane.locator('.ao-pane__body > *').last().getAttribute('class')
+    expect(last).toContain('ao-pane__danger')
     await expect(pane.getByTestId('pane-remove')).toBeVisible()
   })
 
@@ -93,14 +93,14 @@ test.describe('Add-ons: icons', () => {
   test('an add-on with an icon file draws it; one without draws a tile with its letter', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons')
-    await expect(tile(page, 'slack').locator('img.ad-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
+    await expect(tile(page, 'slack').locator('img.ao-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
     // Calendar has no icon file: its first letter on a tile of its own colour.
-    const calendar = tile(page, 'calendar').locator('.ad-icon')
-    await expect(calendar).toHaveClass(/ad-icon--mark/)
+    const calendar = tile(page, 'calendar').locator('.ao-icon')
+    await expect(calendar).toHaveClass(/ao-icon--mark/)
     await expect(calendar).toHaveText('C')
     // So has a third-party add-on, on the same tile.
-    const acme = tile(page, 'acme-crm').locator('.ad-icon')
-    await expect(acme).toHaveClass(/ad-icon--mark/)
+    const acme = tile(page, 'acme-crm').locator('.ao-icon')
+    await expect(acme).toHaveClass(/ao-icon--mark/)
     await expect(acme).toHaveText('A')
   })
 
@@ -108,8 +108,8 @@ test.describe('Add-ons: icons', () => {
     await addonsScene(page)
     await page.route(/\/api\/addons\/apps\/github\/icon/, route => route.fulfill({ status: 403, body: '' }))
     await page.goto('/app/addons')
-    const icon = tile(page, 'github').locator('.ad-icon')
-    await expect(icon).toHaveClass(/ad-icon--mark/)
+    const icon = tile(page, 'github').locator('.ao-icon')
+    await expect(icon).toHaveClass(/ao-icon--mark/)
     await expect(icon).toHaveText('G')
   })
 
@@ -121,7 +121,7 @@ test.describe('Add-ons: icons', () => {
     // read in between is gone or has no box. Read the three tiles in one step
     // and wait for a read that shows drawn tiles.
     const sizes = () => page.evaluate(() => ['slack', 'calendar', 'acme-crm'].map((id) => {
-      const el = document.querySelector(`[data-testid="addon-tile"][data-app="${id}"] .ad-icon`)
+      const el = document.querySelector(`[data-testid="addon-tile"][data-app="${id}"] .ao-icon`)
       if (!el) return null
       const r = el.getBoundingClientRect()
       return [Math.round(r.width), Math.round(r.height), getComputedStyle(el).borderTopLeftRadius]
@@ -137,24 +137,24 @@ test.describe('Add-ons: find', () => {
   test('the library is a grid of cards with one control each, and a category narrows it', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons?tab=browse')
-    const cards = page.locator('article.ad-card')
+    const cards = page.locator('article.ao-card')
     await expect(cards.first()).toBeVisible()
     for (const card of await cards.all()) {
       const controls = card.getByTestId('entry-control').locator('.dk-btn, .ui-chip')
       expect(await controls.count()).toBe(1)
     }
-    const discord = page.locator('article.ad-card[data-addon="discord"]')
+    const discord = page.locator('article.ao-card[data-addon="discord"]')
     await expect(discord.getByRole('button', { name: 'Install Discord' })).toBeVisible()
-    await expect(discord.locator('.ad-icon')).toHaveText('D')
-    await expect(page.locator('article.ad-card[data-addon="slack"]').getByTestId('entry-installed')).toBeVisible()
-    await expect(page.locator('article.ad-card[data-addon="sandbox"]').getByTestId('update-upgrade-card')).toHaveText('Update to 0.7.0')
+    await expect(discord.locator('.ao-icon')).toHaveText('D')
+    await expect(page.locator('article.ao-card[data-addon="slack"]').getByTestId('entry-installed')).toBeVisible()
+    await expect(page.locator('article.ao-card[data-addon="sandbox"]').getByTestId('update-upgrade-card')).toHaveText('Update to 0.7.0')
     // Category: Chat apps keeps what serves a connector kind (Slack, Telegram).
     // Discord is not installed, so the host tells nothing that makes it a chat app.
     await page.getByRole('button', { name: 'Chat apps', exact: true }).click()
     await expect(cards).toHaveCount(2)
-    await expect(page.locator('article.ad-card[data-addon="slack"]')).toBeVisible()
+    await expect(page.locator('article.ao-card[data-addon="slack"]')).toBeVisible()
     await expect(discord).toHaveCount(0)
-    await expect(page.locator('article.ad-card[data-addon="github"]')).toHaveCount(0)
+    await expect(page.locator('article.ao-card[data-addon="github"]')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'All', exact: true }).click()
     await expect(cards.first()).toBeVisible()
@@ -163,10 +163,10 @@ test.describe('Add-ons: find', () => {
   test('a search with no match in the category says so', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons?tab=browse')
-    await expect(page.locator('article.ad-card').first()).toBeVisible()
+    await expect(page.locator('article.ao-card').first()).toBeVisible()
     await page.getByRole('button', { name: 'Models', exact: true }).click()
     await page.getByRole('searchbox').or(page.getByPlaceholder('Search add-ons in your sources')).first().fill('discord')
-    await expect(page.locator('article.ad-card')).toHaveCount(0)
+    await expect(page.locator('article.ao-card')).toHaveCount(0)
     await expect(page.getByText('Nothing matches the search.')).toBeVisible()
   })
 })
@@ -179,7 +179,7 @@ test.describe('Add-ons: connections elsewhere', () => {
     const rows = page.getByTestId('connector-row')
     await expect(rows).toHaveCount(CONNECTIONS.length)
     const slack = rows.filter({ hasText: 'Team workspace' })
-    await expect(slack.locator('img.ad-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
+    await expect(slack.locator('img.ao-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
     await expect(slack).toContainText('Answers as Research')
     await expect(slack).toContainText('Accepts 3 people')
     const telegram = rows.filter({ hasText: 'Support bot' })
@@ -203,6 +203,6 @@ test.describe('Add-ons: connections elsewhere', () => {
     await page.getByTestId('wizard-next').click()
     await page.getByTestId('wizard-next').click()
     const slack = page.getByTestId('wizard-group-chat').locator('[data-app="slack/slack"], [data-app="kind:slack/slack"]').first()
-    await expect(slack.locator('.ad-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
+    await expect(slack.locator('.ao-icon')).toHaveAttribute('src', /\/api\/addons\/apps\/slack\/icon/)
   })
 })

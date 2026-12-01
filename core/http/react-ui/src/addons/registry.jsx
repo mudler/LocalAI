@@ -252,7 +252,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
       title: c.label,
       render: () => (Renderer
         ? <Renderer result={payload} tool={args.tool} />
-        : <pre className="ad-result" data-testid="addon-result">{resultText(payload)}</pre>),
+        : <pre className="ao-result" data-testid="addon-result">{resultText(payload)}</pre>),
     })
     return true
   }, [pushLayer, presentApproval, t])

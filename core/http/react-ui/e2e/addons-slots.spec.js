@@ -53,10 +53,10 @@ test.describe('Host UI slots', () => {
     await expect(section).toHaveCount(2, { timeout: 25_000 })
     // Only this add-on's sections, and no heading that repeats its name.
     await expect(page.locator('[data-testid="addon-settings-section"]:not([data-addon-section="slots"])')).toHaveCount(0)
-    await expect(page.locator('[data-testid="addon-detail"] .ad-section__head')).toHaveCount(0)
+    await expect(page.locator('[data-testid="addon-detail"] .ao-section__head')).toHaveCount(0)
     await expect(page.getByTestId('fx-settings')).toContainText('Settings contributed by the slots fixture.')
     // A section is a block root, so its form keeps its own layout.
-    expect(await page.locator('[data-testid="addon-settings-section"] > .ad-slot').first().evaluate(n => getComputedStyle(n).display)).toBe('block')
+    expect(await page.locator('[data-testid="addon-settings-section"] > .ao-slot').first().evaluate(n => getComputedStyle(n).display)).toBe('block')
     // The failing section is a marker in its own section; the pane stays.
     await expect(section.nth(1).getByTestId('addon-slot-unavailable')).toBeVisible()
     await expect(page.getByTestId('addon-detail')).toBeVisible()
@@ -133,11 +133,11 @@ test.describe('Host UI slots', () => {
     const link = nav.getByTestId('fx-nav')
     await expect(link).toHaveText('Slots home')
     // It is in the slot container of the drawer page, after the host tiles.
-    const inside = await link.evaluate(n => Boolean(n.closest('.ad-nav-slot')))
+    const inside = await link.evaluate(n => Boolean(n.closest('.ao-nav-slot')))
     expect(inside).toBe(true)
     const below = await page.evaluate(() => {
-      const tiles = document.querySelector('.ad-tiles')
-      const slot = document.querySelector('.ad-nav-slot')
+      const tiles = document.querySelector('.ao-tiles')
+      const slot = document.querySelector('.ao-nav-slot')
       return Boolean(tiles.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING)
     })
     expect(below).toBe(true)

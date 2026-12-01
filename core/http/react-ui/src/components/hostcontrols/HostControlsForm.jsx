@@ -34,7 +34,7 @@ export default function HostControlsForm({ app, client = ownerClient }) {
   if (!settings) return error ? <LoadError title="Owner settings unavailable" error={error} onRetry={owner.reload} /> : <SkeletonRows rows={3} />
   const blocked = error || saving
   return (
-    <div className="ad-host-controls" data-testid="addon-host-controls">
+    <div className="ao-host-controls" data-testid="addon-host-controls">
       <UnsavedChangesGuard when={dirty} />
       <p className="st-note">Owner policy · revision {snapshot.revision}</p>
       {error && <Callout tone="error" testId="addon-host-controls-error">

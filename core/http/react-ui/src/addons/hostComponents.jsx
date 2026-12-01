@@ -48,11 +48,11 @@ export function Badge({ tone = 'idle', children }) {
 }
 
 export function Stack({ gap = 'md', children }) {
-  return <div className={`ad-stack ad-stack--${gap === 'sm' || gap === 'lg' ? gap : 'md'}`}>{children}</div>
+  return <div className={`ao-stack ao-stack--${gap === 'sm' || gap === 'lg' ? gap : 'md'}`}>{children}</div>
 }
 
 export function Text({ muted, children }) {
-  return <p className={muted ? 'ad-text ad-text--muted' : 'ad-text'}>{children}</p>
+  return <p className={muted ? 'ao-text ao-text--muted' : 'ao-text'}>{children}</p>
 }
 
 // ---- The settings kit -------------------------------------------------------
@@ -71,17 +71,17 @@ const text = (v) => (typeof v === 'string' || typeof v === 'number' ? v : null)
 export function Section({ title, description, actions, children, testId }) {
   const id = useId()
   return (
-    <section className="ad-kit-section" aria-labelledby={title ? id : undefined} data-testid={testId}>
+    <section className="ao-kit-section" aria-labelledby={title ? id : undefined} data-testid={testId}>
       {(title || actions) && (
-        <header className="ad-kit-section__head">
-          <div className="ad-kit-section__words">
-            {title && <h3 className="ad-kit-section__title" id={id}>{title}</h3>}
-            {description && <p className="ad-kit-section__desc">{description}</p>}
+        <header className="ao-kit-section__head">
+          <div className="ao-kit-section__words">
+            {title && <h3 className="ao-kit-section__title" id={id}>{title}</h3>}
+            {description && <p className="ao-kit-section__desc">{description}</p>}
           </div>
-          {actions && <div className="ad-kit-actions">{actions}</div>}
+          {actions && <div className="ao-kit-actions">{actions}</div>}
         </header>
       )}
-      <div className="ad-kit-section__body">{children}</div>
+      <div className="ao-kit-section__body">{children}</div>
     </section>
   )
 }
@@ -90,14 +90,14 @@ export function Section({ title, description, actions, children, testId }) {
 // so the control is named by it.
 export function Field({ label, help, unit, error, children, testId }) {
   return (
-    <label className="ad-kit-field" data-testid={testId}>
-      <span className="ad-kit-field__label">{label}</span>
-      <span className="ad-kit-field__control">
+    <label className="ao-kit-field" data-testid={testId}>
+      <span className="ao-kit-field__label">{label}</span>
+      <span className="ao-kit-field__control">
         {children}
-        {unit && <span className="ad-kit-field__unit">{unit}</span>}
+        {unit && <span className="ao-kit-field__unit">{unit}</span>}
       </span>
-      {help && <span className="ad-kit-field__help">{help}</span>}
-      {error && <span className="ad-kit-field__error" role="alert">{error}</span>}
+      {help && <span className="ao-kit-field__help">{help}</span>}
+      {error && <span className="ao-kit-field__error" role="alert">{error}</span>}
     </label>
   )
 }
@@ -105,7 +105,7 @@ export function Field({ label, help, unit, error, children, testId }) {
 export function Select({ value, onChange, options = [], disabled, testId, label }) {
   return (
     <select
-      className="dk-select ad-kit-select"
+      className="dk-select ao-kit-select"
       value={value}
       disabled={disabled}
       aria-label={label}
@@ -121,7 +121,7 @@ const INPUT_TYPES = new Set(['text', 'password', 'number', 'url', 'search'])
 export function TextInput({ value, onChange, type = 'text', placeholder, disabled, testId, label, autoComplete = 'off', min, max, mono }) {
   return (
     <input
-      className={mono ? 'dk-input dk-input--mono ad-kit-input' : 'dk-input ad-kit-input'}
+      className={mono ? 'dk-input dk-input--mono ao-kit-input' : 'dk-input ao-kit-input'}
       type={INPUT_TYPES.has(type) ? type : 'text'}
       value={value ?? ''}
       placeholder={placeholder}
@@ -148,14 +148,14 @@ export function Switch({ checked, onChange, label, disabled, testId }) {
 export function Choice({ legend, hideLegend, value, onChange, options = [], disabled, testId }) {
   const name = useId()
   return (
-    <fieldset className="ad-kit-choice" data-testid={testId} disabled={disabled}>
-      {legend && <legend className={hideLegend ? 'dk-sr-only' : 'ad-kit-field__label'}>{legend}</legend>}
+    <fieldset className="ao-kit-choice" data-testid={testId} disabled={disabled}>
+      {legend && <legend className={hideLegend ? 'dk-sr-only' : 'ao-kit-field__label'}>{legend}</legend>}
       {options.map(o => (
-        <label key={o.value} className="ad-kit-choice__option" data-value={o.value} data-selected={value === o.value || undefined} data-disabled={o.disabled || undefined}>
+        <label key={o.value} className="ao-kit-choice__option" data-value={o.value} data-selected={value === o.value || undefined} data-disabled={o.disabled || undefined}>
           <input type="radio" name={name} value={o.value} checked={value === o.value} disabled={o.disabled} onChange={() => onChange?.(o.value)} />
-          <span className="ad-kit-choice__words">
-            <span className="ad-kit-choice__label">{o.label}{o.chip && <> {o.chip}</>}</span>
-            {o.description && <span className="ad-kit-choice__desc">{o.description}</span>}
+          <span className="ao-kit-choice__words">
+            <span className="ao-kit-choice__label">{o.label}{o.chip && <> {o.chip}</>}</span>
+            {o.description && <span className="ao-kit-choice__desc">{o.description}</span>}
           </span>
         </label>
       ))}
@@ -181,23 +181,23 @@ export function StatusChip({ tone = 'idle', children, testId, title }) {
 // Rows: a name and a line under it on the left, a status chip on the right,
 // and details collapsed under a "Details" toggle.
 export function List({ label, children, testId }) {
-  return <ul className="ad-kit-list" aria-label={label} data-testid={testId}>{children}</ul>
+  return <ul className="ao-kit-list" aria-label={label} data-testid={testId}>{children}</ul>
 }
 
 export function ListRow({ title, meta, status, details, detailsLabel = 'Details', children, testId }) {
   return (
-    <li className="ad-kit-row" data-testid={testId}>
-      <div className="ad-kit-row__main">
-        <div className="ad-kit-row__head">
-          <span className="ad-kit-row__title">{title}</span>
-          {status && <span className="ad-kit-row__status">{status}</span>}
+    <li className="ao-kit-row" data-testid={testId}>
+      <div className="ao-kit-row__main">
+        <div className="ao-kit-row__head">
+          <span className="ao-kit-row__title">{title}</span>
+          {status && <span className="ao-kit-row__status">{status}</span>}
         </div>
-        {meta && <div className="ad-kit-row__meta">{meta}</div>}
+        {meta && <div className="ao-kit-row__meta">{meta}</div>}
         {children}
         {details && (
-          <details className="ad-kit-details">
-            <summary className="ad-kit-details__summary">{detailsLabel}</summary>
-            <div className="ad-kit-details__body">{details}</div>
+          <details className="ao-kit-details">
+            <summary className="ao-kit-details__summary">{detailsLabel}</summary>
+            <div className="ao-kit-details__body">{details}</div>
           </details>
         )}
       </div>
@@ -206,11 +206,11 @@ export function ListRow({ title, meta, status, details, detailsLabel = 'Details'
 }
 
 export function Code({ children, testId }) {
-  return <pre className="ad-kit-code" data-testid={testId}>{children}</pre>
+  return <pre className="ao-kit-code" data-testid={testId}>{children}</pre>
 }
 
 export function Actions({ children }) {
-  return <div className="ad-kit-actions">{children}</div>
+  return <div className="ao-kit-actions">{children}</div>
 }
 
 export function Table({ caption, columns = [], rows = [], testId }) {
@@ -234,8 +234,8 @@ export function ExternalLink({ href, children, testId }) {
   const safe = typeof href === 'string' && /^https:\/\/[^\s"'<>]+$/.test(href) ? href : null
   if (!safe) return <span>{children}</span>
   return (
-    <a className="ad-kit-link" href={safe} target="_blank" rel="noopener noreferrer" data-testid={testId}>
-      {children}<Icon name="external-link" className="ad-kit-link__icon" />
+    <a className="ao-kit-link" href={safe} target="_blank" rel="noopener noreferrer" data-testid={testId}>
+      {children}<Icon name="external-link" className="ao-kit-link__icon" />
     </a>
   )
 }

@@ -45,7 +45,7 @@ test('a connector on a private address is refused until an administrator allows 
   await expect(row).toBeVisible()
 
   await setAllowPrivate(request, true)
-  await row.locator('.ad-tile__open').click()
+  await row.locator('.ao-tile__open').click()
   const pane = page.getByTestId('mcp-details')
   await pane.getByTestId('mcp-details-test').click()
   await expect(pane).toContainText('Connected')

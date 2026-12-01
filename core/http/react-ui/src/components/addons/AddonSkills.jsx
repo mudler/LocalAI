@@ -48,9 +48,9 @@ export default function AddonSkills({ app, isAdmin }) {
   }
 
   return (
-    <section className="ad-pane__section" aria-labelledby="ad-pane-skills" data-testid="app-skills">
-      <h3 className="ad-section__title" id="ad-pane-skills">{t('skills.title', { count: skills.length })}</h3>
-      <ul className="ad-adds">
+    <section className="ao-pane__section" aria-labelledby="ao-pane-skills" data-testid="app-skills">
+      <h3 className="ao-section__title" id="ao-pane-skills">{t('skills.title', { count: skills.length })}</h3>
+      <ul className="ao-adds">
         {skills.map(s => (
           <SkillItem key={s.name} skill={s} app={app} row={rows[s.name] && owner.draft ? { ...rows[s.name], provider: owner.draft.chats_tool_providers[s.name] || rows[s.name].default || rows[s.name].candidates[0] } : undefined} busy={!isAdmin || owner.busy || !!owner.error || !owner.snapshot} onChoose={choose} />
         ))}
@@ -76,17 +76,17 @@ function SkillItem({ skill, app, row, busy, onChoose }) {
   const serves = row ? row.provider === app.id : false
   const several = row && row.candidates.length > 1
   return (
-    <li data-testid={`app-skill-${skill.name}`} className="ad-skill">
+    <li data-testid={`app-skill-${skill.name}`} className="ao-skill">
       <Icon name="book" aria-hidden="true" />
-      <span className="ad-skill__text">
+      <span className="ao-skill__text">
         <span className="dk-mono">{skill.name}</span>
-        {skill.replaces && <span className="ad-quiet"> · {t(`skills.${skillDeclarationLabel(skill)}`, { skill: skill.name })}</span>}
-        {row && !several && <span className="ad-quiet"> · {serves ? t('skills.serves') : t('skills.notServing')}</span>}
+        {skill.replaces && <span className="ao-quiet"> · {t(`skills.${skillDeclarationLabel(skill)}`, { skill: skill.name })}</span>}
+        {row && !several && <span className="ao-quiet"> · {serves ? t('skills.serves') : t('skills.notServing')}</span>}
       </span>
       {several && (
-        <span className="ad-skill__switch">
+        <span className="ao-skill__switch">
           <Switch checked={serves} disabled={busy} labelledBy={labelId} onChange={(on) => onChoose(skill.name, on)} testId={`app-skill-${skill.name}-switch`} />
-          <span id={labelId} className="ad-quiet">{t('skills.serveIn', { skill: skill.name })}</span>
+          <span id={labelId} className="ao-quiet">{t('skills.serveIn', { skill: skill.name })}</span>
         </span>
       )}
     </li>

@@ -109,7 +109,7 @@ test('add-on settings: the SDK settings kit is the host\'s, registered for every
     assert.match(components, new RegExp(`export function ${name}\\(`), name)
     assert.match(services, new RegExp(`\\b${name}\\b`), name)
   }
-  for (const cls of ['ad-kit-section', 'ad-kit-field', 'ad-kit-choice__option', 'ad-kit-row', 'ad-kit-code', 'ad-slot--block']) {
+  for (const cls of ['ao-kit-section', 'ao-kit-field', 'ao-kit-choice__option', 'ao-kit-row', 'ao-kit-code', 'ao-slot--block']) {
     assert.ok(shell.includes(`.${cls}`), cls)
   }
   // Every token an add-on gets is a custom property the theme defines.

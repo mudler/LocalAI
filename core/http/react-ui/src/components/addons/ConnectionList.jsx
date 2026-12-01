@@ -19,22 +19,22 @@ export default function ConnectionList({ app, connections, agents, kinds }) {
   if (!kind && connections.length === 0) return null
   const href = kind && kind.page ? addonPageAddress({ addon: kind.addon, page: kind.page }) : ''
   return (
-    <section className="ad-pane__section" aria-labelledby="ad-pane-conns" data-testid="addon-connections">
-      <h3 className="ad-section__title" id="ad-pane-conns">{t('connection.title')}</h3>
+    <section className="ao-pane__section" aria-labelledby="ao-pane-conns" data-testid="addon-connections">
+      <h3 className="ao-section__title" id="ao-pane-conns">{t('connection.title')}</h3>
       {connections.length === 0
-        ? <p className="ad-quiet ad-pane__text">{t('connection.none')}</p>
+        ? <p className="ao-quiet ao-pane__text">{t('connection.none')}</p>
         : (
-          <ul className="ad-conns">
+          <ul className="ao-conns">
             {connections.map(c => {
               const state = rowState(c)
               const chip = STATE_CHIP[state]
               const { agentName, who } = connectionLine(c, agents, t)
               return (
-                <li key={c.id} className="ad-conn" data-testid="addon-connection" data-state={state}>
+                <li key={c.id} className="ao-conn" data-testid="addon-connection" data-state={state}>
                   <AppIcon src={app.icon ? apiUrl(app.icon) : ''} id={app.id} name={app.title} size={32} />
-                  <span className="ad-conn__text">
-                    <span className="ad-conn__name">{c.name}</span>
-                    <span className="ad-conn__facts">{agentName ? t('connection.answersAs', { name: agentName }) : t('connection.noAgent')} · {who}</span>
+                  <span className="ao-conn__text">
+                    <span className="ao-conn__name">{c.name}</span>
+                    <span className="ao-conn__facts">{agentName ? t('connection.answersAs', { name: agentName }) : t('connection.noAgent')} · {who}</span>
                   </span>
                   <StatusChip status={chip.status} tone={chip.tone} label={t(`connection.state.${state}`)} />
                 </li>
@@ -42,7 +42,7 @@ export default function ConnectionList({ app, connections, agents, kinds }) {
             })}
           </ul>
         )}
-      {href && <div className="ad-pane__acts"><Button size="sm" iconEnd="arrow-right" to={href} data-testid="addon-connections-manage">{t('connection.manage')}</Button></div>}
+      {href && <div className="ao-pane__acts"><Button size="sm" iconEnd="arrow-right" to={href} data-testid="addon-connections-manage">{t('connection.manage')}</Button></div>}
     </section>
   )
 }

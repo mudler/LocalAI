@@ -255,7 +255,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   }, { replace: true })
 
   if (state.status === 'loading') {
-    return <SkeletonRows count={3} label={t('apps.loading')} className="ad-skeleton" />
+    return <SkeletonRows count={3} label={t('apps.loading')} className="ao-skeleton" />
   }
   // An error, or a stale copy of an empty list, is never the empty state: the
   // page only says "no add-ons" when the owner answered with an empty list.
@@ -288,27 +288,27 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   const showAttention = !firstRun && (attention.failed.length > 0 || attention.setup.length > 0 || approvals.length > 0)
   const needCount = attention.failed.length + attention.setup.length
   return (
-    <div className="ad-apps">
+    <div className="ao-apps">
       {state.stale && <StaleNotice state={state} onRetry={() => reloadRef.current()} />}
       {Object.entries(actions.state).filter(([key, r]) => key.startsWith('uninstall:') && r.outcome && r.outcome !== 'completed' && !actions.unknown[key.split(':')[1]]).map(([key, r]) => (
-        <Callout key={key} tone="error" role="alert" className="ad-callout" testId="remove-error">{describeOutcome(r.outcome, t, r.error)}</Callout>
+        <Callout key={key} tone="error" role="alert" className="ao-callout" testId="remove-error">{describeOutcome(r.outcome, t, r.error)}</Callout>
       ))}
       {Object.keys(actions.unknown).filter(id => actions.unknown[id].key.startsWith('uninstall:')).map(id => (
-        <UnknownNotice key={id} addonId={id} actions={actions} className="ad-card__note" />
+        <UnknownNotice key={id} addonId={id} actions={actions} className="ao-card__note" />
       ))}
-      <PaneLayout className="ad-split">
-        <div className="ad-split__list">
+      <PaneLayout className="ao-split">
+        <div className="ao-split__list">
           {showAttention && (
-            <section className="ad-attention" aria-label={t('attention.label')} data-testid="addons-attention">
+            <section className="ao-attention" aria-label={t('attention.label')} data-testid="addons-attention">
               {needCount > 0 && (
                 <Callout tone={attention.setup.length === 0 ? 'error' : 'warn'} title={t('attention.title', { count: needCount })} testId="attention-setup">
-                  <ul className="ad-strip">
+                  <ul className="ao-strip">
                     {attention.failed.map(tile => {
                       const restarts = Number(installedInfo[tile.id]?.restarts) || 0
                       return (
-                        <li key={tile.id} className="ad-strip__row" data-testid="attention-failed" data-app={tile.id}>
+                        <li key={tile.id} className="ao-strip__row" data-testid="attention-failed" data-app={tile.id}>
                           <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={titleOf(tile)} size={32} />
-                          <span className="ad-strip__text">
+                          <span className="ao-strip__text">
                             <b>{titleOf(tile)}</b> {restarts > 0 ? t('attention.failedRestarts', { count: restarts }) : t('attention.failedOnce')}
                           </span>
                           <Button size="sm" onClick={() => openDetail(tile.id)} aria-label={t('card.reviewNamed', { name: titleOf(tile) })}>{t('card.review')}</Button>
@@ -316,9 +316,9 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                       )
                     })}
                     {attention.setup.map(({ tile, connections }) => (
-                      <li key={tile.id} className="ad-strip__row" data-testid="attention-connection" data-app={tile.id}>
+                      <li key={tile.id} className="ao-strip__row" data-testid="attention-connection" data-app={tile.id}>
                         <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={titleOf(tile)} size={32} />
-                        <span className="ad-strip__text">
+                        <span className="ao-strip__text">
                           <b>{titleOf(tile)}</b> {t('attention.connectionBody', { count: connections.length, reason: connections[0].reason || '' })}
                         </span>
                         <Button size="sm" onClick={() => openDetail(tile.id)} aria-label={t('card.setUpNamed', { name: titleOf(tile) })}>{t('card.setUp')}</Button>
@@ -331,7 +331,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
             </section>
           )}
           {!firstRun && (
-            <div className="ad-toolbar">
+            <div className="ao-toolbar">
               <SearchField value={query} onChange={setQuery} label={t('drawer.search')} testId="addon-search" />
               <Segmented
                 options={STATE_FILTERS.map(id => ({ id, label: t(`filter.${id}`) }))}
@@ -362,11 +362,11 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
               actions={<Button size="sm" variant="ghost" onClick={() => setStateFilter('all')}>{t('filter.showAll')}</Button>}
             />
           ) : (
-            <div className="ad-groups" aria-label={t('apps.listLabel')}>
+            <div className="ao-groups" aria-label={t('apps.listLabel')}>
               {groupTiles(rows, { connectorAddons: conns.addonIds }).map(group => (
-                <section key={group.id} className="ad-group" data-testid="addon-group" data-group={group.id} aria-labelledby={`ad-group-${group.id}`}>
-                  <h2 className="ad-group__title" id={`ad-group-${group.id}`}>{t(`groups.${group.id}`)}</h2>
-                  <ul className="ad-tiles">
+                <section key={group.id} className="ao-group" data-testid="addon-group" data-group={group.id} aria-labelledby={`ao-group-${group.id}`}>
+                  <h2 className="ao-group__title" id={`ao-group-${group.id}`}>{t(`groups.${group.id}`)}</h2>
+                  <ul className="ao-tiles">
                     {group.tiles.map(tile => {
                       const rec = installedInfo[tile.id]
                       const uv = isAdmin && rec ? updateView(rec.update) : null
@@ -419,7 +419,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
             pinned={pinnedIds.has(detail.id)}
             onPin={() => onPin(detail.id)}
             onMove={(delta) => nav.move(detail.id, delta)}
-            onClose={() => { const id = detail.id; closeDetail(); requestAnimationFrame(() => document.querySelector(`[data-testid="addon-tile"][data-app="${CSS.escape(id)}"] .ad-tile__open`)?.focus()) }}
+            onClose={() => { const id = detail.id; closeDetail(); requestAnimationFrame(() => document.querySelector(`[data-testid="addon-tile"][data-app="${CSS.escape(id)}"] .ao-tile__open`)?.focus()) }}
             actions={actions}
             onStartStop={startStop}
             onRemove={isAdmin && detail.app ? () => setRemoving(detail) : undefined}
@@ -450,7 +450,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
           </AddonPreview>
         )}
       </PaneLayout>
-      {!legacy && <div className="ad-nav-slot"><AddonSlot slot="app.nav" context={null} /></div>}
+      {!legacy && <div className="ao-nav-slot"><AddonSlot slot="app.nav" context={null} /></div>}
       <ConfirmDialog
         open={Boolean(removing)}
         danger
@@ -461,7 +461,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         onCancel={() => setRemoving(null)}
       />
       {manageId && state.status === 'ready' && !detail && (
-        <Callout tone="info" role="status" className="ad-callout">{t('installed.missing', { id: manageId })}</Callout>
+        <Callout tone="info" role="status" className="ao-callout">{t('installed.missing', { id: manageId })}</Callout>
       )}
       <UpgradeConfirm upgrade={upgrade} />
       {approving && (
@@ -498,7 +498,7 @@ function StaleNotice({ state, onRetry }) {
       title={title}
       reason={t('apps.busy.reason')}
       fix={{ label: t('apps.busy.retry'), onClick: onRetry, testId: 'addons-stale-retry' }}
-      className="ad-callout"
+      className="ao-callout"
       testId="addons-stale"
       data-kind={kind}
     />

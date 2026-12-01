@@ -30,7 +30,7 @@ function Contributed({ c, props, label, block = false }) {
   const View = c.Component
   const Root = block ? 'div' : 'span'
   return (
-    <Root className={block ? 'ad-slot ad-slot--block' : 'ad-slot'} data-addon={c.addonId} data-contribution={c.id} data-testid="addon-contribution">
+    <Root className={block ? 'ao-slot ao-slot--block' : 'ao-slot'} data-addon={c.addonId} data-contribution={c.id} data-testid="addon-contribution">
       <SlotBoundary label={label}>
         <View {...props} />
       </SlotBoundary>
@@ -39,7 +39,7 @@ function Contributed({ c, props, label, block = false }) {
 }
 
 function ActionIcon({ c }) {
-  if (c.iconUrl) return <img className="ad-action-img" src={c.iconUrl} alt="" width="16" height="16" />
+  if (c.iconUrl) return <img className="ao-action-img" src={c.iconUrl} alt="" width="16" height="16" />
   return <Icon name={c.icon || 'puzzle'} />
 }
 
@@ -131,12 +131,12 @@ function ComposerButton({ items, props, label, busy, run }) {
   }
 
   return (
-    <span className="ad-menu" ref={rootRef} data-testid="addon-composer"
+    <span className="ao-menu" ref={rootRef} data-testid="addon-composer"
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setExpanded(false) }}>
       <button
         ref={buttonRef}
         type="button"
-        className={buttonClass({ variant: 'ghost', size: 'sm', iconOnly: true, className: 'home-attach-btn ad-composer-btn' })}
+        className={buttonClass({ variant: 'ghost', size: 'sm', iconOnly: true, className: 'home-attach-btn ao-composer-btn' })}
         data-testid={direct ? "addon-action" : "addon-composer-menu"}
         data-addon-action={direct ? first.id : undefined}
         aria-haspopup={direct ? undefined : "menu"}
@@ -149,13 +149,13 @@ function ComposerButton({ items, props, label, busy, run }) {
         <AddonGlyph key={first.appGlyph} src={first.appGlyph} id={first.addonId} name={title} size={20} />
       </button>
       {open && (
-        <div className="ad-menu__panel" role="menu" aria-label={openLabel} ref={panelRef} onKeyDown={onKeyDown}>
+        <div className="ao-menu__panel" role="menu" aria-label={openLabel} ref={panelRef} onKeyDown={onKeyDown}>
           {items.map(c => (c.kind === 'action' ? (
             <button
               key={c.key}
               type="button"
               role="menuitem"
-              className="ad-menu__item"
+              className="ao-menu__item"
               data-testid="addon-action"
               data-addon-action={c.id}
               disabled={busy !== ''}
@@ -165,7 +165,7 @@ function ComposerButton({ items, props, label, busy, run }) {
               <span>{c.label}</span>
             </button>
           ) : (
-            <div key={c.key} role="none" className="ad-menu__slot">
+            <div key={c.key} role="none" className="ao-menu__slot">
               <Contributed c={c} props={props} label={label} />
             </div>
           )))}
@@ -181,23 +181,23 @@ function ComposerButton({ items, props, label, busy, run }) {
 // section has a heading with the add-on's title and icon.
 function Sections({ items, props, label, own }) {
   return (
-    <div className={own ? 'ad-sections ad-sections--own' : 'ad-sections'} data-testid="addon-settings-sections">
+    <div className={own ? 'ao-sections ao-sections--own' : 'ao-sections'} data-testid="addon-settings-sections">
       {items.filter(c => c.kind === 'component').map(c => (
         <section
           key={c.key}
-          id={`ad-section-${c.addonId}-${c.id}`}
-          className="ad-section"
-          aria-labelledby={own ? undefined : `ad-section-title-${c.addonId}-${c.id}`}
+          id={`ao-section-${c.addonId}-${c.id}`}
+          className="ao-section"
+          aria-labelledby={own ? undefined : `ao-section-title-${c.addonId}-${c.id}`}
           aria-label={own ? c.addonTitle : undefined}
           data-testid="addon-settings-section"
           data-addon-section={c.addonId}
         >
           {!own && (
-            <header className="ad-section__head">
+            <header className="ao-section__head">
               {c.appIcon
-                ? <img className="ad-action-img" src={c.appIcon} alt="" width="20" height="20" />
+                ? <img className="ao-action-img" src={c.appIcon} alt="" width="20" height="20" />
                 : <Icon name="puzzle" />}
-              <h2 className="ad-section__title" id={`ad-section-title-${c.addonId}-${c.id}`}>{c.addonTitle}</h2>
+              <h2 className="ao-section__title" id={`ao-section-title-${c.addonId}-${c.id}`}>{c.addonTitle}</h2>
             </header>
           )}
           <Contributed c={c} props={props} label={label} block />
@@ -222,7 +222,7 @@ function Preview({ items, props, label }) {
   const c = items.find(x => x.kind === 'component')
   if (!c) return null
   return (
-    <div className="ad-preview" data-testid="addon-preview" data-addon={c.addonId}>
+    <div className="ao-preview" data-testid="addon-preview" data-addon={c.addonId}>
       <Contributed c={c} props={props} label={label} />
     </div>
   )

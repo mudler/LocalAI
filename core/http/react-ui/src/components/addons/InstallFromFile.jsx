@@ -21,7 +21,7 @@ export default function InstallFromFile({ install }) {
         {busy ? t('file.checking') : t('file.button')}
       </Button>
       {error && (
-        <div className="ad-file-error" role="alert" data-testid="install-file-error">
+        <div className="ao-file-error" role="alert" data-testid="install-file-error">
           <Callout tone="error" actions={<Button size="sm" onClick={install.clearError}>{t('catalog.close')}</Button>}>
             {t('file.rejected')} {words}
           </Callout>
@@ -45,7 +45,7 @@ export function FileInstallBanner({ install, onRetry }) {
       <Callout
         tone="error"
         role="alert"
-        className="ad-callout"
+        className="ao-callout"
         testId="file-install-failed"
         data-app={kept.id}
         title={t('file.failedTitle', { name: kept.title })}
@@ -60,5 +60,5 @@ export function FileInstallBanner({ install, onRetry }) {
       </Callout>
     )
   }
-  return <Callout tone="info" role="status" className="ad-callout" testId="file-install-running" data-app={kept.id}>{t('file.progress', { name: kept.title })}</Callout>
+  return <Callout tone="info" role="status" className="ao-callout" testId="file-install-running" data-app={kept.id}>{t('file.progress', { name: kept.title })}</Callout>
 }

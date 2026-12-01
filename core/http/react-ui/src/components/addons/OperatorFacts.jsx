@@ -21,21 +21,21 @@ export function OperatorFacts({ addon, api, language, actions, check, upgraded, 
   const working = busy(actions, addon, ['start', 'stop', 'enable', 'disable', 'uninstall']) || isUpgrading(upgradeOp)
   const compat = addon.compatibility || {}
   return (
-    <div className="ad-facts-body" data-testid="addon-manage">
-      <section className="ad-section" aria-labelledby="manage-trust">
-        <h3 id="manage-trust" className="ad-section__title">{t('manage.trust')}</h3>
-        <dl className="dk-kv ad-kv">
+    <div className="ao-facts-body" data-testid="addon-manage">
+      <section className="ao-section" aria-labelledby="manage-trust">
+        <h3 id="manage-trust" className="ao-section__title">{t('manage.trust')}</h3>
+        <dl className="dk-kv ao-kv">
           <dt>{t('trust.verification')}</dt><dd>{t(`trust.mode.${addon.verification === 'sha256+sigstore' ? 'signed' : 'digest'}`)}</dd>
           <dt>{t('trust.library')}</dt><dd data-testid="trust-library">{isLocalFile(addon.sourceId) ? t('file.sourceValue') : (addon.sourceId || '—')}</dd>
           {addon.channel && (<><dt>{t('trust.channel')}</dt><dd>{addon.channel}</dd></>)}
           {addon.selection && (<><dt>{t('trust.selection')}</dt><dd>{addon.selection}</dd></>)}
-          <dt>{t('trust.digest')}</dt><dd className="dk-mono ad-wrap" title={addon.digest}>{shortDigest(addon.digest)}</dd>
+          <dt>{t('trust.digest')}</dt><dd className="dk-mono ao-wrap" title={addon.digest}>{shortDigest(addon.digest)}</dd>
         </dl>
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-health">
-        <h3 id="manage-health" className="ad-section__title">{t('manage.health')}</h3>
-        <dl className="dk-kv ad-kv">
+      <section className="ao-section" aria-labelledby="manage-health">
+        <h3 id="manage-health" className="ao-section__title">{t('manage.health')}</h3>
+        <dl className="dk-kv ao-kv">
           <dt>{t('manage.desired')}</dt><dd>{addon.enabled ? t('installed.enabled') : t('installed.disabled')}</dd>
           <dt>{t('manage.observed')}</dt><dd><StateChip app={addon} /></dd>
           <dt>{t('manage.restarts')}</dt><dd>{addon.restarts}</dd>
@@ -43,17 +43,17 @@ export function OperatorFacts({ addon, api, language, actions, check, upgraded, 
             <><dt>{t('manage.installedAt')}</dt><dd data-testid="manage-installed-at"><time dateTime={addon.installedAt}>{formatWhen(addon.installedAt, language)}</time></dd></>
           )}
         </dl>
-        {addon.enabled && addon.state === 'failed' && <p className="ad-entry__note" data-tone="error" role="alert">{t('manage.failedNote', { count: addon.restarts })}</p>}
+        {addon.enabled && addon.state === 'failed' && <p className="ao-entry__note" data-tone="error" role="alert">{t('manage.failedNote', { count: addon.restarts })}</p>}
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-updates" data-testid="manage-updates">
-        <h3 id="manage-updates" className="ad-section__title">{t('updates.title')}</h3>
+      <section className="ao-section" aria-labelledby="manage-updates" data-testid="manage-updates">
+        <h3 id="manage-updates" className="ao-section__title">{t('updates.title')}</h3>
         <UpdatePanel addon={addon} t={t} language={language} actions={actions} check={check} upgraded={upgraded} upgradeOp={upgradeOp} working={working} onCheck={onCheck} onUpgrade={onUpgrade} />
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-compat">
-        <h3 id="manage-compat" className="ad-section__title">{t('manage.compatibility')}</h3>
-        <dl className="dk-kv ad-kv">
+      <section className="ao-section" aria-labelledby="manage-compat">
+        <h3 id="manage-compat" className="ao-section__title">{t('manage.compatibility')}</h3>
+        <dl className="dk-kv ao-kv">
           <dt>{t('trust.platform')}</dt><dd>{addon.platform.os}/{addon.platform.arch}</dd>
           <dt>{t('manage.host')}</dt><dd>{rangeText(compat.host)}</dd>
           <dt>{t('manage.api')}</dt><dd>{rangeText(compat.api)}</dd>
@@ -64,22 +64,22 @@ export function OperatorFacts({ addon, api, language, actions, check, upgraded, 
         </dl>
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-storage">
-        <h3 id="manage-storage" className="ad-section__title">{t('manage.storage')}</h3>
-        <dl className="dk-kv ad-kv">
+      <section className="ao-section" aria-labelledby="manage-storage">
+        <h3 id="manage-storage" className="ao-section__title">{t('manage.storage')}</h3>
+        <dl className="dk-kv ao-kv">
           <dt>{t('manage.data')}</dt><dd>{formatBytes(addon.storage?.bytes)}{addon.storage?.truncated ? ` ${t('manage.atLeast')}` : ''}</dd>
           <dt>{t('manage.generations')}</dt><dd>{addon.generations}</dd>
         </dl>
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-recovery" data-testid="manage-recovery">
-        <h3 id="manage-recovery" className="ad-section__title">{t('recovery.title')}</h3>
+      <section className="ao-section" aria-labelledby="manage-recovery" data-testid="manage-recovery">
+        <h3 id="manage-recovery" className="ao-section__title">{t('recovery.title')}</h3>
         <RecoveryPanel api={api} addon={addon} />
       </section>
 
-      <section className="ad-section" aria-labelledby="manage-logs">
-        <h3 id="manage-logs" className="ad-section__title">{t('manage.logs')}</h3>
-        <p className="ad-quiet">{t('manage.logsNone')}</p>
+      <section className="ao-section" aria-labelledby="manage-logs">
+        <h3 id="manage-logs" className="ao-section__title">{t('manage.logs')}</h3>
+        <p className="ao-quiet">{t('manage.logsNone')}</p>
       </section>
     </div>
   )
@@ -107,46 +107,46 @@ function UpdatePanel({ addon, t, language, actions, check, upgraded, upgradeOp, 
   const lastSuccess = formatWhen(view.lastSuccess, language)
   return (
     <>
-      <p data-testid="update-state" data-state={view.state} className={view.state === 'check-failed' || view.state === 'integrity-error' ? 'ad-entry__note' : undefined} data-tone={view.tone === 'error' ? 'error' : undefined}>
+      <p data-testid="update-state" data-state={view.state} className={view.state === 'check-failed' || view.state === 'integrity-error' ? 'ao-entry__note' : undefined} data-tone={view.tone === 'error' ? 'error' : undefined}>
         {t(`updates.state.${view.state}`, { version: view.version })}
       </p>
       {!view.canUpgrade && <UpgradeReason text={reasonText(upgradeAvailability(addon, { isAdmin: true }), t)} testId="update-why" />}
-      <dl className="dk-kv ad-kv">
+      <dl className="dk-kv ao-kv">
         <dt>{t('updates.installed')}</dt>
-        <dd>{addon.version} <span className="dk-mono ad-wrap" title={addon.digest}>{shortDigest(addon.digest)}</span></dd>
+        <dd>{addon.version} <span className="dk-mono ao-wrap" title={addon.digest}>{shortDigest(addon.digest)}</span></dd>
         {view.version && (view.state === 'update-available' || view.state === 'incompatible' || view.state === 'integrity-error') && (
           <>
             <dt>{t('updates.candidate')}</dt>
-            <dd data-testid="update-candidate">{view.version} {view.digest && <span className="dk-mono ad-wrap" title={view.digest}>{shortDigest(view.digest)}</span>}</dd>
+            <dd data-testid="update-candidate">{view.version} {view.digest && <span className="dk-mono ao-wrap" title={view.digest}>{shortDigest(view.digest)}</span>}</dd>
           </>
         )}
         <dt>{t('trust.library')}</dt><dd>{addon.sourceId || '—'}{addon.channel ? ` · ${addon.channel}` : addon.selection ? ` · ${addon.selection}` : ''}</dd>
       </dl>
       {view.reasons.length > 0 && (
         <div data-testid="update-reasons">
-          <p className="ad-quiet">{t('updates.reasons')}</p>
-          <ul className="ad-reasons">{view.reasons.map(r => <li key={r}>{t(`updates.reason.${r}`)}</li>)}</ul>
+          <p className="ao-quiet">{t('updates.reasons')}</p>
+          <ul className="ao-reasons">{view.reasons.map(r => <li key={r}>{t(`updates.reason.${r}`)}</li>)}</ul>
         </div>
       )}
-      {view.state === 'check-failed' && view.error && <p className="ad-entry__note" data-tone="error" role="status" data-testid="update-error">{t(`updates.class.${view.error}`)}</p>}
-      <p className="ad-quiet" data-testid="update-times">
+      {view.state === 'check-failed' && view.error && <p className="ao-entry__note" data-tone="error" role="status" data-testid="update-error">{t(`updates.class.${view.error}`)}</p>}
+      <p className="ao-quiet" data-testid="update-times">
         {checkedAt ? t('updates.checkedAt', { when: checkedAt }) : t('updates.neverChecked')}
         {lastSuccess ? ` · ${t('updates.lastSuccess', { when: lastSuccess })}` : ''}
       </p>
-      {view.stale && <p className="ad-quiet" data-testid="update-stale">{t('updates.stale')}</p>}
-      {check && check.phase === 'done' && check.throttled && <p className="ad-quiet" role="status">{t('updates.throttled')}</p>}
-      {check && check.phase === 'error' && <p className="ad-entry__note" data-tone="error" role="alert">{describeError(check.error, t)}</p>}
-      {upgrading && !upgradeOp.waiting && <p className="ad-entry__note" role="status" data-testid="upgrade-progress">{t('updates.progress', { name: addon.title })}</p>}
+      {view.stale && <p className="ao-quiet" data-testid="update-stale">{t('updates.stale')}</p>}
+      {check && check.phase === 'done' && check.throttled && <p className="ao-quiet" role="status">{t('updates.throttled')}</p>}
+      {check && check.phase === 'error' && <p className="ao-entry__note" data-tone="error" role="alert">{describeError(check.error, t)}</p>}
+      {upgrading && !upgradeOp.waiting && <p className="ao-entry__note" role="status" data-testid="upgrade-progress">{t('updates.progress', { name: addon.title })}</p>}
       {upgrading && upgradeOp.waiting && (
-        <p className="ad-entry__note" role="status" data-testid="upgrade-waiting">
+        <p className="ao-entry__note" role="status" data-testid="upgrade-waiting">
           {t('updates.waitingService', { seconds: Math.max(1, Math.round(upgradeOp.waiting.nextMs / 1000)) })}{' '}
           <Button size="sm" variant="ghost" icon="refresh" onClick={() => addonUpgrades.checkNow(upgradeOp.jobID)} data-testid="upgrade-check-now">{t('updates.checkAgain')}</Button>
         </p>
       )}
-      {upgraded && !working && <p className="ad-entry__note" data-tone="ok" role="status">{t('updates.done', { version: addon.version })}</p>}
+      {upgraded && !working && <p className="ao-entry__note" data-tone="ok" role="status">{t('updates.done', { version: addon.version })}</p>}
       {actions.unknown[addon.id] && <UnknownNotice addonId={addon.id} actions={actions} />}
-      {failedUpgrade && <p className="ad-entry__note" data-tone="error" role="alert" data-testid="upgrade-error">{upgradeFailureWords(failedUpgrade.errorKey, t)}</p>}
-      <div className="ad-section__acts">
+      {failedUpgrade && <p className="ao-entry__note" data-tone="error" role="alert" data-testid="upgrade-error">{upgradeFailureWords(failedUpgrade.errorKey, t)}</p>}
+      <div className="ao-section__acts">
         <Button size="sm" icon="refresh" busy={checking} disabled={checking || working} onClick={onCheck} data-testid="update-check">
           {checking ? t('updates.checking') : t('updates.checkNow')}
         </Button>

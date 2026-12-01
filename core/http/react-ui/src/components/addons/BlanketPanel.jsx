@@ -8,10 +8,10 @@ import { BLANKET_CONFIRM, blanketBody, confirmMatches, normalizeOverview } from 
 function Toggle({ label, hint, checked, onChange, disabled, testId }) {
   const id = useId()
   return (
-    <div className="ad-toggle-row">
-      <div className="ad-toggle-row__text">
-        <span id={id} className="ad-toggle-row__label">{label}</span>
-        {hint && <span className="ad-quiet">{hint}</span>}
+    <div className="ao-toggle-row">
+      <div className="ao-toggle-row__text">
+        <span id={id} className="ao-toggle-row__label">{label}</span>
+        {hint && <span className="ao-quiet">{hint}</span>}
       </div>
       <Switch checked={checked} onChange={onChange} labelledBy={id} disabled={disabled} testId={testId} />
     </div>
@@ -55,22 +55,22 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
   }, t('hostAccess.blanket.revoked'))
 
   return (
-    <section className="ad-host__section" aria-labelledby="host-blanket-title" data-testid="host-blanket" data-mode={b.mode}>
-      <h2 id="host-blanket-title" className="ad-host__heading">{t('hostAccess.blanket.title')}</h2>
-      <p className="ad-host__intro">{t('hostAccess.blanket.intro')}</p>
-      {fixed && <Callout tone="info" testId="blanket-fixed" className="ad-callout">{t('hostAccess.blanket.fixed')}</Callout>}
-      <div className="ad-toggle-row ad-toggle-row--main">
-        <div className="ad-toggle-row__text">
-          <span id={labelId} className="ad-toggle-row__label">{t('hostAccess.blanket.switch')}</span>
-          <span className="ad-quiet" data-testid="blanket-state">{on ? t(`hostAccess.blanket.scope.${b.mode}`) : t('hostAccess.blanket.offText')}{on && b.includeOptional ? ` ${t('hostAccess.blanket.withOptional')}` : ''}</span>
+    <section className="ao-host__section" aria-labelledby="host-blanket-title" data-testid="host-blanket" data-mode={b.mode}>
+      <h2 id="host-blanket-title" className="ao-host__heading">{t('hostAccess.blanket.title')}</h2>
+      <p className="ao-host__intro">{t('hostAccess.blanket.intro')}</p>
+      {fixed && <Callout tone="info" testId="blanket-fixed" className="ao-callout">{t('hostAccess.blanket.fixed')}</Callout>}
+      <div className="ao-toggle-row ao-toggle-row--main">
+        <div className="ao-toggle-row__text">
+          <span id={labelId} className="ao-toggle-row__label">{t('hostAccess.blanket.switch')}</span>
+          <span className="ao-quiet" data-testid="blanket-state">{on ? t(`hostAccess.blanket.scope.${b.mode}`) : t('hostAccess.blanket.offText')}{on && b.includeOptional ? ` ${t('hostAccess.blanket.withOptional')}` : ''}</span>
         </div>
         <Switch checked={on} labelledBy={labelId} disabled={readOnly || busy} onChange={(next) => (next ? openOn() : openOff())} testId="blanket-switch" />
       </div>
       {on && !readOnly && <div><Button size="sm" variant="ghost" onClick={openOn} data-testid="blanket-change">{t('hostAccess.blanket.change')}</Button></div>}
       {holders.length > 0 && (
-        <div className="ad-blanket-held" data-testid="blanket-held">
+        <div className="ao-blanket-held" data-testid="blanket-held">
           <p>{t('hostAccess.blanket.held', { count: holders.length })}</p>
-          <ul className="ad-plain-list">{holders.map(h => <li key={h.id}><strong>{h.title}</strong> <span className="ad-quiet">{h.ops.join(', ')}</span></li>)}</ul>
+          <ul className="ao-plain-list">{holders.map(h => <li key={h.id}><strong>{h.title}</strong> <span className="ao-quiet">{h.ops.join(', ')}</span></li>)}</ul>
           {!locked && <Button size="sm" disabled={busy} onClick={revokeBlanket} data-testid="blanket-revoke-all">{t('hostAccess.blanket.revokeAll')}</Button>}
         </div>
       )}
@@ -97,7 +97,7 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
           <Callout tone="warn" testId="blanket-risk" role="note">{t(`hostAccess.blanket.risk.${dialog.mode}`)}</Callout>
           <Toggle label={t('hostAccess.blanket.includeOptional')} hint={t('hostAccess.blanket.includeOptionalHint')} checked={dialog.includeOptional} onChange={(v) => setDialog(d => ({ ...d, includeOptional: v }))} testId="blanket-optional" />
           <Toggle label={t('hostAccess.blanket.applyInstalled')} hint={t('hostAccess.blanket.applyInstalledHint')} checked={dialog.applyToInstalled} onChange={(v) => setDialog(d => ({ ...d, applyToInstalled: v }))} testId="blanket-installed" />
-          <label className="ad-field">
+          <label className="ao-field">
             <span>{t('hostAccess.blanket.typeLabel', { phrase: BLANKET_CONFIRM[dialog.mode] })}</span>
             <input
               className="dk-input"

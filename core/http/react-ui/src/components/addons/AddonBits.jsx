@@ -18,7 +18,7 @@ export function StateChip({ app, className = '' }) {
   const chip = stateChip(app)
   const text = t(`state.${chip.key}`)
   return (
-    <span className={`ad-state ${className}`.trim()} data-tone={chip.tone} data-state={chip.key} role="img" aria-label={t('state.label', { state: text })}>
+    <span className={`ao-state ${className}`.trim()} data-tone={chip.tone} data-state={chip.key} role="img" aria-label={t('state.label', { state: text })}>
       <StatusChip status={CHIP_STATUS[chip.key]} label={text} dot />
     </span>
   )
@@ -35,7 +35,7 @@ export function OperationChip({ app, className = '', upgrading = null }) {
   if (!op) return null
   const text = `${t(`operation.kind.${op.kind}`)} · ${t(`operation.phase.${op.phase}`)}`
   return (
-    <span className={`ad-state ${className}`.trim()} data-tone="accent" data-testid="operation-chip" data-operation={op.kind} data-phase={op.phase} role="img" aria-label={t('operation.label', { operation: text })}>
+    <span className={`ao-state ${className}`.trim()} data-tone="accent" data-testid="operation-chip" data-operation={op.kind} data-phase={op.phase} role="img" aria-label={t('operation.label', { operation: text })}>
       <StatusChip status="starting" label={text} />
     </span>
   )
@@ -48,7 +48,7 @@ export function UpdateChip({ version }) {
   const { t } = useTranslation('addons')
   const text = version ? t('state.updateTo', { version }) : t('state.update-pending')
   return (
-    <span className="ad-state" data-tone="warn" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })}>
+    <span className="ao-state" data-tone="warn" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })}>
       <StatusChip status="update-available" label={text} />
     </span>
   )
@@ -60,7 +60,7 @@ export function ApprovalChip() {
   const { t } = useTranslation('addons')
   const text = t('hostAccess.chip')
   return (
-    <span className="ad-state" data-tone="warn" data-state="approval-pending" data-testid="approval-chip" role="img" aria-label={t('state.label', { state: text })}>
+    <span className="ao-state" data-tone="warn" data-state="approval-pending" data-testid="approval-chip" role="img" aria-label={t('state.label', { state: text })}>
       <StatusChip status="update-available" label={text} />
     </span>
   )
@@ -74,10 +74,10 @@ export function ApprovalChip() {
 export function AppIcon({ src, id, name, size = 36 }) {
   const [failed, setFailed] = useState(false)
   if (src && src.startsWith('/') && !failed) {
-    return <img className="ad-icon" data-size={size} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    return <img className="ao-icon" data-size={size} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setFailed(true)} />
   }
   return (
-    <span className="ad-icon ad-icon--mark" data-size={size} data-hue={hueOf(id || name)} aria-hidden="true">
+    <span className="ao-icon ao-icon--mark" data-size={size} data-hue={hueOf(id || name)} aria-hidden="true">
       {monogram(name || id)}
     </span>
   )
@@ -103,15 +103,15 @@ export function AddonGlyph({ src, id, name, size = 20 }) {
     return () => { probe.onerror = null }
   }, [src, usable])
   // The URL is runtime data, so it reaches the style sheet as a custom
-  // property (see .ad-glyph in addons.css).
+  // property (see .ao-glyph in addons.css).
   const setMask = useCallback((el) => { el?.style.setProperty('--ad-glyph', `url("${src}")`) }, [src])
   if (!usable || failed === src) return <AppIcon src="" id={id} name={name} size={size} />
-  return <span ref={setMask} className="ad-glyph" data-size={size} aria-hidden="true" data-glyph={src} />
+  return <span ref={setMask} className="ao-glyph" data-size={size} aria-hidden="true" data-glyph={src} />
 }
 
 // A built-in page add-on: its own glyph on the neutral tile.
 export function BuiltinIcon({ name, size = 36 }) {
-  return <span className="ad-icon ad-icon--glyph" data-size={size} aria-hidden="true"><Icon name={name} /></span>
+  return <span className="ao-icon ao-icon--glyph" data-size={size} aria-hidden="true"><Icon name={name} /></span>
 }
 
 // A version as a meta item: "v1.2.0", or a quiet "Development build" chip.
@@ -119,8 +119,8 @@ export function VersionText({ version }) {
   const { t } = useTranslation('addons')
   const v = versionLabel(version)
   if (!v.text) return null
-  if (v.dev) return <span className="ad-dev" title={v.text}>{t('meta.devBuild')}</span>
-  return <span className="ad-version">{v.text}</span>
+  if (v.dev) return <span className="ao-dev" title={v.text}>{t('meta.devBuild')}</span>
+  return <span className="ao-version">{v.text}</span>
 }
 
 // The warning for an add-on that does not come from the official library.
@@ -141,9 +141,9 @@ export function EntryAdds({ entry }) {
   const adds = addedByEntry(entry)
   if (!adds.page && adds.tools === 0) return null
   return (
-    <p className="ad-meta" data-testid="entry-adds-line">
-      {adds.page && <span className="ad-meta__item"><Icon name="file" aria-hidden="true" /> {t('card.addsPage')}</span>}
-      {adds.tools > 0 && <span className="ad-meta__item" data-testid="entry-tools"><Icon name="wrench" aria-hidden="true" /> {t('card.addsTools', { count: adds.tools })}</span>}
+    <p className="ao-meta" data-testid="entry-adds-line">
+      {adds.page && <span className="ao-meta__item"><Icon name="file" aria-hidden="true" /> {t('card.addsPage')}</span>}
+      {adds.tools > 0 && <span className="ao-meta__item" data-testid="entry-tools"><Icon name="wrench" aria-hidden="true" /> {t('card.addsTools', { count: adds.tools })}</span>}
     </p>
   )
 }
@@ -151,7 +151,7 @@ export function EntryAdds({ entry }) {
 // A small fact chip: platform, signature policy and so on.
 export function Fact({ icon, children, tone }) {
   return (
-    <span className="ad-fact" data-tone={tone}>
+    <span className="ao-fact" data-tone={tone}>
       {icon && <Icon name={icon} aria-hidden="true" />}
       {children}
     </span>
@@ -161,14 +161,14 @@ export function Fact({ icon, children, tone }) {
 // An action whose outcome the owner has not confirmed. The earlier operation
 // may still be applied, so the page offers to read it again (never to submit it
 // again) or to dismiss it; no other action on the add-on is sent until then.
-export function UnknownNotice({ addonId, actions, className = 'ad-entry__note' }) {
+export function UnknownNotice({ addonId, actions, className = 'ao-entry__note' }) {
   const { t } = useTranslation('addons')
   const key = actions.unknown[addonId]?.key
   const checking = key ? actions.state[key]?.phase === 'working' : false
   return (
-    <div className={`${className} ad-unknown`} data-tone="error" role="alert" data-testid="unknown-outcome">
+    <div className={`${className} ao-unknown`} data-tone="error" role="alert" data-testid="unknown-outcome">
       <span>{t('actions.unknown')}</span>
-      <span className="ad-unknown__acts">
+      <span className="ao-unknown__acts">
         <Button size="sm" icon="refresh" busy={checking} disabled={checking} onClick={() => actions.checkStatus(addonId)}>{t('actions.checkStatus')}</Button>
         <Button size="sm" variant="ghost" disabled={checking} onClick={() => actions.dismiss(addonId)}>{t('actions.dismiss')}</Button>
       </span>
@@ -184,12 +184,12 @@ export function InstallSteps({ job, signed }) {
   const { t } = useTranslation('addons')
   const steps = installSteps(job, { signed })
   return (
-    <ol className="ad-steps" data-testid="install-steps" aria-label={t('install.stepsLabel')}>
+    <ol className="ao-steps" data-testid="install-steps" aria-label={t('install.stepsLabel')}>
       {steps.map(step => (
-        <li key={step.id} className="ad-steps__item" data-step={step.id} data-state={step.state}>
+        <li key={step.id} className="ao-steps__item" data-step={step.id} data-state={step.state}>
           <Icon name={step.state === 'done' ? 'check-circle' : step.state === 'failed' ? 'alert-circle' : step.state === 'active' ? 'spinner' : 'circle'} spin={step.state === 'active'} />
           <span>{t(`install.step.${step.id}`)}</span>
-          {step.progress !== undefined && <span className="ad-steps__pct dk-mono">{step.progress}%</span>}
+          {step.progress !== undefined && <span className="ao-steps__pct dk-mono">{step.progress}%</span>}
           <span className="dk-sr-only">{t(`install.state.${step.state}`)}</span>
         </li>
       ))}

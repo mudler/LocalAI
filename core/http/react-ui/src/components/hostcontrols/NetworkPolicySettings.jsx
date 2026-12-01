@@ -22,7 +22,7 @@ export default function NetworkPolicySettings({ app, settings, initial, onChange
     if (wanted) ref.current?.scrollIntoView?.({ block: 'start' })
   }, [wanted])
   return (
-    <div ref={ref} id="host-control-network-policy" className="ad-host-control" data-testid="host-control-network-policy">
+    <div ref={ref} id="host-control-network-policy" className="ao-host-control" data-testid="host-control-network-policy">
       <p className="st-note">{t('settings.egress.publicAccess')}</p>
       <p className="st-note">Allowed hosts accept exact names, *.example.com (descendants only; add example.com separately for the apex), or * (public destinations only). Wildcards still obey the ceiling, allowed ports and private-address guard. Extra registries require exact names. The owner validates every change.</p>
       <EgressSection settings={settings} initial={initial} onChange={onChange} showKey={false} provider={app?.network?.title || app?.title || ''} />

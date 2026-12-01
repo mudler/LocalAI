@@ -19,7 +19,7 @@
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: var(--sp-3);
 }
-.pl-card .ad-card__by { flex-wrap: wrap; }
+.pl-card .ao-card__by { flex-wrap: wrap; }
 .pl-version { font-variant-numeric: tabular-nums; }
 .pl-tags { display: flex; }
 .pl-more { display: flex; justify-content: center; }
@@ -113,8 +113,8 @@
 @media (max-width: 640px) {
   .pl-cards { grid-template-columns: minmax(0, 1fr); }
   /* The two lists share a row on a phone; the search keeps its own. */
-  .ad-toolbar.pl-toolbar { flex-direction: row; flex-wrap: wrap; }
-  .ad-toolbar.pl-toolbar .ui-search { flex: 1 1 100%; }
+  .ao-toolbar.pl-toolbar { flex-direction: row; flex-wrap: wrap; }
+  .ao-toolbar.pl-toolbar .ui-search { flex: 1 1 100%; }
   .pl-select { width: calc(50% - var(--sp-3) / 2); }
-  .pl-tile .ad-tile__upgrade { padding-left: var(--sp-4); }
+  .pl-tile .ao-tile__upgrade { padding-left: var(--sp-4); }
 }

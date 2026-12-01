@@ -28,17 +28,17 @@ export default function AddonPreview({ tile, language, title, pinned, onPin, onM
     <SidePane
       open
       wide={Boolean(app && hasSettings && view === 'settings')}
-      title={<span className="ad-pane__identity" data-app={tile.id}>
+      title={<span className="ao-pane__identity" data-app={tile.id}>
         {tile.source === 'builtin'
           ? <BuiltinIcon name={tile.iconName} size={36} />
           : <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={title} size={36} />}
         <span>{title}</span>
       </span>}
       meta={app ? (
-        <span className="ad-pane__meta">
+        <span className="ao-pane__meta">
           <StateChip app={app} />
           {(app.update === 'update-pending' || update?.state === 'update-available') && <UpdateChip version={update?.state === 'update-available' ? update.version : ''} />}
-          <span className="ad-pane__where">
+          <span className="ao-pane__where">
             <VersionText version={app.version} />
             {isAdmin && source && source.sourceId ? <> · {t('meta.library', { library: source.sourceId })}</> : null}
           </span>
@@ -46,16 +46,16 @@ export default function AddonPreview({ tile, language, title, pinned, onPin, onM
       ) : null}
       actions={<AddonMenu name={title} pinned={pinned} onPin={onPin} onMove={pinned ? onMove : undefined} onRemove={onRemove} />}
       onClose={onClose}
-      className="ad-detail"
+      className="ao-detail"
       testId="addon-detail"
     >
-      <div className="ad-pane__inner" data-app={tile.id}>
+      <div className="ao-pane__inner" data-app={tile.id}>
         {app && hasSettings && (
           <Tabs
-            className="ad-pane__tabs"
+            className="ao-pane__tabs"
             label={t('settingsTab.tabsLabel', { name: title })}
-            idPrefix="ad-pane"
-            panelId="ad-pane-panel"
+            idPrefix="ao-pane"
+            panelId="ao-pane-panel"
             value={view === 'settings' ? 'settings' : 'overview'}
             onChange={(id) => onView?.(id)}
             itemTestId="addon-detail-tab-"
@@ -66,15 +66,15 @@ export default function AddonPreview({ tile, language, title, pinned, onPin, onM
           />
         )}
         {app && hasSettings && view === 'settings' && (
-          <div role="tabpanel" id="ad-pane-panel" aria-labelledby="ad-pane-tab-settings" className="ad-pane__body"><AddonSettings app={app} title={title} /></div>
+          <div role="tabpanel" id="ao-pane-panel" aria-labelledby="ao-pane-tab-settings" className="ao-pane__body"><AddonSettings app={app} title={title} /></div>
         )}
         {app && hasSettings && view !== 'settings' && (
-          <div role="tabpanel" id="ad-pane-panel" aria-labelledby="ad-pane-tab-overview">
+          <div role="tabpanel" id="ao-pane-panel" aria-labelledby="ao-pane-tab-overview">
             <PreviewBody app={app} title={title} language={language} pinned={pinned} onPin={onPin} actions={actions} onStartStop={onStartStop} onRemove={onRemove} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} links={links} connections={connections} agents={agents} kinds={kinds}>{children}</PreviewBody>
           </div>
         )}
         {app && !hasSettings && <PreviewBody app={app} title={title} language={language} pinned={pinned} onPin={onPin} actions={actions} onStartStop={onStartStop} onRemove={onRemove} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} links={links} connections={connections} agents={agents} kinds={kinds}>{children}</PreviewBody>}
-        {!app && <p className="ad-pane__text ad-pane__text--pad">{t('drawer.builtinDetail')}</p>}
+        {!app && <p className="ao-pane__text ao-pane__text--pad">{t('drawer.builtinDetail')}</p>}
       </div>
     </SidePane>
   )
@@ -123,7 +123,7 @@ function PreviewBody({ app, title, language, pinned, onPin, actions, onStartStop
   // The turn-on failure of an incompatible package carries the Upgrade button, so the plain update notice steps aside.
   const incompatibleShown = !pending && result?.error?.type === INSTALLED_INCOMPATIBLE && Boolean(result.outcome)
   return (
-    <div className="ad-pane__body">
+    <div className="ao-pane__body">
       {attention === 'failed' && (
         <Callout tone="error" title={t('attention.failedTitle', { name: title })} testId="pane-failed">
           {restarts > 0 ? t('attention.failedRestarts', { count: restarts }) : t('attention.failedOnce')}{' '}
@@ -140,8 +140,8 @@ function PreviewBody({ app, title, language, pinned, onPin, actions, onStartStop
           fix={{ label: t('updates.upgrade'), onClick: () => upgrade.ask(source), busy: upgrading, disabled: upgrading || pending, ariaLabel: t('updates.upgradeNamed', { name: title }) }}
         />
       )}
-      {description && <p className="ad-pane__text">{description}</p>}
-      <div className="ad-pane__acts">
+      {description && <p className="ao-pane__text">{description}</p>}
+      <div className="ao-pane__acts">
         {app.mainPage && (
           <Button variant="primary" size="sm" icon="external-link" to={app.mainPage}>{t('apps.open')}</Button>
         )}
@@ -153,9 +153,9 @@ function PreviewBody({ app, title, language, pinned, onPin, actions, onStartStop
         )}
         <Button size="sm" variant="ghost" icon="pin" aria-pressed={pinned} onClick={onPin}>{pinned ? t('drawer.pinned') : t('drawer.pinLabel')}</Button>
       </div>
-      {working && <p className="ad-card__note" role="status">{t('apps.working')}</p>}
+      {working && <p className="ao-card__note" role="status">{t('apps.working')}</p>}
       {pending
-        ? <UnknownNotice addonId={app.id} actions={actions} className="ad-card__note" />
+        ? <UnknownNotice addonId={app.id} actions={actions} className="ao-card__note" />
         : outcome && outcome.outcome && describeOutcome(outcome.outcome, t, outcome.error) && (
           outcome === result
             ? (
@@ -169,42 +169,42 @@ function PreviewBody({ app, title, language, pinned, onPin, actions, onStartStop
             : <Callout tone="error" role="alert">{describeOutcome(outcome.outcome, t, outcome.error)}</Callout>
         )}
       {shots.length > 0 && (
-        <ul className="ad-shots" data-testid="addon-shots" aria-label={t('preview.screenshots')}>
+        <ul className="ao-shots" data-testid="addon-shots" aria-label={t('preview.screenshots')}>
           {shots.map(src => <li key={src}><img src={apiUrl(src)} alt="" loading="lazy" decoding="async" /></li>)}
         </ul>
       )}
-      <section className="ad-pane__section" aria-labelledby="ad-pane-adds">
-        <h3 className="ad-section__title" id="ad-pane-adds">{t('preview.adds')}</h3>
-        <ul className="ad-adds">
+      <section className="ao-pane__section" aria-labelledby="ao-pane-adds">
+        <h3 className="ao-section__title" id="ao-pane-adds">{t('preview.adds')}</h3>
+        <ul className="ao-adds">
           {added.page && <li data-testid="app-page"><Icon name="file" aria-hidden="true" /> <span>{t('preview.page')}</span></li>}
           {added.tools > 0 && (
             <li data-testid="app-tools">
               <Icon name="wrench" aria-hidden="true" />
               <span>
                 {t('card.chatTools', { count: added.tools })}
-                {added.toolNames.length > 0 && <span className="ad-adds__ids"><span className="dk-mono">{added.toolNames.join(', ')}</span>{added.toolsMore > 0 ? ` ${t('apps.toolsMore', { count: added.toolsMore })}` : ''}</span>}
+                {added.toolNames.length > 0 && <span className="ao-adds__ids"><span className="dk-mono">{added.toolNames.join(', ')}</span>{added.toolsMore > 0 ? ` ${t('apps.toolsMore', { count: added.toolsMore })}` : ''}</span>}
               </span>
             </li>
           )}
-          {!added.page && added.tools === 0 && <li className="ad-quiet">{t('preview.addsNothing')}</li>}
+          {!added.page && added.tools === 0 && <li className="ao-quiet">{t('preview.addsNothing')}</li>}
         </ul>
-        {!added.page && <p className="ad-quiet ad-pane__text">{t('apps.headless')}</p>}
+        {!added.page && <p className="ao-quiet ao-pane__text">{t('apps.headless')}</p>}
         {links.length > 0 && (
-          <div className="ad-pane__acts">
+          <div className="ao-pane__acts">
             {links.map(link => <Button key={link.path} variant="ghost" size="sm" to={link.path}>{link.label}</Button>)}
           </div>
         )}
       </section>
       <ConnectionList app={app} connections={connections} agents={agents} kinds={kinds} />
       <AddonSkills app={app} isAdmin={isAdmin} />
-      <dl className="dk-kv ad-kv ad-pane__facts" data-testid="preview-facts">
+      <dl className="dk-kv ao-kv ao-pane__facts" data-testid="preview-facts">
         <dt>{t('preview.version')}</dt><dd>{app.version}</dd>
         {isAdmin && <><dt>{t('trust.library')}</dt><dd data-testid="preview-source">{source ? `${source.sourceId || '—'}${source.channel ? ` · ${source.channel}` : ''}` : t('preview.sourceUnknown')}</dd></>}
         <dt>{t('preview.id')}</dt><dd className="dk-mono">{app.id}</dd>
       </dl>
       {children}
       {onRemove && (
-        <div className="ad-pane__danger">
+        <div className="ao-pane__danger">
           <Button variant="danger-ghost" size="sm" icon="trash" disabled={locked} onClick={onRemove} data-testid="pane-remove">{t('card.removeNamed', { name: title })}</Button>
         </div>
       )}
