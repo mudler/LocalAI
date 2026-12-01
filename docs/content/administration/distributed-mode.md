@@ -1113,6 +1113,12 @@ The scheduler sizes a model before it places it. When the size comes from the mo
 
 For each candidate node the value in force is: the node's value when it has one, else the cluster switch, else off. `GET /api/nodes/:id/limits` shows the value in force and its source.
 
+`GET /api/nodes` shows the value in force of each node as `distributed_memory_eviction: {"allowed": true, "source": "override"}`, where `source` is `override` (an admin set it for the node), `worker` (the worker reported it), or `cluster` (the node follows the cluster switch).
+
+**On the Workers page.** The roster has a column **Unload idle models** with one tag for each node: **Allowed, from cluster**, **Allowed, set on this node**, **Never, set on this node** or **Never, from cluster**. A tag with the accent colour means the node overrides the cluster. A line above the roster says if the cluster switch is on and how many nodes override it. To change one node, choose it in the roster and use **Unload idle models to make room** in its panel (a bottom sheet on a phone): **Inherit** follows the cluster switch and clears the value an admin set, **Allow** and **Never** set it for this node. The choice is saved as soon as you make it, with a message in the corner. Only an administrator can change it. The panel also says in one sentence why the node has its value, and **What do Inherit, Allow and Never mean?** explains the three choices.
+
+**Never** only stops the scheduler from unloading a model to make room for a new one on that node. The **Models kept loaded** settings and the other eviction settings still apply there, so a node with **Never** can still unload a model to stay within its limit.
+
 A model that serves a request is never unloaded for this, even with `force_eviction_when_busy`. When the idle models of a node cannot free enough, nothing is unloaded and the model loads as it would with the switch off: eviction for memory never refuses a load. Each eviction is logged at info level with the model, the node and the models it unloaded, and every administrator gets a notification such as "Unloaded *old-model* on *gpu-a* to load *new-model*". This holds for every eviction the scheduler makes for GPU memory, also for a size that is a limit.
 
 When a load fails because a node ran out of memory and eviction for memory is off on that node, the error the request gets (and the log) says so and names the two ways to turn it on: the cluster switch, or `allow` for that node. The message of any other failure, or of a node where eviction is on, is unchanged.
