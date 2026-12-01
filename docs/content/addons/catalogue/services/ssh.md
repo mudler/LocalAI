@@ -9,7 +9,7 @@ aliases = ["/features/ssh/"]
 
 | Topic | Detail |
 |---|---|
-| What it adds | A tool to run one non-interactive command on a remote machine over SSH. A person confirms each command by default. |
+| What it adds | Tools to run one non-interactive command on a remote machine over SSH, and to send a file to it or read a file from it. A person confirms each call by default. |
 | Needs | A connection with a host, a user and a key or a password. |
 
 Run commands on a remote machine from your [chats]({{% relref "/features/chats-and-agents/chats" %}}) and [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) over SSH. By default **a person confirms each command**: the card shows the host, the user and the exact text before anything runs.
@@ -20,7 +20,7 @@ A chat can answer questions such as:
 - "Show the last 50 lines of the service log."
 - "Restart the worker." (a change: it waits for your confirmation)
 
-The add-on runs **one non-interactive command** per call. It has no terminal, no input and no environment variables chosen by the model. It has no interactive shell, no file transfer, no port forwarding, no agent forwarding and no jump hosts.
+The add-on runs **one non-interactive command** per call. It has no terminal, no input and no environment variables chosen by the model. It has no interactive shell, no port forwarding, no agent forwarding and no jump hosts. Files move only through `upload` and `download`, one regular file at a time.
 
 ## Set it up
 
@@ -58,11 +58,11 @@ The add-on trusts a host key on first use, and you approve it when you save the 
 
 Each connection has a mode, set on the page by you and never by a model:
 
-| Mode | What happens to `run` |
+| Mode | What happens to `run`, `upload` and `download` |
 |---|---|
-| **Off** | `run` is refused. The connection only checks the login. A connection made through the API with no mode starts here. |
-| **Asks you first** | Each command waits in your approvals. The card shows the host, the user, the exact command, the time limit and the host key. A new connection made on the page starts here. |
-| **Runs at once** | The command runs as soon as the chat calls it, with no card. |
+| **Off** | The write tools are refused. The connection only checks the login. A connection made through the API with no mode starts here. |
+| **Asks you first** | Each call waits in your approvals. For a command the card shows the host, the user, the exact command, the time limit and the host key. For a file it shows the host, the remote path and the size, never the content. A new connection made on the page starts here. |
+| **Runs at once** | The call runs as soon as the chat makes it, with no card. |
 
 Choose **Runs at once** only for a host and a user where a wrong command does no harm. In that mode the model is told to say plainly which command ran. The mode is the host's write mode of the connection (see [Confirming a held write in the chat]({{% relref "/addons/contract-reference/owner-forwarding#confirming-a-held-write-in-the-chat" %}})): the tool declares no approval of its own, so the connection decides. In a messaging chat, the usual rules for who may confirm apply.
 
@@ -72,10 +72,21 @@ Choose **Runs at once** only for a host and a user where a wrong command does no
 |---|---|---|
 | `get-info` | read | Logs in with the pinned key and returns the host key fingerprint, `uname -a` and the user name. |
 | `run` | write | Runs one command. Arguments: `command` (at most 4000 characters) and `timeoutSeconds` (default 30, at most 45). |
+| `upload` | write | Sends one file of your files to the remote machine. Arguments: `source` (a path among your files), `path` (the remote destination), `fileMode` (octal, default `0644`) and `overwrite` (default false). |
+| `download` | write | Reads one regular file from the remote machine and publishes it as a chat file. Argument: `path`. |
 
 `run` returns the exit code, standard output and standard error. Each stream is cut at 32 KiB, and a flag (`stdoutTruncated`, `stderrTruncated`) says when it was cut. A command that does not finish within the time limit gets its connection closed; the result says `timedOut` and holds the output so far, and the command may still run on the machine.
 
 The limit is 45 seconds because LocalAI stops a write call after 60 seconds, and the login uses part of that.
+
+### Files
+
+`upload` and `download` use the same connection, login and write mode as `run`, and they send no command that a model wrote. Each runs one fixed script on the machine with the paths as quoted arguments. Both refuse a path that is empty, longer than 1024 bytes, holds a control character or a `..` segment, ends in `/` or starts with `~`. A relative remote path is relative to the login directory. The credential is never in a path, and a file that holds it is not published.
+
+- **`upload`** reads its source from your files through the host (the add-on asks for the `workspace.export` operation, which it declares as optional). Files that a command published to the chat are not a source. The bytes are written to a temporary file in the destination directory, checked for size and, when the machine has `sha256sum`, for the SHA-256, given the mode, and moved into place. A failed or cut transfer leaves no partial file. Without `overwrite`, an existing path is refused. The result has the size, the SHA-256 and what was verified. The card shows the host, the remote path, the size and the SHA-256, not the content. The preview reads the file from your files to measure it, and the call is refused if the file changed after you saw the card.
+- **`download`** publishes the file as a chat file with its bytes unchanged, under a name made from the remote file name. The result has the name, the size and the SHA-256. Directories, devices, sockets, pipes and files over 16 MiB are refused with a clear message; a file is never cut. A remote file can hold secrets, so the call follows the write mode. In **Asks you first** the preview asks the machine for the size, with one read-only command that reads no content.
+
+The size limit is 16 MiB in both directions, and both stop after 40 seconds of transfer.
 
 The page also uses a third tool, `scan-host-key`, to read the host key for you. No model calls it.
 

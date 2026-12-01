@@ -1,6 +1,6 @@
 ---
 name: ssh
-description: Use when the person asks you to check or run something on a remote machine they reach over SSH - look at a log, a disk, a service, a process - or to change something there with a command. Covers how to look first, how to state the exact command, how to treat the output, and what never to put in a command.
+description: Use when the person asks you to check or run something on a remote machine they reach over SSH - look at a log, a disk, a service, a process - to change something there with a command, or to send a file to it or fetch a file from it. Covers how to look first, how to state the exact command, how to treat the output, and what never to put in a command.
 ---
 
 # SSH
@@ -43,6 +43,13 @@ Do not run commands that destroy data (`rm -rf`, `dd`, `mkfs`, `DROP`, `git push
 - If the result says the outcome is unknown (the connection dropped after the command started), do not send it again. Check the state with a read-only command and tell the person you cannot tell whether it ran.
 - A refusal has its own words: the host could not be reached, the login was refused, or the host key changed. For a changed host key, stop. Tell the person; only they can trust a new key, on the SSH page. There is no way around it, and you must not look for one.
 
+## Move files
+
+- `upload` sends one file the person has in their files (`source`, a path such as the ones `read_file` takes) to `path` on the machine. It does not take text: if you wrote the content, save it as a file first. A file that a command published to the chat is not a source. The destination directory must exist. By default it refuses to replace a file; set `overwrite` only when the person asked for the replacement. `fileMode` is octal, default 0644; use 0600 for anything private. Say which file goes to which host and path before you call it.
+- `download` reads one regular file on the machine and publishes it as a chat file, bytes unchanged. Read the result `files[].path` with `read_file`, or tell the person the file is there. A remote file can hold secrets: download only what the task needs, and never copy one into a command or another connection.
+- Both return the size and the sha256. Compare them with what you expected. A refusal names the reason: the path exists, is a directory, is not a regular file, or the file is over 16 MiB. Nothing is cut and a failed upload leaves no partial file. Use `run` with `ls -l` or `sha256sum` to check, if you need to.
+- Both follow the mode of the connection like `run`: in **Asks you first** a card shows the host, the remote path and the size, and the call waits.
+
 ## What this add-on does not do
 
-No interactive shell, no file transfer, no port forwarding, no agent forwarding and no jump hosts. To copy a file, use a command that prints it (`cat`) or ask the person to do it.
+No interactive shell, no port forwarding, no agent forwarding and no jump hosts. Files move only with `upload` and `download`, one regular file at a time: no directories, no recursive copy and no resume. For a folder, make an archive with a command first.

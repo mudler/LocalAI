@@ -97,6 +97,12 @@ func (x *outputStage) releaseLocked() {
 	delete(x.store.pending, x.handle)
 }
 func (x *outputStage) publish(name string) contract.OutputDescription {
+	return x.publishAs(name+".txt", "text/plain")
+}
+
+// publishAs stages the bytes under the given file name and media type. The
+// bytes are held and served unchanged.
+func (x *outputStage) publishAs(name, mediaType string) contract.OutputDescription {
 	s := x.store
 	s.Lock()
 	defer s.Unlock()
@@ -111,7 +117,7 @@ func (x *outputStage) publish(name string) contract.OutputDescription {
 			x.releaseLocked()
 		}
 	})
-	return contract.OutputDescription{Handle: x.handle, Name: name + ".txt", Size: int64(x.buf.Len()), MediaType: "text/plain"}
+	return contract.OutputDescription{Handle: x.handle, Name: name, Size: int64(x.buf.Len()), MediaType: mediaType}
 }
 
 type outputReader struct {

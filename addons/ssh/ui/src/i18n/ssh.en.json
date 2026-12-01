@@ -126,6 +126,19 @@
     "asFirst": "The first connection that lists this host",
     "asUnknown": "An SSH connection for this host",
     "what": "What happens",
-    "effect": "The exact command above runs once, with no terminal and no input. Its output goes back to the chat."
+    "effect": "The exact command above runs once, with no terminal and no input. Its output goes back to the chat.",
+    "titleUpload": "Send a file to {{host}}",
+    "titleDownload": "Read a file from {{host}}",
+    "source": "Source file",
+    "remotePath": "Remote path",
+    "size": "Size",
+    "bytes": "{{count}} bytes",
+    "sha256": "SHA-256",
+    "fileMode": "Mode",
+    "overwrite": "Replace an existing file",
+    "yes": "Yes",
+    "no": "No",
+    "effectUpload": "The file above is written once to the remote path as this user, to a temporary name that is then moved into place. A failed transfer leaves no partial file.",
+    "effectDownload": "The file at the remote path is read once as this user and published as a chat file. It can hold secrets."
   }
 }

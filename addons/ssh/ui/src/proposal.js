@@ -20,6 +20,14 @@ export function proposalView(tool, args, sample) {
     hostKey: str(s.hostKey),
     login: s.login === 'key' || s.login === 'password' ? s.login : '',
     effect: str(s.effect),
+    // The facts of a file transfer. The content of a file is never shown.
+    path: str(s.path) || str(a.path),
+    source: str(s.source) || str(a.source),
+    size: int(s.size),
+    sha256: str(s.sha256),
+    fileMode: str(s.mode),
+    overwrite: typeof s.overwrite === 'boolean' ? s.overwrite : a.overwrite === true,
+    isFile: tool === 'upload' || tool === 'download',
   }
 }
 

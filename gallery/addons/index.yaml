@@ -4427,12 +4427,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4469,12 +4473,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4511,12 +4519,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4553,12 +4565,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4595,12 +4611,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "studio"
   name: Studio
   description: "Make images, video, 3D models, speech, sound and transformed audio with the models you have installed, and keep what you make."

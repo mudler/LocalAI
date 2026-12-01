@@ -33,3 +33,17 @@ test('ssh proposal: connections are matched by address without the pin, in the o
   assert.deepEqual(connectionsFor(list, ''), [])
   assert.deepEqual(connectionsFor(null, 'x'), [])
 })
+
+test('ssh proposal: a file transfer shows the host, the remote path and the size, and no content', () => {
+  const up = proposalView('upload', { host: 'h', source: '/a.bin', path: 'b.bin' },
+    { host: 'h', user: 'deploy', source: '/a.bin', path: 'b.bin', size: 12, sha256: 'ab', mode: '0644', overwrite: false })
+  assert.equal(up.isFile, true)
+  assert.equal(up.path, 'b.bin')
+  assert.equal(up.size, 12)
+  assert.equal(up.overwrite, false)
+  const down = proposalView('download', { host: 'h', path: '/etc/x' }, null)
+  assert.equal(down.isFile, true)
+  assert.equal(down.size, null)
+  assert.equal(down.path, '/etc/x')
+  assert.equal(proposalView('run', { host: 'h', command: 'id' }, null).isFile, false)
+})

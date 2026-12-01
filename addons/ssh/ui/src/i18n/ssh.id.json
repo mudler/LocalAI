@@ -126,6 +126,19 @@
     "asFirst": "Koneksi pertama yang mencantumkan host ini",
     "asUnknown": "Koneksi SSH untuk host ini",
     "what": "Yang terjadi",
-    "effect": "Perintah persis di atas berjalan sekali, tanpa terminal dan tanpa input. Outputnya kembali ke obrolan."
+    "effect": "Perintah persis di atas berjalan sekali, tanpa terminal dan tanpa input. Outputnya kembali ke obrolan.",
+    "titleUpload": "Kirim file ke {{host}}",
+    "titleDownload": "Baca file dari {{host}}",
+    "source": "File sumber",
+    "remotePath": "Jalur jarak jauh",
+    "size": "Ukuran",
+    "bytes": "{{count}} byte",
+    "sha256": "SHA-256",
+    "fileMode": "Mode",
+    "overwrite": "Ganti file yang ada",
+    "yes": "Ya",
+    "no": "Tidak",
+    "effectUpload": "File di atas ditulis sekali ke jalur jarak jauh sebagai pengguna ini, dengan nama sementara yang lalu dipindahkan ke tempatnya. Transfer yang gagal tidak meninggalkan file sebagian.",
+    "effectDownload": "File di jalur jarak jauh dibaca sekali sebagai pengguna ini dan dipublikasikan sebagai file obrolan. File itu bisa berisi rahasia."
   }
 }

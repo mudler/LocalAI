@@ -126,6 +126,19 @@
     "asFirst": "Bu ana makineyi listeleyen ilk bağlantı",
     "asUnknown": "Bu ana makine için bir SSH bağlantısı",
     "what": "Ne olacak",
-    "effect": "Yukarıdaki komutun aynısı, terminalsiz ve girdisiz bir kez çalışır. Çıktısı sohbete döner."
+    "effect": "Yukarıdaki komutun aynısı, terminalsiz ve girdisiz bir kez çalışır. Çıktısı sohbete döner.",
+    "titleUpload": "{{host}} sunucusuna dosya gönder",
+    "titleDownload": "{{host}} sunucusundan dosya oku",
+    "source": "Kaynak dosya",
+    "remotePath": "Uzak yol",
+    "size": "Boyut",
+    "bytes": "{{count}} bayt",
+    "sha256": "SHA-256",
+    "fileMode": "Kip",
+    "overwrite": "Var olan dosyanın yerine yaz",
+    "yes": "Evet",
+    "no": "Hayır",
+    "effectUpload": "Yukarıdaki dosya bu kullanıcı olarak uzak yola bir kez, geçici bir adla yazılır ve sonra yerine taşınır. Başarısız bir aktarım yarım dosya bırakmaz.",
+    "effectDownload": "Uzak yoldaki dosya bu kullanıcı olarak bir kez okunur ve sohbet dosyası olarak yayımlanır. Gizli bilgiler içerebilir."
   }
 }

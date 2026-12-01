@@ -18,8 +18,8 @@ import (
 )
 
 // run sends one non-interactive command. It has no terminal, no standard
-// input, no environment variables chosen by the model, no shell session, no
-// file transfer and no forwarding. The command goes to the login shell of the
+// input, no environment variables chosen by the model, no shell session and no
+// forwarding. File transfer is the job of upload and download. The command goes to the login shell of the
 // user, as `ssh host command` does.
 
 type runArgs struct {
@@ -116,8 +116,14 @@ func (r *Runtime) prepare(ctx context.Context, env contract.Envelope) (*plan, er
 	return p, nil
 }
 
-// Preview checks a command and describes it. It connects to nothing.
+// Preview checks a command and describes it. run connects to nothing.
 func (r *Runtime) Preview(ctx context.Context, env contract.Envelope) (contract.Preview, error) {
+	switch toolOf(env) {
+	case ToolUpload:
+		return r.previewUpload(ctx, env)
+	case ToolDownload:
+		return r.previewDownload(ctx, env)
+	}
 	p, err := r.prepare(ctx, env)
 	if err != nil {
 		return contract.Preview{}, translate(err)
@@ -143,6 +149,12 @@ func (r *Runtime) Receipt(_ context.Context, op string) (contract.Receipt, error
 // preview. It never sends a command twice: the journal notes the start before
 // the command leaves, and a repeat of an operation answers from the journal.
 func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract.Revision) (contract.Receipt, error) {
+	switch toolOf(env) {
+	case ToolUpload:
+		return r.applyUpload(ctx, env, rev)
+	case ToolDownload:
+		return r.applyDownload(ctx, env, rev)
+	}
 	op := env.Request.OperationID
 	p, err := r.prepare(ctx, env)
 	if err != nil {
