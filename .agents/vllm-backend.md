@@ -2,6 +2,8 @@
 
 The vLLM backend lives at `backend/python/vllm/backend.py` (async gRPC) and the multimodal variant at `backend/python/vllm-omni/backend.py` (sync gRPC). Both wrap vLLM's `AsyncLLMEngine` / `Omni` and translate the LocalAI gRPC `PredictOptions` into vLLM `SamplingParams` + outputs into `Reply.chat_deltas`.
 
+The vLLM-omni backend builds vllm-omni from source at a pinned release (`VLLM_OMNI_VERSION` in `backend/python/vllm-omni/install.sh`, with the matching `VLLM_VERSION`). `backend.py` targets the API of that release (`vllm_omni.utils.platform_utils`, `Omni(stage_configs_path=...)`), which later releases removed (#11972). Bump the pin and vllm together, and only with a port of `backend.py` to the new API.
+
 This file captures the non-obvious bits — most of the bring-up was a single PR (`feat/vllm-parity`) and the things below are easy to get wrong.
 
 ## Tool calling and reasoning use vLLM's *native* parsers

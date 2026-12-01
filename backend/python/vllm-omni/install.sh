@@ -27,57 +27,73 @@ if [ "x${BUILD_PROFILE}" == "xl4t12" ]; then
     USE_PIP=true
 fi
 
+# backend.py targets the vllm-omni API of v0.14.0rc1: it imports
+# vllm_omni.utils.platform_utils and passes stage_configs_path to Omni. Later
+# releases removed both, so an unpinned clone of main breaks the backend at
+# import or load time (mudler/LocalAI#11972). v0.14.0rc1 is built against
+# vllm 0.14.0, so vllm is pinned to that release on every build path. Bump
+# both together, and only after backend.py has been ported to the new API.
+VLLM_OMNI_VERSION="v0.14.0rc1"
+VLLM_VERSION="0.14.0"
+
 # Install base requirements first
 installRequirements
 
-# Install vllm based on build type. vllm-omni tracks vllm master from
-# source (cloned below) so we leave the upstream vllm dependency unpinned
-# — vllm 0.19+ ships cu130 wheels by default, which is what we want for
-# cublas13. Older cuda12/rocm/cpu paths still resolve a compatible wheel
-# from the relevant channel.
+# Install vllm based on build type, at the release vllm-omni is built against.
 if [ "x${BUILD_TYPE}" == "xhipblas" ]; then
     # ROCm
     if [ "x${USE_PIP}" == "xtrue" ]; then
-        pip install vllm==0.14.0 --extra-index-url https://wheels.vllm.ai/rocm/0.14.0/rocm700
+        pip install vllm==${VLLM_VERSION} --extra-index-url https://wheels.vllm.ai/rocm/${VLLM_VERSION}/rocm700
     else
-        uv pip install vllm==0.14.0 --extra-index-url https://wheels.vllm.ai/rocm/0.14.0/rocm700
+        uv pip install vllm==${VLLM_VERSION} --extra-index-url https://wheels.vllm.ai/rocm/${VLLM_VERSION}/rocm700
     fi
 elif [ "x${BUILD_PROFILE}" == "xcublas13" ] || [ "x${BUILD_PROFILE}" == "xl4t13" ]; then
-    # cublas13 (x86_64) and l4t13 (aarch64) both pull vllm from PyPI now:
-    # vllm 0.19+ defaults to cu130 wheels on x86_64 and vllm 0.20+ ships an
-    # aarch64 manylinux wheel pinned to torch==2.11.0. No extra index needed
-    # in either case.
+    # cublas13 (x86_64) and l4t13 (aarch64). The PyPI vllm 0.14.0 wheel is
+    # built against CUDA 12, so take the cu130 wheel from vLLM's per-release
+    # index (it carries x86_64 and aarch64 builds) and its torch 2.9.1 from the
+    # cu130 PyTorch index. unsafe-best-match lets uv weigh these indexes with
+    # PyPI, so the +cu130 builds win over the CUDA 12 ones.
     if [ "x${USE_PIP}" == "xtrue" ]; then
-        pip install vllm --torch-backend=auto
+        pip install vllm==${VLLM_VERSION} \
+            --extra-index-url https://wheels.vllm.ai/${VLLM_VERSION}/cu130 \
+            --extra-index-url https://download.pytorch.org/whl/cu130
     else
-        uv pip install vllm --torch-backend=auto
+        uv pip install vllm==${VLLM_VERSION} \
+            --extra-index-url https://wheels.vllm.ai/${VLLM_VERSION}/cu130 \
+            --extra-index-url https://download.pytorch.org/whl/cu130 \
+            --index-strategy unsafe-best-match
     fi
 elif [ "x${BUILD_TYPE}" == "xcublas" ] || [ "x${BUILD_TYPE}" == "x" ]; then
-    # cuda12 / CPU — keep the 0.14.0 pin for compatibility with the existing
-    # cuda12 vllm-omni image; bumping should be its own change.
+    # cuda12 / CPU
     if [ "x${USE_PIP}" == "xtrue" ]; then
-        pip install vllm==0.14.0 --torch-backend=auto
+        pip install vllm==${VLLM_VERSION} --torch-backend=auto
     else
-        uv pip install vllm==0.14.0 --torch-backend=auto
+        uv pip install vllm==${VLLM_VERSION} --torch-backend=auto
     fi
 else
     echo "Unsupported build type: ${BUILD_TYPE}" >&2
     exit 1
 fi
 
-# Clone and install vllm-omni from source
+# Clone and install vllm-omni from source, at the pinned release.
 if [ ! -d vllm-omni ]; then
-    git clone https://github.com/vllm-project/vllm-omni.git
+    git clone --depth 1 --branch "${VLLM_OMNI_VERSION}" https://github.com/vllm-project/vllm-omni.git
 fi
 
 cd vllm-omni/
 
 # fa3-fwd ships no aarch64 wheels and there is no source distribution, so on
-# aarch64 (e.g. l4t13 / SBSA cu130) the upstream requirements/cuda.txt is
-# unsatisfiable. Drop it before resolving — vllm-omni does not hard-require
-# the fused FA3 kernel at import time on Jetson/SBSA targets.
-if [ "$(uname -m)" = "aarch64" ] && [ -f requirements/cuda.txt ]; then
-    sed -i '/^fa3-fwd[[:space:]]*==/d' requirements/cuda.txt
+# aarch64 (e.g. l4t13 / SBSA cu130) it is unsatisfiable. Drop it before
+# resolving: vllm-omni does not hard-require the fused FA3 kernel at import
+# time on Jetson/SBSA targets. v0.14.0rc1 lists it in pyproject.toml; later
+# releases moved it to requirements/cuda.txt.
+if [ "$(uname -m)" = "aarch64" ]; then
+    if [ -f requirements/cuda.txt ]; then
+        sed -i '/^fa3-fwd[[:space:]]*==/d' requirements/cuda.txt
+    fi
+    if [ -f pyproject.toml ]; then
+        sed -i '/^[[:space:]]*"fa3-fwd[^"]*",/d' pyproject.toml
+    fi
 fi
 # Regular (non-editable) install so the package lives in the venv site-packages.
 # An editable finder records this builder source path, which breaks after the
