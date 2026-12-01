@@ -459,7 +459,7 @@ export function ResultCard({ ws, item, title, meta = [], download, onRerun, acti
             </button>
           )}
           {download && (
-            <a className="studio-ws-tool" href={download.href} download={download.name} aria-label={t('studio.workspace.download')} title={t('studio.workspace.download')} data-testid={download.testId || 'studio-ws-download'}>
+            <a className="studio-ws-tool" href={download.href} download={download.name} aria-label={t('studio.workspace.download')} title={t('studio.workspace.download')} data-testid={download.testId || 'ws-download'}>
               <Icon name="download" />
             </a>
           )}
