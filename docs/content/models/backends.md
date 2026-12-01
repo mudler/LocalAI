@@ -635,6 +635,14 @@ and one optional file, `metadata.json`:
   `backend: cpu-audio-cpp` to keep VRAM free for other models.
 - `meta_backend_for`: points a meta entry at a concrete backend
   directory installed next to it.
+- `localai_version`: the version of the LocalAI release that installed
+  the backend. A backend keeps its files, including the Python
+  environment of a Python backend, on the backends volume when you
+  upgrade the LocalAI image. If such a backend then fails to load, the
+  error adds the version that installed it and the running version, and
+  tells you to upgrade or reinstall the backend
+  (`local-ai backends install <name>`). Source builds have no version
+  and do not write this field.
 
 A directory without `metadata.json` is a plain backend under its
 directory name. Gallery installs write this metadata automatically

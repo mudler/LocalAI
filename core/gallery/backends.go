@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/oci"
@@ -520,6 +521,8 @@ func InstallBackend(ctx context.Context, systemState *system.SystemState, modelL
 		Version:     config.Version,
 		URI:         string(uri),
 		Library:     config.Library,
+		// Read back by the model loader under model.BackendMetadataLocalAIVersionKey.
+		LocalAIVersion: internal.Version,
 	}
 
 	// Record the OCI digest for upgrade detection (non-fatal on failure)

@@ -138,7 +138,9 @@ func (ml *ModelLoader) grpcModel(backend string, o *Options) func(string, string
 // concurrent loads before invoking the grpcModel closure. uri is the
 // resolved external-backend runtime (empty when the backend isn't
 // registered).
-func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, modelName, modelFile string) (*Model, error) {
+func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, modelName, modelFile string) (_ *Model, err error) {
+	defer func() { err = withInstalledVersionHint(backend, uri, err) }()
+
 	var client *Model
 
 	getFreeAddress := func() (string, error) {
