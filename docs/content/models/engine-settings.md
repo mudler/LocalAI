@@ -130,6 +130,7 @@ with a warning.
 | GPU sampling minimum slots | `options: [backend_sampling_min_slots:N]` (default 16) |
 | Grammar engine | `options: [grammar_engine:auto]`, `gbnf` or `llguidance` (default auto; `llguidance` also covers the tool-call grammars of the chat template) |
 | Recurrent state snapshots | `options: [n_rs_seq:N]` (also read as `rs_seq`) |
+| Disk streaming | `options: [fit_stream:off]` (`auto`, `on` or `off`; the default is `auto`, and the default of the whole instance is the environment variable `LOCALAI_FIT_STREAM`) |
 
 A backend build without these features ignores the options.
 

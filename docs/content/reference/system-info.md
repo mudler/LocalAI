@@ -81,7 +81,11 @@ and returns what it decided. `memory_fit` has these fields:
 | `stream_reasons` | `array` | Why `fit_stream` changed what it changed |
 
 A short form for a UI is "Auto: `gpu_layers`/`total_layers` layers on GPU,
-experts of `expert_host_layers` layers in RAM".
+experts of `expert_host_layers` layers in RAM". The web UI shows it under the
+**Auto** placement choice, only when `auto_layers` is `true`, and shows the
+`reason` when `status` is `failed` or `error`. When `streaming` is `true` it
+also says that the experts are read from the SSD, with `host_weights_mib`,
+`ram_avail_mib` and `moe_cache_mib`.
 
 The report belongs to the running backend process and is replaced at the next
 load. In distributed mode the worker's replica row in the node registry keeps

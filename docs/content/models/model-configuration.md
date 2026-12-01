@@ -323,7 +323,11 @@ and `context_size` and nothing else.
   Other backends offload every layer. It is the recommended choice,
   **Auto (recommended)**. For a loaded model on Auto, a line under the choice
   says what the fit decided, for example "Auto: 30/40 layers on the GPU,
-  experts of 10 layers in system memory", when the server reports it.
+  experts of 10 layers in system memory", when the server reports it
+  (`loaded_models[].memory_fit` in [`GET /system`]({{%relref "/reference/system-info#memory-fit" %}})).
+  When the fit gave up or could not measure the model, the line says so and
+  shows the reason llama.cpp gave. There is no line when the fit is off or the
+  model was loaded with a `gpu_layers` value.
 - **Custom** writes the number you enter. **All layers** writes `999`, which
   forces every layer onto the GPU and keeps the fit from placing layers
   (`99999999`, the value LocalAI sends when the key is unset, means Auto for
@@ -1600,6 +1604,18 @@ model: layers on the GPU, layers whose experts stay in system memory, the
 context, and why the fit gave up if it did (see
 [memory fit]({{%relref "/reference/system-info#memory-fit" %}})). The backend
 log has the same line, `memory fit: {...}`.
+
+In the web UI, the **Disk streaming** setting in the Memory group of the model
+editor (a model of the `llama-cpp` backend) sets `fit_stream` with **Default (Auto)**
+(nothing is written), **Auto**, **On** and **Off**. When a loaded model is
+read from the SSD, the Placement section shows a note, whatever the placement
+choice is, for example "Disk streaming is on. The model needs 47.0 GiB of
+system memory and 22.1 GiB are available, so experts are read from the SSD. The
+expert cache on the GPU is 6.0 GiB. Expect slower replies." It has the
+numbers of the [memory fit report]({{%relref "/reference/system-info#memory-fit" %}})
+(`host_weights_mib`, `ram_avail_mib` and `moe_cache_mib`). With **On** and a
+model that fits, the note says the setting is On instead. With **Off** there is
+no note, because the model is not read from the SSD.
 
 LocalAI's own memory estimate (the model page, the scheduler) still assumes
 every layer on the GPU. When the fit moves experts or layers to system memory,
