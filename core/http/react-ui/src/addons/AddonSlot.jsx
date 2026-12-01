@@ -2,6 +2,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../components/Icon'
+import { buttonClass } from '../components/ui/buttonClass'
 import { AppIcon } from '../components/addons/AddonBits'
 import { RegistryContext } from './registryContext'
 import { useAuth } from '../context/AuthContext'
@@ -135,7 +136,7 @@ function ComposerButton({ items, props, label, busy, run }) {
       <button
         ref={buttonRef}
         type="button"
-        className="home-attach-btn"
+        className={buttonClass({ variant: 'ghost', size: 'sm', iconOnly: true, className: 'home-attach-btn ad-composer-btn' })}
         data-testid={direct ? "addon-action" : "addon-composer-menu"}
         data-addon-action={direct ? first.id : undefined}
         aria-haspopup={direct ? undefined : "menu"}

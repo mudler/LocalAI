@@ -152,6 +152,17 @@
 .ad-icon--mark[data-hue="9"] { --ad-h: 300; }
 .ad-icon--mark[data-hue="10"] { --ad-h: 335; }
 .ad-icon--mark[data-hue="11"] { --ad-h: 5; }
+/* In a chat composer button the icon sits on the bar like the glyphs of the
+   attach buttons beside it: no tile behind it. The drawn letter takes the
+   button's colour inside a thin outline, so it changes with hover, focus and
+   the disabled state like the other buttons. */
+.ad-composer-btn .ad-icon[data-size] { width: 18px; height: 18px; border-radius: var(--radius-sm); background: none; }
+.ad-composer-btn .ad-icon--mark[data-size] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  color: inherit;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+}
 
 /* ---- Details pane ---------------------------------------------------------
    Docked beside the list from 1280 px (400 px, sticky); an overlay from the
