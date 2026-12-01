@@ -68,7 +68,7 @@ func (s *server) mintInvite(ctx context.Context, wantHints bool) error {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	m, err := s.pair.Mint(ctx, p2ppair.MintRequest{Kind: p2ppair.KindDevice, Label: "lab", CreatedBy: "lab"})
+	m, err := s.pair.Mint(ctx, p2ppair.MintRequest{Kind: p2ppair.KindDevice, Label: "lab", CreatedBy: "lab", AllowOpenRelay: wantHints})
 	if err != nil {
 		return err
 	}

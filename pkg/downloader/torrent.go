@@ -698,7 +698,7 @@ func runTorrentDownload(ctx context.Context, settings TorrentSettings, plan *tor
 			pw.written = done
 			pw.report()
 		}
-		if done >= entry.Length {
+		if torrentFileComplete(done, entry.Length, file.State) {
 			break
 		}
 		if DownloadStallTimeout > 0 && time.Since(lastChange) > DownloadStallTimeout {
@@ -757,6 +757,20 @@ func runTorrentDownload(ctx context.Context, settings TorrentSettings, plan *tor
 		}
 	}
 	return chosenPath, nil
+}
+
+func torrentFileComplete(done, length int64, states func() []torrent.FilePieceState) bool {
+	// BytesCompleted counts dirty chunks before their writes and piece hashes
+	// finish. Only inspect the selected file's pieces once progress is full.
+	if done < length {
+		return false
+	}
+	for _, piece := range states() {
+		if !piece.Ok || !piece.Complete {
+			return false
+		}
+	}
+	return true
 }
 
 func appendUnique(dst []string, add ...string) []string {

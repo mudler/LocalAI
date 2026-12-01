@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SETTINGS_VIEW, addonSettingsAddress, legacySectionTarget, paneView } from '../../src/utils/addonSettings.js'
 import {
-  HOST_CONTROL_IDS, NETWORK_POLICY, NETWORK_POLICY_FIELDS, TOOL_PROVIDERS, appsWithControl, controlsOf, hasAddonSettings, hasControl, ownedByControl,
+  HOST_CONTROL_IDS, NETWORK_POLICY, NETWORK_POLICY_FIELDS, TOOL_PROVIDERS, appsWithControl, controlsOf, hasAddonSettings, hasControl, networkControlRestricted, ownedByControl,
 } from '../../src/addons/hostControls.js'
 import { FIELD_BY_KEY, getValue, isChanged } from '../../src/utils/settingsSchema.js'
 import { THEME_TOKENS } from '../../src/addons/sdk.js'
@@ -47,6 +47,12 @@ test('add-on settings: the host draws the controls the apps list gives an add-on
   assert.deepEqual(controlsOf(null), [])
   assert.equal(hasControl(devbox, NETWORK_POLICY), true)
   assert.equal(hasControl(devbox, TOOL_PROVIDERS), false)
+  const restricted = { ...devbox, ui: ui([], { requestedControls: [NETWORK_POLICY] }) }
+  assert.equal(networkControlRestricted(restricted), true)
+  assert.equal(hasAddonSettings(restricted), true)
+  assert.equal(hasControl(restricted, NETWORK_POLICY), false)
+  assert.equal(networkControlRestricted({ ...devbox, ui: ui([NETWORK_POLICY], { requestedControls: [NETWORK_POLICY] }) }), false)
+  assert.equal(networkControlRestricted(plain), false)
   // A control gives the add-on a Settings tab, as its own section does.
   assert.equal(hasAddonSettings(devbox), true)
   assert.equal(hasAddonSettings(plain), false)

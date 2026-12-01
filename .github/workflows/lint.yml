@@ -73,8 +73,13 @@ jobs:
           cache: false
       - name: install golangci-lint
         run: |
-          curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
-            | sh -s -- -b "$(go env GOPATH)/bin" v2.11.4
+          cd "$RUNNER_TEMP"
+          release=golangci-lint-2.11.4-linux-amd64
+          curl -fsSL --retry 4 --retry-all-errors --connect-timeout 15 --max-time 120 \
+            "https://github.com/golangci/golangci-lint/releases/download/v2.11.4/$release.tar.gz" -o "$release.tar.gz"
+          echo "200c5b7503f67b59a6743ccf32133026c174e272b930ee79aa2aa6f37aca7ef1  $release.tar.gz" | sha256sum -c -
+          tar -xzf "$release.tar.gz" "$release/golangci-lint"
+          install -D -m 755 "$release/golangci-lint" "$(go env GOPATH)/bin/golangci-lint"
       - name: generate grpc proto sources
         # pkg/grpc/proto/*.go is generated, not checked in. Several packages
         # import it, so without this step typecheck fails project-wide.

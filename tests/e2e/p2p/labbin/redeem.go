@@ -17,6 +17,7 @@ func cmdRedeem(ctx context.Context, args []string) int {
 	var nf nodeFlags
 	nf.add(fs)
 	link := fs.String("link", "", "the invite link")
+	allowOpenRelay := fs.Bool("allow-open-relay", false, "consent to using open relays named in the invite")
 	timeout := fs.Duration("timeout", 60*time.Second, "overall timeout")
 	warmup := fs.Duration("warmup", 0, "wait this long after start before the redeem")
 	_ = fs.Parse(args)
@@ -29,13 +30,13 @@ func cmdRedeem(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *timeout+*warmup)
 	defer cancel()
 	time.Sleep(*warmup)
-	res, err := pairclient.Redeem(ctx, h, l, pairclient.Request{Name: "lab", Platform: "linux"})
+	res, err := pairclient.Redeem(ctx, h, l, pairclient.Request{Name: "lab", Platform: "linux", AllowOpenRelay: *allowOpenRelay})
 	if err != nil {
 		fmt.Printf("REDEEM fail err=%q\n", err)
 		return 1
 	}
 	fmt.Printf("REDEEM ok phrase=%q server=%s\n", res.Phrase, res.Server.PeerID)
-	if !probe(ctx, h, l.Peer, pairclient.DialOptions(l)) {
+	if !probe(ctx, h, l.Peer, pairclient.DialOptions(l.WithOpenRelayConsent(*allowOpenRelay))) {
 		return 1
 	}
 	fmt.Println("PATH", pathName(h.Path(l.Peer)))

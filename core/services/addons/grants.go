@@ -3,6 +3,8 @@ package addons
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -230,32 +232,36 @@ func (m *Manager) setPending(id string, ops []string) {
 	m.pending[id] = slices.Clone(ops)
 }
 
-// defaultSandboxEgress is a first-install choice, not a standing grant. An
-// uninstall retains its generation, including when no grants remain.
-func defaultSandboxEgress(id string, official bool, st Status) []string {
-	if id == "sandbox" && official && !st.Installed && st.Generation == 0 {
-		return []string{"egress.audit", "egress.check"}
+// These exact grants are shipped host policy, never read from a library or
+// package. They are first-install choices, not standing grants.
+//
+//go:embed install-defaults.json
+var installDefaultsJSON []byte
+
+var officialInstallDefaults = func() map[string][]string {
+	var defaults map[string][]string
+	if err := json.Unmarshal(installDefaultsJSON, &defaults); err != nil {
+		panic(err)
+	}
+	return defaults
+}()
+
+func firstInstallDefaults(id string, official bool, st Status) []string {
+	if official && !st.Installed && st.Generation == 0 {
+		return slices.Clone(officialInstallDefaults[id])
 	}
 	return nil
 }
 
-func onlySandboxEgress(ops []string) bool {
-	for _, op := range ops {
-		if op != "egress.check" && op != "egress.audit" {
-			return false
-		}
-	}
-	return len(ops) != 0
-}
-
-// VerifiedSandboxDefaults validates the restricted stage at the owner store.
-func VerifiedSandboxDefaults(s GrantStage, r packages.PackageReceipt) bool {
-	if s.Blanket != "" || s.Action != "install" || s.Generation != 1 || s.AddonID != "sandbox" || r.Manifest.ID != s.AddonID || !OfficialReceipt(r) || s.Digest != r.Digest || s.SourceID != r.SourceID || !onlySandboxEgress(s.Ops) {
+// VerifiedInstallDefaults validates the restricted stage at the owner store.
+func VerifiedInstallDefaults(s GrantStage, r packages.PackageReceipt) bool {
+	if s.Blanket != "" || s.Action != "install" || s.Generation != 1 || r.Manifest.ID != s.AddonID || !OfficialReceipt(r) || s.Digest != r.Digest || s.SourceID != r.SourceID || len(s.Ops) == 0 {
 		return false
 	}
+	allowed := officialInstallDefaults[s.AddonID]
 	req, opt := declared(r)
 	for _, op := range s.Ops {
-		if !slices.Contains(req, op) && !slices.Contains(opt, op) {
+		if !slices.Contains(allowed, op) || (!slices.Contains(req, op) && !slices.Contains(opt, op)) {
 			return false
 		}
 	}
@@ -292,15 +298,15 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	st := m.journal.Addons[r.Manifest.ID]
 	var defaults []string
 	if cmd.Action == "install" && cmd.AddonID == r.Manifest.ID && store != nil && store.InstallDefaultsEnabled() {
-		defaults = defaultSandboxEgress(r.Manifest.ID, OfficialReceipt(r), st)
+		defaults = firstInstallDefaults(r.Manifest.ID, OfficialReceipt(r), st)
 	}
 	if prev, ok := currentReceipt(st); ok && (store != nil || m.grantsLocked.Load()) {
 		// Grants are bound to storage and add-on ID. Even a fresh review
 		// cannot make an in-place replacement forget grants it already holds.
 		// Require uninstall (which removes them) before moving an official
-		// Sandbox to an unofficial source.
-		if st.Installed && r.Manifest.ID == "sandbox" && OfficialReceipt(prev) && !OfficialReceipt(r) {
-			return nil, "", fmt.Errorf("uninstall the official Sandbox before installing it from another source")
+		// package with install defaults to an unofficial source.
+		if st.Installed && len(officialInstallDefaults[r.Manifest.ID]) > 0 && OfficialReceipt(prev) && !OfficialReceipt(r) {
+			return nil, "", fmt.Errorf("uninstall the official add-on %q before installing it from another source", r.Manifest.ID)
 		}
 		// A package from another library or signer must not inherit the
 		// grants without a person looking at it: it is held like an upgrade
@@ -402,7 +408,7 @@ func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor c
 		Ops: grant, ExpectedRevision: expectedRevision(cmd), Blanket: blanket, Actor: actor,
 	}
 	var e error
-	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedSandboxDefaults(stage, r) {
+	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedInstallDefaults(stage, r) {
 		e = store.StageInstallDefaults(ctx, stage, r)
 	} else if m.grantsLocked.Load() {
 		// Defense in depth: approvedGrant plans nothing else under a lock.

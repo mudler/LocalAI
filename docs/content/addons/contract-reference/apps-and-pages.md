@@ -461,7 +461,8 @@ These controls do not change native add-on settings declared in `settings.sectio
 
 The apps list carries the controls in `ui.controls`, with only those the add-on is
 entitled to now. A control whose grant was removed is dropped from the list, without an
-error. Declaring a control grants nothing: the host operation, the limit and the audit
+error. `ui.requestedControls` lists the manifest declarations separately, so the UI can
+explain a restriction without offering an editor. Declaring a control grants nothing: the host operation, the limit and the audit
 work the same with or without it. A manifest without `ui.controls` is valid, and an add-on
 with a control has a **Settings** tab even when it declares no `settings.sections`.
 

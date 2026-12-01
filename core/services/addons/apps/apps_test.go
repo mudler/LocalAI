@@ -213,6 +213,7 @@ var _ = Describe("apps list", func() {
 		}
 		Expect(byID["sandbox"].UI.Controls).To(Equal([]string{"network-policy", "tool-providers"}))
 		Expect(byID["devbox"].UI.Controls).To(Equal([]string{"network-policy", "tool-providers"}), "a second add-on reuses the control with its grant")
+		Expect(byID["plain"].UI.RequestedControls).To(Equal([]string{"network-policy", "tool-providers"}))
 		Expect(byID["plain"].UI.Controls).To(Equal([]string{"tool-providers"}), "no grant, no network policy")
 		b, err := json.Marshal(byID["devbox"])
 		Expect(err).NotTo(HaveOccurred())

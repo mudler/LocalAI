@@ -141,12 +141,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential libopus-dev unzip curl
       - name: Install protoc
-        # prepare.sh requires exactly libprotoc 26.1.
-        run: |
-          curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip
-          sudo unzip -j -d /usr/local/bin protoc.zip bin/protoc
-          rm protoc.zip
-          protoc --version
+        run: bash .github/scripts/install-protoc-26.1.sh
       - name: Prepare the build toolchain
         # The producer installs build inputs only; consumers install Chromium.
         run: sh scripts/addons/prepare.sh --prepare-build
@@ -180,11 +175,7 @@ jobs:
           go-version: '1.26.x'
           cache: false
       - name: Install protoc
-        run: |
-          curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip
-          sudo unzip -j -d /usr/local/bin protoc.zip bin/protoc
-          rm protoc.zip
-          protoc --version
+        run: bash .github/scripts/install-protoc-26.1.sh
       - name: Generate the backend protocol code
         run: |
           make install-go-tools
@@ -243,12 +234,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential libopus-dev unzip curl
       - name: Install protoc
-        # prepare.sh requires exactly libprotoc 26.1.
-        run: |
-          curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip
-          sudo unzip -j -d /usr/local/bin protoc.zip bin/protoc
-          rm protoc.zip
-          protoc --version
+        run: bash .github/scripts/install-protoc-26.1.sh
       - name: Prepare the toolchain
         # Downloads the Go modules, installs the pinned protobuf plugins, runs
         # npm ci and installs the Playwright Chromium. Nothing later reaches
