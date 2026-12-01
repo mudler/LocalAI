@@ -114,7 +114,8 @@ import { ChatSendContext } from '../components/chat/chatSendContext'
 import { useAuth } from '../context/AuthContext'
 import { useOperations } from '../hooks/useOperations'
 import { useModelLoadStatus } from '../hooks/useModelLoadStatus'
-import { loadPhaseView } from '../utils/modelLoadPhase'
+import { useHubAuth } from '../components/hub/useHubAuth'
+import { loadPhaseView, loadStatusPollEnabled } from '../utils/modelLoadPhase'
 import { formatDuration } from '../utils/uploadQueue'
 import { useLoadedModels } from '../hooks/useLoadedModels'
 import { withLoadedAliases } from '../utils/loadedAliases'
@@ -467,8 +468,10 @@ function ChatPage() {
   // files, loading) with its budget and, for a backend that reports it, the
   // load progress. Otherwise a byte transfer this frontend is doing for it is
   // all there is. A model that is simply not loaded yet has no phases, so the
-  // card says only that.
-  const loadStatus = useModelLoadStatus(model, chat.running && !modelWarm)
+  // card says only that. Only a distributed server has cold-load jobs, so no
+  // other server is asked for them.
+  const { features } = useHubAuth()
+  const loadStatus = useModelLoadStatus(model, loadStatusPollEnabled(features, chat.running, modelWarm))
   const loadProgress = useMemo(() => {
     if (!chat.running || !model) return null
     const view = loadPhaseView(loadStatus)

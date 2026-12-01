@@ -32,6 +32,15 @@ export function loadPhaseView(status) {
   }
 }
 
+// loadStatusPollEnabled says whether the chat asks for the load status while
+// a reply waits. Cold-load jobs exist only on a distributed server
+// (`distributed` in /api/features); any other server answers 404 to every
+// poll, so it is not asked at all. Until /api/features answers, it is not
+// asked either.
+export function loadStatusPollEnabled(features, running, warm) {
+  return features?.distributed === true && Boolean(running) && !warm
+}
+
 // How many 404s in a row, with no load seen yet, stop the polling of one reply
 // wait. One is not enough: the first poll can run before the server claimed
 // the load.
@@ -43,9 +52,10 @@ export function loadStatusPollStart() {
 }
 
 // loadStatusPollStep folds one poll outcome ({ status } or { error }) into the
-// polling state. A 404 means no load runs: on a server that is not
-// distributed it always does, so polling stops after a load ended or after a
-// few 404s with no load. Other failures are transient and keep polling.
+// polling state. It is the second guard after loadStatusPollEnabled: on a
+// distributed server a 404 means no load runs, so polling stops after a load
+// ended or after a few 404s with no load. Other failures are transient and
+// keep polling.
 export function loadStatusPollStep(state, { status, error } = {}) {
   if (!error) return { seen: state.seen || Boolean(status), misses: 0, stopped: false }
   if (error.status !== 404) return { ...state, stopped: false }
