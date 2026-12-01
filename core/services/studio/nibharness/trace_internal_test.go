@@ -52,7 +52,7 @@ var _ = Describe("the trace of one request", func() {
 	})
 
 	stream := func(ctx context.Context, llm scriptedLLM) (<-chan cogito.StreamEvent, error) {
-		return forHost(llm, nil, begin).(cogito.StreamingLLM).CreateChatCompletionStream(ctx, req)
+		return forHost(llm, nil, begin, nil).(cogito.StreamingLLM).CreateChatCompletionStream(ctx, req)
 	}
 	// reportedStep returns the one step of the request.
 	reportedStep := func() session.TraceStep {
@@ -103,7 +103,7 @@ var _ = Describe("the trace of one request", func() {
 			llm := scriptedLLM{reply: cogito.LLMReply{ChatCompletionResponse: openai.ChatCompletionResponse{
 				Choices: []openai.ChatCompletionChoice{{FinishReason: finish, Message: openai.ChatCompletionMessage{Role: "assistant", Content: content}}},
 			}}}
-			_, _, err := forHost(llm, nil, begin).CreateChatCompletion(context.Background(), req)
+			_, _, err := forHost(llm, nil, begin, nil).CreateChatCompletion(context.Background(), req)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(reportedStep().Incomplete).To(Equal(want))
 		},
@@ -125,7 +125,7 @@ var _ = Describe("the trace of one request", func() {
 		_, err := forHost(scriptedLLM{events: queued()}, nil, func() func(session.TraceStep) {
 			asked++
 			return trace
-		}).(cogito.StreamingLLM).CreateChatCompletionStream(context.Background(), req)
+		}, nil).(cogito.StreamingLLM).CreateChatCompletionStream(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(asked).To(Equal(1), "before any event is read")
 	})
@@ -140,7 +140,7 @@ var _ = Describe("the trace of one request", func() {
 			got = append(got, e)
 		}
 		Expect(got).To(Equal(events))
-		_, _, err = forHost(scriptedLLM{}, nil, begin).CreateChatCompletion(context.Background(), req)
+		_, _, err = forHost(scriptedLLM{}, nil, begin, nil).CreateChatCompletion(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 	})
 
@@ -148,7 +148,7 @@ var _ = Describe("the trace of one request", func() {
 		llm := scriptedLLM{reply: cogito.LLMReply{ReasoningContent: "why", ChatCompletionResponse: openai.ChatCompletionResponse{
 			Choices: []openai.ChatCompletionChoice{{Message: openai.ChatCompletionMessage{Role: "assistant", Content: "yes"}}},
 		}}}
-		_, _, err := forHost(llm, nil, begin).CreateChatCompletion(context.Background(), req)
+		_, _, err := forHost(llm, nil, begin, nil).CreateChatCompletion(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(reported()).To(Equal(append(req.Messages[:1:1],
 			openai.ChatCompletionMessage{Role: "assistant", Content: "yes", ReasoningContent: "why"})))
@@ -156,7 +156,7 @@ var _ = Describe("the trace of one request", func() {
 
 	It("holds the request only when the request fails", func() {
 		boom := errors.New("boom")
-		_, _, err := forHost(scriptedLLM{err: boom}, nil, begin).CreateChatCompletion(context.Background(), req)
+		_, _, err := forHost(scriptedLLM{err: boom}, nil, begin, nil).CreateChatCompletion(context.Background(), req)
 		Expect(err).To(MatchError(boom))
 		Expect(reported()).To(Equal(req.Messages))
 	})
@@ -225,7 +225,7 @@ var _ = Describe("the trace of one request", func() {
 
 	It("leaves the stream alone when off", func() {
 		events := queued()
-		out, err := forHost(scriptedLLM{events: events}, nil, nil).(cogito.StreamingLLM).CreateChatCompletionStream(context.Background(), req)
+		out, err := forHost(scriptedLLM{events: events}, nil, nil, nil).(cogito.StreamingLLM).CreateChatCompletionStream(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(out).To(Equal((<-chan cogito.StreamEvent)(events)))
 	})

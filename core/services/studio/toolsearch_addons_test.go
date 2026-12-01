@@ -125,7 +125,7 @@ var _ = Describe("the deferred tools of the add-ons in the tool search", func() 
 			desc := l[strings.Index(l, ": ")+2:]
 			Expect([]rune(desc)).To(Satisfy(func(r []rune) bool { return len(r) <= 160 }), l)
 		}
-		Expect(res[1].Out).To(Equal("No tool matches. Try other words."), "a tool that is typed is not in the search")
+		Expect(res[1].Out).To(Equal("No tool matches. Try different words once; if nothing fits, tell the user."), "a tool that is typed is not in the search")
 	})
 
 	It("describes a deferred tool with the schema the typed tool would have, under its add-on name", func() {

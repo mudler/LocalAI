@@ -35,11 +35,30 @@ func withoutNibText(s string) string {
 
 // hostPromptLLM prepares each request for the host: it cuts nib's own text from
 // the system messages and gives the host tools their property order back. It
-// also tells the trace what the model was sent.
+// also tells the trace what the model was sent. Once guard has stopped the tool
+// loop of the turn, it takes the tools out of the request, so the model answers
+// in text and the loop ends the way it ends at its step limit.
 type hostPromptLLM struct {
 	cogito.LLM
 	schemas map[string]json.RawMessage     // of the host tools, by name
 	trace   func() func(session.TraceStep) // HarnessEnv.Trace; nil: off
+	guard   *repeatGuard                   // nil: off
+}
+
+// finalAnswer is the message the tool loop adds when it reaches its step
+// limit; the guard asks for the final answer with the same words.
+const finalAnswer = "Provide a final response to the user based on the results above. Do not call any tools or output any tool call syntax."
+
+// prepare cleans req and puts its tools in order and, when the guard has
+// stopped the loop, makes it a request for the final answer. It runs before
+// the trace, which records the request as the model gets it.
+func (l hostPromptLLM) prepare(req openai.ChatCompletionRequest) openai.ChatCompletionRequest {
+	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
+	if len(req.Tools) > 0 && l.guard != nil && l.guard.stopped() {
+		req.Tools, req.ToolChoice, req.ParallelToolCalls = nil, nil, nil
+		req.Messages = append(req.Messages, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, Content: finalAnswer})
+	}
+	return req
 }
 
 // inOrder returns tools with the keys of each host tool's schema in the order
@@ -81,7 +100,7 @@ func (l hostPromptLLM) Ask(ctx context.Context, f cogito.Fragment) (cogito.Fragm
 }
 
 func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
-	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
+	req = l.prepare(req)
 	sink := l.sink()
 	reply, usage, err := l.LLM.CreateChatCompletion(ctx, req)
 	if sink != nil {
@@ -103,7 +122,7 @@ type hostPromptStreamingLLM struct {
 }
 
 func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
-	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
+	req = l.prepare(req)
 	sink := l.sink()
 	events, err := l.stream.CreateChatCompletionStream(ctx, req)
 	if sink == nil {
@@ -119,9 +138,10 @@ func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, 
 // forHost wraps llm so that its requests carry the host's prompt only, and the
 // host tools' schemas in the order they were written. trace, when not nil, is
 // told what each chat completion request sent and got back; Ask carries no tools
-// and is not traced.
-func forHost(llm cogito.LLM, tools []session.Tool, trace func() func(session.TraceStep)) cogito.LLM {
-	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools)), trace: trace}
+// and is not traced. The requests offer no tools once guard has stopped the tool
+// loop.
+func forHost(llm cogito.LLM, tools []session.Tool, trace func() func(session.TraceStep), guard *repeatGuard) cogito.LLM {
+	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools)), trace: trace, guard: guard}
 	for _, t := range tools {
 		host.schemas[t.Name] = t.Schema
 	}

@@ -25,7 +25,7 @@ func TestToolProgressOnMCPInvocation(t *testing.T) {
 		}
 		return "ok", nil
 	}}
-	srv, tr, err := newToolServer([]session.Tool{tool}, bind, func(e session.Event) { events <- e })
+	srv, tr, err := newToolServer([]session.Tool{tool}, bind, func(e session.Event) { events <- e }, &repeatGuard{})
 	if err != nil {
 		t.Fatal(err)
 	}

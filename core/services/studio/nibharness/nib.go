@@ -113,6 +113,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	names := append([]string{noBuiltinTools}, artifactTools...)
 	var srv *toolServer
 	var transports []mcp.Transport
+	guard := &repeatGuard{}
 	// wait_for and wait_agents are nib's own tools, wired to the host through
 	// callbacks: the host's tools of those names are the handlers, and are not
 	// offered to the model a second time.
@@ -126,7 +127,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	if len(hostTools) > 0 {
 		var tr mcp.Transport
 		var err error
-		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit); err != nil {
+		if srv, tr, err = newToolServer(hostTools, h.cfg.WithToolProgress, env.Emit, guard); err != nil {
 			return nil, err
 		}
 		transports = append(transports, tr)
@@ -186,7 +187,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	// load_skill tool that reads them) do not apply to a chat.
 	cfg.Skills = nil
 	if llm != nil {
-		llm = forHost(llm, hostTools, env.Trace)
+		llm = forHost(llm, hostTools, env.Trace, guard)
 	}
 	cfg.LLM = llm
 	cfg.InputSource = env.Inputs
@@ -199,7 +200,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 		cfg.InitialHistory, cfg.InitialContext = st.History, st.Context
 		cfg.InitialArtifacts, cfg.InitialPruning = st.Artifacts, st.Pruning
 	}
-	hs := &hsession{emit: env.Emit, stop: func() {}, steps: cfg.AgentOptions.Iterations, waits: waits}
+	hs := &hsession{emit: env.Emit, stop: func() {}, steps: cfg.AgentOptions.Iterations, waits: waits, guard: guard}
 	if srv != nil {
 		hs.stop = srv.stop
 	}
@@ -248,6 +249,9 @@ type hsession struct {
 	// reached it.
 	steps  int
 	capped atomic.Bool
+	// guard ends the tool loop of a turn early when the model repeats a call
+	// it was told not to repeat; the turn then ends as at the step limit.
+	guard *repeatGuard
 }
 
 // capStatus is the start of the status the tool loop reports when it reaches
@@ -376,12 +380,13 @@ func (h *hsession) send(ctx context.Context, text string, parts []chat.ContentPa
 		<-watcher
 	}()
 	h.capped.Store(false)
+	h.guard.reset()
 	_, err := h.sess.SendMessage(text, parts...)
 	h.flushAnswer()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err == nil && h.capped.Load() {
+	if err == nil && (h.capped.Load() || h.guard.stopped()) {
 		h.emit(session.Event{Kind: session.KindPaused, Steps: h.steps})
 	}
 	return err

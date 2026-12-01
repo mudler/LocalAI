@@ -63,7 +63,7 @@ var _ = Describe("tool server", func() {
 			})
 		}
 
-		srv, transport, err := newToolServer(tools, nil, nil)
+		srv, transport, err := newToolServer(tools, nil, nil, &repeatGuard{})
 		Expect(err).NotTo(HaveOccurred())
 
 		ctx, cancel := context.WithCancel(context.Background())
