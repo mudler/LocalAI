@@ -58,6 +58,16 @@ sudo dnf install -y cmake git wget protobuf-compiler protobuf-devel \
 </details>
 
 <details>
+<summary><strong>openSUSE</strong></summary>
+
+```bash
+sudo zypper install -y gcc gcc-c++ make cmake git wget \
+  protobuf-devel pkg-config opencv-devel grpc-devel
+```
+
+</details>
+
+<details>
 <summary><strong>macOS</strong></summary>
 
 ```bash

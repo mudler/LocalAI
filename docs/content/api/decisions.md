@@ -490,5 +490,6 @@ only to native decision tasks, not ordinary chat or legacy scoring.
 Native decision image validation rejects PNG streams with invalid checksums and
 incomplete JPEG scans, including truncated scans with an appended end marker.
 Source builds with native decision support require zlib and libjpeg development
-packages (`zlib1g-dev libjpeg-dev` on Ubuntu; `zlib jpeg-turbo` on Homebrew).
-Packaged backends include the required runtime libraries.
+packages (`zlib1g-dev libjpeg-dev` on Ubuntu; `zlib-devel libjpeg8-devel` on
+openSUSE; `zlib jpeg-turbo` on Homebrew). Packaged backends include the required
+runtime libraries.

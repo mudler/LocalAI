@@ -105,7 +105,7 @@ uname -m
 
 - Windows: `winget install Gyan.FFmpeg` or `choco install ffmpeg`. You can also download a build and put the folder of `ffmpeg.exe` on `PATH`.
 - macOS: `brew install ffmpeg`.
-- Linux: use the package manager, for example `apt install ffmpeg`.
+- Linux: use the package manager, for example `apt install ffmpeg` or `zypper install ffmpeg`.
 
 To use a program that is not on `PATH`, set `LOCALAI_FFMPEG_PATH` to its full path, for example `LOCALAI_FFMPEG_PATH=C:\tools\ffmpeg\bin\ffmpeg.exe`.
 

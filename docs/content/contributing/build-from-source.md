@@ -56,6 +56,21 @@ go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f1
 ```
 
 {{% /tab %}}
+{{% tab title="openSUSE" %}}
+
+```bash
+zypper install go make protobuf-devel protoc-gen-go-grpc
+```
+
+After you have golang installed and working, you can install the required binaries for compiling the golang protobuf components via the following commands
+
+```bash
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
+
+```
+
+{{% /tab %}}
 {{% tab title="From source" %}}
 
 ```bash
