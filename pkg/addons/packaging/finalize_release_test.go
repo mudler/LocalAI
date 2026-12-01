@@ -64,6 +64,11 @@ var _ = Describe("release finalization", func() {
 		return out
 	}
 	BeforeEach(func() {
+		// The finalizer runs only on Linux runners, where bash is 4.4 or newer
+		// and has inherit_errexit. macOS ships bash 3.2, which does not.
+		if err := exec.Command("bash", "-c", "shopt -s inherit_errexit").Run(); err != nil {
+			Skip("this bash has no inherit_errexit; the finalizer runs on Linux runners only")
+		}
 		dir = GinkgoT().TempDir()
 		var err error
 		helper, err = filepath.Abs("../../../scripts/addons/finalize-release.sh")
