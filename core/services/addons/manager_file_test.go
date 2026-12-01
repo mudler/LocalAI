@@ -90,6 +90,17 @@ var _ = Describe("install from a local zip file", func() {
 		Expect(list[0].SourceID).To(Equal("local-file"))
 	})
 
+	It("refuses even a reviewed zero-operation unsigned file when host grants are locked", func() {
+		r.m.LockHostGrants()
+		v, err := upload("admin", zipFor("2.0.0", "linux"))
+		Expect(err).NotTo(HaveOccurred())
+		cmd := fileCmd("locked", "install", v)
+		cmd.Approval.ReviewedSourceID = zipformat.SourceID
+		_, err = r.m.Submit(ctx, actor, cmd)
+		Expect(err).To(MatchError(ErrForbidden))
+		Expect(r.m.journal.Operations).To(BeEmpty())
+	})
+
 	It("never installs a file from the plain typed install, which a key or a tool can make", func() {
 		v, e := upload("admin", zipFor("2.0.0", "linux"))
 		Expect(e).NotTo(HaveOccurred())

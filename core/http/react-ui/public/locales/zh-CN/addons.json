@@ -866,6 +866,8 @@
       "typeLabel": "要确认，请输入：{{phrase}}",
       "withOptional": "包含可选操作。"
     },
+    "requiredNotAllowed": "尚未授予以下必需操作的权限：{{ops}}。",
+    "existingGrants": "此次安装仅使用现有权限，不会授予新的主机访问权限。",
     "cannotInstallBlocked": "此插件需要 {{ops}}，但管理员策略禁止。无法安装。",
     "cannotInstallUnsupported": "此插件需要 {{ops}}，但此 LocalAI 不支持。无法安装。",
     "chip": "等待批准",
@@ -905,7 +907,9 @@
       "approval_required": "此插件需要主机访问。请在浏览器的安装对话框中批准。",
       "approval_stale": "自你查看以来软件包已变化。请查看新列表并重新批准。",
       "blocked_by_policy": "管理员策略禁止此插件所需的某项操作。未做任何更改。",
-      "locked_by_deployment": "部署已锁定主机访问。你不能在此更改。",
+      "locked_by_deployment": "主机访问权限已锁定，无法在此更改。",
+      "install_locked_deployment": "未加入安装队列。服务器管理员已禁用在浏览器中更改主机权限。",
+      "install_locked_no_auth": "未加入安装队列。用户登录已关闭，因此此服务器不允许在浏览器中更改主机权限。",
       "not_human_surface": "必须由管理员在此浏览器中进行此更改。API 密钥或工具不能。",
       "revision_conflict": "主机访问已在别处更改。页面已重新读取。请检查后重试。"
     },

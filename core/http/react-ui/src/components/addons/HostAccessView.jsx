@@ -12,7 +12,7 @@ import DenySection from './DenySection'
 import { opNote } from './HostAccessList'
 import { isLocalFile } from './fileInstall'
 import { stateChip } from './addonState'
-import { describeError } from './errors'
+import { describeError, lockWords } from './errors'
 import { blanketHolders, editedOps, groupOps, opEditable, pageOps, pendingApprovals } from './hostGrantsState'
 
 const SOURCE_KEY = { deployment: 'deployment', you: 'you', blanket: 'blanket' }
@@ -72,7 +72,7 @@ export default function HostAccessView({ grants, api = hostGrantsApi }) {
     <div className="ad-host" data-testid="host-access">
       <p className="ad-host__intro">{t('hostAccess.intro')}</p>
       {grants.stale && <Callout tone="info" role="status" className="ad-callout">{t('apps.stale')}</Callout>}
-      {locked && <Callout tone="info" testId="host-locked" className="ad-callout">{t(data.lockedReason === 'no_auth' ? 'hostAccess.lockedNoAuth' : 'hostAccess.locked')}</Callout>}
+      {locked && <Callout tone="info" testId="host-locked" className="ad-callout">{lockWords(data.lockedReason, t)}</Callout>}
       {notice && <Callout tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} testId="host-notice" className="ad-callout">{notice.text}</Callout>}
       {pending.map(a => <WaitingBanner key={a.id} addon={a} op={upgrade.opOf(a.id)} note={upgrade.noteOf(a.id)} upgrade={upgrade} full onReview={() => setApproving(a)} />)}
 

@@ -866,6 +866,8 @@
       "typeLabel": "To confirm, type: {{phrase}}",
       "withOptional": "Optional operations are included."
     },
+    "requiredNotAllowed": "Required host access has not been granted: {{ops}}.",
+    "existingGrants": "This install uses existing grants only. It will not grant any new host access.",
     "cannotInstallBlocked": "This add-on needs {{ops}}, which your administrator policy blocks. It cannot be installed.",
     "cannotInstallUnsupported": "This add-on needs {{ops}}, which this LocalAI does not support. It cannot be installed.",
     "chip": "Waiting for approval",
@@ -905,7 +907,9 @@
       "approval_required": "This add-on needs host access. Approve it in the install dialog in the browser.",
       "approval_stale": "The package changed since you looked at it. Review the new list and approve again.",
       "blocked_by_policy": "The administrator policy blocks an operation this add-on needs. Nothing was changed.",
-      "locked_by_deployment": "The deployment locked host access. You cannot change it here.",
+      "locked_by_deployment": "Host access is locked. You cannot change it here.",
+      "install_locked_deployment": "Install not queued. The server administrator disabled host permission changes in the browser.",
+      "install_locked_no_auth": "Install not queued. User sign-in is off, so this server does not allow host permission changes in the browser.",
       "not_human_surface": "An administrator must make this change in this browser. An API key or a tool cannot.",
       "revision_conflict": "Host access changed elsewhere. The page was read again. Check it and try again."
     },

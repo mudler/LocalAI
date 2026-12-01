@@ -870,6 +870,8 @@
       "typeLabel": "Pour confirmer, saisissez : {{phrase}}",
       "withOptional": "Les opérations facultatives sont incluses."
     },
+    "requiredNotAllowed": "Les autorisations nécessaires manquent pour ces opérations : {{ops}}.",
+    "existingGrants": "Cette installation utilise uniquement les autorisations existantes. Elle n’accorde aucun nouvel accès à l’hôte.",
     "cannotInstallBlocked": "Ce module a besoin de {{ops}}, que la politique de l'administrateur bloque. Il ne peut pas être installé.",
     "cannotInstallUnsupported": "Ce module a besoin de {{ops}}, que ce LocalAI ne prend pas en charge. Il ne peut pas être installé.",
     "chip": "En attente d'approbation",
@@ -909,7 +911,9 @@
       "approval_required": "Ce module a besoin d'un accès à l'hôte. Approuvez-le dans la fenêtre d'installation du navigateur.",
       "approval_stale": "Le paquet a changé depuis que vous l'avez consulté. Examinez la nouvelle liste et approuvez de nouveau.",
       "blocked_by_policy": "La politique de l'administrateur bloque une opération dont ce module a besoin. Rien n'a été modifié.",
-      "locked_by_deployment": "Le déploiement a verrouillé l'accès à l'hôte. Vous ne pouvez pas le changer ici.",
+      "locked_by_deployment": "L’accès à l’hôte est verrouillé. Vous ne pouvez pas le modifier ici.",
+      "install_locked_deployment": "Installation non mise en file. L'administrateur du serveur a désactivé les modifications des autorisations de l'hôte dans le navigateur.",
+      "install_locked_no_auth": "Installation non mise en file. La connexion des utilisateurs est désactivée, donc ce serveur n'autorise pas les modifications des autorisations de l'hôte dans le navigateur.",
       "not_human_surface": "Un administrateur doit faire ce changement dans ce navigateur. Une clé d'API ou un outil ne le peut pas.",
       "revision_conflict": "L'accès à l'hôte a changé ailleurs. La page a été relue. Vérifiez et réessayez."
     },

@@ -87,7 +87,7 @@ export function normalizePreview(payload) {
     official: p.official === true ? true : (p.official === false ? false : null),
     // The owner keeps UI grants locked: the dialog shows what the add-on asks for and grants nothing.
     locked: p.locked === true,
-    lockedReason: p.lockedReason === 'no_auth' ? 'no_auth' : 'deployment',
+    lockedReason: p.lockedReason,
     // Operations that are new in this version. Empty on an install.
     added: list(p.added),
     requested,
@@ -133,7 +133,7 @@ export function approvedOps(preview, ticked) {
 // The body of the install or upgrade that carries the approval.
 export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade } = {}) {
   const approve = { digest: preview.digest, ops: approvedOps(preview, ticked), revision: preview.revision, nonce: preview.nonce }
-  if (blanketAck) approve.blanketAck = true
+  if (!preview.locked && blanketAck) approve.blanketAck = true
   // Only an install from a file can be a downgrade, and only after a tick.
   return { operationId, action, sourceId, addonId, version, ...(downgrade ? { downgrade: true } : {}), approve }
 }
@@ -160,7 +160,15 @@ export function installBlock(preview) {
   for (const n of preview.blockedRequired) if (!blocked.includes(n)) blocked.push(n)
   if (blocked.length > 0) return { kind: 'blocked', ops: blocked }
   if (unsupported.length > 0) return { kind: 'unsupported', ops: unsupported }
+  const missing = preview.ops.filter(o => preview.locked && o.required && o.status === 'not_allowed').map(o => o.name)
+  if (missing.length) return { kind: 'missing', ops: missing }
+  if (preview.canInstall === false) return { kind: 'refused', ops: [] }
   return null
+}
+
+export function installBlockWords(block, t) {
+  const key = { blocked: 'cannotInstallBlocked', unsupported: 'cannotInstallUnsupported', missing: 'requiredNotAllowed', refused: 'errors.blocked_by_policy' }[block.kind]
+  return t(`hostAccess.${key}`, { ops: block.ops.join(', ') })
 }
 
 // The key of the words for a refusal of a host-grants route.
@@ -213,7 +221,7 @@ export function normalizeOverview(payload) {
   return {
     revision: Number(p.revision) || 0,
     locked: p.locked === true,
-    lockedReason: p.lockedReason === 'no_auth' ? 'no_auth' : 'deployment',
+    lockedReason: p.lockedReason,
     blanket: {
       mode,
       includeOptional: b.includeOptional === true,

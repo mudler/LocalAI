@@ -4,7 +4,7 @@ import OperationCard from '../OperationCard'
 import { Button, Callout } from '../ui'
 import { useOperations } from '../../hooks/useOperations'
 import { queueRows } from '../../utils/addonQueue'
-import { describeError } from './errors'
+import { describeInstallRefusal } from './errors'
 import '../../pages/operate.css'
 
 // The words for one refusal of the owner. A refusal is a typed answer; the
@@ -12,7 +12,7 @@ import '../../pages/operate.css'
 function refusalWords(error, t) {
   if (error && error.type === 'no_answer') return t('queue.noAnswer')
   if (error && error.type === 'not_in_library') return t('queue.notInLibrary')
-  return describeError(error && typeof error === 'object' && error.kind ? error : { kind: 'invalid', type: error && error.type, message: error && error.message }, t)
+  return describeInstallRefusal(error && typeof error === 'object' && error.kind ? error : { kind: 'invalid', ...error }, t)
 }
 
 // The installs that run in the background: one row per add-on, the same row as

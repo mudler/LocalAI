@@ -91,9 +91,13 @@ type nonceRecord struct {
 	review previewReview
 }
 
-// previewReview is what an index-hint preview showed, kept with its nonce so
-// the install is held to it (see addons.HostApproval.FromIndex).
+// previewReview is what a preview showed, kept with its nonce so the install
+// is held to it (see addons.HostApproval).
 type previewReview struct {
+	sourceID, sourceFingerprint, version, signer string
+	official                                     bool
+	// refusal is why a locked owner cannot install the reviewed release.
+	refusal                              *HostGrantsError
 	fromIndex, unpinned, sandboxDefaults bool
 	// lockedDefaults are owner-selected; a locked UI cannot request operations.
 	lockedDefaults []string
@@ -177,12 +181,12 @@ func (o *HostGrantsOwner) Serve(ctx context.Context, a contract.Actor, call Host
 			o.refused(a, call, "not_human_surface")
 			return nil, hgErr(403, HostGrantsNotHumanSurface, "This action requires your own browser session")
 		}
-		// The no-auth install path may consume a default-only nonce; it
-		// cannot accept any operation names from the caller (see approval).
-		defaultInstall := o.lockedReason() == LockedNoAuth && (call.Op == HostGrantsInstall || call.Op == HostGrantsQueue)
-		if o.cfg.Locked && !defaultInstall {
+		// An install may proceed under a lock only with what the add-on
+		// already holds (or the owner-selected first-install defaults);
+		// approval and the manager enforce that.
+		if o.cfg.Locked && call.Op != HostGrantsInstall && call.Op != HostGrantsQueue {
 			o.refused(a, call, "locked_by_deployment")
-			return nil, hgErr(403, HostGrantsLocked, o.lockedText())
+			return nil, o.lockedError()
 		}
 	}
 	var out any
@@ -293,6 +297,8 @@ func (o *HostGrantsOwner) mapError(err error) error {
 		return hgErr(409, HostGrantsApprovalStale, "The package changed since you reviewed it; review it again")
 	case errors.Is(err, ErrBlockedByPolicy):
 		return hgErr(403, HostGrantsBlockedByPolicy, "An operation this add-on needs is blocked by the administrator policy")
+	case errors.Is(err, ErrApprovalRequired) && o.cfg.Locked:
+		return o.lockedError()
 	case errors.Is(err, ErrApprovalRequired):
 		return hgErr(403, HostGrantsApprovalRequired, "Approve the host access this add-on needs")
 	case errors.Is(err, hostgrants.ErrUnavailable), errors.Is(err, hostgrants.ErrUncertain):
@@ -531,7 +537,24 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	}
 	v.CanInstall = onlyGrantableMissing(plan, rel.Required)
 	b := o.cfg.Floor.EvaluateBlanket(doc, c, o.cfg.BlanketOverride, hostgrants.BlanketInput{AddonID: rel.AddonID, Official: rel.Official, Required: rel.Required, Optional: rel.Optional})
-	v.Blanket = HostBlanketPreview{Applies: b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
+	v.Blanket = HostBlanketPreview{Applies: !o.cfg.Locked && b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
+	review.sourceID, review.sourceFingerprint, review.version, review.signer, review.official = r.SourceID, rel.SourceFingerprint, r.Version, rel.Signer, rel.Official
+	if o.cfg.Locked {
+		// A locked owner installs only under the access the add-on already
+		// has: every required operation must be allowed now.
+		for _, op := range v.Ops {
+			if !op.Required || op.Status == "allowed" {
+				continue
+			}
+			v.CanInstall = false
+			review.refusal = o.lockedError()
+			if op.Status == "blocked" {
+				review.refusal = hgErr(403, HostGrantsBlockedByPolicy, "The administrator policy blocks required operation "+op.Name)
+				review.refusal.Operation = op.Name
+				break
+			}
+		}
+	}
 	if rel.FromIndex {
 		review.fromIndex, review.unpinned, review.reviewed = true, rel.Unpinned, declared
 		v.FromIndex = true
@@ -563,6 +586,9 @@ func validDigest(s string) bool {
 }
 
 func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostGrantsInstallRequest) (any, error) {
+	if o.cfg.Locked && r.SourceID == zipformat.SourceID {
+		return nil, o.lockedError()
+	}
 	if !contract.ValidAddonID(r.AddonID) || r.SourceID == "" || len(r.SourceID) > 64 || len(r.Version) > 128 ||
 		(r.Action != "install" && r.Action != "upgrade") || !validDigest(r.Approve.Digest) || r.Approve.Nonce == "" || len(r.Approve.Nonce) > 128 ||
 		len(r.Approve.Ops) > hostgrants.MaxOpsPerAddon || (r.ExpectedDigest == "") != (r.CandidateDigest == "") ||
@@ -574,7 +600,7 @@ func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostG
 			return nil, o.invalid()
 		}
 	}
-	approval, err := o.approval(ctx, a, r.AddonID, r.OperationID, r.Approve)
+	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, r.Approve)
 	if err != nil {
 		return nil, err
 	}
@@ -593,7 +619,7 @@ func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostG
 // approval checks the approval of an install against the preview nonce and
 // the revision of the grants, and returns it with what the preview showed. The
 // nonce is used up by the operation ID; the same operation may present it again.
-func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, addonID, operationID string, ap HostGrantsApprove) (HostApproval, error) {
+func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, sourceID, version, addonID, operationID string, ap HostGrantsApprove) (HostApproval, error) {
 	doc, err := o.cfg.Store.Snapshot(ctx)
 	if err != nil {
 		return HostApproval{}, err
@@ -613,13 +639,30 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, addonI
 		return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "The approval expired or does not match; review the package again")
 	}
 	if o.cfg.Locked {
-		if o.lockedReason() != LockedNoAuth || len(ap.Ops) != 0 || !review.sandboxDefaults || len(review.lockedDefaults) == 0 {
-			return HostApproval{}, hgErr(403, HostGrantsLocked, o.lockedText())
+		if review.sourceID != sourceID || review.version != version {
+			return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "Review the selected release again")
 		}
-		ap.Ops = review.lockedDefaults
+		if review.refusal != nil {
+			return HostApproval{}, review.refusal
+		}
+		// A locked UI cannot name operations to grant. Only the
+		// owner-selected first-install defaults may be staged.
+		if len(ap.Ops) != 0 {
+			return HostApproval{}, o.lockedError()
+		}
+		ap.Ops = nil
+		if o.lockedReason() == LockedNoAuth && review.sandboxDefaults {
+			ap.Ops = review.lockedDefaults
+		}
 	}
 	out := HostApproval{Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
 		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
+	if o.cfg.Locked {
+		// Bind the install to the reviewed source, so a package that differs
+		// from the review cannot use the existing grants.
+		out.ReviewedSourceFingerprint = review.sourceFingerprint
+		out.ReviewedSourceID, out.ReviewedSigner, out.ReviewedOfficial = review.sourceID, review.signer, review.official
+	}
 	if out.FromIndex && out.Reviewed == nil {
 		out.Reviewed = []string{}
 	}
@@ -647,7 +690,7 @@ func (o *HostGrantsOwner) queue(ctx context.Context, a contract.Actor, r HostGra
 	if !ok {
 		return nil, ErrUnavailable
 	}
-	approval, err := o.approval(ctx, a, r.AddonID, r.OperationID, r.Approve)
+	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, r.Approve)
 	if err != nil {
 		return nil, err
 	}
@@ -713,6 +756,12 @@ func (o *HostGrantsOwner) lockedReason() string {
 		return LockedByDeployment
 	}
 	return o.cfg.LockedReason
+}
+
+func (o *HostGrantsOwner) lockedError() *HostGrantsError {
+	e := hgErr(403, HostGrantsLocked, o.lockedText())
+	e.LockedReason = o.lockedReason()
+	return e
 }
 
 func (o *HostGrantsOwner) lockedText() string {
