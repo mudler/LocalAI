@@ -5,22 +5,25 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"gorm.io/gorm"
 )
 
 var _ = Describe("ModelLoadStatusEndpoint", func() {
 	get := func(store func() nodes.LoadJobStore, modelID string) *httptest.ResponseRecorder {
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(store))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(store, nil))
 		req := httptest.NewRequest(http.MethodGet, "/api/models/"+modelID+"/load-status", nil)
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, req)
@@ -97,6 +100,58 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			Expect(json.Unmarshal(rec.Body.Bytes(), &status)).To(Succeed())
 			Expect(status.PhaseStartedAt).ToNot(BeNil())
 			Expect(status.PhaseStartedAt.Equal(started)).To(BeTrue())
+		})
+
+		Context("with users and a model allowlist", func() {
+			var authDB *gorm.DB
+
+			BeforeEach(func() {
+				var err error
+				authDB, err = auth.InitDB(":memory:")
+				Expect(err).ToNot(HaveOccurred())
+				sqlDB, err := authDB.DB()
+				Expect(err).ToNot(HaveOccurred())
+				DeferCleanup(sqlDB.Close)
+
+				ctx := context.Background()
+				job, claimed, err := registry.ClaimLoadJobOn(ctx, "big-model", "", "replica-a")
+				Expect(err).ToNot(HaveOccurred())
+				Expect(claimed).To(BeTrue())
+				Expect(registry.UpdateLoadJob(ctx, job.Ref(), nodes.LoadJobUpdate{
+					State: nodes.LoadJobStateStaging, NodeID: "n1", NodeName: "worker-1",
+				})).To(Succeed())
+			})
+
+			getAs := func(user *auth.User, modelID string) *httptest.ResponseRecorder {
+				e := echo.New()
+				e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+					return func(c echo.Context) error { c.Set("auth_user", user); return next(c) }
+				})
+				e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(store(registry), func() *gorm.DB { return authDB }))
+				req := httptest.NewRequest(http.MethodGet, "/api/models/"+modelID+"/load-status", nil)
+				rec := httptest.NewRecorder()
+				e.ServeHTTP(rec, req)
+				return rec
+			}
+
+			newUser := func(id string, models ...string) *auth.User {
+				u := &auth.User{ID: id, Email: id + "@example.test", Role: auth.RoleUser, Status: auth.StatusActive}
+				Expect(authDB.Create(u).Error).To(Succeed())
+				Expect(auth.UpdateModelAllowlist(authDB, u.ID, auth.ModelAllowlist{Enabled: true, Models: models})).To(Succeed())
+				return u
+			}
+
+			It("reports the load to a user allowed to use the model", func() {
+				rec := getAs(newUser("allowed", "big-model"), "big-model")
+				Expect(rec.Code).To(Equal(http.StatusOK))
+			})
+
+			It("answers a user not allowed to use the model as for an unknown model", func() {
+				rec := getAs(newUser("denied", "other-model"), "big-model")
+				Expect(rec.Code).To(Equal(http.StatusNotFound))
+				unknown := getAs(newUser("denied-too", "other-model"), "no-such-model")
+				Expect(rec.Body.String()).To(Equal(strings.ReplaceAll(unknown.Body.String(), "no-such-model", "big-model")))
+			})
 		})
 
 		It("reports the backend's load progress, and omits it when the backend reports none", func() {
