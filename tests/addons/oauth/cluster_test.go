@@ -349,7 +349,7 @@ func newClusterFor(services []service) *cluster {
 		Enabled: true, InstanceID: transport.InstanceID, OwnerID: transport.OwnerID, OwnerAddress: transport.OwnerAddress, StorageID: "disk",
 		Root: filepath.Join(c.dir, "owner", "addons"), ListenAddress: c.ownerAddr, Transport: transport,
 		OwnershipMode: auth.AddonModeNamedUser,
-		Host:          contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: goruntime.GOOS, Arch: goruntime.GOARCH},
+		Host:          contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: contract.HostFeatureLevel, OS: goruntime.GOOS, Arch: goruntime.GOARCH},
 	})
 	c.db = c.owner.app.AuthDB()
 	Expect(c.db).NotTo(BeNil())
@@ -442,7 +442,7 @@ func (c *cluster) frontend() *node {
 	n := c.start("frontend", config.AddonConfig{
 		Enabled: true, InstanceID: transport.InstanceID, OwnerID: transport.OwnerID, OwnerAddress: transport.OwnerAddress, StorageID: "disk",
 		Root: filepath.Join(c.dir, "frontend", "addons"), Transport: transport, OwnershipMode: auth.AddonModeNamedUser,
-		Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: goruntime.GOOS, Arch: goruntime.GOARCH},
+		Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: contract.HostFeatureLevel, OS: goruntime.GOOS, Arch: goruntime.GOARCH},
 	})
 	c.login(n)
 	return n
