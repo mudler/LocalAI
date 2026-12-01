@@ -18,7 +18,7 @@ disableKinds = ['sitemap']
   docsURL = '/docs/'
   github = 'https://github.com/mudler/LocalAI'
   discord = 'https://discord.gg/uJAeKSAGDy'
-telegram = 'https://t.me/localaigroup'
+  telegram = 'https://t.me/localaigroup'
   x = 'https://twitter.com/LocalAI_API'
   huggingface = 'https://huggingface.co/mudler'
   # Counters live in data/stats.yaml, which .github/ci/refresh-site-counters.sh
