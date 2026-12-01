@@ -40,6 +40,7 @@ probe "#33351 CUDA MMQ MoE force_tiling (drop patches/0011)" 'GGML_CUDA_CC_IS_NV
 probe "#31641 CUDA FA MMA ncols2 head padding (drop patches/0012)" 'padded\(n\) < padded\(ncols2\)' "$G/ggml-cuda/fattn.cu"
 probe "#31022 Vulkan mul_mat_vecq dequant hoist (drop patches/0013)" 'MMVQ_USE_HOIST' "$G/ggml-vulkan/vulkan-shaders/mul_mat_vecq.comp"
 probe "#30047 Metal few-row MUL_MAT_ID kernels (drop patches/0070 if equivalent)" 'mul_mv_mma_id' "$D"/ggml/src/ggml-metal/kernels/*.metal
+probe "#30728 Metal GQA vec decode (drop patches/0071 if equivalent)" 'FA_VEC_GQA|_gqa=' "$D"/ggml/src/ggml-metal/ggml-metal-ops.cpp "$D"/ggml/src/ggml-metal/ggml-metal-device.cpp
 if grep -q "try to terminate only the largest active slot" "$D/tools/server/server-context.cpp" 2>/dev/null; then
     echo "absent   upstream preemption (H5, H6): the decode() TODO is still there"
 else

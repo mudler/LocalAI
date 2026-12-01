@@ -26,6 +26,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0013-vulkan-mmvq-kquant-dequant-hoist.patch` | Backport of ggml-org/llama.cpp#31022 (open): the Vulkan `mul_mat_vecq` shader unpacks each K-quant and i-quant block once per row instead of once per token column; legacy types keep the old path. Drop it when the pin contains #31022. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0` runs the upstream code. Rules below. |
+| `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0` runs the upstream code. Rules below. |
 
 ## Upstream speed backports (0009-0013)
 
@@ -250,6 +251,92 @@ Drop it when the pin contains an equivalent: watch ggml-org/llama.cpp#30047
 (few-row MMA kernels for MUL_MAT_ID) or any upstream change that shares
 expert weight reads below 32 tokens. `upstream-watch.sh` probes for
 `mul_mv_mma_id`.
+
+## Rules for 0071 (Metal decode flash attention with GQA)
+
+Scope: the Metal backend only. New files
+`ggml/src/ggml-metal/kernels/localai_fa_gqa.metal` (the kernel) and
+`ggml/src/ggml-metal/ggml-metal-localai-fa.cpp` (the choice of pipeline,
+grid and threadgroup memory), one line each in
+`ggml/src/ggml-metal/CMakeLists.txt` and `ggml-metal-device.m`, a few lines
+in the vec branch of `ggml_metal_op_flash_attn_ext` in `ggml-metal-ops.cpp`,
+and test cases in `tests/test-backend-ops.cpp`.
+
+`kernel_flash_attn_ext_vec` runs one threadgroup per query head: with GQA,
+each head of a group reads the K/V of the group again, and so does each
+block of query rows. `kernel_localai_fa_gqa` gives a threadgroup R (query row,
+head) pairs of one KV head, and each simdgroup dequantizes every K/V element
+once for the R pairs. The softmax, the split of the KV over the workgroups
+and the output layout are those of the vec kernel, so the upstream
+`kernel_flash_attn_ext_vec_reduce` still combines the workgroups.
+
+It is used only where it measured faster than upstream on an Apple M4,
+single-token decode (one query row) over a KV of 4096 cells or more, with
+no ALiBi, sparse mask or `kv_rows` list:
+
+| K/V | head size | query heads per KV head | R |
+|---|---|---|---|
+| Q8_0 | 64 | 4 or more | 4 |
+| Q8_0 | 128 | 8 or more | 2 |
+| F16 | 64 | 8 or more | 2 |
+
+Elsewhere it was slower, the speculative verify windows (2 to 8 query rows)
+and short contexts (too few threadgroups) included: with F16 K/V the GQA re-reads of upstream already come from the
+cache, and with several rows the vec kernel is limited by compute, which
+sharing the reads does not change. Those cases run the upstream kernel.
+Measurements are below.
+
+`LLAMA_LOCALAI_METAL_FA_GQA=0` (read once per process) turns it off; the op
+then runs exactly the upstream code. It is on by default: it passes `test-backend-ops -o FLASH_ATTN_EXT` and was
+faster where it applies; elsewhere the upstream kernel runs.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| F1 | `ggml_metal_localai_fa_gqa(lib, op,` in `ggml-metal-ops.cpp` | After the upstream vec pipeline is chosen: `localai_tg0`, `localai_tg1` and `localai_smem` start as the upstream grid and threadgroup memory, and the helper replaces them and the pipeline when the GQA kernel applies. Plus the prototype above `ggml_metal_op_flash_attn_ext_use_vec`. |
+| F2 | `localai_smem`, `localai_tg0` in `ggml-metal-ops.cpp` | The upstream `smem` line and the two `dispatch_threadgroups` lines of the vec branch read these variables. |
+| F3 | `localai_fa_gqa` in `ggml-metal-device.m` | One `X(...)` entry in `GGML_METAL_LIBS`. |
+| F4 | `ggml-metal-localai-fa.cpp`, `localai_fa_gqa.metal` in `ggml-metal/CMakeLists.txt` | The host file and the kernel source. |
+| F5 | `LocalAI: patches/0071` in `tests/test-backend-ops.cpp` | Eval cases (GQA 4 and 8, head sizes 64 and 128, KV 4100, 1 to 4 rows, F16 and Q8_0, no mask, sinks, softcap, a partial last KV block) and perf cases (KV 4k to 32k, 1 to 8 rows). |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. The vec path writes, for `nwg > 1`, the partial results to `tmp` with the
+   layout `[row][DV/4][nwg]` float4 followed by `[row][nwg][S, M]`, and
+   `kernel_flash_attn_ext_vec_reduce` reads that layout. The GQA kernel
+   writes the same layout.
+2. The pad kernel (`has_kvpad`) writes K, V and the mask of the last partial
+   block of 32 to the `pad` buffer in the order K, V, mask, as the vec kernel
+   reads them.
+3. `ggml_metal_kargs_flash_attn_ext_vec` keeps its field names; K/V head
+   `h / (ne02/ne_12_2)` serves query head `h`.
+4. `nsg` and `nwg` are chosen before the pipeline, and the vec branch calls
+   `dispatch_threadgroups` with `(rows, heads, ne03*nwg)`.
+
+Measured on an Apple M4 (10-core GPU, 16 GB), pin `779b413a67`, the same
+binary with the switch off and on, alternated, 3 runs each, medians (spread
+under 3%):
+
+| Run (one query row, 8 KV heads) | off (us) | on (us) | on/off |
+|---|---|---|---|
+| op, Q8_0, head 64, GQA 4, KV 4096 / 32768 | 79.1 / 540.9 | 66.9 / 431.2 | 1.18 / 1.25 |
+| op, Q8_0, head 64, GQA 8, KV 4096 / 32768 | 162.5 / 1074.0 | 124.3 / 771.1 | 1.31 / 1.39 |
+| op, Q8_0, head 128, GQA 8, KV 4096 / 32768 | 280.8 / 1884.4 | 250.1 / 1590.6 | 1.12 / 1.18 |
+| op, F16, head 64, GQA 8, KV 4096 / 32768 | 107.2 / 812.5 | 102.6 / 687.9 | 1.04 / 1.18 |
+| op, all other measured cases (F16 head 128, GQA 4 F16, 4 rows) | | | 0.97 to 1.02 |
+
+| Model, Q8_0 KV, `llama-bench` | off (t/s) | on (t/s) | on/off |
+|---|---|---|---|
+| Llama-3.2-1B Q4_K_M (head 64, GQA 4), tg64 at depth 8192 / 32768 | 85.2 / 55.5 | 87.5 / 60.9 | 1.03 / 1.10 |
+| Qwen2.5-3B Q4_K_M (head 128, GQA 8), tg64 at depth 8192 / 32768 | 37.7 / 25.6 | 37.9 / 26.7 | 1.00 / 1.04 |
+
+The first runs, without the KV gate, gave 0.98 for tg128 of Llama-3.2-1B
+at depth 0; the gate (4096 cells or more) keeps short contexts on the
+upstream kernel. With F16 KV both models run the upstream path, at 1.00.
+
+Drop it when the pin contains an equivalent: watch ggml-org/llama.cpp#30728
+(Metal GQA vec decode) or any upstream vec kernel that reads K/V once per
+GQA group. `upstream-watch.sh` probes for `FA_VEC_GQA` or a `_gqa` vec
+pipeline.
 
 ## Rules for 0002
 
