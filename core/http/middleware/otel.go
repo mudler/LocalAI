@@ -97,13 +97,16 @@ func OTelTracing() echo.MiddlewareFunc {
 			// The handler error's message is not recorded: it can echo request
 			// content (a bind error names the offending value). The status
 			// code carries the outcome.
-			switch {
-			case handlerErr != nil, status >= http.StatusInternalServerError:
-				span.SetStatus(codes.Error, http.StatusText(status))
+			if handlerErr != nil || status >= http.StatusInternalServerError {
 				// semconv: for an HTTP span, error.type is the status code
 				// that was returned, which is low cardinality and directly
 				// actionable.
 				span.SetAttributes(attribute.String("error.type", strconv.Itoa(status)))
+			}
+			// semconv: a server span leaves its status unset for 4xx, which
+			// is the client's error, not the server's.
+			if status >= http.StatusInternalServerError {
+				span.SetStatus(codes.Error, http.StatusText(status))
 			}
 			return handlerErr
 		}

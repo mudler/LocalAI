@@ -115,7 +115,7 @@ var _ = Describe("OTelTracing middleware", func() {
 		Expect(spans[0].Parent.SpanID().String()).To(Equal(parentID))
 	})
 
-	It("marks a client error as an error status with the status code, without the message", func() {
+	It("records a client error's status code without the message, and leaves the span status unset", func() {
 		exporter := installTestTracer()
 
 		e := echo.New()
@@ -129,7 +129,7 @@ var _ = Describe("OTelTracing middleware", func() {
 
 		spans := exporter.GetSpans()
 		Expect(spans).To(HaveLen(1))
-		Expect(spans[0].Status.Code).To(Equal(codes.Error))
+		Expect(spans[0].Status.Code).To(Equal(codes.Unset), "semconv: a 4xx is not a server span error")
 
 		status, _ := attrValue(spans[0], "http.response.status_code")
 		Expect(status).To(Equal("400"), "the status the client receives")
@@ -140,6 +140,26 @@ var _ = Describe("OTelTracing middleware", func() {
 		// recorded on the span.
 		Expect(spans[0].Events).To(BeEmpty(), "the handler message must not be exported as an event")
 		Expect(spans[0].Status.Description).NotTo(ContainSubstring("model is required"))
+	})
+
+	It("marks a server error as an error status without the message", func() {
+		exporter := installTestTracer()
+
+		e := echo.New()
+		e.Use(OTelTracing())
+		e.POST("/v1/chat/completions", func(c echo.Context) error {
+			return echo.NewHTTPError(http.StatusInternalServerError, "backend said: secret prompt")
+		})
+
+		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader("{}"))
+		e.ServeHTTP(httptest.NewRecorder(), req)
+
+		spans := exporter.GetSpans()
+		Expect(spans).To(HaveLen(1))
+		Expect(spans[0].Status.Code).To(Equal(codes.Error))
+		errType, _ := attrValue(spans[0], "error.type")
+		Expect(errType).To(Equal("500"))
+		Expect(spans[0].Status.Description).NotTo(ContainSubstring("secret prompt"))
 	})
 
 	It("does not trace health, metrics and admin paths", func() {
