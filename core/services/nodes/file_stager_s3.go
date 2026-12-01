@@ -257,6 +257,16 @@ func (s *S3FileStager) ReleaseRemoteRequest(ctx context.Context, nodeID, request
 	return errors.Join(deleteErrors...)
 }
 
+// ReleaseRemoteTemp removes an output file that AllocRemoteTemp allocated in
+// the cache of the worker. FetchRemote already deleted the shared object.
+func (s *S3FileStager) ReleaseRemoteTemp(ctx context.Context, nodeID, remotePath string) error {
+	name, err := validateOutputTempRelease(remotePath)
+	if err != nil {
+		return err
+	}
+	return s.releaseWorkerKeys(ctx, nodeID, workerctl.FileReleaseRequest{Key: name})
+}
+
 func (s *S3FileStager) releaseWorkerKeys(ctx context.Context, nodeID string, request workerctl.FileReleaseRequest) error {
 	if err := ctx.Err(); err != nil {
 		return err

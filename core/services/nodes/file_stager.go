@@ -96,3 +96,45 @@ func validateEphemeralReleaseKey(key string) error {
 	}
 	return nil
 }
+
+// The prefixes and the suffix of the files a worker allocates for the output
+// of one inference (AllocRemoteTemp): the HTTP file transfer server creates
+// "localai-output-*.tmp" in its staging directory, and the object storage
+// carrier creates "localai-staging-*.tmp" in its cache. A transform stem
+// written beside such a file keeps its prefix and suffix.
+const (
+	OutputTempHTTPPrefix  = "localai-output-"
+	OutputTempStorePrefix = "localai-staging-"
+	OutputTempSuffix      = ".tmp"
+)
+
+// IsOutputTempName reports whether name is the base name of an output file
+// that a worker allocated with AllocRemoteTemp. It accepts a base name only,
+// never a path, so a release can never reach outside the directory the worker
+// allocates in.
+func IsOutputTempName(name string) bool {
+	if name == "" || strings.ContainsAny(name, "/\\") || name == "." || name == ".." || strings.Contains(name, "..") {
+		return false
+	}
+	if !strings.HasSuffix(name, OutputTempSuffix) {
+		return false
+	}
+	return strings.HasPrefix(name, OutputTempHTTPPrefix) || strings.HasPrefix(name, OutputTempStorePrefix)
+}
+
+// RemoteTempReleaser removes an output file that AllocRemoteTemp allocated on
+// a worker, once the frontend fetched it or the call failed. It is optional:
+// a stager without it leaves the file to the age-based sweep of the worker.
+// A worker that predates the release answers with an error, which the caller
+// only logs.
+type RemoteTempReleaser interface {
+	ReleaseRemoteTemp(ctx context.Context, nodeID, remotePath string) error
+}
+
+func validateOutputTempRelease(remotePath string) (string, error) {
+	name := remoteBase(remotePath)
+	if !IsOutputTempName(name) {
+		return "", fmt.Errorf("%q is not an output file allocated on the worker", remotePath)
+	}
+	return name, nil
+}

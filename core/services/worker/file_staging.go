@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/storage"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/safefile"
@@ -159,12 +160,12 @@ func (v *fileStagingVerbs) stage(ctx context.Context, req workerctl.FileStageReq
 
 // temp allocates an empty temporary file in the staging cache.
 func (v *fileStagingVerbs) temp(context.Context, workerctl.FileTempRequest) workerctl.FileTempReply {
-	tmpDir := filepath.Join(v.cacheDir, "staging-tmp")
+	tmpDir := outputTempDir(v.cacheDir)
 	if err := os.MkdirAll(tmpDir, 0750); err != nil {
 		return workerctl.FileTempReply{Error: fmt.Sprintf("creating temp dir: %v", err)}
 	}
 
-	f, err := os.CreateTemp(tmpDir, "localai-staging-*.tmp")
+	f, err := os.CreateTemp(tmpDir, nodes.OutputTempStorePrefix+"*"+nodes.OutputTempSuffix)
 	if err != nil {
 		return workerctl.FileTempReply{Error: fmt.Sprintf("creating temp file: %v", err)}
 	}
@@ -175,6 +176,11 @@ func (v *fileStagingVerbs) temp(context.Context, workerctl.FileTempRequest) work
 
 	xlog.Debug("Allocated temp file", "path", localPath)
 	return workerctl.FileTempReply{LocalPath: localPath}
+}
+
+// outputTempDir is the directory the files.temp verb allocates output files in.
+func outputTempDir(cacheDir string) string {
+	return filepath.Join(cacheDir, "staging-tmp")
 }
 
 // listDir lists the files below a key prefix, relative to its directory.
@@ -231,6 +237,14 @@ func registerFileReleaseVerb(srv controlServer, fm *storage.FileManager, cacheDi
 		return workerctl.FileReleaseReply{Error: invalidFileRequest}
 	}, func(ctx context.Context, req workerctl.FileReleaseRequest) workerctl.FileReleaseReply {
 		var err error
+		if req.RequestID == "" && nodes.IsOutputTempName(req.Key) {
+			// An output file allocated by the files.temp verb, which the
+			// frontend fetched or no longer needs.
+			if err := nodes.RemoveOutputTemp(outputTempDir(cacheDir), req.Key); err != nil {
+				return workerctl.FileReleaseReply{Error: err.Error()}
+			}
+			return workerctl.FileReleaseReply{}
+		}
 		if req.RequestID != "" {
 			// Beginning a request release can wait on the capacity guard; the
 			// bound keeps one stuck request from holding up the verb.

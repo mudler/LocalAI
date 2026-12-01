@@ -161,6 +161,10 @@ func startFileTransferServer(lis net.Listener, stagingDir, modelsDir, dataDir, t
 		case http.MethodGet:
 			handleDownload(w, r, stagingDir, modelsDir, dataDir, key)
 		case http.MethodDelete:
+			if IsOutputTempName(key) {
+				handleReleaseOutputTemp(w, stagingDir, key)
+				return
+			}
 			handleReleaseWithCapacity(w, r, stagingDir, key, capacity)
 		case http.MethodPost:
 			if key == "temp" {
@@ -298,6 +302,30 @@ func handleReleaseWithCapacity(w http.ResponseWriter, _ *http.Request, stagingDi
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleReleaseOutputTemp removes an output file allocated by
+// handleAllocTemp once the frontend fetched it. A file that is already gone
+// counts as released: the age-based sweep may have taken it.
+func handleReleaseOutputTemp(w http.ResponseWriter, stagingDir, name string) {
+	if err := RemoveOutputTemp(stagingDir, name); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RemoveOutputTemp removes the output file name from dir, the directory the
+// worker allocates output files in. name must be a base name that
+// IsOutputTempName accepts. A missing file is not an error.
+func RemoveOutputTemp(dir, name string) error {
+	if !IsOutputTempName(name) {
+		return fmt.Errorf("%q is not an output file allocated on the worker", name)
+	}
+	if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("removing output file %q: %w", name, err)
+	}
+	return nil
 }
 
 func handleReleaseBatchWithCapacity(w http.ResponseWriter, r *http.Request, stagingDir string, capacity EphemeralCapacity) {
@@ -1009,7 +1037,7 @@ func handleAllocTemp(w http.ResponseWriter, r *http.Request, stagingDir string) 
 		return
 	}
 
-	f, err := os.CreateTemp(stagingDir, "localai-output-*.tmp")
+	f, err := os.CreateTemp(stagingDir, OutputTempHTTPPrefix+"*"+OutputTempSuffix)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("creating temp file: %v", err), http.StatusInternalServerError)
 		return

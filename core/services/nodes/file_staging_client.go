@@ -155,6 +155,40 @@ func (f *FileStagingClient) stageInputFile(
 	return remotePath, nil
 }
 
+// allocRemoteOutput allocates the worker-side file that a backend writes one
+// output to. The returned release removes it from the worker; the caller
+// defers it, so it runs after the output was fetched and also when the call
+// failed. Without the release every output stayed on the worker's disk for
+// as long as the worker lived.
+func (f *FileStagingClient) allocRemoteOutput(ctx context.Context) (string, func(), error) {
+	remotePath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+	if err != nil {
+		return "", func() {}, err
+	}
+	return remotePath, func() { f.releaseRemoteOutputs(remotePath) }, nil
+}
+
+// releaseRemoteOutputs removes output files allocated on the worker. A stager
+// or a worker that cannot release them leaves them to the worker's age-based
+// sweep, so a failure is only logged.
+func (f *FileStagingClient) releaseRemoteOutputs(remotePaths ...string) {
+	releaser, ok := f.stager.(RemoteTempReleaser)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), stagedInputReleaseTimeout)
+	defer cancel()
+	for _, remotePath := range remotePaths {
+		if remotePath == "" {
+			continue
+		}
+		if err := releaser.ReleaseRemoteTemp(ctx, f.nodeID, remotePath); err != nil {
+			xlog.Debug("Failed to release an output file on the worker; the worker's sweep removes it later",
+				"node", f.nodeID, "path", remotePath, "error", err)
+		}
+	}
+}
+
 // retrieveOutputFile retrieves an output file from the backend to a local path.
 func (f *FileStagingClient) retrieveOutputFile(ctx context.Context, backendPath, frontendDst string) error {
 	return f.stager.FetchRemote(ctx, f.nodeID, backendPath, frontendDst)
@@ -241,10 +275,11 @@ func (f *FileStagingClient) GenerateImage(ctx context.Context, in *pb.GenerateIm
 	// Handle output destination
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for image output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -297,10 +332,11 @@ func (f *FileStagingClient) GenerateVideo(ctx context.Context, in *pb.GenerateVi
 	// Handle output destination
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for video output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -423,10 +459,11 @@ func (f *FileStagingClient) Animate3D(ctx context.Context, in *pb.Animate3DReque
 	}
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		path, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		path, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating animation output: %w", err)
 		}
+		defer release()
 		in.Dst = path
 	}
 	result, err := f.Backend.Animate3D(ctx, in, opts...)
@@ -458,10 +495,11 @@ func (f *FileStagingClient) Generate3D(ctx context.Context, in *pb.Generate3DReq
 	// Handle output destination
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for 3D output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -506,10 +544,11 @@ func (f *FileStagingClient) TTS(ctx context.Context, in *pb.TTSRequest, opts ...
 	// Handle output destination
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for TTS output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -518,7 +557,9 @@ func (f *FileStagingClient) TTS(ctx context.Context, in *pb.TTSRequest, opts ...
 		return result, err
 	}
 
-	if frontendDst != "" && in.Dst != frontendDst {
+	// A failed synthesis wrote nothing worth fetching: fetching the empty
+	// output would only leave an empty file on the frontend.
+	if frontendDst != "" && in.Dst != frontendDst && (result == nil || result.Success) {
 		if err := f.retrieveOutputFile(ctx, in.Dst, frontendDst); err != nil {
 			xlog.Warn("Failed to retrieve TTS output", "error", err)
 		}
@@ -567,10 +608,11 @@ func (f *FileStagingClient) SoundGeneration(ctx context.Context, in *pb.SoundGen
 	// Handle output destination
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for sound output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -712,10 +754,11 @@ func (f *FileStagingClient) AudioTransform(ctx context.Context, in *pb.AudioTran
 
 	frontendDst := in.Dst
 	if frontendDst != "" {
-		tmpPath, err := f.stager.AllocRemoteTemp(ctx, f.nodeID)
+		tmpPath, release, err := f.allocRemoteOutput(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("allocating temp for transform output: %w", err)
 		}
+		defer release()
 		in.Dst = tmpPath
 	}
 
@@ -740,10 +783,14 @@ func (f *FileStagingClient) AudioTransform(ctx context.Context, in *pb.AudioTran
 	if ext == "" {
 		ext = ".wav"
 	}
+	// The stems are output files on the worker too.
+	var remoteStems []string
+	defer func() { f.releaseRemoteOutputs(remoteStems...) }()
 	for _, stem := range result.Stems {
 		if stem.Dst == "" {
 			continue
 		}
+		remoteStems = append(remoteStems, stem.Dst)
 		if stem.Name == "" {
 			return nil, fmt.Errorf("transform stem %q has no name", stem.Dst)
 		}

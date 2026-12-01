@@ -28,6 +28,8 @@ curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
 
 Returns an `audio/wav` file.
 
+The file that the server sends stays in the generated-content directory and is served from `/generated-audio/`, so the web UI can play it again from its history. A request that asks for another `sample_rate` or format makes intermediate files on the way: only the file that is sent is kept. A request that fails keeps no file. An incognito request keeps no file at all.
+
 ## List available voices
 
 Use `GET /v1/audio/voices` to list named voices for installed TTS models:

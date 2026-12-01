@@ -138,7 +138,14 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 		// Every file of this answer (the output and its resampled and
 		// converted copies) goes once it is sent, for an incognito request.
 		written := []string{filePath}
-		defer func() { privacy.Discard(c.Request().Context(), written...) }()
+		defer func() {
+			privacy.Discard(c.Request().Context(), written...)
+			// Only the file that was sent can be found again by its name
+			// (the UI keeps it under /generated-audio/). The resampled and
+			// converted steps before it, or every file of a failed answer,
+			// would stay on disk with nothing pointing to them.
+			utils.RemoveIntermediateFiles(filePath, written...)
+		}()
 
 		// Resample to requested sample rate if specified
 		if input.SampleRate > 0 {
