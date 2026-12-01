@@ -243,6 +243,7 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_AUTH_LEGACY_OWNER` | | Email address of the account that keeps the root storage area (data created while auth was off) |
 | `LOCALAI_REGISTRATION_MODE` | `approval` | Registration mode: `open`, `approval`, or `invite` |
 | `LOCALAI_DISABLE_LOCAL_AUTH` | `false` | Disable local email/password registration and login (for OAuth/OIDC-only deployments) |
+| `LOCALAI_AUTH_LINK_VERIFIED_EMAIL` | `false` | Let a first GitHub or OIDC sign-in whose email the provider verified sign in to the local account with that email. When off, such a sign-in is refused. See [One account per email](#one-account-per-email) |
 | `LOCALAI_SMTP_HOST` | | Outbound SMTP server hostname for password reset and invite emails. See [Password reset and invite emails](#password-reset-and-invite-emails) |
 | `LOCALAI_SMTP_PORT` | `587` | Outbound SMTP server port |
 | `LOCALAI_SMTP_USER` | | Outbound SMTP username (optional) |
@@ -291,6 +292,30 @@ When disabled:
 - `POST /api/auth/register` returns `403 Forbidden`
 - `POST /api/auth/login` returns `403 Forbidden`
 - OAuth/OIDC login continues to work normally
+
+### One account per email
+
+An account is identified by its sign-in method: a local account by its email,
+a GitHub or OIDC account by the provider and the user ID the provider gives.
+So the same email could become two accounts, for example a local admin account
+made before OIDC was configured, and an OIDC account made on the first OIDC
+sign-in. Each has its own API keys, usage, permissions and data.
+
+To prevent this, when local sign-in is enabled, the first GitHub or OIDC
+sign-in with the email of a local account is refused. The login page says that
+an account with this email exists, and the person signs in with the password.
+
+If you trust the provider to verify emails, set
+`LOCALAI_AUTH_LINK_VERIFIED_EMAIL=true` (or pass `--link-verified-email`). A
+first sign-in whose email the provider verified (`email_verified` in the OIDC
+ID token; GitHub's primary email) then signs in to the local account. The local
+account does not change: its role, its password sign-in and its data stay. A
+sign-in with an unverified email is still refused.
+
+With `LOCALAI_DISABLE_LOCAL_AUTH=true`, the local account cannot be used, so
+the check does not apply and the sign-in gets its own account, as before.
+
+Two accounts that already exist for one email are not merged.
 
 ### Roles
 

@@ -663,6 +663,7 @@ type AuthConfig struct {
 	LegacyOwnerEmail    string // account that keeps the root storage area created while auth was off
 	RegistrationMode    string // "open", "approval" (default when empty), "invite"
 	DisableLocalAuth    bool   // disable local email/password registration and login
+	LinkVerifiedEmail   bool   // a first OAuth/OIDC sign-in with a verified email may sign in to the local account of that email (off: refused)
 	APIKeyHMACSecret    string // HMAC secret for API key hashing; auto-generated if empty
 	DefaultAPIKeyExpiry string // default expiry duration for API keys (e.g. "90d"); empty = no expiry
 	SMTP                SMTPConfig
@@ -1576,6 +1577,14 @@ func WithAuthLegacyOwnerEmail(email string) AppOption {
 func WithAuthRegistrationMode(mode string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Auth.RegistrationMode = mode
+	}
+}
+
+// WithAuthLinkVerifiedEmail lets a first OAuth/OIDC sign-in with a verified
+// email sign in to the local account with that email.
+func WithAuthLinkVerifiedEmail(link bool) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Auth.LinkVerifiedEmail = link
 	}
 }
 
