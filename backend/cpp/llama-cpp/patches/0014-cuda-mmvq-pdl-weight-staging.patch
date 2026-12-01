@@ -1,0 +1,177 @@
+LocalAI: CUDA MMVQ reads its weight rows before the PDL wait.
+
+With programmatic dependent launch (Hopper and newer), a quantized mat-vec
+block that does not depend on MUL_MAT_ID ids prefetches its src0 rows (and
+the fused gate rows) into L2 before ggml_cuda_pdl_sync(), while the kernels
+before it still run, and triggers the launch of the next kernel once it has
+read all of its inputs. Only tensors in a weight buffer qualify: no kernel of
+the graph writes them. Results are bit-identical. Switch:
+LLAMA_LOCALAI_PDL_STAGE=0 runs the upstream path; 2 also stages non-weight
+src0 (for test-backend-ops only). HIP, MUSA and pre-Hopper code is
+unchanged. New code: ggml/src/ggml-cuda/localai-pdl-stage.cuh; hooks in
+mmvq.cu and one field in common.cuh carry "LocalAI:" comments. Drop when
+the pin has an equivalent (MMVQ work before ggml_cuda_pdl_sync() and a
+ggml_cuda_pdl_lc() in the dense mul_mat_vec_q). See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
+index 5b09dbc57f..010fdfd858 100644
+--- a/ggml/src/ggml-cuda/common.cuh
++++ b/ggml/src/ggml-cuda/common.cuh
+@@ -1556,6 +1556,7 @@ struct ggml_cuda_mm_fusion_args_device {
+     const void * shared_gate = nullptr;
+     float * shared_dst = nullptr;
+     uint32_t shared_stride_col_dst = 0;
++    int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
+ };
+ 
+ struct ggml_cuda_kernel_launch_params {
+diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+new file mode 100644
+index 0000000000..aef4ea5757
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+@@ -0,0 +1,99 @@
++#pragma once
++
++// LocalAI: PDL weight staging for the quantized mat-vec kernel (MMVQ).
++//
++// With programmatic dependent launch (PDL) a kernel can start while the kernel before it still runs, and it waits in
++// ggml_cuda_pdl_sync() until that kernel is complete. Weights are never written by a kernel of the graph, so a block
++// can start to read its weight rows before that wait: it prefetches them into L2, and the reads after the wait hit L2.
++// The kernel also triggers the launch of the next kernel once it has read all of its inputs.
++//
++// Switch: LLAMA_LOCALAI_PDL_STAGE, read once. 0 = off (upstream code path), 1 (default) = on for src0 tensors in a
++// weight buffer, 2 = on for any src0 (only for tests: test-backend-ops does not allocate its tensors as weights).
++// Only compiled for NVIDIA Hopper and newer, where ggml uses PDL; other GPUs and HIP compile the upstream code.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++// bit 0: src0 may be read before the grid dependency wait, bit 1: the same for the fused gate weights
++#define LOCALAI_PDL_STAGE_X    1
++#define LOCALAI_PDL_STAGE_GATE 2
++
++static int localai_pdl_stage_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_PDL_STAGE");
++        return env ? atoi(env) : 1;
++    }();
++    return mode;
++}
++
++// Host: whether the data of t can be read before the wait for the previous kernel.
++// Only weights qualify: a kernel of the graph may still write any other buffer, for example a KV cache.
++static bool localai_pdl_stage_tensor(const ggml_tensor * t) {
++#if !defined(GGML_CUDA_USE_PDL)
++    GGML_UNUSED(t);
++    return false;
++#endif // !defined(GGML_CUDA_USE_PDL)
++    const int mode = localai_pdl_stage_mode();
++    if (mode == 0 || t == nullptr || t->buffer == nullptr) {
++        return false;
++    }
++    return mode >= 2 || ggml_backend_buffer_get_usage(t->buffer) == GGML_BACKEND_BUFFER_USAGE_WEIGHTS;
++}
++
++// Device: prefetch nrows rows of row_bytes bytes each, stride_bytes apart, into L2. All threads of the block take part.
++static __device__ __forceinline__ void localai_pdl_stage_rows(
++        const char * p, const int row_bytes, const size_t stride_bytes, const int nrows) {
++#if defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++    constexpr int line = 128;
++    // the lines that hold the row, also when the row does not start at a line boundary
++    const int    lead          = int((uintptr_t) p % line);
++    const int    lines_per_row = (lead + row_bytes + line - 1) / line;
++    const int    nthreads      = blockDim.x*blockDim.y;
++    const int    tid           = threadIdx.y*blockDim.x + threadIdx.x;
++    const char * p0            = p - lead;
++    for (int l = tid; l < nrows*lines_per_row; l += nthreads) {
++        const int r = l / lines_per_row;
++        const int c = l - r*lines_per_row;
++        ggml_cuda_prefetch_l2(p0 + r*stride_bytes + c*line);
++    }
++#else
++    GGML_UNUSED_VARS(p, row_bytes, stride_bytes, nrows);
++#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++}
++
++// Device: the MMVQ block prefetches its rows of src0 (and of the fused gate) before the wait.
++// Without ids the src0 channel and sample come from the block index, so no input of the previous kernel is read.
++template <ggml_type type, int rows_per_block>
++static __device__ __forceinline__ void localai_pdl_stage_mmvq(
++        const int stage, const void * vx, const void * vgate, const int kbx_offset, const int blocks_per_row,
++        const uint32_t stride_row_x, const int row0, const uint32_t nrows_dst) {
++#if defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++    constexpr int bs = ggml_cuda_type_traits<type>::bs;
++    const int nrows = rows_per_block == 1 ? 1 : min(rows_per_block, int(nrows_dst) - row0);
++    if (nrows <= 0) {
++        return;
++    }
++    const size_t off = size_t(kbx_offset)*bs;
++    if (stage & LOCALAI_PDL_STAGE_X) {
++        localai_pdl_stage_rows((const char *) vx + off, blocks_per_row*bs, size_t(stride_row_x)*bs, nrows);
++    }
++    if ((stage & LOCALAI_PDL_STAGE_GATE) && vgate) {
++        localai_pdl_stage_rows((const char *) vgate + off, blocks_per_row*bs, size_t(stride_row_x)*bs, nrows);
++    }
++#else
++    GGML_UNUSED_VARS(stage, vx, vgate, kbx_offset, blocks_per_row, stride_row_x, row0, nrows_dst);
++#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++}
++
++// Device: trigger the launch of the next kernel. Called by every thread after its last read of src1 and of anything
++// the next kernel could write; the next kernel still waits for the completion of this one before it reads dst.
++static __device__ __forceinline__ void localai_pdl_stage_trigger(const int stage) {
++#if defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++    if (stage) {
++        ggml_cuda_pdl_lc();
++    }
++#else
++    GGML_UNUSED(stage);
++#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
++}
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index fad806d766..27356045af 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -2,6 +2,7 @@
+ #include "quantize.cuh"
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
++#include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
+ 
+ #include <cstdint>
+ #include <type_traits>
+@@ -742,6 +743,11 @@ static __global__ void mul_mat_vec_q(
+     uint32_t channel_y;
+     uint32_t sample_dst;
+ 
++    if (!ids && fusion.localai_pdl_stage) { // LocalAI: read the weight rows into L2 before the wait (0014)
++        localai_pdl_stage_mmvq<type, rows_per_cuda_block>(fusion.localai_pdl_stage, vx, has_fusion ? fusion.gate : nullptr, // LocalAI
++            fastdiv(blockIdx.z, sample_ratio)*stride_sample_x + fastdiv(channel_dst, channel_ratio)*stride_channel_x + row0*stride_row_x, // LocalAI
++            ncols_x / ggml_cuda_type_traits<type>::qk, stride_row_x, row0, stride_col_dst); // LocalAI
++    }
+     ggml_cuda_pdl_sync();
+     channel_x  = shared_expert ? 0 : ncols_dst == 1 && ids ? ids[channel_dst] : fastdiv(channel_dst, channel_ratio);
+     channel_y  = ncols_dst == 1 && ids ? fastmodulo(channel_dst, nchannels_y) : channel_dst;
+@@ -866,6 +872,8 @@ static __global__ void mul_mat_vec_q(
+         }
+     }
+ 
++    localai_pdl_stage_trigger(fusion.localai_pdl_stage); // LocalAI: all inputs are read, let the next kernel launch (0014)
++
+     __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
+     [[maybe_unused]] __shared__ float tmp_shared_gate[(has_fusion && (nwarps-1 > 0)) ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
+ 
+@@ -1631,6 +1639,10 @@ void ggml_cuda_mul_mat_vec_q(
+         }
+     }
+ 
++    // LocalAI: weights the kernel may read before the PDL wait (0014)
++    fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |
++        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0); // LocalAI
++
+     const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);
+     ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), ne13*ne12 * ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
+     {

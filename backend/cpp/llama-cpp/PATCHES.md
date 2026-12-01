@@ -24,6 +24,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
+| `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0` runs the upstream code. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
@@ -346,6 +347,83 @@ triggers (probe: `llguidance` next to `grammar_lazy` or `grammar_triggers` in
 emit llguidance grammars directly. If upstream changes `common_llg`, the
 tokenizer in `llguidance.cpp` or the grammar branch of `common_sampler_init`,
 re-port L2 to L5 from the anchors above.
+
+## Rules for 0014 (CUDA MMVQ weight staging before the PDL wait)
+
+Scope: the CUDA backend, NVIDIA Hopper and newer (the archs where ggml uses
+programmatic dependent launch, `GGML_CUDA_USE_PDL`). New file
+`ggml/src/ggml-cuda/localai-pdl-stage.cuh`; hooks in `mmvq.cu` and one field
+in `common.cuh`. HIP, MUSA and older archs compile to the upstream code.
+
+With PDL a kernel can be resident while the kernels before it still run;
+`ggml_cuda_pdl_sync()` makes it wait for them. Upstream `mul_mat_vec_q`
+waits before it touches any memory, weights included, and never triggers its
+successor early. With 0014, a block without MUL_MAT_ID ids computes its src0
+offset from the block index, prefetches all of its src0 rows (and the fused
+gate rows) into L2, then waits. After the main loop it calls
+`ggml_cuda_pdl_lc()`, so the next kernel can launch during the reduction and
+the store. Arithmetic and summation order are unchanged: results are
+bit-identical.
+
+Safety: the code before the wait can overlap any earlier kernel of the chain,
+not only the previous one (a kernel such as `quantize_q8_1` triggers its
+successor at its start). So it reads only tensors in a buffer with usage
+`GGML_BACKEND_BUFFER_USAGE_WEIGHTS`, which no kernel of the graph writes.
+A quantized KV cache or any compute tensor as src0 keeps the upstream order.
+The early trigger is safe because a dependent kernel still waits for the full
+completion of this one (`griddepcontrol.wait` semantics) before it reads dst,
+and the code before its own wait never writes.
+
+`LLAMA_LOCALAI_PDL_STAGE` (read once per process): `0` runs the upstream
+code, `1` (default) stages weights, `2` stages any src0. `2` exists for
+`test-backend-ops`, which does not allocate its tensors as weights.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| P1 | `localai_pdl_stage` in `ggml_cuda_mm_fusion_args_device` (`common.cuh`) | One `int` field that carries the staging bits to the kernel. |
+| P2 | `localai_pdl_stage_mmvq` before `ggml_cuda_pdl_sync()` in `mul_mat_vec_q` (`mmvq.cu`) | The L2 prefetch of the block's rows, only without ids. |
+| P3 | `localai_pdl_stage_trigger` before `tmp_shared` in `mul_mat_vec_q` | The early launch trigger after the main loop. |
+| P4 | `fusion_local.localai_pdl_stage` in `ggml_cuda_mul_mat_vec_q` | Sets the bits from the buffer usage of src0 and of the fused gate. |
+| P5 | `#include "localai-pdl-stage.cuh"` at the top of `mmvq.cu` | |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `mul_mat_vec_q` calls `ggml_cuda_pdl_sync()` once, before the first read
+   of ids, src1 or dst, and the channel and sample of src0 without ids are
+   `fastdiv(channel_dst, channel_ratio)` and `fastdiv(blockIdx.z,
+   sample_ratio)`.
+2. Every thread of the block reaches the line after the main K loop (no early
+   return before it), and nothing after it reads an input the next kernel
+   can write.
+3. Weight tensors live in buffers with usage
+   `GGML_BACKEND_BUFFER_USAGE_WEIGHTS` and no graph node writes them.
+4. Each PDL-launched kernel calls `ggml_cuda_pdl_sync()` before it reads the
+   output of an earlier kernel and writes nothing before it.
+
+Measured on NVIDIA Thor (sm_110) and GB10 (DGX Spark, sm_121), CUDA 13.0,
+the same binary with the switch off and on, alternated, 3 runs of
+`llama-bench -n 128 -p 0 -r 5 -fa 1`, medians (t/s; spread across runs
+under 1%):
+
+| Model | Thor off | Thor on | on/off | GB10 off | GB10 on | on/off |
+|---|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M | 40.58 | 43.12 | 1.063 | 46.93 | 53.32 | 1.136 |
+| gpt-oss-20b MXFP4 | 53.83 | 57.34 | 1.065 | 86.28 | 89.41 | 1.036 |
+| Ornith-1.5-35B-A3B Q8_0 (MoE) | 52.05 | 55.49 | 1.066 | 63.78 | 65.64 | 1.029 |
+
+The early trigger alone gave -0.9% to +1.3%, and a prefetch of only the first
+weight line of each thread gave +0.2% to +4.2%; the whole-row prefetch is
+what helps. In `test-backend-ops perf` a lone MUL_MAT (n 1 to 4) gets slower
+on Thor (geomean +7.8%, up to +23% for Q4_K with k = 4096) and is unchanged on
+GB10 (geomean -1.4%): with nothing running before the kernel, the prefetch
+only adds requests. In a graph the prefetch overlaps the kernels before the
+mat-vec. Upstream PDL as a whole gives +0.1% to +1.4% on these devices
+(`GGML_CUDA_PDL=0` against the default), so the gain comes from the staging,
+not from PDL itself.
+
+Drop it when the pin contains an equivalent: watch for MMVQ code before
+`ggml_cuda_pdl_sync()` or a `ggml_cuda_pdl_lc()` in the dense
+`mul_mat_vec_q`.
 
 ## Rules for 0070 (Metal MUL_MAT_ID with few tokens)
 
