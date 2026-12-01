@@ -25,6 +25,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0` runs the upstream code. Rules below. |
+| `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0` runs the upstream code everywhere. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
@@ -424,6 +425,76 @@ not from PDL itself.
 Drop it when the pin contains an equivalent: watch for MMVQ code before
 `ggml_cuda_pdl_sync()` or a `ggml_cuda_pdl_lc()` in the dense
 `mul_mat_vec_q`.
+
+## Rules for 0016 (CUDA MUL_MAT_ID with 2 to 8 tokens, expert read once)
+
+Scope: the CUDA backend. New file `ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh`
+(kernel and host launch), one include and one dispatch branch in `mmvq.cu`.
+
+What upstream does at the pin, for `MUL_MAT_ID` with 2 to 24 tokens:
+
+- Few-row MMQ (`mmq-few.cu`) groups the tokens by expert: one CUDA block
+  per (expert, group of up to 8 of its tokens), so each expert is read once
+  per window. It covers Q8_0, Q3_K to Q6_K, IQ3_S, IQ4_NL and IQ4_XS. On GB10
+  it starts at 2 tokens (8 for IQ4_*), on other NVIDIA GPUs only above the
+  MMVQ limit (9 tokens on Ada and newer, `ggml_cuda_mmq_few_min_ncols`).
+- Everything else up to 8 tokens runs `mul_mat_vec_q_moe`: one warp per
+  (token, slot) pair, so an expert shared by several tokens is read once per
+  token. That is MXFP4 and the legacy types on GB10, and every type on Thor
+  and other NVIDIA GPUs.
+
+0016 replaces the second case: the grid keeps one CUDA block per pair and
+row block; the block of the first pair of an expert computes all pairs of
+that expert against one read of the expert rows, and the other blocks exit.
+
+It measured faster only for MXFP4 on GB10, so that is the default; the other
+cases run the upstream kernel. On Thor it was slower for every type (fewer
+SMs: the leader blocks leave too little parallelism), and on GB10 Q2_K and
+IQ4_XS lose too. `LLAMA_LOCALAI_MOE_GROUP_SMALL` (read once): unset = the
+default above, `0` = upstream everywhere, `1` = every supported type on every
+GPU (Q4_0 to Q8_0, MXFP4, Q2_K to Q6_K, IQ4_NL, IQ4_XS; not NVFP4, not the
+shared-expert fusion).
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| G1 | `localai_mul_mat_vec_q_moe_group_launch` before `Multi-token MUL_MAT_ID path` in `mul_mat_vec_q_switch_ncols_dst` (`mmvq.cu`) | Launches the grouped kernel and returns, or falls through to the upstream kernel. |
+| G2 | `#include "localai-mmvq-moe-group.cuh"` above `mul_mat_vec_q_switch_ncols_dst` | The header uses the type tables of `mmvq.cu` (`get_vec_dot_q_cuda`, `get_vdr_mmvq`), so it is included after them. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `mul_mat_vec_q_switch_ncols_dst` sends `ids && ncols_dst > 1` to
+   `mul_mat_vec_q_moe_launch`, with the same strides (`stride_col_y` per
+   token, `stride_channel_y` per slot, dst `[row, slot, token]`).
+2. The MMVQ dot products `vec_dot_*_q8_1(vx, y, kbx, iqs)` and
+   `get_vdr_mmvq` keep their signatures.
+3. The fusion struct fields `gate`, `x_bias`, `gate_bias`, `glu_op`,
+   `glu_limit` mean what they mean in `mul_mat_vec_q_moe`; with
+   `shared_up`, `x_scale` or `gate_scale` set the upstream kernel runs.
+4. `ggml_cuda_mmq_few_min_ncols` still leaves MXFP4 out of few-row MMQ.
+   If upstream adds MXFP4 there, GB10 no longer reaches 0016 and the patch
+   can go.
+
+Measured with the switch off (`0`) and on (`1`), same binary, alternated,
+2 runs, `llama-batched-bench -npp 128 -ntg 64`, decode t/s (spread under 1%):
+
+| Model, device | 2 seq | 4 seq | 8 seq |
+|---|---|---|---|
+| gpt-oss-20b MXFP4, GB10, off / on | 132.0 / 133.0 | 198.5 / 211.5 | 256.8 / 288.4 |
+| Ornith 35B-A3B Q8_0, GB10, off / on | 99.7 / 99.5 | 149.4 / 149.3 | 211.0 / 211.4 |
+| gpt-oss-20b MXFP4, Thor, off / on | 107.3 / 72.5 | 132.2 / 92.2 | 137.0 / 104.1 |
+| Ornith 35B-A3B Q8_0, Thor, off / on | 97.6 / 82.8 | 134.0 / 103.7 | 183.5 / 121.2 |
+
+Ornith on GB10 does not change because few-row MMQ already takes its Q8_0
+experts. Single-stream decode does not change (one token never reaches the
+kernel). `test-backend-ops -o MUL_MAT_ID` and `-o MUL_MAT_ID_FUSION` pass
+with the switch on (`1`) on Thor, GB10 and, for an earlier tree, ROCm
+gfx1151. A rewrite with the tokens as compile-time columns was faster than
+this kernel on Thor for gpt-oss but still slower than upstream (verify-window
+proxy `llama-perplexity -ub 8`: 14.2 s upstream, 18.1 s grouped), so it was
+not kept.
+
+Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
+expert-grouped MMVQ MoE path.
 
 ## Rules for 0070 (Metal MUL_MAT_ID with few tokens)
 
