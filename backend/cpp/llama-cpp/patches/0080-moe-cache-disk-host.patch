@@ -1,3 +1,7 @@
+Upstream-Author: David Grinberg (@kisasexypantera94)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33248
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (carried as the pull request has it)
+
 Backport of ggml-org/llama.cpp#33248 at f2c2b94e6e4432a5ff64b96e2fbee6b07a752555
 ("llama_moe_cache: add disk-backed host cache"), the unmodified pull request
 diff (4 commits, tests and docs included). With --moe-cache-host-mib N

@@ -237,6 +237,12 @@ example models with a per-layer embedding table.
 The parity benchmark for this work is in `bench/moe-stream/` (see its
 README).
 
+Each patch starts with an author block, then a blank line, then the
+description (`patch` skips both): `Upstream-Author:` (name and GitHub
+handle), `Upstream-PR:` (the pull request URL) and `Adapted-by:` (who
+carries it and what was changed, or "carried as the pull request has it").
+A fix-up patch of LocalAI's own starts with `Author:` instead.
+
 Rules for each bump:
 
 1. Check each pull request with `gh pr view N -R ggml-org/llama.cpp --json
