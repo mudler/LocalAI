@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,6 +93,10 @@ var _ = Describe("phase-based load deadline in the router", func() {
 		Expect(err.Error()).To(ContainSubstring("loading phase"))
 		Expect(err.Error()).To(ContainSubstring("300ms"))
 		Expect(err.Error()).To(ContainSubstring("load_timeout"))
+		// The phase is named once: the budget explanation wraps the phase
+		// error instead of copying its text.
+		Expect(strings.Count(err.Error(), "loading phase")).To(Equal(1), err.Error())
+		Expect(err.Error()).To(ContainSubstring("the loading phase did not finish within its budget of 300ms (budget from LOCALAI_NATS_MODEL_LOAD_TIMEOUT); raise it with load_timeout"))
 
 		var pe *LoadPhaseTimeoutError
 		Expect(errors.As(err, &pe)).To(BeTrue())
@@ -201,6 +206,9 @@ var _ = Describe("phase-based load deadline on the load job", func() {
 			g.Expect(job.State).To(Equal(LoadJobStateFailed))
 			g.Expect(job.LastError).To(ContainSubstring("loading phase"))
 			g.Expect(job.LastError).To(ContainSubstring("3s"))
+			g.Expect(strings.Count(job.LastError, "loading phase")).To(Equal(1), job.LastError)
+			// The 503 a waiting caller gets carries the same text once.
+			g.Expect(strings.Count((&ModelLoadingError{Status: LoadingStatus(job)}).Error(), "loading phase")).To(Equal(1))
 		}, 15*time.Second, 100*time.Millisecond).Should(Succeed())
 	})
 
