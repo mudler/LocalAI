@@ -891,7 +891,8 @@
           "refuses a repeated key",
           "refuses more than eight settings that are not approval settings",
           "does not count against the cap of eight other settings",
-          "retains the original output wire shape without chat extensions"
+          "retains the original output wire shape without chat extensions",
+          "takes a glyph with alpha at feature level 14, under the icon path rules"
         ]
       },
       {
@@ -1211,7 +1212,8 @@
           "audits actual host calls and strict package contract for kubernetes",
           "translates the title and the description of kubernetes in every main language",
           "gives every translated connector kind of kubernetes the fields of its English kind, and no others",
-          "has consistent package files for kubernetes"
+          "has consistent package files for kubernetes",
+          "rejects a glyph that is not an image of its type"
         ]
       },
       {
@@ -1413,7 +1415,8 @@
       "a library signed for the pinned repository",
       "a library signed for another repository",
       "a library signed with no repository in the certificate",
-      "an identity pattern with a source repository"
+      "an identity pattern with a source repository",
+      "names the field the index refused, so the cause is not only a generic refusal"
     ],
     "report": ".cache/addons/logs/catalog.json"
   },
@@ -1518,7 +1521,8 @@
       "still checks the pinned digest of the redirected bytes",
       "names the check that refused a package, and keeps ErrPackage for the caller",
       "names a package folder that other users can open",
-      "is the receipt on disk when the manifest has an empty list"
+      "is the receipt on disk when the manifest has an empty list",
+      "records a verified glyph beside the icon, refuses a glyph without alpha and leaves it out when none is declared"
     ],
     "report": ".cache/addons/logs/packages.json"
   },
@@ -1722,7 +1726,8 @@
       "no longer official",
       "changed digest",
       "unreviewed optional operation in verified manifest",
-      "refuses even a reviewed zero-operation unsigned file when host grants are locked"
+      "refuses even a reviewed zero-operation unsigned file when host grants are locked",
+      "serves a glyph under the rules of the icon, only when the receipt verified the declared one"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2511,7 +2516,8 @@
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
           "serves and stores every setting of an add-on that declares more than eight",
           "deployment lock",
-          "sign-in off"
+          "sign-in off",
+          "serves the verified glyph through its own route and denies it like the icon"
         ]
       },
       {
@@ -3585,7 +3591,8 @@
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
           "serves and stores every setting of an add-on that declares more than eight",
           "deployment lock",
-          "sign-in off"
+          "sign-in off",
+          "serves the verified glyph through its own route and denies it like the icon"
         ]
       }
     ]
@@ -4172,7 +4179,8 @@
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
           "serves and stores every setting of an add-on that declares more than eight",
           "deployment lock",
-          "sign-in off"
+          "sign-in off",
+          "serves the verified glyph through its own route and denies it like the icon"
         ]
       }
     ]
@@ -4261,7 +4269,8 @@
           "names the scopes of an OAuth login, and nothing of a token slot",
           "tells an administrator whether an add-on comes from the official library, and nobody else",
           "names the jobs tool of an execution provider, and none for an add-on without one",
-          "shows the signer of an add-on only when the receipt says the signature was checked"
+          "shows the signer of an add-on only when the receipt says the signature was checked",
+          "links a verified glyph by the generation, and never one the receipt did not verify"
         ]
       },
       {
@@ -4451,7 +4460,8 @@
           "changed signer",
           "no longer official",
           "changed digest",
-          "unreviewed optional operation in verified manifest"
+          "unreviewed optional operation in verified manifest",
+          "serves a glyph under the rules of the icon, only when the receipt verified the declared one"
         ]
       },
       {
@@ -4822,7 +4832,8 @@
           "is dropped on the owner when the item ends without starting it, so the add-on is free again",
           "serves and stores every setting of an add-on that declares more than eight",
           "deployment lock",
-          "sign-in off"
+          "sign-in off",
+          "serves the verified glyph through its own route and denies it like the icon"
         ]
       }
     ]
@@ -5014,6 +5025,7 @@
       "unit: slots: the loader hands the host only declared components and never an imperative registration",
       "unit: slots: contributions come only from enabled, usable, current-generation add-ons that are ready",
       "unit: slots: an action appears only in its declared placement and carries its own target",
+      "unit: slots: a contribution carries the verified glyph URL of its add-on, and none when the add-on has none",
       "unit: slots: labels follow the language with a safe fallback",
       "unit: slots: a renderer is found only for the addon own declared tool and kind",
       "unit: slots: an action sends its declared tool and the sanitized context, and results are bounded text",
@@ -6001,6 +6013,23 @@
       "unit: recovery: a restore needs a stopped add-on, the typed ID and, from another mode, an account",
       "unit: recovery: a purge needs a scope and an add-on that is not running",
       "unit: recovery: the client sends the operation as the confirmation header and types the refusals",
+      "go: a leading hole",
+      "go: a middle hole",
+      "go: a trailing hole",
+      "go: an entirely sparse file",
+      "go: an empty file",
+      "go: a short data file",
+      "go: data across a buffer boundary",
+      "go: does not overwrite an existing destination",
+      "go: removes a partial destination on a read error",
+      "go: leading holes",
+      "go: middle holes",
+      "go: trailing holes",
+      "go: an entirely sparse file",
+      "go: leading holes across filesystems",
+      "go: middle holes across filesystems",
+      "go: trailing holes across filesystems",
+      "go: an entirely sparse file across filesystems",
       "go: backs up, publishes the package, migrates, checks health and publishes the generation in that order",
       "go: undoes a failure at every journal phase before the publication and puts the old generation back on its own data",
       "go: finishes an upgrade whose publication was made when a later step failed",
@@ -6441,6 +6470,7 @@
       "go: translates the title and the description of kubernetes in every main language",
       "go: writes nothing for a manifest at the base level, with or without the flag",
       "go: writes the level the manifest needs when asked to",
+      "go: rejects a glyph that is not an image of its type",
       "package.sh builds every add-on, Tables included, with CGO_ENABLED=0",
       "package.sh passes SANDBOX_GUEST_IMAGE to the linker and no profile image when none is set",
       "package.sh passes the media image to the linker",
