@@ -322,10 +322,19 @@
    the page colour, so the text keeps its contrast in the light and the dark
    theme. */
 .bg-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg-layer__view { position: absolute; inset: 0; }
 .bg-layer__art { position: absolute; }
 .bg-layer__video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .bg-layer__video--contain { object-fit: contain; }
 .bg-layer__scrim { position: absolute; inset: 0; background: var(--dk-canvas); }
+/* Home scrolls with the document and its height follows its content: open the
+   memory strip and the page grows. Art sized to the whole page would stretch
+   and move each time. On Home the art is one screen high and stays in view
+   while the page scrolls. clip instead of hidden: a box that hides its
+   overflow is a scroll container, and sticky would hold to it instead of to
+   the page. */
+.home-page > .bg-layer { overflow: clip; }
+.home-page > .bg-layer > .bg-layer__view { position: sticky; inset: 0 auto auto; height: 100vh; height: 100dvh; }
 
 /* The picture of the assistant (persona.json avatar), or its first letter. */
 .wk-avatar {

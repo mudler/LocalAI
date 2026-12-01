@@ -60,8 +60,9 @@ function BackgroundVideo({ video, testId }) {
 
 // BackgroundLayer draws the background that a key of ui.json (homeBackground
 // or chatBackground) names, in the box of the page that holds it and under that
-// page's content. testId names the layer for tests: `${testId}`, `-art`,
-// `-video` and `-scrim`. The file changes live (the change feed re-reads it),
+// page's content. On Home the page scrolls, so the art is held to the visible
+// part of the page (see wellKnown.css). testId names the layer for tests:
+// `${testId}`, `-art`, `-video` and `-scrim`. The file changes live (the change feed re-reads it),
 // whether the assistant or the Appearance tab wrote it.
 export default function BackgroundLayer({ bgKey, testId }) {
   const { hasFeature } = useAuth()
@@ -75,8 +76,10 @@ export default function BackgroundLayer({ bgKey, testId }) {
   if (!style) return null
   return (
     <div className="bg-layer" aria-hidden="true" data-testid={testId}>
-      <div className="bg-layer__art" style={style.art} data-testid={`${testId}-art`}>
-        {style.video && <BackgroundVideo video={style.video} testId={testId} />}
+      <div className="bg-layer__view">
+        <div className="bg-layer__art" style={style.art} data-testid={`${testId}-art`}>
+          {style.video && <BackgroundVideo video={style.video} testId={testId} />}
+        </div>
       </div>
       <div className="bg-layer__scrim" style={style.scrim} data-testid={`${testId}-scrim`} />
     </div>

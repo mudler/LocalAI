@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { mockHome, noWellKnown } from './home-fixtures.js'
 
 // The background of the Home page, kept in homeBackground of ui.json: written
 // by the assistant (a plain file write) or by the Appearance editor, shown on
@@ -136,4 +137,31 @@ test('home background: the editor shows what the assistant wrote and keeps unkno
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.homeBackground?.opacity).toBe(0.5)
   expect((await read(request, 'ui')).data.homeBackground).toEqual({ color: '#445566', x_future: 1, opacity: 0.5 })
+})
+
+test('home background: opening the memory strip of a cluster does not resize the background, and it stays in view on scroll', async ({ page }) => {
+  const GB = 1024 ** 3
+  const nodes = Array.from({ length: 6 }, (_, i) => ({
+    id: `n${i}`, name: `worker-${i}`, node_type: 'backend', status: 'healthy', total_vram: 24 * GB, available_vram: 12 * GB,
+  }))
+  const loaded = Array.from({ length: 6 }, (_, i) => ({ id: `model-${i}`, backend: 'llama-cpp' }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockHome(page, { features: { distributed: true, localai_assistant: true, agents: true, mcp: true }, nodes, loaded })
+  await noWellKnown(page, 'home', 'commands')
+  await page.route('**/api/chats/wellknown/ui', route => route.fulfill({
+    json: { name: 'ui', path: '/LocalAI/ui.json', exists: true, version: 1, rev: 1, valid: true, data: { homeBackground: { gradient: { from: '#0f172a', to: '#3b82f6', angle: 135 } } } },
+  }))
+  await page.goto('/app')
+  await expect(page.getByTestId('home-stat-nodes')).toHaveText('6/6', { timeout: 15_000 })
+  const art = homeBg(page)
+  const before = await art.boundingBox()
+  expect(Math.round(before.height)).toBe(800)
+
+  await page.locator('.home-strip__head').click()
+  await expect(page.locator('.home-nodes li')).toHaveCount(6)
+  expect(await art.boundingBox()).toEqual(before)
+
+  // The page is now taller than the window: the art keeps to the window.
+  await page.evaluate(() => window.scrollTo(0, 300))
+  await expect.poll(async () => Math.round((await art.boundingBox()).y)).toBe(0)
 })
