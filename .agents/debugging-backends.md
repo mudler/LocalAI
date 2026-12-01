@@ -92,6 +92,10 @@ Most Python backends already do this — check `backend/python/transformers/inst
 
 `unsafe-best-match` (and `UV_INDEX_STRATEGY=unsafe-best-match`) works the other way: uv takes the newest version from any index. An unpinned `torch` then resolves to the newest PyPI wheel, which is a CUDA 13 build, even when `requirements-cublas12.txt` adds a CUDA 12 PyTorch index (#12356). In that mode pin `torch` (and `torchaudio`) to a `+cu12x` local version, for example `torch==2.8.0+cu128`, which only the CUDA 12 index carries. `scripts/build/python-cuda12-torch-pin_test.sh` checks this.
 
+### `uv` missing when running install.sh by hand
+
+The LocalAI runtime images do not ship `uv`. `libbackend.sh` installs it with the backend Python's `pip` into `<backend>/.uv-bootstrap` the first time an install path needs it (`installRequirements`, venv creation, protogen). Starting a backend (`run.sh`) never needs `uv` and never installs it. `scripts/build/libbackend-uv-bootstrap_test.sh` covers this.
+
 ## Rebuilding
 
 ### Rebuild a single backend
