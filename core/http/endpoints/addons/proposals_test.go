@@ -201,6 +201,7 @@ func (s *ownerStack) frontend(g *gateway.Gateway) *echo.Echo {
 	group.GET("/artifacts/:id/download", DownloadArtifact(g, s.db, mode))
 	group.GET("/apps", ListApps(g, s.db, mode))
 	group.GET("/apps/:id/icon", GetAppIcon(g, s.db, mode))
+	group.GET("/apps/:id/glyph", GetAppGlyph(g, s.db, mode))
 	group.POST("/apps/:id/start", StartApp(g, s.db, mode))
 	group.POST("/apps/:id/stop", StopApp(g, s.db, mode))
 	group.GET("/:id/update", GetUpdate(g, s.db, mode))

@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -163,8 +164,26 @@ func (g *Gateway) icon(ctx context.Context, a contract.Actor, r RelayRequest, w 
 	if e != nil {
 		return e
 	}
-	icon := receipt.Icon
-	root, e := os.OpenRoot(receipt.Directory)
+	return g.image(ctx, a, receipt.Directory, receipt.Icon, w)
+}
+
+// glyph serves the verified glyph of an app the actor may see, under the
+// same rules as its icon.
+func (g *Gateway) glyph(ctx context.Context, a contract.Actor, r RelayRequest, w http.ResponseWriter) error {
+	if g.Manager == nil {
+		return ErrUnavailable
+	}
+	receipt, e := g.Manager.AppGlyph(ctx, a, r.Request.AddonID, r.Request.Generation)
+	if e != nil {
+		return e
+	}
+	return g.image(ctx, a, receipt.Directory, receipt.Glyph, w)
+}
+
+// image writes a verified package image after it checks the bytes against
+// the digest of the receipt.
+func (g *Gateway) image(ctx context.Context, a contract.Actor, dir string, icon *packages.PackageIcon, w http.ResponseWriter) error {
+	root, e := os.OpenRoot(dir)
 	if e != nil {
 		return ErrUnavailable
 	}

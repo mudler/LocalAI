@@ -65,6 +65,7 @@ func newProjectFor(id string, enabled map[string][]string) *project {
 	write("dist/ui/"+id+".js", []byte("export default function mount() {}\n"))
 	write("dist/ui/"+id+".css", []byte(".x{}\n"))
 	write("dist/ui/icon.png", pngBytes)
+	write("dist/ui/glyph.png", pngBytes)
 	// The skills of the add-on, when it ships some, as the repository has them.
 	skillsLine := ""
 	src := "../../../addons/" + id + "/skills"

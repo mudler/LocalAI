@@ -341,6 +341,12 @@ var _ = Describe("package rules", func() {
 		rewrite(dir, s, nil)
 		expectCode(p.verify(dir, amd, "1.2.3"), "E_UI")
 	})
+	It("rejects a glyph that is not an image of its type", func() {
+		s := readSpec(dir)
+		find(s, "ui").get("ui/glyph.png").data = []byte("not a png")
+		rewrite(dir, s, nil)
+		expectCode(p.verify(dir, amd, "1.2.3"), "E_UI")
+	})
 	It("rejects an invalid platform layout marker or index", func() {
 		Expect(os.WriteFile(filepath.Join(dir, "oci-layout"), []byte(`{"imageLayoutVersion":"2.0.0"}`), 0o644)).To(Succeed())
 		expectCode(p.verify(dir, amd, "1.2.3"), "E_LAYOUT")

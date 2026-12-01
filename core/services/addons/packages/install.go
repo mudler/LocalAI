@@ -288,7 +288,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			return out, e
 		}
 	}
-	m, icon, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir)
 	if e != nil {
 		return out, e
 	}
@@ -308,28 +308,31 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 	if verification == "sha256+sigstore" && !catalog.IsOfficialSource(r.SourceID, r.SourceURL) {
 		signer = r.Policy.SignerLabel()
 	}
-	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Manifest: m, Icon: icon, Skills: skillFiles}}}, nil
+	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }
 
 // inspectStage reads and checks the staged tree: the manifest against the
 // host, the declared executable, UI assets, icon and skills. Both the library
 // path and the local file path end here, so one set of rules applies.
-func (i *Installer) inspectStage(dir string) (contract.Manifest, *PackageIcon, []PackageSkill, error) {
+// stagedImages are the verified images of a staged package.
+type stagedImages struct{ icon, glyph *PackageIcon }
+
+func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, []PackageSkill, error) {
 	manifestPath := filepath.Join(dir, "manifest.json")
 	manifestInfo, e := os.Lstat(manifestPath)
 	if e != nil || !manifestInfo.Mode().IsRegular() || manifestInfo.Size() > contract.DefaultLimits().ManifestBytes {
-		return contract.Manifest{}, nil, nil, ErrPackage
+		return contract.Manifest{}, stagedImages{}, nil, ErrPackage
 	}
 	b, e := os.ReadFile(manifestPath) // #nosec G304 -- path is under the add-on state root and is built from validated identifiers, never from a request
 	if e != nil {
-		return contract.Manifest{}, nil, nil, e
+		return contract.Manifest{}, stagedImages{}, nil, e
 	}
 	m, e := contract.ParseManifest(b)
 	if e != nil {
-		return contract.Manifest{}, nil, nil, e
+		return contract.Manifest{}, stagedImages{}, nil, e
 	}
 	if e = contract.ValidateManifest(m, i.Host); e != nil {
-		return contract.Manifest{}, nil, nil, e
+		return contract.Manifest{}, stagedImages{}, nil, e
 	}
 	assets := []string{m.Executable}
 	if u := m.Capabilities.UI; u != nil {
@@ -343,20 +346,25 @@ func (i *Installer) inspectStage(dir string) (contract.Manifest, *PackageIcon, [
 	for _, asset := range assets {
 		info, e := os.Lstat(filepath.Join(dir, filepath.FromSlash(asset)))
 		if e != nil || !info.Mode().IsRegular() || (asset == m.Executable && !modeBitsUnreadable && !runnable(goruntime.GOOS, info, asset, m.RunsInWSL())) {
-			return contract.Manifest{}, nil, nil, ErrPackage
+			return contract.Manifest{}, stagedImages{}, nil, ErrPackage
 		}
 	}
-	var icon *PackageIcon
+	var images stagedImages
 	if u := m.Capabilities.UI; u != nil && u.Icon != "" {
-		if icon, e = verifyIcon(dir, u.Icon); e != nil {
-			return contract.Manifest{}, nil, nil, e
+		if images.icon, e = verifyIcon(dir, u.Icon); e != nil {
+			return contract.Manifest{}, stagedImages{}, nil, e
+		}
+	}
+	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
+		if images.glyph, e = verifyImage(dir, u.Glyph, contract.GlyphTypes); e != nil {
+			return contract.Manifest{}, stagedImages{}, nil, e
 		}
 	}
 	skillFiles, e := verifySkills(dir, m)
 	if e != nil {
-		return contract.Manifest{}, nil, nil, e
+		return contract.Manifest{}, stagedImages{}, nil, e
 	}
-	return m, icon, skillFiles, nil
+	return m, images, skillFiles, nil
 }
 
 // verifyIcon opens the declared icon inside the staged package without
@@ -364,7 +372,12 @@ func (i *Installer) inspectStage(dir string) (contract.Manifest, *PackageIcon, [
 // signature of the declared type. An icon that cannot be served as an
 // immutable image is a package error, never a warning.
 func verifyIcon(dir, name string) (*PackageIcon, error) {
-	media := contract.IconTypes[strings.ToLower(filepath.Ext(name))]
+	return verifyImage(dir, name, contract.IconTypes)
+}
+
+// verifyImage is verifyIcon for an image whose extension is one of types.
+func verifyImage(dir, name string, types map[string]string) (*PackageIcon, error) {
+	media := types[strings.ToLower(filepath.Ext(name))]
 	if media == "" || !filepath.IsLocal(name) {
 		return nil, ErrPackage
 	}

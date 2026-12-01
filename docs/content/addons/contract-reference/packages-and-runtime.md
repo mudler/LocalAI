@@ -172,7 +172,8 @@ following links and requires a regular file of 1 byte to 256 KiB whose first byt
 are the signature of the declared type (PNG, WebP or JPEG). A missing, empty,
 oversize, linked or mistyped icon fails staging. The receipt records the icon's path,
 SHA-256 digest, size and media type; the host serves the icon only if the bytes still
-match that digest.
+match that digest. A declared `ui.glyph` is checked and recorded the same way, with
+PNG and WebP as the only types.
 
 HTTPS package URLs distribute uncompressed tar archives with a required catalog
 SHA256. HTTP is rejected unless an administrator explicitly sets the source's

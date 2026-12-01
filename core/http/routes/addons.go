@@ -91,13 +91,14 @@ func registerAddonRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownersh
 	// maps to them in this release.
 	group.GET("/artifacts/:id", endpoints.GetArtifact(gw, db, mode))
 	group.GET("/artifacts/:id/download", endpoints.DownloadArtifact(gw, db, mode))
-	// The Apps surface. The list and the icon are reads for every caller with
+	// The Apps surface. The list, the icon and the glyph are reads for every caller with
 	// the addons feature; the owner decides what each caller sees. Start and
 	// stop are administrator-only lifecycle changes through the same owner and
 	// operation identity as typed dispatch. No MCP tool maps to these routes
 	// in this release; the admin mutation tools are a later task.
 	group.GET("/apps", endpoints.ListApps(gw, db, mode))
 	group.GET("/apps/:id/icon", endpoints.GetAppIcon(gw, db, mode))
+	group.GET("/apps/:id/glyph", endpoints.GetAppGlyph(gw, db, mode))
 	group.POST("/apps/:id/start", endpoints.StartApp(gw, db, mode))
 	group.POST("/apps/:id/stop", endpoints.StopApp(gw, db, mode))
 	// Data recovery: backups, an explicit restore and the purge of retained

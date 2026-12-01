@@ -38,6 +38,7 @@ type appsStack struct {
 	*ownerStack
 	manager *managerpkg.Manager
 	icon    []byte
+	glyph   []byte
 	root    string
 	// frontends are the owner's own frontend and two forwarding frontends.
 	frontends map[string]http.Handler
@@ -61,14 +62,16 @@ func newAppsStack() *appsStack {
 		}
 	}
 	s.icon = append([]byte("\x89PNG\r\n\x1a\n"), []byte("icon-bytes")...)
+	s.glyph = append([]byte("\x89PNG\r\n\x1a\n"), []byte("glyph-bytes")...)
 	ctx := context.Background()
 	archives := map[string][]byte{}
 	for id, files := range map[string]map[string][]byte{
 		"notes": {
-			"manifest.json": []byte(`{"schemaVersion":1,"id":"notes","version":"1.0.0","executable":"bin/sample","os":"linux","arch":"amd64","host":{"min":1,"max":2},"api":{"min": 2, "max": 2},"protocol":{"min":1,"max":1},"dataFormat":{"min":1,"max":2},"launchMode":"always","capabilities":{"service":true,"tools":["add","list"],"ui":{"entry":"ui.js","css":["ui/style.css"],"sdk":{"min":1,"max":1},"pages":["home"],"navigation":["home"],"chatActions":["summarize"],"mainPage":"home","icon":"ui/icon.png","title":{"en":"Notes","it":"Appunti"},"description":"Keep notes."}}}`),
+			"manifest.json": []byte(`{"schemaVersion":1,"id":"notes","version":"1.0.0","executable":"bin/sample","os":"linux","arch":"amd64","host":{"min":1,"max":2},"api":{"min": 2, "max": 2},"protocol":{"min":1,"max":1},"dataFormat":{"min":1,"max":2},"featureLevel":14,"launchMode":"always","capabilities":{"service":true,"tools":["add","list"],"ui":{"entry":"ui.js","css":["ui/style.css"],"sdk":{"min":1,"max":1},"pages":["home"],"navigation":["home"],"chatActions":["summarize"],"mainPage":"home","icon":"ui/icon.png","glyph":"ui/glyph.png","title":{"en":"Notes","it":"Appunti"},"description":"Keep notes."}}}`),
 			"ui.js":         []byte("export default {};"),
 			"ui/style.css":  []byte(".notes{color:red}"),
 			"ui/icon.png":   s.icon,
+			"ui/glyph.png":  s.glyph,
 			"secret.txt":    []byte("owner only"),
 		},
 		"headless": {
@@ -106,7 +109,7 @@ func newAppsStack() *appsStack {
 	Expect(err).NotTo(HaveOccurred())
 	c := catalog.Catalog{Sources: sources, TargetOS: "linux", TargetArch: "amd64"}
 	cfg := managerpkg.OwnerConfig{InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "disk", Root: filepath.Join(root, "owner")}
-	installer := &packages.Installer{Root: filepath.Join(cfg.Root, "packages"), Catalog: c, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"}}
+	installer := &packages.Installer{Root: filepath.Join(cfg.Root, "packages"), Catalog: c, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: contract.HostFeatureLevel, OS: "linux", Arch: "amd64"}}
 	DeferCleanup(func() {
 		_ = filepath.Walk(root, func(p string, info os.FileInfo, e error) error {
 			if e == nil && info.IsDir() {
@@ -168,6 +171,7 @@ var _ = Describe("apps routes", Label("apps"), func() {
 			Expect(notes).To(HaveKeyWithValue("state", "stopped"), "no process is attached to this owner")
 			Expect(notes).To(HaveKeyWithValue("mainPage", "/app/addons/notes/home"))
 			Expect(notes).To(HaveKeyWithValue("icon", "/api/addons/apps/notes/icon?generation=1"))
+			Expect(notes).To(HaveKeyWithValue("glyph", "/api/addons/apps/notes/glyph?generation=1"))
 			Expect(notes).To(HaveKeyWithValue("hasUI", true))
 			Expect(notes).To(HaveKeyWithValue("launchMode", "always"))
 			Expect(notes).To(HaveKeyWithValue("tools", []any{"add", "list"}))
@@ -184,6 +188,7 @@ var _ = Describe("apps routes", Label("apps"), func() {
 			Expect(headless).To(HaveKeyWithValue("hasUI", false))
 			Expect(headless).NotTo(HaveKey("mainPage"), "a headless addon has no Open action")
 			Expect(headless).NotTo(HaveKey("icon"))
+			Expect(headless).NotTo(HaveKey("glyph"))
 			Expect(headless).To(HaveKeyWithValue("tools", []any{"query"}))
 
 			// Nothing of the owner's storage is emitted.
@@ -345,6 +350,30 @@ var _ = Describe("apps routes outcomes and documentation", Label("apps"), func()
 		bearerOf(s.tokens["alice"])(r)
 		s.frontends["front-a"].ServeHTTP(w, r)
 		Expect(w.Code).To(Equal(200))
+	})
+
+	It("serves the verified glyph through its own route and denies it like the icon", func() {
+		s := newAppsStack()
+		get := func(e http.Handler, path string, mutate func(*http.Request)) *httptest.ResponseRecorder {
+			r := httptest.NewRequest("GET", path, nil)
+			mutate(r)
+			w := httptest.NewRecorder()
+			e.ServeHTTP(w, r)
+			return w
+		}
+		s.each(func(name string, e http.Handler) {
+			ok := get(e, "/api/addons/apps/notes/glyph?generation=1", bearerOf(s.tokens["carol"]))
+			Expect(ok.Code).To(Equal(200), name)
+			Expect(ok.Body.Bytes()).To(Equal(s.glyph), name)
+			Expect(ok.Header().Get("Content-Type")).To(Equal("image/png"))
+			Expect(ok.Header().Get("X-Content-Type-Options")).To(Equal("nosniff"))
+			Expect(ok.Header().Get("Cache-Control")).To(ContainSubstring("no-store"))
+			for _, path := range []string{"/api/addons/apps/notes/glyph?generation=2", "/api/addons/apps/headless/glyph?generation=1", "/api/addons/apps/missing/glyph?generation=1"} {
+				Expect(get(e, path, bearerOf(s.tokens["alice"])).Code).To(Equal(403), name+" "+path)
+			}
+			Expect(get(e, "/api/addons/apps/notes/glyph", bearerOf(s.tokens["carol"])).Code).To(Equal(400))
+			Expect(get(e, "/api/addons/apps/notes/glyph?generation=1", func(*http.Request) {}).Code).To(Equal(401))
+		})
 	})
 
 	It("reports a lost start as an unknown outcome with its original operation and a lost list as unavailable", func() {

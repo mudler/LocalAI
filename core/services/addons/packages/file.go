@@ -348,7 +348,7 @@ func (i *Installer) StageFile(ctx context.Context, p, name string, progress func
 	if e != nil {
 		return out, e
 	}
-	m, icon, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir)
 	if e != nil {
 		return out, e
 	}
@@ -366,5 +366,5 @@ func (i *Installer) StageFile(ctx context.Context, p, name string, progress func
 	}
 	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{
 		Digest: "sha256:" + sum.SHA256, SourceID: zipformat.SourceID, Selection: m.Version, Reference: "file:" + SafeFileName(name),
-		Verification: zipformat.Verification, Origin: zipformat.OriginLabel, Manifest: m, Icon: icon, Skills: skillFiles}}}, nil
+		Verification: zipformat.Verification, Origin: zipformat.OriginLabel, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }

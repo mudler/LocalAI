@@ -113,4 +113,41 @@ var _ = Describe("package icons", func() {
 		_, e = stage("ui/icon.png", with("ui/icon.png", png(contract.MaxIconBytes-8+1)))
 		Expect(e).To(HaveOccurred(), "an icon one byte over the bound is refused")
 	})
+	It("records a verified glyph beside the icon, refuses a glyph without alpha and leaves it out when none is declared", func() {
+		manifestWithGlyph := func(glyph string) []byte {
+			var m contract.Manifest
+			Expect(json.Unmarshal(manifest("ui/icon.png"), &m)).To(Succeed())
+			m.FeatureLevel = 14
+			m.Capabilities.UI.Glyph = glyph
+			b, e := json.Marshal(m)
+			Expect(e).NotTo(HaveOccurred())
+			return b
+		}
+		stageGlyph := func(glyph string, files map[string][]byte) (PackageReceipt, error) {
+			i, r := fixture(archiveFiles(manifestWithGlyph(glyph), files))
+			i.Host.FeatureLevel = contract.HostFeatureLevel
+			s, e := i.Stage(context.Background(), r, nil)
+			if e != nil {
+				return PackageReceipt{}, e
+			}
+			return i.Commit(context.Background(), s)
+		}
+		icon, glyph := png(20), png(30)
+		receipt, e := stageGlyph("ui/glyph.png", map[string][]byte{"ui/main.js": []byte("export {}"), "ui/icon.png": icon, "ui/glyph.png": glyph})
+		Expect(e).NotTo(HaveOccurred())
+		sum := sha256.Sum256(glyph)
+		Expect(receipt.Glyph).To(Equal(&PackageIcon{Path: "ui/glyph.png", Digest: "sha256:" + hex.EncodeToString(sum[:]), Size: int64(len(glyph)), MediaType: "image/png"}))
+		Expect(receipt.Icon.Path).To(Equal("ui/icon.png"))
+		// Declared but not packaged, or not of its type.
+		_, e = stageGlyph("ui/glyph.png", map[string][]byte{"ui/main.js": []byte("export {}"), "ui/icon.png": icon})
+		Expect(e).To(HaveOccurred(), "missing glyph")
+		_, e = stageGlyph("ui/glyph.png", map[string][]byte{"ui/main.js": []byte("export {}"), "ui/icon.png": icon, "ui/glyph.png": []byte("not a png")})
+		Expect(e).To(HaveOccurred(), "wrong signature")
+		// A JPEG has no alpha, so it is never a glyph.
+		_, e = stageGlyph("ui/glyph.jpg", map[string][]byte{"ui/main.js": []byte("export {}"), "ui/icon.png": icon, "ui/glyph.jpg": {0xff, 0xd8, 0xff, 0}})
+		Expect(e).To(HaveOccurred(), "jpeg glyph")
+		receipt, e = stage("ui/icon.png", map[string][]byte{"ui/main.js": []byte("export {}"), "ui/icon.png": icon})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(receipt.Glyph).To(BeNil())
+	})
 })

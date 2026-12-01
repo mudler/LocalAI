@@ -403,6 +403,7 @@ definition replaces one with `"shadows": "<name>"`:
   the state of, and download, a private file result of the caller. See
   [Private file results]({{% relref "/addons/contract-reference/proposals-and-resources#private-file-results" %}}).
 - `GET /api/addons/apps`, `GET /api/addons/apps/{id}/icon?generation=N`,
+  `GET /api/addons/apps/{id}/glyph?generation=N`,
   `POST /api/addons/apps/{id}/start` and `.../stop` list and control the addons as
   apps. See [Apps]({{% relref "/addons/contract-reference/apps-and-pages#apps" %}}).
 - `GET`/`POST /api/addons/resources`, `.../resources/{resourceId}/grants`,

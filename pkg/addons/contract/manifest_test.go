@@ -273,6 +273,35 @@ var _ = Describe("Manifest", func() {
 			Expect(ValidateManifest(m, compatible())).To(Succeed(), icon)
 		}
 	})
+	It("takes a glyph with alpha at feature level 14, under the icon path rules", func() {
+		app := func(glyph string) Manifest {
+			b, e := os.ReadFile("../../../tests/addons/fixtures/contracts/app.json")
+			Expect(e).NotTo(HaveOccurred())
+			m, e := ParseManifest(b)
+			Expect(e).NotTo(HaveOccurred())
+			m.FeatureLevel = 14
+			m.Capabilities.UI.Glyph = glyph
+			return m
+		}
+		for _, glyph := range []string{"ui/glyph.png", "assets/glyph.webp"} {
+			Expect(ValidateManifest(app(glyph), compatible())).To(Succeed(), glyph)
+		}
+		// No alpha in a JPEG, and the path rules of the icon apply.
+		for _, glyph := range []string{"ui/glyph.jpg", "ui/glyph.jpeg", "ui/glyph.svg", "https://example.test/g.png", "/etc/g.png", "../g.png", "ui/main.js", "ui/main.css"} {
+			Expect(ValidateManifest(app(glyph), compatible())).NotTo(Succeed(), glyph)
+		}
+		// The glyph is a file of its own, not the icon.
+		m := app("ui/icon.png")
+		m.Capabilities.UI.Icon = "ui/icon.png"
+		Expect(ValidateManifest(m, compatible())).NotTo(Succeed())
+		// The field needs feature level 14, and an older host refuses it.
+		m = app("ui/glyph.png")
+		m.FeatureLevel = 0
+		Expect(ValidateManifest(m, compatible())).To(MatchError(ContainSubstring("must declare featureLevel 14")))
+		h := compatible()
+		h.FeatureLevel = 13
+		Expect(ValidateManifest(app("ui/glyph.png"), h)).To(MatchError("needs a newer LocalAI"))
+	})
 	It("requires the main page to be one of the declared pages", func() {
 		app := func() Manifest {
 			b, e := os.ReadFile("../../../tests/addons/fixtures/contracts/app.json")

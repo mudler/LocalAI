@@ -43,6 +43,9 @@ type PackageReceipt struct {
 	// Icon is set only when the manifest declares one and the package holds a
 	// valid immutable file of the declared type.
 	Icon *PackageIcon `json:"icon,omitempty"`
+	// Glyph is the verified glyph, under the same rule as Icon, restricted to
+	// image types with alpha.
+	Glyph *PackageIcon `json:"glyph,omitempty"`
 	// Skills lists the files of each skill the manifest declares, with their
 	// digests, so the copy into the chats' skill layer checks them again.
 	Skills []PackageSkill `json:"skills,omitempty"`

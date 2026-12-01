@@ -106,6 +106,18 @@ var _ = Describe("apps list", func() {
 		s.Receipt.Icon = nil
 		Expect(Build([]Snapshot{s}, false)[0].Icon).To(BeEmpty())
 	})
+	It("links a verified glyph by the generation, and never one the receipt did not verify", func() {
+		ui := page("home")
+		ui.Glyph = "ui/glyph.png"
+		s := snapshot("notes", true, "running", ui)
+		Expect(Build([]Snapshot{s}, false)[0].Glyph).To(BeEmpty(), "no verified glyph, no link")
+		s.Receipt.Glyph = &packages.PackageIcon{Path: "ui/glyph.png", Digest: "sha256:cccc", Size: 10, MediaType: "image/png"}
+		Expect(Build([]Snapshot{s}, false)[0].Glyph).To(Equal("/api/addons/apps/notes/glyph?generation=3"))
+		// A receipt glyph for another path than the manifest names is not linked.
+		s.Receipt.Glyph.Path = "ui/other.png"
+		Expect(Build([]Snapshot{s}, false)[0].Glyph).To(BeEmpty())
+		Expect(Build([]Snapshot{snapshot("plain", true, "running", page("home"))}, false)[0].Glyph).To(BeEmpty())
+	})
 	It("describes the immutable UI assets of an enabled addon by the package digest and never otherwise", Label("assets"), func() {
 		hex := strings.Repeat("ab", 32)
 		ui := page("home")

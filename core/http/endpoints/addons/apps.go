@@ -74,6 +74,31 @@ func ListApps(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 // @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
 // @Router /api/addons/apps/{id}/icon [get]
 func GetAppIcon(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	return appImage(g, db, "icon", opts)
+}
+
+// GetAppGlyph serves the verified glyph of an app.
+// @Summary Read the glyph of an addon app
+// @Description Streams the immutable glyph image of the app at the generation named in the query: the mark of the icon alone, one colour on a transparent canvas, which the UI draws as a mask in the text colour. The rules are those of the icon route: the image comes from the verified package on the owner, is served only for an app the caller may see at the listed generation, and an unknown app, a hidden app, an app without a verified glyph and a stale generation give the same 403. The response is an image with X-Content-Type-Options nosniff and Cache-Control private, no-store.
+// @Tags Addons
+// @Produce image/png
+// @Produce image/webp
+// @Param id path string true "Addon ID"
+// @Param generation query integer true "Installed generation from the apps list"
+// @Success 200 {string} string "Glyph bytes"
+// @Header 200 {string} X-Content-Type-Options "nosniff"
+// @Header 200 {string} Cache-Control "private, no-store"
+// @Failure 400 {object} AddonErrorResponse "Missing or malformed generation"
+// @Failure 401 {object} AddonErrorResponse "Named authentication required"
+// @Failure 403 {object} AddonErrorResponse "Feature denied, or the app is unknown, hidden, has no glyph or the generation is stale"
+// @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
+// @Router /api/addons/apps/{id}/glyph [get]
+func GetAppGlyph(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	return appImage(g, db, "glyph", opts)
+}
+
+// appImage relays a verified image of an app, kind "icon" or "glyph".
+func appImage(g *gateway.Gateway, db *gorm.DB, kind string, opts []Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
 		privateHeaders(c)
@@ -92,8 +117,8 @@ func GetAppIcon(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFun
 		if _, e = rand.Read(raw[:]); e != nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		request := contract.Request{OperationID: "i" + hex.EncodeToString(raw[:]), AddonID: c.Param("id"), Generation: generation, Action: "app-icon"}
-		e = g.Relay(c.Request().Context(), a, gateway.RelayRequest{Request: request, Kind: "icon"}, c.Response())
+		request := contract.Request{OperationID: "i" + hex.EncodeToString(raw[:]), AddonID: c.Param("id"), Generation: generation, Action: "app-" + kind}
+		e = g.Relay(c.Request().Context(), a, gateway.RelayRequest{Request: request, Kind: kind}, c.Response())
 		if e != nil {
 			if c.Response().Committed {
 				panic(http.ErrAbortHandler)

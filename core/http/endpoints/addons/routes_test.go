@@ -191,7 +191,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 				reads[r.Path] = true
 			}
 		}
-		Expect(reads).To(Equal(map[string]bool{"/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/:id/assets/:digest/*": true,
+		Expect(reads).To(Equal(map[string]bool{"/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
 			"/api/addons/:id/recovery":  true,
 			"/api/addons/:id/update":    true,
 			"/api/addons/host-grants":   true,
@@ -284,7 +284,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			return w.Code
 		}
 		start := `{"operationId":"op","generation":1}`
-		for _, path := range []string{"/api/addons/apps", "/api/addons/apps/sample/icon?generation=1"} {
+		for _, path := range []string{"/api/addons/apps", "/api/addons/apps/sample/icon?generation=1", "/api/addons/apps/sample/glyph?generation=1"} {
 			Expect(do("GET", path, "", func(r *http.Request) {})).To(Equal(http.StatusUnauthorized), path)
 			Expect(do("GET", path, "", func(r *http.Request) { forged(r) })).To(Equal(http.StatusUnauthorized), path)
 			Expect(do("GET", path, "", bearer("plain"))).To(Equal(http.StatusForbidden), path)

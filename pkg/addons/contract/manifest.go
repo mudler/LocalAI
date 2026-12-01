@@ -91,6 +91,10 @@ func (p *OSSettings) validate(goos, arch string) error {
 // IconTypes maps the extensions an icon may have to their media type.
 var IconTypes = map[string]string{".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 
+// GlyphTypes maps the extensions a glyph may have to their media type. The
+// host uses the alpha of a glyph as a mask, so only types with alpha qualify.
+var GlyphTypes = map[string]string{".png": "image/png", ".webp": "image/webp"}
+
 type VersionRange struct {
 	Min uint64 `json:"min"`
 	Max uint64 `json:"max"`
@@ -141,7 +145,9 @@ func (r VersionRange) isHostAPI() bool {
 // Level 12: capabilities.events (event types an add-on reports to watches) and
 // capabilities.connector.kinds[].actions (buttons on a message).
 // Level 13: optional resource preparation actions and per-invocation progress readers.
-const HostFeatureLevel uint64 = 13
+// Level 14: capabilities.ui.glyph (a one-colour mark the host draws in the
+// text colour, beside the tile icon).
+const HostFeatureLevel uint64 = 14
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -180,6 +186,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
+		return 14
+	}
 	for _, d := range m.Capabilities.ToolDefinitions {
 		if d.Preparation != nil || d.Progress {
 			return 13
@@ -503,6 +512,11 @@ type UI struct {
 	MainPage string `json:"mainPage,omitempty"`
 	// Icon is a packaged immutable image, never a URL.
 	Icon string `json:"icon,omitempty"`
+	// Glyph is an optional packaged image of the icon's mark alone: one
+	// colour on a transparent canvas. The host uses its alpha as a mask and
+	// draws it in the text colour, where a coloured tile would not fit (a chat
+	// composer button). Feature level 14.
+	Glyph string `json:"glyph,omitempty"`
 	// Title and Description are plain text, either one string or a map of
 	// BCP 47 language tag to string.
 	Title       *Localized `json:"title,omitempty"`
@@ -725,6 +739,12 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 			if !ValidIconPath(u.Icon) || seen[u.Icon] {
 				return fmt.Errorf("invalid UI icon")
 			}
+			seen[u.Icon] = true
+		}
+		if u.Glyph != "" {
+			if !ValidGlyphPath(u.Glyph) || seen[u.Glyph] {
+				return fmt.Errorf("invalid UI glyph")
+			}
 		}
 		if u.Title != nil && !u.Title.valid(MaxTitleChars) || u.Description != nil && !u.Description.valid(MaxDescriptionChars) {
 			return fmt.Errorf("invalid UI title or description")
@@ -757,6 +777,12 @@ var languageTag = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`)
 // image type. A URL, an absolute path and a traversal never are.
 func ValidIconPath(p string) bool {
 	return len(p) <= maxAssetPath && IconTypes[strings.ToLower(path.Ext(p))] != "" && relativePath(p)
+}
+
+// ValidGlyphPath reports whether p is a package-relative path of an image
+// type with alpha. A URL, an absolute path and a traversal never are.
+func ValidGlyphPath(p string) bool {
+	return len(p) <= maxAssetPath && GlyphTypes[strings.ToLower(path.Ext(p))] != "" && relativePath(p)
 }
 
 // ValidPlainText reports whether s is non-empty display text of at most max

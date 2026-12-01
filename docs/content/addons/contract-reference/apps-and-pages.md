@@ -60,6 +60,11 @@ verified package, relayed from the owner, with `X-Content-Type-Options: nosniff`
 the manifest names. A stale generation, an unknown or hidden app and an app without a
 verified icon give the same 403.
 
+`glyph` is `/api/addons/apps/{id}/glyph?generation=N` when the manifest declares
+`ui.glyph` and the receipt verified it. The route has the rules and headers of the
+icon route. The UI uses the glyph as a CSS mask in the text colour in the chat
+composer buttons, and the outlined first letter of the title when there is none.
+
 ### Start and stop
 
 `POST /api/addons/apps/{id}/start` and `.../stop` take

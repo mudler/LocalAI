@@ -258,7 +258,7 @@ func verifyLoaded(l *leg, rec *Receipt, platform, version string, cfg *Platforms
 		}
 	}
 	if u := m.Capabilities.UI; u != nil {
-		for _, a := range append(append([]string{u.Entry}, u.CSS...), u.Icon) {
+		for _, a := range append(append([]string{u.Entry}, u.CSS...), u.Icon, u.Glyph) {
 			if a == "" {
 				continue
 			}
@@ -268,6 +268,11 @@ func verifyLoaded(l *leg, rec *Receipt, platform, version string, cfg *Platforms
 		}
 		if u.Icon != "" {
 			if err := checkIcon(u.Icon, byName[u.Icon].data); err != nil {
+				return nil, err
+			}
+		}
+		if u.Glyph != "" {
+			if err := checkGlyph(u.Glyph, byName[u.Glyph].data); err != nil {
 				return nil, err
 			}
 		}
@@ -400,9 +405,18 @@ func sortedKeys[V any](m map[string]V) []string {
 // checkIcon applies the installer's icon rule at build time, so that a
 // package whose icon the host would refuse is never published.
 func checkIcon(name string, b []byte) error {
-	media := contract.IconTypes[strings.ToLower(path.Ext(name))]
+	return checkImage("icon", name, contract.IconTypes[strings.ToLower(path.Ext(name))], b)
+}
+
+// checkGlyph applies the installer's glyph rule: an icon rule with only the
+// types that have alpha.
+func checkGlyph(name string, b []byte) error {
+	return checkImage("glyph", name, contract.GlyphTypes[strings.ToLower(path.Ext(name))], b)
+}
+
+func checkImage(kind, name, media string, b []byte) error {
 	if media == "" || len(b) == 0 || int64(len(b)) > contract.MaxIconBytes {
-		return fail("E_UI", "icon %q has an unsupported type or size", name)
+		return fail("E_UI", "%s %q has an unsupported type or size", kind, name)
 	}
 	ok := false
 	switch media {
@@ -414,7 +428,7 @@ func checkIcon(name string, b []byte) error {
 		ok = len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP"
 	}
 	if !ok {
-		return fail("E_UI", "icon %q does not have the signature of its type", name)
+		return fail("E_UI", "%s %q does not have the signature of its type", kind, name)
 	}
 	return nil
 }

@@ -724,7 +724,7 @@ func (c *Carrier) relayBudget(kind string) (int64, error) {
 		return l.Bytes, nil
 	case "progress", "status":
 		return l.ProgressBytes, nil
-	case "asset", "icon":
+	case "asset", "icon", "glyph":
 		return l.AssetBytes, nil
 	case "json":
 		return min(l.Bytes, 2<<20), nil

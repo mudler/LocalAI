@@ -353,6 +353,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/addons/artifacts/:id/download", FeatureAddons},
 	{"GET", "/api/addons/apps", FeatureAddons},
 	{"GET", "/api/addons/apps/:id/icon", FeatureAddons},
+	{"GET", "/api/addons/apps/:id/glyph", FeatureAddons},
 	{"POST", "/api/addons/apps/:id/start", FeatureAddons},
 	{"POST", "/api/addons/apps/:id/stop", FeatureAddons},
 	{"GET", "/api/addons/:id/assets/:digest/*", FeatureAddons},

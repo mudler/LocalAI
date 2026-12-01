@@ -230,6 +230,9 @@ func cmdBuild(args []string) error {
 		if u.Icon != "" {
 			declared = append(declared, u.Icon)
 		}
+		if u.Glyph != "" {
+			declared = append(declared, u.Glyph)
+		}
 		have := map[string]bool{}
 		for _, f := range ui {
 			have[f.name] = true
