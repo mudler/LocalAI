@@ -143,6 +143,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/chats/draft/tools", FeatureChats},
 	{"GET", "/api/chats/draft/addons", FeatureChats},
 	{"GET", "/api/chats/draft/egress", FeatureChats},
+	{"GET", "/api/chats/draft/reach", FeatureChats},
 	{"GET", "/api/chats/:id/addons", FeatureChats},
 	{"PUT", "/api/chats/:id/addons", FeatureChats},
 	// The plugin switches of a chat are part of the chat; the route also
@@ -155,6 +156,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/chats/:id/sandbox-profile", FeatureChats},
 	{"PUT", "/api/chats/:id/sandbox-profile", FeatureChats},
 	{"GET", "/api/chats/:id/egress", FeatureChats},
+	{"GET", "/api/chats/:id/reach", FeatureChats},
 	{"PUT", "/api/chats/:id/egress", FeatureChats},
 	{"DELETE", "/api/chats/:id/egress/rules/:host/:port", FeatureChats},
 	{"POST", "/api/chats/:id/egress/consent", FeatureChats},

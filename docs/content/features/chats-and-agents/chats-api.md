@@ -293,6 +293,33 @@ time the backend took to read the prompt; both only when the backend reports
 timings), `model` (the model of the request) and `node` (the worker that
 served it, only when the server runs with `--expose-node-header`).
 
+### Where the data of a chat goes
+
+`GET /api/chats/{id}/reach` returns the privacy level of a chat and the facts
+behind it, the ones that decide the level first. `GET /api/chats/draft/reach`
+answers for a chat that does not exist yet and takes the same query as
+`GET /api/chats/draft/addons`, plus `mcp_off`. The rules are in [Where the
+data of a chat goes]({{% relref "/features/chats-and-agents/chats#where-the-data-of-a-chat-goes" %}}).
+
+```bash
+curl -s localhost:8080/api/chats/<id>/reach
+# {"level":"tools","reasons":[
+#   {"code":"addon","level":"tools","subject":"ssh","title":"SSH","count":1,"unknown":true,"change":"addon"},
+#   {"code":"web","level":"tools","subject":"web","detail":"builtin","change":"tools"},
+#   {"code":"model_local","level":"local","subject":"qwen3-8b","detail":"llama-cpp","count":1,"change":"model"}]}
+```
+
+`level` is `local`, `tools` or `remote`. Each reason has a `code` (for example
+`model_proxy`, `web`, `addon`, `shell_network`), the `level` it gives alone,
+and, when they apply, the `subject` (a model, an add-on, a tool group), a
+`title`, a `detail` (a backend or a network preset), `via` (how a model was
+reached: `alias`, `failover`, `router`, ...), `upstream` (the host of a proxy,
+for administrators only), a `count`, `unknown` (the destination could not be
+established) and `change` (where it can be changed: `model`, `tools`,
+`network`, `addon`, `connectors`, `settings`). The request builds the chat's
+tool list, so it costs what `GET /api/chats/{id}/tools` costs: read it again
+when the chat's model or tools change, not on a timer.
+
 ## The status line
 
 The line under the composer shows what the chat is doing now, as one word:

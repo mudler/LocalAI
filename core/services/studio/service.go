@@ -28,6 +28,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/contextfiles"
+	"github.com/mudler/LocalAI/core/services/studio/datareach"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/egress/audit"
 	"github.com/mudler/LocalAI/core/services/studio/files"
@@ -280,6 +281,17 @@ type Deps struct {
 	// proxy), so a cost shown to the person can say that the tokens leave the
 	// server. Nil: no model is remote.
 	RemoteModel func(model string) bool
+	// ModelReach lists every model a request to model can reach, with where
+	// it runs (see datareach.ModelHop). Nil: no model is known, so a chat is
+	// never shown as local only.
+	ModelReach func(model string) []datareach.ModelHop
+	// HelperModels names the helper models of the tool groups that call one,
+	// by group: media (the vision and transcription models a chat on
+	// chatModel would use) and collections (the embedding model). Nil: none.
+	HelperModels func(chatModel string) map[string][]string
+	// RemoteModels names the models of this instance that are served through
+	// a proxy backend. Nil: none.
+	RemoteModels func() []string
 	// Persistent is true when the store keeps conversations across a restart.
 	Persistent bool
 	// SuggestionsDefault says whether the assistant may offer things (to save a

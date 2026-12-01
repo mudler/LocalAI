@@ -3620,3 +3620,55 @@ type ChatsIncognito struct {
 	Policy   string `json:"policy"`
 	MaxLevel string `json:"max_level"`
 }
+
+// ChatsReach says where the data of a chat can go.
+type ChatsReach struct {
+	// Level is local (the model runs on this server or its cluster and
+	// nothing on in the chat is known to send data outside), tools (the model
+	// is local, but tools that are on can send data to other services, or it
+	// is not known that they cannot) or remote (the model, or a model the
+	// request can be handed to, is served outside this server, or where it
+	// runs is not known). Remote wins over tools; nothing unknown is local.
+	Level string `json:"level" enums:"local,tools,remote" example:"tools"`
+	// Reasons are the facts behind the level, the ones that decide it first.
+	Reasons []ChatsReachReason `json:"reasons"`
+}
+
+// ChatsReachReason is one fact behind the level of a chat.
+type ChatsReachReason struct {
+	// Code says what the fact is: model_local, model_proxy, model_unknown,
+	// model_external, model_too_deep, model_tools, web, shell_host,
+	// shell_network, shell_rules, shell_unenforced, shell_offline, addon,
+	// mcp_server, mcp_connector, helper_model, client_tools, saved_agents,
+	// admin_tools, unknown_group or no_tools.
+	Code string `json:"code" example:"addon"`
+	// Level is the level this fact alone gives.
+	Level string `json:"level" enums:"local,tools,remote" example:"tools"`
+	// Subject is what the fact is about: a model, an add-on ID, a tool group,
+	// an MCP server or connector.
+	Subject string `json:"subject,omitempty" example:"ssh"`
+	// Title is the display name of an add-on or a connector (Subject is
+	// then its ID).
+	Title string `json:"title,omitempty" example:"SSH"`
+	// Detail is the backend of a model, or the network preset of the
+	// commands.
+	Detail string `json:"detail,omitempty" example:"llama-cpp"`
+	// Via says how a model was reached from the chat's model: alias,
+	// vision_alias, failover, router, router_fallback, router_classifier or
+	// pipeline. Empty for the chat's own model.
+	Via string `json:"via,omitempty"`
+	// Group is the tool group of a helper model: media or collections.
+	Group string `json:"group,omitempty"`
+	// Upstream is the host a proxy backend forwards to. Only administrators
+	// get it.
+	Upstream string `json:"upstream,omitempty" example:"api.example.com"`
+	// Count is the number of connections of an add-on, of hosts the chat
+	// allowed, of models a chain reaches or of remote models.
+	Count int `json:"count,omitempty" example:"1"`
+	// Unknown is true when the destination could not be established and the
+	// level is the cautious one.
+	Unknown bool `json:"unknown,omitempty"`
+	// Change says where the person can change it: model, tools, network,
+	// addon, connectors or settings. Empty when nowhere.
+	Change string `json:"change,omitempty" example:"addon"`
+}
