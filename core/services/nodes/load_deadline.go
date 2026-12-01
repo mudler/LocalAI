@@ -139,7 +139,13 @@ type loadDeadline struct {
 	phase        string
 	phaseBudget  time.Duration
 	phaseStarted time.Time
-	progressed   bool
+	// startExpiry is when the starting budget of the hold runs out. Staging
+	// keeps it until its first progress (see EnterPhase).
+	startExpiry time.Time
+	// untilFirstProgress is set while a staging phase waits for its first
+	// progress under the rest of the starting budget. The first Observe
+	// replaces that budget with the stall window.
+	untilFirstProgress bool
 }
 
 // loadDeadlineKey retrieves the active loadDeadline from a context chain.
@@ -226,6 +232,7 @@ func newLoadDeadlineContextWithClock(parent context.Context, base, stall, absolu
 		stagingStall: stall,
 		quantum:      progressQuantum(stall),
 		expiry:       now.Add(base),
+		startExpiry:  now.Add(base),
 		hardExpiry:   now.Add(absoluteMax),
 		absoluteMax:  absoluteMax,
 		cancel:       cancel,
@@ -273,9 +280,12 @@ func (d *loadDeadline) fire() {
 		return
 	}
 	d.stopped = true
-	cause := &LoadPhaseTimeoutError{Phase: d.phase, Budget: d.stall, Progressed: d.progressed}
-	if !d.progressed {
-		cause.Budget = d.phaseBudget
+	// Progress that moved the expiry makes the stall window the budget that
+	// ran out. Progress that did not (early in a phase with a long budget)
+	// leaves the phase budget as the one that ran out.
+	cause := &LoadPhaseTimeoutError{Phase: d.phase, Budget: d.phaseBudget}
+	if d.extensions > 0 {
+		cause.Budget, cause.Progressed = d.stall, true
 	}
 	if !d.clock.Now().Before(d.hardExpiry) {
 		// The phase expiry was clamped to the cap: say so, or the message
@@ -299,7 +309,9 @@ func (d *loadDeadline) stop() {
 
 // Observe records that real work happened, pushing the expiry out by a full
 // stall window. It never pulls the expiry in, so it cannot shorten the base
-// budget, and it never pushes past the absolute cap.
+// budget, and it never pushes past the absolute cap. The one exception is the
+// first progress of a staging phase that waited under the rest of the starting
+// budget: from then on the stall window applies.
 func (d *loadDeadline) Observe() {
 	if d == nil {
 		return
@@ -313,7 +325,6 @@ func (d *loadDeadline) Observe() {
 	}
 	// Coarsen: the byte callback fires per read, we only need per-quantum.
 	if !d.lastObserve.IsZero() && now.Sub(d.lastObserve) < d.quantum {
-		d.progressed = true
 		return
 	}
 	d.lastObserve = now
@@ -322,18 +333,25 @@ func (d *loadDeadline) Observe() {
 	if next.After(d.hardExpiry) {
 		next = d.hardExpiry
 	}
-	if !next.After(d.expiry) {
+	if d.untilFirstProgress {
+		d.untilFirstProgress = false
+	} else if !next.After(d.expiry) {
 		return
 	}
 	d.expiry = next
 	d.extensions++
-	d.progressed = true
 	d.timer.Reset(next.Sub(now))
 }
 
 // EnterPhase starts a new phase of the load: the clock restarts and the phase
 // gets budget, which is also how long it may go without progress once it
 // reported some. A non-positive budget selects the staging stall window.
+//
+// Until its first progress, a phase with no budget of its own (staging) gets
+// the larger of the stall window and what is left of the starting budget of
+// the hold. Before the first byte moves, the worker may answer a HEAD only
+// after it hashed a large staged file, which reports nothing for minutes; that
+// time always counted against the starting budget, not the stall window.
 //
 // Unlike Observe, EnterPhase may pull the expiry in: the budget of the new
 // phase replaces whatever was left of the previous one. A phase that runs for
@@ -343,24 +361,27 @@ func (d *loadDeadline) EnterPhase(phase string, budget time.Duration) {
 	if d == nil {
 		return
 	}
-	if budget <= 0 {
-		budget = d.stagingStall
-	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopped {
 		return
 	}
 	now := d.clock.Now()
+	stall, initial := budget, budget
+	d.untilFirstProgress = false
+	if budget <= 0 {
+		stall = d.stagingStall
+		initial = max(stall, d.startExpiry.Sub(now))
+		d.untilFirstProgress = initial > stall
+	}
 	d.phase = phase
-	d.phaseBudget = budget
+	d.phaseBudget = initial
 	d.phaseStarted = now
-	d.progressed = false
 	d.extensions = 0
-	d.stall = budget
-	d.quantum = progressQuantum(budget)
+	d.stall = stall
+	d.quantum = progressQuantum(stall)
 	d.lastObserve = time.Time{}
-	next := now.Add(budget)
+	next := now.Add(initial)
 	if next.After(d.hardExpiry) {
 		next = d.hardExpiry
 	}

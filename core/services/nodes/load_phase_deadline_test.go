@@ -186,6 +186,73 @@ var _ = Describe("phase-based cold-load deadline", func() {
 		Expect(ctx.Err()).To(MatchError(context.DeadlineExceeded))
 	})
 
+	It("gives staging the rest of the starting budget until the first progress", func() {
+		// A worker that hashes a large staged file before it answers the first
+		// HEAD reports no progress for minutes. Until the first progress,
+		// staging keeps what is left of the starting budget, as it did before
+		// staging had a phase of its own.
+		ctx, cancel := newCtx(30*time.Minute, 5*time.Minute, 24*time.Hour)
+		defer cancel()
+		d := deadlineOf(ctx)
+
+		clock.Advance(2 * time.Minute)
+		d.EnterPhase(LoadJobStateStaging, 0)
+		_, _, budget := d.Phase()
+		Expect(budget).To(Equal(28*time.Minute), "the rest of the starting budget")
+		clock.Advance(20 * time.Minute)
+		Expect(ctx.Err()).ToNot(HaveOccurred(), "silence before the first progress is not a stall")
+
+		// Once bytes move, the stall window applies again.
+		d.Observe()
+		clock.Advance(4 * time.Minute)
+		Expect(ctx.Err()).ToNot(HaveOccurred())
+		clock.Advance(2 * time.Minute)
+		Expect(ctx.Err()).To(MatchError(context.DeadlineExceeded))
+
+		var pe *LoadPhaseTimeoutError
+		Expect(errors.As(context.Cause(ctx), &pe)).To(BeTrue())
+		Expect(pe.Phase).To(Equal(LoadJobStateStaging))
+		Expect(pe.Progressed).To(BeTrue())
+		Expect(pe.Budget).To(Equal(5 * time.Minute))
+	})
+
+	It("gives staging at least the stall window when little of the starting budget is left", func() {
+		ctx, cancel := newCtx(30*time.Minute, 5*time.Minute, 24*time.Hour)
+		defer cancel()
+		d := deadlineOf(ctx)
+
+		clock.Advance(28 * time.Minute)
+		d.EnterPhase(LoadJobStateStaging, 0)
+		clock.Advance(4 * time.Minute)
+		Expect(ctx.Err()).ToNot(HaveOccurred())
+		clock.Advance(2 * time.Minute)
+		Expect(ctx.Err()).To(MatchError(context.DeadlineExceeded))
+
+		var pe *LoadPhaseTimeoutError
+		Expect(errors.As(context.Cause(ctx), &pe)).To(BeTrue())
+		Expect(pe.Progressed).To(BeFalse())
+		Expect(pe.Budget).To(Equal(5 * time.Minute))
+	})
+
+	It("reports the budget of the phase when progress did not move the expiry", func() {
+		// Progress early in the pending phase does not push the expiry past
+		// the phase budget, so the budget that ran out is the phase budget,
+		// not the stall window.
+		ctx, cancel := newCtx(30*time.Minute, 5*time.Minute, 24*time.Hour)
+		defer cancel()
+		d := deadlineOf(ctx)
+
+		d.Observe()
+		clock.Advance(31 * time.Minute)
+		Expect(ctx.Err()).To(MatchError(context.DeadlineExceeded))
+
+		var pe *LoadPhaseTimeoutError
+		Expect(errors.As(context.Cause(ctx), &pe)).To(BeTrue())
+		Expect(pe.Phase).To(Equal(LoadJobStatePending))
+		Expect(pe.Budget).To(Equal(30 * time.Minute))
+		Expect(pe.Progressed).To(BeFalse())
+	})
+
 	It("never lets progress or a phase budget pass the absolute cap", func() {
 		ctx, cancel := newCtx(time.Hour, time.Minute, 3*time.Hour)
 		defer cancel()
