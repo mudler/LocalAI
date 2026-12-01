@@ -290,6 +290,11 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		// access. The signature covers it.
 		if b, ok := m.Binding(); ok {
 			r = r.WithContext(hostops.WithBinding(r.Context(), b))
+			// The connection the frontend chose for the chat. The owner
+			// still checks it against the chat's enabled set.
+			if m.Connection != "" {
+				r = r.WithContext(WithConnection(r.Context(), m.Connection))
+			}
 		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
@@ -830,6 +835,9 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 	m := ForwardedRequest{PeerID: c.config.InstanceID, Audience: audience, Actor: a, OperationID: wire.Request.OperationID, Nonce: hex.EncodeToString(nonce[:]), ExpiresAt: time.Now().Add(30 * time.Second), Body: body}
 	if b, ok := hostops.BindingOf(ctx); ok {
 		m.Chat = &b
+		// The owner trusts a connection without a chat as is, so the
+		// frontend sends one only for a chat, where the owner checks it.
+		m.Connection = ConnectionOverride(ctx)
 	}
 	// Only a host access call carries the mark, whatever the context holds.
 	m.HumanSurface = wire.HostGrants != nil && HumanSurfaceOf(ctx)

@@ -2292,7 +2292,9 @@
           "preselects only grantable install defaults and binds them to the approval",
           "accepts a reviewed library under the lock without passing grant requests",
           "persists a search-index default and dispatches only its declared action through the owner",
-          "carries a published report receipt when the original payload barely fits the SDK limit"
+          "carries a published report receipt when the original payload barely fits the SDK limit",
+          "carries the chosen connection signed, only with a chat",
+          "gives the owner the connection the frontend chose for the chat"
         ]
       },
       {
@@ -3955,7 +3957,9 @@
           "accepts a reviewed library under the lock without passing grant requests",
           "persists a search-index default and dispatches only its declared action through the owner",
           "never invokes a legacy UI read named tool-progress, even if the polling frontend requested it",
-          "carries a published report receipt when the original payload barely fits the SDK limit"
+          "carries a published report receipt when the original payload barely fits the SDK limit",
+          "carries the chosen connection signed, only with a chat",
+          "gives the owner the connection the frontend chose for the chat"
         ]
       },
       {

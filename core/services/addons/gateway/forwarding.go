@@ -40,6 +40,14 @@ type ForwardedRequest struct {
 	// receives. Nil (omitted) for a call that no chat made, so such a
 	// request signs as before.
 	Chat *hostops.Binding `json:"chat,omitempty"`
+	// Connection is the binding the frontend chose for a credentialed call of
+	// that chat (see WithConnection). It is covered by the signature and is
+	// sent only together with Chat: the owner checks it against the
+	// connections the chat enables now, so it cannot widen access. Without
+	// it a chat that enables several connections of an add-on cannot run a
+	// forwarded call. Empty (omitted) otherwise, so such a request signs as
+	// before.
+	Connection string `json:"connection,omitempty"`
 	// HumanSurface says the receiving frontend found the request to come from
 	// the administrator's own browser tab (see WithHumanSurface). It is
 	// covered by the signature and the owner honors it only for a host access
@@ -90,6 +98,9 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 		return denied()
 	}
 	if message.Chat != nil && !message.Chat.Valid() {
+		return denied()
+	}
+	if message.Connection != "" && (message.Chat == nil || len(message.Connection) > 256) {
 		return denied()
 	}
 	a := message.Actor
