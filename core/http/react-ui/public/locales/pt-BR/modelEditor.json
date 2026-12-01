@@ -540,6 +540,7 @@
       },
       "adaptive": {
         "label": "Tamanho de rascunho adaptativo",
+        "default": "ativado com um modelo de rascunho, desativado nos outros casos",
         "hint": "Escolhe a cada passo quantos tokens cada requisição rascunha, pela aceitação e pelo tempo de passo medidos, e pausa o rascunho enquanto ele não compensa. Ajuda um modelo de rascunho em chat e prosa. Pode ficar mais lento com rascunho n-gram em edições de código com 4 ou mais requisições em paralelo."
       }
     },

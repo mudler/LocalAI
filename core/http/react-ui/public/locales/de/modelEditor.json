@@ -504,6 +504,7 @@
             },
             "adaptive": {
                 "label": "Adaptive Entwurfslänge",
+                "default": "an mit einem Entwurfsmodell, sonst aus",
                 "hint": "Wählt bei jedem Schritt, wie viele Tokens jede Anfrage entwirft, nach der gemessenen Annahmerate und Schrittzeit, und pausiert Entwürfe, solange sie sich nicht lohnen. Hilft einem Entwurfsmodell bei Chat und Fließtext. Kann mit N-Gramm-Entwürfen bei Code-Änderungen ab 4 parallelen Anfragen langsamer sein."
             }
         },

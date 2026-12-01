@@ -110,6 +110,7 @@ export default function DraftingSection({ schema, engine, model, values, more, p
     ...d.adaptive,
     label: t('engineSettings.drafting.adaptive.label'),
     doc: t('engineSettings.drafting.adaptive.hint', { defaultValue: d.adaptive.doc }),
+    defaultText: t('engineSettings.drafting.adaptive.default', { defaultValue: '' }),
   }
   const fields = mode && shown !== d.modes[0].id
     ? [...(adaptiveItem ? [adaptiveItem] : []), ...mode.fields.map(fieldOf).filter(Boolean), ...(streamsItem ? [streamsItem] : [])]

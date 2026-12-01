@@ -415,6 +415,7 @@
             },
             "adaptive": {
                 "label": "Uyarlanabilir taslak uzunluğu",
+                "default": "taslak modelle açık, diğer durumlarda kapalı",
                 "hint": "Her adımda her isteğin kaç token taslaklayacağını ölçülen kabul oranına ve adım süresine göre seçer, kazandırmadığı sürece taslağı durdurur. Sohbet ve düz metinde taslak modele yardımcı olur. Kod düzenlemelerinde n-gram taslakla 4 veya daha fazla paralel istekte daha yavaş olabilir."
             }
         },

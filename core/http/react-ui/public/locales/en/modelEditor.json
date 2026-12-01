@@ -540,6 +540,7 @@
             },
             "adaptive": {
                 "label": "Adaptive draft length",
+                "default": "on with a draft model, off otherwise",
                 "hint": "Picks how many tokens each request drafts at every step, from the measured acceptance and step time, and stops drafting while it does not pay. Helps a draft model on chat and prose. Can be slower with n-gram drafting on code edits at 4 or more parallel requests."
             }
         },

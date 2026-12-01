@@ -789,7 +789,7 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(res.Warnings).To(ConsistOf(ContainSubstring(`"spec_max_streams" is read by LocalAI`)))
 		})
 
-		It("draws the adaptive draft length as a toggle of the section, off by default", func() {
+		It("draws the adaptive draft length as a toggle of the section, on by default only with a draft model", func() {
 			d := engine.Schema().Drafting
 			Expect(d.AdaptiveKey).To(Equal("spec_adaptive"))
 			var f es.Flag
@@ -799,9 +799,10 @@ var _ = Describe("the llama.cpp engine", func() {
 				}
 			}
 			Expect(f.Type).To(Equal(es.TypeBool))
-			Expect(f.Default).To(Equal("off"))
+			Expect(f.Default).To(Equal("on with a draft model, off otherwise"))
 			Expect(f.LocalAIOnly).To(BeTrue())
 			Expect(f.Doc).To(ContainSubstring("n-gram"))
+			Expect(f.Doc).To(ContainSubstring("When not set, it is on for a draft model"))
 		})
 
 		It("refuses an adaptive key that is not a bool flag of the drafting group", func() {

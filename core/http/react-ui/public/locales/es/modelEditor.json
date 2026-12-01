@@ -504,6 +504,7 @@
             },
             "adaptive": {
                 "label": "Longitud de borrador adaptativa",
+                "default": "activada con un modelo borrador, desactivada en otro caso",
                 "hint": "Elige en cada paso cuántos tokens propone cada solicitud, según la aceptación y el tiempo de paso medidos, y pausa el borrador mientras no compensa. Ayuda a un modelo borrador en chat y prosa. Puede ser más lento con borradores n-gram en ediciones de código con 4 o más solicitudes en paralelo."
             }
         },

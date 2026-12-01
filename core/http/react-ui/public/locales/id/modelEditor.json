@@ -540,6 +540,7 @@
             },
             "adaptive": {
                 "label": "Panjang draf adaptif",
+                "default": "aktif dengan model draf, selain itu nonaktif",
                 "hint": "Memilih berapa token yang didraf setiap permintaan di tiap langkah, dari tingkat penerimaan dan waktu langkah yang diukur, dan menghentikan draf selama tidak menguntungkan. Membantu model draf untuk chat dan prosa. Bisa lebih lambat dengan draf n-gram pada suntingan kode dengan 4 permintaan paralel atau lebih."
             }
         },

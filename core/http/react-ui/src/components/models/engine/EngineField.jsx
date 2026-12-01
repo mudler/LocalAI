@@ -14,6 +14,9 @@ const shown = (v) => (v === undefined || v === null ? '' : String(v))
 // value ("auto", "f16", "1"). A default the server describes in words
 // ("backend default") is English prose and is left to the hint.
 function defaultLabel(t, item) {
+  // A caller that has the default in translated words (a default that
+  // depends on other settings) passes it as defaultText.
+  if (item.defaultText) return t('engineSettings.defaultIs', { value: item.defaultText })
   const d = item.default
   if (d === undefined || d === null || d === '') return t('engineSettings.default')
   if (d === true || d === 'true') return t('engineSettings.defaultIs', { value: t('engineSettings.on') })

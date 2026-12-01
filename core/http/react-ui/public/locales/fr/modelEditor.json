@@ -504,6 +504,7 @@
             },
             "adaptive": {
                 "label": "Longueur de brouillon adaptative",
+                "default": "activée avec un modèle brouillon, sinon désactivée",
                 "hint": "Choisit à chaque étape combien de jetons chaque requête propose, d'après l'acceptation et le temps d'étape mesurés, et suspend le brouillon tant qu'il ne paie pas. Aide un modèle brouillon sur le chat et la prose. Peut être plus lent avec le brouillon n-gramme sur des modifications de code à partir de 4 requêtes en parallèle."
             }
         },

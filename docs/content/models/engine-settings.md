@@ -339,7 +339,9 @@ tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 never pauses). The other drafting options are under **More drafting options**.
 
 **Adaptive draft length** (`spec_adaptive`) shows under every mode except
-Off. It is off by default. When it is on, each step picks how many tokens each
+Off. When it is not set, it is on for a draft model (`draft-simple`,
+`draft-eagle3`) and off for n-gram, MTP, DFlash and DSpark drafting: the
+choice shows as **Default (on with a draft model, off otherwise)**. When it is on, each step picks how many tokens each
 request drafts, from the measured acceptance and step time, up to the most
 draft tokens, and drafting stops while it does not pay. It helps a draft model
 on chat and prose: on NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model

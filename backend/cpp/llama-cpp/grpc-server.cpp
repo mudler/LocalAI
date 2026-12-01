@@ -854,8 +854,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // Prefix sharing between live slots and load-adaptive drafting (serving_policy.h).
     std::optional<bool> slot_attach;
     std::optional<int> spec_max_streams;
-    // Adaptive draft length (draft_policy.h, patches/0017). Off by default.
-    bool spec_adaptive = false;
+    // Adaptive draft length (draft_policy.h, patches/0017). Unset means the
+    // model did not say: decided after the passthrough flags, from the
+    // drafter types (serving_policy::resolve_spec_adaptive).
+    std::optional<bool> spec_adaptive;
     // Order of waiting requests and the per-request prefill cap (serving_policy.h).
     std::optional<bool> admission_order;
     std::optional<int> prefill_cap;
@@ -2325,9 +2327,43 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #endif
 
 #if LOCALAI_HAS_SPEC_ADAPTIVE
-    params.spec_adaptive = spec_adaptive;
+    {
+        // A --spec-adaptive / --no-spec-adaptive passthrough flag has already
+        // set the field; the model option still wins over it.
+        std::optional<bool> spec_adaptive_flag;
+        for (const auto & f : extra_flags) {
+            if (!f.empty() && (f[0] == "--spec-adaptive" || f[0] == "--no-spec-adaptive")) {
+                spec_adaptive_flag = params.spec_adaptive;
+            }
+        }
+        std::vector<serving_policy::drafter_kind> drafters;
+        for (const auto t : params.speculative.types) {
+            switch (t) {
+                case COMMON_SPECULATIVE_TYPE_NONE:
+                    break;
+                case COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE:
+                case COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3:
+                    drafters.push_back(serving_policy::drafter_kind::draft_model);
+                    break;
+                case COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE:
+                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K:
+                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V:
+                case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:
+                case COMMON_SPECULATIVE_TYPE_NGRAM_CACHE:
+                    drafters.push_back(serving_policy::drafter_kind::ngram);
+                    break;
+                default:
+                    drafters.push_back(serving_policy::drafter_kind::other);
+                    break;
+            }
+        }
+        params.spec_adaptive = serving_policy::resolve_spec_adaptive(spec_adaptive, spec_adaptive_flag, drafters);
+        if (params.spec_adaptive && !spec_adaptive && !spec_adaptive_flag) {
+            SRV_INF("%s", "spec_adaptive: on by default with a draft model (set spec_adaptive:false to turn it off)\n");
+        }
+    }
 #else
-    if (spec_adaptive) {
+    if (spec_adaptive.value_or(false)) {
         SRV_WRN("%s", "spec_adaptive: this llama.cpp build has no adaptive draft length, ignoring\n");
     }
 #endif

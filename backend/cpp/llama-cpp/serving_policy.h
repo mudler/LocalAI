@@ -321,6 +321,37 @@ inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
 // Default of spec_max_streams: drafting pauses above this many decoding streams.
 constexpr int default_spec_max_streams = 4;
 
+// The drafters of a model, as the default of spec_adaptive sees them.
+enum class drafter_kind {
+    draft_model, // a separate draft model: draft-simple, eagle3
+    ngram,       // the n-gram family: no draft model
+    other,       // MTP, DFlash, DSpark and the rest: not measured yet
+};
+
+// Whether the adaptive draft length (spec_adaptive, patches/0017) is on. The
+// model option wins, then a --spec-adaptive / --no-spec-adaptive passthrough
+// flag. Without either it is on for a draft model, where it measured faster
+// than a fixed draft length, and off for the n-gram family, where it did not.
+// Drafters not measured yet keep it off, also when chained with a draft model.
+inline bool resolve_spec_adaptive(std::optional<bool> option,
+                                  std::optional<bool> flag,
+                                  const std::vector<drafter_kind> & drafters) {
+    if (option) {
+        return *option;
+    }
+    if (flag) {
+        return *flag;
+    }
+    bool draft_model = false;
+    for (const drafter_kind k : drafters) {
+        if (k == drafter_kind::other) {
+            return false;
+        }
+        draft_model = draft_model || k == drafter_kind::draft_model;
+    }
+    return draft_model;
+}
+
 // Order of waiting requests (the deferred queue, the pool admission wait and
 // the prompt fill of each step). Classes come from the request priority
 // (-1 batch, 0 default, 1 interactive, as upstream's server_task::priority).

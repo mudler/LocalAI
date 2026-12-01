@@ -23,7 +23,7 @@ patches alive. Other files in `patches/` are not applied.
 | `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
-| `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off by default. Rules below. |
+| `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -136,9 +136,19 @@ so draft-simple, eagle3, MTP, DFlash, DSpark, DFlash2, LiliCorr and every
 n-gram type work with it. `spec_max_streams` (0002) caps first: while drafting
 is paused, every cap is 0 and the policy only measures plain steps.
 
-With the field off (the default in `common.h` and in LocalAI) the server takes
-the upstream path: the only added work is two `ggml_time_us()` calls per step
-and one per draft, whose results are discarded.
+With the field off (the default in `common.h`) the server takes the upstream
+path: the only added work is two `ggml_time_us()` calls per step and one per
+draft, whose results are discarded.
+
+LocalAI sets the field after the options and the passthrough flags, when the
+drafter types are known (`serving_policy::resolve_spec_adaptive`, tested in
+`serving_policy_test.cpp`). The model option `spec_adaptive` wins, then a
+`--spec-adaptive` or `--no-spec-adaptive` passthrough flag. Without either it
+is on when the types include a draft model (draft-simple, eagle3) and off for
+the n-gram types (ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod,
+ngram-cache). MTP, DFlash, DSpark, DFlash2 and LiliCorr are not measured yet,
+so they keep it off, also when chained with a draft model. The patch is not
+involved: the field stays a plain bool.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
@@ -194,15 +204,32 @@ used, so n-gram tables do not learn the answers):
 | ngram-mod, code edits | +0.1% | -11.6% (100.7 vs 113.9) | -7.8% (102.3 vs 111.0) |
 | ngram-mod, prose | 0.0% | +0.1% | +0.3% |
 
-The policy stops a draft model that does not pay on prose, but on code
-edits with several streams it is slower than fixed drafting, so the default
-stays off. Without drafting at all, prose at 4 and 8 streams is faster still
+Measured on NVIDIA GB10, the same model, draft model and server setup
+(8 slots, total tokens per second, median of 3 rounds), adaptive against fixed:
+
+| Drafter, prompts | 1 stream | 4 streams | 8 streams |
+|---|---|---|---|
+| Qwen3-0.6B Q8_0 draft, prose | +32.6% | +63.6% | +39.9% |
+| Qwen3-0.6B Q8_0 draft, code edits | +2.6% | +9.7% | -0.8% |
+| n-gram, code edits | +1.0% | not complete | not complete |
+
+On GB10 at 8 streams on prose, no drafting at all was faster still (294.6
+tokens per second), which is what `spec_max_streams` is for. In this batched
+setup greedy output with fixed drafting already differs from greedy output
+without drafting on most prose prompts, so the output differences between the
+runs come from the numerics of the batch size, not from the policy.
+
+The policy stops a draft model that does not pay on prose and is about even
+with fixed drafting on code edits, so LocalAI turns it on by default for a
+draft model. With n-gram drafting on code edits at several streams it was
+slower than fixed drafting on Thor, so it stays off for the n-gram types.
+Without drafting at all, prose at 4 and 8 streams is faster still
 (68.6 and 249.0 tokens per second): the draft model's `process()` of every
 target batch runs whether the policy drafts or not, which only
 `spec_max_streams` (0002) or no draft model avoids. A suspect for the
 multi-stream loss is the cost of the plan itself (a greedy pass over up to
 512 draft positions per step, each with an interpolation scan of the cost
-table); profile it before turning the default on.
+table); profile it before turning the default on for n-gram drafting.
 
 Drop 0017 when upstream chooses the draft length from measured cost
 (ggml-org/llama.cpp#27210 adaptive MTP depth, #33352 adaptive n-gram and

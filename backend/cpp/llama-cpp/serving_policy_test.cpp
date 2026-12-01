@@ -324,6 +324,21 @@ static void test_spec_pause() {
     EXPECT(flips == 1, "one flip for a count hovering at the limit");
 }
 
+static void test_spec_adaptive_default() {
+    using k = drafter_kind;
+    EXPECT(resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model}), "draft model: on");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::ngram}), "n-gram: off");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::other}), "MTP, DFlash, DSpark: off");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {}), "no drafter: off");
+    EXPECT(resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model, k::ngram}), "draft model and n-gram: on");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model, k::other}), "draft model and unmeasured: off");
+    EXPECT(!resolve_spec_adaptive(false, std::nullopt, {k::draft_model}), "explicit false wins over a draft model");
+    EXPECT(resolve_spec_adaptive(true, std::nullopt, {k::ngram}), "explicit true wins over n-gram");
+    EXPECT(resolve_spec_adaptive(true, false, {}), "the option wins over the flag");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, false, {k::draft_model}), "the flag wins over the default");
+    EXPECT(resolve_spec_adaptive(std::nullopt, true, {k::other}), "the flag turns it on for any drafter");
+}
+
 static void test_order() {
     order_params p;
     wait_key a, b;
@@ -388,6 +403,7 @@ int main() {
     test_resume_need();
     test_attach();
     test_spec_pause();
+    test_spec_adaptive_default();
     test_order();
     test_prefill_cap();
     test_idle_trim();
