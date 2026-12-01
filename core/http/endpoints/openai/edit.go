@@ -50,7 +50,7 @@ func EditEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.EditPromptTemplate, *config, templates.PromptTemplateData{
 				Input:           i,
 				Instruction:     input.Instruction,
-				SystemPrompt:    config.SystemPrompt,
+				SystemPrompt:    config.RenderedSystemPrompt(time.Now()),
 				ReasoningEffort: input.ReasoningEffort,
 				Metadata:        input.Metadata,
 			})

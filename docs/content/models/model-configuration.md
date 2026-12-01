@@ -938,7 +938,7 @@ Of the fields below, only `prompt_cache_all` is used by the `llama-cpp` gRPC ser
 | `system_prompt` | string | Default system prompt for the model |
 
 A system prompt is static text, so a model has no way to know the current date and answers
-from its training cutoff. LocalAI expands these placeholders on every request, using the
+from its training cutoff. LocalAI expands these placeholders on every request (chat, completion and edit endpoints), using the
 server's local time zone (set `TZ` in the container):
 
 | Placeholder | Example |
@@ -956,6 +956,9 @@ system_prompt: |
 
 The names match Open WebUI's prompt variables. They are expanded in `system_prompt` and in
 `profile.system_prompt` of an alias; text without placeholders is passed through unchanged.
+
+`{{CURRENT_TIME}}` and `{{CURRENT_DATETIME}}` change the prompt on every request, so the backend
+cannot reuse its prompt cache for that prefix. Use `{{CURRENT_DATE}}` when the day is enough.
 
 ## vLLM-Specific Configuration
 

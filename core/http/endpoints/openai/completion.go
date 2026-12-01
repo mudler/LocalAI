@@ -126,7 +126,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *config, templates.PromptTemplateData{
 				Input:           predInput,
-				SystemPrompt:    config.SystemPrompt,
+				SystemPrompt:    config.RenderedSystemPrompt(time.Now()),
 				ReasoningEffort: input.ReasoningEffort,
 				Metadata:        input.Metadata,
 			})
@@ -253,7 +253,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 		for k, i := range config.PromptStrings {
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *config, templates.PromptTemplateData{
-				SystemPrompt:    config.SystemPrompt,
+				SystemPrompt:    config.RenderedSystemPrompt(time.Now()),
 				Input:           i,
 				ReasoningEffort: input.ReasoningEffort,
 				Metadata:        input.Metadata,

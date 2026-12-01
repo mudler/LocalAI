@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -57,7 +58,7 @@ func ModerationEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			messages = schema.Messages{{Role: "user", Content: prompt}}
 			prompt = ""
 		} else if evaluator != nil {
-			if rendered, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *cfg, templates.PromptTemplateData{Input: prompt, SystemPrompt: cfg.SystemPrompt}); err == nil {
+			if rendered, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *cfg, templates.PromptTemplateData{Input: prompt, SystemPrompt: cfg.RenderedSystemPrompt(time.Now())}); err == nil {
 				prompt = rendered
 			}
 		}
