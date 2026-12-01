@@ -104914,25 +104914,25 @@
   model:
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
     files:
-      - filename: llama-cpp/models/Ternary-Bonsai-2.5-27B-Q2_0/Ternary-Bonsai-2.5-27B-Q2_0.gguf
+      - filename: bonsai/models/ternary-bonsai-2.5-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf
         sha256: 84496171ca79d4d33fb45612a2afd8303ec494baf916281023b7dc9cb3b3b9fa
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/Ternary-Bonsai-2.5-27B-Q2_0.gguf
-      - filename: llama-cpp/mmproj/Ternary-Bonsai-2.5-27B-Q2_0/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
+      - filename: bonsai/mmproj/ternary-bonsai-2.5-27b/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
         sha256: e287342d92332fa3577ed1d42e921dac9370c08da58ba9337fa450f6cc76cfd7
         uri: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
     overrides:
-      backend: llama-cpp
+      backend: bonsai
       function:
         automatic_tool_parsing_fallback: true
         grammar:
           disable: true
       known_usecases:
         - chat
-      mmproj: llama-cpp/mmproj/Ternary-Bonsai-2.5-27B-Q2_0/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
+      mmproj: bonsai/mmproj/ternary-bonsai-2.5-27b/Ternary-Bonsai-2.5-27B-mmproj-BF16.gguf
       options:
         - use_jinja:true
       parameters:
-        model: llama-cpp/models/Ternary-Bonsai-2.5-27B-Q2_0/Ternary-Bonsai-2.5-27B-Q2_0.gguf
+        model: bonsai/models/ternary-bonsai-2.5-27b/Ternary-Bonsai-2.5-27B-Q2_0.gguf
       template:
         use_tokenizer_template: true
 - kind: model
