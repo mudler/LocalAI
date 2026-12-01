@@ -77,7 +77,7 @@ var _ = Describe("streaming tool calls are validated", func() {
 			collected <- all
 		}()
 		var text string
-		_, err := processStreamWithTools("answer", "prompt", bashReq(), cfg, nil, appCfg, nil, responses, "req-1", 0, &text, nil)
+		_, err := processStreamWithTools("answer", false, "prompt", bashReq(), cfg, nil, appCfg, nil, responses, "req-1", 0, &text, nil)
 		Expect(err).ToNot(HaveOccurred())
 		var b strings.Builder
 		for _, r := range <-collected {

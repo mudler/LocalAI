@@ -483,7 +483,7 @@ var _ = Describe("strict tool streaming", func() {
 				close(done)
 			}()
 			var textContent string
-			usage, err := processStreamWithTools("none", strict, "prompt", req, cfg, nil, config.NewApplicationConfig(), nil, responses, "req-1", 0, &textContent)
+			usage, err := processStreamWithTools("none", strict, "prompt", req, cfg, nil, config.NewApplicationConfig(), nil, responses, "req-1", 0, &textContent, nil)
 			<-done
 			Expect(err).NotTo(HaveOccurred())
 			Expect(attempts).To(Equal(1))
