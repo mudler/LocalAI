@@ -38,6 +38,15 @@ object Profiles {
         WebViewCompat.setProfile(webView, profile)
     }
 
+    /**
+     * The cookie store of `profile` without a WebView: the server alerts read
+     * the same sign-in as the WebUI view. Call it on the UI thread.
+     */
+    fun cookieManager(profile: String): CookieManager {
+        validate(profile)
+        return if (supported()) ProfileStore.getInstance().getOrCreateProfile(profile).cookieManager else CookieManager.getInstance()
+    }
+
     /** The cookie store `webView` uses: its profile's, or the default one. */
     fun cookieManager(webView: WebView): CookieManager =
         if (supported()) WebViewCompat.getProfile(webView).cookieManager else CookieManager.getInstance()

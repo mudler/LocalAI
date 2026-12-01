@@ -3,6 +3,7 @@ package io.localai.client
 
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
+import io.localai.client.alerts.ServerAlertsPlugin
 import io.localai.client.http.NativeHttpPlugin
 import io.localai.client.links.AppLinksPlugin
 import io.localai.client.p2p.P2PPlugin
@@ -20,6 +21,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(UpdaterPlugin::class.java)
         registerPlugin(ScannerPlugin::class.java)
         registerPlugin(AppLinksPlugin::class.java)
+        registerPlugin(ServerAlertsPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

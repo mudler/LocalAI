@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Strings of the server alerts. Local templates only: an alert never shows a
+     model, file or server name, an error or an address. -->
+<resources>
+    <string name="alerts_channel_jobs">Job updates</string>
+    <string name="alerts_channel_jobs_description">Results of model installs you started on your servers.</string>
+    <string name="alerts_channel_attention">Needs attention</string>
+    <string name="alerts_channel_attention_description">A model install on one of your servers failed or needs you.</string>
+    <string name="alerts_title_installed">Model installed</string>
+    <string name="alerts_title_failed">Model install failed</string>
+    <string name="alerts_title_running">Model install in progress</string>
+    <string name="alerts_title_summary">Check your LocalAI inbox</string>
+    <string name="alerts_text">Open LocalAI to see the details.</string>
+    <string name="alerts_public_done">LocalAI job finished</string>
+    <string name="alerts_public_attention">LocalAI job needs attention</string>
+    <string name="alerts_view_details">View details</string>
+</resources>

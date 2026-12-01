@@ -5,6 +5,7 @@ import type {
   NativeHttpPlugin,
   P2PPlugin,
   ScannerPlugin,
+  ServerAlertsPlugin,
   UpdaterPlugin,
   WebuiViewPlugin,
 } from './definitions'
@@ -18,3 +19,4 @@ export const P2P = registerPlugin<P2PPlugin>('P2P')
 export const Updater = registerPlugin<UpdaterPlugin>('Updater')
 export const Scanner = registerPlugin<ScannerPlugin>('Scanner')
 export const AppLinks = registerPlugin<AppLinksPlugin>('AppLinks')
+export const ServerAlerts = registerPlugin<ServerAlertsPlugin>('ServerAlerts')

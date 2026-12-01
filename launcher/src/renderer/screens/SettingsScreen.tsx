@@ -175,7 +175,11 @@ export function SettingsScreen({
           </Field>
         )}
         {b.setDesktopNotifications && data.windowSettings && (
-          <Field id={`${ids}-notifications`} name={S.settings.notifications} note={S.settings.notificationsNote}>
+          <Field
+            id={`${ids}-notifications`}
+            name={clientOnly ? S.settings.phoneNotifications : S.settings.notifications}
+            note={clientOnly ? S.settings.phoneNotificationsNote : S.settings.notificationsNote}
+          >
             <span className="lnr-grow" />
             {sw(`${ids}-notifications`, data.windowSettings.desktopNotifications, async (v) => {
               const r = await b.setDesktopNotifications?.(v)
