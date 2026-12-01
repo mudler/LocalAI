@@ -124,7 +124,9 @@ ifeq ($(UNAME_S),Darwin)
 	# Apple Clang diagnoses a pair of constant-folded array bounds in the Metal
 	# build as a GNU extension. Disable that diagnostic for both Objective-C and
 	# C++ because vllm.cpp appends target-local -Werror after these global flags.
-	CMAKE_ARGS+=-DCMAKE_CXX_FLAGS=-Wno-gnu-folding-constant
+	# Apple Clang also flags a lambda that captures 'this' only to call a static
+	# member (olala_ops.cpp), which GCC does not diagnose.
+	CMAKE_ARGS+="-DCMAKE_CXX_FLAGS=-Wno-gnu-folding-constant -Wno-unused-lambda-capture"
 	CMAKE_ARGS+=-DCMAKE_OBJC_FLAGS=-Wno-gnu-folding-constant
 	CMAKE_ARGS+=-DCMAKE_OBJCXX_FLAGS=-Wno-gnu-folding-constant
 else
