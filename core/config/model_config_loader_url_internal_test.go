@@ -17,6 +17,9 @@ func TestFileURLPath(t *testing.T) {
 		{"file://C:\\models\\gallery.yaml", "C:/models/gallery.yaml", true},
 		// Windows drive after the root slash (the canonical RFC 8089 form).
 		{"file:///C:/models/gallery.yaml", "C:/models/gallery.yaml", true},
+		// A localhost authority names the local machine.
+		{"file://localhost/tmp/gallery.yaml", "/tmp/gallery.yaml", true},
+		{"file://LOCALHOST/C:/models/gallery.yaml", "C:/models/gallery.yaml", true},
 		// UNC authority is preserved.
 		{"file://server/share/gallery.yaml", "//server/share/gallery.yaml", true},
 		{"file://SERVER/share/gallery.yaml", "//SERVER/share/gallery.yaml", true},

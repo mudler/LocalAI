@@ -238,20 +238,26 @@ func LoadOptionGalleryFiles(galleries ...Gallery) ConfigLoaderOption {
 // "file://C:\models\m.yaml" once separators are normalized) or right after the
 // root slash ("file:///C:/models/m.yaml"); both are folded back into the path
 // so the result matches what filepath.Abs reports for the same file on
-// Windows. A UNC authority is preserved as a leading "//".
+// Windows. A "localhost" authority is dropped, and any other authority is
+// preserved as a UNC prefix "//host".
 func fileURLPath(raw string) (string, bool) {
 	parsed, err := url.Parse(strings.ReplaceAll(raw, "\\", "/"))
 	if err != nil || parsed.Scheme != "file" || parsed.Opaque != "" {
 		return "", false
 	}
+	host := parsed.Host
+	if strings.EqualFold(host, "localhost") {
+		// RFC 8089: "file://localhost/x" names the same file as "file:///x".
+		host = ""
+	}
 	path := parsed.Path
 	switch {
-	case isDriveVolume(parsed.Host):
-		path = parsed.Host + path
+	case isDriveVolume(host):
+		path = host + path
 	case len(path) > 2 && path[0] == '/' && path[2] == ':':
 		path = path[1:]
-	case parsed.Host != "":
-		path = "//" + parsed.Host + path
+	case host != "":
+		path = "//" + host + path
 	}
 	if path == "" {
 		return "", false
