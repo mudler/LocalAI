@@ -28,13 +28,15 @@ An engine description has these parts:
 |---|---|
 | ID and name | A stable id, for example `llama-cpp`, used in the API routes, and a display name, for example `llama.cpp`. |
 | Backends | The model backend names the engine serves: exact names, families (a name and its hardware builds, such as `cuda12-llama-cpp`), names to exclude, and whether a model with no backend uses this engine. |
-| Flag table | One row per setting: a key, where the value goes (a YAML key or an `options` entry), the option name and its aliases, the command-line spellings, the type, the allowed values, the limits, the default, a doc line and the editor group. |
+| Flag table | One row per setting: a key, where the value goes (a YAML key or an `options` entry), the option name and its aliases, the command-line spellings, the type, the allowed values, the limits, the default, a doc line and the editor group. Optional: `Env`, the environment variable the backend sets from a LocalAI-only option, and `Hardware`, the hardware the setting changes (the editor shows it as a tag beside the label). |
 | Groups | The editor sections, in the order the editor draws them. |
 | Combined controls | Optional. One control that writes several settings, such as a load mode that writes `mmap`, `mmlock` and `direct_io`. |
-| Presets | Optional. Whole-setup starting points. A preset marked as a profile is one of a set of exclusive setups over the same keys; the editor shows the profiles of each `Set` as one choice and reads the current one back from the file. A profile can give other values per memory kind (`Memory`: unified, discrete, system), with a floor on the memory size and `Tight` values for when the estimate does not fit. A `null` value in a preset unsets the key. |
+| Presets | Optional. Whole-setup starting points. A preset marked as a profile is one of a set of exclusive setups over the same keys; the editor shows the profiles of each `Set` as one choice and reads the current one back from the file. A profile of the `drafting` set names a
+drafting mode (`DraftMode`), which the editor writes through the `drafting`
+capability before the settings. A profile can give other values per memory kind (`Memory`: unified, discrete, system), with a floor on the memory size and `Tight` values for when the estimate does not fit. A `null` value in a preset unsets the key. |
 | Memory | Optional. What each memory kind means, the kind to assume when the host is unknown, the share of memory an estimate may take, and advice for a control per kind (for example the load mode on unified memory). |
 | Estimate | Optional. Maps the fields of `POST /api/models/vram-estimate` (`context_size`, `gpu_layers`, `cache_type_k`, `cache_type_v`, `batch`, `ubatch`) to flag keys, so the editor can show what a setup costs in memory. |
-| Capabilities | Optional features. `command-line`: the engine reads a pasted command and writes the command of a config. `tensor-placement`: the engine builds and reads an `options` entry that keeps MoE expert tensors on the CPU. `drafting`: the engine describes its speculative decoding as a few modes, each with the drafting kinds it reads back, the fields it shows and the values it writes. |
+| Capabilities | Optional features. `command-line`: the engine reads a pasted command and writes the command of a config. `tensor-placement`: the engine builds and reads an `options` entry that keeps MoE expert tensors on the CPU. `drafting`: the engine describes its speculative decoding as a few modes, each with the drafting kinds it reads back, the fields it shows and the values it writes, plus an optional bool setting (`AdaptiveKey`) drawn under every mode except Off. |
 
 The editor draws the fields, groups, combined controls and presets from the
 schema of the engine. It shows the command preview and the paste box only for
@@ -73,7 +75,9 @@ To add the runtime settings of another engine:
    `engineSettings` in the `modelEditor` namespace of the React UI (profiles
    go under `engineSettings.profiles`, with an optional `note`, `bestFor`,
    `short` for the label of the choice, and `memory.<kind>` for the note of a
-   memory kind; memory kinds and advice go under `engineSettings.memory`). Without a
+   memory kind; memory kinds and advice go under `engineSettings.memory`).
+   A translated field hint goes under `engineSettings.fieldHints`, and a line
+   under a group title under `engineSettings.groupLeads`. Without a
    translation, the editor shows the name or the English text of the schema.
 10. Document the settings in a section of this page.
 
@@ -205,9 +209,10 @@ the model's backend is `llama-cpp` (or a build of it, or no backend at all),
 the **Interactive** tab has a **Runtime tuning** section with the badge
 `llama.cpp`.
 
-- **Quick setup.** Two choices at the top of the section: the **Batch**
-  (Balanced, Long prompts or **Custom**) and the **Concurrency** (Default, 8,
-  16 or 32+ streams). The chosen setup has one line that says what it is for.
+- **Quick setup.** Three choices at the top of the section: the **Batch**
+  (Balanced, Long prompts or **Custom**), the **Concurrency** (Default, 8,
+  16 or 32+ streams) and the **Drafting** (Off, Chat, Code or MTP, see
+  [Drafting setups](#drafting-setups)). The chosen setup has one line that says what it is for.
   Each other setup shows how much more (+) or less (−) memory it needs than
   the current values; a setup with about the same memory shows no figure. The
   figure is an estimate of the KV cache and the compute buffers, beside the
@@ -260,15 +265,15 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   mmap on CUDA, ROCm and Vulkan integrated GPUs, where a mapped model is held
   twice while it is copied to the GPU.
 
-  Batch and concurrency setups touch different settings, so one does not undo
-  the other. Within one choice, a switch removes only what the previous setup
+  Batch, concurrency and drafting setups touch different settings, so one does
+  not undo the other. Within one choice, a switch removes only what the previous setup
   wrote: a flash attention value that you set stays. The choice shows the
   setup the file holds. A file with any other value of these settings shows
   **Custom**. **Custom** changes nothing: set the fields yourself. The section
   lists the settings a setup changed, with **Undo**.
 - **Fields.** Every option the llama.cpp backend of LocalAI reads has a field,
-  in the groups Memory, Speed, Concurrent serving, Sampling defaults and Chat
-  template, and in the Drafting section below. Rarely used or risky options
+  in the groups Memory, Speed, LocalAI speed patches, Concurrent serving,
+  Sampling defaults and Chat template, and in the Drafting section below. Rarely used or risky options
   are in a group that starts closed, **Advanced llama.cpp options** (for example
   `context_shift`, `cont_batching` and `kv_unified`, which turn paged serving
   off). A file that uses another name of an option (an alias such as
@@ -282,13 +287,18 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   setting out of the file. A value that does not fit the type or the range is
   marked, and **Save** stays off until you correct it.
 - **Drafting (speculative decoding).** See [Drafting](#drafting).
+- **LocalAI speed patches.** One switch for each speed patch of LocalAI's
+  llama.cpp that can be turned off. See
+  [LocalAI speed patches](#localai-speed-patches).
 - **Load mode.** One choice for `mmap`, `mmlock` and `direct_io`, as in the
   load mode table.
 - **Tensor placement.** Off by default. See [Tensor placement](#tensor-placement).
-- **Start from a setup.** Three presets fill several fields at once: **Big MoE
+- **Start from a setup.** Four presets fill several fields at once: **Big MoE
   on a small GPU** (all layers on the GPU, experts on the CPU, 8-bit KV cache),
-  **Max context** (128K context, flash attention, 8-bit KV cache) and **Low
-  VRAM** (4K context, 4-bit KV cache, a small micro-batch). The section lists
+  **Max context** (128K context, flash attention, 8-bit KV cache), **Low
+  VRAM** (4K context, 4-bit KV cache, a small micro-batch) and **Upstream
+  llama.cpp** (every LocalAI speed patch switched off, to compare with or debug
+  against upstream llama.cpp). The section lists
   each setting it changed, with **Undo**. A setting you edit after the preset
   keeps your value when you undo.
 - **Command preview.** The `llama-server` command that matches the form, with a
@@ -321,6 +331,16 @@ tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
 never pauses). The other drafting options are under **More drafting options**.
 
+**Adaptive draft length** (`spec_adaptive`) shows under every mode except
+Off. It is off by default. When it is on, each step picks how many tokens each
+request drafts, from the measured acceptance and step time, up to the most
+draft tokens, and drafting stops while it does not pay. It helps a draft model
+on chat and prose: on NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model
+it was 33%, 22% and 59% faster than a fixed draft length at 1, 4 and 8
+parallel requests. It can be slower with n-gram drafting on code edits at 4 or
+more parallel requests (12% at 4 and 8% at 8 in the same test). **Off**
+removes it with the other drafting settings.
+
 For **Draft model**, pick one of the installed models that llama.cpp runs.
 Models of the same family as this one come first. The section then shows:
 
@@ -337,6 +357,51 @@ fields.
 
 `spec_max_streams` is read by builds with paged serving. Other builds ignore
 it.
+
+#### Drafting setups
+
+The **Drafting** choice of the Quick setup picks a mode with the settings that
+suit one kind of use. The choice shows the setup the file holds, and
+**Custom** for anything else.
+
+| Setup | What it writes | Best for |
+|---|---|---|
+| **Off** | The Off mode. | Many parallel requests, and speed comparisons. |
+| **Chat: draft model, adaptive** | The Draft model mode and `spec_adaptive:true`. You pick the draft model in the Drafting section, which asks for it. | Chat and prose. Measured 22% to 59% faster than a fixed draft length. |
+| **Code editing: n-gram** | `spec_type:ngram-mod` and `spec_adaptive:false`. | Code edits and other output that repeats its input. |
+| **MTP** | The MTP mode with its values. Offered only for a model with an MTP head. | Models with an MTP head: no second model to load. |
+
+A setup removes the settings that the previous drafting setup wrote and the
+new one does not list, as the other Quick setup choices do.
+
+### LocalAI speed patches
+
+LocalAI builds llama.cpp with some patches of its own
+(`backend/cpp/llama-cpp/PATCHES.md`). A patch that can be turned off has a
+switch in the **LocalAI speed patches** group. Each switch shows the hardware
+it applies to: elsewhere it does nothing, so a Metal switch has no effect on
+CUDA. **Default** keeps the option out of the file and the patch default
+applies; **On** and **Off** write the option. Turn on **Show llama.cpp flags**
+to see the environment variable of each switch.
+
+| Switch | Option | Environment variable | Default | Hardware | What it does |
+|---|---|---|---|---|---|
+| Metal MoE expert sharing | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
+| Metal GQA decode attention | `localai_metal_fa_gqa` | `LLAMA_LOCALAI_METAL_FA_GQA` | on | Apple Metal | Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context. |
+
+The backend reads each patch's variable once per process, so it sets the
+variable from the option before it loads the model. A change applies the next
+time the model loads. A variable that is already set in the environment of
+LocalAI wins over the option. The **Upstream llama.cpp** preset turns every
+switch off, so the model runs the upstream llama.cpp code paths.
+
+In YAML:
+
+```yaml
+options:
+  - localai_metal_moe_fewrow:false
+  - localai_metal_fa_gqa:false
+```
 
 ### Paste a command
 
