@@ -123,6 +123,12 @@
   padding: var(--sp-3) var(--sp-4);
   border-top: 1px solid var(--dk-edge);
 }
+/* On a screen tall enough for the whole popover, nothing in it scrolls, so
+   the backend list can open over the edge instead of being cut by it. */
+@media (min-height: 860px) and (min-width: 641px) {
+  .models-filter-pop.popover { max-height: none; overflow: visible; }
+  .models-filter-pop__body { overflow: visible; }
+}
 .models-filter-pop__section { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .models-filter-pop__section--row { flex-direction: row; align-items: center; justify-content: space-between; }
 .models-filter-pop__legend {

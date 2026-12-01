@@ -1017,7 +1017,9 @@ export default function Models() {
   } else {
     hostFacts.push({ key: 'gpu', label: t('host.gpu'), value: hasGpu && totalGpuMemory > 0 ? t('ledger.hostOnly.gpu', { memory: formatBytes(totalGpuMemory) }) : t('host.noGpu') })
   }
-  if (resources?.ram?.total > 0) {
+  // A cluster reading measures fit on a worker; the controller's own RAM
+  // would read as the budget, so it is left out.
+  if (budget.scope !== 'cluster' && resources?.ram?.total > 0) {
     hostFacts.push({ key: 'memory', label: t('host.memory'), value: t('host.ramValue', { free: formatBytes(ramAvailable ?? 0), total: formatBytes(resources.ram.total) }) })
   }
   const hostSummary = totalGpuMemory > 0
@@ -1378,10 +1380,10 @@ export default function Models() {
     <ContextSlider index={contextIndex} labels={CONTEXT_LABELS} onChange={i => setContextSize(CONTEXT_SIZES[i])} inline={phone} />
   )
 
-  // What the Filters button opens. The switches first, because they decide
-  // how many rows the rest refines over; then the use cases, then the backend.
-  // Picking a backend disables the use cases it cannot serve
-  // (isFilterAvailable). On a phone the library and the context length are
+  // What the Filters button opens. The backend first: picking one disables
+  // the use cases it cannot serve (isFilterAvailable), and at the top its
+  // list has the room of the whole popover to open into. Then the switches,
+  // which decide how many rows the use cases refine over, then the use cases. On a phone the library and the context length are
   // here too, since the toolbar has room only for the search.
   const filterBody = (
     <>
@@ -1389,6 +1391,20 @@ export default function Models() {
         <div className="models-filter-pop__section models-filter-pop__section--phone">
           {libraryMenu}
           {contextSlider}
+        </div>
+      )}
+      {!remote && allBackends.length > 0 && (
+        <div className="models-filter-pop__section models-filters__backend">
+          <h3 className="models-filter-pop__legend">{t('toolbar.backend')}</h3>
+          <SearchableSelect
+            value={backendFilter}
+            onChange={(v) => { setBackendFilter(v); setPage(1) }}
+            options={allBackends}
+            variant="chip"
+            placeholder={t('filters.allBackends')}
+            allOption={t('filters.allBackends')}
+            searchPlaceholder={t('filters.searchBackends')}
+          />
         </div>
       )}
       <div className="models-filter-pop__section models-filters__refine ledger-refine" data-testid="models-filters-refine">
@@ -1443,20 +1459,6 @@ export default function Models() {
             onToggle={toggleFilter}
             t={t}
             ariaLabel={t('filters.useCaseLabel')}
-          />
-        </div>
-      )}
-      {!remote && allBackends.length > 0 && (
-        <div className="models-filter-pop__section models-filters__backend">
-          <h3 className="models-filter-pop__legend">{t('toolbar.backend')}</h3>
-          <SearchableSelect
-            value={backendFilter}
-            onChange={(v) => { setBackendFilter(v); setPage(1) }}
-            options={allBackends}
-            variant="chip"
-            placeholder={t('filters.allBackends')}
-            allOption={t('filters.allBackends')}
-            searchPlaceholder={t('filters.searchBackends')}
           />
         </div>
       )}

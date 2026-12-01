@@ -73,6 +73,13 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
     }
   }, [open, activeIdx, interactive.length])
 
+  // Before an item runs, focus goes back to the trigger at once. An item
+  // that opens a dialog then records the trigger as the place to return to,
+  // not the menu that is about to unmount.
+  const settleFocus = () => {
+    if (!controlled) triggerRef.current?.focus({ preventScroll: true })
+  }
+
   const handleTriggerKeyDown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
@@ -104,6 +111,7 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
       const item = interactive[activeIdx]
       if (item && !item.disabled) {
         close()
+        settleFocus()
         item.onClick?.(triggerRef.current)
       }
     }
@@ -190,6 +198,7 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
                   e.stopPropagation()
                   if (item.disabled) return
                   close()
+                  settleFocus()
                   item.onClick?.(triggerRef.current)
                 }}
               >

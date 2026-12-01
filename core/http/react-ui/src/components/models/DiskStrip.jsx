@@ -38,7 +38,7 @@ export default function DiskStrip({ disk, facts = [], summary = '', onCleanup, c
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
-        aria-label={t('host.chipAria', { summary: disk ? t('host.diskText', { free: gbLabel(disk.free), total: gbLabel(disk.total), low: disk.low ? t('disk.lowShort') : '' }) : summary })}
+        aria-label={t('host.chipAria', { summary: (disk ? t('host.diskText', { free: gbLabel(disk.free), total: gbLabel(disk.total), low: disk.low ? t('disk.lowShort') : '' }) : summary).trim().replace(/\.$/, '') })}
         onClick={() => setOpen(v => !v)}
       >
         <Icon name={disk ? 'hard-drive' : 'memory'} className="ledger-disk__icon" />
@@ -79,7 +79,14 @@ export default function DiskStrip({ disk, facts = [], summary = '', onCleanup, c
           )}
           {disk && onCleanup && (
             <div className="host-pop__actions">
-              <Button size="sm" icon="broom" data-testid="host-cleanup" onClick={() => { close(); onCleanup() }}>
+              <Button
+                size="sm"
+                icon="broom"
+                data-testid="host-cleanup"
+                // The chip takes the focus back first, so the cleanup sheet
+                // returns it there when it closes.
+                onClick={() => { close(); triggerRef.current?.focus({ preventScroll: true }); onCleanup() }}
+              >
                 {t('disk.freeUp')}
               </Button>
             </div>
