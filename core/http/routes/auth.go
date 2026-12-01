@@ -383,14 +383,14 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			}
 		}
 
-                resp := map[string]any{
-		"authEnabled":          authEnabled,
-		"staticApiKeyRequired": !authEnabled && len(appConfig.ApiKeys) > 0,
-		"providers":            providers,
-		"hasUsers":             hasUsers,
-		"registrationMode":     registrationMode,
-		"smtpEnabled":          appConfig.Auth.SMTP.Enabled(),
-                   	}
+		resp := map[string]any{
+			"authEnabled":          authEnabled,
+			"staticApiKeyRequired": !authEnabled && len(appConfig.ApiKeys) > 0,
+			"providers":            providers,
+			"hasUsers":             hasUsers,
+			"registrationMode":     registrationMode,
+			"smtpEnabled":          appConfig.Auth.SMTP.Enabled(),
+		}
 
 		// Include current user if authenticated
 		user := auth.GetUser(c)

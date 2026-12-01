@@ -966,24 +966,6 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.SMTPTLS != "" {
 		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
 	}
-	if r.SMTPHost != "" {
-		opts = append(opts, config.WithSMTPHost(r.SMTPHost))
-	}
-	if r.SMTPPort > 0 {
-		opts = append(opts, config.WithSMTPPort(r.SMTPPort))
-	}
-	if r.SMTPUser != "" {
-		opts = append(opts, config.WithSMTPUser(r.SMTPUser))
-	}
-	if r.SMTPPassword != "" {
-		opts = append(opts, config.WithSMTPPassword(r.SMTPPassword))
-	}
-	if r.SMTPFrom != "" {
-		opts = append(opts, config.WithSMTPFrom(r.SMTPFrom))
-	}
-	if r.SMTPTLS != "" {
-		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
-	}
 
 	if idleWatchDog || busyWatchDog {
 		opts = append(opts, config.EnableWatchDog)
