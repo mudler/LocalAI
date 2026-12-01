@@ -279,6 +279,7 @@ contract: field UI.Renderers []contract.Renderer "json:\"renderers,omitempty\""
 contract: field UI.Controls []string "json:\"controls,omitempty\""
 contract: field UI.MainPage string "json:\"mainPage,omitempty\""
 contract: field UI.Icon string "json:\"icon,omitempty\""
+contract: field UI.Glyph string "json:\"glyph,omitempty\""
 contract: field UI.Title *contract.Localized "json:\"title,omitempty\""
 contract: field UI.Description *contract.Localized "json:\"description,omitempty\""
 contract: method (UI) ChatActionIDs() []string
