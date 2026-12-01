@@ -235,8 +235,10 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 
 	// Register size for size-aware eviction using the caller-supplied estimate
 	// (computed via pkg/vram, which handles multi-file and non-GGUF models).
-	if ml.wd != nil && o.modelSizeBytes > 0 {
-		ml.wd.RegisterModelSize(modelID, o.modelSizeBytes)
+	if ml.wd != nil && o.modelSize != nil {
+		if size := o.modelSize(); size > 0 {
+			ml.wd.RegisterModelSize(modelID, size)
+		}
 	}
 
 	// StartProcess registers a spawned backend with the watchdog. A backend

@@ -265,9 +265,12 @@ func ModelOptions(c config.ModelConfig, so *config.ApplicationConfig, opts ...mo
 		defOpts = append(defOpts, model.WithExternalBackend(k, v))
 	}
 
-	if sizeBytes := estimateModelSizeBytes(c, so.SystemState.Model.ModelsPath); sizeBytes > 0 {
-		defOpts = append(defOpts, model.WithModelSizeBytes(sizeBytes))
-	}
+	// The estimate reads the model files and is needed only for a load, so
+	// it runs only then. ModelOptions runs for every request.
+	modelsPath := so.SystemState.Model.ModelsPath
+	defOpts = append(defOpts, model.WithModelSizeEstimate(func() int64 {
+		return estimateModelSizeBytes(c, modelsPath)
+	}))
 
 	if c.Environment != nil && len(c.Environment) > 0 {
 		defOpts = append(defOpts, model.WithEnvVars(c.Environment))

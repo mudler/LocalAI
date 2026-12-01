@@ -31,10 +31,12 @@ type Options struct {
 	grpcAttemptsDelay int
 	parallelRequests  bool
 
-	// modelSizeBytes is the estimated total weight size in bytes, pre-computed
-	// by the caller using the vram estimation scaffolding.  When non-zero it is
-	// registered with the watchdog so size-aware eviction can rank models.
-	modelSizeBytes int64
+	// modelSize returns the estimated total weight size in bytes, computed by
+	// the caller with the vram estimation scaffolding. The loader calls it only
+	// after it loads a model, and registers a non-zero size with the watchdog
+	// so size-aware eviction can rank models. Requests for a model that is
+	// already loaded do not pay for the estimate.
+	modelSize func() int64
 
 	// envVars contains model-specific environment variables to pass to the backend process
 	envVars map[string]string
@@ -159,8 +161,14 @@ func WithModelID(id string) Option {
 }
 
 func WithModelSizeBytes(bytes int64) Option {
+	return WithModelSizeEstimate(func() int64 { return bytes })
+}
+
+// WithModelSizeEstimate sets the function that estimates the weight size of
+// the model. The loader calls it only when it loads the model.
+func WithModelSizeEstimate(estimate func() int64) Option {
 	return func(o *Options) {
-		o.modelSizeBytes = bytes
+		o.modelSize = estimate
 	}
 }
 
