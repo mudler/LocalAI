@@ -481,7 +481,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(15))
+		Expect(s.Presets).To(HaveLen(16))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p

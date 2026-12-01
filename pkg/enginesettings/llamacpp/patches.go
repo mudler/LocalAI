@@ -8,8 +8,10 @@ import es "github.com/mudler/LocalAI/pkg/enginesettings"
 // before it loads the model, unless the variable is already set. So a model
 // can turn a patch off to compare it with upstream llama.cpp.
 //
-// Adding a switch: one entry here, one in patch_switches.h and one row in the
-// switches table of docs/content/models/engine-settings.md.
+// Adding a switch: one entry here, one in patch_switches.h, the option and the
+// variable in the row of the patch in PATCHES.md, the hint translations of the
+// model editor, and one row in the switches table of
+// docs/content/models/engine-settings.md.
 type PatchSwitch struct {
 	// Option is the model option, for example "localai_metal_moe_fewrow".
 	Option string
@@ -17,26 +19,67 @@ type PatchSwitch struct {
 	Env string
 	// Patch is the file name in backend/cpp/llama-cpp/patches.
 	Patch string
-	// On is the patch default when the variable is unset.
-	On bool
-	// Hardware is the hardware the patch changes. Elsewhere the switch does
-	// nothing.
+	// Default is what the patch does when the variable is unset.
+	Default PatchDefault
+	// Hardware is the hardware the patch changes, as the vendor and the
+	// software stack, then the generations when it is not all of them. Elsewhere
+	// the switch does nothing.
 	Hardware string
 	// Doc says in one line what the patch does and what it measured.
 	Doc string
 }
 
+// PatchDefault is what a patch does when its model option and its variable
+// are unset.
+type PatchDefault string
+
+const (
+	// PatchOn runs the patch. The option "false" turns it off.
+	PatchOn PatchDefault = "on"
+	// PatchOff runs the upstream code. The option "true" turns the patch on.
+	PatchOff PatchDefault = "off"
+	// PatchAuto runs the patch only where it measured faster, and the
+	// upstream code elsewhere. The option "true" runs it everywhere it
+	// supports, and "false" runs the upstream code everywhere.
+	PatchAuto PatchDefault = "auto"
+)
+
 // PatchSwitches lists the runtime switches of LocalAI's llama.cpp patches.
 var PatchSwitches = []PatchSwitch{
 	{
+		Option: "localai_pdl_stage", Env: "LLAMA_LOCALAI_PDL_STAGE",
+		Patch: "0014-cuda-mmvq-pdl-weight-staging.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, Hopper and newer",
+		Doc: "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. " +
+			"Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
+	},
+	{
+		Option: "localai_moe_group_small", Env: "LLAMA_LOCALAI_MOE_GROUP_SMALL",
+		Patch: "0016-cuda-mmvq-moe-group-small.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. " +
+			"Auto runs it only for MXFP4 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. " +
+			"On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code.",
+	},
+	{
+		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
+		Patch: "0040-hip-rdna35-q6k-mmq.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
+		Doc: "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. " +
+			"Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo.",
+	},
+	{
+		Option: "localai_rdna35_fa_wmma_nogqa", Env: "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
+		Patch: "0041-hip-rdna35-fa-wmma-nogqa.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
+		Doc: "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. " +
+			"Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
+	},
+	{
 		Option: "localai_metal_moe_fewrow", Env: "LLAMA_LOCALAI_METAL_MOE_FEWROW",
-		Patch: "0070-metal-moe-fewrow.patch", On: true, Hardware: "Apple Metal",
+		Patch: "0070-metal-moe-fewrow.patch", Default: PatchOn, Hardware: "Apple Metal",
 		Doc: "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. " +
 			"OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
 	},
 	{
 		Option: "localai_metal_fa_gqa", Env: "LLAMA_LOCALAI_METAL_FA_GQA",
-		Patch: "0071-metal-fa-gqa-rows.patch", On: true, Hardware: "Apple Metal",
+		Patch: "0071-metal-fa-gqa-rows.patch", Default: PatchOn, Hardware: "Apple Metal",
 		Doc: "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. " +
 			"Up to 1.10x faster at a 32K context.",
 	},
@@ -45,13 +88,6 @@ var PatchSwitches = []PatchSwitch{
 // GroupPatches is the editor section of the patch switches.
 const GroupPatches es.Group = "localai_patches"
 
-func onOff(on bool) string {
-	if on {
-		return "on"
-	}
-	return "off"
-}
-
 // patchFlags are the table entries of the patch switches: plain options
 // LocalAI's backend reads, with no llama-server flag.
 func patchFlags() []es.Flag {
@@ -59,23 +95,39 @@ func patchFlags() []es.Flag {
 	for _, s := range PatchSwitches {
 		out = append(out, es.Flag{
 			Key: s.Option, Target: es.TargetOption, Path: "options", Option: s.Option,
-			Type: es.TypeBool, Default: onOff(s.On), Group: GroupPatches, LocalAIOnly: true,
+			Type: es.TypeBool, Default: string(s.Default), Group: GroupPatches, LocalAIOnly: true,
 			Env: s.Env, Hardware: s.Hardware, Doc: s.Doc,
 		})
 	}
 	return out
 }
 
-// upstreamPreset turns every patch switch off, to compare with or debug
-// against upstream llama.cpp.
-func upstreamPreset() es.Preset {
-	settings := map[string]any{}
+// patchProfiles are the two setups of the patch switches, one exclusive
+// choice in the LocalAI speed patches section. Recommended leaves every switch
+// unset, so each patch does what its own default says: it runs only on the
+// hardware it measured faster on, and the upstream code runs elsewhere.
+// Upstream llama.cpp turns every switch off, to compare with or debug against
+// upstream llama.cpp. A model with some switches set reads as Custom. Both
+// list every switch of the table, so a new switch is part of them.
+func patchProfiles() []es.Preset {
+	recommended := map[string]any{}
+	upstream := map[string]any{}
 	for _, s := range PatchSwitches {
-		settings[s.Option] = false
+		recommended[s.Option] = nil
+		upstream[s.Option] = false
 	}
-	return es.Preset{
-		ID: "upstream", Name: "Upstream llama.cpp",
-		Description: "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
-		Settings:    settings,
+	return []es.Preset{
+		{
+			ID: "patchesRecommended", Name: "Recommended (default)", Profile: true, Set: es.ProfileSetPatches,
+			Description: "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
+			BestFor:     "Most models.",
+			Settings:    recommended,
+		},
+		{
+			ID: "patchesUpstream", Name: "Upstream llama.cpp", Profile: true, Set: es.ProfileSetPatches,
+			Description: "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
+			BestFor:     "Speed comparisons and bug reports.",
+			Settings:    upstream,
+		},
 	}
 }

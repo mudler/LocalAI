@@ -1,6 +1,7 @@
 package llamacpp_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,13 +24,39 @@ func readBackendFile(name string) string {
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
-	It("lists the Metal switches of patches 0070 and 0071", func() {
+	It("lists the switch of each patch that reads a LLAMA_LOCALAI variable", func() {
 		got := map[string]string{}
 		for _, s := range lc.PatchSwitches {
 			got[s.Option] = s.Env
 		}
-		Expect(got).To(HaveKeyWithValue("localai_metal_moe_fewrow", "LLAMA_LOCALAI_METAL_MOE_FEWROW"))
-		Expect(got).To(HaveKeyWithValue("localai_metal_fa_gqa", "LLAMA_LOCALAI_METAL_FA_GQA"))
+		Expect(got).To(Equal(map[string]string{
+			"localai_pdl_stage":            "LLAMA_LOCALAI_PDL_STAGE",
+			"localai_moe_group_small":      "LLAMA_LOCALAI_MOE_GROUP_SMALL",
+			"localai_rdna35_q6k_mmq":       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
+			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
+			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",
+			"localai_metal_fa_gqa":         "LLAMA_LOCALAI_METAL_FA_GQA",
+		}))
+	})
+
+	It("lists every LLAMA_LOCALAI variable that a patch reads, in the patch the table names", func() {
+		files, err := filepath.Glob(filepath.Join(llamaBackendDir, "patches", "*.patch"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(files).ToNot(BeEmpty())
+		re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
+		read := map[string]string{}
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			Expect(err).ToNot(HaveOccurred())
+			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				read[m[1]] = filepath.Base(f)
+			}
+		}
+		listed := map[string]string{}
+		for _, s := range lc.PatchSwitches {
+			listed[s.Env] = s.Patch
+		}
+		Expect(listed).To(Equal(read), "a patch reads a variable the table lacks, or the table names the wrong patch file")
 	})
 
 	It("has one LocalAI-only bool setting per switch, in the patches group, with its variable and hardware", func() {
@@ -45,30 +72,60 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			Expect(f.Group).To(Equal(lc.GroupPatches))
 			Expect(f.LocalAIOnly).To(BeTrue())
 			Expect(f.Env).To(Equal(s.Env))
+			Expect(f.Hardware).To(Equal(s.Hardware), s.Option)
+			Expect(f.Doc).To(Equal(s.Doc), s.Option)
 			Expect(f.Hardware).ToNot(BeEmpty())
 			Expect(f.Doc).ToNot(BeEmpty())
-			if s.On {
-				Expect(f.Default).To(Equal("on"))
-			} else {
-				Expect(f.Default).To(Equal("off"))
-			}
+			Expect([]lc.PatchDefault{lc.PatchOn, lc.PatchOff, lc.PatchAuto}).To(ContainElement(s.Default), s.Option)
+			Expect(f.Default).To(Equal(string(s.Default)), s.Option)
 		}
 		Expect(engine.Schema().Groups).To(ContainElement(lc.GroupPatches))
 	})
 
-	It("names variables the patches read, with the defaults PATCHES.md states", func() {
+	It("has an Auto default only on the patch that picks by hardware and model", func() {
+		auto := []string{}
+		for _, s := range lc.PatchSwitches {
+			if s.Default == lc.PatchAuto {
+				auto = append(auto, s.Option)
+			}
+		}
+		Expect(auto).To(Equal([]string{"localai_moe_group_small"}))
+		// The editor shows a default that is on or off, or Auto.
+		for _, f := range engine.Schema().Flags {
+			if f.Group == lc.GroupPatches {
+				Expect([]string{"on", "off", "auto"}).To(ContainElement(f.Default), f.Key)
+			}
+		}
+	})
+
+	It("names variables the patches read, with the options and defaults the row of the patch in PATCHES.md states", func() {
 		doc := readBackendFile("PATCHES.md")
+		rows := map[string]string{}
+		for _, line := range strings.Split(doc, "\n") {
+			if strings.HasPrefix(line, "| `00") {
+				rows[strings.SplitN(line, "`", 3)[1]] = line
+			}
+		}
 		for _, s := range lc.PatchSwitches {
 			src := readBackendFile(filepath.Join("patches", s.Patch))
 			Expect(src).To(ContainSubstring(fmt.Sprintf(`getenv("%s")`, s.Env)), s.Patch)
+			row, ok := rows[s.Patch]
+			Expect(ok).To(BeTrue(), "PATCHES.md has no row for %s", s.Patch)
 			// A patch that is on by default runs unless the variable is "0";
-			// PATCHES.md says how to turn it off (or on).
-			flip, option := "0", "false"
-			if !s.On {
-				flip, option = "1", "true"
+			// the row says how to turn it off (or on). An auto patch has both.
+			var want []string
+			off := []string{fmt.Sprintf("`%s=0`", s.Env), fmt.Sprintf("`%s:false`", s.Option)}
+			on := []string{fmt.Sprintf("`%s=1`", s.Env), fmt.Sprintf("`%s:true`", s.Option)}
+			switch s.Default {
+			case lc.PatchOn:
+				want = off
+			case lc.PatchOff:
+				want = on
+			case lc.PatchAuto:
+				want = append(off, on...)
 			}
-			for _, want := range []string{fmt.Sprintf("`%s=%s`", s.Env, flip), "`" + s.Patch + "`", fmt.Sprintf("`%s:%s`", s.Option, option)} {
-				Expect(strings.Contains(doc, want)).To(BeTrue(), "PATCHES.md does not say %s", want)
+			for _, w := range want {
+				Expect(row).To(ContainSubstring(w), "the row of %s in PATCHES.md", s.Patch)
 			}
 		}
 	})
@@ -87,18 +144,66 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		Expect(cpp).To(Equal(goTable))
 	})
 
-	It("has an Upstream llama.cpp preset that turns every switch off", func() {
-		var up es.Preset
-		for _, p := range engine.Schema().Presets {
-			if p.ID == "upstream" {
-				up = p
+	Describe("the patches profile", func() {
+		var byID map[string]es.Preset
+		BeforeEach(func() {
+			byID = map[string]es.Preset{}
+			for _, p := range engine.Schema().Presets {
+				if p.Set == es.ProfileSetPatches {
+					byID[p.ID] = p
+				}
 			}
-		}
-		Expect(up.Profile).To(BeFalse())
-		Expect(up.Settings).To(HaveLen(len(lc.PatchSwitches)))
-		for _, s := range lc.PatchSwitches {
-			Expect(up.Settings).To(HaveKeyWithValue(s.Option, false))
-		}
+		})
+
+		It("is one choice of two exclusive profiles, Recommended and Upstream llama.cpp", func() {
+			Expect(byID).To(HaveLen(2))
+			for id, name := range map[string]string{"patchesRecommended": "Recommended (default)", "patchesUpstream": "Upstream llama.cpp"} {
+				p, ok := byID[id]
+				Expect(ok).To(BeTrue(), id)
+				Expect(p.Name).To(Equal(name))
+				Expect(p.Profile).To(BeTrue(), id)
+				Expect(p.Description).ToNot(BeEmpty(), id)
+				Expect(p.Placement).To(BeNil(), id)
+			}
+		})
+
+		It("has a Recommended profile that leaves every switch unset", func() {
+			rec := byID["patchesRecommended"]
+			Expect(rec.Settings).To(HaveLen(len(lc.PatchSwitches)))
+			for _, s := range lc.PatchSwitches {
+				Expect(rec.Settings).To(HaveKeyWithValue(s.Option, BeNil()), s.Option)
+			}
+		})
+
+		It("has an Upstream profile that turns every switch off, the four CUDA and ROCm ones included", func() {
+			up := byID["patchesUpstream"]
+			Expect(up.Settings).To(HaveLen(len(lc.PatchSwitches)))
+			for _, s := range lc.PatchSwitches {
+				Expect(up.Settings).To(HaveKeyWithValue(s.Option, false), s.Option)
+			}
+			for _, option := range []string{"localai_pdl_stage", "localai_moe_group_small", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa"} {
+				Expect(up.Settings).To(HaveKeyWithValue(option, false))
+			}
+		})
+
+		It("is no one-shot preset any more: nothing of the patches is left in the start-from-a-setup list", func() {
+			for _, p := range engine.Schema().Presets {
+				if !p.Profile {
+					Expect(p.Settings).ToNot(HaveKey("localai_metal_fa_gqa"), p.ID)
+				}
+			}
+		})
+
+		It("serializes the unset switches as null, which a client reads as unset", func() {
+			b, err := json.Marshal(byID["patchesRecommended"])
+			Expect(err).ToNot(HaveOccurred())
+			var back map[string]any
+			Expect(json.Unmarshal(b, &back)).To(Succeed())
+			settings := back["settings"].(map[string]any)
+			Expect(settings).To(HaveKeyWithValue("localai_pdl_stage", BeNil()))
+			Expect(back).To(HaveKeyWithValue("set", "patches"))
+			Expect(back).To(HaveKeyWithValue("profile", true))
+		})
 	})
 
 	It("keeps the switches out of a built llama-server command", func() {

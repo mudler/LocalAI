@@ -161,7 +161,8 @@ type Preset struct {
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
 	// set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
-	// drafting mode and ProfileSetPlacement where the model is placed. A switch within a set only unsets the keys of that set's
+	// drafting mode, ProfileSetPlacement where the model is placed and
+	// ProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's
 	// profiles. Profiles only.
 	Set string `json:"set,omitempty"`
 	// Clears lists options entries, by name, that a profile removes and that

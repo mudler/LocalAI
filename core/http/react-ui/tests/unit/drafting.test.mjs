@@ -7,7 +7,7 @@ import {
   CUSTOM_MODE, draftKinds, readDraftMode, writeDraftMode, offeredModes, modeAvailable, draftCandidates,
   nameFamily, draftFit, modelFacts, draftEstimateBody, draftMemory, VOCAB_TOLERANCE, applyDraftProfile, shownDraftMode,
 } from '../../src/utils/drafting.js'
-import { readProfile, applyPreset, DRAFTING_SET, CUSTOM_PROFILE } from '../../src/utils/engineSettings.js'
+import { readProfile, DRAFTING_SET, CUSTOM_PROFILE } from '../../src/utils/engineSettings.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
 
@@ -134,13 +134,6 @@ test('drafting profiles: Code editing writes ngram-mod with a fixed length, Off 
   assert.equal(held(mtp.draft, MTP), 'draftMtp')
   // Off of a model that drafts by itself says none.
   assert.deepEqual(pick(mtp.draft, 'draftOff', { facts: MTP }).draft.options, ['spec_type:none'])
-})
-
-test('drafting profiles: the Upstream llama.cpp preset turns every patch switch off', () => {
-  const up = schema.presets.find(p => p.id === 'upstream')
-  const draft = { options: ['keep:1'] }
-  applyPreset(schema, draft, up)
-  assert.deepEqual([...draft.options].sort(), ['keep:1', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false'])
 })
 
 test('drafting: kinds are read as the backend reads them', () => {

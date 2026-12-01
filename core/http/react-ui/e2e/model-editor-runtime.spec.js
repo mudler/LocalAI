@@ -168,9 +168,25 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await ready(page)
     const group = page.getByTestId('rt-group-localai_patches')
     await expect(group).toContainText('LocalAI speed patches')
-    await expect(group).toContainText('compare with upstream llama.cpp')
-    await expect(field(page, 'options-localai_metal_moe_fewrow-hardware')).toHaveText('Apple Metal')
-    await expect(field(page, 'options-localai_metal_fa_gqa-hardware')).toHaveText('Apple Metal')
+    await expect(group).toContainText('compare')
+    // Each switch says the hardware it changes: CUDA, ROCm or Metal.
+    const hardware = {
+      localai_pdl_stage: 'NVIDIA CUDA, Hopper and newer',
+      localai_moe_group_small: 'NVIDIA CUDA',
+      localai_rdna35_q6k_mmq: 'AMD ROCm, RDNA3.5',
+      localai_rdna35_fa_wmma_nogqa: 'AMD ROCm, RDNA3.5',
+      localai_metal_moe_fewrow: 'Apple Metal',
+      localai_metal_fa_gqa: 'Apple Metal',
+    }
+    for (const [option, text] of Object.entries(hardware)) {
+      await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)
+    }
+    await expect(field(page, 'options-localai_pdl_stage-field')).toContainText('CUDA weight prefetch')
+    await expect(field(page, 'options-localai_pdl_stage-')).toHaveText('Default (On)')
+    // The MoE switch is Auto when unset: on only for MXFP4 on GB10. The hint says what On does.
+    await expect(field(page, 'options-localai_moe_group_small-')).toHaveText('Default (Auto)')
+    await expect(field(page, 'options-localai_moe_group_small-')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-localai_moe_group_small-field')).toContainText('MXFP4')
     await expect(field(page, 'options-localai_metal_moe_fewrow-field')).toContainText('Metal MoE expert sharing')
     await expect(field(page, 'options-localai_metal_moe_fewrow-')).toHaveText('Default (On)')
     await expect(field(page, 'options-localai_metal_moe_fewrow-')).toHaveAttribute('aria-checked', 'true')
@@ -183,6 +199,58 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     expect(lastPatch(state).options).toEqual(['keep_me:true', 'localai_metal_moe_fewrow:false'])
+  })
+
+  test('the MoE expert switch writes true for On, so the variable is 1 for every supported type', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    await field(page, 'options-localai_moe_group_small-true').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'localai_moe_group_small:true'])
+  })
+
+  test('the profile reads Recommended with no switch set, and Upstream llama.cpp or Custom otherwise', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    const choice = page.getByTestId('rt-patches-choice')
+    await expect(page.getByTestId('rt-group-localai_patches')).toContainText('Profile')
+    await expect(field(page, 'patches-patchesRecommended')).toHaveText('Recommended (default)')
+    await expect(field(page, 'patches-patchesRecommended')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'patches-patchesUpstream')).toHaveText('Upstream llama.cpp')
+    await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('rt-patches-line')).toContainText('Each patch decides for itself')
+    await expect(choice).toBeVisible()
+
+    // Upstream llama.cpp turns every switch off, and shows as the current one.
+    await field(page, 'patches-patchesUpstream').click()
+    await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'true')
+    for (const option of ['localai_pdl_stage', 'localai_moe_group_small', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa']) {
+      await expect(field(page, `options-${option}-false`), option).toHaveAttribute('aria-checked', 'true')
+    }
+    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 6 settings changed')
+
+    // One switch changed by hand: Custom, which changes nothing.
+    await field(page, 'options-localai_pdl_stage-').click()
+    await expect(field(page, 'patches-custom')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'false')
+
+    // Back to Recommended: no switch is written.
+    await field(page, 'patches-patchesRecommended').click()
+    await expect(field(page, 'patches-patchesRecommended')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-localai_metal_fa_gqa-')).toHaveAttribute('aria-checked', 'true')
+    // Nothing differs from the saved file now, so there is nothing to save.
+    await expect(save(page)).toBeDisabled()
+    expect(state.patches).toHaveLength(0)
+
+    // A saved file holds only what was chosen: Upstream llama.cpp is six false options.
+    await field(page, 'patches-patchesUpstream').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect([...lastPatch(state).options].sort()).toEqual([
+      'keep_me:true', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
+      'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
+    ])
   })
 })
 
@@ -306,10 +374,8 @@ test.describe('Runtime tuning: presets', () => {
     await expect(field(page, 'context_size')).toHaveValue('4096')
     await expect(field(page, 'cache_type_v')).toHaveValue('q4_0')
     await expect(field(page, 'options-ubatch')).toHaveValue('128')
-    await page.getByTestId('rt-preset-upstream').click()
-    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp')
-    await expect(field(page, 'options-localai_metal_moe_fewrow-false')).toHaveAttribute('aria-checked', 'true')
-    await expect(field(page, 'options-localai_metal_fa_gqa-false')).toHaveAttribute('aria-checked', 'true')
+    // Upstream llama.cpp is a choice of the patches profile, not a preset button.
+    await expect(page.getByTestId('rt-preset-upstream')).toHaveCount(0)
   })
 })
 

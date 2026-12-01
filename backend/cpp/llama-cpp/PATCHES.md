@@ -24,11 +24,11 @@ patches alive. Other files in `patches/` are not applied.
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
-| `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0` runs the upstream code. Rules below. |
-| `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0` runs the upstream code everywhere. Rules below. |
+| `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
+| `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
-| `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0` runs the upstream code. Rules below. |
-| `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0` runs the upstream code. Rules below. |
+| `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
+| `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 
@@ -41,8 +41,19 @@ loads the model, and keeps a variable that is already set in the environment.
 The option names and variables are in `patch_switches.h` and in
 `PatchSwitches` (`pkg/enginesettings/llamacpp/patches.go`), which the model
 editor draws and a test keeps equal to the header. A new switch needs an entry
-in both tables and a row in the switches table of
-`docs/content/models/engine-settings.md`.
+in both tables, its option and variable in the row of the patch above (the test
+checks the row), the hint translations of the model editor and a row in the
+switches table of `docs/content/models/engine-settings.md`.
+
+An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
+are on when unset, so `false` is the only useful value. 0016 is `auto` when
+unset (on only where it measured faster), so `true` forces it on and `false`
+off. 0014 also reads `2` from the environment, which the option never writes.
+
+The model editor has a Profile choice over all the switches (`patchProfiles`
+in `patches.go`): Recommended leaves every switch unset, Upstream llama.cpp
+sets every switch to `false`, and any other mix reads as Custom. Both profiles
+are built from the table, so a new switch is part of them.
 
 ## Upstream speed backports (0009, 0010, 0012)
 
@@ -404,7 +415,8 @@ and the code before its own wait never writes.
 
 `LLAMA_LOCALAI_PDL_STAGE` (read once per process): `0` runs the upstream
 code, `1` (default) stages weights, `2` stages any src0. `2` exists for
-`test-backend-ops`, which does not allocate its tensors as weights.
+`test-backend-ops`, which does not allocate its tensors as weights. The model
+option `localai_pdl_stage` writes `1` (`true`) or `0` (`false`).
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
@@ -480,7 +492,9 @@ SMs: the leader blocks leave too little parallelism), and on GB10 Q2_K and
 IQ4_XS lose too. `LLAMA_LOCALAI_MOE_GROUP_SMALL` (read once): unset = the
 default above, `0` = upstream everywhere, `1` = every supported type on every
 GPU (Q4_0 to Q8_0, MXFP4, Q2_K to Q6_K, IQ4_NL, IQ4_XS; not NVFP4, not the
-shared-expert fusion).
+shared-expert fusion). The model option `localai_moe_group_small` writes `1`
+(`true`) or `0` (`false`); unset leaves the variable alone, so the default
+stays `auto`. The model editor shows that default as Auto.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|

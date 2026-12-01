@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <set>
 #include <string>
 
@@ -31,10 +32,21 @@ int main() {
         check(find_patch_switch(s.option) == &s, "find returns the entry");
     }
 
-    const auto * fewrow = find_patch_switch("localai_metal_moe_fewrow");
-    check(fewrow != nullptr && std::strcmp(fewrow->env, "LLAMA_LOCALAI_METAL_MOE_FEWROW") == 0, "0070 switch");
-    const auto * gqa = find_patch_switch("localai_metal_fa_gqa");
-    check(gqa != nullptr && std::strcmp(gqa->env, "LLAMA_LOCALAI_METAL_FA_GQA") == 0, "0071 switch");
+    // One switch per patch that has a variable.
+    const struct { const char * option; const char * env; const char * patch; } expected[] = {
+        { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE",            "0014" },
+        { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL",      "0016" },
+        { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",       "0040" },
+        { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
+        { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },
+        { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA",         "0071" },
+    };
+    for (const auto & e : expected) {
+        const auto * sw = find_patch_switch(e.option);
+        const std::string what = std::string("switch of patch ") + e.patch;
+        check(sw != nullptr && std::strcmp(sw->env, e.env) == 0, what.c_str());
+    }
+    check(std::size(expected) == std::size(llama_grpc::patch_switches), "the table lists no other switch");
     check(find_patch_switch("spec_adaptive") == nullptr, "other options are not switches");
     check(find_patch_switch("localai_metal") == nullptr, "no prefix match");
     check(find_patch_switch("") == nullptr, "empty name");

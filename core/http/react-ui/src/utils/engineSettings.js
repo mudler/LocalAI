@@ -249,6 +249,9 @@ export function normalizeSchema(raw) {
     draftProfiles: drafting ? presets.filter(p => p.profile && p.set === DRAFTING_SET) : [],
     // Who places the model: llama.cpp's fitting (Auto) or the fields.
     placementProfiles: presets.filter(p => p.profile && p.set === PLACEMENT_SET),
+    // The LocalAI speed patches: Recommended (every switch unset) or Upstream
+    // (every switch off). Any other values of the switches read as Custom.
+    patchProfiles: presets.filter(p => p.profile && p.set === PATCHES_SET),
     memory: normalizeMemory(raw?.memory),
     // The groups drawn closed: rarely used or risky settings.
     collapsed: new Set(Array.isArray(raw?.collapsed_groups) ? raw.collapsed_groups.map(groupId) : []),
@@ -267,6 +270,11 @@ export const CONCURRENCY_SET = 'concurrency'
 export const DRAFTING_SET = 'drafting'
 // The set of the placement profiles.
 export const PLACEMENT_SET = 'placement'
+// The set of the patch profiles: the LocalAI speed patches as they decide
+// (every switch unset) or all of them off.
+export const PATCHES_SET = 'patches'
+// The group of the patch switches, which draws the patch profiles on top.
+export const PATCHES_GROUP = 'localai_patches'
 
 // The memory kinds, in the order the editor offers them.
 export const MEMORY_KINDS = ['unified', 'discrete', 'system']
@@ -689,6 +697,7 @@ export function resolveProfile(profile, kind, tight = false) {
 function profilesIn(schema, set = '') {
   if (set === DRAFTING_SET) return schema?.draftProfiles || []
   if (set === PLACEMENT_SET) return schema?.placementProfiles || []
+  if (set === PATCHES_SET) return schema?.patchProfiles || []
   return set ? schema?.concurrency || [] : schema?.profiles || []
 }
 

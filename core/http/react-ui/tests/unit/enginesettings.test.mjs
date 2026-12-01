@@ -5,7 +5,7 @@ import {
   readEntry, readCombined, writeCombined, placementRequest, placementModes, choiceFromPlacement, patternOf,
   validateOverride, ownedOptionNames, rawOptions, replaceRawOptions, validateRawOption,
   rawOptionFor, applyPreset, applyParsed, describeChanges, undoChanges, diffPaths, unflatten,
-  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET,
+  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET, PATCHES_SET, PATCHES_GROUP,
 } from '../../src/utils/engineSettings.js'
 import { isAllLayers } from '../../src/utils/placement.js'
 // The answers of the real handlers (pkg/enginesettings), saved for the specs.
@@ -94,7 +94,23 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_pdl_stage', 'options.localai_moe_group_small', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa'])
+  // Every switch is a bool of the LocalAI backend with its variable and hardware.
+  for (const i of patches.items) {
+    assert.equal(i.type, 'bool', i.id)
+    assert.equal(i.localAIOnly, true, i.id)
+    assert.match(i.env, /^LLAMA_LOCALAI_[A-Z0-9_]+$/, i.id)
+    assert.ok(i.hardware, i.id)
+    assert.ok(i.doc, i.id)
+  }
+  assert.deepEqual(Object.fromEntries(patches.items.map(i => [i.id, i.hardware])), {
+    'options.localai_pdl_stage': 'NVIDIA CUDA, Hopper and newer',
+    'options.localai_moe_group_small': 'NVIDIA CUDA',
+    'options.localai_rdna35_q6k_mmq': 'AMD ROCm, RDNA3.5',
+    'options.localai_rdna35_fa_wmma_nogqa': 'AMD ROCm, RDNA3.5',
+    'options.localai_metal_moe_fewrow': 'Apple Metal',
+    'options.localai_metal_fa_gqa': 'Apple Metal',
+  })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')
   assert.equal(fewrow.default, 'on')
@@ -110,6 +126,22 @@ test('engine settings: the patch switches carry their variable and hardware, in 
   // A setting without them has neither.
   assert.equal(byId.context_size.env, undefined)
   assert.equal(byId.context_size.hardware, undefined)
+})
+
+test('engine settings: the MoE group switch is Auto when unset, and On or Off write the option', () => {
+  const item = byId['options.localai_moe_group_small']
+  // The default is a state of its own, not on: the editor draws "Default (Auto)".
+  assert.equal(item.default, 'auto')
+  assert.equal(byId['options.localai_pdl_stage'].default, 'on')
+  const values = { options: ['keep:1'] }
+  assert.equal(readItem(values, item), undefined)
+  writeItem(values, item, true)
+  assert.deepEqual(values.options, ['keep:1', 'localai_moe_group_small:true'])
+  assert.equal(readItem(values, item), true)
+  writeItem(values, item, false)
+  assert.deepEqual(values.options, ['keep:1', 'localai_moe_group_small:false'])
+  writeItem(values, item, undefined)
+  assert.deepEqual(values.options, ['keep:1'])
 })
 
 test('engine settings: options are read and written by name, keeping other entries', () => {
@@ -290,7 +322,8 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
   assert.equal(schema.memory.fallback, 'discrete')
   assert.equal(schema.memory.fitFraction, 0.9)
   assert.deepEqual(schema.memory.kinds.map(k => k.kind), ['unified', 'discrete', 'system'])
-  assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram', 'upstream'])
+  // Upstream llama.cpp is a profile of the patches set now, not a one-shot preset.
+  assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram'])
   assert.deepEqual(schema.draftProfiles.map(p => [p.id, p.draftMode]), [['draftOff', 'off'], ['draftChat', 'model'], ['draftCode', 'ngram'], ['draftMtp', 'mtp']])
   assert.ok(schema.profiles.every(p => p.profile && p.placement === undefined))
   assert.deepEqual(schema.estimate, {
@@ -426,6 +459,74 @@ test('engine settings: placement is Auto until a field, a tensor placement or an
   // The manual presets stay, and read back as Custom.
   const big = withProfile(schema, {}, schema.presets.find(p => p.id === 'bigMoe'))
   assert.equal(held(big), CUSTOM_PROFILE)
+})
+
+test('engine settings: the patches profile reads Recommended, Upstream llama.cpp or Custom from the switches', () => {
+  assert.equal(PATCHES_GROUP, 'localai_patches')
+  assert.deepEqual(schema.patchProfiles.map(p => p.id), ['patchesRecommended', 'patchesUpstream'])
+  assert.ok(schema.patchProfiles.every(p => p.profile && p.set === PATCHES_SET))
+  const [recommended, upstream] = schema.patchProfiles
+  const switches = schema.items.filter(i => i.group === PATCHES_GROUP)
+  assert.equal(switches.length, 6)
+  // Both profiles name every switch of the group, so a new switch is part of them.
+  assert.deepEqual(Object.keys(recommended.settings).sort(), switches.map(i => i.id).sort())
+  assert.deepEqual(Object.keys(upstream.settings).sort(), switches.map(i => i.id).sort())
+  assert.ok(Object.values(recommended.settings).every(v => v === null))
+  assert.ok(Object.values(upstream.settings).every(v => v === false))
+  const held = (values) => readProfile(schema, values, { set: PATCHES_SET })
+
+  // None of the switch options set: Recommended, whatever else the file holds.
+  assert.equal(held({}), 'patchesRecommended')
+  assert.equal(held({ context_size: 8192, options: ['ubatch:64', 'keep:1'] }), 'patchesRecommended')
+  // Every switch off: Upstream llama.cpp. A spelling that reads false counts.
+  const allOff = { options: ['keep:1', ...switches.map(i => `${i.option}:false`)] }
+  assert.equal(held(allOff), 'patchesUpstream')
+  assert.equal(held({ options: switches.map(i => `${i.option}:off`) }), 'patchesUpstream')
+  // Some switches set, on or off, or every one on: Custom.
+  assert.equal(held({ options: ['localai_pdl_stage:false'] }), CUSTOM_PROFILE)
+  assert.equal(held({ options: ['localai_moe_group_small:true'] }), CUSTOM_PROFILE)
+  assert.equal(held({ options: switches.slice(0, 5).map(i => `${i.option}:false`) }), CUSTOM_PROFILE)
+  assert.equal(held({ options: switches.map(i => `${i.option}:true`) }), CUSTOM_PROFILE)
+  assert.equal(held({ options: ['localai_metal_fa_gqa:false', 'localai_rdna35_q6k_mmq:true'] }), CUSTOM_PROFILE)
+  // The other sets do not read the switches.
+  assert.equal(readProfile(schema, allOff), 'balanced')
+  assert.equal(readProfile(schema, allOff, { set: PLACEMENT_SET }), 'placementAuto')
+})
+
+test('engine settings: picking a patches profile writes or removes the switches and keeps everything else', () => {
+  const [recommended, upstream] = schema.patchProfiles
+  const held = (values) => readProfile(schema, values, { set: PATCHES_SET })
+  const names = schema.items.filter(i => i.group === PATCHES_GROUP).map(i => i.option)
+
+  // Upstream llama.cpp writes one false per switch, the four CUDA and ROCm ones included.
+  const up = withProfile(schema, { context_size: 8192, options: ['keep:1'] }, upstream)
+  assert.equal(up.context_size, 8192)
+  assert.deepEqual([...up.options].sort(), ['keep:1', ...names.map(o => `${o}:false`)].sort())
+  for (const o of ['localai_pdl_stage', 'localai_moe_group_small', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa']) {
+    assert.ok(up.options.includes(`${o}:false`), o)
+  }
+  assert.equal(held(up), 'patchesUpstream')
+
+  // Back to Recommended removes every switch entry and nothing else.
+  const back = withProfile(schema, up, recommended)
+  assert.deepEqual(back.options, ['keep:1'])
+  assert.equal(held(back), 'patchesRecommended')
+
+  // From Custom (some switches set) either profile gives a clean state.
+  const some = { options: ['localai_pdl_stage:true', 'localai_metal_fa_gqa:false', 'keep:1'] }
+  assert.equal(held(some), CUSTOM_PROFILE)
+  assert.deepEqual(withProfile(schema, some, recommended).options, ['keep:1'])
+  assert.equal(held(withProfile(schema, some, upstream)), 'patchesUpstream')
+
+  // Recommended on a file with no other option drops the options list.
+  assert.equal('options' in withProfile(schema, { options: names.map(o => `${o}:false`) }, recommended), false)
+
+  // A switch edited after the profile reads as Custom again, and Undo of the
+  // profile is the plain list of changes.
+  const edited = { ...up, options: up.options.filter(e => e !== 'localai_pdl_stage:false') }
+  assert.equal(held(edited), CUSTOM_PROFILE)
+  const changes = describeChanges(schema, { context_size: 8192, options: ['keep:1'] }, up)
+  assert.equal(changes.length, 6)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

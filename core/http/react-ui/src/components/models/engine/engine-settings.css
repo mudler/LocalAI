@@ -48,6 +48,9 @@
 }
 .rt-group__title { padding: 0 var(--dk-space-2) 0 0; font: var(--dk-weight-semibold) var(--dk-text-15) / 1.3 var(--dk-font-body); color: var(--dk-text); }
 .rt-group__lead { margin: 0; }
+/* The patches profile sits in the narrow column of the group: its label goes above the choice. */
+.rt-patches__profile .rt-quick__set { grid-template-columns: minmax(0, 1fr); gap: var(--dk-space-2); }
+.rt-patches__profile .rt-quick__title { line-height: 1.3; }
 .rt-group__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--dk-space-4); min-width: 0; }
 .rt-group__sub { padding-top: var(--dk-space-4); border-top: 1px dashed var(--dk-edge); }
 

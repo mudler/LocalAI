@@ -1795,6 +1795,58 @@
       "repeatable": true
     },
     {
+      "key": "localai_pdl_stage",
+      "target": "option",
+      "path": "options",
+      "option": "localai_pdl_stage",
+      "type": "bool",
+      "default": "on",
+      "doc": "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_PDL_STAGE",
+      "hardware": "NVIDIA CUDA, Hopper and newer"
+    },
+    {
+      "key": "localai_moe_group_small",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_group_small",
+      "type": "bool",
+      "default": "auto",
+      "doc": "MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_GROUP_SMALL",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_rdna35_q6k_mmq",
+      "target": "option",
+      "path": "options",
+      "option": "localai_rdna35_q6k_mmq",
+      "type": "bool",
+      "default": "on",
+      "doc": "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
+      "hardware": "AMD ROCm, RDNA3.5"
+    },
+    {
+      "key": "localai_rdna35_fa_wmma_nogqa",
+      "target": "option",
+      "path": "options",
+      "option": "localai_rdna35_fa_wmma_nogqa",
+      "type": "bool",
+      "default": "on",
+      "doc": "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
+      "hardware": "AMD ROCm, RDNA3.5"
+    },
+    {
       "key": "localai_metal_moe_fewrow",
       "target": "option",
       "path": "options",
@@ -2174,6 +2226,38 @@
       "best_for": "Models with an MTP head: no second model to load."
     },
     {
+      "id": "patchesRecommended",
+      "name": "Recommended (default)",
+      "description": "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
+      "settings": {
+        "localai_metal_fa_gqa": null,
+        "localai_metal_moe_fewrow": null,
+        "localai_moe_group_small": null,
+        "localai_pdl_stage": null,
+        "localai_rdna35_fa_wmma_nogqa": null,
+        "localai_rdna35_q6k_mmq": null
+      },
+      "profile": true,
+      "set": "patches",
+      "best_for": "Most models."
+    },
+    {
+      "id": "patchesUpstream",
+      "name": "Upstream llama.cpp",
+      "description": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
+      "settings": {
+        "localai_metal_fa_gqa": false,
+        "localai_metal_moe_fewrow": false,
+        "localai_moe_group_small": false,
+        "localai_pdl_stage": false,
+        "localai_rdna35_fa_wmma_nogqa": false,
+        "localai_rdna35_q6k_mmq": false
+      },
+      "profile": true,
+      "set": "patches",
+      "best_for": "Speed comparisons and bug reports."
+    },
+    {
       "id": "bigMoe",
       "name": "Big MoE on a small GPU",
       "description": "All layers on the GPU, experts on the CPU, 8-bit KV cache.",
@@ -2212,15 +2296,6 @@
         "flash_attention": "on",
         "parallel": 1,
         "ubatch": 128
-      }
-    },
-    {
-      "id": "upstream",
-      "name": "Upstream llama.cpp",
-      "description": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
-      "settings": {
-        "localai_metal_fa_gqa": false,
-        "localai_metal_moe_fewrow": false
       }
     }
   ],

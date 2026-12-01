@@ -13,7 +13,12 @@
 //
 // Adding a switch: one entry here, one in PatchSwitches
 // (pkg/enginesettings/llamacpp/patches.go), whose test checks that both
-// tables agree, and one row in docs/content/models/engine-settings.md.
+// tables agree, the option and the variable in the row of the patch in
+// PATCHES.md, and one row in docs/content/models/engine-settings.md.
+//
+// The option is a bool and writes "1" or "0", so a patch variable that takes
+// more values (0014 also has "2", for test-backend-ops) keeps them for the
+// environment only.
 
 namespace llama_grpc {
 
@@ -23,8 +28,12 @@ struct patch_switch {
 };
 
 inline constexpr patch_switch patch_switches[] = {
-    { "localai_metal_moe_fewrow", "LLAMA_LOCALAI_METAL_MOE_FEWROW" }, // patches/0070
-    { "localai_metal_fa_gqa",     "LLAMA_LOCALAI_METAL_FA_GQA" },     // patches/0071
+    { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE"            }, // patches/0014
+    { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL"      }, // patches/0016
+    { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ"       }, // patches/0040
+    { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA" }, // patches/0041
+    { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW"     }, // patches/0070
+    { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA"         }, // patches/0071
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

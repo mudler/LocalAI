@@ -160,6 +160,10 @@
             "options_spec_lookup_cache_dynamic": "Dynamic n-gram cache file",
             "draft_model": "Draft model file",
             "options_spec_max_streams": "Pause drafting above N streams",
+            "options_localai_pdl_stage": "CUDA weight prefetch",
+            "options_localai_moe_group_small": "CUDA MoE expert sharing",
+            "options_localai_rdna35_q6k_mmq": "ROCm Q6_K quantized matmul",
+            "options_localai_rdna35_fa_wmma_nogqa": "ROCm prompt attention without GQA",
             "options_localai_metal_moe_fewrow": "Metal MoE expert sharing",
             "options_localai_metal_fa_gqa": "Metal GQA decode attention",
             "options_spec_adaptive": "Adaptive draft length"
@@ -244,10 +248,6 @@
             "lowVram": {
                 "name": "Low VRAM",
                 "text": "4K context, a 4-bit KV cache and a small micro-batch."
-            },
-            "upstream": {
-                "name": "Upstream llama.cpp",
-                "text": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp."
             }
         },
         "applied": {
@@ -418,6 +418,20 @@
                 "text": "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
                 "bestFor": "Most models. Override it only to place the model by hand.",
                 "line": "llama.cpp places the model to fit the free memory when it loads."
+            },
+            "patchesRecommended": {
+                "name": "Recommended (default)",
+                "short": "Recommended (default)",
+                "text": "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
+                "bestFor": "Most models.",
+                "line": "Each patch decides for itself. No switch is set in the model file."
+            },
+            "patchesUpstream": {
+                "name": "Upstream llama.cpp",
+                "short": "Upstream llama.cpp",
+                "text": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
+                "bestFor": "Speed comparisons and bug reports.",
+                "line": "Every patch is off. The model runs the upstream code."
             }
         },
         "choiceHints": {
@@ -576,12 +590,19 @@
         },
         "more": "More",
         "groupLeads": {
-            "localai_patches": "LocalAI's own changes to llama.cpp. Each one works only on the hardware it names and does nothing elsewhere. Turn one off to compare with upstream llama.cpp. A change applies the next time the model loads."
+            "localai_patches": "LocalAI's own changes to llama.cpp. Each one works only on the hardware it names and does nothing elsewhere. Recommended leaves each patch to its own default; Upstream llama.cpp turns them all off, to compare. A change applies the next time the model loads."
         },
         "fieldHints": {
+            "options_localai_pdl_stage": "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
+            "options_localai_moe_group_small": "MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code.",
+            "options_localai_rdna35_q6k_mmq": "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
             "options_localai_metal_moe_fewrow": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
             "options_localai_metal_fa_gqa": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context."
         },
-        "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing."
+        "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing.",
+        "patches": {
+            "title": "Profile"
+        }
     }
 }

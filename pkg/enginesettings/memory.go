@@ -35,6 +35,10 @@ const ProfileSetConcurrency = "concurrency"
 // much of the model goes to the GPU, llama.cpp's own fitting or the person.
 const ProfileSetPlacement = "placement"
 
+// ProfileSetPatches is the Set of the patch profiles: the LocalAI speed
+// patches as the patches decide (every switch unset), or all of them off.
+const ProfileSetPatches = "patches"
+
 // PresetMemory is the part of a profile that depends on the memory kind.
 type PresetMemory struct {
 	// Settings are merged over the profile's own settings for this kind. A

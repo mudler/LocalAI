@@ -1,21 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, Segmented } from '../../ui'
+import { Button, Callout } from '../../ui'
 import {
-  CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, readProfile, resolveProfile, withProfile,
+  CONCURRENCY_SET, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, resolveProfile, withProfile,
 } from '../../../utils/engineSettings'
 import { modeAvailable, modelFacts, shownDraftMode } from '../../../utils/drafting'
-import {
-  estimateBody, memoryChange, memoryKind, memoryNow, profileFit, tokensPerStream,
-} from '../../../utils/runtimeMemory'
+import { estimateBody, memoryKind, memoryNow, tokensPerStream } from '../../../utils/runtimeMemory'
 import { formatBytes } from '../../../utils/format'
 import Icon from '../../Icon'
 import { useRuntimeEstimates } from '../../../hooks/useRuntimeEstimates'
 import { useHostMemory } from '../../../hooks/useHostMemory'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
+// eslint-disable-next-line no-unused-vars
+import ProfileChoice from './ProfileChoice'
+import { NOW, useProfileSet } from './useProfileSet'
 
-const NOW = '__now'
 const KIND_KEY = 'localai.runtime.memoryKind'
 
 // Quick setup: the exclusive profiles of the engine as up to four choices,
@@ -210,126 +210,6 @@ function MemoryLine({ t, schema, host, kind, source, override, onOverride }) {
           {schema.memory.kinds.map(k => <option key={k.kind} value={k.kind}>{kindLabel(k.kind)}</option>)}
         </select>
       </span>
-    </div>
-  )
-}
-
-// The state of one exclusive choice over a set of profiles: the rows, the
-// one that is current, whether each fits, its memory change and the pick.
-//
-// noMemory: the set changes no memory figure, so no estimate is shown. mode
-// is the drafting mode the values show, for profiles that pick one.
-function useProfileSet({
-  t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
-  customInChoice = false, memory = 0, fraction = 1, noMemory = false, mode, showNote = null,
-}) {
-  const [customPicked, setCustomPicked] = useState(false)
-  const held = readProfile(schema, values, { set, kind, mode })
-  const current = customPicked ? CUSTOM_PROFILE : held
-  // An edit or an undo that lands on a profile shows that profile again.
-  useEffect(() => { setCustomPicked(false) }, [held])
-  const pre = set ? 'c' : 'b'
-  const now = estimates.answers[NOW]
-
-  const fits = {}
-  for (const p of profiles) {
-    fits[p.id] = noMemory ? { state: 'ok', tight: false }
-      : set
-      ? profileFit(p, kind, memory, fraction, { plain: estimates.answers[`c:${p.id}`], tight: estimates.answers[`t:${p.id}`], now })
-      : { state: 'ok', tight: false }
-  }
-
-  const name = (p) => t(`engineSettings.profiles.${p.id}.name`, { defaultValue: p.name })
-  // The choice uses short labels (8, 16, 32+) so four fit a phone.
-  const short = (p) => t(`engineSettings.profiles.${p.id}.short`, { defaultValue: name(p) })
-  const text = (p) => t(`engineSettings.profiles.${p.id}.text`, { defaultValue: p.description })
-  const line = (p) => t(`engineSettings.profiles.${p.id}.line`, { defaultValue: text(p) })
-  const rows = profiles.map(p => ({ id: p.id, name: name(p), short: short(p), text: text(p), line: line(p), profile: p }))
-  if (customInChoice || current === CUSTOM_PROFILE) {
-    const custom = t('engineSettings.quick.custom')
-    const customText = t('engineSettings.quick.customText')
-    rows.push({ id: CUSTOM_PROFILE, name: custom, short: custom, text: customText, line: customText })
-  }
-
-  const pick = (id) => {
-    if (readOnly) return
-    if (id === CUSTOM_PROFILE) { setCustomPicked(true); return }
-    setCustomPicked(false)
-    const p = profiles.find(x => x.id === id)
-    if (!p || id === held || fits[id].state !== 'ok') return
-    onPick(resolveProfile(p, kind, fits[id].tight))
-  }
-
-  // What a profile costs beside the current values: a signed size, or a
-  // reason it cannot be picked. Nothing for the current profile, for a
-  // change too small to matter, or while there is no estimate.
-  const memoryOf = (row) => {
-    if (row.id === CUSTOM_PROFILE) return null
-    const fit = fits[row.id]
-    if (fit.state === 'unsupported') return { kind: 'off', words: t('engineSettings.quick.unsupported') }
-    if (fit.state === 'small') return { kind: 'off', words: t('engineSettings.quick.needs', { size: formatBytes(fit.need) }) }
-    if (fit.state === 'nofit') return { kind: 'off', words: t('engineSettings.quick.noFit', { size: formatBytes(fit.need), limit: formatBytes(fit.limit) }) }
-    // While a new estimate loads, the last answers stay, so the figures do not blink.
-    if (noMemory || !hasEstimate || row.id === held || estimates.status === 'error') return null
-    const change = memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
-    if (!change || change.kind === 'same') return null
-    return {
-      kind: change.kind,
-      words: t(`engineSettings.quick.${change.kind}Short`, { size: change.text }),
-      full: t(`engineSettings.quick.${change.kind}`, { size: change.text }),
-    }
-  }
-
-  return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind, showNote }
-}
-
-// One choice of the quick setup: a label, the segmented choice with the
-// memory change of each option, and one line about the option chosen.
-// eslint-disable-next-line no-unused-vars
-function ProfileChoice({ t, testId, title, state }) {
-  const { rows, current, fits, pick, memoryOf, readOnly, customInChoice, showNote } = state
-  const labelId = `${testId}-label`
-  const choice = rows.filter(r => r.id !== CUSTOM_PROFILE || customInChoice)
-  const memories = Object.fromEntries(rows.map(r => [r.id, memoryOf(r)]))
-  const chosen = rows.find(r => r.id === current)
-  const off = rows.filter(r => memories[r.id]?.kind === 'off')
-  const chosenProfile = rows.find(r => r.id === current)?.profile
-  const noted = current !== CUSTOM_PROFILE && (!showNote || (chosenProfile && showNote(chosenProfile)))
-  const note = noted ? t(`engineSettings.profiles.${current}.note`, { defaultValue: '' }) : ''
-
-  return (
-    <div className="rt-quick__set" data-testid={`${testId}-set`}>
-      <span className="rt-quick__title" id={labelId}>{title}</span>
-      <div className="rt-quick__control">
-        <Segmented
-          mode="radio"
-          labelledBy={labelId}
-          value={current}
-          options={choice.map(r => {
-            const mem = memories[r.id]
-            const delta = mem && mem.kind !== 'off'
-              ? (
-                <span className={`rt-quick__delta rt-quick__delta--${mem.kind}`} title={mem.full} data-testid={`${testId}-mem-${r.id}`}>
-                  <span aria-hidden="true">{mem.words}</span>
-                  <span className="dk-sr-only">{mem.full}</span>
-                </span>
-              )
-              : undefined
-            return { id: r.id, label: r.short, count: delta, disabled: readOnly || (r.profile && fits[r.id].state !== 'ok') }
-          })}
-          onChange={pick}
-          itemTestId={`${testId}-`}
-          testId={`${testId}-choice`}
-        />
-        {chosen && <p className="rt-quick__line" data-testid={`${testId}-line`}>{chosen.line}</p>}
-        {off.map(r => (
-          <p className="text-meta rt-quick__off" key={r.id}>
-            <span className="rt-quick__off-name">{r.name}</span>
-            <span data-testid={`${testId}-mem-${r.id}`}>{memories[r.id].words}</span>
-          </p>
-        ))}
-        {note && <Callout tone="info" testId={`${testId}-note`}>{note}</Callout>}
-      </div>
     </div>
   )
 }
