@@ -614,6 +614,18 @@ are one answer); `409` with `agent_not_shared` for a new message in a chat whose
 agent is no longer shared with you; `409` with `sharing_disabled` when the server
 does not share agents.
 
+### Act for another user
+
+An administrator can add `?user_id=<user id>` to the saved-agent routes (list,
+create, read, update, delete, export, import, create from a template, share,
+references, needs, runs and the project move) to act on the agents of that user.
+The rules are the same as on the [project routes]({{% relref "/features/chats-and-agents/projects-reference" %}}#act-for-another-user):
+`403` for a user who is not an administrator and names someone else, `400` for
+a malformed id, `404` for an unknown user, and one `User impersonation` log line
+per request. An agent of your own, or of the user you act for, has an `owner`
+field with the id of its owner. An agent shared with you never shows the id of
+its owner, only the name in `access.owner`.
+
 Sharing needs named accounts. In local-owner mode, with no accounts, the agents
 show no sharing. The grants live in the sharing policy of the add-on owner (see
 [Share with your team]({{% relref "/features/sharing" %}}#distributed-mode)). The agent keeps only

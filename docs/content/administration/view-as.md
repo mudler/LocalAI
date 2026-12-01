@@ -45,6 +45,8 @@ A page that **follows** View as shows the data of the person. It has a chip next
 | Projects, and one project (its overview, chats, agents, connections, triggers, loops and memory) | Yes | `/api/chats/projects` and `/api/chats/projects/{id}` with its sub-routes, except `/api/chats/projects/shared`. The handlers resolve the owner with `projectOwner` (`core/http/endpoints/studio/projects.go`), which uses `auth.CanImpersonate`. |
 | Every other page | No | |
 
+The saved-agent routes (`/api/chats/agents` and its sub-routes) also read `user_id`, with the same rules, but the Agents page does not follow View as.
+
 A page that does not follow shows a notice: "This page shows your own data, not *name*'s." This includes every Administration page, Chats, Files, Agents, Skills and Models.
 
 Some things on a project page still open your own data: the project's folder in Files, its skills and the chat that **Start chat** creates. These are not project routes.
