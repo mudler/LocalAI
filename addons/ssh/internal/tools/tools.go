@@ -68,6 +68,7 @@ func Declared() []string {
 // Runtime serves the tools.
 type Runtime struct {
 	idle.Runtime
+	outputs outputStore
 	// Now is the clock; a test fixes it.
 	Now func() time.Time
 

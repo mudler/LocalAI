@@ -3,12 +3,13 @@ package contract
 
 import (
 	"encoding/json"
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
 	"os"
 	"reflect"
 	"strings"
 	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 func envelope() Envelope {
@@ -100,4 +101,14 @@ var _ = Describe("Protocol", func() {
 			Expect((Result{Outputs: []OutputDescription{o}}).Validate(DefaultLimits())).NotTo(Succeed())
 		}
 	})
+})
+
+var _ = It("retains the original output wire shape without chat extensions", func() {
+	wire := `{"outputs":[{"handle":"export","name":"report.txt","mediaType":"text/plain","size":8}]}`
+	var r Result
+	Expect(json.Unmarshal([]byte(wire), &r)).To(Succeed())
+	out, err := json.Marshal(r)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(string(out)).To(MatchJSON(wire))
+	Expect(r.Outputs[0].Partial).To(BeFalse())
 })

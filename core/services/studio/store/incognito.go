@@ -341,3 +341,11 @@ func (s *Incognito) CancelResume(ctx context.Context, principal, chatID string) 
 func (s *Incognito) Turn(ctx context.Context, principal, chatID string) (TurnInfo, error) {
 	return s.pick(chatID).Turn(ctx, principal, chatID)
 }
+
+func (s *Incognito) HeldOutputResult(ctx context.Context, principal, id string) (string, error) {
+	return s.pick(id).HeldOutputResult(ctx, principal, id)
+}
+
+func (s *Incognito) AppendOutputOnce(ctx context.Context, user, id, op, text string) error {
+	return s.pick(id).AppendOutputOnce(ctx, user, id, op, text)
+}

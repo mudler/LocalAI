@@ -173,6 +173,7 @@ type Result struct {
 	StdoutTruncated bool
 	StderrTruncated bool
 	TimedOut        bool
+	Cancelled       bool
 	Duration        time.Duration
 }
 
@@ -182,6 +183,12 @@ type Result struct {
 // and the result holds the output so far with TimedOut set: the command may
 // keep running on the host.
 func (c *Conn) Run(ctx context.Context, command string, timeout time.Duration, onStart func() error, scrub func(string) string) (Result, error) {
+	return c.RunCaptured(ctx, command, timeout, onStart, scrub, nil, nil)
+}
+
+// RunCaptured also drains each raw stream to its streaming scrubber. Writers
+// must accept all bytes even if their retained-output quota is exhausted.
+func (c *Conn) RunCaptured(ctx context.Context, command string, timeout time.Duration, onStart func() error, scrub func(string) string, stdout, stderr io.Writer) (Result, error) {
 	sess, err := c.client.NewSession()
 	if err != nil {
 		return Result{}, ErrNoSession
@@ -189,6 +196,12 @@ func (c *Conn) Run(ctx context.Context, command string, timeout time.Duration, o
 	defer func() { _ = sess.Close() }()
 	out, errw := &capture{}, &capture{}
 	sess.Stdout, sess.Stderr = out, errw
+	if stdout != nil {
+		sess.Stdout = io.MultiWriter(out, stdout)
+	}
+	if stderr != nil {
+		sess.Stderr = io.MultiWriter(errw, stderr)
+	}
 	if onStart != nil {
 		if err := onStart(); err != nil {
 			return Result{}, err
@@ -212,12 +225,15 @@ func (c *Conn) Run(ctx context.Context, command string, timeout time.Duration, o
 		c.Close()
 		<-done
 	case <-ctx.Done():
-		res.TimedOut = true
+		res.Cancelled = true
 		c.Close()
 		<-done
 	}
 	res.Duration = time.Since(started)
-	if !res.TimedOut {
+	if ctx.Err() != nil && waitErr != nil {
+		res.Cancelled = true
+	}
+	if !res.TimedOut && !res.Cancelled {
 		var exit *ssh.ExitError
 		var missing *ssh.ExitMissingError
 		switch {

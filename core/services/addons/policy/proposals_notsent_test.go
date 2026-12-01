@@ -35,6 +35,22 @@ var _ = Describe("what a failed apply means", Label("proposals"), func() {
 		key = f.create(owner)
 	})
 
+	It("releases the live claim when the executing transition fails", func() {
+		propose("op-1")
+		st := f.broker.store
+		st.mu.Lock()
+		st.failed = true // refuse the transition before dispatch
+		st.mu.Unlock()
+		_, err := f.broker.Confirm(ctx, session("owner"), "op-1")
+		Expect(err).To(MatchError(ErrUnavailable))
+		Expect(f.stored("op-1")).To(Equal(gateway.ProposalPending))
+		Expect(f.rt.applyCalls()).To(BeEmpty())
+		f.broker.mu.Lock()
+		_, claimed := f.broker.live["op-1"]
+		f.broker.mu.Unlock()
+		Expect(claimed).To(BeFalse())
+	})
+
 	It("R34: returns an admission that was refused before the wire to pending, and a repeat applies", func() {
 		propose("op-1")
 		f.rt.applyErr = fmt.Errorf("slot: %w", addonruntime.ErrNotSent)

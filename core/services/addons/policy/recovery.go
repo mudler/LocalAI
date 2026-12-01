@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -26,7 +27,12 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 		return contract.Receipt{}, err
 	}
 	defer leave()
+	// Snapshot both while claim/release is excluded: even a lookup delayed
+	// across settlement must not pair an old Executing record with live=false.
+	b.mu.Lock()
 	r, ok := b.store.get(operationID)
+	_, live := b.live[operationID]
+	b.mu.Unlock()
 	if !ok || operationID == "" {
 		return contract.Receipt{}, ErrForbidden
 	}
@@ -42,9 +48,11 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 	default:
 		return contract.Receipt{}, ErrProposalClosed
 	}
-	b.mu.Lock()
-	_, live := b.live[operationID]
-	b.mu.Unlock()
+	if live && r.BrowserDelivery {
+		// Only this apply can deliver the full output. Do not query its slim
+		// journal receipt or mutate the proposal on the basis of that lookup.
+		return contract.Receipt{}, ErrUnavailable
+	}
 	instance, err := b.runtime(ctx, r.AddonID)
 	if err != nil {
 		b.markUnknown(r, live, "runtime unavailable for the receipt lookup")
@@ -70,8 +78,20 @@ func (b *Broker) Reconcile(ctx context.Context, operationID string) (contract.Re
 	}
 	switch receipt.State {
 	case contract.ReceiptCommitted:
-		b.settle(operationID, gateway.ProposalApplied, &receipt, reason)
+		if r.ChatOutputs {
+			// Reconciliation is a journal lookup, not a new output admission.
+			// No current connection grant is held; do not ingest or republish.
+			b.publishOutputs(ctx, nil, hostops.Binding{}, contract.Envelope{}, &receipt.Result)
+		}
+		deliveryErr := b.deliverBrowserOutput(ctx, r, receipt)
+		b.settleReceipt(operationID, gateway.ProposalApplied, &receipt, reason, deliveryErr == nil)
+		if deliveryErr != nil {
+			return contract.Receipt{}, deliveryErr
+		}
 	case contract.ReceiptRejected:
+		if r.ChatOutputs {
+			receipt.Result = contract.Result{}
+		}
 		b.settle(operationID, gateway.ProposalRejected, &receipt, reason)
 	default:
 		b.markUnknown(r, live, "receipt is not final")

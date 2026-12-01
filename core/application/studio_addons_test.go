@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
-
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
@@ -14,6 +11,8 @@ import (
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 type changeOwner struct{ app apps.App }
@@ -198,4 +197,28 @@ var _ = Describe("a chat's add-on call", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(seen).To(Equal([]hostops.Binding{{Principal: "alice", ChatID: "chat1"}}))
 	})
+})
+
+type heldReportBroker struct{ gateway.ProposalBroker }
+
+func (heldReportBroker) Confirm(ctx context.Context, a contract.Actor, id, digest string) (gateway.Proposal, error) {
+	b, ok := hostops.BindingOf(ctx)
+	if !ok || b.ChatID != "report-chat" || b.Principal != a.UserID || !gateway.ChatConfirmed(ctx) {
+		return gateway.Proposal{}, gateway.ErrForbidden
+	}
+	return gateway.Proposal{ID: id, ResourceID: "resource-one", ChatOutputs: true, Arguments: json.RawMessage(`{"tool":"generate"}`), AddonID: "reports", State: gateway.ProposalApplied, Receipt: &contract.Receipt{State: contract.ReceiptCommitted, Result: contract.Result{Payload: json.RawMessage(`{"untrusted":true,"undo":{"available":true,"id":"change-one","summary":"Remove report"},"payloadOmitted":true,"status":{"rows":7},"files":[{"name":"report.txt","preview":"example","path":"/workspace/output/fixture/report.txt"}]}`)}}}, nil
+}
+
+var _ = It("returns the file receipt from ConfirmHeld rather than a generic confirmation", func() {
+	s := &studioAddons{mode: auth.AddonModeNamedUser, gw: &gateway.Gateway{Proposals: heldReportBroker{}, Revalidate: func(context.Context, contract.Actor) error { return nil }}}
+	ctx := hostops.WithBinding(context.Background(), hostops.Binding{Principal: "alice", ChatID: "report-chat"})
+	r, err := s.ConfirmHeld(ctx, "alice", "op", "digest")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(r.Applied).To(BeTrue())
+	Expect(r.Undoable).To(BeTrue())
+	Expect(r.OutputResult).To(ContainSubstring(`"changeId":"change-one"`))
+	Expect(r.OutputResult).To(ContainSubstring(`"resourceId":"resource-one"`))
+	Expect(r.OutputResult).To(ContainSubstring(`"rows":7`))
+	Expect(r.OutputResult).To(ContainSubstring(`"preview":"example"`))
+	Expect(r.OutputResult).To(ContainSubstring(`"path":"/workspace/output/fixture/report.txt"`))
 })

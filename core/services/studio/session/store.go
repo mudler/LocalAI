@@ -10,6 +10,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
 )
 
+// OutputPageBytes is the byte budget of a read_file page from a chat output.
+const OutputPageBytes = 1536
+
 // Store keeps chat records and transcripts. A chat belongs to one principal.
 // sessiontest.RunStoreSuite checks every implementation.
 type Store interface {
@@ -415,6 +418,7 @@ const (
 	// The life of a write of an add-on that waits for a paired sender to
 	// confirm it in the chat.
 	HostNoteHoldWaiting   = "hold_waiting"
+	NoteHeldOutput        = "confirmed_addon_output"
 	HostNoteHoldConfirmed = "hold_confirmed"
 	HostNoteHoldCancelled = "hold_cancelled"
 	HostNoteHoldExpired   = "hold_expired"

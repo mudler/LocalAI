@@ -44,8 +44,9 @@ type jsonStore struct {
 // chat is deleted, so a caller that found the slot before the delete and
 // waited for the lock sees that it is gone.
 type chatSlot struct {
-	mu   sync.Mutex
-	gone bool
+	outputs map[string][]byte // memory-only store
+	mu      sync.Mutex
+	gone    bool
 	chatState
 }
 
@@ -829,6 +830,11 @@ func (s *jsonStore) DeleteChat(_ context.Context, principal, id string) error {
 	}
 	defer unlock()
 	if s.dir != "" {
+		// This directory belongs exclusively to this generated chat ID. Remove it
+		// under the same slot lock that admits output publication, before the record.
+		if err := os.RemoveAll(s.file(id, ".outputs")); err != nil {
+			return err
+		}
 		files := []string{s.file(id, ".json"), s.file(id, ".entries")}
 		if c.StateGen > 0 {
 			files = append(files, s.stateFile(id, c.StateGen))
@@ -852,6 +858,9 @@ func (s *jsonStore) AppendEntry(_ context.Context, id string, e session.Entry) (
 		return 0, err
 	}
 	defer unlock()
+	return s.appendEntryLocked(id, c, e)
+}
+func (s *jsonStore) appendEntryLocked(id string, c *chatSlot, e session.Entry) (int64, error) {
 	// Continue after the last Seq, not the count: a skipped damaged line leaves a gap.
 	e.Seq = 1
 	if n := len(c.entries); n > 0 {
@@ -1312,4 +1321,40 @@ func (s *jsonStore) Turn(_ context.Context, principal, id string) (TurnInfo, err
 		info.WillResume, _ = resumeOpen(info.ResumeAttempts, info.InterruptedAt, info.ResumeNotBefore, time.Now().UTC())
 	}
 	return info, nil
+}
+
+func (s *jsonStore) HeldOutputResult(_ context.Context, principal, id string) (string, error) {
+	c, unlock, err := s.get(principal, id)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	for i := len(c.entries) - 1; i >= 0; i-- {
+		e := c.entries[i]
+		switch e.Role {
+		case session.RoleUser, session.RoleCleared:
+			return "", nil
+		case session.RoleTool:
+			if e.Note == session.NoteHeldOutput || strings.HasPrefix(e.Note, session.NoteHeldOutput+":") {
+				return e.Text, nil
+			}
+		}
+	}
+	return "", nil
+}
+
+func (s *jsonStore) AppendOutputOnce(_ context.Context, user, id, op, text string) error {
+	c, unlock, err := s.get(user, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	note := session.NoteHeldOutput + ":" + op
+	for _, e := range c.entries {
+		if e.Role == session.RoleTool && e.Note == note {
+			return nil
+		}
+	}
+	_, err = s.appendEntryLocked(id, c, session.Entry{Role: session.RoleTool, Note: note, Text: text})
+	return err
 }

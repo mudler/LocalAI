@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { addonChange, toolRefusal } from '../../utils/addonChange'
+import { addonChange, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
+import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
 import { runUndo, undoMessageKey } from '../../utils/addonUndo'
 import { newOperationId } from '../catalog/catalogState'
@@ -7,13 +8,14 @@ import { newOperationId } from '../catalog/catalogState'
 // What a change tool of an add-on did, under its tool entry. The add-on's switch
 // for the chat is the consent, so a change is made at once and there is no
 // Confirm: the line says what was done and whether it can be undone.
-export default function ChangeNote({ text, t }) {
+export default function ChangeNote({ text, t, chatId }) {
   const c = addonChange(text)
   if (!c) return <RefusalNote text={text} t={t} />
   if (c.kind === 'proposed') return <div className="cx-change">{t('tool.waiting', { addon: c.addonId })}</div>
   return (
     <div className="cx-change">
       {c.count > 0 ? t('tool.applied', { addon: c.addonId, count: c.count }) : t('tool.appliedNone', { addon: c.addonId })}
+      {chatId && c.files?.map(f => <a key={f.id} download={f.name} href={apiUrl(outputDownloadPath(chatId, f))}> {f.name}</a>)}
       {' '}
       {c.undoable
         ? <UndoChange change={c} t={t} />

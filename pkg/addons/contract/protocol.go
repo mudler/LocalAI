@@ -67,12 +67,18 @@ type Envelope struct {
 	Authority Authority `json:"authority"`
 }
 type OutputDescription struct {
-	Handle    string `json:"handle"`
-	Name      string `json:"name"`
-	MediaType string `json:"mediaType"`
-	Size      int64  `json:"size"`
+	Preview          string `json:"preview,omitempty"`
+	PreviewTruncated bool   `json:"previewTruncated,omitempty"`
+	Partial          bool   `json:"partial,omitempty"`
+	Reason           string `json:"reason,omitempty"`
+	Handle           string `json:"handle"`
+	Name             string `json:"name"`
+	MediaType        string `json:"mediaType"`
+	Size             int64  `json:"size"`
 }
 type Result struct {
+	// Status is compact, non-sensitive producer metadata safe to keep for replay.
+	Status  json.RawMessage     `json:"status,omitempty" swaggertype:"object"`
 	Payload json.RawMessage     `json:"payload,omitempty" swaggertype:"object"`
 	Outputs []OutputDescription `json:"outputs,omitempty"`
 }

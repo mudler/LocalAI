@@ -2,6 +2,8 @@
 package tools_test
 
 import (
+	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"sync"
@@ -182,6 +184,46 @@ var _ = Describe("run", func() {
 		Expect(time.Since(begin)).To(BeNumerically("<", 8*time.Second))
 	})
 
+	It("captures a three MiB stream once for authenticated output transfer", func() {
+		const size = 3 << 20
+		want := "FIRST" + strings.Repeat("x", size-9) + "LAST"
+		f = newFixture(sshtest.Options{Handler: func(_ string, s sshtest.Streams) int {
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				_, _ = io.WriteString(s.Stderr, "note: "+pass[:5])
+				_, _ = io.WriteString(s.Stderr, pass[5:])
+			}()
+			_, _ = io.WriteString(s.Stdout, want)
+			<-done
+			return 7
+		}})
+		rc, r := f.run("op-large", map[string]any{"command": "fixture"})
+		Expect(f.srv.Commands()).To(Equal([]string{"fixture"}))
+		Expect(r.Data["exitCode"]).To(BeNumerically("==", 7))
+		Expect(rc.Result.Outputs).To(HaveLen(2))
+		Expect([]string{rc.Result.Outputs[0].Name, rc.Result.Outputs[1].Name}).To(ConsistOf("stdout.txt", "stderr.txt"))
+		for _, output := range rc.Result.Outputs {
+			env := f.env("op-large", tools.ToolRun, map[string]any{"command": "fixture"})
+			env.Authority.Scope = "output"
+			file, err := f.rt.OpenOutput(ctx, env, output.Handle)
+			Expect(err).NotTo(HaveOccurred())
+			b, err := io.ReadAll(file)
+			Expect(file.Close()).To(Succeed())
+			Expect(err).NotTo(HaveOccurred())
+			switch output.Name {
+			case "stdout.txt":
+				Expect(len(b)).To(Equal(size))
+				Expect(string(b) == want).To(BeTrue())
+			case "stderr.txt":
+				Expect(string(b)).To(Equal("note: [redacted]"))
+			default:
+				Fail("unexpected SSH output name")
+			}
+		}
+		Expect(f.srv.Commands()).To(HaveLen(1))
+	})
+
 	It("caps stdout and stderr and says so", func() {
 		big := strings.Repeat("0123456789abcdef", 8<<10) // 128 KiB
 		f = newFixture(sshtest.Options{Handler: func(cmd string, s sshtest.Streams) int {
@@ -282,4 +324,69 @@ var _ = Describe("run", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(rc.State).To(Equal(contract.ReceiptCommitted))
 	})
+})
+
+var _ = It("drains a quota-limited SSH stream and keeps its nonzero exit", func() {
+	f := newFixture(sshtest.Options{Handler: func(_ string, s sshtest.Streams) int {
+		io.WriteString(s.Stdout, strings.Repeat("€", 1<<20))
+		return 3
+	}})
+	defer f.srv.Close()
+	f.rt.WithOutputLimits(4096, 4096)
+	rc, r := f.run("quota", map[string]any{"command": "fixture"})
+	Expect(r.Data["exitCode"]).To(BeNumerically("==", 3))
+	Expect(r.Data["stdoutState"]).To(Equal("partial"))
+	Expect(r.Data["stdoutReason"]).To(Equal("quota"))
+	Expect(r.Data["stderrState"]).To(Equal("empty"))
+	Expect(rc.Result.Outputs).To(HaveLen(1))
+	Expect(rc.Result.Outputs[0].Size).To(Equal(int64(4095)))
+	Expect(f.srv.Commands()).To(HaveLen(1))
+})
+
+var _ = It("reports cancellation after dispatch without sending the command twice", func() {
+	started := make(chan struct{})
+	f := newFixture(sshtest.Options{Handler: func(_ string, s sshtest.Streams) int {
+		io.WriteString(s.Stdout, "running")
+		close(started)
+		<-s.Done
+		return 0
+	}})
+	defer f.srv.Close()
+	args := map[string]any{"command": "fixture"}
+	p, e := f.preview("cancel", args)
+	Expect(e).NotTo(HaveOccurred())
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		select {
+		case <-started:
+			cancel()
+		case <-cctx.Done():
+		}
+	}()
+	rc, e := f.rt.Apply(cctx, f.env("cancel", tools.ToolRun, args), p.Revision)
+	Expect(e).NotTo(HaveOccurred())
+	var r reply
+	Expect(json.Unmarshal(rc.Result.Payload, &r)).To(Succeed())
+	Expect(r.Data["cancelled"]).To(Equal(true))
+	Expect(r.Data["exitCode"]).To(BeNumerically("==", -1))
+	Expect(r.Data["stdoutState"]).To(Equal("partial"))
+	_, e = f.apply("cancel", args, p)
+	Expect(e).NotTo(HaveOccurred())
+	Expect(f.srv.Commands()).To(HaveLen(1))
+})
+
+var _ = It("reports zero saved bytes when another stream consumed the stage quota", func() {
+	f := newFixture(sshtest.Options{Handler: func(_ string, s sshtest.Streams) int { io.WriteString(s.Stdout, strings.Repeat("q", 1024)); return 7 }})
+	defer f.srv.Close()
+	f.rt.WithOutputLimits(8, 8)
+	rc, _ := f.run("first", map[string]any{"command": "fixture"})
+	Expect(rc.Result.Outputs).To(HaveLen(1))
+	rc, r := f.run("second", map[string]any{"command": "fixture"})
+	Expect(rc.Result.Outputs).To(BeEmpty())
+	Expect(r.Data["exitCode"]).To(BeNumerically("==", 7))
+	Expect(r.Data["stdoutState"]).To(Equal("unavailable"))
+	Expect(r.Data["stdoutReason"]).To(Equal("quota"))
+	Expect(r.Data["stdoutSavedBytes"]).To(BeNumerically("==", 0))
+	Expect(r.Data).NotTo(HaveKey("stdoutPath"))
 })
