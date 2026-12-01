@@ -8,6 +8,7 @@ import RequireAuthEnabled from './components/RequireAuthEnabled'
 import RequireFeature from './components/RequireFeature'
 import RouteError from './components/RouteError'
 import { recoverFromChunkError } from './utils/chunkReload'
+import i18n from './i18n'
 
 // Pages are code-split: each becomes its own chunk loaded on demand, so a route
 // no longer drags every other page (and its heavy deps — CodeMirror, the MCP
@@ -25,13 +26,19 @@ const preloaders = {}
 
 // A failed page import reloads the app once (utils/chunkReload.js): a deploy
 // has replaced the chunk this tab still names.
-function page(key, loader) {
+//
+// `namespaces` are the translation files the page reads on its first render.
+// useTranslation suspends until they are in, so a preload fetches them with
+// the chunk; otherwise a preloaded page still suspends on its first render
+// and shows the route placeholder.
+function page(key, loader, namespaces = []) {
   // The module once a load has finished. A page that was preloaded then
   // renders at once: React.lazy takes a thenable that answers synchronously
   // as resolved, so the route does not suspend and flash its fallback (React
   // shows a fallback for at least 300 ms once it has shown one).
   let loaded = null
-  const load = () => loader().then((mod) => { loaded = mod; return mod })
+  const load = () => Promise.all([loader(), namespaces.length ? i18n.loadNamespaces(namespaces) : null])
+    .then(([mod]) => { loaded = mod; return mod })
   // Several pages can share a segment (the chat page, connectors and conversion
   // under /app/chats/): a preload warms each of them, the chat page included.
   if (key !== null) (preloaders[key] ||= []).push(load)
@@ -49,7 +56,9 @@ export function preloadRoute(path) {
 }
 
 const Home = page('', () => import('./pages/Home'))
-const Chats = page('chats', () => import('./pages/Chat'))
+// Home sends its first message into the chat page and slides it in; the page
+// must not suspend on that first render (useComposerTransition.js).
+const Chats = page('chats', () => import('./pages/Chat'), ['chat', 'chats', 'workspace', 'pages', 'projects'])
 const AllChats = page(null, () => import('./pages/AllChats'))
 const Workspace = page('workspace', () => import('./pages/Workspace'))
 const Pages = page('pages', () => import('./pages/Pages'))
