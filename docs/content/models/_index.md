@@ -821,6 +821,9 @@ model files in `files[].uri`.
   LocalAI host is left to the proxy. The proxy makes the connection, so
   LocalAI cannot check the address that the proxy connects to.
 
+The update check for installed gallery models reads the same config URLs with
+the same rules, so it also goes through the proxy when one applies.
+
 To install a model from the gallery repository, you can pass the model name in the `id` field. For instance, to install the `bert-embeddings` model, you can use the following command:
 
 ```bash

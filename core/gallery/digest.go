@@ -131,10 +131,14 @@ type BaseConfigFetcher struct {
 
 // newConfigHTTPClient builds the client of the fetcher. A gallery entry url
 // comes from outside, so the client resolves the host itself and refuses a
-// private target, on the first request and on every redirect hop. extra
-// options let a test reach a local server.
+// private target, on the first request and on every redirect hop. When
+// HTTP_PROXY, HTTPS_PROXY and NO_PROXY send the url to a proxy, the request
+// goes there, with the same checks as a config read (see
+// httpclient.WithEnvironmentProxy), so a server that reaches the internet
+// only through a proxy can check for updates. extra options let a test reach
+// a local server.
 func newConfigHTTPClient(extra ...httpclient.Option) *http.Client {
-	opts := append([]httpclient.Option{httpclient.WithFollowRedirects(), httpclient.WithExternalOnly()}, extra...)
+	opts := append([]httpclient.Option{httpclient.WithFollowRedirects(), httpclient.WithExternalOnly(), httpclient.WithEnvironmentProxy()}, extra...)
 	return httpclient.NewWithTimeout(30*time.Second, opts...)
 }
 
