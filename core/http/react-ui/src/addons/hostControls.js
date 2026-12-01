@@ -41,6 +41,13 @@ export function controlsOf(app) {
 
 export function hasControl(app, id) { return controlsOf(app).includes(id) }
 
+// Only an explicit declaration warrants a restriction notice. Older servers
+// omit requestedControls; absence alone says nothing about network policy.
+export function networkControlRestricted(app) {
+  const ids = app?.ui?.requestedControls
+  return Array.isArray(ids) && ids.includes(NETWORK_POLICY) && !hasControl(app, NETWORK_POLICY)
+}
+
 // Whether the host draws the form that approves an add-on's OAuth login: the
 // apps list names a login (app.oauth) for every add-on whose credential slot
 // is of kind oauth2, whatever its ID. The add-on lists no control for it.
@@ -52,7 +59,7 @@ export function hasOAuthLogin(app) {
 // settings section, the host draws a control for it, or it logs people in
 // with OAuth.
 export function hasAddonSettings(app) {
-  return Boolean(app && (declaresSlot(app, 'settings.sections') || controlsOf(app).length > 0 || hasOAuthLogin(app)))
+  return Boolean(app && (declaresSlot(app, 'settings.sections') || controlsOf(app).length > 0 || networkControlRestricted(app) || hasOAuthLogin(app)))
 }
 
 // The usable add-ons the host draws a control for, in list order.

@@ -362,7 +362,7 @@ func (g *addonHostGrants) Stage(ctx context.Context, s addons.GrantStage) error 
 }
 
 func (g *addonHostGrants) StageInstallDefaults(ctx context.Context, s addons.GrantStage, r packages.PackageReceipt) error {
-	if !addons.VerifiedSandboxDefaults(s, r) || !g.InstallDefaultsEnabled() {
+	if !addons.VerifiedInstallDefaults(s, r) || !g.InstallDefaultsEnabled() {
 		return errHostGrantsLocked
 	}
 	return g.stage(ctx, s, true)

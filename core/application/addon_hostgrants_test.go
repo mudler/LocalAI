@@ -24,6 +24,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/core/startup/firstinstall"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -366,13 +367,20 @@ var _ = Describe("host grants on the owner", func() {
 	})
 
 	It("stages verified first-install egress on a no-auth owner without opening grant edits", func() {
-		a, stop := startOwner(func(c *config.ApplicationConfig) {
+		root := realTempDir()
+		ownerData = filepath.Join(root, "data")
+		dir := filepath.Join(root, "config")
+		Expect(firstinstall.Prepare(ownerData, dir)).To(BeTrue())
+		noAuth := func(c *config.ApplicationConfig) {
+			c.DynamicConfigsDir = dir
 			c.AddonHostUIGrantsWithoutAuth = false
-			c.Addons.FirstInstall = true
-		})
+			c.Addons.FirstInstall = firstinstall.Pending(ownerData, dir)
+		}
+		a, stop := startOwner(noAuth)
 		stop()
 		// The first add-on may be installed on a subsequent server start.
-		a, stop = startOwner(func(c *config.ApplicationConfig) { c.AddonHostUIGrantsWithoutAuth = false })
+		Expect(firstinstall.Pending(ownerData, dir)).To(BeFalse())
+		a, stop = startOwner(noAuth)
 		g := a.addonGrants
 		Expect(g.lockedReason).To(Equal(gateway.LockedNoAuth))
 		r := packages.PackageReceipt{SourceID: catalog.OfficialLibraryID, SourceURL: catalog.OfficialLibraryURL, Verification: "sha256+sigstore", Digest: digests["/1.2.3.tar"]}
@@ -389,8 +397,7 @@ var _ = Describe("host grants on the owner", func() {
 		Expect(g.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))
 		stop()
 		r.SourceURL = catalog.OfficialLibraryURL
-		locked, _ := startOwner(func(c *config.ApplicationConfig) {
-			c.AddonHostUIGrantsWithoutAuth = false
+		locked, _ := startOwner(noAuth, func(c *config.ApplicationConfig) {
 			c.AddonHostUIGrantsLocked = true
 		})
 		Expect(locked.addonGrants.StageInstallDefaults(human(), stage, r)).To(MatchError(errHostGrantsLocked))

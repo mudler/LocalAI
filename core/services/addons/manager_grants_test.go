@@ -229,7 +229,7 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 			rc.SourceURL = "https://example.com/index.yaml"
 			cmd.Action, cmd.Approval = "upgrade", &HostApproval{Digest: rc.Digest}
 			_, _, err := m.approvedGrant(ctx, cmd, rc)
-			Expect(err).To(MatchError(ContainSubstring("uninstall the official Sandbox")))
+			Expect(err).To(MatchError(ContainSubstring(`uninstall the official add-on "sandbox"`)))
 		})
 		It("rejects a preselected index approval if the staged receipt is not official", func() {
 			cmd.Approval = &HostApproval{SandboxDefaults: true, FromIndex: true, Unpinned: true, Reviewed: rc.Manifest.Capabilities.HostOperations.Optional, Ops: []string{"egress.check"}}

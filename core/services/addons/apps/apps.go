@@ -314,6 +314,8 @@ type UIView struct {
 	HomeCommands []HomeCommandView `json:"homeCommands,omitempty"`
 	// ModelActions contains only declared destinations for this installed UI.
 	ModelActions []contract.ModelAction `json:"modelActions,omitempty"`
+	// RequestedControls are declarations only, never permission to draw an editor.
+	RequestedControls []string `json:"requestedControls,omitempty"`
 	// Controls are the host controls the host draws for the addon: the ones
 	// its manifest declares that its grants and tools entitle it to now. The
 	// host draws them with its own components; the addon supplies nothing.
@@ -460,6 +462,7 @@ func build(s Snapshot, admin bool) App {
 		if s.Enabled && !s.Unavailable {
 			a.UI = uiView(id, s.Receipt.Digest, u)
 			if a.UI != nil {
+				a.UI.RequestedControls = slices.Clone(u.Controls)
 				a.UI.Controls = contract.EntitledControls(m, s.HostOps)
 				a.Network = networkView(a.Title, m.Capabilities.Network, a.UI.Controls)
 			}

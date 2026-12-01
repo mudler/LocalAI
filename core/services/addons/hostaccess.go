@@ -210,7 +210,7 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 	}
 	out.Installed = st.Installed
 	if store := m.grantStore(); store != nil && store.InstallDefaultsEnabled() {
-		out.InstallDefaults = defaultSandboxEgress(out.AddonID, out.Official, st)
+		out.InstallDefaults = firstInstallDefaults(out.AddonID, out.Official, st)
 	}
 	return out, nil
 }
