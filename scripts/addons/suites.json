@@ -1727,7 +1727,10 @@
       "changed digest",
       "unreviewed optional operation in verified manifest",
       "refuses even a reviewed zero-operation unsigned file when host grants are locked",
-      "serves a glyph under the rules of the icon, only when the receipt verified the declared one"
+      "serves a glyph under the rules of the icon, only when the receipt verified the declared one",
+      "removes the package two generations back after an upgrade and keeps its receipt in the journal",
+      "removes at startup the packages of old generations a host carried in",
+      "keeps the package of a running instance whatever its generation"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -4465,7 +4468,10 @@
           "no longer official",
           "changed digest",
           "unreviewed optional operation in verified manifest",
-          "serves a glyph under the rules of the icon, only when the receipt verified the declared one"
+          "serves a glyph under the rules of the icon, only when the receipt verified the declared one",
+          "removes the package two generations back after an upgrade and keeps its receipt in the journal",
+          "removes at startup the packages of old generations a host carried in",
+          "keeps the package of a running instance whatever its generation"
         ]
       },
       {

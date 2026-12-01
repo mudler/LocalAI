@@ -264,6 +264,11 @@ var _ = Describe("designated owner lifecycle", func() {
 		Expect(s.Generations).To(HaveLen(3))
 		for n, g := range s.Generations {
 			Expect(g.Number).To(Equal(uint64(n + 1)))
+		}
+		// The journal keeps every generation; the disk keeps the packages
+		// of the current one and of the one before it.
+		Expect(s.Generations[0].Receipt.Directory).NotTo(BeAnExistingFile())
+		for _, g := range s.Generations[1:] {
 			Expect(filepath.Join(g.Receipt.Directory, "receipt.json")).To(BeAnExistingFile())
 		}
 	})

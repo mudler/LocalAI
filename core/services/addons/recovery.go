@@ -250,7 +250,9 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 		return result, applyErr
 	case applied:
 		m.syncSkills(ctx, cmd.AddonID)
-		return result, m.syncFor(ctx, cmd.AddonID)
+		e = m.syncFor(ctx, cmd.AddonID)
+		m.sweepPackages()
+		return result, e
 	case e != nil:
 		return fail(e)
 	}

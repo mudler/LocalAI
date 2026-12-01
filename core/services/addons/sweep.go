@@ -19,13 +19,17 @@ import (
 // and the journal records the generation only when it starts, so every
 // failed attempt leaves a whole package behind.
 //
-// A package is kept when the owner journal names it in any generation of any
-// add-on (installed or not, so the previous generation stays for a
-// rollback), in the next state of any operation, when a canceled upgrade
-// holds it, or when an unfinished data recovery upgrade names its digest.
-// When one of those sources cannot be read, nothing is removed.
+// The journal keeps the receipt of every generation an add-on ever had, but
+// only the current generation runs and only the one before it is started
+// again when an upgrade fails. So a package is kept when it is one of those
+// two generations of any add-on (installed or not), one of those two in the
+// next state of any operation, the package of a running instance, held by a
+// canceled upgrade, or named by the digest of an unfinished data recovery
+// upgrade. The receipts of older generations stay in the journal; only their
+// folders go. When one of those sources cannot be read, nothing is removed.
 //
-// The caller holds opMu and mu, so no operation publishes a package meanwhile.
+// It runs at startup and after each completed install or upgrade. The caller
+// holds opMu and mu, so no operation publishes a package meanwhile.
 func (m *Manager) sweepPackages() {
 	if m.installer == nil {
 		return
@@ -108,13 +112,21 @@ func (m *Manager) packageReferences() (map[string]bool, map[string][]string, str
 		keep[filepath.Base(dir)] = true
 	}
 	for _, st := range m.journal.Addons {
-		for _, g := range st.Generations {
+		for _, g := range retainedGenerations(st) {
 			add(g.Receipt)
 		}
 	}
 	for _, op := range m.journal.Operations {
 		if op.Next != nil {
-			for _, g := range op.Next.Generations {
+			for _, g := range retainedGenerations(*op.Next) {
+				add(g.Receipt)
+			}
+		}
+	}
+	// A running process keeps its package open, whatever its generation.
+	for id, instance := range m.instances {
+		for _, g := range m.journal.Addons[id].Generations {
+			if g.Number == instance.Generation {
 				add(g.Receipt)
 			}
 		}
@@ -130,6 +142,31 @@ func (m *Manager) packageReferences() (map[string]bool, map[string][]string, str
 		return nil, nil, "a data recovery file cannot be read: " + e.Error()
 	}
 	return keep, pending, ""
+}
+
+// retainedGenerations returns the generations whose packages stay on disk:
+// the current one and the newest one before it, which a failed upgrade starts
+// again. The last journaled generation is kept as well, so a journal whose
+// current number names no generation still keeps its newest package.
+func retainedGenerations(st Status) []Generation {
+	var out []Generation
+	var previous *Generation
+	for n := range st.Generations {
+		g := st.Generations[n]
+		switch {
+		case g.Number == st.Generation:
+			out = append(out, g)
+		case g.Number < st.Generation && (previous == nil || g.Number > previous.Number):
+			previous = &st.Generations[n]
+		}
+	}
+	if previous != nil {
+		out = append(out, *previous)
+	}
+	if n := len(st.Generations); n > 0 {
+		out = append(out, st.Generations[n-1])
+	}
+	return out
 }
 
 // treeSize is the size of the regular files of one tree, for the log. Links

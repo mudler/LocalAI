@@ -861,7 +861,14 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		// The package is installed; the staged file has done its work.
 		m.dropUpload(actor, cmd.Version)
 	}
-	return result, m.syncFor(ctx, cmd.AddonID)
+	e = m.syncFor(ctx, cmd.AddonID)
+	switch cmd.Action {
+	case "install", "upgrade":
+		// The new generation is journaled, so the package two generations
+		// back is no longer needed for a rollback.
+		m.sweepPackages()
+	}
+	return result, e
 }
 
 // logOnly is a cause that only the owner log shows. It has no wire code, so
