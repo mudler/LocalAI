@@ -314,6 +314,17 @@ messages that wait start the next turn, and a sub-agent that pauses reports
 back. The API reports it as `last_turn: "paused"` and sends a `paused` event
 with `steps` before `turn_end`.
 
+A turn also pauses, long before the limit, when the model keeps sending the
+same tool call. A call that repeats an earlier call of the same turn (the same
+tool and the same arguments, whatever the order of their keys) and got the
+same result twice is not run a third time: the model gets a note that it
+already has this result and should answer with what it has. If it sends the
+call once more, the tool loop ends there and the model writes its answer, as
+at the step limit. A call with other arguments always runs, and so does a call
+whose result changes (a job that makes progress). Each turn starts with no
+calls remembered. The line and the `paused` event still name the step limit,
+not the steps the turn used.
+
 On the right, the context meter shows how full the model's context was at the
 last request: a bar, the tokens used and the limit (for example
 `12.3k / 32.8k tokens`), the tokens left (`20.4k left`) and the speed of that
