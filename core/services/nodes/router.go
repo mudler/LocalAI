@@ -2502,12 +2502,14 @@ func loadBudgetError(pe *LoadPhaseTimeoutError, budget time.Duration, source str
 	default:
 		origin = "a " + humanFileSize(payloadBytes) + " checkpoint"
 	}
-	what := fmt.Sprintf("model load budget of %s (from %s) exceeded", budget, origin)
+	const raise = "raise it with load_timeout in the model config or LOCALAI_NATS_MODEL_LOAD_TIMEOUT (%s)"
 	if pe != nil {
-		what = pe.Error() + " (budget from " + origin + ")"
+		// Wrapped, not copied as text: withLoadPhaseTimeout finds the phase
+		// error in the chain and does not name the phase a second time.
+		return fmt.Errorf("%w (budget from %s); "+raise+": %w", pe, origin, config.FlagModelLoadTimeout, err)
 	}
-	return fmt.Errorf("%s; raise it with load_timeout in the model config or LOCALAI_NATS_MODEL_LOAD_TIMEOUT (%s): %w",
-		what, config.FlagModelLoadTimeout, err)
+	return fmt.Errorf("model load budget of %s (from %s) exceeded; "+raise+": %w",
+		budget, origin, config.FlagModelLoadTimeout, err)
 }
 
 // modelPayloadBytes totals the on-disk size of everything the worker will have
