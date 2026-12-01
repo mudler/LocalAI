@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadPhaseView, LOAD_PHASES, loadStatusPollStart, loadStatusPollStep } from '../../src/utils/modelLoadPhase.js'
+import { loadPhaseView, LOAD_PHASES, loadStatusPollStart, loadStatusPollStep, loadStatusPollEnabled } from '../../src/utils/modelLoadPhase.js'
 
 const now = Date.parse('2026-01-01T00:10:00Z')
 
@@ -41,10 +41,23 @@ test('modelloadphase: budget of the phase', () => {
   assert.equal(loadPhaseView({ state: 'installing' }, now).budgetSeconds, null)
 })
 
+test('modelloadphase: only a distributed server is asked for load status', () => {
+  // A server that is not distributed has no cold-load jobs: every poll
+  // would be a 404, so the chat does not send one.
+  assert.equal(loadStatusPollEnabled({ distributed: true }, true, false), true)
+  assert.equal(loadStatusPollEnabled({ distributed: false }, true, false), false)
+  assert.equal(loadStatusPollEnabled({}, true, false), false, 'features not read yet')
+  assert.equal(loadStatusPollEnabled(null, true, false), false)
+  assert.equal(loadStatusPollEnabled({ distributed: 'yes' }, true, false), false)
+  assert.equal(loadStatusPollEnabled({ distributed: true }, false, false), false, 'no reply waits')
+  assert.equal(loadStatusPollEnabled({ distributed: true }, true, true), false, 'the model is warm')
+})
+
 const notFound = Object.assign(new Error('HTTP 404'), { status: 404 })
 
 test('modelloadphase: polling stops when the server keeps answering 404', () => {
-  // A server that is not distributed has no loads to report.
+  // A second guard: the chat polls only a distributed server, and a 404
+  // there means no load runs.
   let s = loadStatusPollStart()
   assert.equal(s.stopped, false)
   s = loadStatusPollStep(s, { error: notFound })
