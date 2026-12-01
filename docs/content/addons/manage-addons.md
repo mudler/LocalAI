@@ -321,8 +321,9 @@ of the add-on and the conversation selections are copied beside it.
 
 Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
 become allocated zero-filled regions in the backup. Their logical size and digest stay
-the same. The free-space check still uses logical file sizes, so it can overestimate
-the space needed for sparse data.
+the same. The free-space check counts the space each file has allocated, not its
+logical size, so a large sparse disk with little data does not block a backup. On
+Windows the copy does not keep holes, and the check uses logical sizes.
 
 A backup is a directory `<root>/backups/<id>/<backupId>` of mode `0700` with files of mode
 `0600`. Its `manifest.json` records the creation time, the reason (`manual`, `upgrade` or
@@ -333,8 +334,8 @@ digest is read again and every SQLite file passes `PRAGMA integrity_check`. Only
 it renamed into place and flushed. A backup that fails, is cancelled or does not fit
 leaves nothing behind, and the add-on is started again if it was meant to run.
 
-The free space is checked before anything is copied: it must be at least the size of
-the data plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
+The free space is checked before anything is copied: it must be at least the allocated
+size of the data plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
 answers `503` with the type `insufficient_storage` and changes nothing.
 
 Retention is explicit: the owner keeps `BackupKeep` backups per add-on (default three)

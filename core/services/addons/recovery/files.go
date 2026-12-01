@@ -184,8 +184,10 @@ func copyPlain(src, dst string) error {
 	return nil
 }
 
-// sizeOf adds up the regular files below root, for the storage estimate. A
-// missing root is empty. Scratch directories are not counted.
+// sizeOf adds up the disk space the copies of the regular files below root
+// take, for the storage estimate. Holes of sparse files do not count, since
+// copyPlain does not allocate them. A missing root is empty. Scratch
+// directories are not counted.
 func sizeOf(root string) (int64, error) {
 	var total int64
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -206,7 +208,7 @@ func sizeOf(root string) (int64, error) {
 			if err != nil {
 				return err
 			}
-			total += info.Size()
+			total += copiedSize(info)
 		}
 		return nil
 	})
