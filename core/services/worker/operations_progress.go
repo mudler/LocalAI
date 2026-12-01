@@ -3,6 +3,7 @@ package worker
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -29,6 +30,12 @@ const (
 	// asked again on the next sample.
 	loadProgressTimeout = 1500 * time.Millisecond
 
+	// loadProgressMaxTimeouts is how many polls in a row may time out before
+	// the sampler stops asking. A backend with a single gRPC worker thread
+	// (the Python backends) queues every poll behind LoadModel, so each one
+	// times out for the whole load and never answers Unimplemented.
+	loadProgressMaxTimeouts = 3
+
 	// weightsReadQuiet is how long the reads of a backend must stay flat,
 	// after they grew, before the worker hints that the weights are read.
 	weightsReadQuiet = 10 * time.Second
@@ -50,9 +57,12 @@ type operationProgress struct {
 	loadReported bool
 	loadProgress float64
 	loadStage    string
-	// loadUnsupported is set once the backend answered Unimplemented, so
-	// the sampler stops asking it.
+	// loadUnsupported is set once the backend answered Unimplemented, or
+	// timed out loadProgressMaxTimeouts polls in a row, so the sampler stops
+	// asking it.
 	loadUnsupported bool
+	// loadTimeouts counts the polls in a row that timed out.
+	loadTimeouts int
 }
 
 func (p operationProgress) report() workerctl.OperationProgress {
@@ -134,17 +144,26 @@ func (s *backendSupervisor) sampleOperationProgress(ctx context.Context, now tim
 }
 
 // sampleLoadProgress asks one backend for its load progress. Unimplemented
-// marks the backend as one that reports none; any other failure keeps the last
-// value, and the next sample asks again.
+// marks the backend as one that reports none, and so do several timeouts in a
+// row; any other failure keeps the last value, and the next sample asks again.
 func (s *backendSupervisor) sampleLoadProgress(ctx context.Context, op *loadOperation, addr string) {
 	callCtx, cancel := context.WithTimeout(ctx, loadProgressTimeout)
 	defer cancel()
 	resp, err := s.loadProgress(callCtx, addr)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if isPollTimeout(err) {
+		op.progress.loadTimeouts++
+	} else {
+		op.progress.loadTimeouts = 0
+	}
 	switch {
 	case status.Code(err) == codes.Unimplemented:
 		op.progress.loadUnsupported = true
+	case op.progress.loadTimeouts >= loadProgressMaxTimeouts:
+		op.progress.loadUnsupported = true
+		xlog.Debug("Backend does not answer load progress polls during the load; no longer asking",
+			"operation", op.id, "timeouts", op.progress.loadTimeouts)
 	case err != nil:
 		xlog.Debug("Load progress poll failed", "operation", op.id, "error", err)
 	case resp.GetReported():
@@ -152,6 +171,10 @@ func (s *backendSupervisor) sampleLoadProgress(ctx context.Context, op *loadOper
 		op.progress.loadProgress = min(max(float64(resp.GetProgress()), 0), 1)
 		op.progress.loadStage = resp.GetStage()
 	}
+}
+
+func isPollTimeout(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.DeadlineExceeded
 }
 
 func (s *backendSupervisor) loadProgress(ctx context.Context, addr string) (*pb.LoadProgressResponse, error) {
