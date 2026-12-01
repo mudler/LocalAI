@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "gmail",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "executable": "gmail",
   "os": "linux",
   "arch": "amd64",
@@ -21,6 +21,7 @@
     "min": 1,
     "max": 1
   },
+  "featureLevel": 5,
   "capabilities": {
     "tools": [
       "search-messages",
@@ -429,7 +430,7 @@
           "description": "Let your agents read the mail of your Google account, and save drafts and send them if you allow it, with your Google login. They can reach all the mail the account can, unless you list a label.",
           "senderHint": "Not used: this connection does not listen for messages",
           "delivery": "pull",
-          "agentOptional": true,
+          "toolOnly": true,
           "permissions": [
             "tools.write"
           ],

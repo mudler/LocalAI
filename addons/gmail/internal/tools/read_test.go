@@ -23,8 +23,10 @@ var _ = Describe("the manifest", func() {
 		Expect(err).NotTo(HaveOccurred())
 		m, err := contract.ParseManifest(b)
 		Expect(err).NotTo(HaveOccurred())
-		h := contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 2, DataFormat: 1, OS: "linux", Arch: "amd64"}
+		h := contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 2, DataFormat: 1, FeatureLevel: 5, OS: "linux", Arch: "amd64"}
 		Expect(contract.ValidateManifest(m, h)).To(Succeed())
+		Expect(m.Capabilities.Connector.Kinds).To(HaveLen(1))
+		Expect(m.Capabilities.Connector.Kinds[0].ToolOnly).To(BeTrue(), "Gmail has no listening bot token")
 		Expect(m.Capabilities.Tools).To(ConsistOf(tools.Declared()))
 		Expect(len(m.Capabilities.ToolDefinitions)).To(BeNumerically("<=", contract.MaxToolDefinitions))
 		for _, d := range m.Capabilities.ToolDefinitions {
