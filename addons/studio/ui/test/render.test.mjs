@@ -57,5 +57,7 @@ test('render: the manifest declares one page, the main page and SDK 2', () => {
   assert.deepEqual(m.capabilities.ui.navigation, ['studio'])
   assert.equal(m.capabilities.ui.mainPage, 'studio')
   assert.deepEqual(m.capabilities.ui.sdk, { min: 2, max: 2 })
-  assert.deepEqual(m.capabilities.tools ?? [], [])
+  // The only tools are the page's own history tools; no model is offered one.
+  assert.deepEqual(m.capabilities.tools, ['ui-history-list', 'ui-history-put', 'ui-history-delete', 'ui-history-clear'])
+  assert.ok(m.capabilities.toolDefinitions.every(d => d.uiOnly === true && d.kind === 'read'))
 })
