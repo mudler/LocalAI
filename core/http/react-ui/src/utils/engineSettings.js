@@ -273,12 +273,14 @@ function normalizeMemory(raw) {
 }
 
 // The drafting capability as the Drafting section reads it:
-//   { group, typeItem, modelItem, offType, streams, modes }
+//   { group, typeItem, modelItem, offType, streams, adaptive, modes }
 // streams is { option, names, default, doc, item } where item is the setting
 // of the table when the engine lists one (the backend reads the option either
 // way). Each mode is { id, label, doc, note, types, model, needs, auto, set,
-// fields }, with set and fields as setting ids. The kind, the model and the
-// streams settings are marked `drafting`, so no other part draws them. Null
+// fields }, with set and fields as setting ids. adaptive is the bool setting
+// drawn under every mode but Off, or null. The kind, the model, the streams
+// and the adaptive settings are marked `drafting`, so no other part draws
+// them. Null
 // when the description names a setting the table lacks.
 function normalizeDrafting(raw, byName, aliases, items) {
   const typeItem = byName.get(raw?.type_key)
@@ -306,6 +308,9 @@ function normalizeDrafting(raw, byName, aliases, items) {
   }
   typeItem.drafting = true
   modelItem.drafting = true
+  // A bool setting drawn under every mode but Off (an adaptive draft length).
+  const adaptive = raw.adaptive_key ? byName.get(String(raw.adaptive_key)) || null : null
+  if (adaptive) adaptive.drafting = true
   const modes = raw.modes.filter(m => m?.id).map(m => ({
     id: String(m.id),
     label: m.label ? String(m.label) : String(m.id),
@@ -324,6 +329,7 @@ function normalizeDrafting(raw, byName, aliases, items) {
     modelItem,
     offType: raw.off_type ? String(raw.off_type) : '',
     streams,
+    adaptive,
     modes,
   }
 }

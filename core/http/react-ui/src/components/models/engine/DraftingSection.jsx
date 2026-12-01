@@ -104,7 +104,14 @@ export default function DraftingSection({ schema, engine, model, values, more, c
     label: t('engineSettings.drafting.streams.label'),
     doc: t('engineSettings.drafting.streams.hint', { defaultValue: d.streams.doc }),
   }
-  const fields = mode && shown !== d.modes[0].id ? [...mode.fields.map(fieldOf).filter(Boolean), ...(streamsItem ? [streamsItem] : [])] : []
+  const adaptiveItem = d.adaptive && {
+    ...d.adaptive,
+    label: t('engineSettings.drafting.adaptive.label'),
+    doc: t('engineSettings.drafting.adaptive.hint', { defaultValue: d.adaptive.doc }),
+  }
+  const fields = mode && shown !== d.modes[0].id
+    ? [...(adaptiveItem ? [adaptiveItem] : []), ...mode.fields.map(fieldOf).filter(Boolean), ...(streamsItem ? [streamsItem] : [])]
+    : []
 
   return (
     <fieldset className="rt-group rt-draft" data-testid="rt-drafting">

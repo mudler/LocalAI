@@ -491,6 +491,10 @@
                 "split": "({{weights}} weights and {{kv}} KV cache at {{context}} tokens).",
                 "none": "No estimate for this model.",
                 "unmatched": "No estimate: expect about the file's size plus a KV cache as large as the model's context."
+            },
+            "adaptive": {
+                "label": "Adaptive draft length",
+                "hint": "Picks how many tokens each request drafts at every step, from the measured acceptance and step time, and stops drafting while it does not pay. Helps a draft model on chat and prose. Can be slower with n-gram drafting on code edits at 4 or more parallel requests."
             }
         },
         "memory": {

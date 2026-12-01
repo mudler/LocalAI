@@ -455,6 +455,10 @@
                 "split": "({{weights}} de poids et {{kv}} de cache KV à {{context}} tokens).",
                 "none": "Pas d'estimation pour ce modèle.",
                 "unmatched": "Pas d'estimation : comptez environ la taille du fichier plus un cache KV aussi grand que le contexte du modèle."
+            },
+            "adaptive": {
+                "label": "Longueur de brouillon adaptative",
+                "hint": "Choisit à chaque étape combien de jetons chaque requête propose, d'après l'acceptation et le temps d'étape mesurés, et suspend le brouillon tant qu'il ne paie pas. Aide un modèle brouillon sur le chat et la prose. Peut être plus lent avec le brouillon n-gramme sur des modifications de code à partir de 4 requêtes en parallèle."
             }
         },
         "memory": {

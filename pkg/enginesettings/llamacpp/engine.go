@@ -182,6 +182,9 @@ var drafting = &es.Drafting{
 		Default: "4 in builds with paged serving",
 		Doc:     "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses.",
 	},
+	// Drawn as a toggle under every mode, not among the rarely used flags:
+	// it changes the speed of drafting more than any other flag.
+	AdaptiveKey: "spec_adaptive",
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",

@@ -30,6 +30,9 @@ type Drafting struct {
 	OffType string `json:"off_type,omitempty"`
 	// Streams is the load limit of drafting. Optional.
 	Streams *DraftStreams `json:"streams,omitempty"`
+	// AdaptiveKey is the flag key of a bool flag a client draws under every
+	// mode but Off, such as an adaptive draft length. Optional.
+	AdaptiveKey string `json:"adaptive_key,omitempty"`
 	// Modes are the choices, the first one being Off (no kind, no model).
 	Modes []DraftMode `json:"modes"`
 }
@@ -89,6 +92,11 @@ func (e *Engine) validateDrafting(groups map[Group]bool, keys map[string]bool) e
 		}
 		if f := e.optionFlag(s.Option); f != nil && !f.LocalAIOnly {
 			bad("engine %s: the drafting streams option %s is in the table but not LocalAI only", e.ID, s.Option)
+		}
+	}
+	if k := d.AdaptiveKey; k != "" {
+		if f := e.flag(k); f == nil || f.Type != TypeBool || f.Group != d.Group {
+			bad("engine %s: the drafting adaptive key %q must be a bool flag of the drafting group", e.ID, k)
 		}
 	}
 	if len(d.Modes) == 0 || len(d.Modes[0].Types) > 0 || d.Modes[0].Model {

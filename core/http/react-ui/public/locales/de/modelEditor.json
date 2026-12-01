@@ -455,6 +455,10 @@
                 "split": "({{weights}} Gewichte und {{kv}} KV-Cache bei {{context}} Tokens).",
                 "none": "Keine Schätzung für dieses Modell.",
                 "unmatched": "Keine Schätzung: Rechne mit etwa der Dateigröße plus einem KV-Cache so groß wie der Kontext des Modells."
+            },
+            "adaptive": {
+                "label": "Adaptive Entwurfslänge",
+                "hint": "Wählt bei jedem Schritt, wie viele Tokens jede Anfrage entwirft, nach der gemessenen Annahmerate und Schrittzeit, und pausiert Entwürfe, solange sie sich nicht lohnen. Hilft einem Entwurfsmodell bei Chat und Fließtext. Kann mit N-Gramm-Entwürfen bei Code-Änderungen ab 4 parallelen Anfragen langsamer sein."
             }
         },
         "memory": {

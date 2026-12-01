@@ -491,6 +491,10 @@
                 "split": "({{weights}} bobot dan {{kv}} cache KV pada {{context}} token).",
                 "none": "Tidak ada perkiraan untuk model ini.",
                 "unmatched": "Tidak ada perkiraan: perkirakan sekitar ukuran berkas ditambah cache KV sebesar konteks model."
+            },
+            "adaptive": {
+                "label": "Panjang draf adaptif",
+                "hint": "Memilih berapa token yang didraf setiap permintaan di tiap langkah, dari tingkat penerimaan dan waktu langkah yang diukur, dan menghentikan draf selama tidak menguntungkan. Membantu model draf untuk chat dan prosa. Bisa lebih lambat dengan draf n-gram pada suntingan kode dengan 4 permintaan paralel atau lebih."
             }
         },
         "memory": {

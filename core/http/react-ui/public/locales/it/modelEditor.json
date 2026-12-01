@@ -455,6 +455,10 @@
                 "split": "({{weights}} di pesi e {{kv}} di cache KV a {{context}} token).",
                 "none": "Nessuna stima per questo modello.",
                 "unmatched": "Nessuna stima: considera circa la dimensione del file più una cache KV grande quanto il contesto del modello."
+            },
+            "adaptive": {
+                "label": "Lunghezza della bozza adattiva",
+                "hint": "Sceglie a ogni passo quanti token ogni richiesta propone, in base all'accettazione e al tempo di passo misurati, e sospende le bozze quando non convengono. Aiuta un modello bozza su chat e prosa. Può essere più lenta con le bozze n-gram sulle modifiche al codice con 4 o più richieste in parallelo."
             }
         },
         "memory": {

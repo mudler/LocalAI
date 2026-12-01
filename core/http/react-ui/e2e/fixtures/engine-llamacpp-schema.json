@@ -1178,6 +1178,17 @@
       "localai_only": true
     },
     {
+      "key": "spec_adaptive",
+      "target": "option",
+      "path": "options",
+      "option": "spec_adaptive",
+      "type": "bool",
+      "default": "off",
+      "doc": "Pick each request's draft length at every step from the measured acceptance and step time, up to the most draft tokens. Drafting stops while it does not pay. Helps a draft model on chat and prose; can be slower with n-gram drafting on code edits at 4 or more parallel requests.",
+      "group": "speculative",
+      "localai_only": true
+    },
+    {
       "key": "spec_n_max",
       "target": "option",
       "path": "options",
@@ -2149,6 +2160,7 @@
       "default": "4 in builds with paged serving",
       "doc": "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses."
     },
+    "adaptive_key": "spec_adaptive",
     "modes": [
       {
         "id": "off",

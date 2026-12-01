@@ -455,6 +455,10 @@
                 "split": "({{weights}} de pesos y {{kv}} de caché KV con {{context}} tokens).",
                 "none": "No hay estimación para este modelo.",
                 "unmatched": "Sin estimación: cuenta con el tamaño del archivo más una caché KV tan grande como el contexto del modelo."
+            },
+            "adaptive": {
+                "label": "Longitud de borrador adaptativa",
+                "hint": "Elige en cada paso cuántos tokens propone cada solicitud, según la aceptación y el tiempo de paso medidos, y pausa el borrador mientras no compensa. Ayuda a un modelo borrador en chat y prosa. Puede ser más lento con borradores n-gram en ediciones de código con 4 o más solicitudes en paralelo."
             }
         },
         "memory": {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  normalizeSchema, groupItems, ownedOptionNames, rawOptions, describeChanges, readItem,
+  normalizeSchema, groupItems, ownedOptionNames, rawOptions, describeChanges, readItem, draftingMoreItems,
 } from '../../src/utils/engineSettings.js'
 import {
   CUSTOM_MODE, draftKinds, readDraftMode, writeDraftMode, offeredModes, modeAvailable, draftCandidates,
@@ -65,6 +65,20 @@ test('drafting: the streams option is not a raw option', () => {
   const owned = ownedOptionNames(schema)
   assert.ok(owned.has('spec_max_streams'))
   assert.deepEqual(rawOptions(['spec_max_streams:2', 'keep:1'], owned), ['keep:1'])
+})
+
+test('drafting: the adaptive draft length is the section\'s toggle, not a "more options" field', () => {
+  assert.equal(d.adaptive.id, 'options.spec_adaptive')
+  assert.equal(d.adaptive.type, 'bool')
+  assert.equal(d.adaptive.drafting, true)
+  assert.ok(!draftingMoreItems(schema).some(i => i.id === 'options.spec_adaptive'))
+  assert.ok(ownedOptionNames(schema).has('spec_adaptive'))
+})
+
+test('drafting: Off removes the adaptive draft length, another mode keeps it', () => {
+  const on = { options: ['spec_type:ngram-mod', 'spec_adaptive:true'] }
+  assert.deepEqual(apply(on, 'off').options, undefined)
+  assert.deepEqual(apply(on, 'model', { file: 'small.gguf' }).options, ['spec_adaptive:true'])
 })
 
 test('drafting: kinds are read as the backend reads them', () => {

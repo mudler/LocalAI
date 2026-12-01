@@ -404,6 +404,10 @@
                 "split": "({{context}} tokenda {{weights}} ağırlık ve {{kv}} KV önbelleği).",
                 "none": "Bu model için tahmin yok.",
                 "unmatched": "Tahmin yok: yaklaşık dosya boyutu artı modelin bağlamı kadar büyük bir KV önbelleği bekleyin."
+            },
+            "adaptive": {
+                "label": "Uyarlanabilir taslak uzunluğu",
+                "hint": "Her adımda her isteğin kaç token taslaklayacağını ölçülen kabul oranına ve adım süresine göre seçer, kazandırmadığı sürece taslağı durdurur. Sohbet ve düz metinde taslak modele yardımcı olur. Kod düzenlemelerinde n-gram taslakla 4 veya daha fazla paralel istekte daha yavaş olabilir."
             }
         },
         "quick": {

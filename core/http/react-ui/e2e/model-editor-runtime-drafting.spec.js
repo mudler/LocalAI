@@ -87,6 +87,25 @@ test.describe('Runtime tuning: drafting', () => {
     await expect(page.getByTestId('rt-raw-1')).toHaveCount(0)
   })
 
+  test('draws the adaptive draft length under every mode but Off, and writes it', async ({ page }) => {
+    const state = await open(page)
+    // Off: no toggle, and the flag is not among the folded options either.
+    await expect(field(page, 'options-spec_adaptive')).toHaveCount(0)
+    await page.getByTestId('rt-draft-more-toggle').click()
+    await expect(page.getByTestId('rt-draft-more')).not.toContainText('spec_adaptive')
+    await expect(page.getByTestId('rt-draft-more')).not.toContainText('Adaptive draft length')
+
+    await mode(page, 'ngram').click()
+    const toggle = field(page, 'options-spec_adaptive-field')
+    await expect(toggle).toContainText('Adaptive draft length')
+    await expect(toggle).toContainText('code edits')
+    await expect(field(page, 'options-spec_adaptive-')).toHaveAttribute('aria-checked', 'true')
+    await field(page, 'options-spec_adaptive-true').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_type:ngram-mod', 'spec_adaptive:true'])
+  })
+
   test('picks a draft model of the same family, with its fit and memory', async ({ page }) => {
     const state = await open(page)
     await mode(page, 'model').click()

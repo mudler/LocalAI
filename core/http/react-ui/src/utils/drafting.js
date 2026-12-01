@@ -74,7 +74,8 @@ const itemById = (schema, id) => schema.items.find(i => i.id === id)
  * Writes a mode into a draft value map.
  *
  *   off     no draft model, no kind (the off kind when the model would draft
- *           by itself), and none of the fields the modes draw or set.
+ *           by itself), and none of the fields the modes draw or set, nor
+ *           the streams limit or the adaptive setting.
  *   other   the mode's first kind, or no kind for a draft model (the backend
  *           reads it from the file; a draft-* kind already written stays),
  *           the draft model file for a mode that takes one, and the values
@@ -93,6 +94,7 @@ export function writeDraftMode(schema, draft, modeId, { facts, file } = {}) {
     writeItem(draft, d.typeItem, drafts && d.offType ? d.offType : undefined)
     const touched = new Set(d.modes.flatMap(m => [...m.fields, ...Object.keys(m.set)]))
     if (d.streams) touched.add(d.streams.item.id)
+    if (d.adaptive) touched.add(d.adaptive.id)
     for (const id of touched) {
       const item = itemById(schema, id)
       if (item) writeItem(draft, item, undefined)
