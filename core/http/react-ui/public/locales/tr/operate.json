@@ -308,7 +308,9 @@
     },
     "addonNeedsReview": "Paket, onayladığından daha fazla ana makine erişimi istiyor.",
     "review": "İncele",
-    "reviewLabel": "{{name}} öğesini incele"
+    "reviewLabel": "{{name}} öğesini incele",
+    "fileOf": "Dosya {{index}}/{{count}}: {{name}}",
+    "file": "Dosya: {{name}}"
   },
   "backends": {
     "title": "Backend Yönetimi",

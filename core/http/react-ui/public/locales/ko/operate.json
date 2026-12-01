@@ -107,7 +107,9 @@
     "retryFailed": "다시 시도 실패: {{message}}",
     "addonNeedsReview": "패키지가 승인한 것보다 많은 호스트 접근을 요구합니다.",
     "review": "검토",
-    "reviewLabel": "{{name}} 검토"
+    "reviewLabel": "{{name}} 검토",
+    "fileOf": "파일 {{index}}/{{count}}: {{name}}",
+    "file": "파일: {{name}}"
   },
   "overview": {
     "title": "개요",

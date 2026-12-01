@@ -75,7 +75,8 @@
       "pinned": "已固定 {{model}}",
       "unpinned": "已取消固定 {{model}}",
       "deleted": "已删除 {{model}}",
-      "reloaded": "已重新加载模型配置"
+      "reloaded": "已重新加载模型配置",
+      "deleteQueued": "{{model}} 的删除已排队。它会在当前正在运行的模型操作结束后开始，在此之前文件仍保留在磁盘上。可在“活动”中查看进度。"
     },
     "confirm": {
       "stopTitle": "停止模型",
@@ -615,7 +616,9 @@
       "failed": "无法删除 {{model}}：{{message}}",
       "skipped": "以下模型已在此期间加载，未删除：{{models}}",
       "abandoned_one": "你已离开页面，因此未删除 {{count}} 个模型。",
-      "abandoned_other": "你已离开页面，因此未删除 {{count}} 个模型。"
+      "abandoned_other": "你已离开页面，因此未删除 {{count}} 个模型。",
+      "queued_one": "{{models}} 的删除已排队。它会在当前正在运行的模型操作结束后开始，在此之前文件仍保留在磁盘上。可在“活动”中查看进度。",
+      "queued_other": "{{count}} 个模型的删除已排队：{{models}}。它会在当前正在运行的模型操作结束后开始，在此之前文件仍保留在磁盘上。可在“活动”中查看进度。"
     }
   },
   "page": {

@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Konfigurasi model dimuat ulang"
+      "deleted": "Deleted {{model}}", "reloaded": "Konfigurasi model dimuat ulang",
+      "deleteQueued": "Penghapusan {{model}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -477,5 +478,11 @@
     "keysHelp": "tampilkan daftar ini",
     "densityTitle": "Baris ringkas (D)",
     "reloadTitle": "Baca ulang konfigurasi model dari disk"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "Penghapusan {{models}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya.",
+      "queued_other": "Penghapusan {{count}} model sedang dalam antrean: {{models}}. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
+    }
   }
 }

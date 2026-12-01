@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Modellkonfigurationen neu geladen"
+      "deleted": "Deleted {{model}}", "reloaded": "Modellkonfigurationen neu geladen",
+      "deleteQueued": "Das Löschen von {{model}} wartet in der Warteschlange. Es beginnt, wenn die laufenden Modellvorgänge enden; bis dahin bleiben die Dateien auf dem Datenträger. Aktivität zeigt den Fortschritt."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -464,5 +465,11 @@
     "keysHelp": "diese Liste anzeigen",
     "densityTitle": "Kompakte Zeilen (D)",
     "reloadTitle": "Modellkonfigurationen erneut von der Festplatte lesen"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "Das Löschen von {{models}} wartet in der Warteschlange. Es beginnt, wenn die laufenden Modellvorgänge enden; bis dahin bleiben die Dateien auf dem Datenträger. Aktivität zeigt den Fortschritt.",
+      "queued_other": "Das Löschen von {{count}} Modellen wartet in der Warteschlange: {{models}}. Es beginnt, wenn die laufenden Modellvorgänge enden; bis dahin bleiben die Dateien auf dem Datenträger. Aktivität zeigt den Fortschritt."
+    }
   }
 }

@@ -107,7 +107,9 @@
     "retryFailed": "Error al reintentar: {{message}}",
     "addonNeedsReview": "El paquete pide más acceso al host del que aprobaste.",
     "review": "Revisar",
-    "reviewLabel": "Revisar {{name}}"
+    "reviewLabel": "Revisar {{name}}",
+    "fileOf": "Archivo {{index}} de {{count}}: {{name}}",
+    "file": "Archivo: {{name}}"
   },
   "overview": {
     "title": "Resumen",

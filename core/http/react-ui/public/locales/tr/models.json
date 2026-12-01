@@ -75,7 +75,8 @@
       "pinned": "{{model}} sabitlendi",
       "unpinned": "{{model}} sabitlemesi kaldırıldı",
       "deleted": "{{model}} silindi",
-      "reloaded": "Model yapılandırmaları yeniden yüklendi"
+      "reloaded": "Model yapılandırmaları yeniden yüklendi",
+      "deleteQueued": "{{model}} silme işlemi kuyrukta. Şu anda çalışan model işlemleri bittiğinde başlar ve o zamana kadar dosyalar diskte kalır. İlerlemeyi Etkinlik sayfasında görebilirsin."
     },
     "confirm": {
       "stopTitle": "Modeli Durdur",
@@ -615,7 +616,9 @@
       "failed": "{{model}} silinemedi: {{message}}",
       "skipped": "Bu arada yüklendikleri için silinmedi: {{models}}",
       "abandoned_one": "Sayfadan ayrıldığın için {{count}} model silinmedi.",
-      "abandoned_other": "Sayfadan ayrıldığın için {{count}} model silinmedi."
+      "abandoned_other": "Sayfadan ayrıldığın için {{count}} model silinmedi.",
+      "queued_one": "{{models}} silme işlemi kuyrukta. Şu anda çalışan model işlemleri bittiğinde başlar ve o zamana kadar dosyalar diskte kalır. İlerlemeyi Etkinlik sayfasında görebilirsin.",
+      "queued_other": "{{count}} modelin silme işlemi kuyrukta: {{models}}. Şu anda çalışan model işlemleri bittiğinde başlar ve o zamana kadar dosyalar diskte kalır. İlerlemeyi Etkinlik sayfasında görebilirsin."
     }
   },
   "page": {

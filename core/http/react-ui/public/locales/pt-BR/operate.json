@@ -107,7 +107,9 @@
     "retryFailed": "A nova tentativa falhou: {{message}}",
     "addonNeedsReview": "O pacote pede mais acesso ao host do que você aprovou.",
     "review": "Revisar",
-    "reviewLabel": "Revisar {{name}}"
+    "reviewLabel": "Revisar {{name}}",
+    "fileOf": "Arquivo {{index}} de {{count}}: {{name}}",
+    "file": "Arquivo: {{name}}"
   },
   "overview": {
     "title": "Visão geral",

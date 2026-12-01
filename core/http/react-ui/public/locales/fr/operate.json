@@ -107,7 +107,9 @@
     "retryFailed": "Échec de la nouvelle tentative : {{message}}",
     "addonNeedsReview": "Le paquet demande plus d'accès à l'hôte que vous n'en avez approuvé.",
     "review": "Vérifier",
-    "reviewLabel": "Vérifier {{name}}"
+    "reviewLabel": "Vérifier {{name}}",
+    "fileOf": "Fichier {{index}} sur {{count}} : {{name}}",
+    "file": "Fichier : {{name}}"
   },
   "overview": {
     "title": "Vue d'ensemble",

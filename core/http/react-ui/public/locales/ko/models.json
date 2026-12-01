@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "모델 설정을 다시 불러왔습니다"
+      "deleted": "Deleted {{model}}", "reloaded": "모델 설정을 다시 불러왔습니다",
+      "deleteQueued": "{{model}} 삭제가 대기열에 있습니다. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -448,5 +449,11 @@
     "keysHelp": "이 목록 표시",
     "densityTitle": "좁은 행 (D)",
     "reloadTitle": "디스크에서 모델 구성을 다시 읽기"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "{{models}} 삭제가 대기열에 있습니다. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다.",
+      "queued_other": "모델 {{count}}개의 삭제가 대기열에 있습니다: {{models}}. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다."
+    }
   }
 }

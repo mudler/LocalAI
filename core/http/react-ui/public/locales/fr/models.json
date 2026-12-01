@@ -65,7 +65,8 @@
       "pinned": "{{model}} épinglé",
       "unpinned": "{{model}} désépinglé",
       "deleted": "{{model}} supprimé",
-      "reloaded": "Configurations des modèles rechargées"
+      "reloaded": "Configurations des modèles rechargées",
+      "deleteQueued": "La suppression de {{model}} est en file d’attente. Elle commence quand les opérations sur les modèles en cours se terminent ; d’ici là, les fichiers restent sur le disque. Activité affiche sa progression."
     },
     "confirm": {
       "stopTitle": "Arrêter le modèle",
@@ -552,5 +553,11 @@
     "keysHelp": "afficher cette liste",
     "densityTitle": "Lignes compactes (D)",
     "reloadTitle": "Relire les configurations des modèles sur le disque"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "La suppression de {{models}} est en file d’attente. Elle commence quand les opérations sur les modèles en cours se terminent ; d’ici là, les fichiers restent sur le disque. Activité affiche sa progression.",
+      "queued_other": "La suppression de {{count}} modèles est en file d’attente : {{models}}. Elle commence quand les opérations sur les modèles en cours se terminent ; d’ici là, les fichiers restent sur le disque. Activité affiche sa progression."
+    }
   }
 }

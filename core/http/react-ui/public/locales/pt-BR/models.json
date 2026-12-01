@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Configurações dos modelos recarregadas"
+      "deleted": "Deleted {{model}}", "reloaded": "Configurações dos modelos recarregadas",
+      "deleteQueued": "A exclusão de {{model}} está na fila. Ela começa quando as operações de modelos em andamento terminarem, e até lá os arquivos continuam no disco. Atividade mostra o progresso."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -480,5 +481,11 @@
     "keysHelp": "mostrar esta lista",
     "densityTitle": "Linhas compactas (D)",
     "reloadTitle": "Ler de novo as configurações dos modelos do disco"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "A exclusão de {{models}} está na fila. Ela começa quando as operações de modelos em andamento terminarem, e até lá os arquivos continuam no disco. Atividade mostra o progresso.",
+      "queued_other": "A exclusão de {{count}} modelos está na fila: {{models}}. Ela começa quando as operações de modelos em andamento terminarem, e até lá os arquivos continuam no disco. Atividade mostra o progresso."
+    }
   }
 }

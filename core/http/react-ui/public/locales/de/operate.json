@@ -107,7 +107,9 @@
     "retryFailed": "Erneuter Versuch fehlgeschlagen: {{message}}",
     "addonNeedsReview": "Das Paket verlangt mehr Host-Zugriff, als du genehmigt hast.",
     "review": "Prüfen",
-    "reviewLabel": "{{name}} prüfen"
+    "reviewLabel": "{{name}} prüfen",
+    "fileOf": "Datei {{index}} von {{count}}: {{name}}",
+    "file": "Datei: {{name}}"
   },
   "overview": {
     "title": "Übersicht",

@@ -308,7 +308,9 @@
     },
     "addonNeedsReview": "该包请求的主机访问权限超出你批准的范围。",
     "review": "检查",
-    "reviewLabel": "检查 {{name}}"
+    "reviewLabel": "检查 {{name}}",
+    "fileOf": "第 {{index}} 个文件，共 {{count}} 个：{{name}}",
+    "file": "文件：{{name}}"
   },
   "backends": {
     "title": "后端管理",
