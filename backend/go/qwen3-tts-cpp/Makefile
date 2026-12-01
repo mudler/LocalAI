@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # Incremental text input uses the persistent-session ABI in this fork.
 QWEN3TTS_REPO?=https://github.com/localai-org/qwentts.cpp

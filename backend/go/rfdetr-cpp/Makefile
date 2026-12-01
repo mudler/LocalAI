@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # rt-detr.cpp (GitHub redirects the historical mudler/rt-detr.cpp to the new
 # localai-org/rf-detr.cpp slug). Pin to a specific commit if you need a stable

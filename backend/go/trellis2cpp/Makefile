@@ -5,7 +5,7 @@ NATIVE?=false
 CURRENT_DIR=$(abspath ./)
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # trellis2.cpp — C++/ggml port of Microsoft TRELLIS.2 (image -> 3D GLB).
 # The ggml submodule is pinned by trellis2cpp's .gitmodules and fetched via

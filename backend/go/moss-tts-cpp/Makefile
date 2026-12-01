@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # moss-tts.cpp version
 MOSSTTS_REPO?=https://github.com/mudler/moss-tts.cpp

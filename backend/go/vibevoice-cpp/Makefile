@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # vibevoice.cpp version. Pinned to a commit hash and auto-bumped by
 # .github/workflows/bump_deps.yaml (the matrix entry mirrors what we
