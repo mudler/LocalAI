@@ -33,5 +33,7 @@ var _ = Describe("fetchEphemeralKey", func() {
 
 	It("falls back to output when the path has no usable basename", func() {
 		Expect(strings.HasSuffix(fetchEphemeralKey("/"), "/output")).To(BeTrue())
+		Expect(strings.HasSuffix(fetchEphemeralKey("/cache/.."), "/output")).To(BeTrue())
+		Expect(validateEphemeralReleaseKey(fetchEphemeralKey(`C:\..`))).To(Succeed())
 	})
 })

@@ -123,7 +123,8 @@ func (s *S3FileStager) ensure(ctx context.Context, nodeID, key, sha string) (*wo
 // reject, and embedded worker filesystem paths in object names.
 func fetchEphemeralKey(remotePath string) string {
 	name := path.Base(strings.ReplaceAll(remotePath, "\\", "/"))
-	if name == "." || name == "/" || name == "" {
+	// ".." would make a key segment that climbs out of the request folder.
+	if name == "." || name == ".." || name == "/" || name == "" {
 		name = "output"
 	}
 	return storage.EphemeralKey(uuid.NewString(), "fetch", name)
