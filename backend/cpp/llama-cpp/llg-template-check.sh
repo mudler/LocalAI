@@ -4,7 +4,8 @@
 # (CPU only, no gRPC), then runs llg_template_grammars_check over every chat
 # template of the tree (see PATCHES.md, rules for 0008). CI runs it on pull
 # requests that touch backend/cpp/llama-cpp, so a llama.cpp bump that breaks
-# the translation of the template grammars fails there.
+# the translation of the template grammars fails there. The same build runs
+# gemma4_thinking_check (patches/0011) against the Gemma 4 template.
 #
 # Needs git, cmake, a C++ compiler, patch and cargo (llama.cpp builds
 # llguidance with cargo).
@@ -48,6 +49,10 @@ add_executable(llg_template_grammars_check "$HERE/llg_template_grammars_check.cp
 target_link_libraries(llg_template_grammars_check PRIVATE llama-common llama \${LLG_EXTRA_LIBS})
 target_include_directories(llg_template_grammars_check PRIVATE llama.cpp/common llama.cpp/vendor)
 target_compile_features(llg_template_grammars_check PRIVATE cxx_std_17)
+add_executable(gemma4_thinking_check "$HERE/gemma4_thinking_check.cpp")
+target_link_libraries(gemma4_thinking_check PRIVATE llama-common llama \${LLG_EXTRA_LIBS})
+target_include_directories(gemma4_thinking_check PRIVATE llama.cpp/common llama.cpp/vendor)
+target_compile_features(gemma4_thinking_check PRIVATE cxx_std_17)
 EOF
 
 llg_args=(-DLLAMA_LLGUIDANCE=ON)
@@ -60,8 +65,9 @@ fi
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
     -DLLAMA_BUILD_COMMON=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
     -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF "${llg_args[@]}"
-cmake --build build -j "$JOBS" --target llg_template_grammars_check
+cmake --build build -j "$JOBS" --target llg_template_grammars_check gemma4_thinking_check
 
 M=llama.cpp/models
 build/llg_template_grammars_check "$M/templates" \
     "$M/ggml-vocab-qwen35.gguf" "$M/ggml-vocab-llama-bpe.gguf" "$M/ggml-vocab-gemma-4.gguf"
+build/gemma4_thinking_check "$M/templates/google-gemma-4-31B-it.jinja"

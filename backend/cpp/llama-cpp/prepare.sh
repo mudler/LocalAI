@@ -102,6 +102,8 @@ cp -r grammar_engine.h llama.cpp/tools/grpc-server/
 cp -r grammar_engine_test.cpp llama.cpp/tools/grpc-server/
 # Check of patches/0008 against every chat template of the tree (ctest only, see CMakeLists.txt).
 cp -r llg_template_grammars_check.cpp llama.cpp/tools/grpc-server/
+# Check of patches/0011 against the Gemma 4 chat template (ctest only, see CMakeLists.txt).
+cp -r gemma4_thinking_check.cpp llama.cpp/tools/grpc-server/
 # moe_cache_mib option parsing and its standalone regression test.
 cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.

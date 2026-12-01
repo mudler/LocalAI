@@ -222,6 +222,14 @@ if(LLAMA_GRPC_BUILD_TESTS)
         add_test(NAME realtime_chat_check COMMAND realtime_chat_check "${CMAKE_SOURCE_DIR}/models/templates/LFM3.jinja")
     endif()
 
+    # patches/0011: with thinking off, Gemma 4 closes the thought channel after a tool result.
+    if(EXISTS "${CMAKE_SOURCE_DIR}/models/templates/google-gemma-4-31B-it.jinja")
+        add_executable(gemma4_thinking_check gemma4_thinking_check.cpp)
+        target_link_libraries(gemma4_thinking_check PRIVATE ${_LLAMA_COMMON_TARGET})
+        target_compile_features(gemma4_thinking_check PRIVATE cxx_std_17)
+        add_test(NAME gemma4_thinking_check COMMAND gemma4_thinking_check "${CMAKE_SOURCE_DIR}/models/templates/google-gemma-4-31B-it.jinja")
+    endif()
+
     # patches/0008: the tool grammar of every chat template of the tree, translated to llguidance,
     # compiled and replayed against GBNF, with the vocab files of the tree. Catches drift on a bump.
     if(LLAMA_LLGUIDANCE AND EXISTS "${CMAKE_SOURCE_DIR}/common/gbnf-to-lark.h")
