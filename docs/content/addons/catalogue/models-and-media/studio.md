@@ -41,17 +41,23 @@ A type with no installed model is a dashed chip. Picking it shows one model from
 
 ## Your work
 
-**Your work** lists the results this browser has a record of, newest first, with filters for each type and counts. Each tile shows a thumbnail (a waveform drawing for audio, one bar per speaker for diarization), the prompt, the model and the age. The star marks a favourite.
+**Your work** lists the results in your history, newest first, with filters for each type and counts. Each tile shows a thumbnail (a waveform drawing for audio, one bar per speaker for diarization), the prompt, the model and the age. The star marks a favourite.
 
 Results made from each other stack into one project tile. Open a tile to see the lineage.
 
 ### Where the history is kept
 
-Your history is stored in this browser. The files are on the server. Each workspace writes its own list when a result is produced: images, video, TTS, sound and audio transform in browser storage (up to 100 entries each), 3D in IndexedDB (up to 20 entries, with the model file), and diarization in browser storage with the file name, the model and the speaker count only. It never keeps the recording or the transcript. A prompt longer than 2000 characters is cut when it is stored. Favourites are a list of up to 500 ids.
+The Studio add-on keeps your history itself, one history for each user, in a SQLite file in the add-on's data directory, so it follows you to other browsers and devices. Without [user authentication]({{%relref "/administration/authentication" %}}) there is one history for the instance. Only the records are kept there: the prompt, the model, the options and the links of the results. The files stay on the server where the generation wrote them, and 3D stays in this browser (in IndexedDB, up to 20 entries, with the model file).
 
-Results made before this version have no link to the result they came from, so they appear as single tiles. The files themselves are on the server; if the server has cleaned its output folder, the tile shows the type icon instead of a picture.
+Each workspace adds a record when a result is produced: images, video, TTS, sound, audio transform and diarization. Diarization keeps the file name, the model and the speaker count only. It never keeps the recording or the transcript. A prompt longer than 2000 characters is cut when it is stored, and a record can have at most 8 KiB. The add-on keeps up to 1000 records for each type; a new one beyond that removes the oldest. Favourites are a list of up to 500 ids in this browser.
 
-**Clear history** removes all of these lists and the favourites from this browser after a confirmation. It does not delete files on the server.
+The browser keeps a copy of the newest 100 records of each type for each user. A delete or a Clear made while the add-on cannot be reached is sent the next time it can. Such a Clear removes the records made up to that moment, also those beyond the newest 100, and keeps any made later on another device. A deleted record does not come back from a browser that still has an old copy. The first time this browser reaches the add-on, the history it kept before goes to the user signed in at that moment. If the add-on cannot be reached, a browser that never reached it keeps using its own history, and a browser that already held someone's history shows none until the add-on answers again, so two people who share a browser never see each other's work.
+
+The page reads and changes the history with tools only the add-on's own page can call (`ui-history-list`, `ui-history-put`, `ui-history-delete`, `ui-history-clear`). No chat, agent, trigger or model is offered them. Backup, restore and purge of the add-on include the history, like the rest of its data directory.
+
+Results made before this version have no link to the result they came from, so they appear as single tiles. If the server has cleaned its output folder, the tile shows the type icon instead of a picture.
+
+**Clear history** removes your history in the add-on, the copies in this browser and the favourites, after a confirmation. It does not delete files on the server.
 
 ## Lineage
 

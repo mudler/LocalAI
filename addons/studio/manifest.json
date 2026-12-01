@@ -9,7 +9,40 @@
   "api": {"min": 2, "max": 2},
   "protocol": { "min": 1, "max": 1 },
   "dataFormat": { "min": 1, "max": 1 },
+  "featureLevel": 3,
   "capabilities": {
+    "ownerData": true,
+    "tools": ["ui-history-list", "ui-history-put", "ui-history-delete", "ui-history-clear"],
+    "toolDefinitions": [
+      {
+        "name": "ui-history-list",
+        "description": "List the newest entries of one Studio workspace and its deleted ids, for the add-on page; no model calls it.",
+        "kind": "read",
+        "inputSchema": {"type": "object", "properties": {"type": {"type": "string", "description": "The Studio workspace.", "enum": ["image", "video", "tts", "sound", "audio-transform", "diarization"]}, "limit": {"type": "integer", "description": "How many entries, newest first.", "minimum": 1, "maximum": 100}}, "required": ["type"], "additionalProperties": false},
+        "uiOnly": true
+      },
+      {
+        "name": "ui-history-put",
+        "description": "Save new or changed history entries. For the add-on page; no model calls it.",
+        "kind": "read",
+        "inputSchema": {"type": "object", "properties": {"entries": {"type": "array", "description": "The entries to save. An entry that was deleted is not saved again.", "minItems": 1, "maxItems": 50, "items": {"type": "object", "properties": {"id": {"type": "string", "description": "ID of the entry, made by the Studio.", "maxLength": 64}, "type": {"type": "string", "description": "The Studio workspace of the entry.", "enum": ["image", "video", "tts", "sound", "audio-transform", "diarization"]}, "entry": {"type": "object", "description": "The record as the Studio keeps it: prompt, model, parameters and the links of the results, at most 8 KiB. The files are not part of it."}, "createdAt": {"type": "integer", "description": "When the entry was made, in Unix milliseconds.", "minimum": 0}, "updatedAt": {"type": "integer", "description": "When the entry last changed, in Unix milliseconds.", "minimum": 0}}, "required": ["id", "type", "entry"], "additionalProperties": false}}}, "required": ["entries"], "additionalProperties": false},
+        "uiOnly": true
+      },
+      {
+        "name": "ui-history-delete",
+        "description": "Delete one history entry. For the add-on page; no model calls it.",
+        "kind": "read",
+        "inputSchema": {"type": "object", "properties": {"id": {"type": "string", "description": "ID of the entry.", "maxLength": 64}, "type": {"type": "string", "description": "The Studio workspace of the entry.", "enum": ["image", "video", "tts", "sound", "audio-transform", "diarization"]}}, "required": ["id", "type"], "additionalProperties": false},
+        "uiOnly": true
+      },
+      {
+        "name": "ui-history-clear",
+        "description": "Delete the whole history of one Studio workspace, or of all of them. For the add-on page; no model calls it.",
+        "kind": "read",
+        "inputSchema": {"type": "object", "properties": {"type": {"type": "string", "description": "The Studio workspace. Empty or left out clears every workspace.", "maxLength": 32}, "before": {"type": "integer", "description": "Only the entries made up to this time, in Unix milliseconds. Left out: all of them.", "minimum": 0}}, "required": [], "additionalProperties": false},
+        "uiOnly": true
+      }
+    ],
     "ui": {
       "entry": "ui/studio.js",
       "css": ["ui/studio.css"],
