@@ -20,7 +20,8 @@
             "speed": "Geschwindigkeit",
             "serving": "Gleichzeitige Anfragen",
             "speculative": "Spekulatives Dekodieren",
-            "engine_advanced": "Erweiterte llama.cpp-Optionen"
+            "engine_advanced": "Erweiterte llama.cpp-Optionen",
+            "localai_patches": "LocalAI-Geschwindigkeits-Patches"
         },
         "fields": {
             "context_size": "Kontextgröße",
@@ -122,7 +123,9 @@
             "options_spec_lookup_cache_static": "Statische N-Gramm-Cache-Datei",
             "options_spec_lookup_cache_dynamic": "Dynamische N-Gramm-Cache-Datei",
             "draft_model": "Datei des Entwurfsmodells",
-            "options_spec_max_streams": "Entwürfe über N Streams pausieren"
+            "options_spec_max_streams": "Entwürfe über N Streams pausieren",
+            "options_localai_metal_moe_fewrow": "Metal: MoE-Experten teilen",
+            "options_localai_metal_fa_gqa": "Metal: GQA-Decode-Attention"
         },
         "choices": {
             "load_mode": {
@@ -491,6 +494,14 @@
         "flags": {
             "show": "{{engine}}-Flags anzeigen"
         },
-        "more": "Mehr"
+        "more": "Mehr",
+        "groupLeads": {
+            "localai_patches": "Die eigenen Änderungen von LocalAI an llama.cpp. Jede wirkt nur auf der genannten Hardware und tut anderswo nichts. Schalte eine aus, um mit dem originalen llama.cpp zu vergleichen. Eine Änderung gilt ab dem nächsten Laden des Modells."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "MoE-Modelle mit Q8_0-Experten: 8 bis 31 Tokens, die zum selben Experten geleitet werden, teilen sich ein Lesen seiner Gewichte. OLMoE dekodierte bei 8 bis 16 Sequenzen 1,5- bis 1,7-mal schneller.",
+            "options_localai_metal_fa_gqa": "Die Decode-Attention liest jedes K/V-Element einmal für alle Query-Heads einer GQA-Gruppe, ab einem KV von 4096 Tokens. Bis zu 1,10-mal schneller bei 32K Kontext."
+        },
+        "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung."
     }
 }

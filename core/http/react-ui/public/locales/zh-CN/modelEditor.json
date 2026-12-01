@@ -56,7 +56,8 @@
       "speed": "速度",
       "serving": "并发服务",
       "speculative": "推测解码",
-      "engine_advanced": "llama.cpp 高级选项"
+      "engine_advanced": "llama.cpp 高级选项",
+      "localai_patches": "LocalAI 加速补丁"
     },
     "fields": {
       "context_size": "上下文大小",
@@ -158,7 +159,9 @@
       "options_spec_lookup_cache_static": "静态 n-gram 缓存文件",
       "options_spec_lookup_cache_dynamic": "动态 n-gram 缓存文件",
       "draft_model": "草稿模型文件",
-      "options_spec_max_streams": "超过 N 个流时暂停草稿"
+      "options_spec_max_streams": "超过 N 个流时暂停草稿",
+      "options_localai_metal_moe_fewrow": "Metal MoE 专家共享",
+      "options_localai_metal_fa_gqa": "Metal GQA 解码注意力"
     },
     "choices": {
       "load_mode": {
@@ -527,6 +530,14 @@
     "flags": {
       "show": "显示 {{engine}} 参数"
     },
-    "more": "更多"
+    "more": "更多",
+    "groupLeads": {
+      "localai_patches": "LocalAI 对 llama.cpp 的自有修改。每一项只在标明的硬件上起作用，在其他硬件上不做任何事。关闭某一项可与上游 llama.cpp 对比。更改在下次加载模型时生效。"
+    },
+    "fieldHints": {
+      "options_localai_metal_moe_fewrow": "使用 Q8_0 专家的 MoE 模型：路由到同一专家的 8 到 31 个 token 共用一次权重读取。OLMoE 在 8 到 16 条序列时解码快 1.5 到 1.7 倍。",
+      "options_localai_metal_fa_gqa": "当 KV 达到 4096 个 token 时，解码注意力为一个 GQA 组的所有查询头只读取每个 K/V 元素一次。在 32K 上下文时最多快 1.10 倍。"
+    },
+    "hardware": "只改变 {{hardware}}。在其他硬件上此设置不起作用。"
   }
 }

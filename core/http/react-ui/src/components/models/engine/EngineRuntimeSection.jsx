@@ -206,6 +206,8 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
 
   const commandLine = hasCapability(schema, CAPABILITY_COMMAND_LINE)
   const groupTitle = (id) => t(`engineSettings.groups.${id}`, { defaultValue: humanize(id) })
+  // A line under the title, for the groups that need one.
+  const groupLead = (id) => t(`engineSettings.groupLeads.${id}`, { defaultValue: '' })
 
   // The fields and combined controls of one group.
   const groupGrid = (g) => (
@@ -348,6 +350,7 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
               : (
                 <fieldset className="rt-group" key={g.id} data-testid={`rt-group-${g.id}`}>
                   <legend className="rt-group__title">{groupTitle(g.id)}</legend>
+                  {groupLead(g.id) && <p className="dk-hint rt-group__lead">{groupLead(g.id)}</p>}
                   {groupGrid(g)}
                 </fieldset>
               )))}

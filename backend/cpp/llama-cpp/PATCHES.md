@@ -24,8 +24,20 @@ patches alive. Other files in `patches/` are not applied.
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off by default. Rules below. |
-| `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0` runs the upstream code. Rules below. |
-| `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0` runs the upstream code. Rules below. |
+| `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
+| `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
+
+## Runtime switches
+
+A patch that can be turned off at run time reads one `LLAMA_LOCALAI_*`
+variable, once per process. Each switch can also be set per model with its
+model option: `grpc-server.cpp` sets the variable from the option before it
+loads the model, and keeps a variable that is already set in the environment.
+The option names and variables are in `patch_switches.h` and in
+`PatchSwitches` (`pkg/enginesettings/llamacpp/patches.go`), which the model
+editor draws and a test keeps equal to the header. A new switch needs an entry
+in both tables and a row in the switches table of
+`docs/content/models/engine-settings.md`.
 
 ## Upstream speed backports (0009, 0010, 0012)
 

@@ -63,15 +63,16 @@ test('engine settings: the list form and messy entries still read', () => {
 
 test('engine settings: blocks follow the schema groups; composite settings are left out', () => {
   const blocks = groupItems(schema)
-  assert.deepEqual(blocks.map(g => g.id), ['memory', 'speed', 'serving', 'placement', 'sampling', 'template', 'speculative', 'engine_advanced'])
+  assert.deepEqual(blocks.map(g => g.id), ['memory', 'speed', 'localai_patches', 'serving', 'placement', 'sampling', 'template', 'speculative', 'engine_advanced'])
   // The rarely used and risky settings are drawn closed.
   assert.deepEqual(blocks.filter(g => g.collapsed).map(g => g.id), ['engine_advanced'])
   // The speculative group is the Drafting section, drawn open.
   assert.equal(blocks.find(g => g.id === 'speculative').drafting, true)
   const advanced = blocks.find(g => g.id === 'engine_advanced').items.map(i => i.id)
   for (const id of ['options.context_shift', 'options.kv_unified', 'options.cont_batching', 'options.backend_sampling_min_slots']) assert.ok(advanced.includes(id), id)
-  assert.equal(blocks[3].placement, true)
-  assert.deepEqual(blocks[2].items.map(i => i.id), [
+  const block = (id) => blocks.find(g => g.id === id)
+  assert.equal(block('placement').placement, true)
+  assert.deepEqual(block('serving').items.map(i => i.id), [
     'options.parallel', 'options.paged_kv', 'options.paged_preempt', 'options.prefill_budget', 'options.prefill_long', 'options.kv_pool_tokens',
     'options.kv_output_reserve', 'options.slot_attach', 'options.admission_order', 'options.prefill_cap', 'options.lazy_idle_save', 'options.cache_idle_slots', 'options.n_cache_reuse', 'options.slot_prompt_similarity', 'options.kv_unified_per_slot',
   ])
@@ -89,6 +90,26 @@ test('engine settings: blocks follow the schema groups; composite settings are l
   assert.ok(!memory.includes('options.direct_io'))
   assert.deepEqual(blocks[0].combined.map(c => c.id), ['load_mode'])
   assert.ok(!blocks.flatMap(g => g.items).some(i => i.id === 'options.-ot'))
+})
+
+test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
+  const patches = groupItems(schema).find(g => g.id === 'localai_patches')
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa'])
+  const fewrow = byId['options.localai_metal_moe_fewrow']
+  assert.equal(fewrow.type, 'bool')
+  assert.equal(fewrow.default, 'on')
+  assert.equal(fewrow.env, 'LLAMA_LOCALAI_METAL_MOE_FEWROW')
+  assert.equal(fewrow.hardware, 'Apple Metal')
+  assert.equal(fewrow.localAIOnly, true)
+  // Unset is the patch default; a choice writes the option.
+  const values = { options: ['keep:1'] }
+  writeItem(values, fewrow, false)
+  assert.deepEqual(values.options, ['keep:1', 'localai_metal_moe_fewrow:false'])
+  writeItem(values, fewrow, undefined)
+  assert.deepEqual(values.options, ['keep:1'])
+  // A setting without them has neither.
+  assert.equal(byId.context_size.env, undefined)
+  assert.equal(byId.context_size.hardware, undefined)
 })
 
 test('engine settings: options are read and written by name, keeping other entries', () => {

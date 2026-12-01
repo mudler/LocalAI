@@ -320,6 +320,9 @@ func (e *Engine) Validate() error {
 		} else if e.Command != nil && len(f.CLI) == 0 {
 			bad("engine %s: flag %s has no command-line spelling", e.ID, f.Key)
 		}
+		if f.Env != "" && !f.LocalAIOnly {
+			bad("engine %s: flag %s sets the variable %s, so it must be LocalAI only", e.ID, f.Key, f.Env)
+		}
 		addCLI(f.Key, append(append([]string{}, f.CLI...), f.CLINegated...))
 	}
 	if e.Command != nil {

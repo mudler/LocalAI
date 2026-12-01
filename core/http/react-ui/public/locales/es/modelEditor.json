@@ -20,7 +20,8 @@
             "speed": "Velocidad",
             "serving": "Servicio concurrente",
             "speculative": "Decodificación especulativa",
-            "engine_advanced": "Opciones avanzadas de llama.cpp"
+            "engine_advanced": "Opciones avanzadas de llama.cpp",
+            "localai_patches": "Parches de velocidad de LocalAI"
         },
         "fields": {
             "context_size": "Tamaño del contexto",
@@ -122,7 +123,9 @@
             "options_spec_lookup_cache_static": "Archivo de caché n-gram estática",
             "options_spec_lookup_cache_dynamic": "Archivo de caché n-gram dinámica",
             "draft_model": "Archivo del modelo borrador",
-            "options_spec_max_streams": "Pausar el borrador con más de N flujos"
+            "options_spec_max_streams": "Pausar el borrador con más de N flujos",
+            "options_localai_metal_moe_fewrow": "Expertos MoE compartidos en Metal",
+            "options_localai_metal_fa_gqa": "Atención de decodificación GQA en Metal"
         },
         "choices": {
             "load_mode": {
@@ -491,6 +494,14 @@
         "flags": {
             "show": "Mostrar flags de {{engine}}"
         },
-        "more": "Más"
+        "more": "Más",
+        "groupLeads": {
+            "localai_patches": "Los cambios propios de LocalAI en llama.cpp. Cada uno funciona solo en el hardware que indica y no hace nada en otro. Desactiva uno para comparar con llama.cpp original. El cambio se aplica la próxima vez que se carga el modelo."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "Modelos MoE con expertos Q8_0: de 8 a 31 tokens enviados al mismo experto comparten una sola lectura de sus pesos. OLMoE decodificó de 1,5 a 1,7 veces más rápido con 8 a 16 secuencias.",
+            "options_localai_metal_fa_gqa": "La atención de decodificación lee cada elemento K/V una vez para todas las cabezas de consulta de un grupo GQA, desde una KV de 4096 tokens. Hasta 1,10 veces más rápido con un contexto de 32K."
+        },
+        "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada."
     }
 }

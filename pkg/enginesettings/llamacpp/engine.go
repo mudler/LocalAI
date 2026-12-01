@@ -263,12 +263,12 @@ func Engine() *es.Engine {
 			Excluded: []string{"ik-llama-cpp"},
 			Empty:    true,
 		},
-		Groups: []es.Group{GroupMemory, GroupSpeed, GroupServing, GroupPlacement, GroupSampling, GroupTemplate, GroupSpeculative, GroupAdvanced},
+		Groups: []es.Group{GroupMemory, GroupSpeed, GroupPatches, GroupServing, GroupPlacement, GroupSampling, GroupTemplate, GroupSpeculative, GroupAdvanced},
 		// Drawn closed: rarely used, and some of them turn other features off.
 		// The speculative group is the Drafting section, drawn open with its
 		// rarely used flags folded inside it.
 		Collapsed: []es.Group{GroupAdvanced},
-		Flags:     flags,
+		Flags:     append(append([]es.Flag{}, flags...), patchFlags()...),
 		Combined:  []es.Combined{loadMode, backendSampling},
 		Presets:   append(append([]es.Preset{}, profiles...), presets...),
 		// The MoE placement section of the editor writes these.

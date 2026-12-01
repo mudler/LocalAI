@@ -56,7 +56,8 @@
       "speed": "Velocidade",
       "serving": "Atendimento simultâneo",
       "speculative": "Decodificação especulativa",
-      "engine_advanced": "Opções avançadas do llama.cpp"
+      "engine_advanced": "Opções avançadas do llama.cpp",
+      "localai_patches": "Patches de velocidade do LocalAI"
     },
     "fields": {
       "context_size": "Tamanho do contexto",
@@ -158,7 +159,9 @@
       "options_spec_lookup_cache_static": "Arquivo de cache n-gram estático",
       "options_spec_lookup_cache_dynamic": "Arquivo de cache n-gram dinâmico",
       "draft_model": "Arquivo do modelo rascunho",
-      "options_spec_max_streams": "Pausar o rascunho acima de N fluxos"
+      "options_spec_max_streams": "Pausar o rascunho acima de N fluxos",
+      "options_localai_metal_moe_fewrow": "Especialistas MoE compartilhados no Metal",
+      "options_localai_metal_fa_gqa": "Atenção de decodificação GQA no Metal"
     },
     "choices": {
       "load_mode": {
@@ -527,6 +530,14 @@
     "flags": {
       "show": "Mostrar flags do {{engine}}"
     },
-    "more": "Mais"
+    "more": "Mais",
+    "groupLeads": {
+      "localai_patches": "As mudanças próprias do LocalAI no llama.cpp. Cada uma só funciona no hardware indicado e não faz nada em outro. Desligue uma para comparar com o llama.cpp original. A mudança vale a partir do próximo carregamento do modelo."
+    },
+    "fieldHints": {
+      "options_localai_metal_moe_fewrow": "Modelos MoE com especialistas Q8_0: de 8 a 31 tokens enviados ao mesmo especialista compartilham uma única leitura dos pesos dele. O OLMoE decodificou de 1,5 a 1,7 vez mais rápido com 8 a 16 sequências.",
+      "options_localai_metal_fa_gqa": "A atenção de decodificação lê cada elemento K/V uma vez para todas as cabeças de consulta de um grupo GQA, a partir de um KV de 4096 tokens. Até 1,10 vez mais rápido com contexto de 32K."
+    },
+    "hardware": "Muda apenas {{hardware}}. Em outro hardware esta configuração não faz nada."
   }
 }

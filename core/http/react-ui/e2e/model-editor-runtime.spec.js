@@ -162,6 +162,30 @@ test.describe('Runtime tuning: fields', () => {
   })
 })
 
+test.describe('Runtime tuning: LocalAI speed patches', () => {
+  test('each switch shows its hardware, defaults to the patch default and writes its option', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    const group = page.getByTestId('rt-group-localai_patches')
+    await expect(group).toContainText('LocalAI speed patches')
+    await expect(group).toContainText('compare with upstream llama.cpp')
+    await expect(field(page, 'options-localai_metal_moe_fewrow-hardware')).toHaveText('Apple Metal')
+    await expect(field(page, 'options-localai_metal_fa_gqa-hardware')).toHaveText('Apple Metal')
+    await expect(field(page, 'options-localai_metal_moe_fewrow-field')).toContainText('Metal MoE expert sharing')
+    await expect(field(page, 'options-localai_metal_moe_fewrow-')).toHaveText('Default (On)')
+    await expect(field(page, 'options-localai_metal_moe_fewrow-')).toHaveAttribute('aria-checked', 'true')
+    // The variable shows with the other technical names.
+    await expect(field(page, 'options-localai_metal_moe_fewrow-env')).toBeHidden()
+    await page.getByTestId('rt-flags-toggle').click()
+    await expect(field(page, 'options-localai_metal_moe_fewrow-env')).toHaveText('LLAMA_LOCALAI_METAL_MOE_FEWROW')
+
+    await field(page, 'options-localai_metal_moe_fewrow-false').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'localai_metal_moe_fewrow:false'])
+  })
+})
+
 test.describe('Runtime tuning: tensor placement', () => {
   test('it is off by default and writes nothing', async ({ page }) => {
     const state = await open(page)

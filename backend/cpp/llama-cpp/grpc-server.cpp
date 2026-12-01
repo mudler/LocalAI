@@ -87,6 +87,7 @@
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "option_parse.h"
+#include "patch_switches.h"
 #include "passthrough_options.h"
 #include "cached_tokens.h"
 #include "stream_peer.h"
@@ -741,6 +742,39 @@ static std::string paged_load_error;
 
 static void params_parse(server_context& /*ctx_server*/, const backend::ModelOptions* request,
                                 common_params & params) {
+
+    // Switches of LocalAI's llama.cpp patches (patch_switches.h). Each patch
+    // reads its variable once, the first time its code runs. Set them first,
+    // before the options below can load a ggml backend and before LoadModel
+    // initializes the backends and runs the warmup. A variable that is already
+    // set in the environment is kept.
+    for (int i = 0; i < request->options_size(); i++) {
+        const std::string & opt = request->options(i);
+        const auto colon = opt.find(':');
+        const std::string name = opt.substr(0, colon);
+        const auto * sw = llama_grpc::find_patch_switch(name.c_str());
+        if (sw == nullptr) {
+            continue;
+        }
+        const std::string value = colon == std::string::npos ? "true" : opt.substr(colon + 1);
+        const auto on = llama_grpc::parse_switch(value);
+        if (!on) {
+            SRV_WRN("%s: ignoring invalid value '%s' (expected true or false)\n", sw->option, value.c_str());
+            continue;
+        }
+        const char * env = std::getenv(sw->env);
+        if (const auto v = llama_grpc::patch_switch_value(on, env)) {
+#ifdef _WIN32
+            // MinGW and MSVC have no setenv. _putenv_s changes the C runtime
+            // environment that getenv in the patch reads.
+            _putenv_s(sw->env, v->c_str());
+#else
+            setenv(sw->env, v->c_str(), 1);
+#endif
+        } else {
+            SRV_INF("%s: %s is set in the environment (%s), keeping it\n", sw->option, sw->env, env);
+        }
+    }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
 

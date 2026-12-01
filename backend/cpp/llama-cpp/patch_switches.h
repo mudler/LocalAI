@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <cstring>
+#include <optional>
+#include <string>
+
+// Runtime switches of LocalAI's llama.cpp patches. A patch reads its
+// environment variable once per process, the first time its code runs, so
+// grpc-server.cpp sets the variable from the model option before it loads
+// the model (each model runs in its own backend process).
+//
+// Adding a switch: one entry here, one in PatchSwitches
+// (pkg/enginesettings/llamacpp/patches.go), whose test checks that both
+// tables agree, and one row in docs/content/models/engine-settings.md.
+
+namespace llama_grpc {
+
+struct patch_switch {
+    const char * option;
+    const char * env;
+};
+
+inline constexpr patch_switch patch_switches[] = {
+    { "localai_metal_moe_fewrow", "LLAMA_LOCALAI_METAL_MOE_FEWROW" }, // patches/0070
+    { "localai_metal_fa_gqa",     "LLAMA_LOCALAI_METAL_FA_GQA" },     // patches/0071
+};
+
+// find_patch_switch returns the switch of a model option name, or nullptr.
+inline const patch_switch * find_patch_switch(const char * option) {
+    if (option == nullptr) {
+        return nullptr;
+    }
+    for (const auto & s : patch_switches) {
+        if (std::strcmp(s.option, option) == 0) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+// patch_switch_value returns what to write to a switch's variable: "1" or
+// "0" for an option that is set, and nothing when the option is unset (the
+// patch default applies) or when the variable is already set in the
+// environment (the person who started the process wins).
+inline std::optional<std::string> patch_switch_value(std::optional<bool> option, const char * env) {
+    if (!option.has_value() || env != nullptr) {
+        return std::nullopt;
+    }
+    return std::string(*option ? "1" : "0");
+}
+
+} // namespace llama_grpc

@@ -56,7 +56,8 @@
             "speed": "Hız",
             "serving": "Eşzamanlı sunum",
             "speculative": "Spekülatif kod çözme",
-            "engine_advanced": "Gelişmiş llama.cpp seçenekleri"
+            "engine_advanced": "Gelişmiş llama.cpp seçenekleri",
+            "localai_patches": "LocalAI hız yamaları"
         },
         "fields": {
             "context_size": "Bağlam boyutu",
@@ -158,7 +159,9 @@
             "options_prompt_cache_disk_max_size_mib": "Disk önbelleği boyut sınırı (MiB)",
             "options_prompt_cache_disk_shared": "Paylaşılan disk önbelleği",
             "options_prompt_cache_disk_low_free_mib": "Disk önbelleği düşük boş alan (MiB)",
-            "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)"
+            "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)",
+            "options_localai_metal_moe_fewrow": "Metal MoE uzman paylaşımı",
+            "options_localai_metal_fa_gqa": "Metal GQA çözümleme dikkati"
         },
         "choices": {
             "load_mode": {
@@ -527,6 +530,14 @@
         "flags": {
             "show": "{{engine}} bayraklarını göster"
         },
-        "more": "Daha fazla"
+        "more": "Daha fazla",
+        "groupLeads": {
+            "localai_patches": "LocalAI'nin llama.cpp üzerindeki kendi değişiklikleri. Her biri yalnızca adı geçen donanımda çalışır, başka yerde hiçbir şey yapmaz. Orijinal llama.cpp ile karşılaştırmak için birini kapatın. Değişiklik model bir sonraki yüklendiğinde geçerli olur."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "Q8_0 uzmanlı MoE modelleri: aynı uzmana yönlendirilen 8 ila 31 token, ağırlıklarının tek bir okumasını paylaşır. OLMoE, 8 ila 16 dizide 1,5 ila 1,7 kat daha hızlı çözümledi.",
+            "options_localai_metal_fa_gqa": "Çözümleme dikkati, 4096 tokenlık KV'den itibaren her K/V öğesini bir GQA grubunun tüm sorgu başlıkları için bir kez okur. 32K bağlamda 1,10 kata kadar daha hızlı."
+        },
+        "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz."
     }
 }

@@ -20,7 +20,8 @@
             "speed": "Velocità",
             "serving": "Servizio concorrente",
             "speculative": "Decodifica speculativa",
-            "engine_advanced": "Opzioni avanzate di llama.cpp"
+            "engine_advanced": "Opzioni avanzate di llama.cpp",
+            "localai_patches": "Patch di velocità di LocalAI"
         },
         "fields": {
             "context_size": "Dimensione del contesto",
@@ -122,7 +123,9 @@
             "options_spec_lookup_cache_static": "File cache n-gram statica",
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamica",
             "draft_model": "File del modello bozza",
-            "options_spec_max_streams": "Sospendi le bozze oltre N flussi"
+            "options_spec_max_streams": "Sospendi le bozze oltre N flussi",
+            "options_localai_metal_moe_fewrow": "Condivisione degli esperti MoE su Metal",
+            "options_localai_metal_fa_gqa": "Attenzione di decodifica GQA su Metal"
         },
         "choices": {
             "load_mode": {
@@ -491,6 +494,14 @@
         "flags": {
             "show": "Mostra i flag di {{engine}}"
         },
-        "more": "Altro"
+        "more": "Altro",
+        "groupLeads": {
+            "localai_patches": "Le modifiche di LocalAI a llama.cpp. Ognuna funziona solo sull'hardware indicato e altrove non fa nulla. Disattivane una per confrontare con llama.cpp originale. La modifica vale dal prossimo caricamento del modello."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "Modelli MoE con esperti Q8_0: da 8 a 31 token instradati allo stesso esperto condividono una sola lettura dei suoi pesi. OLMoE ha decodificato da 1,5 a 1,7 volte più veloce con 8-16 sequenze.",
+            "options_localai_metal_fa_gqa": "L'attenzione in decodifica legge ogni elemento K/V una sola volta per tutte le teste di query di un gruppo GQA, da una KV di 4096 token. Fino a 1,10 volte più veloce con un contesto di 32K."
+        },
+        "hardware": "Cambia solo {{hardware}}. Altrove questa impostazione non fa nulla."
     }
 }

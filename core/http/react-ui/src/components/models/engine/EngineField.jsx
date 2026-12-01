@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
-import { Segmented, Slider } from '../../ui'
+import { Segmented, Slider, Tag } from '../../ui'
 import Icon from '../../Icon'
 import { readItem, validate } from '../../../utils/engineSettings'
 import { choiceWords, fieldLabel } from './labels'
@@ -63,11 +63,21 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
 
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
+  // A translated hint when there is one; else the server's words.
+  const doc = item.doc ? t(`engineSettings.fieldHints.${item.id.replace(/\./g, '_')}`, { defaultValue: item.doc }) : ''
   const hint = (
     <div className="dk-hint rt-field__hint" id={hintId}>
       {item.flag && <code className="rt-flag rt-flag--hint" data-testid={`${id}-flag`}>{item.flag}</code>}
-      {item.doc && <MoreText text={item.doc} />}
+      {item.env && <code className="rt-flag rt-flag--hint" data-testid={`${id}-env`}>{item.env}</code>}
+      {doc && <MoreText text={doc} />}
     </div>
+  )
+  // The hardware a setting changes, so nobody expects a Metal switch to do
+  // anything on CUDA.
+  const hardware = item.hardware && (
+    <Tag icon="cpu" title={t('engineSettings.hardware', { hardware: item.hardware })} testId={`${id}-hardware`}>
+      {item.hardware}
+    </Tag>
   )
   const describedBy = error ? `${hintId} ${errorId}` : hintId
 
@@ -147,9 +157,18 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const grouped = item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)
   return (
     <div className="dk-field rt-field" data-testid={`${id}-field`}>
-      {grouped
-        ? <span className="dk-label" id={`${id}-label`}>{label}</span>
-        : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
+      {hardware
+        ? (
+          <div className="rt-field__head">
+            {grouped
+              ? <span className="dk-label" id={`${id}-label`}>{label}</span>
+              : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
+            {hardware}
+          </div>
+        )
+        : grouped
+          ? <span className="dk-label" id={`${id}-label`}>{label}</span>
+          : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
       {control}
       {error && <p className="dk-field-error" id={errorId} role="alert" data-testid={`${id}-error`}><Icon name="alert-circle" />{error}</p>}
       {hint}

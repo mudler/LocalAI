@@ -56,7 +56,8 @@
       "speed": "গতি",
       "serving": "একসাথে পরিষেবা",
       "speculative": "স্পেকুলেটিভ ডিকোডিং",
-      "engine_advanced": "llama.cpp-এর উন্নত অপশন"
+      "engine_advanced": "llama.cpp-এর উন্নত অপশন",
+      "localai_patches": "LocalAI গতির প্যাচ"
     },
     "fields": {
       "context_size": "কনটেক্সটের আকার",
@@ -158,7 +159,9 @@
       "options_spec_lookup_cache_static": "স্থির n-gram ক্যাশ ফাইল",
       "options_spec_lookup_cache_dynamic": "পরিবর্তনশীল n-gram ক্যাশ ফাইল",
       "draft_model": "খসড়া মডেলের ফাইল",
-      "options_spec_max_streams": "N-টির বেশি স্ট্রিম হলে খসড়া থামান"
+      "options_spec_max_streams": "N-টির বেশি স্ট্রিম হলে খসড়া থামান",
+      "options_localai_metal_moe_fewrow": "Metal-এ MoE এক্সপার্ট ভাগাভাগি",
+      "options_localai_metal_fa_gqa": "Metal-এ GQA ডিকোড অ্যাটেনশন"
     },
     "choices": {
       "load_mode": {
@@ -527,6 +530,14 @@
     "flags": {
       "show": "{{engine}} ফ্ল্যাগ দেখান"
     },
-    "more": "আরও"
+    "more": "আরও",
+    "groupLeads": {
+      "localai_patches": "llama.cpp-এ LocalAI-এর নিজস্ব পরিবর্তন। প্রতিটি শুধু উল্লেখ করা হার্ডওয়্যারে কাজ করে, অন্য কোথাও কিছু করে না। মূল llama.cpp-এর সঙ্গে তুলনা করতে একটি বন্ধ করুন। পরিবর্তনটি পরের বার মডেল লোড হলে কার্যকর হয়।"
+    },
+    "fieldHints": {
+      "options_localai_metal_moe_fewrow": "Q8_0 এক্সপার্টসহ MoE মডেল: একই এক্সপার্টে পাঠানো ৮ থেকে ৩১টি টোকেন তার ওজন একবার পড়ে ভাগ করে নেয়। OLMoE ৮ থেকে ১৬টি সিকোয়েন্সে ১.৫ থেকে ১.৭ গুণ দ্রুত ডিকোড করেছে।",
+      "options_localai_metal_fa_gqa": "৪০৯৬ টোকেনের KV থেকে, ডিকোড অ্যাটেনশন একটি GQA গ্রুপের সব কোয়েরি হেডের জন্য প্রতিটি K/V উপাদান একবার পড়ে। ৩২K কনটেক্সটে সর্বোচ্চ ১.১০ গুণ দ্রুত।"
+    },
+    "hardware": "শুধু {{hardware}}-এ পরিবর্তন করে। অন্য কোথাও এই সেটিং কিছু করে না।"
   }
 }

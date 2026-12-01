@@ -111,7 +111,7 @@ export function itemId(item) {
  * estimate request to setting ids.
  *
  * Each item is { id, name, key, option, names, type, enum, default, min, max,
- * doc, group, flag, composite }: `name` is the flag key of the server's table,
+ * doc, group, flag, env, hardware, composite }: `name` is the flag key of the server's table,
  * `key` the YAML path (or `option` and its spellings `names` for an options
  * entry), `flag` the first command-line spelling. A plain list of flags is read
  * too. Unknown types become strings, and a setting with neither a key nor an
@@ -147,6 +147,10 @@ export function normalizeSchema(raw) {
       cli: Array.isArray(f.cli) ? f.cli.map(String) : [],
       // An option LocalAI's backend reads that the engine's command line lacks.
       localAIOnly: Boolean(f.localai_only),
+      // The environment variable the backend sets from the option, and the
+      // hardware the setting changes (it does nothing elsewhere).
+      env: f.env ? String(f.env) : undefined,
+      hardware: f.hardware ? String(f.hardware) : undefined,
     }
     item.type = item.enum ? 'enum' : (TYPE_ALIASES[String(f.type || '').toLowerCase()] || 'string')
     item.id = itemId(item)

@@ -1793,11 +1793,38 @@
       "doc": "Place the tensors that match a regular expression on a given device, as pattern=buffer. Opt-in: nothing is placed this way unless you set it. Use the placement helper to keep MoE expert tensors on the CPU.",
       "group": "placement",
       "repeatable": true
+    },
+    {
+      "key": "localai_metal_moe_fewrow",
+      "target": "option",
+      "path": "options",
+      "option": "localai_metal_moe_fewrow",
+      "type": "bool",
+      "default": "on",
+      "doc": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_METAL_MOE_FEWROW",
+      "hardware": "Apple Metal"
+    },
+    {
+      "key": "localai_metal_fa_gqa",
+      "target": "option",
+      "path": "options",
+      "option": "localai_metal_fa_gqa",
+      "type": "bool",
+      "default": "on",
+      "doc": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_METAL_FA_GQA",
+      "hardware": "Apple Metal"
     }
   ],
   "groups": [
     "memory",
     "speed",
+    "localai_patches",
     "serving",
     "placement",
     "sampling",

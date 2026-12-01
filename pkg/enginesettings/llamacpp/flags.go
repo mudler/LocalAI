@@ -10,6 +10,8 @@ const (
 	GroupPlacement es.Group = "placement"
 	GroupSampling  es.Group = "sampling"
 	GroupTemplate  es.Group = "template"
+	// GroupPatches (patches.go) holds the runtime switches of LocalAI's
+	// llama.cpp patches.
 	// The rarely used and risky settings, drawn collapsed.
 	GroupSpeculative es.Group = "speculative"
 	GroupAdvanced    es.Group = "engine_advanced"

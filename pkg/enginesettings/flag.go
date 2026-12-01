@@ -71,6 +71,12 @@ type Flag struct {
 	// engine's own command line does not have. It has no CLI spelling, a
 	// pasted command never sets it, and a built command leaves it out.
 	LocalAIOnly bool `json:"localai_only,omitempty"`
+	// Env is the environment variable the backend sets from this option, for
+	// a switch the engine reads from the environment. Optional; LocalAI only.
+	Env string `json:"env,omitempty"`
+	// Hardware names the hardware the setting changes, such as "Apple Metal".
+	// Elsewhere it does nothing. Optional.
+	Hardware string `json:"hardware,omitempty"`
 }
 
 // F64 returns a pointer to v, for the Min and Max of a flag.

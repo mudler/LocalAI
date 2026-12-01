@@ -56,7 +56,8 @@
             "speed": "Speed",
             "serving": "Concurrent serving",
             "speculative": "Speculative decoding",
-            "engine_advanced": "Advanced llama.cpp options"
+            "engine_advanced": "Advanced llama.cpp options",
+            "localai_patches": "LocalAI speed patches"
         },
         "fields": {
             "context_size": "Context size",
@@ -158,7 +159,9 @@
             "options_spec_lookup_cache_static": "Static n-gram cache file",
             "options_spec_lookup_cache_dynamic": "Dynamic n-gram cache file",
             "draft_model": "Draft model file",
-            "options_spec_max_streams": "Pause drafting above N streams"
+            "options_spec_max_streams": "Pause drafting above N streams",
+            "options_localai_metal_moe_fewrow": "Metal MoE expert sharing",
+            "options_localai_metal_fa_gqa": "Metal GQA decode attention"
         },
         "choices": {
             "load_mode": {
@@ -527,6 +530,14 @@
         "flags": {
             "show": "Show {{engine}} flags"
         },
-        "more": "More"
+        "more": "More",
+        "groupLeads": {
+            "localai_patches": "LocalAI's own changes to llama.cpp. Each one works only on the hardware it names and does nothing elsewhere. Turn one off to compare with upstream llama.cpp. A change applies the next time the model loads."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
+            "options_localai_metal_fa_gqa": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context."
+        },
+        "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing."
     }
 }

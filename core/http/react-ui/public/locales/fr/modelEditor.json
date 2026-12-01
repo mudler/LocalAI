@@ -20,7 +20,8 @@
             "speed": "Vitesse",
             "serving": "Service simultané",
             "speculative": "Décodage spéculatif",
-            "engine_advanced": "Options avancées de llama.cpp"
+            "engine_advanced": "Options avancées de llama.cpp",
+            "localai_patches": "Correctifs de vitesse de LocalAI"
         },
         "fields": {
             "context_size": "Taille du contexte",
@@ -122,7 +123,9 @@
             "options_spec_lookup_cache_static": "Fichier de cache n-gram statique",
             "options_spec_lookup_cache_dynamic": "Fichier de cache n-gram dynamique",
             "draft_model": "Fichier du modèle brouillon",
-            "options_spec_max_streams": "Suspendre le brouillon au-delà de N flux"
+            "options_spec_max_streams": "Suspendre le brouillon au-delà de N flux",
+            "options_localai_metal_moe_fewrow": "Partage des experts MoE sur Metal",
+            "options_localai_metal_fa_gqa": "Attention de décodage GQA sur Metal"
         },
         "choices": {
             "load_mode": {
@@ -491,6 +494,14 @@
         "flags": {
             "show": "Afficher les options {{engine}}"
         },
-        "more": "Plus"
+        "more": "Plus",
+        "groupLeads": {
+            "localai_patches": "Les modifications de LocalAI dans llama.cpp. Chacune n'agit que sur le matériel indiqué et ne fait rien ailleurs. Désactivez-en une pour comparer avec llama.cpp d'origine. Le changement s'applique au prochain chargement du modèle."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "Modèles MoE avec experts Q8_0 : de 8 à 31 jetons envoyés au même expert partagent une seule lecture de ses poids. OLMoE a décodé 1,5 à 1,7 fois plus vite avec 8 à 16 séquences.",
+            "options_localai_metal_fa_gqa": "L'attention de décodage lit chaque élément K/V une fois pour toutes les têtes de requête d'un groupe GQA, à partir d'un KV de 4096 jetons. Jusqu'à 1,10 fois plus rapide avec un contexte de 32K."
+        },
+        "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien."
     }
 }

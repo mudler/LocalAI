@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+
+#include "patch_switches.h"
+
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
+
+static int failures = 0;
+
+static void check(bool ok, const char * what) {
+    if (!ok) {
+        std::fprintf(stderr, "FAIL: %s\n", what);
+        failures++;
+    }
+}
+
+int main() {
+    using llama_grpc::find_patch_switch;
+    using llama_grpc::patch_switch_value;
+
+    // Every switch has an option and a variable of the LocalAI patches, and
+    // no option or variable is listed twice.
+    std::set<std::string> options, envs;
+    for (const auto & s : llama_grpc::patch_switches) {
+        check(std::strncmp(s.option, "localai_", 8) == 0, "option starts with localai_");
+        check(std::strncmp(s.env, "LLAMA_LOCALAI_", 14) == 0, "variable starts with LLAMA_LOCALAI_");
+        check(options.insert(s.option).second, "option listed once");
+        check(envs.insert(s.env).second, "variable listed once");
+        check(find_patch_switch(s.option) == &s, "find returns the entry");
+    }
+
+    const auto * fewrow = find_patch_switch("localai_metal_moe_fewrow");
+    check(fewrow != nullptr && std::strcmp(fewrow->env, "LLAMA_LOCALAI_METAL_MOE_FEWROW") == 0, "0070 switch");
+    const auto * gqa = find_patch_switch("localai_metal_fa_gqa");
+    check(gqa != nullptr && std::strcmp(gqa->env, "LLAMA_LOCALAI_METAL_FA_GQA") == 0, "0071 switch");
+    check(find_patch_switch("spec_adaptive") == nullptr, "other options are not switches");
+    check(find_patch_switch("localai_metal") == nullptr, "no prefix match");
+    check(find_patch_switch("") == nullptr, "empty name");
+    check(find_patch_switch(nullptr) == nullptr, "null name");
+
+    // The option writes 1 or 0; unset leaves the patch default.
+    check(patch_switch_value(true, nullptr) == std::optional<std::string>("1"), "on writes 1");
+    check(patch_switch_value(false, nullptr) == std::optional<std::string>("0"), "off writes 0");
+    check(!patch_switch_value(std::nullopt, nullptr).has_value(), "unset writes nothing");
+    // A variable already in the environment wins, even an empty one.
+    check(!patch_switch_value(false, "1").has_value(), "environment kept over off");
+    check(!patch_switch_value(true, "0").has_value(), "environment kept over on");
+    check(!patch_switch_value(true, "").has_value(), "empty environment value kept");
+
+    if (failures) {
+        std::fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("patch_switches_test: ok\n");
+    return 0;
+}

@@ -53,6 +53,8 @@
 
 .rt-field { align-content: start; }
 .rt-field__input { max-width: 100%; }
+/* A label with the hardware tag of a setting beside it. */
+.rt-field__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-1) var(--dk-space-2); }
 .rt-field__hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--dk-space-2); }
 
 .rt-flag {

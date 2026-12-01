@@ -56,7 +56,8 @@
             "speed": "Kecepatan",
             "serving": "Layanan serentak",
             "speculative": "Decoding spekulatif",
-            "engine_advanced": "Opsi lanjutan llama.cpp"
+            "engine_advanced": "Opsi lanjutan llama.cpp",
+            "localai_patches": "Patch kecepatan LocalAI"
         },
         "fields": {
             "context_size": "Ukuran konteks",
@@ -158,7 +159,9 @@
             "options_spec_lookup_cache_static": "File cache n-gram statis",
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamis",
             "draft_model": "Berkas model draf",
-            "options_spec_max_streams": "Jeda draf di atas N aliran"
+            "options_spec_max_streams": "Jeda draf di atas N aliran",
+            "options_localai_metal_moe_fewrow": "Berbagi expert MoE di Metal",
+            "options_localai_metal_fa_gqa": "Attention dekode GQA di Metal"
         },
         "choices": {
             "load_mode": {
@@ -527,6 +530,14 @@
         "flags": {
             "show": "Tampilkan flag {{engine}}"
         },
-        "more": "Selengkapnya"
+        "more": "Selengkapnya",
+        "groupLeads": {
+            "localai_patches": "Perubahan LocalAI sendiri pada llama.cpp. Masing-masing hanya bekerja pada perangkat keras yang disebutkan dan tidak berpengaruh di tempat lain. Matikan salah satunya untuk membandingkan dengan llama.cpp asli. Perubahan berlaku saat model dimuat berikutnya."
+        },
+        "fieldHints": {
+            "options_localai_metal_moe_fewrow": "Model MoE dengan expert Q8_0: 8 sampai 31 token yang diarahkan ke expert yang sama berbagi satu kali baca bobotnya. OLMoE mendekode 1,5 sampai 1,7x lebih cepat pada 8 sampai 16 sekuens.",
+            "options_localai_metal_fa_gqa": "Attention dekode membaca setiap elemen K/V sekali untuk semua head query dalam satu grup GQA, mulai dari KV 4096 token. Hingga 1,10x lebih cepat pada konteks 32K."
+        },
+        "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh."
     }
 }
