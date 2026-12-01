@@ -16,13 +16,13 @@ import (
 // n content tokens of fixed text follow reasoning tokens wrapped in
 // <think></think>. tool=1 ends the reply with a tool call streamed in small
 // pieces, as a model writes it. deltas=1 sends the text as ChatDeltas with an
-// empty message, as the llama.cpp autoparser does. calls=1 with deltas=1 sends
-// the tool call as ToolCallDeltas, name first and then the arguments in
-// pieces, as the autoparser does for a call it recognised. With a tokenizer
-// msg=1 with deltas=1 also puts the content text in the message, as the
-// llama.cpp gRPC server does (it sends the content delta there and the
-// reasoning only in ChatDeltas). With a tokenizer
-// template the prompt is empty, and the marker is read from the last message.
+// empty message, as the llama.cpp autoparser does. calls=1 with tool=1 and
+// deltas=1 sends the tool call as ToolCallDeltas, name first and then the
+// arguments in pieces, as the autoparser does for a call it recognised. msg=1
+// with deltas=1 also puts the content text in the message, as the llama.cpp
+// gRPC server does (it sends the content delta there and the reasoning only in
+// ChatDeltas). With a tokenizer template the prompt is empty, and the marker is
+// read from the last message.
 var benchMarker = regexp.MustCompile(`MOCK_BENCH((?:\s+[a-z]+=\d+)*)`)
 
 type benchSpec struct {

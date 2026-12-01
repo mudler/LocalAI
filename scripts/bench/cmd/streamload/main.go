@@ -18,6 +18,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -142,8 +143,12 @@ func stream(client *http.Client, url, payload string) (result, error) {
 			last = now
 			r.chunks++
 		}
-		if err != nil {
+		switch {
+		case err == nil, errors.Is(err, bufio.ErrBufferFull):
+		case errors.Is(err, io.EOF):
 			return r, nil
+		default:
+			return r, err
 		}
 	}
 }
@@ -223,15 +228,15 @@ func main() {
 	total := requests * float64(*tokens)
 	out, _ := json.Marshal(map[string]any{
 		"endpoint": *endpoint, "model": *model, "spec": *spec, "streams": *conc, "requests": requests,
-		"cpu_us_per_token":     (cpu1 - cpu0) / total * 1e6,
-		"allocs_per_token":     (allocs1 - allocs0) / total,
-		"bytes_per_token":      (bytes1 - bytes0) / total,
-		"tokens_per_second":    total / wall,
-		"ttfb_p50_ms":          percentile(ttfbs, 0.5) * 1e3,
-		"ttfb_p99_ms":          percentile(ttfbs, 0.99) * 1e3,
-		"chunk_gap_p99_us":     percentile(gaps, 0.99) * 1e6,
-		"chunks_per_request":   float64(chunks) / requests,
-		"errors":               errs,
+		"cpu_us_per_token":   (cpu1 - cpu0) / total * 1e6,
+		"allocs_per_token":   (allocs1 - allocs0) / total,
+		"bytes_per_token":    (bytes1 - bytes0) / total,
+		"tokens_per_second":  total / wall,
+		"ttfb_p50_ms":        percentile(ttfbs, 0.5) * 1e3,
+		"ttfb_p99_ms":        percentile(ttfbs, 0.99) * 1e3,
+		"chunk_gap_p99_us":   percentile(gaps, 0.99) * 1e6,
+		"chunks_per_request": float64(chunks) / requests,
+		"errors":             errs,
 	})
 	fmt.Println(string(out))
 }
