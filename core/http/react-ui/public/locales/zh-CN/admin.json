@@ -10,6 +10,7 @@
     "saveFailed": "保存失败：{{message}}",
     "memoryConflict": "自本页面加载以来，内存设置已在其他地方被更改。页面现在显示当前生效的值。请重新应用您的更改。",
     "loadFailed": "加载设置失败：{{message}}",
+    "autoUpgradeAddons": "自动更新插件",
     "sections": {
       "branding": "品牌",
       "watchdog": "看门狗",
@@ -23,7 +24,7 @@
       "apikeys": "API 密钥",
       "agents": "智能体任务",
       "agentpool": "智能体池",
-      "assistant": "LocalAI Assistant",
+      "assistant": "LocalAI 助手",
       "distributed": "分布式",
       "responses": "响应"
     },
@@ -95,7 +96,6 @@
       "title": "命令的网络",
       "where": "{{name}} 在自己的页面上保存其所运行命令的网络设置。"
     },
-    "autoUpgradeAddons": "自动更新插件",
     "addonUpdates": {
       "label": "插件更新",
       "note": "插件所有者应用此设置。新一代插件可以运行可执行代码。",
@@ -106,79 +106,6 @@
       "apply": "应用更新设置"
     },
     "memoryCluster": "适用于每个工作节点。如需为某个节点设置不同的值，请在“节点”页面中设置。"
-  },
-  "backends": {
-    "lifecycle": {
-      "navigation": "Backend lifecycle",
-      "catalog": "Catalog",
-      "installed": "Installed",
-      "installedAria": "Installed backends",
-      "searchPlaceholder": "Search installed backends by name or alias...",
-      "filterAll": "All",
-      "filterUser": "User",
-      "filterSystem": "System",
-      "filterUpdates": "Updates",
-      "filterOffline": "Offline nodes",
-      "variants": "Variants",
-      "variantsCount": "Variants ({{count}})",
-      "development": "Development",
-      "developmentCount": "Development ({{count}})",
-      "countLabel": "{{visible}} of {{total}}",
-      "emptyTitle": "No backends installed yet",
-      "emptyBody": "Install a backend from the Catalog to give this host a runtime for models.",
-      "noMatches": "No installed backends match the current search and filters.",
-      "clearFilters": "Clear filters",
-      "updatesAvailable_one": "{{count}} backend has an update available",
-      "updatesAvailable_other": "{{count}} backends have updates available",
-      "upgradeAll": "Upgrade all",
-      "upgrading": "Upgrading...",
-      "upgradeAllFailed": "Upgrade failed for {{name}}: {{message}}",
-      "upgradeAllStarted_one": "Upgrade started for {{count}} backend",
-      "upgradeAllStarted_other": "Upgrade started for {{count}} backends",
-      "loadFailed": "Failed to load installed backends: {{message}}",
-      "reinstall": "Reinstall backend",
-      "reinstallStarted": "Reinstalling {{name}}...",
-      "reinstallFailed": "Failed to reinstall: {{message}}",
-      "upgrade": "Upgrade",
-      "upgradeTo": "Upgrade to v{{version}}",
-      "upgradeStarted": "Upgrading {{name}}...",
-      "upgradeFailed": "Failed to upgrade: {{message}}",
-      "delete": "Delete",
-      "deleteBackend": "Delete backend",
-      "deleteTitle": "Delete Backend",
-      "deleteMessage": "Delete backend {{name}}?",
-      "deleteSucceeded": "Deleted backend {{name}}",
-      "deleteFailed": "Failed to delete backend: {{message}}",
-      "actionsFor": "Actions for {{name}}",
-      "protected": "Protected",
-      "protectedTitle": "System backends are managed outside the gallery",
-      "allBackends": "All backends",
-      "version": "Version",
-      "available": "Available",
-      "managed": "Managed",
-      "system": "System",
-      "gallery": "Gallery",
-      "installedOn": "Installed on",
-      "description": "Description",
-      "source": "Source",
-      "digest": "Digest",
-      "installedAt": "Installed",
-      "working": "Working...",
-      "updateAvailable": "Update available",
-      "updateGroup": "Update available",
-      "installedGroup": "Installed",
-      "inventoryEyebrow": "Installed runtimes",
-      "inventoryTitle_one": "{{count}} backend is installed.",
-      "inventoryTitle_other": "{{count}} backends are installed.",
-      "inventoryBody": "Select a backend to inspect its source, version, placement, and lifecycle actions."
-    },
-    "title": "后端管理",
-    "subtitle": "发现并安装为模型提供支持的 AI 后端"
-  },
-  "backendLogs": {
-    "title": "后端日志",
-    "subtitle": "查看运行中后端的日志",
-    "empty": "暂无日志"
   },
   "traces": {
     "title": "追踪",
@@ -344,63 +271,35 @@
   },
   "usage": {
     "title": "使用情况",
-    "subtitle": "API 令牌使用统计"
-  },
-  "operate": {
-    "overview": {
-      "title": "Overview",
-      "subtitle": "Everything running on this installation, and anything that wants a decision.",
-      "attention": {
-        "heading": "Needs attention",
-        "clear": "Nothing needs attention. Backends are current, no operation has failed, and every node is healthy.",
-        "backendUpdate": "Update available: {{from}} → {{to}}"
-      },
-      "capacity": {
-        "title": "主机容量",
-        "loading": "正在加载主机容量...",
-        "unavailable": "主机容量不可用",
-        "empty": "未报告容量数据",
-        "gpus": "{{count}} GPUs",
-        "reclaimer": "Reclaimer active",
-        "used": "Used",
-        "total": "Total",
-        "systemRam": "System RAM",
-        "memory": "Memory",
-        "totalVram": "Total VRAM",
-        "storage": "Models storage"
-      },
-      "sections": {
-        "heading": "Sections",
-        "runtime": "Runtime",
-        "runtimeSummary": "{{backends}} backends · {{models}} models · {{updates}} updates · {{running}} running",
-        "cluster": "Cluster",
-        "clusterSummary": "{{nodes}} nodes",
-        "observability": "Observability",
-        "observabilitySummary": "Usage and traces",
-        "administration": "Administration",
-        "administrationSummary": "Users, middleware and settings · {{memory}} memory in use",
-        "clusterSingle": "Single node",
-        "observabilityCounted": "{{requests}} requests · {{errors}} failed · p95 {{p95}} ms"
-      },
-      "headline": {
-        "requests": "Requests · {{hours}}h",
-        "errors": "Failed requests",
-        "p95": "p95 latency",
-        "quiet": "No requests served in this window yet.",
-        "host": "Host memory"
-      },
-      "running": {
-        "heading": "正在运行",
-        "cluster": "运行中的模型",
-        "clusterSummary": "集群中已加载的副本，见节点页面"
-      }
+    "subtitle": "API 令牌使用统计",
+    "sources": {
+      "tab": "来源",
+      "mixTitle": "来源分布",
+      "ribbonAria": "{{apikey}}% API 密钥，{{web}}% Web 界面，{{legacy}}% 旧版来源",
+      "topSources": "主要来源随时间的变化",
+      "searchPlaceholder": "按名称或前缀搜索",
+      "sortBy": "排序",
+      "sortTokens": "词元数",
+      "sortRequests": "请求数",
+      "sortLastUsed": "最近使用",
+      "sortName": "名称",
+      "sortUser": "用户",
+      "webUI": "Web 界面",
+      "legacy": "旧版来源",
+      "revoked": "已撤销",
+      "filteredTo": "已筛选为：{{name}}",
+      "clearFilter": "清除筛选",
+      "other": "其他（{{count}}）",
+      "noTrafficShort": "此时间段内没有请求。",
+      "noKeysYet": "收到请求后，这里将按来源显示明细。",
+      "createKey": "创建你的第一个 API 密钥",
+      "truncatedWarning": "显示前 200 个密钥。请使用筛选进一步缩小范围。"
     }
   },
-  "localMachine": {
-    "title": "本机",
-    "subtitle": "此 LocalAI 实例上已加载的模型及其占用的主机容量。",
-    "scaleOut": "添加机器",
-    "hideScaleOut": "隐藏设置"
+  "tabs": {
+    "users": "用户",
+    "invites": "邀请",
+    "keys": "API 密钥"
   },
   "settingsTools": {
     "intro": "聊天有一些内置工具，可以由插件替换。插件已安装、正在运行并在某个聊天中开启时，该聊天会以相同的名称使用插件的工具。",

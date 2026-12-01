@@ -14,7 +14,7 @@
     "step": "步",
     "of": "/",
     "epoch": "轮次",
-    "tokens": "tokens/s",
+    "tokens": "词元/秒",
     "eta": "约剩 {{time}}",
     "etaSeconds": "约剩 {{seconds}} 秒"
   },
