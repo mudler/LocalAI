@@ -88,7 +88,7 @@ Only administrators see the controls below.
 ### From the Models page
 
 1. Open **Models**.
-2. In the page header, select **Connect a remote**.
+2. In the page header, select **Add model**, then **Connect a remote**.
 3. Continue with the steps below.
 
 ### Steps

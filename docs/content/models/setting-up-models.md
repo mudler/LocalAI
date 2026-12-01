@@ -20,7 +20,7 @@ This section covers everything you need to know about installing and configuring
 
 The Model Gallery is the simplest way to install models. It provides pre-configured models ready to use.
 
-GPU recommendations require a memory estimate within 95% of the detected model memory budget at a 4096-token context. If none of the sampled candidates fit, the recommendation section is hidden. You can still browse the gallery and check individual models at your intended context size. On the Models page the recommendations appear as a "Best for this machine" list in the pane beside the table while no model is selected. Once you have installed a model, the list shows only the best fit and offers the others behind "more that fit". The Home page also omits static GPU suggestions when no fitting recommendation is available.
+GPU recommendations require a memory estimate within 95% of the detected model memory budget at a 4096-token context. If none of the sampled candidates fit, the recommendation section is hidden. You can still browse the gallery and check individual models at your intended context size. On the Models page the recommendations appear as a "Best for this machine" list in **Your host**, which the host chip in the page header opens. Once you have installed a model, the list shows only the best fit and offers the others behind "more that fit". The Home page also omits static GPU suggestions when no fitting recommendation is available.
 
 ### Via WebUI
 
@@ -36,12 +36,12 @@ For more details, refer to the [Gallery Documentation]({{% relref "/models" %}})
 
 The same Models page owns the complete lifecycle. Switch to **Installed** to
 search local configurations, filter them by running, idle, disabled, pinned,
-or distributed state, and open a model's runtime controls. Load and stop are on
+or distributed state with **Filters**, and open a model's runtime controls. Load and stop are on
 each row; edit, pin, disable, backend logs, and remove are in the row menu and in
 the details of the selected model. The current view, search, filter, and
 selection are stored in the URL so links and browser history preserve your place.
-The disk strip in the page header shows the free space on the models disk and
-opens a review of what can be removed to free more (see
+The host chip in the page header shows the free space on the models disk. Its
+**Free up space** button opens a review of what can be removed to free more (see
 [Model gallery]({{% relref "/models" %}})).
 
 ### Via CLI
