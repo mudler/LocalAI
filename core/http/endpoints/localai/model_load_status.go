@@ -4,8 +4,10 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/nodes"
+	"gorm.io/gorm"
 )
 
 // ModelLoadStatusEndpoint reports the progress of a cold load that is
@@ -15,10 +17,13 @@ import (
 // Read-only and observability-shaped: it is not admin-gated (a caller allowed
 // to ask for inference on a model may see why it is not answering yet) and it
 // is not feature-gated, since a per-capability gate would make the explanation
-// for a 503 depend on which modality the model happens to be.
+// for a 503 depend on which modality the model happens to be. It does honour
+// the user's model allowlist: a user who may not use a model gets the same
+// answer as for a model with no load, so the route does not tell which models
+// exist or load. authDB may be nil, or return nil, when auth is disabled.
 //
 // @Summary Report the progress of an in-flight model load.
-// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. 404 means no load exists for the model. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
+// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
 // @Tags models
 // @Produce json
 // @Param id path string true "Model ID"
@@ -26,7 +31,7 @@ import (
 // @Failure 404 {object} schema.ErrorResponse "No load is running for this model"
 // @Failure 503 {object} schema.ErrorResponse "The job table could not be read"
 // @Router /api/models/{id}/load-status [get]
-func ModelLoadStatusEndpoint(loadJobs func() nodes.LoadJobStore) echo.HandlerFunc {
+func ModelLoadStatusEndpoint(loadJobs func() nodes.LoadJobStore, authDB func() *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		modelID := c.Param("id")
 		if modelID == "" {
@@ -41,6 +46,12 @@ func ModelLoadStatusEndpoint(loadJobs func() nodes.LoadJobStore) echo.HandlerFun
 				Code:    http.StatusNotFound,
 				Type:    "not_found_error",
 			},
+		}
+
+		if user := auth.GetUser(c); user != nil && authDB != nil {
+			if db := authDB(); db != nil && !auth.IsModelAllowed(db, user, modelID) {
+				return c.JSON(http.StatusNotFound, notLoading)
+			}
 		}
 
 		// Cold-load jobs are a distributed-mode concept: a single-host load is

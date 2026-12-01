@@ -277,7 +277,7 @@ var _ = Describe("ModelLoadStatusEndpoint activity", func() {
 		Expect(err).ToNot(HaveOccurred())
 		ctx := context.Background()
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore { return registry }))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore { return registry }, nil))
 		get := func(model string) (int, schema.ModelLoadingStatus) {
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/models/"+model+"/load-status", nil))
@@ -308,7 +308,7 @@ var _ = Describe("ModelLoadStatusEndpoint activity", func() {
 
 	It("fails closed with 503 when the job table cannot be read", func() {
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore { return brokenStore{} }))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore { return brokenStore{} }, nil))
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/models/m/load-status", nil))
 		Expect(rec.Code).To(Equal(http.StatusServiceUnavailable))

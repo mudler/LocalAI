@@ -276,9 +276,10 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Forget does not load a voice model — it only needs the registry.
 	router.POST("/v1/voice/forget", localai.VoiceForgetEndpoint(app.VoiceRegistry()))
 
-	// Progress of an in-flight cold load. Standard auth only: it explains a 503
-	// the caller just received, so gating it behind admin (or a per-modality
-	// feature) would hide the explanation from exactly the client that needs it.
+	// Progress of an in-flight cold load. Standard auth plus the user's model
+	// allowlist: it explains a 503 the caller just received, so gating it
+	// behind admin (or a per-modality feature) would hide the explanation from
+	// exactly the client that needs it.
 	// Resolved per request, not at registration: distributed services are wired
 	// during startup and a snapshot taken here could be nil forever.
 	router.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore {
@@ -286,7 +287,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 			return d.Registry
 		}
 		return nil
-	}))
+	}, app.AuthDB))
 
 	// Cancel one load attempt. Admin only. It is deliberately not in the auth
 	// RouteFeatureRegistry: that registry meters modality use, and a cancel is
