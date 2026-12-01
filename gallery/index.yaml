@@ -84983,6 +84983,7 @@
     - gguf
     - deepseek
     - reasoning
+    - mtp
   files:
     - filename: llama-cpp/models/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf
       sha256: b4363b5710a29a03cab49bc10df92ca688f891eba1a63cae912e4d96f3fd7a65
@@ -85043,6 +85044,7 @@
     - gguf
     - reasoning
     - thinking
+    - mtp
   files:
     - filename: llama-cpp/models/Qwen3.8-40B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M/Qwen3.8-40B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M.gguf
       sha256: 1fe4c162cfe0db1ee9c7261c965060548fea9856e597a0fac23aa7b07eeff096

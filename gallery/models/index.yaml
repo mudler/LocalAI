@@ -103933,6 +103933,7 @@
     - gguf
     - deepseek
     - reasoning
+    - mtp
   icon: https://cdn-uploads.huggingface.co/production/uploads/66309bd090589b7c65950665/mLc45iGJh339PxVA7HzxI.png
   channel: gallery
   policy:
@@ -104002,6 +104003,7 @@
     - gguf
     - reasoning
     - thinking
+    - mtp
   channel: gallery
   policy:
     requireSignature: false
