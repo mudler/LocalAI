@@ -161,7 +161,8 @@
             "draft_model": "Draft model file",
             "options_spec_max_streams": "Pause drafting above N streams",
             "options_localai_metal_moe_fewrow": "Metal MoE expert sharing",
-            "options_localai_metal_fa_gqa": "Metal GQA decode attention"
+            "options_localai_metal_fa_gqa": "Metal GQA decode attention",
+            "options_spec_adaptive": "Adaptive draft length"
         },
         "choices": {
             "load_mode": {
@@ -243,6 +244,10 @@
             "lowVram": {
                 "name": "Low VRAM",
                 "text": "4K context, a 4-bit KV cache and a small micro-batch."
+            },
+            "upstream": {
+                "name": "Upstream llama.cpp",
+                "text": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp."
             }
         },
         "applied": {
@@ -326,7 +331,8 @@
             "estimateShort": "Estimate",
             "approximateShort": "Rough estimate",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Drafting"
         },
         "profiles": {
             "balanced": {
@@ -375,6 +381,35 @@
                 },
                 "short": "32+",
                 "line": "For batch jobs and many users. Most tokens per second in total."
+            },
+            "draftOff": {
+                "name": "Off",
+                "short": "Off",
+                "text": "No drafting: every token comes from the model alone.",
+                "bestFor": "Many parallel requests, and speed comparisons.",
+                "line": "No drafting."
+            },
+            "draftChat": {
+                "name": "Chat: draft model, adaptive",
+                "short": "Chat",
+                "text": "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
+                "bestFor": "Chat and prose. Measured 22% to 59% faster than a fixed draft length.",
+                "line": "A draft model with the adaptive draft length, for chat and prose.",
+                "note": "Pick the draft model in the Drafting section below."
+            },
+            "draftCode": {
+                "name": "Code editing: n-gram",
+                "short": "Code",
+                "text": "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+                "bestFor": "Code edits and other output that repeats its input.",
+                "line": "N-gram drafting with a fixed draft length, for code edits."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "The model's multi-token prediction head drafts, with the values LocalAI uses for MTP. Only for a model with an MTP head.",
+                "bestFor": "Models with an MTP head: no second model to load.",
+                "line": "The model's own MTP head drafts."
             }
         },
         "choiceHints": {

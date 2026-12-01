@@ -106,6 +106,49 @@ test.describe('Runtime tuning: drafting', () => {
     expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_type:ngram-mod', 'spec_adaptive:true'])
   })
 
+  test('the drafting setups of the quick setup pick a mode with its settings', async ({ page }) => {
+    const state = await open(page)
+    const setup = (id) => page.getByTestId(`rt-drafting-${id}`)
+    await expect(setup('draftOff')).toHaveAttribute('aria-checked', 'true')
+    // No MTP head, no MTP setup.
+    await expect(setup('draftMtp')).toHaveCount(0)
+
+    // Chat: the draft model mode waits for its file, with the adaptive length on.
+    await setup('draftChat').click()
+    await expect(setup('draftChat')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-drafting-note')).toContainText('Pick the draft model')
+    await expect(mode(page, 'model')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-spec_adaptive-true')).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('rt-draft-model').click()
+    await page.getByTestId('rt-draft-model-menu').getByRole('option', { name: 'qwen3-0.6b' }).click()
+    await expect(setup('draftChat')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).draft_model).toBe('Qwen3-0.6B-Q8_0.gguf')
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_adaptive:true'])
+
+    // Code editing: n-grams with a fixed length, and no draft model.
+    await setup('draftCode').click()
+    await expect(mode(page, 'ngram')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-spec_adaptive-false')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(1)
+    expect(lastPatch(state).draft_model).toBeNull()
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_adaptive:false', 'spec_type:ngram-mod'])
+
+    // An edit off the setup is Custom.
+    await field(page, 'options-spec_adaptive-true').click()
+    await expect(setup('draftCode')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('rt-drafting-line')).toHaveText('Set the fields below yourself.')
+  })
+
+  test('a model with an MTP head is on the MTP setup by itself', async ({ page }) => {
+    await open(page, 'qwen3-mtp')
+    await expect(page.getByTestId('rt-drafting-draftMtp')).toHaveAttribute('aria-checked', 'true', { timeout: 10_000 })
+    await page.getByTestId('rt-quick-details-toggle').click()
+    await expect(page.getByTestId('rt-drafting-best-draftChat')).toContainText('22% to 59% faster')
+  })
+
   test('picks a draft model of the same family, with its fit and memory', async ({ page }) => {
     const state = await open(page)
     await mode(page, 'model').click()

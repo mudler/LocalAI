@@ -159,9 +159,16 @@ type Preset struct {
 	// only when it came from a profile. A profile has no placement.
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
-	// set; ProfileSetConcurrency is the slot count. A switch within a set
-	// only unsets the keys of that set's profiles. Profiles only.
+	// set; ProfileSetConcurrency is the slot count and ProfileSetDrafting the
+	// drafting mode. A switch within a set only unsets the keys of that set's
+	// profiles. Profiles only.
 	Set string `json:"set,omitempty"`
+	// DraftMode is the drafting mode (a Drafting.Modes id) a profile of the
+	// ProfileSetDrafting set picks. A client writes the mode through the
+	// drafting capability, then the settings. The profile is current when the
+	// config reads back as that mode and every setting holds. A mode that
+	// needs a draft model file leaves the file to the person. Optional.
+	DraftMode string `json:"draft_mode,omitempty"`
 	// Streams is the number of requests a concurrency profile serves at
 	// once. Profiles only.
 	Streams int `json:"streams,omitempty"`

@@ -65,3 +65,17 @@ func patchFlags() []es.Flag {
 	}
 	return out
 }
+
+// upstreamPreset turns every patch switch off, to compare with or debug
+// against upstream llama.cpp.
+func upstreamPreset() es.Preset {
+	settings := map[string]any{}
+	for _, s := range PatchSwitches {
+		settings[s.Option] = false
+	}
+	return es.Preset{
+		ID: "upstream", Name: "Upstream llama.cpp",
+		Description: "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
+		Settings:    settings,
+	}
+}

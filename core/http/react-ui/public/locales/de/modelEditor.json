@@ -125,7 +125,8 @@
             "draft_model": "Datei des Entwurfsmodells",
             "options_spec_max_streams": "Entwürfe über N Streams pausieren",
             "options_localai_metal_moe_fewrow": "Metal: MoE-Experten teilen",
-            "options_localai_metal_fa_gqa": "Metal: GQA-Decode-Attention"
+            "options_localai_metal_fa_gqa": "Metal: GQA-Decode-Attention",
+            "options_spec_adaptive": "Adaptive Entwurfslänge"
         },
         "choices": {
             "load_mode": {
@@ -207,6 +208,10 @@
             "lowVram": {
                 "name": "Wenig VRAM",
                 "text": "4K Kontext, ein 4-Bit-KV-Cache und ein kleiner Micro-Batch."
+            },
+            "upstream": {
+                "name": "Originales llama.cpp",
+                "text": "Alle LocalAI-Geschwindigkeits-Patches aus, zum Vergleichen oder Debuggen gegen das originale llama.cpp."
             }
         },
         "applied": {
@@ -290,7 +295,8 @@
             "estimateShort": "Schätzung",
             "approximateShort": "Grobe Schätzung",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Entwürfe"
         },
         "profiles": {
             "balanced": {
@@ -339,6 +345,35 @@
                 },
                 "short": "32+",
                 "line": "Für Batch-Jobs und viele Nutzer. Die meisten Tokens pro Sekunde insgesamt."
+            },
+            "draftOff": {
+                "name": "Aus",
+                "short": "Aus",
+                "text": "Keine Entwürfe: Jedes Token kommt nur vom Modell.",
+                "bestFor": "Viele parallele Anfragen und Geschwindigkeitsvergleiche.",
+                "line": "Keine Entwürfe."
+            },
+            "draftChat": {
+                "name": "Chat: Entwurfsmodell, adaptiv",
+                "short": "Chat",
+                "text": "Ein kleines Entwurfsmodell schlägt Tokens vor, und die adaptive Entwurfslänge wählt bei jedem Schritt, wie viele.",
+                "bestFor": "Chat und Fließtext. Gemessen 22 % bis 59 % schneller als eine feste Entwurfslänge.",
+                "line": "Ein Entwurfsmodell mit adaptiver Länge, für Chat und Fließtext.",
+                "note": "Wähle das Entwurfsmodell unten im Abschnitt Entwürfe."
+            },
+            "draftCode": {
+                "name": "Code-Bearbeitung: N-Gramm",
+                "short": "Code",
+                "text": "N-Gramm-Entwürfe schlagen Text vor, der schon im Kontext steht. Kein zusätzliches Modell. Die adaptive Entwurfslänge bleibt aus.",
+                "bestFor": "Code-Änderungen und andere Ausgaben, die ihre Eingabe wiederholen.",
+                "line": "N-Gramm-Entwürfe mit fester Länge, für Code-Änderungen."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "Der Multi-Token-Vorhersagekopf des Modells entwirft, mit den Werten, die LocalAI für MTP nutzt. Nur für ein Modell mit MTP-Kopf.",
+                "bestFor": "Modelle mit MTP-Kopf: kein zweites Modell zu laden.",
+                "line": "Der eigene MTP-Kopf des Modells entwirft."
             }
         },
         "choiceHints": {

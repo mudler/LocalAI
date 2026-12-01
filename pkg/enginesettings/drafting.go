@@ -10,6 +10,11 @@ import (
 // instead of the raw flags.
 const CapabilityDrafting Capability = "drafting"
 
+// ProfileSetDrafting is the Set of the drafting profiles: a drafting mode
+// with the settings that suit one kind of use, picked apart from the batch
+// and the concurrency profiles.
+const ProfileSetDrafting = "drafting"
+
 // NeedsMTPHead is the DraftMode.Needs value of a mode that runs only on a
 // model whose file has a multi-token prediction head.
 const NeedsMTPHead = "mtp_head"
@@ -76,6 +81,11 @@ type DraftMode struct {
 func (e *Engine) validateDrafting(groups map[Group]bool, keys map[string]bool) error {
 	d := e.Drafting
 	if d == nil {
+		for _, p := range e.Presets {
+			if p.DraftMode != "" {
+				return fmt.Errorf("engine %s: preset %s picks a drafting mode but the engine has no drafting capability", e.ID, p.ID)
+			}
+		}
 		return nil
 	}
 	var errs []error
@@ -125,6 +135,14 @@ func (e *Engine) validateDrafting(groups map[Group]bool, keys map[string]bool) e
 			if _, err := NormalizeValue(f, fmt.Sprint(v)); err != nil {
 				bad("engine %s: drafting mode %s: %s: %v", e.ID, m.ID, k, err)
 			}
+		}
+	}
+	for _, p := range e.Presets {
+		if p.DraftMode == "" {
+			continue
+		}
+		if !p.Profile || p.Set != ProfileSetDrafting || !ids[p.DraftMode] {
+			bad("engine %s: preset %s picks the drafting mode %q, so it must be a profile of the drafting set and name a mode", e.ID, p.ID, p.DraftMode)
 		}
 	}
 	return errors.Join(errs...)

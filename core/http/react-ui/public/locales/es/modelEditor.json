@@ -125,7 +125,8 @@
             "draft_model": "Archivo del modelo borrador",
             "options_spec_max_streams": "Pausar el borrador con más de N flujos",
             "options_localai_metal_moe_fewrow": "Expertos MoE compartidos en Metal",
-            "options_localai_metal_fa_gqa": "Atención de decodificación GQA en Metal"
+            "options_localai_metal_fa_gqa": "Atención de decodificación GQA en Metal",
+            "options_spec_adaptive": "Longitud de borrador adaptativa"
         },
         "choices": {
             "load_mode": {
@@ -207,6 +208,10 @@
             "lowVram": {
                 "name": "Poca VRAM",
                 "text": "Contexto de 4K, caché KV de 4 bits y un microlote pequeño."
+            },
+            "upstream": {
+                "name": "llama.cpp original",
+                "text": "Todos los parches de velocidad de LocalAI desactivados, para comparar o depurar frente a llama.cpp original."
             }
         },
         "applied": {
@@ -290,7 +295,8 @@
             "estimateShort": "Estimación",
             "approximateShort": "Estimación aproximada",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Borrador"
         },
         "profiles": {
             "balanced": {
@@ -339,6 +345,35 @@
                 },
                 "short": "32+",
                 "line": "Para trabajos por lotes y muchos usuarios. El máximo de tokens por segundo en total."
+            },
+            "draftOff": {
+                "name": "Desactivado",
+                "short": "No",
+                "text": "Sin borrador: cada token sale solo del modelo.",
+                "bestFor": "Muchas solicitudes en paralelo y comparaciones de velocidad.",
+                "line": "Sin borrador."
+            },
+            "draftChat": {
+                "name": "Chat: modelo borrador, adaptativo",
+                "short": "Chat",
+                "text": "Un modelo borrador pequeño propone tokens, y la longitud adaptativa elige cuántos en cada paso.",
+                "bestFor": "Chat y prosa. Medido entre un 22 % y un 59 % más rápido que una longitud fija.",
+                "line": "Un modelo borrador con longitud adaptativa, para chat y prosa.",
+                "note": "Elige el modelo borrador en la sección Borrador de abajo."
+            },
+            "draftCode": {
+                "name": "Edición de código: n-gram",
+                "short": "Código",
+                "text": "El borrador n-gram propone texto que ya está en el contexto. Sin modelo extra. La longitud adaptativa queda desactivada.",
+                "bestFor": "Ediciones de código y otra salida que repite su entrada.",
+                "line": "Borrador n-gram con longitud fija, para ediciones de código."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "La cabeza de predicción multitoken del modelo hace el borrador, con los valores que LocalAI usa para MTP. Solo para un modelo con cabeza MTP.",
+                "bestFor": "Modelos con cabeza MTP: sin un segundo modelo que cargar.",
+                "line": "La propia cabeza MTP del modelo hace el borrador."
             }
         },
         "choiceHints": {

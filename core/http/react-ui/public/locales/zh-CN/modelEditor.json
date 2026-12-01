@@ -161,7 +161,8 @@
       "draft_model": "草稿模型文件",
       "options_spec_max_streams": "超过 N 个流时暂停草稿",
       "options_localai_metal_moe_fewrow": "Metal MoE 专家共享",
-      "options_localai_metal_fa_gqa": "Metal GQA 解码注意力"
+      "options_localai_metal_fa_gqa": "Metal GQA 解码注意力",
+      "options_spec_adaptive": "自适应草稿长度"
     },
     "choices": {
       "load_mode": {
@@ -243,6 +244,10 @@
       "lowVram": {
         "name": "低显存",
         "text": "4K 上下文、4 位 KV 缓存和较小的微批。"
+      },
+      "upstream": {
+        "name": "上游 llama.cpp",
+        "text": "关闭所有 LocalAI 加速补丁，用于与上游 llama.cpp 对比或调试。"
       }
     },
     "applied": {
@@ -326,7 +331,8 @@
       "estimateShort": "估算",
       "approximateShort": "粗略估算",
       "moreShort": "+{{size}}",
-      "lessShort": "−{{size}}"
+      "lessShort": "−{{size}}",
+      "drafting": "草稿"
     },
     "profiles": {
       "balanced": {
@@ -375,6 +381,35 @@
         },
         "short": "32+",
         "line": "适合批处理任务和大量用户。总吞吐量最高。"
+      },
+      "draftOff": {
+        "name": "关闭",
+        "short": "关闭",
+        "text": "不使用草稿：每个 token 都只由模型生成。",
+        "bestFor": "大量并行请求，以及速度对比。",
+        "line": "不使用草稿。"
+      },
+      "draftChat": {
+        "name": "聊天：草稿模型，自适应",
+        "short": "聊天",
+        "text": "一个小草稿模型提出 token，自适应草稿长度在每一步选择提出多少个。",
+        "bestFor": "聊天和散文。实测比固定草稿长度快 22% 到 59%。",
+        "line": "使用自适应长度的草稿模型，适合聊天和散文。",
+        "note": "请在下方的草稿部分选择草稿模型。"
+      },
+      "draftCode": {
+        "name": "代码编辑：n-gram",
+        "short": "代码",
+        "text": "n-gram 草稿提出上下文中已有的文本。不需要额外模型。自适应草稿长度保持关闭。",
+        "bestFor": "代码编辑及其他重复输入内容的输出。",
+        "line": "固定长度的 n-gram 草稿，适合代码编辑。"
+      },
+      "draftMtp": {
+        "name": "MTP",
+        "short": "MTP",
+        "text": "由模型的多 token 预测头起草，使用 LocalAI 为 MTP 设定的值。仅适用于带 MTP 头的模型。",
+        "bestFor": "带 MTP 头的模型：无需加载第二个模型。",
+        "line": "由模型自身的 MTP 头起草。"
       }
     },
     "choiceHints": {

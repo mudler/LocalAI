@@ -161,7 +161,8 @@
       "draft_model": "Arquivo do modelo rascunho",
       "options_spec_max_streams": "Pausar o rascunho acima de N fluxos",
       "options_localai_metal_moe_fewrow": "Especialistas MoE compartilhados no Metal",
-      "options_localai_metal_fa_gqa": "Atenção de decodificação GQA no Metal"
+      "options_localai_metal_fa_gqa": "Atenção de decodificação GQA no Metal",
+      "options_spec_adaptive": "Tamanho de rascunho adaptativo"
     },
     "choices": {
       "load_mode": {
@@ -243,6 +244,10 @@
       "lowVram": {
         "name": "Pouca VRAM",
         "text": "Contexto de 4K, cache KV de 4 bits e microlote pequeno."
+      },
+      "upstream": {
+        "name": "llama.cpp original",
+        "text": "Todos os patches de velocidade do LocalAI desligados, para comparar ou depurar com o llama.cpp original."
       }
     },
     "applied": {
@@ -326,7 +331,8 @@
       "estimateShort": "Estimativa",
       "approximateShort": "Estimativa aproximada",
       "moreShort": "+{{size}}",
-      "lessShort": "−{{size}}"
+      "lessShort": "−{{size}}",
+      "drafting": "Rascunho"
     },
     "profiles": {
       "balanced": {
@@ -375,6 +381,35 @@
         },
         "short": "32+",
         "line": "Para jobs em lote e muitos usuários. O máximo de tokens por segundo no total."
+      },
+      "draftOff": {
+        "name": "Desligado",
+        "short": "Não",
+        "text": "Sem rascunho: cada token vem só do modelo.",
+        "bestFor": "Muitas requisições em paralelo e comparações de velocidade.",
+        "line": "Sem rascunho."
+      },
+      "draftChat": {
+        "name": "Chat: modelo de rascunho, adaptativo",
+        "short": "Chat",
+        "text": "Um modelo de rascunho pequeno propõe tokens, e o tamanho adaptativo escolhe quantos a cada passo.",
+        "bestFor": "Chat e prosa. Medido de 22% a 59% mais rápido que um tamanho fixo.",
+        "line": "Um modelo de rascunho com tamanho adaptativo, para chat e prosa.",
+        "note": "Escolha o modelo de rascunho na seção Rascunho abaixo."
+      },
+      "draftCode": {
+        "name": "Edição de código: n-gram",
+        "short": "Código",
+        "text": "O rascunho n-gram propõe texto que já está no contexto. Sem modelo extra. O tamanho adaptativo fica desligado.",
+        "bestFor": "Edições de código e outra saída que repete a entrada.",
+        "line": "Rascunho n-gram com tamanho fixo, para edições de código."
+      },
+      "draftMtp": {
+        "name": "MTP",
+        "short": "MTP",
+        "text": "A cabeça de previsão de vários tokens do modelo faz o rascunho, com os valores que o LocalAI usa para MTP. Só para um modelo com cabeça MTP.",
+        "bestFor": "Modelos com cabeça MTP: nenhum segundo modelo para carregar.",
+        "line": "A própria cabeça MTP do modelo faz o rascunho."
       }
     },
     "choiceHints": {

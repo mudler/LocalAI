@@ -7,7 +7,7 @@
 // Nothing here knows llama.cpp: the modes, the kinds each one reads back and
 // the fields it draws come from the server's drafting capability.
 
-import { readItem, writeItem } from './engineSettings.js'
+import { applyProfile, readItem, writeItem } from './engineSettings.js'
 import { formatBytes } from './format.js'
 
 export const NEEDS_MTP_HEAD = 'mtp_head'
@@ -113,6 +113,38 @@ export function writeDraftMode(schema, draft, modeId, { facts, file } = {}) {
     const item = itemById(schema, id)
     if (item && readItem(draft, item) === undefined) writeItem(draft, item, v)
   }
+}
+
+// --- drafting profiles ----------------------------------------------------------------
+
+/**
+ * The drafting mode a value map shows: a mode picked and waiting for its
+ * draft model file (`pending`) first, else the mode read from the values.
+ */
+export function shownDraftMode(schema, values, facts, pending) {
+  if (!schema?.drafting) return null
+  return pending || readDraftMode(schema, values, facts).mode
+}
+
+/**
+ * Applies a drafting profile to a draft: the settings of the profile it
+ * replaces are unset (applyProfile), its drafting mode is written, then its
+ * settings. Returns the mode that waits for a draft model file, or null: the
+ * profile cannot pick the file, so the section asks for it.
+ */
+export function applyDraftProfile(schema, draft, profile, { facts, pending } = {}) {
+  const d = schema.drafting
+  applyProfile(schema, draft, profile, { mode: shownDraftMode(schema, draft, facts, pending) })
+  const file = readItem(draft, d.modelItem)
+  writeDraftMode(schema, draft, profile.draftMode, { facts, file })
+  // The mode can unset a setting the profile lists (Off unsets the adaptive
+  // length), so the settings are written last.
+  for (const [id, v] of Object.entries(profile.settings || {})) {
+    const item = schema.items.find(i => i.id === id)
+    if (item) writeItem(draft, item, v === null ? undefined : v)
+  }
+  const mode = d.modes.find(m => m.id === profile.draftMode)
+  return mode?.model && !file ? mode.id : null
 }
 
 // --- draft model candidates ------------------------------------------------------------

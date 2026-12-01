@@ -125,7 +125,8 @@
             "draft_model": "File del modello bozza",
             "options_spec_max_streams": "Sospendi le bozze oltre N flussi",
             "options_localai_metal_moe_fewrow": "Condivisione degli esperti MoE su Metal",
-            "options_localai_metal_fa_gqa": "Attenzione di decodifica GQA su Metal"
+            "options_localai_metal_fa_gqa": "Attenzione di decodifica GQA su Metal",
+            "options_spec_adaptive": "Lunghezza della bozza adattiva"
         },
         "choices": {
             "load_mode": {
@@ -207,6 +208,10 @@
             "lowVram": {
                 "name": "Poca VRAM",
                 "text": "Contesto da 4K, cache KV a 4 bit e micro-batch piccolo."
+            },
+            "upstream": {
+                "name": "llama.cpp originale",
+                "text": "Tutte le patch di velocità di LocalAI disattivate, per confrontare o fare debug rispetto a llama.cpp originale."
             }
         },
         "applied": {
@@ -290,7 +295,8 @@
             "estimateShort": "Stima",
             "approximateShort": "Stima approssimativa",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Bozze"
         },
         "profiles": {
             "balanced": {
@@ -339,6 +345,35 @@
                 },
                 "short": "32+",
                 "line": "Per lavori batch e molti utenti. Il massimo di token al secondo in totale."
+            },
+            "draftOff": {
+                "name": "Disattivate",
+                "short": "No",
+                "text": "Nessuna bozza: ogni token viene solo dal modello.",
+                "bestFor": "Molte richieste in parallelo e confronti di velocità.",
+                "line": "Nessuna bozza."
+            },
+            "draftChat": {
+                "name": "Chat: modello bozza, adattiva",
+                "short": "Chat",
+                "text": "Un piccolo modello bozza propone i token, e la lunghezza adattiva sceglie quanti a ogni passo.",
+                "bestFor": "Chat e prosa. Misurata dal 22% al 59% più veloce di una lunghezza fissa.",
+                "line": "Un modello bozza con lunghezza adattiva, per chat e prosa.",
+                "note": "Scegli il modello bozza nella sezione Bozze qui sotto."
+            },
+            "draftCode": {
+                "name": "Modifica del codice: n-gram",
+                "short": "Codice",
+                "text": "Le bozze n-gram propongono testo già presente nel contesto. Nessun modello in più. La lunghezza adattiva resta disattivata.",
+                "bestFor": "Modifiche al codice e altro output che ripete il proprio input.",
+                "line": "Bozze n-gram con lunghezza fissa, per modifiche al codice."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "La testa di predizione multi-token del modello propone le bozze, con i valori che LocalAI usa per MTP. Solo per un modello con una testa MTP.",
+                "bestFor": "Modelli con una testa MTP: nessun secondo modello da caricare.",
+                "line": "La testa MTP del modello propone le bozze."
             }
         },
         "choiceHints": {

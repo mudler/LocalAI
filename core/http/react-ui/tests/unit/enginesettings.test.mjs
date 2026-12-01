@@ -290,7 +290,8 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
   assert.equal(schema.memory.fallback, 'discrete')
   assert.equal(schema.memory.fitFraction, 0.9)
   assert.deepEqual(schema.memory.kinds.map(k => k.kind), ['unified', 'discrete', 'system'])
-  assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram'])
+  assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram', 'upstream'])
+  assert.deepEqual(schema.draftProfiles.map(p => [p.id, p.draftMode]), [['draftOff', 'off'], ['draftChat', 'model'], ['draftCode', 'ngram'], ['draftMtp', 'mtp']])
   assert.ok(schema.profiles.every(p => p.profile && p.placement === undefined))
   assert.deepEqual(schema.estimate, {
     batch: 'parameters.batch', ubatch: 'options.ubatch', cache_type_k: 'cache_type_k', cache_type_v: 'cache_type_v',

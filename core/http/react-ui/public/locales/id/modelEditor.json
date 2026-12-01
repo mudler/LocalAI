@@ -161,7 +161,8 @@
             "draft_model": "Berkas model draf",
             "options_spec_max_streams": "Jeda draf di atas N aliran",
             "options_localai_metal_moe_fewrow": "Berbagi expert MoE di Metal",
-            "options_localai_metal_fa_gqa": "Attention dekode GQA di Metal"
+            "options_localai_metal_fa_gqa": "Attention dekode GQA di Metal",
+            "options_spec_adaptive": "Panjang draf adaptif"
         },
         "choices": {
             "load_mode": {
@@ -243,6 +244,10 @@
             "lowVram": {
                 "name": "VRAM rendah",
                 "text": "Konteks 4K, cache KV 4-bit, dan micro-batch kecil."
+            },
+            "upstream": {
+                "name": "llama.cpp asli",
+                "text": "Semua patch kecepatan LocalAI dimatikan, untuk membandingkan atau men-debug terhadap llama.cpp asli."
             }
         },
         "applied": {
@@ -326,7 +331,8 @@
             "estimateShort": "Perkiraan",
             "approximateShort": "Perkiraan kasar",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Draf"
         },
         "profiles": {
             "balanced": {
@@ -375,6 +381,35 @@
                 },
                 "short": "32+",
                 "line": "Untuk pekerjaan batch dan banyak pengguna. Token per detik total paling tinggi."
+            },
+            "draftOff": {
+                "name": "Mati",
+                "short": "Mati",
+                "text": "Tanpa draf: setiap token hanya berasal dari model.",
+                "bestFor": "Banyak permintaan paralel, dan perbandingan kecepatan.",
+                "line": "Tanpa draf."
+            },
+            "draftChat": {
+                "name": "Chat: model draf, adaptif",
+                "short": "Chat",
+                "text": "Model draf kecil mengusulkan token, dan panjang draf adaptif memilih berapa banyak di setiap langkah.",
+                "bestFor": "Chat dan prosa. Terukur 22% sampai 59% lebih cepat daripada panjang draf tetap.",
+                "line": "Model draf dengan panjang draf adaptif, untuk chat dan prosa.",
+                "note": "Pilih model draf di bagian Draf di bawah."
+            },
+            "draftCode": {
+                "name": "Menyunting kode: n-gram",
+                "short": "Kode",
+                "text": "Draf n-gram mengusulkan teks yang sudah ada di konteks. Tanpa model tambahan. Panjang draf adaptif tetap mati.",
+                "bestFor": "Suntingan kode dan keluaran lain yang mengulang masukannya.",
+                "line": "Draf n-gram dengan panjang tetap, untuk suntingan kode."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "Head prediksi multi-token milik model membuat draf, dengan nilai yang dipakai LocalAI untuk MTP. Hanya untuk model dengan head MTP.",
+                "bestFor": "Model dengan head MTP: tanpa model kedua yang perlu dimuat.",
+                "line": "Head MTP milik model sendiri membuat draf."
             }
         },
         "choiceHints": {

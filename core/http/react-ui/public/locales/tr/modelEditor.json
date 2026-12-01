@@ -161,7 +161,8 @@
             "options_prompt_cache_disk_low_free_mib": "Disk önbelleği düşük boş alan (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)",
             "options_localai_metal_moe_fewrow": "Metal MoE uzman paylaşımı",
-            "options_localai_metal_fa_gqa": "Metal GQA çözümleme dikkati"
+            "options_localai_metal_fa_gqa": "Metal GQA çözümleme dikkati",
+            "options_spec_adaptive": "Uyarlanabilir taslak uzunluğu"
         },
         "choices": {
             "load_mode": {
@@ -243,6 +244,10 @@
             "lowVram": {
                 "name": "Düşük VRAM",
                 "text": "4K bağlam, 4 bit KV önbelleği ve küçük bir mikro batch."
+            },
+            "upstream": {
+                "name": "Orijinal llama.cpp",
+                "text": "Tüm LocalAI hız yamaları kapalı; orijinal llama.cpp ile karşılaştırmak ya da hata ayıklamak için."
             }
         },
         "applied": {
@@ -438,7 +443,8 @@
             "estimateShort": "Tahmin",
             "approximateShort": "Kaba tahmin",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Taslak"
         },
         "profiles": {
             "balanced": {
@@ -487,6 +493,35 @@
                 },
                 "short": "32+",
                 "line": "Toplu işler ve çok sayıda kullanıcı için. Toplamda saniyede en çok token."
+            },
+            "draftOff": {
+                "name": "Kapalı",
+                "short": "Kapalı",
+                "text": "Taslak yok: her token yalnızca modelden gelir.",
+                "bestFor": "Çok sayıda paralel istek ve hız karşılaştırmaları.",
+                "line": "Taslak yok."
+            },
+            "draftChat": {
+                "name": "Sohbet: taslak model, uyarlanabilir",
+                "short": "Sohbet",
+                "text": "Küçük bir taslak model token önerir, uyarlanabilir taslak uzunluğu her adımda kaç tane olacağını seçer.",
+                "bestFor": "Sohbet ve düz metin. Sabit taslak uzunluğundan %22 ile %59 arası daha hızlı ölçüldü.",
+                "line": "Uyarlanabilir uzunluklu bir taslak model, sohbet ve düz metin için.",
+                "note": "Taslak modeli aşağıdaki Taslak bölümünde seçin."
+            },
+            "draftCode": {
+                "name": "Kod düzenleme: n-gram",
+                "short": "Kod",
+                "text": "N-gram taslak, bağlamda zaten bulunan metni önerir. Ek model yok. Uyarlanabilir taslak uzunluğu kapalı kalır.",
+                "bestFor": "Kod düzenlemeleri ve girdisini tekrarlayan diğer çıktılar.",
+                "line": "Sabit uzunluklu n-gram taslak, kod düzenlemeleri için."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "Modelin çoklu token tahmin başlığı, LocalAI'nin MTP için kullandığı değerlerle taslak oluşturur. Yalnızca MTP başlığı olan bir model için.",
+                "bestFor": "MTP başlığı olan modeller: yüklenecek ikinci bir model yok.",
+                "line": "Modelin kendi MTP başlığı taslak oluşturur."
             }
         },
         "choiceHints": {

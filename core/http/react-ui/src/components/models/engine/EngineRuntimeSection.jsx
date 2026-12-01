@@ -6,6 +6,7 @@ import Icon from '../../Icon'
 import { useEngineSchema } from '../../../hooks/useEngineSettings'
 import { engineSettingsApi } from '../../../utils/api'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
+import { applyDraftProfile } from '../../../utils/drafting'
 import {
   CAPABILITY_COMMAND_LINE, MODEL_FILE_KEY, applyParsed, applyPreset, applyProfile, describeChanges, diffPaths,
   groupItems, hasCapability, ownedOptionNames, rawOptionFor, readCombined, splitEntry, undoChanges,
@@ -85,6 +86,9 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
 
   // The last preset or pasted command, so its changes can be listed and undone.
   const [applied, setApplied] = useState(null)
+  // A drafting mode picked (in the Drafting section or by a drafting profile)
+  // that waits for its draft model file before the file can hold it.
+  const [draftPending, setDraftPending] = useState(null)
 
   // Fields holding text that does not validate. The editor keeps Save off
   // while any does, so a half-typed value is never mistaken for a saved one.
@@ -126,7 +130,14 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
         setPresetBusy(null)
       }
     }
-    const { draft } = commit(d => (preset.profile ? applyProfile(schema, d, preset) : applyPreset(schema, d, preset, entry)))
+    const { draft } = commit(d => {
+      if (preset.draftMode) {
+        setDraftPending(applyDraftProfile(schema, d, preset, { facts: preset.facts, pending: draftPending }))
+        return
+      }
+      if (preset.profile) applyProfile(schema, d, preset)
+      else applyPreset(schema, d, preset, entry)
+    })
     const changes = describeChanges(schema, values, draft)
     const ns = preset.profile ? 'profiles' : 'presets'
     setApplied({ kind: 'preset', name: t(`engineSettings.${ns}.${preset.id}.name`, { defaultValue: preset.name }), changes })
@@ -262,7 +273,7 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
       )}
 
       {schema.profiles.length > 0 && (
-        <QuickSetup schema={schema} model={model} values={values} onPick={runPreset} readOnly={readOnly} />
+        <QuickSetup schema={schema} model={model} values={values} onPick={runPreset} readOnly={readOnly} draftPending={draftPending} />
       )}
 
       {!readOnly && schema.presets.length > 0 && (
@@ -323,6 +334,8 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
                 model={model}
                 values={values}
                 more={g.items}
+                pending={draftPending}
+                onPending={setDraftPending}
                 commit={commit}
                 onWrite={write}
                 onValidity={onFieldValidity}

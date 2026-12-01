@@ -212,6 +212,7 @@ export function normalizeSchema(raw) {
     set: p.profile && p.set ? String(p.set) : '',
     streams: Number(p.streams) > 0 ? Number(p.streams) : 0,
     bestFor: p.best_for ? String(p.best_for) : '',
+    draftMode: p.profile && p.draft_mode ? String(p.draft_mode) : '',
     memory: Object.fromEntries(Object.entries(p.profile && p.memory ? p.memory : {}).map(([kind, m]) => [kind, {
       settings: mapKeys(m?.settings),
       tight: mapKeys(m?.tight),
@@ -240,6 +241,9 @@ export function normalizeSchema(raw) {
     // slot count), two independent choices.
     profiles: presets.filter(p => p.profile && p.set === ''),
     concurrency: presets.filter(p => p.profile && p.set === CONCURRENCY_SET),
+    // The drafting setups: each picks a drafting mode (draftMode) and the
+    // settings that suit one use. Only with the drafting capability.
+    draftProfiles: drafting ? presets.filter(p => p.profile && p.set === DRAFTING_SET) : [],
     memory: normalizeMemory(raw?.memory),
     // The groups drawn closed: rarely used or risky settings.
     collapsed: new Set(Array.isArray(raw?.collapsed_groups) ? raw.collapsed_groups.map(groupId) : []),
@@ -254,6 +258,8 @@ export function normalizeSchema(raw) {
 
 // The set of the concurrency profiles.
 export const CONCURRENCY_SET = 'concurrency'
+// The set of the drafting profiles.
+export const DRAFTING_SET = 'drafting'
 
 // The memory kinds, in the order the editor offers them.
 export const MEMORY_KINDS = ['unified', 'discrete', 'system']
@@ -669,6 +675,7 @@ export function resolveProfile(profile, kind, tight = false) {
 
 // The profiles of a set.
 function profilesIn(schema, set = '') {
+  if (set === DRAFTING_SET) return schema?.draftProfiles || []
   return set ? schema?.concurrency || [] : schema?.profiles || []
 }
 
@@ -686,10 +693,13 @@ function holds(schema, values, settings) {
  * The profile a value map holds, resolved for the memory kind: the first one
  * of the set whose every setting has its value (unset for null), with or
  * without its tight settings; else null. Numbers and booleans are compared
- * as written, so "2048" in a file matches 2048.
+ * as written, so "2048" in a file matches 2048. A profile that picks a
+ * drafting mode also needs `mode`, the drafting mode the values show
+ * (utils/drafting.js).
  */
-export function heldProfile(schema, values, { set = '', kind } = {}) {
+export function heldProfile(schema, values, { set = '', kind, mode } = {}) {
   for (const p of profilesIn(schema, set)) {
+    if (p.draftMode && p.draftMode !== mode) continue
     const plain = resolveProfile(p, kind, false)
     if (holds(schema, values, plain.settings)) return plain
     const tight = resolveProfile(p, kind, true)
@@ -709,10 +719,11 @@ export function readProfile(schema, values, opts = {}) {
  * are unset first: a value is removed only when it came from a profile. So
  * Default after 32+ streams removes the 8-bit KV cache that 32+ wrote, and
  * keeps one the person set. A profile from resolveProfile is matched on its
- * own memory kind.
+ * own memory kind. `mode` is the drafting mode the draft shows, for the
+ * drafting profiles (utils/drafting.js applyDraftProfile writes their mode).
  */
-export function applyProfile(schema, draft, profile) {
-  const from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind })
+export function applyProfile(schema, draft, profile, { mode } = {}) {
+  const from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind, mode })
   if (from && from.id !== profile.id) {
     for (const [id, v] of Object.entries(from.settings)) {
       if (v === null || v === undefined || id in profile.settings) continue

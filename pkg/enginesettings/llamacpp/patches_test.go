@@ -87,6 +87,20 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		Expect(cpp).To(Equal(goTable))
 	})
 
+	It("has an Upstream llama.cpp preset that turns every switch off", func() {
+		var up es.Preset
+		for _, p := range engine.Schema().Presets {
+			if p.ID == "upstream" {
+				up = p
+			}
+		}
+		Expect(up.Profile).To(BeFalse())
+		Expect(up.Settings).To(HaveLen(len(lc.PatchSwitches)))
+		for _, s := range lc.PatchSwitches {
+			Expect(up.Settings).To(HaveKeyWithValue(s.Option, false))
+		}
+	})
+
 	It("keeps the switches out of a built llama-server command", func() {
 		res, err := engine.BuildCommand(es.Config{"options": []any{"localai_metal_fa_gqa:false"}})
 		Expect(err).ToNot(HaveOccurred())

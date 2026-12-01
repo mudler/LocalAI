@@ -306,6 +306,10 @@ test.describe('Runtime tuning: presets', () => {
     await expect(field(page, 'context_size')).toHaveValue('4096')
     await expect(field(page, 'cache_type_v')).toHaveValue('q4_0')
     await expect(field(page, 'options-ubatch')).toHaveValue('128')
+    await page.getByTestId('rt-preset-upstream').click()
+    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp')
+    await expect(field(page, 'options-localai_metal_moe_fewrow-false')).toHaveAttribute('aria-checked', 'true')
+    await expect(field(page, 'options-localai_metal_fa_gqa-false')).toHaveAttribute('aria-checked', 'true')
   })
 })
 

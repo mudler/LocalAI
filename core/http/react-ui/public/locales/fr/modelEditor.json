@@ -125,7 +125,8 @@
             "draft_model": "Fichier du modèle brouillon",
             "options_spec_max_streams": "Suspendre le brouillon au-delà de N flux",
             "options_localai_metal_moe_fewrow": "Partage des experts MoE sur Metal",
-            "options_localai_metal_fa_gqa": "Attention de décodage GQA sur Metal"
+            "options_localai_metal_fa_gqa": "Attention de décodage GQA sur Metal",
+            "options_spec_adaptive": "Longueur de brouillon adaptative"
         },
         "choices": {
             "load_mode": {
@@ -207,6 +208,10 @@
             "lowVram": {
                 "name": "Peu de VRAM",
                 "text": "Contexte de 4K, cache KV 4 bits et petit micro-lot."
+            },
+            "upstream": {
+                "name": "llama.cpp d'origine",
+                "text": "Tous les correctifs de vitesse de LocalAI désactivés, pour comparer ou déboguer face à llama.cpp d'origine."
             }
         },
         "applied": {
@@ -290,7 +295,8 @@
             "estimateShort": "Estimation",
             "approximateShort": "Estimation approximative",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Brouillon"
         },
         "profiles": {
             "balanced": {
@@ -339,6 +345,35 @@
                 },
                 "short": "32+",
                 "line": "Pour les traitements par lots et de nombreux utilisateurs. Le plus de jetons par seconde au total."
+            },
+            "draftOff": {
+                "name": "Désactivé",
+                "short": "Non",
+                "text": "Pas de brouillon : chaque jeton vient du modèle seul.",
+                "bestFor": "Beaucoup de requêtes en parallèle, et les comparaisons de vitesse.",
+                "line": "Pas de brouillon."
+            },
+            "draftChat": {
+                "name": "Chat : modèle brouillon, adaptatif",
+                "short": "Chat",
+                "text": "Un petit modèle brouillon propose des jetons, et la longueur adaptative choisit combien à chaque étape.",
+                "bestFor": "Chat et prose. Mesuré de 22 % à 59 % plus rapide qu'une longueur fixe.",
+                "line": "Un modèle brouillon avec la longueur adaptative, pour le chat et la prose.",
+                "note": "Choisissez le modèle brouillon dans la section Brouillon ci-dessous."
+            },
+            "draftCode": {
+                "name": "Édition de code : n-gramme",
+                "short": "Code",
+                "text": "Le brouillon n-gramme propose du texte déjà présent dans le contexte. Pas de modèle en plus. La longueur adaptative reste désactivée.",
+                "bestFor": "Modifications de code et autres sorties qui répètent leur entrée.",
+                "line": "Brouillon n-gramme à longueur fixe, pour les modifications de code."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "La tête de prédiction multi-jetons du modèle fait le brouillon, avec les valeurs que LocalAI utilise pour MTP. Seulement pour un modèle avec une tête MTP.",
+                "bestFor": "Modèles avec une tête MTP : pas de second modèle à charger.",
+                "line": "La tête MTP du modèle fait le brouillon."
             }
         },
         "choiceHints": {

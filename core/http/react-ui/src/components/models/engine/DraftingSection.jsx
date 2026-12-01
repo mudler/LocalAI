@@ -29,14 +29,16 @@ const keyOf = (id) => id.replace(/\./g, '_')
 //                   head, and the draft picker leaves it out
 //   values          the editor's flat values
 //   more            the group's settings no mode draws
+//   pending         a mode picked that waits for its draft model file, or null
+//   onPending       (mode | null) => void; the runtime section keeps it, so a
+//                   drafting profile of the quick setup can pick it too
 //   commit          (edit) => void; edits a copy of the values
 //   onWrite         (item, value) => void
 //   onValidity      (id, ok) => void
 //   readOnly        draw without any way to change
-export default function DraftingSection({ schema, engine, model, values, more, commit, onWrite, onValidity, readOnly = false }) {
+export default function DraftingSection({ schema, engine, model, values, more, pending, onPending: setPending, commit, onWrite, onValidity, readOnly = false }) {
   const { t } = useTranslation('modelEditor')
   const d = schema.drafting
-  const [pending, setPending] = useState(null)
   const [picked, setPicked] = useState(null)
   const [pickError, setPickError] = useState(null)
 
@@ -54,7 +56,7 @@ export default function DraftingSection({ schema, engine, model, values, more, c
   const modelMode = d.modes.find(m => m.model)
   const shown = pending ?? read.mode
   // A pending choice ends when the file holds it.
-  useEffect(() => { if (pending && read.mode === pending) setPending(null) }, [pending, read.mode])
+  useEffect(() => { if (pending && read.mode === pending) setPending(null) }, [pending, read.mode, setPending])
 
   const pickerOn = Boolean(modelMode) && shown === modelMode.id
   const candidates = useDraftCandidates(model, engine.id, read.file, pickerOn)

@@ -481,7 +481,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(9))
+		Expect(s.Presets).To(HaveLen(14))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p
@@ -769,6 +769,57 @@ var _ = Describe("the llama.cpp engine", func() {
 			d.AdaptiveKey = "spec_n_max"
 			e.Drafting = &d
 			Expect(e.Validate()).To(MatchError(ContainSubstring("adaptive key")))
+		})
+
+		Describe("the drafting profiles", func() {
+			byID := func() map[string]es.Preset {
+				out := map[string]es.Preset{}
+				for _, p := range engine.Schema().Presets {
+					if p.Set == es.ProfileSetDrafting {
+						out[p.ID] = p
+					}
+				}
+				return out
+			}
+
+			It("are Off, Chat, Code editing and MTP, each picking a drafting mode", func() {
+				var ids, modes []string
+				for _, p := range engine.Schema().Presets {
+					if p.Set == es.ProfileSetDrafting {
+						Expect(p.Profile).To(BeTrue())
+						Expect(p.BestFor).ToNot(BeEmpty())
+						ids = append(ids, p.ID)
+						modes = append(modes, p.DraftMode)
+					}
+				}
+				Expect(ids).To(Equal([]string{"draftOff", "draftChat", "draftCode", "draftMtp"}))
+				Expect(modes).To(Equal([]string{"off", "model", "ngram", "mtp"}))
+			})
+
+			It("turn the adaptive draft length on for chat and off for code edits", func() {
+				p := byID()
+				Expect(p["draftChat"].Settings).To(Equal(map[string]any{"spec_adaptive": true}))
+				Expect(p["draftChat"].Settings).ToNot(HaveKey("draft_model"))
+				Expect(p["draftCode"].Settings).To(Equal(map[string]any{"spec_type": "ngram-mod", "spec_adaptive": false}))
+				// MTP takes the values of its mode, Off clears what the modes write.
+				Expect(p["draftMtp"].Settings).To(BeEmpty())
+				Expect(p["draftOff"].Settings).To(BeEmpty())
+			})
+
+			It("refuses a drafting mode outside the drafting set or one the engine lacks", func() {
+				for _, bad := range []es.Preset{
+					{ID: "x", Name: "x", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "eagle"},
+					{ID: "x", Name: "x", Profile: true, DraftMode: "ngram"},
+					{ID: "x", Name: "x", Set: es.ProfileSetDrafting, DraftMode: "ngram"},
+				} {
+					e := lc.Engine()
+					e.Presets = append(e.Presets, bad)
+					Expect(e.Validate()).To(MatchError(ContainSubstring("drafting mode")), bad.DraftMode)
+				}
+				e := lc.Engine()
+				e.Drafting = nil
+				Expect(e.Validate()).To(MatchError(ContainSubstring("no drafting capability")))
+			})
 		})
 
 		It("maps a draft model file to -md and back", func() {

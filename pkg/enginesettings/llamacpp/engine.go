@@ -217,6 +217,37 @@ var drafting = &es.Drafting{
 	},
 }
 
+// draftProfiles are the drafting setups of the quick setup. Measured on
+// NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model at 1, 4 and 8
+// streams: the adaptive draft length was 33%, 22% and 59% faster than a
+// fixed one with the draft model on prose; on code edits it was about even
+// with the draft model (6% slower at 4 streams) and with n-grams (12% and 8%
+// slower at 4 and 8 streams). So chat gets it and code editing does not.
+var draftProfiles = []es.Preset{
+	{
+		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
+		Description: "No drafting: every token comes from the model alone.",
+		BestFor:     "Many parallel requests, and speed comparisons.",
+	},
+	{
+		ID: "draftChat", Name: "Chat: draft model, adaptive", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",
+		Description: "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
+		BestFor:     "Chat and prose. Measured 22% to 59% faster than a fixed draft length.",
+		Settings:    map[string]any{"spec_adaptive": true},
+	},
+	{
+		ID: "draftCode", Name: "Code editing: n-gram", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "ngram",
+		Description: "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+		BestFor:     "Code edits and other output that repeats its input.",
+		Settings:    map[string]any{"spec_type": "ngram-mod", "spec_adaptive": false},
+	},
+	{
+		ID: "draftMtp", Name: "MTP", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "mtp",
+		Description: "The model's multi-token prediction head drafts, with the values LocalAI uses for MTP. Only for a model with an MTP head.",
+		BestFor:     "Models with an MTP head: no second model to load.",
+	},
+}
+
 // allLayers is a short value that means every layer: llama.cpp clamps -ngl
 // to the model's layer count, and no shipped model has 999 layers.
 const allLayers = 999
@@ -248,6 +279,12 @@ var presets = []es.Preset{
 	},
 }
 
+// allPresets lists the profiles, then the one-shot presets.
+func allPresets() []es.Preset {
+	out := append(append([]es.Preset{}, profiles...), draftProfiles...)
+	return append(append(out, presets...), upstreamPreset())
+}
+
 // Engine returns the llama.cpp engine.
 func Engine() *es.Engine {
 	return &es.Engine{
@@ -270,7 +307,7 @@ func Engine() *es.Engine {
 		Collapsed: []es.Group{GroupAdvanced},
 		Flags:     append(append([]es.Flag{}, flags...), patchFlags()...),
 		Combined:  []es.Combined{loadMode, backendSampling},
-		Presets:   append(append([]es.Preset{}, profiles...), presets...),
+		Presets:   allPresets(),
 		// The MoE placement section of the editor writes these.
 		ReservedOptions: []string{"cpu_moe", "n_cpu_moe", "moe_cache_mib"},
 		Estimate: map[string]string{

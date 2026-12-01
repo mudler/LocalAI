@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, Segmented } from '../../ui'
 import {
-  CONCURRENCY_SET, CUSTOM_PROFILE, MEMORY_KINDS, readCombined, readProfile, resolveProfile, withProfile,
+  CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, readCombined, readProfile, resolveProfile, withProfile,
 } from '../../../utils/engineSettings'
+import { modeAvailable, modelFacts, shownDraftMode } from '../../../utils/drafting'
 import {
   estimateBody, memoryChange, memoryKind, memoryNow, profileFit, tokensPerStream,
 } from '../../../utils/runtimeMemory'
@@ -17,9 +18,10 @@ import { useStoredChoice } from '../../../hooks/useStoredChoice'
 const NOW = '__now'
 const KIND_KEY = 'localai.runtime.memoryKind'
 
-// Quick setup: the exclusive profiles of the engine as two choices, the batch
-// (Balanced, Long prompts) and the concurrency (Default, 8, 16, 32+ streams),
-// plus Custom for the fields below. Each choice shows the profile the values
+// Quick setup: the exclusive profiles of the engine as up to three choices,
+// the batch (Balanced, Long prompts), the concurrency (Default, 8, 16, 32+
+// streams) and the drafting (Off, Chat, Code, MTP), plus Custom for the fields
+// below. Each choice shows the profile the values
 // hold, so a file saved with one opens on it. Each profile shows how much more
 // or less memory it needs than the current values, from the VRAM estimate of
 // the server; nothing is applied until the person picks one.
@@ -33,7 +35,8 @@ const KIND_KEY = 'localai.runtime.memoryKind'
 //   values     the editor's flat values
 //   onPick     (preset) => void; applies a profile or an advice like a preset
 //   readOnly   draw the choices without any way to change them
-export default function QuickSetup({ schema, model, values, onPick, readOnly = false }) {
+//   draftPending  the drafting mode picked and waiting for its draft model file
+export default function QuickSetup({ schema, model, values, onPick, readOnly = false, draftPending = null }) {
   const { t } = useTranslation('modelEditor')
   const host = useHostMemory()
   const [override, setOverride] = useStoredChoice(KIND_KEY, '', ['', ...MEMORY_KINDS])
@@ -69,6 +72,21 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
     t, set: CONCURRENCY_SET, schema, values, kind, profiles: schema.concurrency, estimates, hasEstimate,
     memory, fraction, onPick, readOnly,
   })
+  // The model's own estimate says whether it has an MTP head.
+  const facts = modelFacts(now)
+  const draftMode = shownDraftMode(schema, values, facts, draftPending)
+  // As in the Drafting section, a profile whose mode the model cannot run
+  // (MTP without an MTP head) is offered only when the file already uses it.
+  const draftOffered = (schema.draftProfiles || []).filter(p => {
+    const m = schema.drafting?.modes.find(x => x.id === p.draftMode)
+    return p.draftMode === draftMode || (Boolean(m) && modeAvailable(m, facts))
+  })
+  const drafting = useProfileSet({
+    t, set: DRAFTING_SET, schema, values, kind, profiles: draftOffered, estimates, hasEstimate,
+    onPick: (p) => onPick({ ...p, facts }), readOnly, noMemory: true, mode: draftMode,
+    // "Pick the draft model" only while the mode waits for its file.
+    showNote: (p) => draftPending === p.draftMode,
+  })
   const context = now?.runtime?.context_length
   const kindInfo = schema.memory?.kinds.find(x => x.kind === kind)
 
@@ -85,6 +103,9 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
       <ProfileChoice t={t} testId="rt-quick" title={t('engineSettings.quick.batch')} state={batch} />
       {schema.concurrency.length > 0 && (
         <ProfileChoice t={t} testId="rt-conc" title={t('engineSettings.quick.concurrency')} state={conc} />
+      )}
+      {schema.draftProfiles?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-drafting" title={t('engineSettings.quick.drafting')} state={drafting} />
       )}
 
       {hasEstimate && nowWords && (
@@ -134,6 +155,9 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
               <p className="text-meta rt-quick__kind-doc" data-testid="rt-conc-shared">{t('engineSettings.quick.shared')}</p>
             </>
           )}
+          {schema.draftProfiles?.length > 0 && (
+            <ProfileTable t={t} testId="rt-drafting" title={t('engineSettings.quick.drafting')} state={drafting} />
+          )}
         </div>
       </details>
     </div>
@@ -180,12 +204,15 @@ function MemoryLine({ t, schema, host, kind, source, override, onOverride }) {
 
 // The state of one exclusive choice over a set of profiles: the rows, the
 // one that is current, whether each fits, its memory change and the pick.
+//
+// noMemory: the set changes no memory figure, so no estimate is shown. mode
+// is the drafting mode the values show, for profiles that pick one.
 function useProfileSet({
   t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
-  customInChoice = false, memory = 0, fraction = 1,
+  customInChoice = false, memory = 0, fraction = 1, noMemory = false, mode, showNote = null,
 }) {
   const [customPicked, setCustomPicked] = useState(false)
-  const held = readProfile(schema, values, { set, kind })
+  const held = readProfile(schema, values, { set, kind, mode })
   const current = customPicked ? CUSTOM_PROFILE : held
   // An edit or an undo that lands on a profile shows that profile again.
   useEffect(() => { setCustomPicked(false) }, [held])
@@ -194,7 +221,8 @@ function useProfileSet({
 
   const fits = {}
   for (const p of profiles) {
-    fits[p.id] = set
+    fits[p.id] = noMemory ? { state: 'ok', tight: false }
+      : set
       ? profileFit(p, kind, memory, fraction, { plain: estimates.answers[`c:${p.id}`], tight: estimates.answers[`t:${p.id}`], now })
       : { state: 'ok', tight: false }
   }
@@ -230,7 +258,7 @@ function useProfileSet({
     if (fit.state === 'small') return { kind: 'off', words: t('engineSettings.quick.needs', { size: formatBytes(fit.need) }) }
     if (fit.state === 'nofit') return { kind: 'off', words: t('engineSettings.quick.noFit', { size: formatBytes(fit.need), limit: formatBytes(fit.limit) }) }
     // While a new estimate loads, the last answers stay, so the figures do not blink.
-    if (!hasEstimate || row.id === held || estimates.status === 'error') return null
+    if (noMemory || !hasEstimate || row.id === held || estimates.status === 'error') return null
     const change = memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
     if (!change || change.kind === 'same') return null
     return {
@@ -240,20 +268,22 @@ function useProfileSet({
     }
   }
 
-  return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind }
+  return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind, showNote }
 }
 
 // One choice of the quick setup: a label, the segmented choice with the
 // memory change of each option, and one line about the option chosen.
 // eslint-disable-next-line no-unused-vars
 function ProfileChoice({ t, testId, title, state }) {
-  const { rows, current, fits, pick, memoryOf, readOnly, customInChoice } = state
+  const { rows, current, fits, pick, memoryOf, readOnly, customInChoice, showNote } = state
   const labelId = `${testId}-label`
   const choice = rows.filter(r => r.id !== CUSTOM_PROFILE || customInChoice)
   const memories = Object.fromEntries(rows.map(r => [r.id, memoryOf(r)]))
   const chosen = rows.find(r => r.id === current)
   const off = rows.filter(r => memories[r.id]?.kind === 'off')
-  const note = current !== CUSTOM_PROFILE ? t(`engineSettings.profiles.${current}.note`, { defaultValue: '' }) : ''
+  const chosenProfile = rows.find(r => r.id === current)?.profile
+  const noted = current !== CUSTOM_PROFILE && (!showNote || (chosenProfile && showNote(chosenProfile)))
+  const note = noted ? t(`engineSettings.profiles.${current}.note`, { defaultValue: '' }) : ''
 
   return (
     <div className="rt-quick__set" data-testid={`${testId}-set`}>

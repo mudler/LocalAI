@@ -5,8 +5,9 @@ import {
 } from '../../src/utils/engineSettings.js'
 import {
   CUSTOM_MODE, draftKinds, readDraftMode, writeDraftMode, offeredModes, modeAvailable, draftCandidates,
-  nameFamily, draftFit, modelFacts, draftEstimateBody, draftMemory, VOCAB_TOLERANCE,
+  nameFamily, draftFit, modelFacts, draftEstimateBody, draftMemory, VOCAB_TOLERANCE, applyDraftProfile, shownDraftMode,
 } from '../../src/utils/drafting.js'
+import { readProfile, applyPreset, DRAFTING_SET, CUSTOM_PROFILE } from '../../src/utils/engineSettings.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
 
@@ -79,6 +80,67 @@ test('drafting: Off removes the adaptive draft length, another mode keeps it', (
   const on = { options: ['spec_type:ngram-mod', 'spec_adaptive:true'] }
   assert.deepEqual(apply(on, 'off').options, undefined)
   assert.deepEqual(apply(on, 'model', { file: 'small.gguf' }).options, ['spec_adaptive:true'])
+})
+
+const profile = (id) => schema.draftProfiles.find(p => p.id === id)
+const held = (values, facts, pending) => readProfile(schema, values, { set: DRAFTING_SET, mode: shownDraftMode(schema, values, facts, pending) })
+const pick = (values, id, opts = {}) => {
+  const draft = { ...values }
+  const pending = applyDraftProfile(schema, draft, profile(id), opts)
+  return { draft, pending }
+}
+
+test('drafting profiles: a file reads back as the profile of its mode and settings', () => {
+  assert.equal(held({}), 'draftOff')
+  assert.equal(held({ options: ['spec_type:ngram-mod', 'spec_adaptive:false'] }), 'draftCode')
+  // n-grams with the adaptive length on are not the code editing setup.
+  assert.equal(held({ options: ['spec_type:ngram-mod', 'spec_adaptive:true'] }), CUSTOM_PROFILE)
+  assert.equal(held({ draft_model: 'small.gguf', options: ['spec_adaptive:true'] }), 'draftChat')
+  assert.equal(held({ draft_model: 'small.gguf' }), CUSTOM_PROFILE)
+  // MTP, written or turned on by the backend for a model with a head.
+  assert.equal(held({ options: ['spec_type:draft-mtp'] }), 'draftMtp')
+  assert.equal(held({}, MTP), 'draftMtp')
+  // Chat picked, waiting for the draft model file.
+  assert.equal(held({ options: ['spec_adaptive:true'] }, {}, 'model'), 'draftChat')
+})
+
+test('drafting profiles: Chat turns the adaptive length on and asks for the draft model', () => {
+  const { draft, pending } = pick({ options: ['keep:1', 'spec_type:ngram-mod', 'spec_adaptive:false'] }, 'draftChat')
+  assert.equal(pending, 'model')
+  assert.deepEqual(draft.options, ['keep:1', 'spec_adaptive:true'])
+  // With a draft model already in the file, nothing waits.
+  const withFile = pick({ draft_model: 'small.gguf' }, 'draftChat')
+  assert.equal(withFile.pending, null)
+  assert.equal(withFile.draft.draft_model, 'small.gguf')
+  assert.equal(held(withFile.draft), 'draftChat')
+})
+
+test('drafting profiles: Code editing writes ngram-mod with a fixed length, Off and MTP clear what Chat set', () => {
+  const chat = { draft_model: 'small.gguf', options: ['spec_adaptive:true', 'spec_n_max:8'] }
+  const code = pick(chat, 'draftCode')
+  assert.equal(code.pending, null)
+  assert.equal(code.draft.draft_model, undefined)
+  assert.deepEqual(code.draft.options, ['spec_adaptive:false', 'spec_n_max:8', 'spec_type:ngram-mod'])
+  assert.equal(held(code.draft), 'draftCode')
+
+  const off = pick(code.draft, 'draftOff')
+  assert.equal(off.draft.options, undefined)
+  assert.equal(held(off.draft), 'draftOff')
+
+  const mtp = pick(chat, 'draftMtp', { facts: MTP })
+  assert.equal(mtp.draft.draft_model, undefined)
+  // The adaptive length came from Chat, so it goes; the mode writes its values.
+  assert.deepEqual(mtp.draft.options, ['spec_n_max:8', 'spec_type:draft-mtp', 'spec_p_min:0.75'])
+  assert.equal(held(mtp.draft, MTP), 'draftMtp')
+  // Off of a model that drafts by itself says none.
+  assert.deepEqual(pick(mtp.draft, 'draftOff', { facts: MTP }).draft.options, ['spec_type:none'])
+})
+
+test('drafting profiles: the Upstream llama.cpp preset turns every patch switch off', () => {
+  const up = schema.presets.find(p => p.id === 'upstream')
+  const draft = { options: ['keep:1'] }
+  applyPreset(schema, draft, up)
+  assert.deepEqual([...draft.options].sort(), ['keep:1', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false'])
 })
 
 test('drafting: kinds are read as the backend reads them', () => {

@@ -2109,6 +2109,51 @@
       }
     },
     {
+      "id": "draftOff",
+      "name": "Off",
+      "description": "No drafting: every token comes from the model alone.",
+      "settings": null,
+      "profile": true,
+      "set": "drafting",
+      "draft_mode": "off",
+      "best_for": "Many parallel requests, and speed comparisons."
+    },
+    {
+      "id": "draftChat",
+      "name": "Chat: draft model, adaptive",
+      "description": "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
+      "settings": {
+        "spec_adaptive": true
+      },
+      "profile": true,
+      "set": "drafting",
+      "draft_mode": "model",
+      "best_for": "Chat and prose. Measured 22% to 59% faster than a fixed draft length."
+    },
+    {
+      "id": "draftCode",
+      "name": "Code editing: n-gram",
+      "description": "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+      "settings": {
+        "spec_adaptive": false,
+        "spec_type": "ngram-mod"
+      },
+      "profile": true,
+      "set": "drafting",
+      "draft_mode": "ngram",
+      "best_for": "Code edits and other output that repeats its input."
+    },
+    {
+      "id": "draftMtp",
+      "name": "MTP",
+      "description": "The model's multi-token prediction head drafts, with the values LocalAI uses for MTP. Only for a model with an MTP head.",
+      "settings": null,
+      "profile": true,
+      "set": "drafting",
+      "draft_mode": "mtp",
+      "best_for": "Models with an MTP head: no second model to load."
+    },
+    {
       "id": "bigMoe",
       "name": "Big MoE on a small GPU",
       "description": "All layers on the GPU, experts on the CPU, 8-bit KV cache.",
@@ -2147,6 +2192,15 @@
         "flash_attention": "on",
         "parallel": 1,
         "ubatch": 128
+      }
+    },
+    {
+      "id": "upstream",
+      "name": "Upstream llama.cpp",
+      "description": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
+      "settings": {
+        "localai_metal_fa_gqa": false,
+        "localai_metal_moe_fewrow": false
       }
     }
   ],

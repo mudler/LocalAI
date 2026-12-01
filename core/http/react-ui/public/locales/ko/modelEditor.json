@@ -125,7 +125,8 @@
             "draft_model": "초안 모델 파일",
             "options_spec_max_streams": "스트림이 N개를 넘으면 초안 일시 중지",
             "options_localai_metal_moe_fewrow": "Metal MoE 전문가 공유",
-            "options_localai_metal_fa_gqa": "Metal GQA 디코드 어텐션"
+            "options_localai_metal_fa_gqa": "Metal GQA 디코드 어텐션",
+            "options_spec_adaptive": "적응형 초안 길이"
         },
         "choices": {
             "load_mode": {
@@ -207,6 +208,10 @@
             "lowVram": {
                 "name": "적은 VRAM",
                 "text": "4K 컨텍스트, 4비트 KV 캐시, 작은 마이크로배치."
+            },
+            "upstream": {
+                "name": "원본 llama.cpp",
+                "text": "LocalAI 속도 패치를 모두 꺼서 원본 llama.cpp와 비교하거나 디버그합니다."
             }
         },
         "applied": {
@@ -290,7 +295,8 @@
             "estimateShort": "추정치",
             "approximateShort": "대략적 추정치",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "초안 생성"
         },
         "profiles": {
             "balanced": {
@@ -339,6 +345,35 @@
                 },
                 "short": "32+",
                 "line": "배치 작업과 다수 사용자용입니다. 전체 초당 토큰이 가장 많습니다."
+            },
+            "draftOff": {
+                "name": "끄기",
+                "short": "끄기",
+                "text": "초안 없음: 모든 토큰을 모델이 혼자 만듭니다.",
+                "bestFor": "많은 병렬 요청과 속도 비교.",
+                "line": "초안 없음."
+            },
+            "draftChat": {
+                "name": "채팅: 초안 모델, 적응형",
+                "short": "채팅",
+                "text": "작은 초안 모델이 토큰을 제안하고, 적응형 초안 길이가 단계마다 몇 개를 쓸지 고릅니다.",
+                "bestFor": "채팅과 일반 글. 고정 초안 길이보다 22%~59% 빠르게 측정되었습니다.",
+                "line": "적응형 길이를 쓰는 초안 모델, 채팅과 일반 글용.",
+                "note": "아래 초안 생성 섹션에서 초안 모델을 고르세요."
+            },
+            "draftCode": {
+                "name": "코드 편집: n-gram",
+                "short": "코드",
+                "text": "n-gram 초안은 이미 컨텍스트에 있는 텍스트를 제안합니다. 추가 모델이 없습니다. 적응형 초안 길이는 꺼 둡니다.",
+                "bestFor": "코드 편집처럼 입력을 되풀이하는 출력.",
+                "line": "고정 길이 n-gram 초안, 코드 편집용."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "모델의 다중 토큰 예측 헤드가 LocalAI의 MTP 값으로 초안을 만듭니다. MTP 헤드가 있는 모델에만 해당합니다.",
+                "bestFor": "MTP 헤드가 있는 모델: 두 번째 모델을 불러올 필요가 없습니다.",
+                "line": "모델 자체의 MTP 헤드가 초안을 만듭니다."
             }
         },
         "choiceHints": {
