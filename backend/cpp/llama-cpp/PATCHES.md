@@ -22,32 +22,39 @@ patches alive. Other files in `patches/` are not applied.
 | `0008-llguidance-template-grammars.patch` | The grammars llama.cpp generates (chat-template tool calls, a response format next to tools) run on llguidance when `common_params_sampling::grammar_llguidance` is set: the GBNF is translated to llguidance Lark at sampler creation, the lazy triggers are kept, and the request falls back to GBNF when translation, compilation or llguidance fails, or when llguidance rejects a sampled token that GBNF accepts. `grpc-server.cpp` sets the field when `grammar_engine` is `llguidance` (`template_grammars_on_llguidance`, `grammar_engine.h`). Rules below. |
 | `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
-| `0011-cuda-mmq-moe-force-tiling.patch` | Backport of ggml-org/llama.cpp#33351 (open): NVIDIA MoE (`MUL_MAT_ID`) MMQ launches use plain tiling instead of stream-k when the tiles already saturate the GPU. Drop it when the pin contains #33351. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
-| `0013-vulkan-mmvq-kquant-dequant-hoist.patch` | Backport of ggml-org/llama.cpp#31022 (open): the Vulkan `mul_mat_vecq` shader unpacks each K-quant and i-quant block once per row instead of once per token column; legacy types keep the old path. Drop it when the pin contains #31022. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0` runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0` runs the upstream code. Rules below. |
 
-## Upstream speed backports (0009-0013)
+## Upstream speed backports (0009, 0010, 0012)
 
-These patches carry open upstream pull requests that make CUDA or Vulkan
-inference faster, so LocalAI users get the speed before upstream merges them.
-They change only ggml kernel code: no API, option or file format. Each patch
-is the source part of the pull request at the head commit named in its
-header, regenerated against the pin; the `tests/test-backend-ops.cpp` cases
-of the pull requests are left out, because LocalAI does not build that test
-and the file changes on almost every bump.
+These patches carry open upstream pull requests that make CUDA inference
+faster, so LocalAI users get the speed before upstream merges them. They
+change only ggml kernel code: no API, option or file format. Each patch is
+the source part of the pull request at the head commit named in its header,
+regenerated against the pin; the `tests/test-backend-ops.cpp` cases of the
+pull requests are left out, because LocalAI does not build that test and the
+file changes on almost every bump.
 
-The gains below are the claims of each pull request's author, measured on
-the author's hardware. LocalAI has not measured them.
+LocalAI measured each one against the same tree without it (CUDA on GB10
+sm_121 and Thor sm_110; `test-backend-ops` passes for MUL_MAT, MUL_MAT_ID,
+FLASH_ATTN_EXT and GET_ROWS on both). Medians of at least 3 alternated runs;
+decode (tg128) does not change on either device.
 
-| Patch | Pull request | Claimed gain (author's numbers) |
-|---|---|---|
-| 0009 | #33427 | +16% decode with a unified KV cache, q8_0 K/V and several populated slots (RTX 3060 Ti). No change with idle slots saved to RAM. |
-| 0010 | #32921 | Up to +26% prompt processing at micro-batch 256 and 512 on a 48-SM GPU (GB10, 27B Q8_0; 0% to +16% for the other models); within noise on a 188-SM GPU. Results are not bit-exact with the old order. |
-| 0011 | #33351 | +1% to +13% prompt processing for MoE models (NVIDIA Thor, 20 SMs); decode unchanged. |
-| 0012 | #31641 | 1.24x to 1.42x flash attention for GQA ratios 5 and 6 at batches of 32 to 2048; +6% to +14% pp512 end to end on Qwen2.5-1.5B (RTX 3070 Ti, sm_86 only). |
-| 0013 | #31022 | Aggregate decode at 8 parallel requests on RX 9070 XT: +5% for the first revision, +1.6% for the current one (7B Q4_K_M); single stream unchanged. |
+| Patch | Pull request | Author's claim | LocalAI measurement |
+|---|---|---|---|
+| 0009 | #33427 | +16% decode with a unified KV cache, q8_0 K/V and several populated slots (RTX 3060 Ti). | GB10, Qwen3-8B Q4_K_M, `-kvu`, q8_0 K/V: prompt +6% to +8% at 1, 3 and 8 sequences, decode unchanged. Thor: 0% to +3%. |
+| 0010 | #32921 | Up to +26% prompt processing at micro-batch 256 and 512 on GB10 (27B Q8_0). Not bit-exact with the old order. | GB10, micro-batch 256 / 512: gemma-3-27B Q4_K_M +6.5% / +13.1%, Llama-3.1-8B +4.2% / +8.8%, Qwen3-8B +2.3% / +6.7%. Thor: within noise. |
+| 0012 | #31641 | 1.24x to 1.42x flash attention for GQA ratios 5 and 6 at batches of 32 to 2048. | GB10, Qwen3-14B (GQA ratio 5), `-fa 1 -ub 512`: pp512 +11.4%, pp2048 +13.4%. |
+
+Measured and not carried (do not add them back without new numbers):
+
+- ggml-org/llama.cpp#33351 (MMQ MoE force_tiling): on Thor, gpt-oss-20b
+  MXFP4 prompt processing is 3.6% to 4.3% slower (an MoE Q8_0 model gains
+  1% to 2%); GB10 is unchanged.
+- ggml-org/llama.cpp#31022 (Vulkan `mul_mat_vecq` dequant hoist): on Strix
+  Halo (RADV gfx1151), Qwen3-8B Q4_K_M decode with 8 sequences is 6% to 8%
+  slower; single-stream decode is unchanged.
 
 Rules for each bump:
 
@@ -67,11 +74,10 @@ Rules for each bump:
 4. Keep the header of the patch: the pull request number, the head commit
    it was taken from, and the drop condition.
 
-0009 to 0012 touch only `ggml/src/ggml-cuda/`, 0013 only the Vulkan
-shaders. `prepare.sh` still applies every patch for every build, so a patch
-that stops applying fails all builds of the bump, CPU included: drop or
-rebase it rather than hold the bump. 0010 and 0011 both change `mmq.cuh` but
-apply on their own, so either can be dropped first.
+0009, 0010 and 0012 touch only `ggml/src/ggml-cuda/`. `prepare.sh` still
+applies every patch for every build, so a patch that stops applying fails
+all builds of the bump, CPU included: drop or rebase it rather than hold the
+bump.
 
 ### Test cases of the Metal patches
 
