@@ -303,7 +303,19 @@
       "all": "Auto: alle {{total}} Schichten auf der GPU.",
       "someMoe": "Auto: {{gpu}}/{{total}} Schichten auf der GPU, Experten von {{moe}} Schichten im Systemspeicher.",
       "allMoe": "Auto: alle {{total}} Schichten auf der GPU, Experten von {{moe}} Schichten im Systemspeicher.",
-      "cpu": "Auto: alle {{total}} Schichten auf der CPU."
+      "cpu": "Auto: alle {{total}} Schichten auf der CPU.",
+      "failed": "Auto konnte das Modell nicht platzieren, deshalb nutzte das Laden die Werte der Modelldatei: {{reason}}",
+      "failedNoReason": "Auto konnte das Modell nicht platzieren, deshalb nutzte das Laden die Werte der Modelldatei.",
+      "error": "Auto konnte das Modell nicht ausmessen: {{reason}}",
+      "errorNoReason": "Auto konnte das Modell nicht ausmessen."
+    },
+    "streaming": {
+      "title": "Das Streaming von der SSD ist an.",
+      "noFit": "Das Modell braucht {{need}} Systemspeicher, verfügbar sind {{avail}}. Deshalb werden die Experten von der SSD gelesen.",
+      "on": "Das Streaming steht auf An, deshalb werden die Experten von der SSD gelesen, auch wenn das Modell in den Speicher passt.",
+      "plain": "Die Experten werden von der SSD gelesen.",
+      "cache": "Der Experten-Cache auf der GPU ist {{size}} groß.",
+      "slow": "Antworten kommen langsamer."
     },
     "moe": {
       "title": "Experts (MoE)",

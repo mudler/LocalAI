@@ -34,6 +34,7 @@
             "threads": "Thread",
             "options_threads_batch": "Thread per il batch",
             "options_fit": "Adatta alla memoria libera",
+            "options_fit_stream": "Streaming da disco",
             "options_no_op_offload": "Nessun offload delle operazioni",
             "parameters_temperature": "Temperatura",
             "parameters_top_p": "Top-p",
@@ -562,7 +563,8 @@
             "options_localai_rdna35_q6k_mmq": "I pesi Q6_K con da 257 a 512 token di prompt usano il kernel matmul quantizzato invece di una dequantizzazione e di un matmul hipBLAS. Elaborazione del prompt dall'8,7% al 10,1% più veloce per un modello Q6_K da 8B su Strix Halo.",
             "options_localai_rdna35_fa_wmma_nogqa": "I modelli senza grouped-query attention, come OLMoE, eseguono l'attenzione del prompt sul kernel flash attention WMMA. Elaborazione del prompt dal 2% al 6% più veloce per OLMoE su Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelli MoE con esperti Q8_0: da 8 a 31 token instradati allo stesso esperto condividono una sola lettura dei suoi pesi. OLMoE ha decodificato da 1,5 a 1,7 volte più veloce con 8-16 sequenze.",
-            "options_localai_metal_fa_gqa": "L'attenzione in decodifica legge ogni elemento K/V una sola volta per tutte le teste di query di un gruppo GQA, da una KV di 4096 token. Fino a 1,10 volte più veloce con un contesto di 32K."
+            "options_localai_metal_fa_gqa": "L'attenzione in decodifica legge ogni elemento K/V una sola volta per tutte le teste di query di un gruppo GQA, da una KV di 4096 token. Fino a 1,10 volte più veloce con un contesto di 32K.",
+            "options_fit_stream": "Cosa fare quando il modello non entra nella memoria di sistema. Automatico legge gli esperti dall'SSD solo quando il modello non entra in memoria. Attivo li legge sempre dall'SSD. Disattivo rifiuta di caricare un modello simile, con un errore chiaro, invece di leggerlo dall'SSD. Il valore predefinito dell'intera istanza è la variabile d'ambiente LOCALAI_FIT_STREAM, e questa impostazione ha la precedenza. Lo streaming legge soltanto dall'SSD e non scrive mai."
         },
         "hardware": "Cambia solo {{hardware}}. Altrove questa impostazione non fa nulla.",
         "patches": {

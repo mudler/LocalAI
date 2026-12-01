@@ -34,6 +34,7 @@
             "threads": "Threads",
             "options_threads_batch": "Threads du lot",
             "options_fit": "Ajuster à la mémoire libre",
+            "options_fit_stream": "Streaming depuis le disque",
             "options_no_op_offload": "Pas de délestage des opérations",
             "parameters_temperature": "Température",
             "parameters_top_p": "Top-p",
@@ -562,7 +563,8 @@
             "options_localai_rdna35_q6k_mmq": "Les poids Q6_K avec 257 à 512 jetons de prompt utilisent le noyau de produit matriciel quantifié au lieu d'une déquantification suivie d'un produit matriciel hipBLAS. Traitement du prompt de 8,7 à 10,1 % plus rapide pour un modèle Q6_K de 8B sur Strix Halo.",
             "options_localai_rdna35_fa_wmma_nogqa": "Les modèles sans attention à requêtes groupées (GQA), comme OLMoE, exécutent l'attention du prompt sur le noyau WMMA de flash attention. Traitement du prompt de 2 à 6 % plus rapide pour OLMoE sur Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modèles MoE avec experts Q8_0 : de 8 à 31 jetons envoyés au même expert partagent une seule lecture de ses poids. OLMoE a décodé 1,5 à 1,7 fois plus vite avec 8 à 16 séquences.",
-            "options_localai_metal_fa_gqa": "L'attention de décodage lit chaque élément K/V une fois pour toutes les têtes de requête d'un groupe GQA, à partir d'un KV de 4096 jetons. Jusqu'à 1,10 fois plus rapide avec un contexte de 32K."
+            "options_localai_metal_fa_gqa": "L'attention de décodage lit chaque élément K/V une fois pour toutes les têtes de requête d'un groupe GQA, à partir d'un KV de 4096 jetons. Jusqu'à 1,10 fois plus rapide avec un contexte de 32K.",
+            "options_fit_stream": "Que faire quand le modèle ne tient pas dans la mémoire système. Automatique lit les experts depuis le SSD seulement quand le modèle ne tient pas en mémoire. Activé les lit toujours depuis le SSD. Désactivé refuse de charger un tel modèle, avec une erreur claire, au lieu de lire depuis le SSD. La valeur par défaut de toute l'instance est la variable d'environnement LOCALAI_FIT_STREAM, et ce réglage l'emporte sur elle. Le streaming lit seulement depuis le SSD et n'écrit jamais."
         },
         "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien.",
         "patches": {

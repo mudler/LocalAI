@@ -34,6 +34,7 @@
             "threads": "스레드",
             "options_threads_batch": "배치 스레드",
             "options_fit": "여유 메모리에 맞추기",
+            "options_fit_stream": "디스크 스트리밍",
             "options_no_op_offload": "연산 오프로드 안 함",
             "parameters_temperature": "온도",
             "parameters_top_p": "Top-p",
@@ -562,7 +563,8 @@
             "options_localai_rdna35_q6k_mmq": "프롬프트 토큰이 257~512개인 Q6_K 가중치는 역양자화 후 hipBLAS 행렬곱 대신 양자화 행렬곱 커널을 씁니다. Strix Halo에서 Q6_K 8B 모델의 프롬프트 처리가 8.7~10.1% 빨라집니다.",
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE처럼 그룹 쿼리 어텐션(GQA)이 없는 모델은 프롬프트 어텐션을 WMMA 플래시 어텐션 커널에서 실행합니다. Strix Halo에서 OLMoE의 프롬프트 처리가 2~6% 빨라집니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 전문가를 쓰는 MoE 모델: 같은 전문가로 보내진 8~31개 토큰이 그 가중치를 한 번만 읽어 공유합니다. OLMoE는 8~16개 시퀀스에서 1.5~1.7배 빠르게 디코드했습니다.",
-            "options_localai_metal_fa_gqa": "디코드 어텐션이 KV가 4096 토큰 이상일 때 GQA 그룹의 모든 쿼리 헤드를 위해 각 K/V 요소를 한 번만 읽습니다. 32K 컨텍스트에서 최대 1.10배 빠릅니다."
+            "options_localai_metal_fa_gqa": "디코드 어텐션이 KV가 4096 토큰 이상일 때 GQA 그룹의 모든 쿼리 헤드를 위해 각 K/V 요소를 한 번만 읽습니다. 32K 컨텍스트에서 최대 1.10배 빠릅니다.",
+            "options_fit_stream": "모델이 시스템 메모리에 들어가지 않을 때의 동작입니다. 자동은 모델이 메모리에 들어가지 않을 때만 SSD에서 전문가를 읽습니다. 켜기는 항상 SSD에서 읽습니다. 끄기는 SSD에서 읽는 대신 그런 모델의 로드를 명확한 오류와 함께 거부합니다. 인스턴스 전체의 기본값은 환경 변수 LOCALAI_FIT_STREAM이며, 이 설정이 우선합니다. 스트리밍은 SSD에서 읽기만 하고 쓰지는 않습니다."
         },
         "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다.",
         "patches": {

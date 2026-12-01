@@ -34,6 +34,7 @@
             "threads": "Threads",
             "options_threads_batch": "Batch-Threads",
             "options_fit": "An freien Speicher anpassen",
+            "options_fit_stream": "Streaming von der SSD",
             "options_no_op_offload": "Kein Op-Offload",
             "parameters_temperature": "Temperatur",
             "parameters_top_p": "Top-p",
@@ -562,7 +563,8 @@
             "options_localai_rdna35_q6k_mmq": "Q6_K-Gewichte mit 257 bis 512 Prompt-Tokens nutzen den quantisierten Matmul-Kernel statt einer Dequantisierung und einer hipBLAS-Matmul. Prompt-Verarbeitung für ein Q6_K-Modell mit 8B auf Strix Halo 8,7 bis 10,1 % schneller.",
             "options_localai_rdna35_fa_wmma_nogqa": "Modelle ohne Grouped-Query-Attention, etwa OLMoE, führen die Prompt-Attention auf dem WMMA-Flash-Attention-Kernel aus. Prompt-Verarbeitung für OLMoE auf Strix Halo 2 bis 6 % schneller.",
             "options_localai_metal_moe_fewrow": "MoE-Modelle mit Q8_0-Experten: 8 bis 31 Tokens, die zum selben Experten geleitet werden, teilen sich ein Lesen seiner Gewichte. OLMoE dekodierte bei 8 bis 16 Sequenzen 1,5- bis 1,7-mal schneller.",
-            "options_localai_metal_fa_gqa": "Die Decode-Attention liest jedes K/V-Element einmal für alle Query-Heads einer GQA-Gruppe, ab einem KV von 4096 Tokens. Bis zu 1,10-mal schneller bei 32K Kontext."
+            "options_localai_metal_fa_gqa": "Die Decode-Attention liest jedes K/V-Element einmal für alle Query-Heads einer GQA-Gruppe, ab einem KV von 4096 Tokens. Bis zu 1,10-mal schneller bei 32K Kontext.",
+            "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."
         },
         "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung.",
         "patches": {

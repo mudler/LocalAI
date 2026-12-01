@@ -316,7 +316,19 @@
       "all": "Otomatis: semua {{total}} layer di GPU.",
       "someMoe": "Otomatis: {{gpu}}/{{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
       "allMoe": "Otomatis: semua {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
-      "cpu": "Otomatis: semua {{total}} layer di CPU."
+      "cpu": "Otomatis: semua {{total}} layer di CPU.",
+      "failed": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model: {{reason}}",
+      "failedNoReason": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model.",
+      "error": "Otomatis tidak dapat mengukur model: {{reason}}",
+      "errorNoReason": "Otomatis tidak dapat mengukur model."
+    },
+    "streaming": {
+      "title": "Streaming disk aktif.",
+      "noFit": "Model membutuhkan {{need}} memori sistem dan yang tersedia {{avail}}, jadi expert dibaca dari SSD.",
+      "on": "Streaming diatur ke Aktif, jadi expert dibaca dari SSD meskipun model muat di memori.",
+      "plain": "Expert dibaca dari SSD.",
+      "cache": "Cache expert di GPU berukuran {{size}}.",
+      "slow": "Balasan akan lebih lambat."
     },
     "moe": {
       "title": "Experts (MoE)",

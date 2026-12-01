@@ -837,7 +837,19 @@
       "all": "Otomatik: {{total}} katmanın tamamı GPU'da.",
       "someMoe": "Otomatik: {{gpu}}/{{total}} katman GPU'da, {{moe}} katmanın uzmanları sistem belleğinde.",
       "allMoe": "Otomatik: {{total}} katmanın tamamı GPU'da, {{moe}} katmanın uzmanları sistem belleğinde.",
-      "cpu": "Otomatik: {{total}} katmanın tamamı CPU'da."
+      "cpu": "Otomatik: {{total}} katmanın tamamı CPU'da.",
+      "failed": "Otomatik modeli yerleştiremedi, bu yüzden yükleme model dosyasındaki değerleri kullandı: {{reason}}",
+      "failedNoReason": "Otomatik modeli yerleştiremedi, bu yüzden yükleme model dosyasındaki değerleri kullandı.",
+      "error": "Otomatik modeli ölçemedi: {{reason}}",
+      "errorNoReason": "Otomatik modeli ölçemedi."
+    },
+    "streaming": {
+      "title": "Disk akışı açık.",
+      "noFit": "Model {{need}} sistem belleği gerektiriyor, kullanılabilir olan {{avail}}; bu yüzden uzmanlar SSD'den okunuyor.",
+      "on": "Akış Açık olarak ayarlı, bu yüzden model belleğe sığsa bile uzmanlar SSD'den okunuyor.",
+      "plain": "Uzmanlar SSD'den okunuyor.",
+      "cache": "GPU'daki uzman önbelleği {{size}}.",
+      "slow": "Yanıtların daha yavaş gelmesini bekleyin."
     },
     "title": "Yerleşim",
     "runOn": "Bu modeli şurada çalıştır",

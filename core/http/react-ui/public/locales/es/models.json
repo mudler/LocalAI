@@ -303,7 +303,19 @@
       "all": "Auto: las {{total}} capas en la GPU.",
       "someMoe": "Auto: {{gpu}}/{{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
       "allMoe": "Auto: las {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
-      "cpu": "Auto: las {{total}} capas en la CPU."
+      "cpu": "Auto: las {{total}} capas en la CPU.",
+      "failed": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo: {{reason}}",
+      "failedNoReason": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo.",
+      "error": "Auto no pudo medir el modelo: {{reason}}",
+      "errorNoReason": "Auto no pudo medir el modelo."
+    },
+    "streaming": {
+      "title": "El streaming desde disco está activado.",
+      "noFit": "El modelo necesita {{need}} de memoria del sistema y hay {{avail}} disponibles, así que los expertos se leen del SSD.",
+      "on": "El streaming está en Activado, así que los expertos se leen del SSD aunque el modelo quepa en la memoria.",
+      "plain": "Los expertos se leen del SSD.",
+      "cache": "La caché de expertos en la GPU es de {{size}}.",
+      "slow": "Espera respuestas más lentas."
     },
     "moe": {
       "title": "Experts (MoE)",

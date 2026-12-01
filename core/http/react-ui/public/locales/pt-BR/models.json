@@ -319,7 +319,19 @@
       "all": "Auto: todas as {{total}} camadas na GPU.",
       "someMoe": "Auto: {{gpu}}/{{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
       "allMoe": "Auto: todas as {{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
-      "cpu": "Auto: todas as {{total}} camadas na CPU."
+      "cpu": "Auto: todas as {{total}} camadas na CPU.",
+      "failed": "Auto não conseguiu posicionar o modelo, então o carregamento usou os valores do arquivo do modelo: {{reason}}",
+      "failedNoReason": "Auto não conseguiu posicionar o modelo, então o carregamento usou os valores do arquivo do modelo.",
+      "error": "Auto não conseguiu medir o modelo: {{reason}}",
+      "errorNoReason": "Auto não conseguiu medir o modelo."
+    },
+    "streaming": {
+      "title": "O streaming do disco está ligado.",
+      "noFit": "O modelo precisa de {{need}} de memória do sistema e há {{avail}} disponíveis, então os especialistas são lidos do SSD.",
+      "on": "O streaming está em Ligado, então os especialistas são lidos do SSD mesmo quando o modelo cabe na memória.",
+      "plain": "Os especialistas são lidos do SSD.",
+      "cache": "O cache de especialistas na GPU tem {{size}}.",
+      "slow": "Espere respostas mais lentas."
     },
     "moe": {
       "title": "Experts (MoE)",
