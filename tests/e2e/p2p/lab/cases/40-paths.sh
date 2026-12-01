@@ -125,7 +125,7 @@ public_hint_setup() {
 redeem_hint() {
   local k=$1
   shift
-  ex a "$X redeem --link '$LINK' --key /root/$k.key $NODE $BOOT --warmup 20s --timeout 100s $*" 2>&1
+  ex a "$X redeem --allow-open-relay --link '$LINK' --key /root/$k.key $NODE $BOOT --warmup 20s --timeout 100s $*" 2>&1
 }
 
 # invite_status: the state of the invite in the server's store.
