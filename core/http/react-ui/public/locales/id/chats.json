@@ -830,6 +830,9 @@
           "title": "Model {{name}}: versi lama dihapus",
           "body_one": "{{count}} berkas lama dihapus.",
           "body_other": "{{count}} berkas lama dihapus."
+        },
+        "evicted": {
+          "title": "{{names}} dilepas di {{node}} untuk memuat {{model}}"
         }
       },
       "run": {

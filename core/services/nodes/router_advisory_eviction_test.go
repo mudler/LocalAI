@@ -228,12 +228,21 @@ var _ = Describe("Eviction for an advisory size estimate", func() {
 	Context("a model pinned to a full node (the case of #13366)", func() {
 		BeforeEach(func() { pinTo(nodeA) })
 
-		It("evicts there when eviction is allowed", func() {
+		It("evicts there when eviction is allowed, and tells it", func() {
 			policy.DistributedMemoryEviction = true
+			events := make(chan MemoryEvictionEvent, 4)
+			r := newRouter()
+			r.SetMemoryEvictionHook(func(ev MemoryEvictionEvent) { events <- ev })
 
-			Expect(schedule().ID).To(Equal(nodeA.ID))
+			node, err := r.ScheduleAndLoadModel(ctx, model, nil)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(node.ID).To(Equal(nodeA.ID))
 			Expect(replicasOf("old")).To(BeZero())
 			Expect(replicasOf("recent")).To(BeNumerically("==", 1))
+			Eventually(events).Should(Receive(Equal(MemoryEvictionEvent{
+				Node: "node-a", NodeID: nodeA.ID, Model: model, Evicted: []string{"old"}, Advisory: true,
+			})))
 		})
 
 		It("loads beside the others when it is not", func() {

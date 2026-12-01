@@ -243,6 +243,9 @@ test('inbox: the model codes are worded from their params', async () => {
   )
   assert.equal(textOf(modelNote('models.upgradeFailed', { name: 'q', rolledBack: false }, { body: '' }), t).body, 'The old version keeps serving.')
   assert.deepEqual(textOf(modelNote('models.removedOld', { name: 'q', files: 3 }), t), { title: 'Model q: old version removed', body: '3 old files deleted.' })
+  assert.deepEqual(textOf(modelNote('models.evicted', { node: 'gpu-a', model: 'big', count: 2, names: ['old', 'older'] }), t), { title: 'Unloaded old, older on gpu-a to load big', body: 'stored body' })
+  assert.equal(textOf(modelNote('models.evicted', { node: 'gpu-a', model: 'big', count: 5, names: ['a', 'b', 'c'] }), t).title, 'Unloaded a, b, c and 2 more on gpu-a to load big')
+  assert.deepEqual(textOf(modelNote('models.evicted', { node: 'gpu-a' }), t), { title: 'stored', body: 'stored body' })
   // Params that do not fit show the stored text.
   assert.deepEqual(textOf(modelNote('models.updateAvailable', { family: 'backends', count: 2 }), t), { title: 'stored', body: 'stored body' })
   assert.deepEqual(textOf(modelNote('models.upgradeDone', {}), t), { title: 'stored', body: 'stored body' })
@@ -262,6 +265,7 @@ test('inbox: the model codes are worded in every language', async () => {
       textOf(modelNote('models.upgradeFailed', { name: 'NAME', rolledBack: true, error: 'ERR' }), t),
       textOf(modelNote('models.upgradeFailed', { name: 'NAME', rolledBack: false }, { body: '' }), t),
       textOf(modelNote('models.removedOld', { name: 'NAME', files: 2 }), t),
+      textOf(modelNote('models.evicted', { node: 'NODE', model: 'NAME', count: 1, names: ['OLD'] }), t),
     ]
     for (const o of out) {
       assert.ok(o.title !== 'stored' && !o.title.includes('{{') && !o.body.includes('{{'), `${l}: ${JSON.stringify(o)}`)

@@ -830,6 +830,9 @@
           "title": "Modell {{name}}: alte Version entfernt",
           "body_one": "{{count}} alte Datei gelöscht.",
           "body_other": "{{count}} alte Dateien gelöscht."
+        },
+        "evicted": {
+          "title": "{{names}} auf {{node}} entladen, um {{model}} zu laden"
         }
       },
       "run": {

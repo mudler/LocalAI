@@ -830,6 +830,9 @@
           "title": "Modèle {{name}} : ancienne version supprimée",
           "body_one": "{{count}} ancien fichier supprimé.",
           "body_other": "{{count}} anciens fichiers supprimés."
+        },
+        "evicted": {
+          "title": "{{names}} déchargé sur {{node}} pour charger {{model}}"
         }
       },
       "run": {

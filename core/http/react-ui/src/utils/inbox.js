@@ -68,6 +68,7 @@ export function iconOf(n) {
   if (n?.code === 'models.upgradeDone') return 'check-circle'
   if (n?.code === 'models.upgradeFailed') return 'alert-circle'
   if (n?.code === 'models.removedOld') return 'trash'
+  if (n?.code === 'models.evicted') return 'info'
   if (n?.code === 'models.updateAvailable') return 'arrow-up'
   if (n?.code === 'updates.opDone' || n?.code === 'updates.opFailed') return failed(n) ? 'alert-circle' : n.params?.outcome === 'cancelled' ? 'info' : 'check-circle'
   if (typeof n?.code === 'string' && n.code.startsWith('updates.')) return 'arrow-up'
@@ -199,6 +200,15 @@ function modelText(t, n, p) {
       if (!name) return null
       const files = Number.isInteger(p.files) && p.files >= 0 ? p.files : -1
       return { title: t('inbox.codes.models.removed.title', { name }), body: files >= 0 ? t('inbox.codes.models.removed.body', { count: files }) : n.body }
+    }
+    case 'models.evicted': {
+      // Idle models unloaded on a worker node to make room for another one.
+      const node = typeof p.node === 'string' ? p.node : ''
+      const model = typeof p.model === 'string' ? p.model : ''
+      const names = strings(p.names)
+      if (!node || !model || !names.length || !count(p.count)) return null
+      const items = listWithMore(t, 'inbox.codes.digest', names, p.count)
+      return { title: t('inbox.codes.models.evicted.title', { names: items, node, model }), body: n.body }
     }
     default:
       return null

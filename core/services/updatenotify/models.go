@@ -2,6 +2,8 @@ package updatenotify
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/mudler/LocalAI/core/services/notify"
@@ -113,4 +115,36 @@ func (e *Emitter) ModelRemovedOld(ctx context.Context, key, name string, files i
 		Params: map[string]any{"name": name, "files": files},
 	}
 	return e.upsertAll(ctx, n, notify.ModeOnce)
+}
+
+// CodeModelsEvicted tells that the scheduler unloaded idle models on a worker
+// node to make room for another model.
+const CodeModelsEvicted = "models.evicted"
+
+// LinkNodes is the Nodes page, where the node and its models are listed.
+const LinkNodes = "/app/nodes"
+
+// ModelsEvicted tells the administrators that idle models were unloaded on a
+// node to load another one. Each eviction is its own item: it is an event,
+// not a state. The router calls it on the frontend that ran the eviction, so
+// it is written once.
+func (e *Emitter) ModelsEvicted(ctx context.Context, node, model string, evicted []string) error {
+	if node == "" || model == "" || len(evicted) == 0 {
+		return nil
+	}
+	svc, admins := e.targets(ctx)
+	n := notify.Notification{
+		Source: notify.SourceSystem, Kind: notify.KindRunEnded, Status: notify.StatusOK,
+		Link: LinkNodes, Code: CodeModelsEvicted,
+		Title:  "Unloaded " + listWithMore(evicted, len(evicted)) + " on " + node + " to load " + model,
+		Params: map[string]any{"node": node, "model": model, "count": len(evicted), "names": first(evicted)},
+	}
+	var errs []error
+	for _, p := range admins {
+		n.Principal = p
+		if _, err := svc.Add(ctx, n); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", p, err))
+		}
+	}
+	return errors.Join(errs...)
 }

@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -207,6 +208,9 @@ type SmartRouter struct {
 	// pinnedResolver feeds the eviction paths the set of pinned model names
 	// (see SmartRouterOptions.PinnedResolver). nil disables the exclusion.
 	pinnedResolver PinnedModelResolver
+	// onMemoryEviction, when set, hears each eviction for GPU memory (see
+	// SetMemoryEvictionHook).
+	onMemoryEviction atomic.Pointer[func(MemoryEvictionEvent)]
 	// modelFiles resolves a model's declared files (see
 	// SmartRouterOptions.ModelFiles). nil stages the path fields alone.
 	modelFiles func(modelName string) []string

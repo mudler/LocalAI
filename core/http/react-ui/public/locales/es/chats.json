@@ -830,6 +830,9 @@
           "title": "Modelo {{name}}: versión anterior quitada",
           "body_one": "Se borró {{count}} archivo anterior.",
           "body_other": "Se borraron {{count}} archivos anteriores."
+        },
+        "evicted": {
+          "title": "Se descargó {{names}} en {{node}} para cargar {{model}}"
         }
       },
       "run": {

@@ -1079,7 +1079,7 @@ The scheduler sizes a model before it places it. When the size comes from the mo
 
 For each candidate node the value in force is: the node's value when it has one, else the cluster switch, else off. `GET /api/nodes/:id/limits` shows the value in force and its source.
 
-A model that serves a request is never unloaded for this, even with `force_eviction_when_busy`. When the idle models of a node cannot free enough, nothing is unloaded and the model loads as it would with the switch off: eviction for memory never refuses a load. Each eviction is logged at info level with the model, the node and the models it unloaded.
+A model that serves a request is never unloaded for this, even with `force_eviction_when_busy`. When the idle models of a node cannot free enough, nothing is unloaded and the model loads as it would with the switch off: eviction for memory never refuses a load. Each eviction is logged at info level with the model, the node and the models it unloaded, and every administrator gets a notification such as "Unloaded *old-model* on *gpu-a* to load *new-model*". This holds for every eviction the scheduler makes for GPU memory, also for a size that is a limit.
 
 A size from another source (the gallery, or a remote file) is not a guide but a limit: such a model already goes only where it fits, after evicting idle models if that makes room, and the request gets `503` when no node can hold it. The switch does not change that.
 

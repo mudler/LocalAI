@@ -424,6 +424,9 @@
           "title": "{{name}} modeli: eski sürüm kaldırıldı",
           "body_one": "{{count}} eski dosya silindi.",
           "body_other": "{{count}} eski dosya silindi."
+        },
+        "evicted": {
+          "title": "{{model}} yüklemek için {{node}} üzerinde {{names}} kaldırıldı"
         }
       },
       "run": {

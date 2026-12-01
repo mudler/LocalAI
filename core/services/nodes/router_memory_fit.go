@@ -229,6 +229,8 @@ func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replic
 			xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
 				"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
 				"evicted", replicaModelNames(evicted), "reason", reason)
+			r.announceMemoryEviction(MemoryEvictionEvent{Node: p.node.Name, NodeID: p.node.ID, Model: modelID,
+				Evicted: replicaModelNames(evicted), Advisory: room.advisory})
 		}
 	}
 	if room.lru == nil {
@@ -333,6 +335,33 @@ func (r *SmartRouter) memoryUnknownNodes(ctx context.Context, candidateNodeIDs [
 		out = append(out, n.ID)
 	}
 	return out, nil
+}
+
+// MemoryEvictionEvent is one eviction for GPU memory: the models unloaded on
+// a node to load another.
+type MemoryEvictionEvent struct {
+	Node     string
+	NodeID   string
+	Model    string
+	Evicted  []string
+	Advisory bool
+}
+
+// SetMemoryEvictionHook sets a function that hears each eviction for GPU
+// memory, after it ran. It is called on its own goroutine, so it may write to
+// a store; the load does not wait for it. nil removes it.
+func (r *SmartRouter) SetMemoryEvictionHook(f func(MemoryEvictionEvent)) {
+	if f == nil {
+		r.onMemoryEviction.Store(nil)
+		return
+	}
+	r.onMemoryEviction.Store(&f)
+}
+
+func (r *SmartRouter) announceMemoryEviction(ev MemoryEvictionEvent) {
+	if f := r.onMemoryEviction.Load(); f != nil {
+		go (*f)(ev)
+	}
 }
 
 // replicaModelNames lists the model names of replicas, sorted and without

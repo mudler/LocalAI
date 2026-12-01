@@ -830,6 +830,9 @@
           "title": "Modello {{name}}: versione precedente rimossa",
           "body_one": "{{count}} file vecchio eliminato.",
           "body_other": "{{count}} file vecchi eliminati."
+        },
+        "evicted": {
+          "title": "Scaricato {{names}} su {{node}} per caricare {{model}}"
         }
       },
       "run": {

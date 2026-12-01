@@ -424,6 +424,9 @@
           "title": "模型 {{name}}：已删除旧版本",
           "body_one": "已删除 {{count}} 个旧文件。",
           "body_other": "已删除 {{count}} 个旧文件。"
+        },
+        "evicted": {
+          "title": "已在 {{node}} 上卸载 {{names}} 以加载 {{model}}"
         }
       },
       "run": {

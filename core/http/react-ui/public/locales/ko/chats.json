@@ -830,6 +830,9 @@
           "title": "모델 {{name}}: 이전 버전 제거됨",
           "body_one": "이전 파일 {{count}}개를 삭제했습니다.",
           "body_other": "이전 파일 {{count}}개를 삭제했습니다."
+        },
+        "evicted": {
+          "title": "{{model}}을(를) 로드하려고 {{node}}에서 {{names}} 언로드함"
         }
       },
       "run": {

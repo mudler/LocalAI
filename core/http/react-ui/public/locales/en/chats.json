@@ -424,6 +424,9 @@
           "title": "Model {{name}}: old version removed",
           "body_one": "{{count}} old file deleted.",
           "body_other": "{{count}} old files deleted."
+        },
+        "evicted": {
+          "title": "Unloaded {{names}} on {{node}} to load {{model}}"
         }
       },
       "run": {
