@@ -46,6 +46,9 @@ on:
 jobs:
   darwin-backend-build:
     runs-on: ${{ inputs.runs-on }}
+    # A darwin backend builds in minutes to well under an hour. Fail a hung or
+    # thrashing build in reasonable time instead of at the 6 hour job limit.
+    timeout-minutes: 180
     strategy:
       matrix:
         go-version: ['${{ inputs.go-version }}']
