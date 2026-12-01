@@ -34,6 +34,11 @@ type RuntimeSettings struct {
 	LRUEvictionMaxRetries    *int    `json:"lru_eviction_max_retries,omitempty"`    // Maximum number of retries when waiting for busy models to become idle (default: 30)
 	LRUEvictionRetryInterval *string `json:"lru_eviction_retry_interval,omitempty"` // Interval between retries when waiting for busy models (e.g., 1s, 2s) (default: 1s)
 	ModelSwap                *bool   `json:"model_swap,omitempty"`                  // Unload a model to make room for another when the limit or memory is reached (default: true)
+	// DistributedMemoryEviction lets the distributed scheduler unload idle
+	// models on a node to make room for a model whose size estimate comes
+	// from its local weight file (default: false). A worker can override it
+	// for its own node.
+	DistributedMemoryEviction *bool `json:"distributed_memory_eviction,omitempty"`
 
 	// Performance settings
 	Threads                     *int `json:"threads,omitempty"`

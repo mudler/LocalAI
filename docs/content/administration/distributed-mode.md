@@ -1042,10 +1042,10 @@ Table `prompt_cache_node_sync` records, for each worker, the last clear it appli
 
 ### Per-node memory limits
 
-Four of the cluster memory settings can differ per worker: **models kept loaded** (`max_active_backends`), the **GPU memory budget** (`vram_budget`), the **memory threshold** (`memory_reclaimer_threshold`) and **model swap** (`model_swap`). For each node the value in force comes from, highest first:
+Five of the cluster memory settings can differ per worker: **models kept loaded** (`max_active_backends`), the **GPU memory budget** (`vram_budget`), the **memory threshold** (`memory_reclaimer_threshold`), **model swap** (`model_swap`) and **eviction for memory** (`distributed_memory_eviction`, see [Eviction for memory](#eviction-for-memory)). For each node the value in force comes from, highest first:
 
 1. an admin override for that node (the **Limits** pane of the node on the **Nodes** page, `PUT /api/nodes/:id/limits`, or the `set_node_limits` assistant tool). It survives worker restarts until it is cleared;
-2. the worker's environment (`LOCALAI_MAX_ACTIVE_BACKENDS`, `LOCALAI_VRAM_BUDGET`, `LOCALAI_MEMORY_RECLAIMER_THRESHOLD`, `LOCALAI_MODEL_SWAP`), reported when the worker registers;
+2. the worker's environment (`LOCALAI_MAX_ACTIVE_BACKENDS`, `LOCALAI_VRAM_BUDGET`, `LOCALAI_MEMORY_RECLAIMER_THRESHOLD`, `LOCALAI_MODEL_SWAP`, `LOCALAI_DISTRIBUTED_MEMORY_EVICTION`), reported when the worker registers. A worker that registers again (after a restart) replaces this value, never the admin override;
 3. the cluster setting (Settings → Models in memory);
 4. the default.
 
@@ -1065,6 +1065,34 @@ curl -X PUT http://frontend:8080/api/nodes/<node-id>/limits \
 # Clear every override of the node
 curl -X DELETE http://frontend:8080/api/nodes/<node-id>/limits \
   -H "Authorization: Bearer <admin-token>"
+```
+
+### Eviction for memory
+
+The scheduler sizes a model before it places it. When the size comes from the model's own weight file (a local GGUF), the number is only a guide: it is too high for some models (hybrid and shared-KV layouts, input embeddings kept on the host). So the scheduler prefers a node with that much free GPU memory, but when no node has it, it does not refuse the load: it places the model as it would without a size, which can put it beside the models already loaded on a full node.
+
+**Eviction for memory** lets the scheduler unload idle models on a node to make room in that case. It has three layers:
+
+1. **The cluster switch**: the runtime setting `distributed_memory_eviction` (Settings → Models in memory → **Unload idle models to make room for new ones**, flag `--distributed-memory-eviction`, environment `LOCALAI_DISTRIBUTED_MEMORY_EVICTION`). Default off. It is a memory setting, so it is stored once for every frontend.
+2. **The node's value**: `allow` or `never` for one node, or `inherit` to use the cluster switch. An admin sets it with `PUT /api/nodes/:id/limits` (`{"distributed_memory_eviction":"never"}`, `"inherit"` clears it) or the `set_node_limits` assistant tool. A worker sets it with `LOCALAI_DISTRIBUTED_MEMORY_EVICTION=allow|never` (also `true|false`), reported when it registers. An admin value wins over the worker's, and survives worker restarts. A worker that does not report the value uses the cluster switch.
+3. **The eviction settings** decide how it evicts: a model of the same concurrency group first, then the least recently used idle model (the largest first with `size_aware_eviction`), as many as the size needs and no more. Pinned models, models below a rule's `min_replicas`, and nodes with `model_swap` off are left alone. The memory threshold (`memory_reclaimer_threshold`) is kept free.
+
+For each candidate node the value in force is: the node's value when it has one, else the cluster switch, else off. `GET /api/nodes/:id/limits` shows the value in force and its source.
+
+A model that serves a request is never unloaded for this, even with `force_eviction_when_busy`. When the idle models of a node cannot free enough, nothing is unloaded and the model loads as it would with the switch off: eviction for memory never refuses a load. Each eviction is logged at info level with the model, the node and the models it unloaded.
+
+A size from another source (the gallery, or a remote file) is not a guide but a limit: such a model already goes only where it fits, after evicting idle models if that makes room, and the request gets `503` when no node can hold it. The switch does not change that.
+
+```bash
+# Allow it in the cluster, but never on the node that serves the chat model
+local-ai run --distributed-memory-eviction ...
+LOCALAI_DISTRIBUTED_MEMORY_EVICTION=never local-ai worker ...
+
+# Or set it for a node from the frontend
+curl -X PUT http://frontend:8080/api/nodes/<node-id>/limits \
+  -H "Authorization: Bearer <admin-token>" \
+  -H "Content-Type: application/json" \
+  -d '{"distributed_memory_eviction":"allow"}'
 ```
 
 ### Per-node VRAM budget

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -19,11 +20,38 @@ type NodeLimits struct {
 	VRAMBudget               *string  `json:"vram_budget,omitempty"`
 	MemoryReclaimerThreshold *float64 `json:"memory_reclaimer_threshold,omitempty"`
 	ModelSwap                *bool    `json:"model_swap,omitempty"`
+	// DistributedMemoryEviction allows (MemoryEvictionAllow) or forbids
+	// (MemoryEvictionNever) unloading idle models on this node to make room
+	// for a model whose size estimate is read from its local weight file.
+	// In an admin request, MemoryEvictionInherit clears the override.
+	DistributedMemoryEviction *string `json:"distributed_memory_eviction,omitempty"`
+}
+
+// The values of NodeLimits.DistributedMemoryEviction.
+const (
+	MemoryEvictionInherit = "inherit"
+	MemoryEvictionAllow   = "allow"
+	MemoryEvictionNever   = "never"
+)
+
+// ParseMemoryEviction reads a per-node eviction value: allow or never (true
+// and false too, for an env var), or inherit.
+func ParseMemoryEviction(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case MemoryEvictionAllow, "true", "on", "1":
+		return MemoryEvictionAllow, nil
+	case MemoryEvictionNever, "false", "off", "0":
+		return MemoryEvictionNever, nil
+	case MemoryEvictionInherit, "":
+		return MemoryEvictionInherit, nil
+	}
+	return "", fmt.Errorf("distributed_memory_eviction must be inherit, allow or never, not %q", v)
 }
 
 // IsEmpty reports whether l sets nothing.
 func (l NodeLimits) IsEmpty() bool {
-	return l.MaxActiveBackends == nil && l.VRAMBudget == nil && l.MemoryReclaimerThreshold == nil && l.ModelSwap == nil
+	return l.MaxActiveBackends == nil && l.VRAMBudget == nil && l.MemoryReclaimerThreshold == nil && l.ModelSwap == nil &&
+		l.DistributedMemoryEviction == nil
 }
 
 // Validate checks the values an admin or a worker may set.
@@ -34,6 +62,13 @@ func (l NodeLimits) Validate() error {
 	if l.MemoryReclaimerThreshold != nil {
 		if v := *l.MemoryReclaimerThreshold; v <= 0 || v > 1 {
 			return fmt.Errorf("memory_reclaimer_threshold must be in (0, 1], not %v", v)
+		}
+	}
+	if l.DistributedMemoryEviction != nil {
+		switch *l.DistributedMemoryEviction {
+		case MemoryEvictionInherit, MemoryEvictionAllow, MemoryEvictionNever:
+		default:
+			return fmt.Errorf("distributed_memory_eviction must be inherit, allow or never, not %q", *l.DistributedMemoryEviction)
 		}
 	}
 	if l.VRAMBudget != nil && *l.VRAMBudget != "" {
@@ -57,6 +92,13 @@ func (l *NodeLimits) merge(over NodeLimits) {
 	}
 	if over.ModelSwap != nil {
 		l.ModelSwap = over.ModelSwap
+	}
+	if over.DistributedMemoryEviction != nil {
+		if *over.DistributedMemoryEviction == MemoryEvictionInherit {
+			l.DistributedMemoryEviction = nil
+		} else {
+			l.DistributedMemoryEviction = over.DistributedMemoryEviction
+		}
 	}
 }
 
@@ -143,6 +185,11 @@ type MemoryPolicy struct {
 	// UnifiedMemoryReclaimerThreshold.
 	ReclaimerStated bool
 	VRAMBudget      string
+	// DistributedMemoryEviction lets the scheduler unload idle models on a
+	// node to make room for a model whose size estimate is advisory (read
+	// from a local weight file). The other settings above decide which
+	// models go and in what order.
+	DistributedMemoryEviction bool
 }
 
 // MemoryPolicyFromConfig reads the policy from the runtime settings in
@@ -160,6 +207,8 @@ func MemoryPolicyFromConfig(cfg *config.ApplicationConfig, stated []string) Memo
 		ReclaimerEnabled:      cfg.MemoryReclaimerEnabled,
 		ReclaimerThreshold:    cfg.MemoryReclaimerThreshold,
 		VRAMBudget:            cfg.VRAMBudget,
+
+		DistributedMemoryEviction: cfg.DistributedMemoryEviction,
 	}
 	for _, k := range stated {
 		if k == "memory_reclaimer_enabled" || k == "memory_reclaimer_threshold" {
@@ -189,23 +238,27 @@ type NodePolicy struct {
 // EffectiveLimits is the per-node part of a NodePolicy, as the API and the
 // heartbeat reply show it.
 type EffectiveLimits struct {
-	MaxActiveBackends        int               `json:"max_active_backends"`
-	VRAMBudget               string            `json:"vram_budget"`
-	MemoryReclaimerEnabled   bool              `json:"memory_reclaimer_enabled"`
-	MemoryReclaimerThreshold float64           `json:"memory_reclaimer_threshold"`
-	ModelSwap                bool              `json:"model_swap"`
-	Sources                  map[string]string `json:"sources"`
+	MaxActiveBackends        int     `json:"max_active_backends"`
+	VRAMBudget               string  `json:"vram_budget"`
+	MemoryReclaimerEnabled   bool    `json:"memory_reclaimer_enabled"`
+	MemoryReclaimerThreshold float64 `json:"memory_reclaimer_threshold"`
+	ModelSwap                bool    `json:"model_swap"`
+	// DistributedMemoryEviction is whether the scheduler may unload idle
+	// models on the node for a model with an advisory size estimate.
+	DistributedMemoryEviction bool              `json:"distributed_memory_eviction"`
+	Sources                   map[string]string `json:"sources"`
 }
 
 // Limits returns the per-node values of p.
 func (p NodePolicy) Limits() EffectiveLimits {
 	return EffectiveLimits{
-		MaxActiveBackends:        p.MaxActiveBackends,
-		VRAMBudget:               p.VRAMBudget,
-		MemoryReclaimerEnabled:   p.ReclaimerEnabled,
-		MemoryReclaimerThreshold: p.ReclaimerThreshold,
-		ModelSwap:                p.ModelSwap,
-		Sources:                  p.Sources,
+		MaxActiveBackends:         p.MaxActiveBackends,
+		VRAMBudget:                p.VRAMBudget,
+		MemoryReclaimerEnabled:    p.ReclaimerEnabled,
+		MemoryReclaimerThreshold:  p.ReclaimerThreshold,
+		ModelSwap:                 p.ModelSwap,
+		DistributedMemoryEviction: p.DistributedMemoryEviction,
+		Sources:                   p.Sources,
 	}
 }
 
@@ -213,10 +266,11 @@ func (p NodePolicy) Limits() EffectiveLimits {
 // override of the node, the worker's env, the cluster value, the default.
 func (p MemoryPolicy) For(n *BackendNode) NodePolicy {
 	out := NodePolicy{MemoryPolicy: p, Sources: map[string]string{
-		"max_active_backends":        LimitSourceCluster,
-		"vram_budget":                LimitSourceCluster,
-		"memory_reclaimer_threshold": LimitSourceCluster,
-		"model_swap":                 LimitSourceCluster,
+		"max_active_backends":         LimitSourceCluster,
+		"vram_budget":                 LimitSourceCluster,
+		"memory_reclaimer_threshold":  LimitSourceCluster,
+		"model_swap":                  LimitSourceCluster,
+		"distributed_memory_eviction": LimitSourceCluster,
 	}}
 	if n == nil {
 		return out
@@ -250,6 +304,10 @@ func (p MemoryPolicy) For(n *BackendNode) NodePolicy {
 		if l.ModelSwap != nil {
 			out.ModelSwap = *l.ModelSwap
 			out.Sources["model_swap"] = level.source
+		}
+		if v := l.DistributedMemoryEviction; v != nil && *v != MemoryEvictionInherit {
+			out.DistributedMemoryEviction = *v == MemoryEvictionAllow
+			out.Sources["distributed_memory_eviction"] = level.source
 		}
 	}
 	return out

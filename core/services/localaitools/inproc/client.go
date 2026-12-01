@@ -1184,6 +1184,8 @@ func (c *Client) SetNodeLimits(ctx context.Context, req localaitools.SetNodeLimi
 			VRAMBudget:               req.VRAMBudget,
 			MemoryReclaimerThreshold: req.MemoryReclaimerThreshold,
 			ModelSwap:                req.ModelSwap,
+
+			DistributedMemoryEviction: req.DistributedMemoryEviction,
 		})
 	}
 	if err != nil {
@@ -1197,7 +1199,7 @@ func (c *Client) SetNodeLimits(ctx context.Context, req localaitools.SetNodeLimi
 	return &localaitools.NodeLimits{
 		NodeID: req.NodeID, MaxActiveBackends: l.MaxActiveBackends, VRAMBudget: l.VRAMBudget,
 		MemoryReclaimerEnabled: l.MemoryReclaimerEnabled, MemoryReclaimerThreshold: l.MemoryReclaimerThreshold,
-		ModelSwap: l.ModelSwap, Sources: l.Sources,
+		ModelSwap: l.ModelSwap, DistributedMemoryEviction: l.DistributedMemoryEviction, Sources: l.Sources,
 	}, nil
 }
 

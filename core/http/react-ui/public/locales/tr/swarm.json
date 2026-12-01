@@ -712,6 +712,7 @@
     "threshold": "Bellek eşiği",
     "thresholdOff": "Kapalı (açıkken %{{pct}})",
     "swap": "Bellek dolunca modelleri değiştir",
+    "memoryEviction": "Yeni modeller için boştaki modelleri kaldır",
     "noLimit": "Sınır yok",
     "none": "Yok",
     "on": "Açık",

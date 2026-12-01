@@ -203,6 +203,7 @@
     "threshold": "메모리 임계값",
     "thresholdOff": "꺼짐 (켜면 {{pct}}%)",
     "swap": "메모리가 가득 차면 모델 교체",
+    "memoryEviction": "새 모델을 위해 유휴 모델 언로드",
     "noLimit": "제한 없음",
     "none": "없음",
     "on": "켜짐",

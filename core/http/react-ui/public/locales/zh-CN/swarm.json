@@ -712,6 +712,7 @@
     "threshold": "内存阈值",
     "thresholdOff": "关闭（开启时为 {{pct}}%）",
     "swap": "内存已满时切换模型",
+    "memoryEviction": "为新模型卸载空闲模型",
     "noLimit": "无限制",
     "none": "无",
     "on": "开启",

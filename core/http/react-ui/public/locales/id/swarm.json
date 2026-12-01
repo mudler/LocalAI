@@ -203,6 +203,7 @@
     "threshold": "Ambang memori",
     "thresholdOff": "Mati ({{pct}}% saat aktif)",
     "swap": "Tukar model saat memori penuh",
+    "memoryEviction": "Lepas model menganggur untuk model baru",
     "noLimit": "Tanpa batas",
     "none": "Tidak ada",
     "on": "Aktif",

@@ -159,6 +159,10 @@ type RegisterNodeRequest struct {
 	MaxActiveBackends        *int     `json:"max_active_backends,omitempty"`
 	MemoryReclaimerThreshold *float64 `json:"memory_reclaimer_threshold,omitempty"`
 	ModelSwap                *bool    `json:"model_swap,omitempty"`
+	// DistributedMemoryEviction allows or forbids unloading idle models on
+	// this node for a model with an advisory size estimate. Nil: the
+	// cluster setting.
+	DistributedMemoryEviction *string `json:"distributed_memory_eviction,omitempty"`
 	// UnifiedMemory says the worker's GPU shares the system memory.
 	UnifiedMemory bool `json:"unified_memory,omitempty"`
 	// Version is the LocalAI build version reported by the worker at
@@ -896,6 +900,11 @@ func workerLimits(req RegisterNodeRequest) nodes.NodeLimits {
 		MaxActiveBackends:        req.MaxActiveBackends,
 		MemoryReclaimerThreshold: req.MemoryReclaimerThreshold,
 		ModelSwap:                req.ModelSwap,
+	}
+	if v := req.DistributedMemoryEviction; v != nil {
+		if mode, err := nodes.ParseMemoryEviction(*v); err == nil && mode != nodes.MemoryEvictionInherit {
+			l.DistributedMemoryEviction = &mode
+		}
 	}
 	if req.VRAMBudget != "" {
 		b := req.VRAMBudget
@@ -1743,7 +1752,7 @@ func GetNodeLimitsEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 // and win over the worker's env and the cluster settings.
 //
 // @Summary Override a node's memory limits
-// @Description Sets max_active_backends (models kept loaded on the node, 0 = no limit), vram_budget ("80%" or "12GB"; empty clears that override), memory_reclaimer_threshold (0 to 1) and model_swap for one node. A key left out keeps its value. Returns the effective limits. Admin only.
+// @Description Sets max_active_backends (models kept loaded on the node, 0 = no limit), vram_budget ("80%" or "12GB"; empty clears that override), memory_reclaimer_threshold (0 to 1), model_swap and distributed_memory_eviction (allow, never or inherit) for one node. A key left out keeps its value. Returns the effective limits. Admin only.
 // @Tags Nodes
 // @Param id path string true "Node ID"
 // @Param request body nodes.NodeLimits true "overrides to set"

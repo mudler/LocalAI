@@ -203,6 +203,7 @@
     "threshold": "Umbral de memoria",
     "thresholdOff": "Desactivado ({{pct}}% cuando está activo)",
     "swap": "Cambiar modelos cuando la memoria esté llena",
+    "memoryEviction": "Descargar modelos inactivos para los nuevos",
     "noLimit": "Sin límite",
     "none": "Ninguno",
     "on": "Activado",

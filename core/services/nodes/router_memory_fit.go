@@ -59,6 +59,21 @@ func freeVRAM(n *BackendNode) uint64 {
 // planned for eviction (a concurrency-group conflict): on its node it is
 // counted first, so the plan does not pick another replica in its place.
 func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, false)
+}
+
+// planAdvisoryMemoryFit is planMemoryFit for an advisory size estimate, one
+// read from a local weight file. It plans only on nodes whose policy allows
+// distributed_memory_eviction (the node's own value, else the cluster
+// setting), and only with replicas that serve no request, even with
+// force_eviction_when_busy: the estimate can be too high, and a guess must
+// not interrupt a request. The order and the protections are those of every
+// other eviction (evictionOrder, evictableReplicas, model_swap).
+func (r *SmartRouter) planAdvisoryMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, true)
+}
+
+func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, advisory bool) (*memoryFitPlan, error) {
 	if r.db == nil {
 		return nil, nil // no row locks, so no safe eviction
 	}
@@ -78,6 +93,9 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 	var best *memoryFitPlan
 	for i := range nodes {
 		n := &nodes[i]
+		if advisory && !r.nodePolicy(n).DistributedMemoryEviction {
+			continue
+		}
 		ceiling := nodeMemoryCeiling(n)
 		if ceiling < need {
 			continue // even empty, this node cannot hold the model
@@ -111,7 +129,8 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 		if !r.nodePolicy(n).ModelSwap {
 			continue // nothing may be unloaded on this node for a load
 		}
-		if err := r.evictableReplicas(db.Model(&NodeModel{}), []string{n.ID}).
+		force := r.forceEviction() && !advisory
+		if err := r.evictableReplicasOf(db.Model(&NodeModel{}), []string{n.ID}, force).
 			Order(r.evictionOrder()).
 			Find(&evictable).Error; err != nil {
 			return nil, fmt.Errorf("listing evictable replicas on node %s: %w", n.Name, err)
@@ -182,20 +201,35 @@ func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replic
 		}
 	}
 	if len(room.memory) > 0 && r.stillShortOfMemory(ctx, p) {
+		evicted := make([]NodeModel, 0, len(room.memory))
 		for _, nm := range room.memory {
+			if room.advisory {
+				// The estimate is advisory: a replica that took a request
+				// stays, and the load goes ahead with the room there is.
+				if r.evictReplicaOf(ctx, nm, false) {
+					evicted = append(evicted, nm)
+				} else {
+					xlog.Info("A replica chosen for eviction is no longer idle; keeping it and loading the model anyway, as its size estimate is advisory",
+						"model", modelID, "node", p.node.Name, "replica_of", nm.ModelName)
+				}
+				continue
+			}
 			if !r.evictReplica(ctx, nm) {
 				xlog.Info("A replica chosen for eviction is no longer idle; not placing the model on a node without room",
 					"model", modelID, "node", p.node.Name, "replica_of", nm.ModelName)
 				return insufficientMemoryError(modelID, p.estimatedVRAM)
 			}
+			evicted = append(evicted, nm)
 		}
-		evicted := make([]string, 0, len(room.memory))
-		for _, nm := range room.memory {
-			evicted = append(evicted, nm.ModelName)
+		if len(evicted) > 0 {
+			reason := "size estimate"
+			if room.advisory {
+				reason = "size estimate from the weight file (distributed_memory_eviction)"
+			}
+			xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
+				"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
+				"evicted", replicaModelNames(evicted), "reason", reason)
 		}
-		xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
-			"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
-			"evicted", slices.Compact(slices.Sorted(slices.Values(evicted))))
 	}
 	if room.lru == nil {
 		return nil
@@ -250,9 +284,15 @@ func (r *SmartRouter) stillShortOfMemory(ctx context.Context, p *replicaPlacemen
 // the LRU eviction, so a replica that took a request since the plan was made
 // stays.
 func (r *SmartRouter) evictReplica(ctx context.Context, nm NodeModel) bool {
+	return r.evictReplicaOf(ctx, nm, r.forceEviction())
+}
+
+// evictReplicaOf is evictReplica with the force_eviction_when_busy choice
+// given (see evictableReplicasOf).
+func (r *SmartRouter) evictReplicaOf(ctx context.Context, nm NodeModel, force bool) bool {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row NodeModel
-		if err := r.evictableReplicas(tx.Clauses(clause.Locking{Strength: "UPDATE"}), []string{nm.NodeID}).
+		if err := r.evictableReplicasOf(tx.Clauses(clause.Locking{Strength: "UPDATE"}), []string{nm.NodeID}, force).
 			Where("node_models.id = ?", nm.ID).
 			First(&row).Error; err != nil {
 			return err
@@ -293,6 +333,16 @@ func (r *SmartRouter) memoryUnknownNodes(ctx context.Context, candidateNodeIDs [
 		out = append(out, n.ID)
 	}
 	return out, nil
+}
+
+// replicaModelNames lists the model names of replicas, sorted and without
+// repeats, for a log line.
+func replicaModelNames(nms []NodeModel) []string {
+	names := make([]string, 0, len(nms))
+	for _, nm := range nms {
+		names = append(names, nm.ModelName)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(names)))
 }
 
 // insufficientMemoryError is the retryable answer when no node can hold a model.

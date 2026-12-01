@@ -60,7 +60,7 @@ var _ = Describe("Node HTTP handlers", func() {
 	Describe("RegisterNodeEndpoint", func() {
 		It("binds, persists, and lists CPU telemetry", func() {
 			e := echo.New()
-			body := `{"name":"cpu-worker","address":"10.0.0.9:50051","cpu_logical_cores":12,"cpu_usage_percent":145,"cpu_load_1":2.5,"default_threads":6}`
+			body := `{"name":"cpu-worker","address":"10.0.0.9:50051","cpu_logical_cores":12,"cpu_usage_percent":145,"cpu_load_1":2.5,"default_threads":6,"distributed_memory_eviction":"never"}`
 			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
 			req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 			rec := httptest.NewRecorder()
@@ -74,6 +74,7 @@ var _ = Describe("Node HTTP handlers", func() {
 			Expect(node.CPUUsagePercent).To(Equal(float64(100)))
 			Expect(node.CPULoad1).To(Equal(2.5))
 			Expect(node.DefaultThreads).To(Equal(6))
+			Expect(node.WorkerLimits().DistributedMemoryEviction).To(HaveValue(Equal("never")))
 
 			listRecorder := httptest.NewRecorder()
 			listContext := e.NewContext(httptest.NewRequest(http.MethodGet, "/api/nodes", nil), listRecorder)
@@ -85,6 +86,8 @@ var _ = Describe("Node HTTP handlers", func() {
 				HaveKeyWithValue("cpu_logical_cores", float64(12)),
 				HaveKeyWithValue("cpu_usage_percent", float64(100)),
 				HaveKeyWithValue("cpu_load_1", 2.5),
+				// One value in force per node, and where it comes from.
+				HaveKeyWithValue("distributed_memory_eviction", map[string]any{"allowed": false, "source": "worker"}),
 			))
 		})
 

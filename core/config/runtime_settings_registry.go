@@ -252,6 +252,10 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.ModelSwap },
 		func(o *ApplicationConfig) bool { return !o.DisableModelSwap },
 		func(o *ApplicationConfig, v bool) { o.DisableModelSwap = !v }),
+	field("distributed_memory_eviction",
+		func(s *RuntimeSettings) **bool { return &s.DistributedMemoryEviction },
+		func(o *ApplicationConfig) bool { return o.DistributedMemoryEviction },
+		func(o *ApplicationConfig, v bool) { o.DistributedMemoryEviction = v }),
 
 	// Performance.
 	field("threads",

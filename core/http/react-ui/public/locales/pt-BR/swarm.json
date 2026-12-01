@@ -203,6 +203,7 @@
     "threshold": "Limite de memória",
     "thresholdOff": "Desligado ({{pct}}% quando ligado)",
     "swap": "Trocar modelos quando a memória estiver cheia",
+    "memoryEviction": "Descarregar modelos ociosos para os novos",
     "noLimit": "Sem limite",
     "none": "Nenhum",
     "on": "Ligado",

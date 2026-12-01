@@ -203,6 +203,7 @@
     "threshold": "Soglia di memoria",
     "thresholdOff": "Disattivata ({{pct}}% se attiva)",
     "swap": "Scambia i modelli quando la memoria è piena",
+    "memoryEviction": "Scarica i modelli inattivi per quelli nuovi",
     "noLimit": "Nessun limite",
     "none": "Nessuno",
     "on": "Attivo",

@@ -340,6 +340,11 @@ type ApplicationConfig struct {
 	// room. The load waits for the LRU retry window, then fails with a
 	// retryable 503. Stored negated so the zero value keeps swap on.
 	DisableModelSwap bool
+	// DistributedMemoryEviction lets the distributed scheduler unload idle
+	// models on a node to make room for a model whose size estimate is read
+	// from its local weight file. Such an estimate can be too high, so it
+	// never refuses a load; without this setting it does not evict either.
+	DistributedMemoryEviction bool
 
 	// ModelLoadFailureCooldown is the base cooldown applied after a model load
 	// fails: new load attempts for that model are refused (HTTP 503 + Retry-After)
@@ -973,6 +978,13 @@ func WithForceEvictionWhenBusy(enabled bool) AppOption {
 func WithSizeAwareEviction(enabled bool) AppOption {
 	return func(o *ApplicationConfig) {
 		o.SizeAwareEviction = enabled
+	}
+}
+
+// WithDistributedMemoryEviction sets ApplicationConfig.DistributedMemoryEviction.
+func WithDistributedMemoryEviction(enabled bool) AppOption {
+	return func(o *ApplicationConfig) {
+		o.DistributedMemoryEviction = enabled
 	}
 }
 

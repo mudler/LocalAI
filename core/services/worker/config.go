@@ -117,9 +117,10 @@ type Config struct {
 	// The memory settings of this node. Each one, when set, wins over the
 	// cluster value of Settings > Models in memory for this node; an admin
 	// override on the Nodes page wins over it. Empty: the cluster value.
-	MaxActiveBackends        string `env:"LOCALAI_MAX_ACTIVE_BACKENDS" help:"Models kept loaded on this node (0 = no limit). Empty uses the cluster setting." group:"registration"`
-	ModelSwap                string `env:"LOCALAI_MODEL_SWAP" help:"true or false: unload the least recently used idle model on this node to make room for another. Empty uses the cluster setting." group:"registration"`
-	MemoryReclaimerThreshold string `env:"LOCALAI_MEMORY_RECLAIMER_THRESHOLD" help:"Memory use (0 to 1) above which idle models on this node are unloaded. Empty uses the cluster setting." group:"registration"`
+	MaxActiveBackends         string `env:"LOCALAI_MAX_ACTIVE_BACKENDS" help:"Models kept loaded on this node (0 = no limit). Empty uses the cluster setting." group:"registration"`
+	ModelSwap                 string `env:"LOCALAI_MODEL_SWAP" help:"true or false: unload the least recently used idle model on this node to make room for another. Empty uses the cluster setting." group:"registration"`
+	DistributedMemoryEviction string `env:"LOCALAI_DISTRIBUTED_MEMORY_EVICTION" help:"allow or never (true or false): allow or forbid unloading idle models on this node to make room for a model whose size estimate is read from its weight file. Empty or inherit uses the cluster setting. An admin value set for the node wins over it." group:"registration"`
+	MemoryReclaimerThreshold  string `env:"LOCALAI_MEMORY_RECLAIMER_THRESHOLD" help:"Memory use (0 to 1) above which idle models on this node are unloaded. Empty uses the cluster setting." group:"registration"`
 
 	// Routes are the ways this worker reaches the cluster. Empty derives them
 	// from the other flags (see routes).

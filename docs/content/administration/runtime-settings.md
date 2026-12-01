@@ -71,6 +71,7 @@ Changes to watchdog settings are applied immediately by restarting the watchdog 
 - **LRU Eviction Max Retries**: Maximum number of retries when waiting for busy models to become idle before eviction (default: 30)
 - **LRU Eviction Retry Interval**: Interval between retries when waiting for busy models (default: `1s`)
 - **Swap models when memory is full** (`model_swap`, default on, applies at once): when a new model needs room (the active model limit is reached, or a loaded model holds the same concurrency group), unload the least recently used idle model to make room. When off, LocalAI never unloads a model for another one: the request waits for the LRU retry window (retries x interval) and, if no room frees up, gets `503` with a `Retry-After` header. The idle watchdog and the memory reclaimer still unload models. The flag is `--model-swap` (`--no-model-swap`, environment `LOCALAI_MODEL_SWAP=false`)
+- **Unload idle models to make room for new ones** (`distributed_memory_eviction`, default off, distributed mode only, applies at once): when the size of a model comes from its weight file and no worker node has that much free memory, unload least recently used idle models on a node to make room. A model in use is never unloaded, and the next request for an unloaded model loads it again. The load is never refused. A worker can allow or forbid it for its node. The flag is `--distributed-memory-eviction` (environment `LOCALAI_DISTRIBUTED_MEMORY_EVICTION`). See [Eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}})
 
 > **Note:** The "Single Backend" setting is deprecated. Use "Max Active Backends" set to `1` for single-backend behavior.
 
@@ -87,12 +88,13 @@ You can configure these settings via the web UI or through environment variables
 
 #### Memory settings in distributed mode
 
-In distributed mode the settings of **Models in memory** are cluster settings: they are stored once for all frontends (see [Memory settings across frontends]({{%relref "/administration/distributed-mode#memory-settings-across-frontends" %}})) and each one applies to every worker node. The Settings page says so above the group. Four of them can differ per node ([Per-node memory limits]({{%relref "/administration/distributed-mode#per-node-memory-limits" %}})).
+In distributed mode the settings of **Models in memory** are cluster settings: they are stored once for all frontends (see [Memory settings across frontends]({{%relref "/administration/distributed-mode#memory-settings-across-frontends" %}})) and each one applies to every worker node. The Settings page says so above the group. Five of them can differ per node ([Per-node memory limits]({{%relref "/administration/distributed-mode#per-node-memory-limits" %}})).
 
 | Setting | Single mode | Distributed mode |
 |---|---|---|
 | `max_active_backends` (Models kept loaded) | Models loaded on this machine | Models on each node: loaded, loading and staging replicas. Per node |
 | `model_swap` (Swap models when memory is full) | Unload the least recently used idle model for a new one | The same on each node. Off: a full node is skipped; when every node is full the request gets `503` with `Retry-After`. Per node |
+| `distributed_memory_eviction` (Unload idle models to make room for new ones) | No effect | Unload idle models on a node for a model whose size comes from its weight file, when no node has the room. Per node (`allow`, `never` or `inherit`) |
 | `size_aware_eviction` | Unload the largest model first | Unload the largest replica first (size from the load estimate) |
 | `lru_eviction_max_retries`, `lru_eviction_retry_interval` | The wait for a busy model to become idle | The same, capped by the request's own wait. While the scheduler chooses a node, the wait is at most 2.5 seconds when the request (or the replica reconciler) has no deadline |
 | `force_eviction_when_busy` | Unload a model that serves requests | Unload a replica that serves requests |

@@ -712,6 +712,7 @@
     "threshold": "Memory threshold",
     "thresholdOff": "Off ({{pct}}% when on)",
     "swap": "Swap models when memory is full",
+    "memoryEviction": "Unload idle models for new ones",
     "noLimit": "No limit",
     "none": "None",
     "on": "On",

@@ -203,6 +203,7 @@
     "threshold": "Speicherschwelle",
     "thresholdOff": "Aus ({{pct}}% wenn an)",
     "swap": "Modelle tauschen, wenn der Speicher voll ist",
+    "memoryEviction": "Leerlaufende Modelle für neue entladen",
     "noLimit": "Kein Limit",
     "none": "Keins",
     "on": "An",

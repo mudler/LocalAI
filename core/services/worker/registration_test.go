@@ -82,9 +82,18 @@ var _ = Describe("Worker registration body", func() {
 	})
 
 	It("drops a memory setting it cannot read", func() {
-		body := (&Config{MaxActiveBackends: "many", ModelSwap: "perhaps"}).registrationBody()
+		body := (&Config{MaxActiveBackends: "many", ModelSwap: "perhaps", DistributedMemoryEviction: "sometimes"}).registrationBody()
 		Expect(body).ToNot(HaveKey("max_active_backends"))
 		Expect(body).ToNot(HaveKey("model_swap"))
+		Expect(body).ToNot(HaveKey("distributed_memory_eviction"))
+	})
+
+	It("reports the node's eviction for memory as allow or never, and inherit as nothing", func() {
+		for env, want := range map[string]string{"allow": "allow", "true": "allow", "never": "never", "false": "never", "Never": "never"} {
+			Expect((&Config{DistributedMemoryEviction: env}).registrationBody()).To(HaveKeyWithValue("distributed_memory_eviction", want), env)
+		}
+		Expect((&Config{DistributedMemoryEviction: "inherit"}).registrationBody()).ToNot(HaveKey("distributed_memory_eviction"))
+		Expect((&Config{}).registrationBody()).ToNot(HaveKey("distributed_memory_eviction"))
 	})
 
 	It("includes the VRAM budget in the registration body when set", func() {

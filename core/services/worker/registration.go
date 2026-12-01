@@ -329,6 +329,16 @@ func (cfg *Config) addMemoryLimits(body map[string]any) {
 			xlog.Warn("Ignoring LOCALAI_MODEL_SWAP: not true or false", "value", v)
 		}
 	}
+	if v := strings.ToLower(strings.TrimSpace(cfg.DistributedMemoryEviction)); v != "" && v != "inherit" {
+		switch v {
+		case "allow", "true", "on", "1":
+			body["distributed_memory_eviction"] = "allow"
+		case "never", "false", "off", "0":
+			body["distributed_memory_eviction"] = "never"
+		default:
+			xlog.Warn("Ignoring LOCALAI_DISTRIBUTED_MEMORY_EVICTION: not allow, never or inherit", "value", v)
+		}
+	}
 	if v := strings.TrimSpace(cfg.MemoryReclaimerThreshold); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 && f <= 1 {
 			body["memory_reclaimer_threshold"] = f

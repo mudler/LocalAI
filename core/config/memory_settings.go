@@ -23,7 +23,7 @@ var MemorySettingKeys = append([]string{
 	"memory_reclaimer_enabled", "memory_reclaimer_threshold",
 	"force_eviction_when_busy", "size_aware_eviction",
 	"lru_eviction_max_retries", "lru_eviction_retry_interval",
-	"model_swap", "vram_budget",
+	"model_swap", "vram_budget", "distributed_memory_eviction",
 }, PromptCacheSettingKeys...)
 
 // PromptCacheSettingKeys are the settings of the disk tier of the prompt

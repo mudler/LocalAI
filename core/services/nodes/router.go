@@ -1490,6 +1490,11 @@ type replicaPlacement struct {
 type roomPlan struct {
 	// memory lists the idle replicas on the node to evict for GPU memory.
 	memory []NodeModel
+	// advisory says memory was planned for an advisory size estimate (read
+	// from a local weight file). It evicts only replicas that serve no
+	// request, and a replica that stopped being idle does not refuse the
+	// load: the estimate can be too high.
+	advisory bool
 	// lru is the idle replica on the node to evict for capacity when no node
 	// was free, or for a replica slot.
 	lru *NodeModel
@@ -1637,12 +1642,16 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 	// memoryEvict is the eviction that makes room on the node selectNode
 	// returned, when it chose a node only because evicting frees enough memory.
 	var memoryEvict []NodeModel
+	// advisoryEvict says memoryEvict was planned for an advisory estimate:
+	// it takes only idle replicas and never refuses the load.
+	advisoryEvict := false
 	selectNode := func(candidateNodeIDs []string) *BackendNode {
 		var candidate *BackendNode
 		var selErr error
 		selectErr = nil
 		memoryShort = false
 		memoryEvict = nil
+		advisoryEvict = false
 		if estimatedVRAM > 0 {
 			// With a size estimate the model goes only where it fits: a node
 			// with that much free GPU memory now, a node where evicting idle
@@ -1663,6 +1672,24 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 				return nil
 			}
 			if advisoryEstimate {
+				// Evict for the estimate only on a node that allows it
+				// (distributed_memory_eviction). When no node can make
+				// room, the old placement applies: the estimate can be too
+				// high, so it never refuses the load.
+				plan, perr := r.planAdvisoryMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict)
+				if perr != nil {
+					xlog.Warn("Could not plan an eviction to make room for a model", "model", modelID, "error", perr)
+				} else if plan != nil {
+					memoryEvict = plan.evict
+					advisoryEvict = true
+					if len(plan.evict) > 0 {
+						xlog.Info("No node has the free memory the model's weight file suggests; planning to evict idle models",
+							"model", modelID, "node", plan.node.Name, "required_vram", vram.FormatBytes(estimatedVRAM),
+							"free_vram", vram.FormatBytes(freeVRAM(&plan.node)), "evict", replicaModelNames(plan.evict))
+					}
+					node := plan.node
+					return &node
+				}
 				return r.selectByLoad(ctx, candidateNodeIDs, &selectErr)
 			}
 			plan, perr := r.planMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict)
@@ -1726,7 +1753,7 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 		return nil, insufficientMemoryError(modelID, estimatedVRAM)
 	}
 
-	room := roomPlan{memory: memoryEvict, group: groupEvict}
+	room := roomPlan{memory: memoryEvict, advisory: advisoryEvict, group: groupEvict}
 
 	// 4. Preemptive eviction: if no suitable node found, plan to evict the LRU
 	// model with zero in-flight, and place the replica on its node. A model
@@ -2964,6 +2991,13 @@ func (r *SmartRouter) planLRUEvictionOf(ctx context.Context, candidateNodeIDs, m
 // candidateNodeIDs means every node. Both the LRU eviction and the memory-fit
 // eviction plan use it, so the two can never disagree about what is protected.
 func (r *SmartRouter) evictableReplicas(db *gorm.DB, candidateNodeIDs []string) *gorm.DB {
+	return r.evictableReplicasOf(db, candidateNodeIDs, r.forceEviction())
+}
+
+// evictableReplicasOf is evictableReplicas with the force_eviction_when_busy
+// choice given: with force false, a replica serving a request is never
+// evictable.
+func (r *SmartRouter) evictableReplicasOf(db *gorm.DB, candidateNodeIDs []string, force bool) *gorm.DB {
 	// The replica-floor guard matches a rule to a replica through
 	// sc.target_model, so a rule keyed by an alias protects the model the
 	// alias points at. It falls back to sc.model_name when the stored target
@@ -2983,7 +3017,7 @@ func (r *SmartRouter) evictableReplicas(db *gorm.DB, candidateNodeIDs []string) 
          AND (NOT EXISTS (SELECT 1 FROM model_config_states mcs2 WHERE mcs2.model_name = nm2.model_name)
               OR nm2.config_revision = (SELECT mcs3.config_revision FROM model_config_states mcs3 WHERE mcs3.model_name = nm2.model_name)))
        > COALESCE((SELECT MAX(sc2.min_replicas) FROM model_scheduling_configs sc2 WHERE COALESCE(NULLIF(sc2.target_model, ''), sc2.model_name) = node_models.model_name), 1)
-  )`, r.forceEviction(), "loaded", StatusHealthy)
+  )`, force, "loaded", StatusHealthy)
 	if len(candidateNodeIDs) > 0 {
 		q = q.Where("node_models.node_id IN ?", candidateNodeIDs)
 	}

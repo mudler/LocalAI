@@ -222,6 +222,14 @@ the model, draining a node - still applies to pinned models. Note that if
 every idle model on the cluster is pinned, a new model's load waits for
 capacity instead of evicting one.
 
+In distributed mode the scheduler sizes a model before it places it. A size
+read from the model's own weight file is only a guide, so with no node that
+has the room the model loads beside the others by default. Turn on
+[eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}})
+(`--distributed-memory-eviction`, or `LOCALAI_DISTRIBUTED_MEMORY_EVICTION` per
+worker) to unload idle models there first: a model of the same group first,
+then the least recently used, as single-node mode does.
+
 `concurrency_groups` composes with `NodeSelector` (which decides *which
 nodes* a model is eligible for) - the two filters apply in sequence. Use
 `NodeSelector` to target hardware classes; use `concurrency_groups` to keep
@@ -436,6 +444,25 @@ It takes an absolute amount only (`40GB`, `48GiB`, `40000MB`, or raw bytes), rep
 The budget is exposed in the **Settings** page under the **Performance** section as **VRAM Budget**, so you can change it without editing flags or restarting from scratch. It is live-editable and persists to the runtime settings.
 
 ### Distributed mode
+
+The settings on this page apply to each worker node in distributed mode (see
+[Memory settings in distributed mode]({{%relref "/administration/runtime-settings#memory-settings-in-distributed-mode" %}})).
+One thing differs: when the size of a model comes from its weight file and no
+node has that much free memory, the scheduler does not unload models to make
+room unless you allow it. Three layers decide:
+
+1. the cluster switch `distributed_memory_eviction` (`--distributed-memory-eviction`, default off);
+2. the node's own value, `allow`, `never` or `inherit`, from the worker's
+   `LOCALAI_DISTRIBUTED_MEMORY_EVICTION` or an admin override, which wins over
+   the cluster switch in both directions;
+3. the eviction settings above (group peers first, then least recently used,
+   `size_aware_eviction`, pinned models, the memory threshold), which decide
+   what goes.
+
+A model that serves a request is never unloaded for this, and the load is
+never refused. For example, with the switch on and two idle 20 GB models on a
+48 GB node, a 25 GB model pinned to that node unloads the older one and loads
+there. See [Eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}}).
 
 The same `LOCALAI_VRAM_BUDGET` / `--vram-budget` applies to distributed worker nodes (`local-ai worker ...`), where it caps the VRAM the scheduler will use for per-node placement. Admins can also set a per-node budget live from the node UI (or the admin API); see [Distributed Mode]({{%relref "/administration/distributed-mode#per-node-vram-budget" %}}).
 

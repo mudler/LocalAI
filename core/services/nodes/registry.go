@@ -438,6 +438,23 @@ type NodeWithExtras struct {
 	// still on it: they serve until a replacement loads elsewhere, the model no
 	// longer needs them, or the drain deadline passes. Zero on any other node.
 	LeavingReplicas int `json:"leaving_replicas,omitempty"`
+	// MemoryEviction is whether the scheduler may unload idle models on the
+	// node for a model with an advisory size estimate, and where that value
+	// comes from (see NodePolicy).
+	MemoryEviction NodeMemoryEviction `json:"distributed_memory_eviction"`
+}
+
+// NodeMemoryEviction is the distributed_memory_eviction value in force on a
+// node: one value, and its source (override, worker or cluster).
+type NodeMemoryEviction struct {
+	Allowed bool   `json:"allowed"`
+	Source  string `json:"source"`
+}
+
+// memoryEvictionOf is the NodeMemoryEviction of n.
+func (r *NodeRegistry) memoryEvictionOf(n *BackendNode) NodeMemoryEviction {
+	p := r.NodePolicy(n)
+	return NodeMemoryEviction{Allowed: p.DistributedMemoryEviction, Source: p.Sources["distributed_memory_eviction"]}
 }
 
 // leavingReplicas is the LeavingReplicas of a node with loaded replicas.
@@ -1634,6 +1651,7 @@ func (r *NodeRegistry) GetWithExtras(ctx context.Context, nodeID string) (*NodeW
 		Labels:          labels,
 		LoadHistory:     r.loadHist.snapshot(nodeID),
 		LeavingReplicas: leavingReplicas(node.Status, int(modelCount)),
+		MemoryEviction:  r.memoryEvictionOf(node),
 	}, nil
 }
 
@@ -3228,6 +3246,7 @@ func (r *NodeRegistry) ListWithExtras(ctx context.Context) ([]NodeWithExtras, er
 			Labels:          labelsMap[n.ID],
 			LoadHistory:     r.loadHist.snapshot(n.ID),
 			LeavingReplicas: leavingReplicas(n.Status, countMap[n.ID]),
+			MemoryEviction:  r.memoryEvictionOf(&nodes[i]),
 		}
 	}
 	return result, nil

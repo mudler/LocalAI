@@ -17643,7 +17643,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Sets max_active_backends (models kept loaded on the node, 0 = no limit), vram_budget (\"80%\" or \"12GB\"; empty clears that override), memory_reclaimer_threshold (0 to 1) and model_swap for one node. A key left out keeps its value. Returns the effective limits. Admin only.",
+                "description": "Sets max_active_backends (models kept loaded on the node, 0 = no limit), vram_budget (\"80%\" or \"12GB\"; empty clears that override), memory_reclaimer_threshold (0 to 1), model_swap and distributed_memory_eviction (allow, never or inherit) for one node. A key left out keeps its value. Returns the effective limits. Admin only.",
                 "tags": [
                     "Nodes"
                 ],
@@ -32005,6 +32005,10 @@ const docTemplate = `{
         "nodes.EffectiveLimits": {
             "type": "object",
             "properties": {
+                "distributed_memory_eviction": {
+                    "description": "DistributedMemoryEviction is whether the scheduler may unload idle\nmodels on the node for a model with an advisory size estimate.",
+                    "type": "boolean"
+                },
                 "max_active_backends": {
                     "type": "integer"
                 },
@@ -32031,6 +32035,10 @@ const docTemplate = `{
         "nodes.NodeLimits": {
             "type": "object",
             "properties": {
+                "distributed_memory_eviction": {
+                    "description": "DistributedMemoryEviction allows (MemoryEvictionAllow) or forbids\n(MemoryEvictionNever) unloading idle models on this node to make room\nfor a model whose size estimate is read from its local weight file.\nIn an admin request, MemoryEvictionInherit clears the override.",
+                    "type": "string"
+                },
                 "max_active_backends": {
                     "type": "integer"
                 },
