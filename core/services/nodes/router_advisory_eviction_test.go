@@ -225,6 +225,34 @@ var _ = Describe("Eviction for an advisory size estimate", func() {
 		Expect(replicasOf("old")).To(BeNumerically("==", 1))
 	})
 
+	DescribeTable("names the setting when a load runs out of memory on a node that does not evict",
+		func(global bool, msg string, hinted bool) {
+			policy.DistributedMemoryEviction = global
+			pinTo(nodeA)
+			estimate = 45 * gib // nothing can make room: the load goes ahead and fails
+			backend := &stubBackend{healthResult: true, loadResult: &pb.Result{Success: false, Message: msg}}
+			r := NewSmartRouter(registry, SmartRouterOptions{
+				Unloader: unloader, ClientFactory: &stubClientFactory{client: backend}, DB: db, PinnedResolver: pinned,
+			})
+			r.vramEstimator = func(context.Context, *pb.ModelOptions) uint64 { return estimate }
+
+			_, err := r.ScheduleAndLoadModel(ctx, model, nil)
+
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(msg))
+			if hinted {
+				Expect(err.Error()).To(ContainSubstring("node-a ran out of memory"))
+				Expect(err.Error()).To(ContainSubstring("distributed_memory_eviction"))
+				Expect(err.Error()).To(ContainSubstring("LOCALAI_DISTRIBUTED_MEMORY_EVICTION=allow"))
+			} else {
+				Expect(err.Error()).NotTo(ContainSubstring("distributed_memory_eviction"))
+			}
+		},
+		Entry("out of memory, eviction off", false, "ggml_backend_cuda_buffer_type_alloc_buffer: cudaMalloc failed: out of memory", true),
+		Entry("out of memory, eviction on", true, "ggml_backend_cuda_buffer_type_alloc_buffer: cudaMalloc failed: out of memory", false),
+		Entry("another failure, eviction off", false, "unknown model architecture: 'foo'", false),
+	)
+
 	Context("a model pinned to a full node (the case of #13366)", func() {
 		BeforeEach(func() { pinTo(nodeA) })
 

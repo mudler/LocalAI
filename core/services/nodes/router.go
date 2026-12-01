@@ -596,10 +596,10 @@ func (r *SmartRouter) scheduleAndLoad(ctx context.Context, backendType, tracking
 			if _, owned := ctx.Value(loadOwnershipKey{}).(LoadJobRef); !owned && loadAbandonedOnWorker(err) {
 				r.reapAbandonedLoad(node, trackingKey, replicaIndex)
 			}
-			return nil, fmt.Errorf("loading model %s on node %s: %w", modelName, node.Name, err)
+			return nil, fmt.Errorf("loading model %s on node %s: %w%s", modelName, node.Name, err, r.outOfMemoryHint(node, err.Error()))
 		}
 		if !res.Success {
-			return nil, fmt.Errorf("loading model %s on node %s: %s", modelName, node.Name, res.Message)
+			return nil, fmt.Errorf("loading model %s on node %s: %s%s", modelName, node.Name, res.Message, r.outOfMemoryHint(node, res.Message))
 		}
 	}
 

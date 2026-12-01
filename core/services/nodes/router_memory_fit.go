@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/mudler/LocalAI/pkg/vram"
 	"github.com/mudler/xlog"
@@ -362,6 +363,40 @@ func (r *SmartRouter) announceMemoryEviction(ev MemoryEvictionEvent) {
 	if f := r.onMemoryEviction.Load(); f != nil {
 		go (*f)(ev)
 	}
+}
+
+// outOfMemoryMarkers are the words a backend uses when a load runs out of
+// memory: llama.cpp, ggml (CUDA, HIP, Vulkan, Metal), PyTorch and the CUDA
+// driver.
+var outOfMemoryMarkers = []string{
+	"out of memory", "out_of_memory", "outofmemory",
+	"cudamalloc failed", "hipmalloc failed", "failed to allocate",
+	"insufficient memory", "not enough memory",
+}
+
+// looksOutOfMemory reports whether a load error reads as running out of memory.
+func looksOutOfMemory(msg string) bool {
+	msg = strings.ToLower(msg)
+	for _, m := range outOfMemoryMarkers {
+		if strings.Contains(msg, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// outOfMemoryHint is the text added to a load error that reads as out of
+// memory on a node where eviction for memory is off: the cause and the two
+// ways to turn it on. It is empty for any other error, and when eviction is
+// on (the hint would then point at a setting that is already set).
+func (r *SmartRouter) outOfMemoryHint(node *BackendNode, msg string) string {
+	if node == nil || !looksOutOfMemory(msg) || r.nodePolicy(node).DistributedMemoryEviction {
+		return ""
+	}
+	return fmt.Sprintf(" (node %s ran out of memory, and unloading idle models to make room is off for it: "+
+		"turn on distributed_memory_eviction in Settings, Models in memory, or allow it for this node with "+
+		"PUT /api/nodes/%s/limits {\"distributed_memory_eviction\":\"allow\"} or LOCALAI_DISTRIBUTED_MEMORY_EVICTION=allow on the worker)",
+		node.Name, node.ID)
 }
 
 // replicaModelNames lists the model names of replicas, sorted and without
