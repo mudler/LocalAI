@@ -188,28 +188,28 @@ index 0000000000..ac6d81a28f
 +    return true;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 8856ef2548..af253860da 100644
+index 8856ef2548..62e9976976 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -3257,6 +3257,9 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
-     return 1;
+@@ -3054,6 +3054,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
+     return ggml_type_size(GGML_TYPE_I32)*(ne20*ne21 + ne02);
  }
  
 +// LocalAI: patches/0070, in ggml-metal-localai-moe.cpp
 +bool ggml_metal_localai_moe_fewrow_encode(ggml_metal_library_t lib, ggml_metal_encoder_t enc, const ggml_tensor * op, ggml_metal_buffer_id bid_src0, ggml_metal_buffer_id bid_src1, ggml_metal_buffer_id bid_src2, ggml_metal_buffer_id bid_dst);
 +
- int ggml_metal_op_mul_mat_id(ggml_metal_op_t ctx, int idx) {
+ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
      ggml_tensor * op = ctx->node(idx);
  
-@@ -3525,6 +3528,8 @@ size_t ggml_metal_op_flash_attn_ext_extra_pad(const ggml_tensor * op) {
-                 nb21_pad*ne22*ne23 +
-                 (has_mask ? ggml_type_size(GGML_TYPE_F16)*ne31*ne32*ne33 : 0));
+@@ -3196,6 +3199,8 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
+ 
+             ggml_metal_encoder_dispatch_threadgroups(enc, max_tiles, (ne01 + 63)/64, 1, 128, 1, 1);
          }
 +    } else if (ggml_metal_localai_moe_fewrow_encode(lib, enc, op, bid_src0, bid_src1, bid_src2, bid_dst)) { // LocalAI: patches/0070
 +        // LocalAI: few tokens, the tokens routed to one expert share its weight reads
      } else {
-         //const bool has_kvpad = ne11 % OP_FLASH_ATTN_EXT_NCPSG != 0;
-         const bool has_kvpad = true;
+         auto pipeline = ggml_metal_library_get_pipeline_mul_mv_id(lib, op);
+ 
 diff --git a/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
 new file mode 100644
 index 0000000000..c7c17eeeb1

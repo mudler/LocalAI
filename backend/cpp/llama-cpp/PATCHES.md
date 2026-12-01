@@ -375,14 +375,14 @@ not.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
-| M1 | `ggml_metal_localai_moe_fewrow_encode` in `ggml-metal-ops.cpp` | In `ggml_metal_op_mul_mat_id`, an `else if` between the `use_mm` branch and the upstream mat-vec branch: when the helper encodes the op, the upstream branch is skipped. Plus the prototype above the function. |
+| M1 | `ggml_metal_localai_moe_fewrow_encode` in `ggml-metal-ops.cpp` | In `ggml_metal_op_mul_mat_id_impl` (a static function; `ggml_metal_op_mul_mat_id` is only a wrapper since llama.cpp 75bfc7de2e), an `else if` between the `use_mm` branch and the upstream mat-vec branch: when the helper encodes the op, the upstream branch is skipped. Plus the prototype above `_impl`. Check on every bump that the hook is in the function that builds `get_pipeline_mul_mv_id`: other `else` branches with similar context exist (the flash attention scratch-size helper), and a patch applied with fuzz can land in the wrong one. |
 | M2 | `localai_moe_fewrow` in `ggml-metal-device.m` | One `X(...)` entry in `GGML_METAL_LIBS`, so the kernel file is compiled and its functions are indexed. |
 | M3 | `ggml-metal-localai-moe.cpp`, `localai_moe_fewrow.metal` in `ggml-metal/CMakeLists.txt` | The host file in `ggml_add_backend_library` and the kernel in `METALLIB_KERNEL_SOURCES`. |
 | M4 | `LocalAI: patches/0070` in `tests/test-backend-ops.cpp`, from `patches/tests/0070-metal-moe-fewrow-tests.diff` (not applied by `prepare.sh`) | Eval cases (Q8_0 on 4 experts, so tokens share experts, 8 to 31 tokens, broadcast and skipped slots) and perf cases (Q8_0 and Q4_K, 64 experts top-8 and 8 experts top-2, 1 to 31 tokens). |
 
 Upstream invariants it relies on. Check them after a bump:
 
-1. `ggml_metal_op_mul_mat_id` ends with `if (use_mm) {...} else {mat-vec}`
+1. The function that dispatches `MUL_MAT_ID` (`ggml_metal_op_mul_mat_id_impl` at the pin; `ggml_metal_op_mul_mat_id` before the wrapper split) ends with `if (use_mm) {...} else {mat-vec}`
    and the mat-vec branch is `kernel_mul_mv_id` with one threadgroup per
    (row block, pair). M1 sits between the two branches.
 2. `ggml_metal_kargs_mul_mv_id` has `nei0`, `nei1`, `nbi1`, `ne00`, `ne01`,
