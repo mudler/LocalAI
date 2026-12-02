@@ -26,8 +26,12 @@ async function open(page) {
     }
   })
   await mockChat(page)
-  const chat = { running: true, messages: [{ seq: 1, turn: 1, role: 'user', text: 'make the deck', at: AT }] }
-  await page.route(/\/api\/chats\/n1\/messages(\?.*)?$/, route => route.fulfill({ json: { messages: chat.messages } }))
+  const chat = { hold: null, running: true, messages: [{ seq: 1, turn: 1, role: 'user', text: 'make the deck', at: AT }] }
+  // The record that replaces the live turn comes from this read. A spec that
+  // looks at the folded turn sets chat.hold to a promise, so the live turn
+  // stays until the spec is done with it, however slow the machine is: the
+  // swap otherwise comes a fold (320 ms) after the turn ends.
+  await page.route(/\/api\/chats\/n1\/messages(\?.*)?$/, async route => { await chat.hold; await route.fulfill({ json: { messages: chat.messages } }) })
   await page.route('**/api/chats/n1/tools', route => route.fulfill({ json: { addons: [], servers: [], connectors: [], off: [], builtins: [] } }))
   await page.route('**/api/chats/n1/addons', route => route.fulfill({ json: { addons: [] } }))
   await page.route('**/api/chats/n1', route => route.fulfill({ json: { ...CHAT, running: chat.running } }))
@@ -142,10 +146,11 @@ test.describe('Live turn steps', () => {
   })
 
   test('the line of a finished turn opens the steps again', async ({ page }) => {
-    await open(page)
+    const chat = await open(page)
     await emit(page, 'reasoning', { kind: 'reasoning', text: 'Look first.' })
     await start(page, 'bash', 'ls')
     await end(page, 'bash', 'ls')
+    chat.hold = new Promise(() => {})
     await emit(page, 'turn_end', { kind: 'turn_end' })
     const head = flow(page).locator('.cx-fold__head')
     await expect(head).toHaveAttribute('aria-expanded', 'false')
@@ -156,13 +161,14 @@ test.describe('Live turn steps', () => {
   })
 
   test('a failed call marks the folded line, and opening it shows the call', async ({ page }) => {
-    await open(page)
+    const chat = await open(page)
     await emit(page, 'reasoning', { kind: 'reasoning', text: 'Try it.' })
     await start(page, 'read_file', '/missing')
     await end(page, 'read_file', '/missing', { ok: false, output: 'no such file' })
     await emit(page, 'text', { kind: 'text', text: 'It failed.' })
     const head = flow(page).locator('.cx-fold__head')
     await expect(head.getByTestId('chat-fold-failed')).not.toBeVisible()
+    chat.hold = new Promise(() => {})
     await emit(page, 'turn_end', { kind: 'turn_end' })
     await expect(head.getByTestId('chat-fold-failed')).toHaveText('1 failed')
     await head.evaluate((el) => el.click())
