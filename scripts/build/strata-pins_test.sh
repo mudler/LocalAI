@@ -78,7 +78,8 @@ got=$(make -C "$DIR" -s print-asset-hy4 PKG=linux_x86_64_cuda_cuda12)
 [ "$got" = "$want" ] || fail "Hy4 asset name: want '$want', got '$got'"
 grep -q '"HY4": "strata-hy4"' "$REPO_ROOT/.github/bump_strata.sh" || fail "bump_strata.sh does not read the Hy4 packages"
 # `make engine` fetches the Hy4 packages into engines-hy4/ with the program strata-hy4.
-if ! make -C "$DIR" -n engine BUILD_TYPE=cublas CUDA_MAJOR_VERSION=12 UNAME_S=Linux UNAME_M=x86_64 | grep -q "strata-hy4-${hy4_version}-linux-x86_64-cuda-cuda12.tar.gz.*engines-hy4 strata-hy4"; then
+plan_hy4=$(make -C "$DIR" -n engine BUILD_TYPE=cublas CUDA_MAJOR_VERSION=12 UNAME_S=Linux UNAME_M=x86_64)
+if ! grep -q "strata-hy4-${hy4_version}-linux-x86_64-cuda-cuda12.tar.gz.*engines-hy4 strata-hy4" <<<"$plan_hy4"; then
     fail "make engine does not fetch the Hy4 package into engines-hy4"
 fi
 
@@ -95,7 +96,8 @@ want="strata-inkling-${inkling_version}-linux-x86_64-cuda-cuda12.tar.gz"
 got=$(make -C "$DIR" -s print-asset-inkling PKG=linux_x86_64_cuda_cuda12)
 [ "$got" = "$want" ] || fail "Inkling asset name: want '$want', got '$got'"
 grep -q '"INKLING": "strata-inkling"' "$REPO_ROOT/.github/bump_strata.sh" || fail "bump_strata.sh does not read the Inkling packages"
-if ! make -C "$DIR" -n engine BUILD_TYPE=cublas CUDA_MAJOR_VERSION=12 UNAME_S=Linux UNAME_M=x86_64 | grep -q "strata-inkling-${inkling_version}-linux-x86_64-cuda-cuda12.tar.gz.*engines-inkling strata-inkling"; then
+plan_inkling=$(make -C "$DIR" -n engine BUILD_TYPE=cublas CUDA_MAJOR_VERSION=12 UNAME_S=Linux UNAME_M=x86_64)
+if ! grep -q "strata-inkling-${inkling_version}-linux-x86_64-cuda-cuda12.tar.gz.*engines-inkling strata-inkling" <<<"$plan_inkling"; then
     fail "make engine does not fetch the Inkling package into engines-inkling"
 fi
 # The Python sources of the Inkling family are fetched with the others.
