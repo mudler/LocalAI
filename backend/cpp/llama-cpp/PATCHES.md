@@ -39,6 +39,7 @@ description. `patch` ignores all of it.
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
+| `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; off by default: `LLAMA_LOCALAI_DROP_PAGE_CACHE=1`, or the model option `localai_drop_page_cache:true`, turns it on. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -123,6 +124,24 @@ Measured and not carried (do not add them back without new numbers):
   never adjacent, and a loader change (a group allocation, mmap and the
   repacked and split buffer types left out) is well over the size a LocalAI
   patch should have. Not worth it for the gain.
+
+- Expert weighted sum fused into the MoE down projection (Basalt, claim 2% to 4%):
+  the pin already fuses the router-weight multiply and the sum over the experts
+  into one kernel (`moe-weighted-reduction.cu`, fixed expert order, exact). On
+  Thor, gpt-oss-20b MXFP4 decode with that kernel disabled (all three pairs,
+  `-n 128`) is 56.7, 57.3, 57.2 t/s against 57.3, 57.4, 57.2 with it: the whole
+  fusion is worth 0% to 0.9%, so folding what is left into the down kernel cannot
+  reach 2%. It would also need a sum across the blocks of the down kernel (atomics,
+  a different summation order, so not exact). Not carried.
+- Wide prefill chunks when the server is idle (TensorFold, claim +15% to +23%):
+  the physical batch (`n_ubatch`) is fixed when the context is created, so a
+  server hook cannot widen it later; the idle case is the default batch. The
+  gain is real on Thor and is carried as a default of LocalAI's hardware
+  defaults (`core/config/hardware_defaults.go`, Thor now gets 2048 like GB10),
+  not as a llama.cpp patch. `llama-bench -fa 1 -p 4096`, 4 repeats, ub = b:
+  gpt-oss-20b MXFP4 1714 (512), 1994 (1024), 2118 (2048), 2038 (4096) t/s;
+  Qwen3-8B Q4_K_M 1230, 1290, 1261, 1207 t/s. So 2048 is +23.6% and +2.5%, and
+  4096 is slower than 2048 for both.
 
 Rules for each bump:
 
@@ -767,6 +786,75 @@ not kept.
 
 Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
 expert-grouped MMVQ MoE path.
+
+## Rules for 0020 (drop the page cache after a buffered load)
+
+Scope: `llama_model_loader::load_all_data()` when the load is buffered (no mmap,
+no direct I/O) and one of the buffers it fills belongs to an integrated GPU
+(`GGML_BACKEND_DEVICE_TYPE_IGPU`: CUDA with `prop.integrated`, Vulkan iGPU,
+SYCL iGPU). Linux only; other systems compile the hook to nothing. New file
+`src/localai-page-cache.h`; three hooks in `llama-model-loader.cpp`.
+
+Why: ggml-cuda reports `mmap_support = false` for an integrated GPU, so the
+loader reads every tensor with `read()` into a staging buffer and copies it to
+the device buffer. The kernel keeps what `read()` returned, so after the load
+the page cache holds the whole model file and the device buffers hold a second
+copy, in the same physical memory. The kernel gives page cache back when
+memory runs short, but not always fast enough for a large `cudaMalloc` or a
+second model that loads next. The patch calls `posix_fadvise(POSIX_FADV_DONTNEED)`
+for each tensor right after it was copied and once for the whole file after the
+last tensor (read-ahead brings back pages of tensors that were released before).
+The call is a hint for clean unmapped pages: mapped pages stay (a partial
+offload with mmap does not reach this code) and a failure is ignored. No
+arithmetic changes, so results are identical.
+
+Not covered: a discrete GPU keeps the cache (its weights are in separate
+memory, and a reload of the model is faster from cache); Apple Metal wraps the
+mapped file without a copy, so there is no second copy. When the same model
+loads again, it is read from disk: that is the price of the freed memory.
+
+`LLAMA_LOCALAI_DROP_PAGE_CACHE` (read once per process): unset or `0` runs the
+upstream loader (the default), any other value drops the cache on an integrated
+GPU. The model option `localai_drop_page_cache` writes `1` (`true`) or `0` (`false`).
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| D1 | `localai-page-cache.h` in `llama-model-loader.cpp` | The include. |
+| D2 | `localai_drop_cache` before `read_buf` in `load_all_data()` | The decision, once per call: not mmap, switch on, an integrated GPU among the buffers. |
+| D3 | `the tensor has its own memory now` | The drop of one tensor's range after it was read (not for tensors that come from a mapping). |
+| D4 | `read-ahead brought back pages` | The drop of the whole file after the last tensor. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+- `llama_file::file_id()` and `has_direct_io()` exist and `file_id()` is the file descriptor.
+- `load_all_data()` reads tensors that are not mapped with `file->read_raw*()` in the `else` branch of `from_mapping`, and a tensor has its own memory when the loop turn ends.
+- The CUDA (and Vulkan) backend reports an integrated GPU as `GGML_BACKEND_DEVICE_TYPE_IGPU`.
+
+Upstream watch: ggml-org/llama.cpp#32992 does the same for every buffered load
+(`llama_file::drop_cache()`, called after each tensor and once per file). Drop
+0020 when the pin contains it.
+
+Measurements (Thor, sm_110, 128 GB shared memory; `llama-bench -ngl 99 -p 0 -n 32`,
+the file evicted from the cache before each run, switch on and off alternated, 3
+pairs per model, same binary):
+
+| Model | Page cache after load, off | Page cache after load, on | Lowest free memory during load, off / on | Load time, off / on | Decode tg32 t/s, off / on |
+|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M (5.0 GB) | +4.9 GB | +0.0 GB | 30.1 to 30.5 GB / 34.3 to 35.0 GB | 4.5 s / 5.0 to 5.5 s | 42.0 to 42.3 / 41.7 to 42.0 |
+| gpt-oss-20b MXFP4 (12.1 GB) | +11.8 GB | +0.0 GB | 17.9 to 18.1 GB / 26.2 to 27.8 GB | 7.2 to 7.3 s / 8.4 to 8.7 s | 54.1 to 54.2 / 53.3 to 54.0 |
+
+The patch keeps the whole model file out of the page cache: free memory after the
+load is higher by the size of the file, and the peak during the load by 4 to 9 GB.
+Costs: the load takes about 1 s longer per 5 to 12 GB (a `posix_fadvise` call per
+tensor, and the cache stays cold for the next load of the same file). Decode tg32
+is 0.1% to 1.7% lower with the patch in these runs; the patch runs only during the
+load and no page cache is involved in decode, so this is most likely run-to-run
+noise, but it was lower in all six pairs: re-check on GB10 before relying on it.
+It is a memory saver, not a speed patch, and it is off by default (the rule is
+default on only when exact and faster without slowing anything: the load is
+slower, a reload reads the disk, and the decode flag is unconfirmed). Switch it on
+when memory is the limit. The default flips to on if the GB10 recheck (decode
+with the switch on and off) shows decode unchanged.
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 

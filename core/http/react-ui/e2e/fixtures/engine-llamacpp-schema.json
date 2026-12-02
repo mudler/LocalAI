@@ -1837,6 +1837,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_drop_page_cache",
+      "target": "option",
+      "path": "options",
+      "option": "localai_drop_page_cache",
+      "type": "bool",
+      "default": "off",
+      "doc": "On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_DROP_PAGE_CACHE",
+      "hardware": "Linux, GPU that shares memory with the CPU"
+    },
+    {
       "key": "localai_rdna35_q6k_mmq",
       "target": "option",
       "path": "options",
@@ -2246,6 +2259,7 @@
       "name": "Recommended (default)",
       "description": "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
       "settings": {
+        "localai_drop_page_cache": null,
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
         "localai_moe_group_small": null,
@@ -2262,6 +2276,7 @@
       "name": "Upstream llama.cpp",
       "description": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
       "settings": {
+        "localai_drop_page_cache": false,
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
         "localai_moe_group_small": false,

@@ -36,6 +36,7 @@ int main() {
     const struct { const char * option; const char * env; const char * patch; } expected[] = {
         { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE",            "0014" },
         { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL",      "0016" },
+        { "localai_drop_page_cache",      "LLAMA_LOCALAI_DROP_PAGE_CACHE",      "0020" },
         { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",       "0040" },
         { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
         { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },

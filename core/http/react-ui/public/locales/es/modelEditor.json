@@ -127,6 +127,7 @@
             "options_spec_max_streams": "Pausar el borrador con más de N flujos",
             "options_localai_pdl_stage": "Precarga de pesos en CUDA",
             "options_localai_moe_group_small": "Expertos MoE compartidos en CUDA",
+            "options_localai_drop_page_cache": "Liberar la caché de páginas tras la carga",
             "options_localai_rdna35_q6k_mmq": "Matmul cuantizado Q6_K en ROCm",
             "options_localai_rdna35_fa_wmma_nogqa": "Atención del prompt sin GQA en ROCm",
             "options_localai_metal_moe_fewrow": "Expertos MoE compartidos en Metal",
@@ -560,6 +561,7 @@
         "fieldHints": {
             "options_localai_pdl_stage": "El kernel mat-vec cuantizado precarga sus pesos en la L2 antes de esperar al kernel anterior. Decodificación de un 3 % a un 14 % más rápida en GB10 y cerca de un 6 % en Thor, con resultados idénticos.",
             "options_localai_moe_group_small": "Modelos MoE con 2 a 8 tokens por paso: cada experto se lee una sola vez para todos los tokens enviados a él. Automático lo usa solo con expertos MXFP4 en GB10, donde gpt-oss-20b decodificó de un 6,5 % a un 12,3 % más rápido con 4 a 8 flujos. Activado lo usa con todos los tipos admitidos en cualquier GPU, lo que fue más lento en Thor. Desactivado usa el código original.",
+            "options_localai_drop_page_cache": "En una GPU que comparte memoria con la CPU, un modelo leído desde su archivo deja una segunda copia de los pesos en la caché de páginas. Esta opción descarta esa copia durante la carga, de modo que los pesos ocupan la memoria una sola vez y cabe un modelo o un contexto mayor. Desactivada por defecto: actívala cuando la memoria sea el límite. La carga tarda cerca de un segundo más por cada 5 a 12 GB, y volver a cargar el mismo modelo lee el archivo del disco otra vez.",
             "options_localai_rdna35_q6k_mmq": "Los pesos Q6_K con 257 a 512 tokens de prompt usan el kernel de matmul cuantizado en lugar de una descuantización y un matmul de hipBLAS. Procesamiento del prompt de un 8,7 % a un 10,1 % más rápido con un modelo Q6_K de 8B en Strix Halo.",
             "options_localai_rdna35_fa_wmma_nogqa": "Los modelos sin atención de consulta agrupada (GQA), como OLMoE, ejecutan la atención del prompt en el kernel WMMA de atención flash. Procesamiento del prompt de un 2 % a un 6 % más rápido con OLMoE en Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelos MoE con expertos Q8_0: de 8 a 31 tokens enviados al mismo experto comparten una sola lectura de sus pesos. OLMoE decodificó de 1,5 a 1,7 veces más rápido con 8 a 16 secuencias.",

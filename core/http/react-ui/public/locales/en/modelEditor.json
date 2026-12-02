@@ -163,6 +163,7 @@
             "options_spec_max_streams": "Pause drafting above N streams",
             "options_localai_pdl_stage": "CUDA weight prefetch",
             "options_localai_moe_group_small": "CUDA MoE expert sharing",
+            "options_localai_drop_page_cache": "Free the page cache after load",
             "options_localai_rdna35_q6k_mmq": "ROCm Q6_K quantized matmul",
             "options_localai_rdna35_fa_wmma_nogqa": "ROCm prompt attention without GQA",
             "options_localai_metal_moe_fewrow": "Metal MoE expert sharing",
@@ -596,6 +597,7 @@
         "fieldHints": {
             "options_localai_pdl_stage": "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
             "options_localai_moe_group_small": "MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code.",
+            "options_localai_drop_page_cache": "On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk.",
             "options_localai_rdna35_q6k_mmq": "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo.",
             "options_localai_rdna35_fa_wmma_nogqa": "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
             "options_localai_metal_moe_fewrow": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",

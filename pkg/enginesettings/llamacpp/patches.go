@@ -60,6 +60,13 @@ var PatchSwitches = []PatchSwitch{
 			"On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code.",
 	},
 	{
+		Option: "localai_drop_page_cache", Env: "LLAMA_LOCALAI_DROP_PAGE_CACHE",
+		Patch: "0020-drop-page-cache-after-load.patch", Default: PatchOff, Hardware: "Linux, GPU that shares memory with the CPU",
+		Doc: "On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. " +
+			"This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. " +
+			"Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk.",
+	},
+	{
 		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 		Patch: "0040-hip-rdna35-q6k-mmq.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
 		Doc: "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. " +
