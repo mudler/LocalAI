@@ -50,6 +50,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_moe_group_small":      "LLAMA_LOCALAI_MOE_GROUP_SMALL",
 			"localai_drop_page_cache":      "LLAMA_LOCALAI_DROP_PAGE_CACHE",
 			"localai_fast_sample":          "LLAMA_LOCALAI_FAST_SAMPLE",
+			"localai_graph_arenas":         "LLAMA_LOCALAI_GRAPH_ARENAS",
 			"localai_rdna35_q6k_mmq":       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
 			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",

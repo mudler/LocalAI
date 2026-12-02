@@ -44,6 +44,7 @@ description. `patch` ignores all of it.
 | `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; `LLAMA_LOCALAI_DROP_PAGE_CACHE=0`, or the model option `localai_drop_page_cache:false`, runs the upstream loader. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
+| `0022-graph-arenas-per-topology.patch` | Backport of ggml-org/llama.cpp#31156 (open): the context keeps the graphs of up to 16 to 64 ubatch shapes instead of two, and a decode or speculative verify ubatch smaller than `n_ubatch` gets a scheduler of its own that shares the compute buffers of the main one, so its graph, splits and CUDA graph are reused when the number of streams or drafted tokens changes. Test cases of the pull request left out. `LLAMA_LOCALAI_GRAPH_ARENAS=0`, or the model option `localai_graph_arenas:false`, keeps two graphs on the main scheduler. Drop it when the pin contains #31156. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -112,19 +113,6 @@ Measured and not carried (do not add them back without new numbers):
 - ggml-org/llama.cpp#31022 (Vulkan `mul_mat_vecq` dequant hoist): on Strix
   Halo (RADV gfx1151), Qwen3-8B Q4_K_M decode with 8 sequences is 6% to 8%
   slower; single-stream decode is unchanged.
-- ggml-org/llama.cpp#31156 (graph arenas per topology, head
-  `cd9748c6906b3758e016647ccaeb0d98737e4004`): keeps up to 16-64 built graphs,
-  one per batch shape, with schedulers that share the compute buffers, instead
-  of 2. With a draft model the CUDA graph captures dropped from 75 to 24 in a
-  profile and the GPU idle time from 9.7% to 4.4%, but end to end the change is
-  small, for about 600 changed lines in `llama-context.cpp`, `llama-graph.cpp`
-  and `ggml-backend.cpp`. `llama-server -np 8`, Qwen3-8B Q4_K_M, medians of 3
-  alternated rounds, on / off: Qwen3-0.6B draft with a fixed `n_max` 8, 1
-  stream: GB10 +5.1% (spread 44 to 51 tok/s), Thor +1.2%; plain decode with 4
-  and 8 streams: GB10 +0.5% / +1.6%, Thor +0.4% / -0.3%; Ornith-1.5-35B-A3B
-  with `draft-mtp`, 1 stream: GB10 +1.2%, Thor -1.9%; `llama-batched-bench`
-  decode with 1 to 8 sequences: -0.4% to +0.6% on GB10, -0.2% to +1.7% on
-  Thor. Outputs identical. Take it when it lands upstream.
 - Segmented CUDA graph capture: already upstream (ggml-org/llama.cpp#30804,
   `GGML_CUDA_GRAPH_CHUNK_SIZE`, 512 nodes by default), so there is nothing to
   backport. Other chunk sizes on GB10, Ornith-1.5-35B-A3B with `draft-mtp`,
@@ -1597,6 +1585,95 @@ repeatable loss of more than about 3%; the Thor rerun has not run yet. If it
 confirms the loss, keep the drafters' samplers (`common/speculative.cpp`:
 top-k alone, or top-k then temperature) on the upstream path in
 `localai_fast_sample_init()`. `LLAMA_LOCALAI_FAST_SAMPLE=0` turns the patch off.
+
+## Rules for 0022 (graph arenas per ubatch shape, backport of #31156)
+
+Scope: `src/llama-context.cpp` and `.h`, `src/llama-graph.h`,
+`ggml/src/ggml-backend.cpp`, `ggml/src/ggml-alloc.c` and their headers. The
+pull request is at head `cd9748c6906b3758e016647ccaeb0d98737e4004`; the patch
+is its source part, regenerated on the pin and the patches before it, without
+the `tests/test-alloc.cpp` cases.
+
+Upstream keeps two built graphs (`gf_res_prev[n_outputs > 0]`). When the
+shape of the ubatch changes, as it does at every step of speculative decoding
+(the number of drafted tokens changes) and whenever a stream starts or ends,
+the graph is rebuilt, split again and its CUDA graph captured again. The pull
+request keeps an LRU of graph arenas, one per topology, up to
+`clamp(8 * n_seq_max, 16, 64)`. A ubatch of `n_ubatch` tokens runs on the main
+scheduler as before; a smaller one gets a scheduler of its own, created on
+first use, that allocates its graph in the compute buffers of the main
+scheduler (`ggml_backend_sched_share_buffers()`); `ggml_backend_sched_acquire()`
+tells whether another scheduler allocated in those buffers since, in which
+case the graph is allocated again (the graph itself is kept).
+
+LocalAI changes, in `llama-context.cpp`:
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| A1 | `localai_graph_arenas_mode()` before the `llama_context` constructor | `LLAMA_LOCALAI_GRAPH_ARENAS`, read once per process: `0` off, `1` (unset) the default, `2` the pull request as it is. |
+| A2 | `LLAMA_LOCALAI_GRAPH_ARENAS=0 keeps two graphs` in the constructor | Off: two arenas, both on the main scheduler. |
+| A3 | `a prompt ubatch (not every token is an output)` in `process_ubatch()` | Mode `1`: a ubatch where not every token is an output (a prompt) runs on the main scheduler. |
+
+Why A3: a prompt ubatch rarely repeats its shape, so the scheduler the pull
+request creates for it is set up and not used again. In
+`llama-batched-bench` (128-token prompts) that made prompt processing 3.4%
+slower at 1 and 2 sequences, about 4 ms per prompt. Decode and speculative
+verify ubatches output every token, so they keep their arenas. A prompt still
+takes an arena slot for its graph (the LRU evicts it first, as it is not used
+again).
+
+Off (`0`) is not byte-for-byte upstream: the two graphs are picked by topology
+(LRU) instead of by `n_outputs > 0`, both on the main scheduler. The graphs
+and the results are the same; only which of the two is rebuilt can differ.
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `process_ubatch()` builds, allocates and computes one ubatch, and
+   `n_outputs` holds the number of output rows of that ubatch when it runs
+   (set in `decode()` before the call).
+2. Every user of the built graph's scheduler outside `process_ubatch()` goes
+   through `llm_graph_result::get_sched()` (the pull request changes the
+   `sched.get()` calls in `decode()`, `encode()` and `extract_layer_inputs()`).
+   A new `ggml_backend_sched_get_tensor_backend(sched.get(), ...)` on an
+   output tensor after a bump must change too.
+3. `sched_reserve()` and `memory_update()` reset the graph results; the patch
+   also drops the arena schedulers there, because they share the buffers of
+   the main scheduler that is replaced.
+4. Other patches on the same files: 0018 and 0019 (`llama-context.cpp`,
+   `ggml-backend.cpp`) apply before 0022, 0082 (`llama-context.cpp`) after it.
+   Regenerate 0022 on top of 0018 and 0019, and check that 0082 still applies
+   without fuzz.
+
+Measured on NVIDIA GB10 with `llama-server -np 8 -c 32768 -fa on`, Qwen3-8B
+Q4_K_M, 8 prose prompts of 192 tokens per round, alternated rounds, total
+tokens per second, medians (spread), switch off (`0`) / on (`1`), fast sampling
+(0021) on in both:
+
+| Setup | Off / on | Faster rounds | Outputs at 1 stream |
+|---|---|---|---|
+| Qwen3-0.6B draft, fixed `n_max` 8, 1 stream | 45.1 [42.7-50.0] / 47.5 [44.7-52.1], +5.3% | 4 of 4 | 32 of 32 identical |
+| same, 4 streams | 103.3 / 104.4, +1.1% | 3 of 4 | |
+| Qwen3-0.6B draft, adaptive length (0017), 1 stream | 56.4 [55.9-57.5] / 60.9 [60.0-61.2], +8.0% | 3 of 3 | changes run to run in both settings |
+| same, 4 streams | 125.7 / 131.2, +4.4% | 1 of 3, noisy | |
+| Ornith-1.5-35B-A3B Q8_0, `draft-mtp`, 1 stream | 48.4 / 49.2, +1.5% | 3 of 3 | 24 of 24 identical |
+| no draft, 1 stream | 49.1 / 50.1, +2.1% | 2 of 2 | 16 of 16 identical |
+| no draft, 8 streams | 281.6 / 287.6, +2.1% | 2 of 2 | |
+
+An earlier GB10 run with the pull request as it is (mode `2`) and 6 rounds:
+fixed draft +5.0% (1 stream, 6 of 6 rounds, 48 of 48 identical) and +8.4%
+(4 streams), adaptive draft +6.7% and +6.8%, MTP +0.6%. On Thor the same
+build measured +1.2% with the fixed draft, -1.9% with MTP and +0.4% / -0.3%
+without a draft (3 rounds).
+
+`llama-batched-bench`, 128-token prompts, 128 generated tokens, medians of 3,
+on / off:
+
+| Sequences | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| Decode, mode `1` / `0` | 0.0% | +0.1% | +0.8% | +0.5% |
+| Prompt, mode `1` / `0` | +1.7% | +0.3% | 0.0% | -0.8% |
+| Prompt, mode `2` / `0` (the pull request) | -3.4% | -3.4% | -0.5% | -1.3% |
+| Prompt, mode `1` / `2` | +1.9% | +1.9% | -0.1% | +0.3% |
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 
