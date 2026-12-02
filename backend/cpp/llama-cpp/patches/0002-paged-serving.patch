@@ -640,7 +640,29 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
                          if (cur_tok == LLAMA_TOKEN_NULL) {
-@@ -5167,6 +5656,9 @@ private:
+@@ -4805,7 +5294,20 @@ private:
+ 
+                     const auto n_tokens_start = slot.prompt.n_tokens() - n_tokens_cur;
+ 
+-                    const bool near_prompt_end = slot.task->n_tokens() < slot.prompt.n_tokens() + n_ubatch;
++                    bool near_prompt_end = slot.task->n_tokens() < slot.prompt.n_tokens() + n_ubatch;
++
++                    // LocalAI paged serving: a prompt read in small steps (prefill budget, prefill_cap) makes
++                    // the near-end checkpoint once in the window and once 4 tokens before the end, not in every step
++                    if (near_prompt_end && (params_base.paged_serving || params_base.prefill_budget != 0)) {
++                        int64_t n_ckpt = -1;
++                        for (const auto & ckpt : slot.prompt.checkpoints) {
++                            if (ckpt->id_task == slot.task->id) {
++                                n_ckpt = std::max<int64_t>(n_ckpt, ckpt->n_tokens);
++                            }
++                        }
++                        near_prompt_end = serving_policy::near_end_checkpoint(slot.task->n_tokens(), n_tokens_start,
++                                                                              n_ckpt, n_ubatch, n_batch);
++                    }
+ 
+                     const bool is_user_start = spans.is_user_start(n_tokens_start);
+                     const bool is_last_user_message = n_tokens_start == last_user_pos;
+@@ -5167,6 +5669,9 @@ private:
  
                  // prompt evaluated for next-token prediction
                  slot.state = SLOT_STATE_GENERATING;

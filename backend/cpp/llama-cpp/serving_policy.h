@@ -105,6 +105,30 @@ inline int32_t step_prefill_budget(int32_t option, int32_t n_decoding, int32_t n
     return option;
 }
 
+// Whether a prompt step near the end of the prompt makes a context checkpoint.
+//
+// Upstream makes one at the start of every step that ends within n_ubatch
+// tokens of the prompt end, and splits the prompt so that one step starts
+// min(n_batch, 4 + n_ubatch) tokens and one 4 tokens before the end (both
+// capped at n_batch). With whole-batch steps
+// that gives two checkpoints. When the prefill budget or prefill_cap reads the
+// prompt in small steps, every step in that window made one: 12 per 4K-token
+// prompt with 175-token steps, each a copy of the recurrent state with the GPU
+// idle. Keep the first one in the window and the one 4 tokens before the end,
+// which the next turn of the conversation restores.
+//
+// n_prompt   tokens of the prompt.
+// n_start    prompt tokens before this step.
+// n_ckpt     position of the last checkpoint this request made, -1 if none.
+inline bool near_end_checkpoint(int64_t n_prompt, int64_t n_start, int64_t n_ckpt, int32_t n_ubatch, int32_t n_batch) {
+    const int64_t n_last   = std::min<int64_t>(n_batch, 4);
+    const int64_t n_window = std::min<int64_t>(n_batch, 4 + (int64_t) n_ubatch);
+    if (n_prompt - n_start <= n_last) {
+        return true;
+    }
+    return n_ckpt < n_prompt - n_window;
+}
+
 // Free cells a request must find beyond its prompt before it starts.
 // n_predict is the request's output limit, -1 when it has none: a request
 // that asks for fewer tokens than the reserve only needs room for those.

@@ -106,6 +106,42 @@ static void test_protected_streams() {
     EXPECT(step_prefill_budget(256, protected_streams(burst, 100), 2048) == 256, "a fixed budget stays fixed");
 }
 
+static void test_near_end_checkpoint() {
+    const int32_t ub = 2048, nb = 2048;
+    // Whole-batch steps of a 4096-token prompt split at min(n_batch, 4 + n_ubatch)
+    // and 4 tokens before the end: 0..2048, 2048..4092, 4092..4096. Upstream
+    // makes a checkpoint at 2048 and at 4092: both are kept.
+    EXPECT(near_end_checkpoint(4096, 2048, -1, ub, nb), "first step in the window");
+    EXPECT(near_end_checkpoint(4096, 4092, 2048, ub, nb), "the step 4 tokens before the end");
+
+    // Small steps through the window: only the first one and the last one.
+    int n_ckpt = -1, n_made = 0;
+    for (int64_t start = 2048; start < 4092; start += 175) {
+        if (near_end_checkpoint(4096, start, n_ckpt, ub, nb)) {
+            n_ckpt = (int) start;
+            n_made++;
+        }
+    }
+    EXPECT(n_made == 1, "small steps: one checkpoint inside the window");
+    EXPECT(near_end_checkpoint(4096, 4092, n_ckpt, ub, nb), "small steps: the end checkpoint stays");
+
+    // A checkpoint of this request before the window does not count.
+    EXPECT(near_end_checkpoint(8192, 6144, 1000, ub, nb), "an earlier checkpoint is outside the window");
+    EXPECT(!near_end_checkpoint(8192, 6400, 6144, ub, nb), "a checkpoint at the window start counts");
+    // n_ubatch below n_batch: the window starts 4 + n_ubatch tokens before the end.
+    EXPECT(near_end_checkpoint(4096, 3580, -1, 512, 2048), "ubatch 512: window start");
+    EXPECT(!near_end_checkpoint(4096, 3800, 3580, 512, 2048), "ubatch 512: no second one in the window");
+
+    // A cached prefix that starts inside the window (the next turn of a chat):
+    // no checkpoint of this request yet, so the step makes one, as upstream.
+    EXPECT(near_end_checkpoint(4096, 3500, -1, ub, nb), "a prefix hit inside the window");
+    EXPECT(near_end_checkpoint(4096, 4094, 3500, ub, nb), "within the last 4 tokens: always");
+
+    // A small n_batch shrinks both offsets, as upstream's min(n_batch, offset).
+    EXPECT(near_end_checkpoint(1000, 990, -1, 512, 2), "n_batch 2: the end offset is 2");
+    EXPECT(!near_end_checkpoint(1000, 994, 992, 512, 8), "n_batch 8: window of 8, one checkpoint in it already");
+}
+
 static void test_effective_reserve() {
     EXPECT(effective_reserve(256, -1) == 256, "unlimited output keeps the reserve");
     EXPECT(effective_reserve(256, 200) == 200, "reserve is capped at n_predict");
@@ -463,6 +499,7 @@ int main() {
     test_prefill_budget();
     test_adaptive_budget();
     test_protected_streams();
+    test_near_end_checkpoint();
     test_effective_reserve();
     test_admit();
     test_claim();
