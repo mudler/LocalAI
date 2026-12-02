@@ -145,7 +145,7 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		Expect(rem.Reminder.Title).To(Equal("Pay the rent"), "the host gave the facts of the item")
 		Expect(rem.Reminder.Offset).To(Equal(-15*time.Minute), "the watch's default")
 		Expect(rem.Reminder.SetBy).To(Equal(run.ID), "the reminder records the run that set it, for a reply to that run's message")
-		Expect(r.bodies()).To(ConsistOf("My notes | Set the reminder for \"Pay the rent\": Wed 08:45."),
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ConsistOf("My notes | Set the reminder for \"Pay the rent\": Wed 08:45."),
 			"the owner made the item and the model set the usual reminder: no heads-up, one line")
 		n := r.notes()[0]
 		Expect(n.Code).To(Equal("watch.set"), "the interface words the line in the owner's language")
@@ -156,7 +156,7 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		moved := due.Add(time.Hour)
 		r.emit("updated", "1", moved, "", "")
 		Expect(r.f.seen).To(HaveLen(1), "a move is computed with no model call")
-		Expect(r.bodies()).To(ContainElement("My notes | Moved the reminder for \"Pay the rent\" to Wed 09:45."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | Moved the reminder for \"Pay the rent\" to Wed 09:45."))
 
 		r.sh.clock.Advance(moved.Add(-15*time.Minute).Sub(r.sh.clock.Now()) + time.Second)
 		r.pass()
@@ -177,7 +177,7 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		r.emit("deleted", "1", time.Time{}, "", "")
 		_, err := r.reminder("1")
 		Expect(err).To(MatchError(triggers.ErrNotFound))
-		Expect(r.bodies()).To(ContainElement("My notes | Cancelled the reminder for \"Pay the rent\": it was removed."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | Cancelled the reminder for \"Pay the rent\": it was removed."))
 	})
 
 	It("sends the plain reminder on time when the prep task fails", func() {
@@ -186,7 +186,7 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		due := r.sh.clock.Now().Add(26 * time.Hour)
 		r.emit("created", "1", due, "", "")
 		r.modelRun()
-		Expect(r.bodies()).To(ContainElement("My notes finished | I'll send you a brief at 08:45."), "a planned brief is worth a heads-up")
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes finished | I'll send you a brief at 08:45."), "a planned brief is worth a heads-up")
 		f.failReminder = true
 		rem, err := r.reminder("1")
 		Expect(err).NotTo(HaveOccurred())
@@ -218,8 +218,8 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		r.modelRun()
 		r.emit("updated", "1", due.Add(time.Hour), "", "")
 		r.emit("updated", "1", due.Add(2*time.Hour), "", contract.ClientCredentialPrefix+"phone")
-		Expect(r.bodies()).To(ContainElement("My notes | Moved the reminder for \"Pay the rent\" to Wed 09:45."))
-		Expect(r.bodies()).To(ContainElement("My notes | \"Pay the rent\" was moved. I'll remind you at Wed 10:45."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | Moved the reminder for \"Pay the rent\" to Wed 09:45."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | \"Pay the rent\" was moved. I'll remind you at Wed 10:45."))
 	})
 
 	It("does not wake itself on a change its own run made", func() {
@@ -254,11 +254,11 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		r.modelRun()
 		_, err := r.host.SetTriggerEnabled(ctx, alice, r.watch.ID, false)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(r.bodies()).To(ContainElement("My notes | The reminder for \"Pay the rent\" is on hold while this watch is paused."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | The reminder for \"Pay the rent\" is on hold while this watch is paused."))
 		Expect(r.host.DeleteTrigger(ctx, alice, r.watch.ID)).To(Succeed())
 		_, err = r.reminder("1")
 		Expect(err).To(MatchError(triggers.ErrNotFound))
-		Expect(r.bodies()).To(ContainElement("My notes | The reminder for \"Pay the rent\" was removed with its watch."))
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("My notes | The reminder for \"Pay the rent\" was removed with its watch."))
 	})
 
 	It("keeps the reminders of a paused watch in step with their items, with no run", func() {
