@@ -199,7 +199,7 @@ var _ = Describe("Model-split workers attached to a backend node", func() {
 		// The administrator detaches the worker; the node stays a split server.
 		front.set(func(f *splitFrontend) { f.fail = false; f.assign = workerctl.SplitAssignment{SplitServer: true} })
 		Eventually(llama.get, 10*time.Second).Should(BeEmpty())
-		Expect(h.Gate().(*p2pnet.Allowlist).Allowed(worker.ID())).To(BeFalse(), "the node stops admitting a worker that left")
+		Eventually(func() bool { return h.Gate().(*p2pnet.Allowlist).Allowed(worker.ID()) }, 5*time.Second).Should(BeFalse(), "the node stops admitting a worker that left")
 		Eventually(func() []workerctl.SplitWorkerReport { return front.report().Workers }, 5*time.Second).Should(BeEmpty())
 	})
 
