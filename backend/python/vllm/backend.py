@@ -269,6 +269,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             print(f"engine_args error: {err}", file=sys.stderr)
             return backend_pb2.Result(success=False, message=str(err))
 
+        # vLLM only applies a request priority under the priority policy.
+        self.priority_scheduling = getattr(engine_args, "scheduling_policy", "") == "priority"
+
         try:
             self.llm = AsyncLLMEngine.from_engine_args(engine_args)
         except Exception as err:
@@ -874,6 +877,8 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             },
             sampling_params=sampling_params,
             request_id=request_id,
+            # vLLM serves the lowest value first; LocalAI's higher class is first.
+            priority=-request.Priority if self.priority_scheduling else 0,
         )
 
         # Stream the results
