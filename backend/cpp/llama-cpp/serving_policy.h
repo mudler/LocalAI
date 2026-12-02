@@ -325,7 +325,7 @@ constexpr int default_spec_max_streams = 4;
 enum class drafter_kind {
     draft_model, // a separate draft model: draft-simple, eagle3
     ngram,       // the n-gram family: no draft model
-    other,       // MTP, DFlash, DSpark and the rest: not measured yet
+    other,       // MTP (mixed on GB10), DFlash, DSpark and the rest (not measured)
 };
 
 // Whether the adaptive draft length (spec_adaptive, patches/0017) is on. The

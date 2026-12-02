@@ -142,7 +142,12 @@ Measured and not carried (do not add them back without new numbers):
   0.3% lower, inside the 1.5% spread between server launches (6 runs each,
   two launches per setting). MTP adds about 8% to the time to first token
   there; the FFN of the MTP layer is only a small part of that. Qwen3-8B
-  (no MTP graph) is unchanged. GB10 not measured.
+  (no MTP graph) is unchanged. GB10 (the baseline, 2026-12-02, same model,
+  10 runs per setting over two launches each, alternated): time to first token
+  is 1.8%, 1.7% and 1.9% lower at 2K, 8K and 32K prompts (1183 vs 1204 ms,
+  4637 vs 4717 ms, 19.70 vs 20.08 s; the launches of a setting differ by under
+  0.6%), with identical greedy text and draft counts. MTP adds 6% to the time
+  to first token there. Under the 2% bar for carrying it.
 - Merged projection weights for Inkling 2 (q, k, v, gate, relative bias and
   sink weights of a layer share one input, so one matmul could do the work of
   up to six): with a prototype that copies the weights into one tensor per
@@ -558,8 +563,9 @@ drafter types are known (`serving_policy::resolve_spec_adaptive`, tested in
 `--spec-adaptive` or `--no-spec-adaptive` passthrough flag. Without either it
 is on when the types include a draft model (draft-simple, eagle3) and off for
 the n-gram types (ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod,
-ngram-cache). MTP, DFlash, DSpark, DFlash2 and LiliCorr are not measured yet,
-so they keep it off, also when chained with a draft model. The patch is not
+ngram-cache). MTP was mixed on GB10 (below) and DFlash, DSpark, DFlash2 and
+LiliCorr are not measured yet, so they keep it off, also when chained with a
+draft model. The patch is not
 involved: the field stays a plain bool.
 
 | Hook | Anchor (grep) | What it does |
@@ -623,7 +629,22 @@ Measured on NVIDIA GB10, the same model, draft model and server setup
 |---|---|---|---|
 | Qwen3-0.6B Q8_0 draft, prose | +32.6% | +63.6% | +39.9% |
 | Qwen3-0.6B Q8_0 draft, code edits | +2.6% | +9.7% | -0.8% |
-| n-gram, code edits | +1.0% | not complete | not complete |
+| n-gram, code edits | +1.0% | -2.5% | -15.5% |
+| n-gram, prose | -0.2% | +34.4% | -9.3% |
+
+MTP on GB10 (Ornith-1.5-35B-A3B Q8_0, `--spec-type draft-mtp
+--spec-draft-n-max 4`, 8 slots, 16384 context, same prompts and rounds,
+2026-12-02), total tokens per second, adaptive against fixed, median of 3:
+
+| Prompts | 1 stream | 4 streams | 8 streams |
+|---|---|---|---|
+| code edits | +6.8% (55.4 vs 51.9) | +16.1% (71.7 vs 61.8) | -13.8% (81.0 vs 94.0) |
+| prose | +26.8% (53.5 vs 42.2) | -2.8% (59.6 vs 61.3) | +4.8% (109.8 vs 104.7) |
+
+The runs spread a lot at 4 and 8 streams (fixed drafting, code edits, 8
+streams: 79.9 to 98.4). Prose without any drafting was faster than both at 1
+and 8 streams (57.9 and 143.3). It is not a clear win, so MTP keeps adaptive
+drafting off.
 
 On GB10 at 8 streams on prose, no drafting at all was faster still (294.6
 tokens per second), which is what `spec_max_streams` is for. In this batched
