@@ -438,6 +438,13 @@ func (a *Application) startAddonGateway() error {
 		}
 		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.HeldOutputResult(addon, tool, op, resource, payload))
 	}
+	brokerOpts.NoteApplied = func(ctx context.Context, actor contract.Actor, b hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
+		svc := a.StudioService()
+		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
+			return gateway.ErrForbidden
+		}
+		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.AppliedOutputResult(addon, tool, op, resource, payload))
+	}
 	brokerOpts.SaveOutput = func(ctx context.Context, actor contract.Actor, b hostops.Binding, o contract.OutputDescription, src io.Reader) (string, error) {
 		svc := a.StudioService()
 		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
@@ -1423,8 +1430,13 @@ func (s *studioAddons) CallProvider(ctx context.Context, user, name string, args
 
 // studioAddonText is what the model reads for a result. A change the chat made
 // comes as an "applied" document whose note says what was done and whether the
-// person can undo it (undoable, changeId and a one-line undo, or a reason). A change that stays a proposal (the owner could not apply
-// it) is not applied, and the text says who can apply it.
+// person can undo it (undoable, changeId and a one-line undo, or a reason). A
+// change that stays a proposal (the connection asks first, or the tool always
+// asks) comes as a "proposal" document: the reference of the stored proposal,
+// and a note that says nothing changed and who can confirm it. The chat stores
+// this text under the tool line, and the web chat draws the card of the held
+// change from it, with the button that opens the host approval of exactly that
+// proposal; a sentence alone gave the card nothing to open.
 func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 	if res.Kind == addontools.ResultProposal && res.Proposal != nil {
 		// A change that runs with a credential names the connection it will be
@@ -1434,19 +1446,27 @@ func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 		if res.Proposal.Connection != "" {
 			with = " It will be made " + res.Proposal.Connection + "; say which connection in your message."
 		}
-		return fmt.Sprintf("The add-on %s proposed a change (%s, proposal %s).%s Nothing has been changed. %s Do not say the change was made.",
+		// The sample of the effects (up to 4 KiB) stays with the stored
+		// proposal: the approval card shows it, and the model wrote the call.
+		// Without it the document fits the chat's stored output (2 KiB), so it
+		// still parses there and the card finds the proposal ID.
+		ref := *res.Proposal
+		ref.Summary = nil
+		res.Proposal = &ref
+		res.Note = fmt.Sprintf("The add-on %s proposed a change (%s, proposal %s).%s Nothing has been changed. %s Do not say the change was made.",
 			res.Proposal.AddonID, res.Proposal.Action, res.Proposal.ID, with, heldSentence(addontools.SurfaceOf(ctx), res.Proposal.Hold))
 	}
 	return res.JSON()
 }
 
 // heldSentence says, for the model, why a change waits and who can confirm it.
-// A person at the web UI confirms it. This is the text for a change the host
-// did not ask for in a messaging chat: when the connection only asks first and
-// a paired sender can answer, the studio service asks in the chat and tells the
-// model so itself. What reaches this text in a messaging chat is a tool that
-// always asks, a chat nobody paired can answer in, or a chat with too many
-// waiting.
+// A person at the web UI confirms it: in the web chat that made the call, the
+// held change has a Review and confirm button. This is the text for a change
+// the host did not ask for in a messaging chat: when the connection only asks
+// first and a paired sender can answer, the studio service asks in the chat
+// and tells the model so itself. What reaches this text in a messaging chat is
+// a tool that always asks, a chat nobody paired can answer in, or a chat with
+// too many waiting.
 func heldSentence(surface, hold string) string {
 	why := ""
 	switch hold {
@@ -1456,11 +1476,11 @@ func heldSentence(surface, hold string) string {
 		why = " because this tool always asks first"
 	}
 	if surface == addontools.SurfaceMessaging {
-		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI on the Add-ons page; it cannot be confirmed from this chat; the host did not ask for it here. " +
+		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI; it cannot be confirmed from this chat; the host did not ask for it here. " +
 			"Tell the sender in one sentence that the change is waiting for the owner."
 	}
-	return "It is waiting" + why + " for the user to confirm: they can confirm or cancel it on the Add-ons page. " +
-		"Tell the user in one sentence that the change is waiting for them."
+	return "It is waiting" + why + " for the user to confirm: the change in this chat has a Review and confirm button that shows what will change, with Confirm and Cancel. " +
+		"Tell the user in one sentence that the change is waiting for them and that they can review and confirm it on the change in this chat."
 }
 
 // Resolve at call time: the connector service can start after the private gateway.

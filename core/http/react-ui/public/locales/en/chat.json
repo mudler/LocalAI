@@ -604,6 +604,7 @@
       "write": "Saved",
       "create": "Created",
       "change": "Changed",
+      "proposed": "Proposed",
       "move": "Moved",
       "delete": "Deleted",
       "search": "Searched",

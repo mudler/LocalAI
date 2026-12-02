@@ -381,6 +381,7 @@
       "write": "Guardado",
       "create": "Creado",
       "change": "Modificado",
+      "proposed": "Propuesto",
       "move": "Movido",
       "delete": "Eliminado",
       "search": "Buscado",

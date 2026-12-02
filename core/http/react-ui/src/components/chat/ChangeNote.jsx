@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
+import { SettledChangesContext } from './settledChangesContext'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
 import { runUndo, undoMessageKey } from '../../utils/addonUndo'
@@ -31,7 +32,8 @@ import './changeCard.css'
 export function AddonChanges({ items, durations = [], chatId }) {
   const { t } = useTranslation('chats')
   const tools = (items || []).map((item, idx) => ({ item, idx })).filter(({ item }) => item.role === 'tool')
-  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })))
+  const settled = useContext(SettledChangesContext)
+  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })), settled)
   const refused = tools.filter(({ item }) => toolRefusal(item.text))
   return (
     <>
