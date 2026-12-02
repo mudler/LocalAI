@@ -284,7 +284,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     expect([...lastPatch(state).options].sort()).toEqual([
       'keep_me:true', 'localai_drop_page_cache:false', 'localai_fast_sample:false', 'localai_graph_arenas:false', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
       'localai_mmq_few_start:false', 'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
-    ])
+    ].sort())
   })
 })
 
