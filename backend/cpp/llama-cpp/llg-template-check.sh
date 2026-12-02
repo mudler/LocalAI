@@ -40,6 +40,11 @@ for p in "$HERE"/patches/*.patch; do
     patch -s -d llama.cpp -p1 < "$p"
 done
 
+# The MoE streaming patches include these headers from src/ and common/;
+# prepare.sh copies them for the real build, so do the same here.
+cp "$HERE/moe_stream_io.h" llama.cpp/src/
+cp "$HERE/moe_stream_policy.h" llama.cpp/common/
+
 # llama.cpp as a subproject, plus the check linked to llama-common
 cat > CMakeLists.txt <<EOF
 cmake_minimum_required(VERSION 3.14)
