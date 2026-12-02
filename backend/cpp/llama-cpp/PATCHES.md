@@ -217,6 +217,21 @@ Measured and not carried (do not add them back without new numbers):
   Qwen3-8B Q4_K_M 1230, 1290, 1261, 1207 t/s. So 2048 is +23.6% and +2.5%, and
   4096 is slower than 2048 for both.
 
+- Prompt checkpoints kept in device memory on integrated GPUs (TensorFold, claim
+  +1.6% to +2.1% on prompt-cache-heavy work): the server's checkpoint holds only
+  the partial state (`LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY`), 62.8 MiB for
+  Ornith-1.5-35B-A3B Q8_0, copied to a host vector. With timing around
+  `update_tgt`/`update_dft` in `create_checkpoint()`, the two checkpoints of a
+  request (near the end of the prompt) took 0.4 to 0.5 s on Thor against a prompt
+  time of 5.5 s (7K tokens), 11.4 s (14K) and 16.6 s (20K), that is 7%, 3.7% and
+  2.8%; on GB10 0.26 to 0.30 s against 3.4 to 3.8 s, 7.0 s and 10.1 s (7.5%, 4.0%
+  and 2.6%). Almost all of it is the wait for the GPU work of the ubatch before it
+  (the state read synchronizes the stream), which a device-side copy would also
+  wait for; the copy of 63 MiB itself is a few milliseconds (under 0.1% of the
+  prompt time). A device-resident store would need a new state API in the KV and
+  recurrent memory code and a second path in the disk tier (0006, 0007) for under
+  0.1%. Not carried.
+
 Rules for each bump:
 
 1. Check each pull request: `gh pr view N -R ggml-org/llama.cpp --json
