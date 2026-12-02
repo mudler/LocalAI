@@ -1402,5 +1402,12 @@
       "updated": "{{name}} 已更新。",
       "unknown": "{{name}} 还不在列表中。更改可能仍在进行,或已失败:你的通知会说明结果。"
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} 项更改等待你确认",
+    "title_other": "{{count}} 项更改等待你确认",
+    "supporting": "这些更改由聊天或智能体提出。目前尚未更改任何内容：请逐项检查后确认或取消。",
+    "connection": "通过 {{name}}",
+    "expires": "{{time}} 过期"
   }
 }

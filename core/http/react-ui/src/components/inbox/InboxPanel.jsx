@@ -16,12 +16,35 @@ import { useUpdates } from '../../contexts/UpdatesContext'
 import { openingTab } from '../../utils/opsActivity'
 import ActionMenu from '../ActionMenu'
 import ActivityTab from './ActivityTab'
+import { WaitingRow } from '../addons/WaitingChanges'
 import Icon from '../Icon'
 import { Button, Callout, EmptyState, LoadError, Segmented, SkeletonRows, Tabs } from '../ui'
 import './inbox.css'
 
 // How long a notification that just came in keeps its highlight.
 const FRESH_MS = 4000
+
+// The add-on changes that wait for the person's confirmation, at the head of
+// the notifications: each with the Review and confirm button that opens the
+// add-on's approval, as on the Add-ons page. They run out after five minutes,
+// so they are not a link to another page. Nothing is drawn while none waits.
+function AddonWaiting({ rows, tc }) {
+  const { t } = useTranslation('addons')
+  const titleId = useId()
+  if (!rows || rows.length === 0) return null
+  return (
+    <section className="nx-awaiting" data-testid="inbox-addon-waiting" aria-labelledby={titleId}>
+      <span className="nx-tile nx-tile--warn" aria-hidden="true"><Icon name="edit" /></span>
+      <span className="nx-awaiting__text">
+        <h3 id={titleId} className="nx-item__title nx-awaiting__title">{t('waiting.title', { count: rows.length })}</h3>
+        <span className="nx-item__body">{t('waiting.supporting')}</span>
+      </span>
+      <ul className="nx-awaiting__list">
+        {rows.map(p => <WaitingRow key={p.id} proposal={p} t={t} tc={tc} cls="nx-awaiting" testId="inbox-addon-waiting-row" />)}
+      </ul>
+    </section>
+  )
+}
 
 // Browser notifications: a button that asks for permission and subscribes the
 // browser, or says why it cannot.
@@ -165,7 +188,7 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
 // drawn only while open, so the language file and the code of this chunk load
 // on the first opening. The trigger that opened it (anchorEl) places it and is
 // ignored by the click-outside rule, so a second click on it closes the panel.
-export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, chatsOn = true }) {
+export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose, opsOnly = false, chatsOn = true }) {
   const { t, i18n } = useTranslation('chats')
   const navigate = useNavigate()
   const titleId = useId()
@@ -425,6 +448,7 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
           className="nx-body"
           {...(tabs ? { role: 'tabpanel', id: `${titleId}-panel-notifications`, 'aria-labelledby': `${titleId}-tab-notifications` } : {})}
         >
+          <AddonWaiting rows={addonWaiting} tc={t} />
           {waiting.count > 0 && (
             <button
               type="button" className="nx-waiting" data-testid="inbox-proposals"

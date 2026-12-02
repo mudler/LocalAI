@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
+import { SettledChangesContext } from './settledChangesContext'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
 import { runUndo, undoMessageKey } from '../../utils/addonUndo'
@@ -10,6 +11,7 @@ import { newOperationId } from '../catalog/catalogState'
 import { useAddonGlyph, useAddonTitle } from '../../addons/useAddonRegistry'
 import { RegistryContext } from '../../addons/registryContext'
 import { usable } from '../../addons/registryState'
+import { announceProposalWaiting } from '../../utils/waitingChanges'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
 import { AddonGlyph } from '../addons/AddonBits'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
@@ -31,7 +33,8 @@ import './changeCard.css'
 export function AddonChanges({ items, durations = [], chatId }) {
   const { t } = useTranslation('chats')
   const tools = (items || []).map((item, idx) => ({ item, idx })).filter(({ item }) => item.role === 'tool')
-  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })))
+  const settled = useContext(SettledChangesContext)
+  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })), settled)
   const refused = tools.filter(({ item }) => toolRefusal(item.text))
   return (
     <>
@@ -258,7 +261,7 @@ function UndoChange({ change, t }) {
 // button is off and says why. The frame says the outcome; the card keeps its
 // row until the confirmed result is stored in the chat.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
-function ReviewChange({ change, t }) {
+export function ReviewChange({ change, t }) {
   const registry = useContext(RegistryContext)
   const [state, setState] = useState('idle')
   const held = useRef(null)
@@ -268,6 +271,9 @@ function ReviewChange({ change, t }) {
   // knows whether the add-on can show its approval.
   useEffect(() => (acquire && allowed ? acquire() : undefined), [acquire, allowed])
   useEffect(() => () => { held.current?.release(); held.current = null }, [])
+  // A held change on screen: the inbox and the Add-ons page read their lists
+  // again at once when they do not know it yet, instead of on their next minute.
+  useEffect(() => { announceProposalWaiting(change.proposalId) }, [change.proposalId])
   const app = registry ? registry.apps.find(a => a.id === change.addonId) : null
   const instance = registry ? registry.instances.find(i => i.id === change.addonId) : null
   const ready = Boolean(app && instance && instance.status === 'ready' && instance.generation === app.generation)

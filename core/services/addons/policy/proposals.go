@@ -378,6 +378,10 @@ func (s *proposalStore) Close() error {
 type BrokerOptions struct {
 	// DeliverOutput appends one browser-approved result to the original chat, keyed by operation.
 	DeliverOutput func(context.Context, contract.Actor, hostops.Binding, string, string, string, string, json.RawMessage) error
+	// NoteApplied tells the chat that made a held plain write that the person
+	// confirmed it in the browser, keyed by operation. Best effort: its error
+	// never changes the receipt.
+	NoteApplied func(context.Context, contract.Actor, hostops.Binding, string, string, string, string, json.RawMessage) error
 	// SaveOutput publishes a verified stream into the originally bound chat.
 	SaveOutput func(context.Context, contract.Actor, hostops.Binding, contract.OutputDescription, io.Reader) (string, error)
 
@@ -1062,9 +1066,10 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		rec := &proposalRecord{ID: request.OperationID, Actor: actor, AddonID: key.AddonID, ResourceID: key.ResourceID, Generation: request.Generation,
 			Action: string(action), Arguments: args, Revision: preview.Revision, Effects: eff, State: gateway.ProposalPending, CreatedAt: created, ExpiresAt: expires}
 		rec.ChatOutputs = ct.def.ChatOutputs
-		if rec.ChatOutputs {
-			rec.Chat, _ = hostops.BindingOf(ctx)
-		}
+		// The chat that made the call: an output tool publishes into it, and a
+		// held plain write that the person confirms in the browser is noted
+		// there (noteAppliedInChat). Every other use is behind ChatOutputs.
+		rec.Chat, _ = hostops.BindingOf(ctx)
 		if credentialed {
 			rec.Credentialed = true
 			rec.ConnectionID, rec.ConnectionName = grant.BindingID, grant.BindingName
@@ -1872,6 +1877,7 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		// suppresses duplicate chat entries. Never repeat the remote command.
 		deliveryErr := b.deliverBrowserOutput(ctx, r, receipt)
 		b.settleReceipt(id, gateway.ProposalApplied, &receipt, "", deliveryErr == nil)
+		b.noteAppliedInChat(ctx, r, receipt)
 		return receipt, deliveryErr
 	case contract.ReceiptRejected:
 		if r.ChatOutputs {

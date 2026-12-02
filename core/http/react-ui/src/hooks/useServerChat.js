@@ -10,6 +10,7 @@ import { newOptimistic, adoptedSeq } from '../utils/optimisticSend'
 import { emitSound } from '../utils/soundBus'
 import { rememberIncognitoChat, setIncognitoMarker } from '../utils/incognito'
 import { createTokenBuffer } from '../utils/tokenBuffer'
+import { PROPOSAL_SETTLED } from '../utils/proposalSettled'
 
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
@@ -237,6 +238,18 @@ export function useServerChat({ seed = null } = {}) {
       return e?.status === 404 ? 'gone' : 'error'
     }
   }, [setError, track])
+
+  // A change the chat left waiting was decided in the approval frame: the
+  // server noted it in the chat, so the transcript is read again (not during a
+  // turn, whose own end reads it).
+  useEffect(() => {
+    const on = () => {
+      const id = activeRef.current
+      if (id && !runningRef.current) refreshChat(id)
+    }
+    globalThis.addEventListener?.(PROPOSAL_SETTLED, on)
+    return () => globalThis.removeEventListener?.(PROPOSAL_SETTLED, on)
+  }, [refreshChat])
 
   const refreshDetail = useCallback(async (id) => {
     try {

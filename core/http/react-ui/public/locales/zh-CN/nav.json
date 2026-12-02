@@ -125,6 +125,8 @@
   "automatedRunning": "运行中的自动聊天：{{count}}",
   "inboxUnread_one": "通知，{{count}} 条未读",
   "inboxUnread_other": "通知，{{count}} 条未读",
+  "inboxWaiting_one": "{{count}} 项更改等待你确认",
+  "inboxWaiting_other": "{{count}} 项更改等待你确认",
   "inboxArrived": "新通知：{{title}}",
   "inboxArrivedMany_one": "{{count}} 条新通知",
   "inboxArrivedMany_other": "{{count}} 条新通知",
