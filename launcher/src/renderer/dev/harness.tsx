@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')!).render(<App bridge={bridge} now={no
 // key:<Key>  presses a key on the focused element; wait:<ms> waits
 const steps = (q.get('steps') ?? '').split(';').filter(Boolean)
 if (steps.length) {
-  const accName = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const accName = (el: Element) => (el.getAttribute('aria-label') ?? document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent ?? el.textContent ?? '').replace(/\s+/g, ' ').trim()
   const find = (name: string): HTMLElement | undefined =>
     [...document.querySelectorAll<HTMLElement>('button, [role=tab], [role=menuitem], [role=menuitemradio], label, a')].find((e) => accName(e) === name) ??
     [...document.querySelectorAll<HTMLElement>('button, [role=tab], [role=menuitem], [role=menuitemradio], label, a')].find((e) => accName(e).startsWith(name))
