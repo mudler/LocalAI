@@ -89,6 +89,36 @@ static void test_device_tier() {
     CHECK(device_tier_bytes(u, 100 * GiB, 5 * GiB, 1 * GiB, 20 * GiB, 768 * MiB) == 19 * GiB + 256 * MiB);
 }
 
+static void test_host_weights() {
+    // unified memory, loaded by mapping: the host weights stay in the file and count as page cache
+    CHECK(keep_host_weights_mapped(big_moe(true), true));
+    CHECK(host_ram_used(true, 30 * GiB, 1 * GiB, 2 * GiB) == 3 * GiB);
+    // a discrete GPU: they load and count as on the plain path, mapping or not
+    CHECK(!keep_host_weights_mapped(big_moe(false), true));
+    CHECK(!keep_host_weights_mapped(big_moe(false), false));
+    CHECK(host_ram_used(false, 30 * GiB, 1 * GiB, 2 * GiB) == 33 * GiB);
+    // no mapping (mmap off, direct I/O): nothing stays mapped
+    CHECK(!keep_host_weights_mapped(big_moe(true), false));
+}
+
+// A discrete GPU with partial offload: 64 GiB RAM, the layers on the CPU hold
+// 30 GiB of weights that are not routed experts. The host tier must leave
+// their RAM, else their pages are read from the disk for every token.
+static void test_discrete_partial_offload() {
+    const model_facts f = big_moe(false);
+    const int64_t ram_avail = 64 * GiB, ram_margin = 2 * GiB;
+    const int64_t cpu_weights = 30 * GiB, context = 1 * GiB, compute = 1 * GiB;
+    const bool mapped = keep_host_weights_mapped(f, true);
+    const int64_t left = ram_avail - ram_margin - host_ram_used(mapped, cpu_weights, context, compute);
+    const host_tier_choice c = choose_host_tier(f, left);
+    CHECK(c.on && c.bytes == 30 * GiB);
+    CHECK(c.bytes + cpu_weights + context + compute + ram_margin <= ram_avail);
+
+    // most of the RAM taken by the CPU layers: the smallest host tier, not the weights' RAM
+    const int64_t left2 = ram_avail - ram_margin - host_ram_used(mapped, 61 * GiB, 512 * MiB, 256 * MiB);
+    CHECK(choose_host_tier(f, left2).bytes == min_host_tier(f));
+}
+
 static void test_batch() {
     batch_choice b = choose_batch(512, 512, 8192, 4096);
     CHECK(b.changed && b.n_ubatch == 4096 && b.n_batch == 4096);
@@ -104,6 +134,8 @@ int main() {
     test_minimums();
     test_host_tier();
     test_device_tier();
+    test_host_weights();
+    test_discrete_partial_offload();
     test_batch();
     if (failures == 0) {
         std::printf("moe_stream_policy_test: ok\n");

@@ -6,11 +6,13 @@ When fit_stream (patches/0061) streams a MoE model with a GPU and a MoE
 cache, common/localai-moe-stream-fit.cpp turns on the disk-backed host tier
 of the cache (ggml-org/llama.cpp#33248, patches/0080) instead of the plain
 mapping: the routed experts stay in the GGUF files, the host tier (pinned
-RAM) and the device tier (the MoE cache) hold the experts in use. The
-other host weights stay in the mapped file as on the plain streaming path
-(no host buffer, no repack); only the host tier is pinned (one hook in
-src/llama-moe-cache.cpp), and the mapped weights count as page cache, not
-as RAM the tiers must leave. It sizes the tiers from the memory it measures
+RAM) and the device tier (the MoE cache) hold the experts in use. On
+unified memory the other host weights stay in the mapped file as on the
+plain streaming path (no host buffer, no repack); only the host tier is
+pinned (one hook in src/llama-moe-cache.cpp), and the mapped weights count
+as page cache, not as RAM the tiers must leave. On a discrete GPU they load
+and count as RAM as before: with layers on the CPU they can be many GiB,
+and the host tier must not take the RAM their pages need. It sizes the tiers from the memory it measures
 with the tier on: on unified memory the host tier is the
 smallest that one 32-token ubatch needs and the device tier gets the RAM
 left; on a discrete GPU the host tier gets the RAM left and the device tier
@@ -126,7 +128,7 @@ index 90d868a2c2..dc9e5ca80e 100644
  // The reason of the last fit that gave up on this thread. fit.cpp sets it where
 diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
 new file mode 100644
-index 0000000000..9aea80f232
+index 0000000000..d4e3ec6548
 --- /dev/null
 +++ b/common/localai-moe-stream-fit.cpp
 @@ -0,0 +1,359 @@
@@ -320,10 +322,11 @@ index 0000000000..9aea80f232
 +        return false;
 +    }
 +
-+    // the host weights stay in the mapped file as on the plain streaming path (no copy into a pinned host
-+    // buffer, no repack): a large input table, for example, would otherwise take its full size in RAM.
-+    // Only the host tier is pinned. The mapped weights are page cache, so the RAM check leaves them out.
-+    const bool mapped = mparams.load_mode == LLAMA_LOAD_MODE_MMAP;
++    // on unified memory the host weights stay in the mapped file as on the plain streaming path (no copy
++    // into a pinned host buffer, no repack): a large input table, for example, would otherwise take its
++    // full size in RAM. Only the host tier is pinned. The mapped weights are page cache, so the RAM check
++    // leaves them out. Not on a discrete GPU: see lms::keep_host_weights_mapped.
++    const bool mapped = lms::keep_host_weights_mapped(f, mparams.load_mode == LLAMA_LOAD_MODE_MMAP);
 +    if (mapped) {
 +        mparams.no_host         = true;
 +        mparams.use_extra_bufts = false;
@@ -397,13 +400,12 @@ index 0000000000..9aea80f232
 +            return u;
 +        }
 +        for (const auto & row : rows) {
-+            const int64_t used = int64_t(row.model + row.context + row.compute);
 +            if (row.kind == common_memory_breakdown_row::DEVICE) {
 +                u.n_dev++;
 +                u.dev_free += row.free;
-+                u.dev_used += used;
++                u.dev_used += int64_t(row.model + row.context + row.compute);
 +            } else {
-+                u.host_used += mapped ? used - int64_t(row.model) : used;
++                u.host_used += lms::host_ram_used(mapped, int64_t(row.model), int64_t(row.context), int64_t(row.compute));
 +            }
 +        }
 +        u.dev_used  -= int64_t(cparams.moe_cache_size);

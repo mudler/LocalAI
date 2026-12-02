@@ -119,6 +119,28 @@ inline host_tier_choice choose_host_tier(const model_facts & f, int64_t ram_left
     return c;
 }
 
+// Whether the host weights (all but the routed experts) stay in the mapped
+// file when the host tier is on: no host buffer, no repack, and the RAM check
+// counts them as page cache, not as RAM the tiers must leave.
+//   - unified memory: yes. A copy in a host buffer takes RAM the device tier
+//     needs (a large input table, for example), and the GPU reads the weights
+//     where they are.
+//   - a discrete GPU: no, they load as on the plain path and the RAM check
+//     counts them. With some layers on the CPU, their weights can be many GiB;
+//     left out of the count, the host tier (pinned, up to the RAM left) would
+//     take the RAM their pages need and they would be read from the disk again
+//     for every token. They also keep their repack and their pinned buffer.
+//   - not loaded by mapping (mmap off, direct I/O): no, there is no mapping.
+inline bool keep_host_weights_mapped(const model_facts & f, bool mmap) {
+    return mmap && f.unified;
+}
+
+// The RAM a host row of the fit's memory breakdown takes. Mapped host weights
+// are page cache, so only the context and the compute buffers count.
+inline int64_t host_ram_used(bool mapped, int64_t model, int64_t context, int64_t compute) {
+    return (mapped ? 0 : model) + context + compute;
+}
+
 // The device tier once the experts are no longer loaded: the device memory
 // that is free after the other weights, the context and the compute buffers,
 // less the margin of the fit. On unified memory the device and the host share

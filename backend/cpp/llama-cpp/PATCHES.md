@@ -401,7 +401,7 @@ only when fit_stream (0061) decides to stream, or when the model sets
 | E3 | `common/CMakeLists.txt` | `localai-moe-stream-fit.cpp` in the `common` sources. |
 | E4 | `common/localai-fit-auto.cpp`, streaming branch | `localai_moe_stream_fit()` before the plain-mapping settings; `localai_fit_stream_plain_mmap_path()` returns false when the host tier is on (0083 sets the mapped-weight settings itself). `localai_moe_stream_fit_reset()` at the start of each fit. The early return for a model with every layer on the GPU also asks `localai_moe_stream_check_igpu()`, so a GPU that shares the RAM still gets the RAM check. `localai_ram_available()` asks `localai_moe_stream_ram_available_os()` when `/proc/meminfo` is missing (macOS). |
 | E5 | `common/localai-fit-report.h` | Fields `moe_cache_host_mib` and `n_ubatch`. |
-| E6 | `src/llama-moe-cache.cpp`, cache constructor | The host tier buffer type stays pinned (`ggml_backend_dev_host_buffer_type`) with `no_host` set when `localai_moe_stream_pinned_host_tier()` is true; one include. |
+| E6 | `src/llama-moe-cache.cpp`, cache constructor | The host tier buffer type stays pinned (`ggml_backend_dev_host_buffer_type`) with `no_host` set when `localai_moe_stream_pinned_host_tier()` is true (unified memory only); one include. |
 
 ### Decisions of the fit
 
@@ -433,13 +433,20 @@ only when fit_stream (0061) decides to stream, or when the model sets
   4K prompt reads them once instead of eight times. The larger compute buffer
   comes out of the device tier; when the tier would drop below one token's
   experts, the ubatch is halved.
-- The host weights that are not experts (token embeddings and other input
-  tables) stay in the mapped file, as on the plain streaming path: the fit
-  sets `no_host` and turns off repacking, and only the host tier of the MoE
-  cache is pinned (hook E6). Without this the loader copies them into a
-  pinned host buffer, and a model with a large input table needs that full
-  size in RAM. The RAM check counts the mapped weights as page cache: it
-  keeps 1 GiB for them and leaves the rest out.
+- On unified memory, the host weights that are not experts (token embeddings
+  and other input tables) stay in the mapped file, as on the plain streaming
+  path: the fit sets `no_host` and turns off repacking, and only the host
+  tier of the MoE cache is pinned (hook E6). Without this the loader copies
+  them into a pinned host buffer, and a model with a large input table needs
+  that full size in RAM. The RAM check counts the mapped weights as page
+  cache: it keeps 1 GiB for them and leaves the rest out.
+- On a discrete GPU the host weights load as before (host buffer, repack) and
+  the RAM check counts them (`keep_host_weights_mapped()` in
+  `moe_stream_policy.h`). With some layers on the CPU, their weights can be
+  many GiB. If they stayed mapped and out of the count, the host tier (pinned,
+  up to the RAM left) could take the RAM their pages need, and they would be
+  read from the disk again for every token. Not measured on a discrete GPU;
+  found by reading the code.
 - fit_stream `off` still refuses a model that does not fit, and a model that
   fits is not touched.
 
