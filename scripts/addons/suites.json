@@ -6076,6 +6076,7 @@
       "go: holds admission and invalidates pending proposals for the add-on while it copies",
       "go: reports a corrupt backup and refuses to use it",
       "go: stops before copying when the storage is too small and leaves no partial backup",
+      "go: counts the allocated size of a sparse disk, not its logical size",
       "go: leaves no partial backup after a cancellation and starts the add-on again",
       "go: starts the add-on again when the copy fails",
       "go: keeps the only verified copy and the upgrade recovery copy under an explicit retention policy",
