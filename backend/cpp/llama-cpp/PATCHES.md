@@ -40,6 +40,7 @@ description. `patch` ignores all of it.
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; off by default: `LLAMA_LOCALAI_DROP_PAGE_CACHE=1`, or the model option `localai_drop_page_cache:true`, turns it on. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
+| `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -99,6 +100,19 @@ Measured and not carried (do not add them back without new numbers):
 - ggml-org/llama.cpp#31022 (Vulkan `mul_mat_vecq` dequant hoist): on Strix
   Halo (RADV gfx1151), Qwen3-8B Q4_K_M decode with 8 sequences is 6% to 8%
   slower; single-stream decode is unchanged.
+- ggml-org/llama.cpp#31156 (graph arenas per topology, head
+  `cd9748c6906b3758e016647ccaeb0d98737e4004`): keeps up to 16-64 built graphs,
+  one per batch shape, with schedulers that share the compute buffers, instead
+  of 2. With a draft model the CUDA graph captures dropped from 75 to 24 in a
+  profile and the GPU idle time from 9.7% to 4.4%, but end to end the change is
+  small, for about 600 changed lines in `llama-context.cpp`, `llama-graph.cpp`
+  and `ggml-backend.cpp`. `llama-server -np 8`, Qwen3-8B Q4_K_M, medians of 3
+  alternated rounds, on / off: Qwen3-0.6B draft with a fixed `n_max` 8, 1
+  stream: GB10 +5.1% (spread 44 to 51 tok/s), Thor +1.2%; plain decode with 4
+  and 8 streams: GB10 +0.5% / +1.6%, Thor +0.4% / -0.3%; Ornith-1.5-35B-A3B
+  with `draft-mtp`, 1 stream: GB10 +1.2%, Thor -1.9%; `llama-batched-bench`
+  decode with 1 to 8 sequences: -0.4% to +0.6% on GB10, -0.2% to +1.7% on
+  Thor. Outputs identical. Take it when it lands upstream.
 
 - Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
   the output rows after the MTP attention; 12 lines in each of
@@ -855,6 +869,102 @@ default on only when exact and faster without slowing anything: the load is
 slower, a reload reads the disk, and the decode flag is unconfirmed). Switch it on
 when memory is the limit. The default flips to on if the GB10 recheck (decode
 with the switch on and off) shows decode unchanged.
+
+## Rules for 0021 (sampling without the full candidate array)
+
+Scope: `common/sampling.cpp`, every backend (the sampling runs on the host).
+New file `common/localai-fast-sample.h`; hooks in `sampling.cpp`.
+
+`common_sampler_sample()` fills a candidate array of `n_vocab` entries from
+the logits row and runs the sampler chain on it. With a 150K to 250K
+vocabulary the fill and the top-k sort over it are host time between two
+decode steps, paid once per sampled row: per slot at every step, and per
+row of a speculative verify. 0021 picks, per sampler at init, one of two
+shortcuts:
+
+- Argmax. The chain ends with the greedy sampler (the condition of
+  `common_sampler_init`: temperature 0, or top-k 1 last), and every other
+  sampler in it keeps the largest logit (top-k, top-p, min-p, top-n-sigma,
+  temperature) or is a no-op in its configuration. `common_sampler_sample()`
+  returns the argmax of the row. The candidates are built from the same row,
+  with the same chain, only when a caller asks for them
+  (`common_sampler_get_candidates()`).
+- Top-k prefix. Every sampler before the first top-k with `0 < k <= 256` is a
+  no-op in its configuration (penalties 1/0/0, DRY multiplier 0,
+  top-n-sigma <= 0, typical-p >= 1, top-p >= 1, min-p <= 0, XTC off). The k
+  largest logits are selected from the row with a heap, sorted in descending
+  order and marked sorted, which is the state upstream's top-k leaves; the
+  whole chain then runs on them as usual (top-k sees a sorted array of size k
+  and does nothing). This covers the default server chain at any temperature
+  and the samplers of the drafters (draft-simple, MTP, EAGLE-3: top-k 10).
+
+Exactness: both shortcuts give up, and the row takes the upstream path, when
+the order is not unique (a logit equal to the largest one, or to the k-th
+largest one, inside or outside the selection), when the row has a NaN, and
+when a backend sampler already worked on the row. A sort with ties is not the
+same across algorithms, so this keeps the tokens equal to upstream's. They
+are never used with a logit bias (user biases or suppressed tokens), a
+reasoning budget, or mirostat; the argmax is not used while a grammar
+applies, and the top-k prefix not when the grammar is applied first. With
+`LLAMA_LOCALAI_FAST_SAMPLE=0` (read once per process) every call takes the
+upstream path. The model option `localai_fast_sample` writes `1` (`true`) or
+`0` (`false`).
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| F1 | `#include "localai-fast-sample.h"` in `sampling.cpp` | The header. |
+| F2 | `localai_fast_sample lfast` in `struct common_sampler` | The choice and the lazy-candidates state, after `rng`. |
+| F3 | `.lfast   = */ localai_fast_sample_init` in `common_sampler_init()` | The choice, from the parameters, once per sampler. |
+| F4 | `.lfast   = */ gsmpl->lfast` in `common_sampler_clone()`, `dst->lfast` in `common_sampler_copy()` | A clone or a copy keeps the choice. |
+| F5 | `localai_fast_sample_argmax`, `localai_fast_sample_top_k` before `gsmpl->set_logits(ctx, idx)` in `common_sampler_sample()` | The shortcuts; the upstream fill runs when neither applies. |
+| F6 | `build the candidates the argmax skipped` in `common_sampler_get_candidates()` | Builds the candidates of an argmax sample on demand. |
+
+`sampling.cpp` gets 24 added lines and loses none; the header has 209.
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `common_sampler_init()` puts the logit bias sampler first (user biases and
+   `llama_vocab_get_suppress_tokens()`), then `params.samplers` in order, then
+   the greedy sampler under the condition the header copies, else `dist`.
+   A new sampler type is not a no-op for the header (`default:` returns
+   false), so it turns the shortcuts off until it is added.
+2. The no-op conditions in `localai_fast_sample_noop()` match the early
+   returns of the samplers in `src/llama-sampler.cpp`.
+3. `llama_sampler_top_k_impl()` does not sort an array marked sorted and only
+   sets its size to k.
+4. `set_logits()` is the only filler of `cur`, and it uses the backend
+   sampler's probabilities, logits or candidates when
+   `llama_get_sampled_*_ith()` return them; the shortcuts check the same three.
+5. `common_sampler` is initialised positionally up to `rng`; F2 is the next
+   member.
+6. Callers read the candidates of the last sample through
+   `common_sampler_get_candidates()`, not through `cur_p` directly.
+
+Measured with `llama-server` from one binary (`-np 8 -c 32768 -fa on`), the
+switch off and on in two servers, alternated, 8 prose prompts of 192 tokens
+per round, total tokens per second, medians of 3 rounds (spread in brackets):
+
+| Model, setup | NVIDIA GB10 off / on | Thor off / on |
+|---|---|---|
+| Qwen3-8B Q4_K_M, temperature 0, 1 stream | 48.9 [48.7-49.0] / 50.3 [50.0-50.3], +2.7% | 42.2 / 42.2, 0.0% |
+| same, 8 streams | 275.1 / 285.6, +3.8% | 246.3 / 245.8, -0.2% |
+| Qwen3-8B, temperature 0.7 seed 42, 1 stream | 48.5 / 50.0, +2.9% | 42.0 / 42.3, +0.6% |
+| same, 8 streams | 270.8 / 280.9, +3.7% | 246.3 [246.1-247.9] / 251.5 [251.3-251.6], +2.1% |
+| Qwen3-8B + Qwen3-0.6B draft, `n_max` 8, 1 stream | 46.5 / 47.2, +1.5% | 34.3 / 34.8, +1.6% |
+| Ornith-1.5-35B-A3B Q8_0, `draft-mtp`, 1 stream | 49.0 / 49.1, +0.1% | 44.3 / 42.9, -3.2% |
+
+At 1 stream the output of every request was identical with the switch off
+and on (temperature 0 and temperature 0.7 with a fixed seed; with 8 streams
+the text depends on the batching in both settings).
+
+To recheck: the Thor MTP result is one run of 3 alternated pairs, lower with
+the switch on in all 3 (44.3/43.0, 42.2/40.6, 44.4/42.9 tok/s off/on), while
+GB10 is neutral with 24 of 24 outputs identical. Thor blocks the default only
+on a repeatable loss of more than about 3%, so the next step is a rerun on
+Thor and GB10 with 6 alternated rounds. If it confirms the loss, keep the drafters' samplers
+(`common/speculative.cpp`: top-k alone, or top-k then temperature) on the
+upstream path in `localai_fast_sample_init()`. Until then,
+`LLAMA_LOCALAI_FAST_SAMPLE=0` turns the patch off.
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 

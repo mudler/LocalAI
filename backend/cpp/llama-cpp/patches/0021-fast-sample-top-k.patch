@@ -1,0 +1,314 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Sampling without the full candidate array. common_sampler_sample() fills an
+n_vocab candidate array from the logits row and runs the sampler chain on it;
+with a large vocabulary the fill and the top-k sort over it are most of the
+host time of a decode step, while the GPU waits. Two exact shortcuts in a new
+header (common/localai-fast-sample.h), chosen per sampler at init: a greedy
+chain (temperature 0 or top-k 1, every other sampler a no-op or one that keeps
+the largest logit) takes the argmax of the row and builds the candidates only
+if a caller asks for them; a chain whose first effective sampler is top-k
+(k <= 256: the default server chain, the drafters' samplers) gets the k
+largest logits selected straight from the row and runs the rest of the chain
+on them. Both fall back to the upstream path on a tie at or above the k-th
+logit, a NaN, a logit bias, a reasoning budget, an active grammar applied
+first, or a row a backend sampler already worked on, so the sampled tokens
+are the upstream ones. LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code.
+Drop this patch when common/sampling.cpp selects the top-k (or the argmax)
+without filling the full candidate array.
+
+diff --git a/common/localai-fast-sample.h b/common/localai-fast-sample.h
+new file mode 100644
+index 0000000000..9914f75c0c
+--- /dev/null
++++ b/common/localai-fast-sample.h
+@@ -0,0 +1,209 @@
++// LocalAI: sampling without the full candidate array.
++//
++// common_sampler_sample() fills an n_vocab candidate array from the logits row and runs the whole sampler chain on
++// it; with a large vocabulary the fill and the top-k sort over it dominate the host time of a decode step. Two
++// exact shortcuts:
++//
++// - argmax: a chain that returns the token with the largest logit (temperature 0 or top-k 1, and every sampler in
++//   it keeps that token and changes no logit) takes the argmax of the row. The candidates are built only if a
++//   caller asks for them afterwards (common_sampler_get_candidates).
++// - top-k prefix: a chain whose first sampler that does anything is top-k (k <= 256) gets the k largest logits
++//   selected straight from the row, sorted as top-k would leave them; the rest of the chain runs unchanged on them.
++//
++// Both give up and leave the row to the upstream code when the order is not unique: a tie at or above the k-th
++// largest logit (or for the argmax, at the largest), or a NaN. Sorting with ties is not deterministic across
++// algorithms, so this keeps the result identical to upstream's. They also give up when a backend sampler already
++// worked on the row.
++//
++// LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code for every token.
++#pragma once
++
++#include "common.h"
++#include "llama.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdlib>
++#include <vector>
++
++struct localai_fast_sample {
++    bool            argmax   = false;   // the chain returns the argmax of the raw logits
++    int32_t         top_k    = 0;       // > 0: the chain starts with top-k of this size on the raw logits
++    llama_context * lazy_ctx = nullptr; // the last argmax sample left its candidates unbuilt: row lazy_idx of lazy_ctx
++    int32_t         lazy_idx = 0;
++};
++
++static inline bool localai_fast_sample_enabled() {
++    static const bool enabled = [] {
++        const char * e = getenv("LLAMA_LOCALAI_FAST_SAMPLE");
++        return e == nullptr || atoi(e) != 0;
++    }();
++    return enabled;
++}
++
++// true when the sampler of type t, configured by p, leaves the candidates as they are
++static inline bool localai_fast_sample_noop(const common_params_sampling & p, common_sampler_type t) {
++    switch (t) {
++        case COMMON_SAMPLER_TYPE_PENALTIES:
++            return p.penalty_last_n == 0 || (p.penalty_repeat == 1.0f && p.penalty_freq == 0.0f && p.penalty_present == 0.0f);
++        case COMMON_SAMPLER_TYPE_DRY:
++            return p.dry_multiplier == 0.0f || p.dry_base < 1.0f || p.dry_penalty_last_n == 0;
++        case COMMON_SAMPLER_TYPE_TOP_N_SIGMA:
++            return p.top_n_sigma <= 0.0f;
++        case COMMON_SAMPLER_TYPE_TYPICAL_P:
++            return p.typ_p >= 1.0f;
++        case COMMON_SAMPLER_TYPE_TOP_P:
++            return p.top_p >= 1.0f;
++        case COMMON_SAMPLER_TYPE_MIN_P:
++            return p.min_p <= 0.0f;
++        case COMMON_SAMPLER_TYPE_XTC:
++            return p.xtc_probability <= 0.0f || p.xtc_threshold > 0.5f;
++        case COMMON_SAMPLER_TYPE_TOP_K:
++            return p.top_k <= 0;
++        case COMMON_SAMPLER_TYPE_ADAPTIVE_P:
++            return true; // common_sampler_init appends it after the others
++        default:
++            return false;
++    }
++}
++
++// which shortcut fits the chain that common_sampler_init builds from p
++static inline localai_fast_sample localai_fast_sample_init(const common_params_sampling & p, const llama_model * model,
++                                                           const llama_sampler * rbudget) {
++    localai_fast_sample res;
++    if (!localai_fast_sample_enabled() || rbudget != nullptr || p.mirostat != 0 || p.samplers.empty() ||
++        !p.logit_bias.empty()) {
++        return res;
++    }
++    int32_t n_suppress = 0;
++    llama_vocab_get_suppress_tokens(llama_model_get_vocab(model), &n_suppress);
++    if (n_suppress > 0) {
++        return res; // a logit bias sampler sits at the head of the chain
++    }
++
++    // argmax: the condition under which common_sampler_init ends the chain with the greedy sampler, and every
++    // sampler before it keeps the largest logit
++    const bool greedy = p.n_probs == 0 &&
++        ((p.samplers.back() == COMMON_SAMPLER_TYPE_TEMPERATURE && p.temp == 0.0f && p.dynatemp_range == 0.0f) ||
++         (p.samplers.back() == COMMON_SAMPLER_TYPE_TOP_K && p.top_k == 1));
++    if (greedy) {
++        bool keeps_max = true;
++        for (const auto t : p.samplers) {
++            const bool keeps = t == COMMON_SAMPLER_TYPE_TOP_K || t == COMMON_SAMPLER_TYPE_TOP_P ||
++                               t == COMMON_SAMPLER_TYPE_MIN_P || t == COMMON_SAMPLER_TYPE_TOP_N_SIGMA ||
++                               t == COMMON_SAMPLER_TYPE_TEMPERATURE;
++            if (!keeps && (t == COMMON_SAMPLER_TYPE_ADAPTIVE_P || !localai_fast_sample_noop(p, t))) {
++                keeps_max = false;
++                break;
++            }
++        }
++        if (keeps_max) {
++            res.argmax = true;
++            return res;
++        }
++    }
++
++    // top-k prefix: every sampler before the first effective top-k leaves the candidates as they are
++    for (const auto t : p.samplers) {
++        if (t == COMMON_SAMPLER_TYPE_TOP_K && p.top_k > 0) {
++            if (p.top_k <= 256) {
++                res.top_k = p.top_k;
++            }
++            break;
++        }
++        if (!localai_fast_sample_noop(p, t)) {
++            break;
++        }
++    }
++    return res;
++}
++
++// the row of output idx when no backend sampler worked on it, else nullptr
++static inline const float * localai_fast_sample_row(llama_context * ctx, int32_t idx) {
++    if (llama_get_sampled_token_ith(ctx, idx) != LLAMA_TOKEN_NULL || llama_get_sampled_logits_ith(ctx, idx) != nullptr ||
++        llama_get_sampled_probs_ith(ctx, idx) != nullptr) {
++        return nullptr;
++    }
++    return llama_get_logits_ith(ctx, idx);
++}
++
++static inline int32_t localai_fast_sample_n_vocab(llama_context * ctx) {
++    return llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
++}
++
++// the token with the unique, finite largest logit of row idx, or LLAMA_TOKEN_NULL
++static inline llama_token localai_fast_sample_argmax(localai_fast_sample & f, llama_context * ctx, int32_t idx) {
++    f.lazy_ctx = nullptr;
++    const float * logits = localai_fast_sample_row(ctx, idx);
++    if (logits == nullptr) {
++        return LLAMA_TOKEN_NULL;
++    }
++    const int32_t n_vocab = localai_fast_sample_n_vocab(ctx);
++    float   best   = logits[0];
++    int32_t i_best = 0;
++    int32_t n_tie  = 0;
++    bool    nan    = std::isnan(best);
++    for (int32_t i = 1; i < n_vocab; ++i) {
++        const float v = logits[i];
++        nan |= v != v;
++        if (v > best) {
++            best   = v;
++            i_best = i;
++            n_tie  = 0;
++        } else if (v == best) {
++            n_tie++;
++        }
++    }
++    if (nan || n_tie != 0 || !std::isfinite(best)) {
++        return LLAMA_TOKEN_NULL;
++    }
++    f.lazy_ctx = ctx;
++    f.lazy_idx = idx;
++    return i_best;
++}
++
++// fills cur with the top_k largest logits of row idx in descending order, as the top-k sampler leaves them; false
++// (cur unspecified) when the order is not unique or the row is not usable
++static inline bool localai_fast_sample_top_k(const localai_fast_sample & f, llama_context * ctx, int32_t idx,
++                                             std::vector<llama_token_data> & cur) {
++    const float * logits = localai_fast_sample_row(ctx, idx);
++    const int32_t n_vocab = logits ? localai_fast_sample_n_vocab(ctx) : 0;
++    const int32_t k = f.top_k;
++    if (logits == nullptr || n_vocab <= k) {
++        return false;
++    }
++    // min-heap of the k largest seen so far
++    const auto cmp = [](const llama_token_data & a, const llama_token_data & b) { return a.logit > b.logit; };
++    cur.resize(k);
++    bool nan = false;
++    for (int32_t i = 0; i < k; ++i) {
++        nan |= logits[i] != logits[i];
++        cur[i] = llama_token_data{ i, logits[i], 0.0f };
++    }
++    std::make_heap(cur.begin(), cur.end(), cmp);
++    for (int32_t i = k; i < n_vocab; ++i) {
++        const float v = logits[i];
++        nan |= v != v;
++        if (v > cur.front().logit) {
++            std::pop_heap(cur.begin(), cur.end(), cmp);
++            cur.back() = llama_token_data{ i, v, 0.0f };
++            std::push_heap(cur.begin(), cur.end(), cmp);
++        }
++    }
++    if (nan) {
++        return false;
++    }
++    std::sort_heap(cur.begin(), cur.end(), cmp); // descending logits
++    for (int32_t i = 1; i < k; ++i) {
++        if (cur[i].logit == cur[i - 1].logit) {
++            return false;
++        }
++    }
++    // a logit outside the selection equal to the k-th largest makes the selection ambiguous
++    const float kth = cur[k - 1].logit;
++    int32_t n_ge = 0;
++    for (int32_t i = 0; i < n_vocab; ++i) {
++        n_ge += logits[i] >= kth;
++    }
++    return n_ge == k;
++}
+diff --git a/common/sampling.cpp b/common/sampling.cpp
+index 353c1db31f..c906b2ccd5 100644
+--- a/common/sampling.cpp
++++ b/common/sampling.cpp
+@@ -4,6 +4,7 @@
+ #include "fit.h"
+ #include "log.h"
+ #include "reasoning-budget.h"
++#include "localai-fast-sample.h" // LocalAI: fast sampling
+ 
+ #include "ggml.h"
+ 
+@@ -125,6 +126,8 @@ struct common_sampler {
+     // for rejection sampling; independent of the draft, or the target distribution is not preserved
+     std::mt19937 rng;
+ 
++    localai_fast_sample lfast = {}; // LocalAI: sampling without the full candidate array
++
+     void reset() {
+         prev.clear();
+ 
+@@ -462,6 +465,7 @@ struct common_sampler * common_sampler_init(
+         /* .cur_p   = */ {},
+         // mix it, the chain and the draft are seeded from this one too
+         /* .rng     = */ std::mt19937(llama_sampler_get_seed(chain) ^ 0x9e3779b9u),
++        /* .lfast   = */ localai_fast_sample_init(params, model, rbudget), // LocalAI: fast sampling
+     };
+ 
+     return result;
+@@ -546,6 +550,7 @@ struct common_sampler * common_sampler_clone(common_sampler * gsmpl) {
+         /* .cur     = */ gsmpl->cur,
+         /* .cur_p   = */ gsmpl->cur_p,
+         /* .rng     = */ gsmpl->rng,
++        /* .lfast   = */ gsmpl->lfast, // LocalAI: fast sampling
+     };
+ }
+ 
+@@ -567,6 +572,7 @@ void common_sampler_copy(const common_sampler * src, common_sampler * dst) {
+     dst->cur_p      = src->cur_p;
+     dst->cur_p.data = src->cur_p.data ? dst->cur.data() : nullptr; // re-point to dst's buffer
+     dst->rng        = src->rng;
++    dst->lfast      = src->lfast; // LocalAI: fast sampling
+     dst->t_total_us = src->t_total_us;
+ }
+ 
+@@ -637,7 +643,20 @@ llama_token common_sampler_sample(struct common_sampler * gsmpl, struct llama_co
+     auto & chain = gsmpl->chain;
+     auto & cur_p = gsmpl->cur_p; // initialized by set_logits
+ 
++    // LocalAI: without a grammar, a greedy chain takes the argmax of the row; a chain that starts with top-k gets the
++    // top k only, and the rest of the chain (and the grammar check after it) runs as usual
++    gsmpl->lfast.lazy_ctx = nullptr;
++    const bool grammar_on = grammar_should_apply(gsmpl);
++    if (!grammar_on && gsmpl->lfast.argmax && (id = localai_fast_sample_argmax(gsmpl->lfast, ctx, idx)) != LLAMA_TOKEN_NULL) {
++        return id;
++    }
++    const bool fast_top_k = !(grammar_first && grammar_on) && gsmpl->lfast.top_k > 0 &&
++        localai_fast_sample_top_k(gsmpl->lfast, ctx, idx, gsmpl->cur);
++    if (fast_top_k) {
++        cur_p = { gsmpl->cur.data(), gsmpl->cur.size(), -1, true };
++    } else { // LocalAI: fast sampling
+     gsmpl->set_logits(ctx, idx);
++    } // LocalAI: fast sampling
+ 
+     // Check if a backend sampler has already sampled a token in which case we
+     // return that token id directly.
+@@ -888,6 +907,13 @@ llama_token_data_array * common_sampler_get_candidates(struct common_sampler * g
+ 
+     auto * res = &gsmpl->cur_p;
+ 
++    // LocalAI: build the candidates the argmax skipped, as the chain would have left them
++    if (gsmpl->lfast.lazy_ctx != nullptr) {
++        gsmpl->set_logits(gsmpl->lfast.lazy_ctx, gsmpl->lfast.lazy_idx);
++        llama_sampler_apply(gsmpl->chain, res);
++        gsmpl->lfast.lazy_ctx = nullptr;
++    }
++
+     if (do_sort && !res->sorted) {
+         // remember the selected token before sorting
+         const llama_token id = res->data[res->selected].id;

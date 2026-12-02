@@ -67,6 +67,12 @@ var PatchSwitches = []PatchSwitch{
 			"Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk.",
 	},
 	{
+		Option: "localai_fast_sample", Env: "LLAMA_LOCALAI_FAST_SAMPLE",
+		Patch: "0021-fast-sample-top-k.patch", Default: PatchOn, Hardware: "Every backend",
+		Doc: "Sampling takes the largest logits straight from the output row instead of building and sorting a candidate list over the whole vocabulary. " +
+			"The sampled tokens are the same. Decode 2.7% to 3.8% faster on GB10 with Qwen3-8B at 1 and 8 streams; on Thor the change is within noise.",
+	},
+	{
 		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 		Patch: "0040-hip-rdna35-q6k-mmq.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
 		Doc: "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. " +

@@ -417,6 +417,7 @@ settings the profile changed, with **Undo**.
 | CUDA weight prefetch | `localai_pdl_stage` | `LLAMA_LOCALAI_PDL_STAGE` | on | NVIDIA CUDA, Hopper and newer | The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results. |
 | CUDA MoE expert sharing | `localai_moe_group_small` | `LLAMA_LOCALAI_MOE_GROUP_SMALL` | auto | NVIDIA CUDA | MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code. |
 | Free the page cache after load | `localai_drop_page_cache` | `LLAMA_LOCALAI_DROP_PAGE_CACHE` | off | Linux, GPU that shares memory with the CPU | On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk. |
+| Fast sampling | `localai_fast_sample` | `LLAMA_LOCALAI_FAST_SAMPLE` | on | Every backend | Sampling takes the largest logits straight from the output row instead of building and sorting a candidate list over the whole vocabulary. The sampled tokens are the same. Decode 2.7% to 3.8% faster on GB10 with Qwen3-8B at 1 and 8 streams; on Thor the change is within noise. |
 | ROCm Q6_K quantized matmul | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. |
 | ROCm prompt attention without GQA | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
 | Metal MoE expert sharing | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
@@ -441,6 +442,7 @@ options:
   - localai_pdl_stage:false
   - localai_moe_group_small:false
   - localai_drop_page_cache:false
+  - localai_fast_sample:false
   - localai_rdna35_q6k_mmq:false
   - localai_rdna35_fa_wmma_nogqa:false
   - localai_metal_moe_fewrow:false
