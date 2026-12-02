@@ -131,6 +131,25 @@ Measured and not carried (do not add them back without new numbers):
   +1.5%, outputs identical. Within noise, so the default stays. (A run with
   256 measured 43.7 tok/s for the 512 arm against about 50 in every other run,
   so it is not used.)
+- ggml-org/llama.cpp#33426 (CUDA: quantize the RMSNorm + MUL and SwiGLU
+  outputs into scheduler scratch, an open draft that needs #31898, which the pin
+  has; the pull request has no speed numbers). It applies to the pin; the hunks
+  that touch `mmvq.cu` need a hand re-port once 0014 and 0016 are in. LocalAI
+  built the whole pull request at head c5a039e1 and each of its parts behind a
+  temporary switch (RMSNorm to MMVQ, RMSNorm to MMQ, SwiGLU to MMQ; the NVFP4
+  SwiGLU part has no model to run on Thor or GB10 here) and measured them against
+  the same tree without it on Thor (sm_110a, `llama-bench -p 512,2048 -n 128` and
+  `llama-batched-bench` with 1, 2, 4 and 8 sequences, medians of 3 alternated
+  runs). Everything is inside the run-to-run noise (about 1%): Qwen3-8B Q4_K_M
+  pp512 +0.1%, pp2048 -0.9%, tg128 -0.2%, 8-sequence decode +0.9%; gpt-oss-20b
+  MXFP4 pp512 +0.4%, pp2048 -1.6%, tg128 -0.6%; Ornith-1.5-35B-A3B Q8_0 pp512
+  -0.1%, pp2048 -0.8%, tg128 +0.3%. Each part alone on Qwen3-8B is within +-1%
+  as well. The saved F32 write and quantize launch are small next to the weight
+  traffic on a 273 GB/s part. #30489 (the SwiGLU to MMQ part alone, +1.0% to
+  +1.8% pp2048 on an RTX 4090, decode unchanged) is the same path as the SwiGLU
+  part measured here, so it is not carried either. Probe: look for
+  `add_scratch` users in `ggml/src/ggml-cuda/ggml-cuda.cu` once the pull
+  request is split and merged; re-measure on a discrete GPU first.
 
 - Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
   the output rows after the MTP attention; 12 lines in each of
