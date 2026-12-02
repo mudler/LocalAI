@@ -241,7 +241,7 @@ var _ = Describe("grpcModelOpts NBatch", func() {
 
 	It("flags a hardware-chosen batch as managed", func() {
 		cfg := config.ModelConfig{Threads: &threads, LLMConfig: config.LLMConfig{ContextSize: &ctx}}
-		config.ApplyHardwareDefaults(&cfg, config.GPU{ComputeCapability: "12.1", VRAM: 119 * gib})
+		config.ApplyHardwareDefaults(&cfg, config.GPU{ComputeCapability: "12.1", VRAM: 119 * gib, UnifiedMemory: true})
 		opts := grpcModelOpts(cfg, "/tmp/models")
 		Expect(opts.NBatch).To(BeEquivalentTo(config.BlackwellPhysicalBatch))
 		Expect(opts.BatchManaged).To(BeTrue())

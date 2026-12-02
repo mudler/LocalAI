@@ -49,6 +49,9 @@ type GPU struct {
 	ComputeCapability string
 	// VRAM is total device memory in bytes (0 = unknown).
 	VRAM uint64
+	// UnifiedMemory is true when the GPU shares the system memory (GB10,
+	// Thor, Apple silicon, integrated GPUs) instead of having its own.
+	UnifiedMemory bool
 }
 
 // Physical batch (n_batch / n_ubatch) defaults.
@@ -56,10 +59,13 @@ const (
 	// DefaultPhysicalBatch is the conservative default when no hardware-specific
 	// tuning applies. core/backend.DefaultBatchSize references this (single source).
 	DefaultPhysicalBatch = 512
-	// BlackwellPhysicalBatch is the default on NVIDIA Blackwell consumer GPUs
-	// (sm_12x: sm_120 RTX 50-series, sm_121 GB10 / DGX Spark). A larger physical
-	// batch materially lifts MoE prefill there (per-expert GEMM tiles fill
-	// better); measured on a GB10 with Qwen3-30B-A3B to saturate around 2048.
+	// BlackwellPhysicalBatch is the default on the shared-memory NVIDIA
+	// Blackwell parts it was measured on: GB10 / DGX Spark (sm_121) and Thor
+	// (sm_110). A larger physical batch materially lifts MoE prefill there
+	// (per-expert GEMM tiles fill better); measured on a GB10 with
+	// Qwen3-30B-A3B to saturate around 2048. A discrete card (RTX 50, RTX PRO,
+	// sm_120) keeps DefaultPhysicalBatch: nobody measured it there, and the
+	// compute buffer it adds comes out of the card's own VRAM (issue #10485).
 	BlackwellPhysicalBatch = 2048
 )
 
@@ -80,9 +86,12 @@ func (g GPU) IsNVIDIAThor() bool {
 	return maj == 11
 }
 
-// raisesPhysicalBatch reports whether the GPU gets BlackwellPhysicalBatch.
+// raisesPhysicalBatch reports whether the GPU gets BlackwellPhysicalBatch:
+// only a Blackwell or Thor GPU that shares the system memory, as on the GB10
+// and the Thor where the batch was measured. LocalAI otherwise leaves the
+// batch to its conservative default.
 func (g GPU) raisesPhysicalBatch() bool {
-	return g.IsNVIDIABlackwell() || g.IsNVIDIAThor()
+	return g.UnifiedMemory && (g.IsNVIDIABlackwell() || g.IsNVIDIAThor())
 }
 
 // Compute-buffer headroom guard for the raised physical batch.
@@ -314,8 +323,18 @@ var localGPU = func() GPU {
 		Vendor:            vendor,
 		ComputeCapability: xsysinfo.NVIDIAComputeCapability(),
 		VRAM:              budgetedVRAM(vram),
+		UnifiedMemory:     localUnifiedMemory(),
 	}
 }
+
+// localUnifiedMemory reports whether this host's GPU shares the system memory
+// (xsysinfo.DetectHostMemory: a discrete GPU wins over an integrated one, as in
+// llama.cpp). Read once: it runs the vendor tools, and the devices do not
+// change while the process runs. A host it cannot read counts as discrete,
+// which keeps the conservative batch.
+var localUnifiedMemory = sync.OnceValue(func() bool {
+	return xsysinfo.DetectHostMemory().Kind == xsysinfo.MemoryKindUnified
+})
 
 // probeLocalGPU finds the GPU vendor and the physical VRAM of the smallest
 // device. Use the SMALLEST device's VRAM, not the summed total: the

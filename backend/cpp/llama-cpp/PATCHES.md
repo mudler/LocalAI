@@ -309,7 +309,8 @@ Measured and not carried (do not add them back without new numbers):
   the physical batch (`n_ubatch`) is fixed when the context is created, so a
   server hook cannot widen it later; the idle case is the default batch. The
   gain is real on Thor and is carried as a default of LocalAI's hardware
-  defaults (`core/config/hardware_defaults.go`, Thor now gets 2048 like GB10),
+  defaults (`core/config/hardware_defaults.go`, Thor now gets 2048 like GB10;
+  since 2026-12-02 only GPUs that share the system memory get it),
   not as a llama.cpp patch. `llama-bench -fa 1 -p 4096`, 4 repeats, ub = b:
   gpt-oss-20b MXFP4 1714 (512), 1994 (1024), 2118 (2048), 2038 (4096) t/s;
   Qwen3-8B Q4_K_M 1230, 1290, 1261, 1207 t/s. So 2048 is +23.6% and +2.5%, and

@@ -25,12 +25,28 @@ var _ = Describe("Hardware-driven config defaults", func() {
 	It("gives Jetson Thor (sm_110) the raised physical batch", func() {
 		Expect(GPU{ComputeCapability: "11.0"}.IsNVIDIAThor()).To(BeTrue())
 		Expect(GPU{ComputeCapability: "10.0"}.IsNVIDIAThor()).To(BeFalse())
-		Expect(PhysicalBatch(GPU{ComputeCapability: "11.0"})).To(Equal(BlackwellPhysicalBatch))
+		Expect(PhysicalBatch(GPU{ComputeCapability: "11.0", UnifiedMemory: true})).To(Equal(BlackwellPhysicalBatch))
 	})
+
+	// The raised batch was measured on GB10 and Thor, which share the system
+	// memory. A discrete card keeps the default: unmeasured, and the compute
+	// buffer comes out of its own VRAM.
+	DescribeTable("raises the batch only on shared-memory Blackwell and Thor",
+		func(g GPU, want int) {
+			Expect(PhysicalBatch(g)).To(Equal(want))
+			Expect(PhysicalBatchForContext(g, 8192)).To(Equal(want))
+		},
+		Entry("GB10, shared memory", GPU{ComputeCapability: "12.1", VRAM: 119 * gib, UnifiedMemory: true}, BlackwellPhysicalBatch),
+		Entry("Thor, shared memory", GPU{ComputeCapability: "11.0", VRAM: 119 * gib, UnifiedMemory: true}, BlackwellPhysicalBatch),
+		Entry("RTX 50, own memory", GPU{ComputeCapability: "12.0", VRAM: 32 * gib}, DefaultPhysicalBatch),
+		Entry("RTX PRO 6000, own memory", GPU{ComputeCapability: "12.0", VRAM: 96 * gib}, DefaultPhysicalBatch),
+		Entry("GB10 whose memory kind was not detected", GPU{ComputeCapability: "12.1", VRAM: 119 * gib}, DefaultPhysicalBatch),
+		Entry("Hopper, shared flag set", GPU{ComputeCapability: "9.0", VRAM: 119 * gib, UnifiedMemory: true}, DefaultPhysicalBatch),
+	)
 
 	Describe("PhysicalBatch / IsManagedPhysicalBatch", func() {
 		It("returns the Blackwell batch on Blackwell", func() {
-			Expect(PhysicalBatch(GPU{ComputeCapability: "12.1"})).To(Equal(BlackwellPhysicalBatch))
+			Expect(PhysicalBatch(GPU{ComputeCapability: "12.1", UnifiedMemory: true})).To(Equal(BlackwellPhysicalBatch))
 		})
 		It("returns the default batch otherwise", func() {
 			Expect(PhysicalBatch(GPU{ComputeCapability: "9.0"})).To(Equal(DefaultPhysicalBatch))
@@ -45,22 +61,22 @@ var _ = Describe("Hardware-driven config defaults", func() {
 
 	Describe("PhysicalBatchForContext (per-device VRAM headroom)", func() {
 		It("raises the batch when the compute buffer fits the device", func() {
-			// 16 GiB Blackwell with a small context: the extra scratch is tiny.
-			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.0", VRAM: 16 * gib}, 8192)).
+			// 16 GiB of shared memory with a small context: the extra scratch is tiny.
+			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1", VRAM: 16 * gib, UnifiedMemory: true}, 8192)).
 				To(Equal(BlackwellPhysicalBatch))
 		})
 		It("keeps the default batch when a large context would overflow one device", func() {
-			// The issue #10485 case: 16 GiB consumer Blackwell, ~200k context.
-			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.0", VRAM: 16 * gib}, 204800)).
+			// The issue #10485 shape: 16 GiB, ~200k context.
+			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1", VRAM: 16 * gib, UnifiedMemory: true}, 204800)).
 				To(Equal(DefaultPhysicalBatch))
 		})
 		It("still raises the batch on a large unified-memory device (GB10)", func() {
 			// GB10 reports system RAM (~119 GiB) as its single device's VRAM.
-			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1", VRAM: 119 * gib}, 204800)).
+			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1", VRAM: 119 * gib, UnifiedMemory: true}, 204800)).
 				To(Equal(BlackwellPhysicalBatch))
 		})
 		It("stays conservative when VRAM is unknown", func() {
-			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1"}, 8192)).
+			Expect(PhysicalBatchForContext(GPU{ComputeCapability: "12.1", UnifiedMemory: true}, 8192)).
 				To(Equal(DefaultPhysicalBatch))
 		})
 		It("never raises the batch on non-Blackwell", func() {
@@ -70,10 +86,15 @@ var _ = Describe("Hardware-driven config defaults", func() {
 	})
 
 	Describe("ApplyHardwareDefaults", func() {
-		It("raises an unset batch to 2048 on Blackwell with headroom", func() {
+		It("raises an unset batch to 2048 on a shared-memory Blackwell with headroom", func() {
 			cfg := &ModelConfig{}
-			ApplyHardwareDefaults(cfg, GPU{ComputeCapability: "12.1", VRAM: 119 * gib})
+			ApplyHardwareDefaults(cfg, GPU{ComputeCapability: "12.1", VRAM: 119 * gib, UnifiedMemory: true})
 			Expect(cfg.Batch).To(Equal(BlackwellPhysicalBatch))
+		})
+		It("leaves batch unset on a discrete Blackwell card", func() {
+			cfg := &ModelConfig{}
+			ApplyHardwareDefaults(cfg, GPU{ComputeCapability: "12.0", VRAM: 32 * gib})
+			Expect(cfg.Batch).To(Equal(0))
 		})
 		It("leaves batch unset when a large context would overflow one device", func() {
 			// Regression guard for issue #10485: 16 GiB card + ~200k context.

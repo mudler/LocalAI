@@ -855,7 +855,9 @@ Use `gbnf` when a model must behave exactly as before, for example when a prompt
 
 ##### Hardware auto-tuning (and how to override it)
 
-On a detected GPU, LocalAI fills a few performance-relevant defaults the model config leaves unset - a larger physical batch on NVIDIA Blackwell, and a VRAM-scaled `parallel` slot count for concurrent serving. Both are gated on **per-device** VRAM at the model's context: when a large context already fills a single card (e.g. a 27B model with a 200k context across 2×16 GiB), the batch boost and the extra parallel slots are suppressed so they can't tip the tighter GPU into CUDA out-of-memory.
+On a detected GPU, LocalAI fills a few performance-relevant defaults the model config leaves unset - a larger physical batch (2048) on NVIDIA GB10 (DGX Spark) and Jetson Thor, and a VRAM-scaled `parallel` slot count for concurrent serving. Both are gated on **per-device** VRAM at the model's context: when a large context already fills a single card (e.g. a 27B model with a 200k context across 2×16 GiB), the batch boost and the extra parallel slots are suppressed so they can't tip the tighter GPU into CUDA out-of-memory.
+
+The larger batch needs a GPU that shares the system memory, as GB10 and Thor do: it was measured there. A Blackwell card with its own memory (RTX 50 series, RTX PRO) keeps the default batch of 512, because nobody measured the larger batch on one and its compute buffer comes out of the card's VRAM. Set `batch: 2048` in the model YAML to try it on such a card. In distributed mode the node's reported memory kind decides.
 
 Anything you set explicitly in the model YAML always wins, so to pin a value just set it (e.g. `batch: 512` or `options: ["parallel:1"]`). The effective values are logged at `INFO` when a model loads (`effective runtime tuning …`). To turn the hardware auto-tuning off entirely and run llama.cpp's stock behavior, set:
 

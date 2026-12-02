@@ -8,10 +8,16 @@ import (
 )
 
 var _ = Describe("applyNodeHardwareDefaults", func() {
-	It("raises a managed default batch on a Blackwell node with headroom", func() {
+	It("raises a managed default batch on a shared-memory Blackwell node with headroom", func() {
 		opts := &pb.ModelOptions{NBatch: config.DefaultPhysicalBatch, BatchManaged: true, ContextSize: 8192}
-		applyNodeHardwareDefaults(opts, &BackendNode{GPUComputeCapability: "12.1", TotalVRAM: 119 << 30}, "llama-cpp")
+		applyNodeHardwareDefaults(opts, &BackendNode{GPUComputeCapability: "12.1", TotalVRAM: 119 << 30, UnifiedMemory: true}, "llama-cpp")
 		Expect(opts.NBatch).To(BeEquivalentTo(config.BlackwellPhysicalBatch))
+	})
+
+	It("keeps the default batch on a discrete Blackwell node", func() {
+		opts := &pb.ModelOptions{NBatch: config.DefaultPhysicalBatch, BatchManaged: true, ContextSize: 8192}
+		applyNodeHardwareDefaults(opts, &BackendNode{GPUComputeCapability: "12.0", TotalVRAM: 32 << 30}, "llama-cpp")
+		Expect(opts.NBatch).To(BeEquivalentTo(config.DefaultPhysicalBatch))
 	})
 
 	It("keeps the default batch when a large context would overflow the node", func() {
