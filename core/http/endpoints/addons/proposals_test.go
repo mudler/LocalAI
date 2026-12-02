@@ -680,6 +680,33 @@ var _ = Describe("proposal routes", Label("proposals"), func() {
 			Expect(send(e, "GET", "/api/addons/proposals?state=all", "", bearerOf(s.tokens["alice"])).code).To(Equal(400), name)
 			Expect(send(e, "GET", "/api/addons/proposals?state=pending", "", nil).code).To(BeElementOf(401, 403), name)
 		}
+
+		// The web UI lists these on the Add-ons page (utils/waitingChanges.js);
+		// its unit test reads this same response, so the page cannot again
+		// expect a form the route does not send. UPDATE_FIXTURES=1 writes it
+		// anew; otherwise the fields of the list and of an entry must match.
+		got := send(own, "GET", "/api/addons/proposals?state=pending", "", bearerOf(s.tokens["alice"]))
+		const fixture = "../../react-ui/tests/unit/fixtures/pending-proposals.json"
+		if os.Getenv("UPDATE_FIXTURES") != "" {
+			raw, err := json.MarshalIndent(got.body, "", "  ")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(os.WriteFile(fixture, append(raw, '\n'), 0o644)).To(Succeed())
+		}
+		raw, err := os.ReadFile(fixture)
+		Expect(err).ToNot(HaveOccurred())
+		var want map[string]any
+		Expect(json.Unmarshal(raw, &want)).To(Succeed())
+		keys := func(m map[string]any) []string {
+			out := []string{}
+			for k := range m {
+				out = append(out, k)
+			}
+			return out
+		}
+		Expect(keys(got.body)).To(ConsistOf(keys(want)), "the pending list changed form: run with UPDATE_FIXTURES=1 and check the Add-ons page still lists it")
+		gotEntry := got.body["proposals"].([]any)[0].(map[string]any)
+		wantEntry := want["proposals"].([]any)[0].(map[string]any)
+		Expect(keys(gotEntry)).To(ConsistOf(keys(wantEntry)), "a pending entry changed form: run with UPDATE_FIXTURES=1")
 	})
 
 	It("tells an editor of a blocked write only that it is denied", func() {

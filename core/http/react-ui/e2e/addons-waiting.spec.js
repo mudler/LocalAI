@@ -32,7 +32,7 @@ async function open(page, list) {
   await page.route(`**${GDRIVE.ui.entry}`, route => route.fulfill({ contentType: 'text/javascript', body: 'export const createAddon = () => ({dispose() {}})' }))
   await page.route(/\/api\/addons\/proposals\?state=pending$/, (route) => {
     s.lists += 1
-    return route.fulfill({ json: proposal && proposal.state === 'pending' ? list : [] })
+    return route.fulfill({ json: { proposals: proposal && proposal.state === 'pending' ? list : [] } })
   })
   await page.route(/\/api\/addons\/proposals\/[^/?]+(\/confirm)?$/, (route) => {
     const req = route.request()
