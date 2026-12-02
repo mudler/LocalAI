@@ -6946,7 +6946,14 @@
       "refuses an argument that tries to name who made the change, and a bad payload",
       "refuses a payload larger than 256 KiB",
       "passes a refusal of the host back as a bad request",
-      "needs a live call"
+      "needs a live call",
+      "copies the file of the chat that owns it, bytes unchanged",
+      "refuses the file of another chat of the same user",
+      "refuses the file of another user",
+      "refuses a call that no chat made",
+      "refuses an escape from the output folder",
+      "keeps the protections of the destination",
+      "leaves the output path unreachable when the host sets no opener"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
