@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Pembaruan tersedia", "edited": "Pembaruan tersedia, perlu pilihan Anda", "updating": "Sedang diperbarui", "failed": "Pembaruan gagal", "held": "Ditahan di versi ini"},
+    "update": {"update": "Pembaruan tersedia", "edited": "Pembaruan tersedia, perlu pilihan Anda", "updating": "Sedang diperbarui", "failed": "Pembaruan gagal", "held": "Ditahan di versi ini", "adopt": "Galeri tidak tercatat, adopsi"},
     "supporting": "Temukan model yang muat di mesin ini, pasang, dan kelola model yang sudah ada.",
     "title": "Models",
     "navLabel": "Model lifecycle",

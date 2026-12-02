@@ -191,6 +191,11 @@ export const modelsApi = {
   // body: {} or { gallery, entry }. A 409 with `candidates` ("gallery@entry")
   // in err.body means more than one gallery lists the model. It runs no check.
   adopt: (name, body = {}) => postJSON(API_CONFIG.endpoints.modelAdopt(name), body),
+  // Leave models untracked (dismissed true) or track them again. The list is
+  // kept on the server. Answers { dismissed, changed, skipped }.
+  dismiss: (names, dismissed = true) => postJSON(API_CONFIG.endpoints.modelUpdatesDismiss, { names, dismissed: Boolean(dismissed) }),
+  // The configured galleries: [{ name, url }].
+  galleries: () => fetchJSON(API_CONFIG.endpoints.modelsGalleries),
   setHold: (name, hold) => fetchJSON(API_CONFIG.endpoints.modelHold(name), { method: 'PUT', body: JSON.stringify({ hold: Boolean(hold) }) }),
 }
 

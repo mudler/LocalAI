@@ -8,6 +8,7 @@ import UpdateRow from '../components/updates/UpdateRow'
 import UpdateStrip, { RunStrip, UpdateSources } from '../components/updates/UpdateStrip'
 import ReviewDialog from '../components/updates/ReviewDialog'
 import RunItemRow from '../components/updates/RunItemRow'
+import ModelAdoptBulk from '../components/updates/ModelAdoptBulk'
 import { ModelActionDialogs } from '../components/updates/ModelUpgradeDialog'
 import { useModelUpgradeActions } from '../hooks/useModelUpgradeActions'
 import ApproveUpgradeDialog from '../components/addons/ApproveUpgradeDialog'
@@ -264,7 +265,7 @@ function UpdatesPage({ updates }) {
         />
       )
     }
-    const nothingInstalled = installedBackends != null && installedBackends.length === 0 && updates.addons.installed.length === 0 && rows.length === 0 && runItems.length === 0
+    const nothingInstalled = installedBackends != null && installedBackends.length === 0 && updates.addons.installed.length === 0 && rows.length === 0 && runItems.length === 0 && (updates.dismissed || []).length === 0
     if (nothingInstalled && updates.sources.every(s => s.state !== 'failed')) {
       return (
         <EmptyState
@@ -307,6 +308,7 @@ function UpdatesPage({ updates }) {
         {(listRows.length > 0 || runItems.length > 0) && shown === 0 && groups.current.length === 0 && shownRunItems.length === 0 && (
           <p className="uc-none" data-testid="updates-filter-empty">{t('filter.none')}</p>
         )}
+        <ModelAdoptBulk model={model} rows={rows} dismissed={updates.dismissed || []} renderRow={renderRow} />
         {groups.needs.length > 0 && (
           <section className="uc-group" aria-labelledby="uc-g-needs" data-group="needs">
             <h2 className="uc-group__title" id="uc-g-needs">{t('group.needs')} <span className="uc-group__count">{groups.needs.length}</span></h2>

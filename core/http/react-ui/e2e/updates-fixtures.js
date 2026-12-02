@@ -103,6 +103,13 @@ const POLICY = {
 //   onModelAction(action, name, body, state) changes the answers once an action was accepted;
 //                 set state there, not before the click, or a refresh in between redraws the row
 //   loaded        the loaded models GET /system lists (for the dialog)
+//   galleries     GET /models/galleries ([{ name, url }]) for the adopt picker
+//   entries       the gallery entries GET /api/models?term=... lists ({ name, gallery, description }); the
+//                 term filters them like the server does (name or gallery contains it)
+//   listCalls     the terms of the entry searches the picker made
+//   dismissCalls  the bodies POST /api/models/updates/dismiss got. The route keeps the answer of
+//                 GET /api/models/updates in step, like the server: only a legacy unknown model can be
+//                 dismissed, and a dismissed one has dismissed true and needsPerson false.
 export async function mockUpdates(page, options = {}) {
   const state = {
     models: noModelGallery(),
@@ -112,6 +119,10 @@ export async function mockUpdates(page, options = {}) {
     modelReply: null,
     onModelAction: null,
     loaded: null,
+    galleries: [{ name: 'localai', url: 'https://example.invalid/index.yaml' }, { name: 'community', url: 'https://example.invalid/community.yaml' }],
+    entries: [],
+    listCalls: [],
+    dismissCalls: [],
     snapshot: snapshotOf([]),
     updatesStatus: 200,
     onCheck: null,
@@ -166,6 +177,27 @@ export async function mockUpdates(page, options = {}) {
     state.modelChecks += 1
     if (state.onModelCheck) state.models = state.onModelCheck(state) || state.models
     return route.fulfill({ json: state.models })
+  })
+  await page.route('**/models/galleries', route => route.fulfill({ json: state.galleries }))
+  await page.route(/\/api\/models\?.*term=/, (route) => {
+    const term = (new URL(route.request().url()).searchParams.get('term') || '').toLowerCase()
+    state.listCalls.push(term)
+    const models = state.entries.filter(m => m.name.toLowerCase().includes(term) || m.gallery.toLowerCase().includes(term))
+    return route.fulfill({ json: { models, allTags: [], allBackends: [], availableModels: models.length, currentPage: 1, totalPages: 1 } })
+  })
+  await page.route('**/api/models/updates/dismiss', (route) => {
+    const body = route.request().postDataJSON() || {}
+    state.dismissCalls.push(body)
+    const changed = []
+    const skipped = []
+    const items = (state.models.items || []).map((it) => {
+      if (!(body.names || []).includes(it.name)) return it
+      if (body.dismissed && !(it.state === 'unknown' && it.reason === 'legacy-sidecar')) { skipped.push(it.name); return it }
+      changed.push(it.name)
+      return { ...it, dismissed: Boolean(body.dismissed), needsPerson: false }
+    })
+    state.models = { ...state.models, items }
+    return route.fulfill({ json: { dismissed: Boolean(body.dismissed), changed, skipped } })
   })
   const modelAction = (action) => async (route) => {
     const req = route.request()

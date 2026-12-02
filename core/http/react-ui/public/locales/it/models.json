@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Aggiornamento disponibile", "edited": "Aggiornamento disponibile, servono le tue scelte", "updating": "Aggiornamento in corso", "failed": "Aggiornamento non riuscito", "held": "Bloccato su questa versione"},
+    "update": {"update": "Aggiornamento disponibile", "edited": "Aggiornamento disponibile, servono le tue scelte", "updating": "Aggiornamento in corso", "failed": "Aggiornamento non riuscito", "held": "Bloccato su questa versione", "adopt": "Nessuna galleria registrata, adottalo"},
     "supporting": "Trova un modello adatto a questa macchina, installalo e gestisci quelli che hai.",
     "title": "Models",
     "navLabel": "Model lifecycle",

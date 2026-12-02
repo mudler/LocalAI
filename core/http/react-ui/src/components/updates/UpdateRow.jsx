@@ -7,6 +7,7 @@ import { upgradeFailureWords } from '../addons/updateReview'
 import { reasonText } from '../addons/UpgradeControls'
 import { hasNodeView } from '../../utils/nodeUpdates'
 import ModelRowActions from './ModelRowActions'
+import ModelAdoptPicker from './ModelAdoptPicker'
 import { modelChip, useModelDetail } from './modelWords'
 
 const TILE_ICON = { gallery: 'server', library: 'server', addon: 'puzzle', model: 'brain' }
@@ -119,6 +120,20 @@ export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, 
           {row.old && <span className="uc-row__old">{t('row.old')}</span>}
         </div>
         {detail && <p className="uc-row__detail" data-tone={detail.tone}>{detail.text}</p>}
+        {isModel && model && model.failure && model.failure(row) && (
+          <p className="uc-row__detail" data-tone="error" data-testid="model-adopt-failure">
+            {t(model.failure(row).kind === 'input' ? 'model.adopt.needsInput' : 'model.adopt.rowFailed', { message: model.failure(row).message || t('row.noReason') })}
+          </p>
+        )}
+        {isModel && model && model.pickerOpen && model.pickerOpen(row) && (
+          <ModelAdoptPicker
+            key={row.id}
+            row={row}
+            candidates={(model.failure(row) && model.failure(row).candidates) || []}
+            confirm={(pick) => model.confirmAdopt(row, pick)}
+            onClose={model.closePicker}
+          />
+        )}
         {row.state === 'updating' && (
           <span
             className="dk-progress uc-row__bar"

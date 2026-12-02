@@ -21,6 +21,7 @@ export const API_CONFIG = {
     // Model updates: the read model, a check, the upgrade and its actions.
     modelUpdates: '/api/models/updates',
     modelUpdatesCheck: '/api/models/updates/check',
+    modelUpdatesDismiss: '/api/models/updates/dismiss',
     modelUpgrade: (name) => `/api/models/upgrade/${encodeURIComponent(name)}`,
     modelUpgradeRetry: (name) => `/api/models/${encodeURIComponent(name)}/upgrade/retry`,
     modelRemoveOld: (name) => `/api/models/${encodeURIComponent(name)}/remove-old`,

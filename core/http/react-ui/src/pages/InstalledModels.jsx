@@ -147,7 +147,10 @@ export default function InstalledModels({
   // (administrators only; null or disabled for anyone else).
   const updates = useUpdates()
   const updatesOn = Boolean(updates && updates.enabled)
-  const updateRows = updatesOn ? updates.rows : null
+  const liveRows = updatesOn ? updates.rows : null
+  const dismissedRows = updatesOn ? updates.dismissed : null
+  // A dismissed model is not in the rows, but its inspector still offers Restore and Adopt.
+  const updateRows = useMemo(() => (liveRows ? [...liveRows, ...(dismissedRows || [])] : null), [liveRows, dismissedRows])
   const updateByName = useMemo(() => modelRowsByName(updateRows), [updateRows])
   const modelUpgrade = useModelUpgradeActions({ readModels: updatesOn ? updates.readModels : null, addToast })
   const [loadedModelIds, setLoadedModelIds] = useState(() => new Set())

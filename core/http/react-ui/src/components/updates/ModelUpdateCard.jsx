@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, StatusChip, Switch } from '../ui'
 import { canAdopt, canHold } from '../../utils/modelUpdates'
+import ModelAdoptPicker from './ModelAdoptPicker'
 import { modelChip, useModelDetail } from './modelWords'
 import './model-updates.css'
 
@@ -22,11 +23,12 @@ export default function ModelUpdateCard({ row, model }) {
   const chip = modelChip(row, t)
   const pending = model.actions.pending(row)
   const holdable = canHold(row)
+  const failure = model.actions.failure ? model.actions.failure(row) : null
   return (
     <section className="mu-model" aria-labelledby={`${holdId}-title`} data-testid="model-update-card" data-state={row.state}>
       <div className="mu-model__head">
         <span className="detail-pane__label" id={`${holdId}-title`}>{t('model.card.title')}</span>
-        {chip ? <StatusChip {...chip} testId="model-update-chip" /> : <StatusChip tone="ok" label={t('model.card.current')} testId="model-update-chip" />}
+        {row.dismissed ? <StatusChip tone="idle" icon="eye-off" label={t('model.dismiss.chip')} testId="model-update-chip" /> : chip ? <StatusChip {...chip} testId="model-update-chip" /> : <StatusChip tone="ok" label={t('model.card.current')} testId="model-update-chip" />}
       </div>
       {detail && <p className="mu-model__line">{detail.text}</p>}
       {(row.state === 'ready' || row.state === 'failed' || row.state === 'cleanup') && (
@@ -43,10 +45,28 @@ export default function ModelUpdateCard({ row, model }) {
           <Button size="sm" variant="ghost" to="/app/updates">{t('model.card.open')}</Button>
         </div>
       )}
+      {canAdopt(row) && failure && (
+        <p className="mu-model__line" role="status" data-testid="model-card-adopt-failure">
+          {t(failure.kind === 'input' ? 'model.adopt.needsInput' : 'model.adopt.rowFailed', { message: failure.message || t('row.noReason') })}
+        </p>
+      )}
       {canAdopt(row) && (
         <div className="hstack">
-          <Button size="sm" icon="link" busy={pending} disabled={pending} onClick={() => model.actions.adopt(row)} aria-label={t('model.action.adoptNamed', { name: row.name })} data-testid="model-card-adopt">{t('model.action.adopt')}</Button>
+          <Button size="sm" icon={failure ? 'refresh' : 'link'} busy={pending} disabled={pending} onClick={() => model.actions.adopt(row)} aria-label={t(failure ? 'model.action.retryAdoptNamed' : 'model.action.adoptNamed', { name: row.name })} data-testid="model-card-adopt">{t(failure ? 'model.action.retryAdopt' : 'model.action.adopt')}</Button>
+          <Button size="sm" variant="ghost" icon="search" disabled={pending} onClick={() => model.actions.choose(row)} data-testid="model-card-choose">{t('model.action.choose')}</Button>
+          {row.dismissed
+            ? <Button size="sm" variant="ghost" icon="eye" disabled={pending} onClick={() => model.actions.restore(row)} data-testid="model-card-restore">{t('model.dismiss.restore')}</Button>
+            : <Button size="sm" variant="ghost" icon="eye-off" disabled={pending} onClick={() => model.actions.dismiss(row)} data-testid="model-card-dismiss">{t('model.dismiss.action')}</Button>}
         </div>
+      )}
+      {canAdopt(row) && model.actions.pickerOpen(row) && (
+        <ModelAdoptPicker
+          key={row.id}
+          row={row}
+          candidates={(failure && failure.candidates) || []}
+          confirm={(pick) => model.actions.confirmAdopt(row, pick)}
+          onClose={model.actions.closePicker}
+        />
       )}
       {holdable && (
         <div className="mu-model__hold">

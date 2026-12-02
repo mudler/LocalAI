@@ -300,7 +300,10 @@
       "releaseNamed": "{{name}} öğesinin beklemesini bırak",
       "more": "{{name}} için daha fazla işlem",
       "adopt": "Benimse",
-      "adoptNamed": "{{name}} öğesini benimse"
+      "adoptNamed": "{{name}} öğesini benimse",
+      "retryAdopt": "Benimsemeyi yeniden dene",
+      "retryAdoptNamed": "{{name}} benimsemeyi yeniden dene",
+      "choose": "Galeri ve girdi seç"
     },
     "dialog": {
       "title": "{{name}} yükseltilsin mi?",
@@ -376,7 +379,41 @@
       "legend": "Galeri girdileri",
       "gallery": "Galeri {{gallery}}",
       "after": "LocalAI girdiyi kaydeder ve güncellemeler için kontrol eder. Yapılandırman değişmez.",
-      "failed": "Benimsenemedi: {{message}}"
+      "failed": "Benimsenemedi: {{message}}",
+      "introNone": "Bu modelin geldiği galeriyi ve girdiyi belirt.",
+      "galleryLabel": "Galeri",
+      "galleryAny": "Herhangi bir galeri",
+      "search": "Girdi ara",
+      "match": "bu modelle eşleşiyor",
+      "loading": "Girdiler yükleniyor...",
+      "none": "Bu galeride girdi bulunamadı. Başka bir arama dene ya da aşağıya galeri@girdi yaz.",
+      "pickGallery": "Girdilerini listelemek için bir galeri seç ya da aşağıya galeri@girdi yaz.",
+      "freeLabel": "Ya da galeri@girdi yaz",
+      "freePlaceholder": "galeri@girdi",
+      "needsInput": "Seçimin gerekiyor: {{message}}",
+      "rowFailed": "Benimsenemedi: {{message}}"
+    },
+    "bulk": {
+      "title": "Galerisi kayıtlı olmayan modeller",
+      "count": "{{count}} modelin kayıtlı galeri kaynağı yok.",
+      "adoptAll": "Tümünü benimse ({{count}})",
+      "dismissAll": "Tümünü yok say",
+      "summary": "{{adopted}} benimsendi, {{input}} seçimini bekliyor, {{failed}} başarısız.",
+      "leftInput": "{{name}} için galeri ve girdi gerekiyor: {{message}}",
+      "leftFailed": "{{name}} başarısız: {{message}}",
+      "retry": "Kalan {{count}} modeli yeniden dene",
+      "done": "Tümünü benimse: {{adopted}} benimsendi, {{input}} seçimini bekliyor, {{failed}} başarısız."
+    },
+    "dismiss": {
+      "action": "Yok say (takip etme)",
+      "done": "{{count}} model artık takip edilmiyor.",
+      "restored": "{{count}} model yeniden takip ediliyor.",
+      "failed": "Takip edilenler değiştirilemedi: {{message}}",
+      "restore": "Geri yükle",
+      "restoreNamed": "{{name}} geri yükle",
+      "restoreAll": "Tümünü geri yükle",
+      "group": "Takip edilmeyen: {{count}}",
+      "chip": "Takip edilmiyor"
     }
   },
   "review": {

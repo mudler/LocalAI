@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Atualização disponível", "edited": "Atualização disponível, precisa das suas escolhas", "updating": "Atualizando", "failed": "A atualização falhou", "held": "Retido nesta versão"},
+    "update": {"update": "Atualização disponível", "edited": "Atualização disponível, precisa das suas escolhas", "updating": "Atualizando", "failed": "A atualização falhou", "held": "Retido nesta versão", "adopt": "Sem galeria registrada, adote"},
     "supporting": "Encontre um modelo que caiba nesta máquina, instale-o e cuide dos que você já tem.",
     "title": "Models",
     "navLabel": "Model lifecycle",

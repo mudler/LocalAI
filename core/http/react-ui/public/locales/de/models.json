@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Update verfügbar", "edited": "Update verfügbar, braucht Ihre Wahl", "updating": "Upgrade läuft", "failed": "Upgrade fehlgeschlagen", "held": "Auf dieser Version gehalten"},
+    "update": {"update": "Update verfügbar", "edited": "Update verfügbar, braucht Ihre Wahl", "updating": "Upgrade läuft", "failed": "Upgrade fehlgeschlagen", "held": "Auf dieser Version gehalten", "adopt": "Keine Galerie erfasst, übernehmen"},
     "supporting": "Finde ein Modell, das auf diesen Rechner passt, installiere es und pflege die vorhandenen.",
     "title": "Models",
     "navLabel": "Model lifecycle",

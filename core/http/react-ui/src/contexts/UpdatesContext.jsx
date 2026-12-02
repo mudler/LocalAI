@@ -126,11 +126,15 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
   const installed = useMemo(() => addons.installed.map(rec => localizeRecord(rec, i18n.language)), [addons.installed, i18n.language])
   const autoBackends = Boolean(backend.snapshot && backend.snapshot.autoUpdate && backend.snapshot.autoUpdate.backends)
 
+  // A model a person dismissed is out of `rows`, so no list, count, badge or
+  // headline built from the rows includes it; `dismissed` lists those apart.
+  const allModelRows = useMemo(() => modelRows(models.snapshot, { operations }), [models.snapshot, operations])
+  const dismissed = useMemo(() => allModelRows.filter(r => r.dismissed), [allModelRows])
   const rows = useMemo(() => [
     ...backendRows(backend.snapshot, { operations, auto: autoBackends }),
     ...addonRows({ installed, grants: addons.grants, live, auto: addons.auto, isAdmin }),
-    ...modelRows(models.snapshot, { operations }),
-  ], [backend.snapshot, operations, autoBackends, installed, addons.grants, addons.auto, live, isAdmin, models.snapshot])
+    ...allModelRows.filter(r => !r.dismissed),
+  ], [backend.snapshot, operations, autoBackends, installed, addons.grants, addons.auto, live, isAdmin, allModelRows])
 
   const addonSourceView = useMemo(
     () => addonSource({ status: addonsOn ? addons.status : 'off', installed, error: addons.error }),
@@ -206,6 +210,7 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
     loading: backend.status === 'loading' || (addonsOn && addons.status === 'loading'),
     loadError: backend.status === 'error',
     rows,
+    dismissed,
     sources,
     badge,
     checking,
@@ -217,7 +222,7 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
     readModels,
     recheck,
     checkNow,
-  }), [backend, addons, installed, addonsOn, models, rows, sources, badge, checking, lastCheck, autoBackends, refetch, readBackend, readAddons, readModels, recheck, checkNow])
+  }), [backend, addons, installed, addonsOn, models, rows, dismissed, sources, badge, checking, lastCheck, autoBackends, refetch, readBackend, readAddons, readModels, recheck, checkNow])
 
   if (!isAdmin) {
     return <UpdatesContext.Provider value={DISABLED}>{children}</UpdatesContext.Provider>
@@ -225,7 +230,7 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
   return <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>
 }
 
-const DISABLED = { enabled: false, rows: [], sources: [], badge: { count: 0, failed: false } }
+const DISABLED = { enabled: false, rows: [], dismissed: [], sources: [], badge: { count: 0, failed: false } }
 
 // Null outside the provider (a render test of a single component); a value
 // with enabled false for anyone who is not an administrator.

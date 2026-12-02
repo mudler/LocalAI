@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Mise à jour disponible", "edited": "Mise à jour disponible, vos choix sont nécessaires", "updating": "Mise à niveau en cours", "failed": "Échec de la mise à niveau", "held": "Bloqué sur cette version"},
+    "update": {"update": "Mise à jour disponible", "edited": "Mise à jour disponible, vos choix sont nécessaires", "updating": "Mise à niveau en cours", "failed": "Échec de la mise à niveau", "held": "Bloqué sur cette version", "adopt": "Aucune galerie enregistrée, adoptez-le"},
     "supporting": "Trouvez un modèle adapté à cette machine, installez-le et gérez ceux que vous avez.",
     "title": "Modèles",
     "navLabel": "Cycle de vie des modèles",

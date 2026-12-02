@@ -53,3 +53,13 @@
   .mu-key__set { grid-template-columns: minmax(0, 1fr); }
   .mu-foot-note { flex: 1 1 100%; }
 }
+
+/* The inline picker to name the gallery and the entry of a model. */
+.mu-picker { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--r-md); background: var(--dk-card); min-width: 0; }
+.mu-picker__fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }
+.mu-picker__field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.mu-picker .mu-adopt { max-height: 220px; overflow-y: auto; }
+.mu-picker .mu-adopt__opt { padding: var(--sp-2) var(--sp-3); }
+.mu-bulk { display: flex; flex-direction: column; gap: var(--sp-2); }
+.mu-bulk__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.mu-bulk__list { margin: 0; padding-inline-start: var(--sp-5); font-size: var(--text-xs); overflow-wrap: anywhere; }

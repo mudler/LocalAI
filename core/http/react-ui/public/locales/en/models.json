@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Update available", "edited": "Update available, needs your choices", "updating": "Upgrading", "failed": "Upgrade failed", "held": "Held at this version"},
+    "update": {"update": "Update available", "edited": "Update available, needs your choices", "updating": "Upgrading", "failed": "Upgrade failed", "held": "Held at this version", "adopt": "No gallery recorded, adopt it"},
     "supporting": "Find a model that fits this machine, install it, and look after the ones you have.",
     "title": "Models",
     "navLabel": "Model lifecycle",

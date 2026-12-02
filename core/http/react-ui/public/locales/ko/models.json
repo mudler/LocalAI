@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "업데이트 있음", "edited": "업데이트 있음, 선택 필요", "updating": "업그레이드 중", "failed": "업그레이드 실패", "held": "이 버전에 고정됨"},
+    "update": {"update": "업데이트 있음", "edited": "업데이트 있음, 선택 필요", "updating": "업그레이드 중", "failed": "업그레이드 실패", "held": "이 버전에 고정됨", "adopt": "갤러리 기록 없음, 등록하세요"},
     "supporting": "이 컴퓨터에 맞는 모델을 찾아 설치하고, 설치된 모델을 관리합니다.",
     "title": "Models",
     "navLabel": "Model lifecycle",
