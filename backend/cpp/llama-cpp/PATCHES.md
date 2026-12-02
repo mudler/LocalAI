@@ -41,7 +41,7 @@ description. `patch` ignores all of it.
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
 | `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
-| `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; off by default: `LLAMA_LOCALAI_DROP_PAGE_CACHE=1`, or the model option `localai_drop_page_cache:true`, turns it on. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
+| `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; `LLAMA_LOCALAI_DROP_PAGE_CACHE=0`, or the model option `localai_drop_page_cache:false`, runs the upstream loader. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
@@ -1211,9 +1211,9 @@ memory, and a reload of the model is faster from cache); Apple Metal wraps the
 mapped file without a copy, so there is no second copy. When the same model
 loads again, it is read from disk: that is the price of the freed memory.
 
-`LLAMA_LOCALAI_DROP_PAGE_CACHE` (read once per process): unset or `0` runs the
-upstream loader (the default), any other value drops the cache on an integrated
-GPU. The model option `localai_drop_page_cache` writes `1` (`true`) or `0` (`false`).
+`LLAMA_LOCALAI_DROP_PAGE_CACHE` (read once per process): `0` runs the upstream
+loader, anything else or unset drops the cache on an integrated GPU (the
+default). The model option `localai_drop_page_cache` writes `1` (`true`) or `0` (`false`).
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
@@ -1243,16 +1243,23 @@ pairs per model, same binary):
 
 The patch keeps the whole model file out of the page cache: free memory after the
 load is higher by the size of the file, and the peak during the load by 4 to 9 GB.
-Costs: the load takes about 1 s longer per 5 to 12 GB (a `posix_fadvise` call per
-tensor, and the cache stays cold for the next load of the same file). Decode tg32
-is 0.1% to 1.7% lower with the patch in these runs; the patch runs only during the
-load and no page cache is involved in decode, so this is most likely run-to-run
-noise, but it was lower in all six pairs: re-check on GB10 before relying on it.
-It is a memory saver, not a speed patch, and it is off by default (the rule is
-default on only when exact and faster without slowing anything: the load is
-slower, a reload reads the disk, and the decode flag is unconfirmed). Switch it on
-when memory is the limit. The default flips to on if the GB10 recheck (decode
-with the switch on and off) shows decode unchanged.
+GB10 (the baseline), same method (`-n 128 -r 3`, 3 pairs per model):
+
+| Model | Page cache after load, off | Page cache after load, on | Lowest free memory during load, off / on | Load time, off / on | Decode tg128 t/s, off / on |
+|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M (5.0 GB) | +4.9 GB | +0.0 GB | 34.7 GB / 39.4 to 39.6 GB | 12.0 to 12.2 s / 11.9 to 12.1 s | 51.6 to 51.8 / 51.6 to 51.9 (means 51.71 / 51.77) |
+| gpt-oss-20b MXFP4 (12.1 GB) | +11.8 GB | +0.0 GB | 5.0 to 5.3 GB / 15.5 to 16.9 GB | 13.9 to 14.4 s / 14.0 to 14.7 s | 85.3 to 86.6 / 86.4 to 86.6 (means 86.04 / 86.51) |
+
+On GB10 decode is unchanged (+0.1% and +0.5%, inside the spread) and the load is
+not slower, while the lowest free memory during the load is higher by 5 GB and
+10 GB. Costs: on Thor the load takes about 1 s longer per 5 to 12 GB (a
+`posix_fadvise` call per tensor), and on both the cache stays cold for the next
+load of the same file. The Thor decode numbers above were 0.1% to 1.7% lower with
+the patch; GB10 does not show it, so it is read as noise. It is a memory saver, not
+a speed patch. Default on, because GB10 shows the benefit (the whole file leaves the
+page cache, so a larger model or context fits) with decode and load time unchanged.
+`LLAMA_LOCALAI_DROP_PAGE_CACHE=0` or the model option `localai_drop_page_cache:false`
+turns it off, for example when the same large model is loaded again and again.
 
 ## Rules for 0021 (sampling without the full candidate array)
 

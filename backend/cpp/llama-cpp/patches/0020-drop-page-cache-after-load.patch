@@ -13,8 +13,8 @@ the last tensor (read-ahead brings back pages of tensors released before).
 Only when the load is buffered (no mmap, no direct I/O) and one of the
 buffers belongs to an integrated GPU; Linux only. The call is a hint: mapped
 or dirty pages stay, and a failure is ignored. Nothing changes in the
-compute path. Switch: LLAMA_LOCALAI_DROP_PAGE_CACHE, off when unset (upstream
-loader); set it to 1 to drop the cache, for when memory is the limit. New code: src/localai-page-cache.h; hooks in llama-model-loader.cpp
+compute path. Switch: LLAMA_LOCALAI_DROP_PAGE_CACHE=0 runs the upstream loader.
+New code: src/localai-page-cache.h; hooks in llama-model-loader.cpp
 carry "LocalAI:" comments. Related upstream pull request to watch:
 ggml-org/llama.cpp#32992 (open, same idea for every buffered load). Drop
 this patch when the pin contains it. See backend/cpp/llama-cpp/PATCHES.md.
@@ -81,13 +81,13 @@ index 0000000..936ac3e
 +#    include <fcntl.h>
 +#endif
 +
-+// Switch LLAMA_LOCALAI_DROP_PAGE_CACHE, read once. Off (upstream behaviour) when unset or 0; any other value turns
-+// it on for models loaded with read() into buffers of an integrated GPU, where the page cache copy of the file
-+// and the device copy of the weights are two copies in the same physical memory.
++// Switch LLAMA_LOCALAI_DROP_PAGE_CACHE, read once. 0 = off (upstream behaviour), anything else or unset = on for
++// models loaded with read() into buffers of an integrated GPU, where the page cache copy of the file and the
++// device copy of the weights are two copies in the same physical memory.
 +static inline bool localai_page_cache_drop_enabled() {
 +    static const bool on = [] {
 +        const char * env = getenv("LLAMA_LOCALAI_DROP_PAGE_CACHE");
-+        return env && !(env[0] == '0' && env[1] == '\0');
++        return !(env && env[0] == '0' && env[1] == '\0');
 +    }();
 +    return on;
 +}

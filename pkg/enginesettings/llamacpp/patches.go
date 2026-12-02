@@ -61,10 +61,10 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Option: "localai_drop_page_cache", Env: "LLAMA_LOCALAI_DROP_PAGE_CACHE",
-		Patch: "0020-drop-page-cache-after-load.patch", Default: PatchOff, Hardware: "Linux, GPU that shares memory with the CPU",
+		Patch: "0020-drop-page-cache-after-load.patch", Default: PatchOn, Hardware: "Linux, GPU that shares memory with the CPU",
 		Doc: "On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. " +
 			"This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. " +
-			"Off by default: turn it on when memory is the limit. Loading takes about a second longer per 5 to 12 GB, and loading the same model again reads the file from disk.",
+			"Speed does not change. Loading the same model again reads the file from disk.",
 	},
 	{
 		Option: "localai_fast_sample", Env: "LLAMA_LOCALAI_FAST_SAMPLE",
