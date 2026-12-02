@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_CHANGE_SET, addonChange, groupAddonChanges, toolRefusal } from '../../src/utils/addonChange.js'
+import { NO_CHANGE_SET, addonChange, groupAddonChanges, settledChanges, toolRefusal } from '../../src/utils/addonChange.js'
 
 const entry = (name, doc) => `${name}: {"table":"t"}\n${typeof doc === 'string' ? doc : JSON.stringify(doc)}`
 
@@ -188,4 +188,51 @@ test('chat change: a held change in the form the server stores offers its approv
   assert.equal(group.failed, 0, 'a waiting change counted as failed')
   // Counter-check: the sentence the server stored before gave no card at all.
   assert.equal(addonChange('addon__tracker__update-item: {"id":"0"}\nThe add-on tracker proposed a change (write, proposal p1). Nothing has been changed.'), null)
+})
+
+// After the person confirmed a held change in the browser, the host notes the
+// applied change in the chat with the same operation ID (a Go test writes both
+// fixtures). The card draws the operation once, as applied: no longer waiting
+// and without the Review button.
+test('chat change: a held change the person confirmed is drawn as applied, not as waiting', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const held = await readFile(new URL('./fixtures/held-change-entry.txt', import.meta.url), 'utf8')
+  const confirmed = await readFile(new URL('./fixtures/held-change-confirmed-entry.txt', import.meta.url), 'utf8')
+  const [group] = groupAddonChanges([{ text: held, duration: null }, { text: confirmed, duration: null }])
+  assert.equal(group.calls.length, 1, 'the confirmed change was drawn as a second change')
+  assert.equal(group.waiting, 0, 'the card still says the change waits')
+  assert.equal(group.calls[0].change.kind, 'applied')
+  assert.equal(group.calls[0].change.id, 't2df028cd858e11585979e41c7c04f2fc')
+  // Counter-check: without the note the same change still waits.
+  assert.equal(groupAddonChanges([{ text: held, duration: null }])[0].waiting, 1)
+})
+
+test('chat change: a decided proposal is announced to the chat, a pending one is not', async () => {
+  const { PROPOSAL_SETTLED, announceProposalSettled } = await import('../../src/utils/proposalSettled.js')
+  const seen = []
+  const target = new EventTarget()
+  target.addEventListener(PROPOSAL_SETTLED, (e) => seen.push(e.detail))
+  announceProposalSettled({ id: 'p1', state: 'applied' }, target)
+  announceProposalSettled({ id: 'p2', state: 'pending' }, target)
+  announceProposalSettled({ id: 'p3', state: 'cancelled' }, target)
+  announceProposalSettled(null, target)
+  assert.deepEqual(seen, [{ id: 'p1', state: 'applied' }, { id: 'p3', state: 'cancelled' }])
+})
+
+// In a real chat the confirmed entry comes at the end, after the answer of the
+// turn that left the change waiting: the card of that turn learns it from the
+// whole chat (settledChanges), not from its own run.
+test('chat change: the card of an earlier turn draws a change confirmed later in the chat as applied', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const held = await readFile(new URL('./fixtures/held-change-entry.txt', import.meta.url), 'utf8')
+  const confirmed = await readFile(new URL('./fixtures/held-change-confirmed-entry.txt', import.meta.url), 'utf8')
+  const settled = settledChanges([held, confirmed])
+  assert.deepEqual([...settled.keys()], ['t2df028cd858e11585979e41c7c04f2fc'])
+  const [group] = groupAddonChanges([{ text: held, duration: null }], settled)
+  assert.equal(group.waiting, 0, 'the earlier card still says the change waits')
+  assert.equal(group.calls[0].change.kind, 'applied')
+  // Counter-checks: a change made at once is no confirmation, and without one
+  // the held change still waits.
+  assert.equal(settledChanges([held]).size, 0)
+  assert.equal(groupAddonChanges([{ text: held, duration: null }], settledChanges([held]))[0].waiting, 1)
 })

@@ -100,6 +100,8 @@ import CommandsConsentCard from '../components/chat/CommandsConsentCard'
 import NetworkConsentCard from '../components/chat/NetworkConsentCard'
 import LoopBar, { LoopList } from '../components/chat/LoopBar'
 import { EgressCardsContext } from '../components/chat/egressCardsContext'
+import { SettledChangesContext } from '../components/chat/settledChangesContext'
+import { settledChanges } from '../utils/addonChange'
 import MessageAttachments from '../components/chat/Attachments'
 import ChatMessage, { ActivityRow, ProposalsRow, StreamingTurn, ErrorCard } from '../components/chat/ChatMessage'
 // eslint-disable-next-line no-unused-vars
@@ -1139,6 +1141,9 @@ function ChatPage() {
   // tells threadRows that the last turn's answer may still be on its way.
   const streamingTurn = liveBusy(chat.live)
   const thread = useMemo(() => threadRows(messages, NO_LIVE, { streaming: streamingTurn }), [messages, streamingTurn])
+  // Held add-on changes confirmed later in this chat, for the cards of the
+  // turns that left them waiting.
+  const settled = useMemo(() => settledChanges(messages.filter(m => m.role === 'tool').map(m => m.text)), [messages])
   const liveTools = chat.live.tools
   const liveApps = useMemo(() => liveAppRows(messages, { text: '', reasoning: '', tools: liveTools }), [messages, liveTools])
   const placed = useMemo(() => placeProposals([...thread, ...liveApps], { streaming: chat.running }), [thread, liveApps, chat.running])
@@ -1588,6 +1593,7 @@ function ChatPage() {
             )}
             {needsAgent && <div className="cx-agent-needs"><AgentNeedsNotice agentId={needsAgent} /></div>}
             <div className="cx-thread" data-testid="chat-thread" role="region" aria-label={tc('transcript')} hidden={isEmpty}>
+              <SettledChangesContext.Provider value={settled}>
               <EgressCardsContext.Provider value={egressCards}>
               <ChatSendContext.Provider value={sendLive}>
               {rows.map((row, i) => {
@@ -1623,6 +1629,7 @@ function ChatPage() {
               })}
               </ChatSendContext.Provider>
               </EgressCardsContext.Provider>
+              </SettledChangesContext.Provider>
 
               {(chat.running || streaming.text || streaming.reasoning || streaming.tools.length > 0 || streaming.steps.length > 0) && (
                 <StreamingTurn

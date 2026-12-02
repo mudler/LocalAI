@@ -117,3 +117,20 @@ func (b *Broker) deliverBrowserOutput(ctx context.Context, r proposalRecord, rc 
 	}
 	return nil
 }
+
+// noteAppliedInChat tells the chat that made a held plain write (no chat
+// outputs) that the person confirmed it from the browser. Without it the card
+// of that change kept saying it waits, and the model never learned it was made.
+// Output tools have their own delivery; a confirmation from a chat turn or a
+// messaging chat is recorded by the chats themselves. Best effort: the write is
+// made and settled before, and a failure here changes nothing of it.
+func (b *Broker) noteAppliedInChat(ctx context.Context, r proposalRecord, rc contract.Receipt) {
+	if r.ChatOutputs || !r.Chat.Valid() || rc.State != contract.ReceiptCommitted || b.opts.NoteApplied == nil {
+		return
+	}
+	if _, bound := hostops.BindingOf(ctx); bound || gateway.ChatConfirmed(ctx) || gateway.IsChatTurn(ctx) {
+		return
+	}
+	tool, _ := gateway.NamedTool(r.Arguments)
+	_ = b.opts.NoteApplied(context.WithoutCancel(ctx), r.Actor, r.Chat, r.ID, r.AddonID, tool, r.ResourceID, rc.Result.Payload)
+}
