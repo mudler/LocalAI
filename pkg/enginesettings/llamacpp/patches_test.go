@@ -46,6 +46,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		}
 		Expect(got).To(Equal(map[string]string{
 			"localai_pdl_stage":            "LLAMA_LOCALAI_PDL_STAGE",
+			"localai_mmq_few_start":        "LLAMA_LOCALAI_MMQ_FEW_START",
 			"localai_moe_group_small":      "LLAMA_LOCALAI_MOE_GROUP_SMALL",
 			"localai_drop_page_cache":      "LLAMA_LOCALAI_DROP_PAGE_CACHE",
 			"localai_fast_sample":          "LLAMA_LOCALAI_FAST_SAMPLE",

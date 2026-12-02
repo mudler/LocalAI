@@ -1871,6 +1871,19 @@
       "hardware": "NVIDIA CUDA, Hopper and newer"
     },
     {
+      "key": "localai_mmq_few_start",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmq_few_start",
+      "type": "bool",
+      "default": "on",
+      "doc": "With 2 to 8 tokens in a step (decoding sequences or a verify window), quantized matmuls move from the mat-vec kernel to the few-row MMQ kernel at the column count that measured fastest on each GPU. GB10: Qwen3-8B and Llama-3.1-8B Q4_K_M decoded 4% faster with 2 streams. Thor: 12% faster with 2 streams and 28% with 3.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMQ_FEW_START",
+      "hardware": "NVIDIA GB10 and Thor"
+    },
+    {
       "key": "localai_moe_group_small",
       "target": "option",
       "path": "options",
@@ -2336,6 +2349,7 @@
         "localai_fast_sample": null,
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
+        "localai_mmq_few_start": null,
         "localai_moe_group_small": null,
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
@@ -2355,6 +2369,7 @@
         "localai_fast_sample": false,
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
+        "localai_mmq_few_start": false,
         "localai_moe_group_small": false,
         "localai_moe_stream": false,
         "localai_pdl_stage": false,

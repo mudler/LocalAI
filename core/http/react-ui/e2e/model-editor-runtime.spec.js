@@ -201,6 +201,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     // Each switch says the hardware it changes: CUDA, ROCm, Metal, every backend, or any GPU with the MoE cache.
     const hardware = {
       localai_pdl_stage: 'NVIDIA CUDA, Hopper and newer',
+      localai_mmq_few_start: 'NVIDIA GB10 and Thor',
       localai_moe_group_small: 'NVIDIA CUDA',
       localai_drop_page_cache: 'Linux, GPU that shares memory with the CPU',
       localai_fast_sample: 'Every backend',
@@ -257,10 +258,10 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     // Upstream llama.cpp turns every switch off, and shows as the current one.
     await field(page, 'patches-patchesUpstream').click()
     await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'true')
-    for (const option of ['localai_pdl_stage', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream']) {
+    for (const option of ['localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream']) {
       await expect(field(page, `options-${option}-false`), option).toHaveAttribute('aria-checked', 'true')
     }
-    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 9 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 10 settings changed')
 
     // One switch changed by hand: Custom, which changes nothing.
     await field(page, 'options-localai_pdl_stage-').click()
@@ -275,13 +276,13 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await expect(save(page)).toBeDisabled()
     expect(state.patches).toHaveLength(0)
 
-    // A saved file holds only what was chosen: Upstream llama.cpp is nine false options.
+    // A saved file holds only what was chosen: Upstream llama.cpp is ten false options.
     await field(page, 'patches-patchesUpstream').click()
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     expect([...lastPatch(state).options].sort()).toEqual([
       'keep_me:true', 'localai_drop_page_cache:false', 'localai_fast_sample:false', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
-      'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
+      'localai_mmq_few_start:false', 'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
     ])
   })
 })

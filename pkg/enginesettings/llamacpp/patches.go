@@ -53,6 +53,12 @@ var PatchSwitches = []PatchSwitch{
 			"Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
 	},
 	{
+		Option: "localai_mmq_few_start", Env: "LLAMA_LOCALAI_MMQ_FEW_START",
+		Patch: "0015-cuda-mmq-few-start.patch", Default: PatchOn, Hardware: "NVIDIA GB10 and Thor",
+		Doc: "With 2 to 8 tokens in a step (decoding sequences or a verify window), quantized matmuls move from the mat-vec kernel to the few-row MMQ kernel at the column count that measured fastest on each GPU. " +
+			"GB10: Qwen3-8B and Llama-3.1-8B Q4_K_M decoded 4% faster with 2 streams. Thor: 12% faster with 2 streams and 28% with 3.",
+	},
+	{
 		Option: "localai_moe_group_small", Env: "LLAMA_LOCALAI_MOE_GROUP_SMALL",
 		Patch: "0016-cuda-mmvq-moe-group-small.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. " +

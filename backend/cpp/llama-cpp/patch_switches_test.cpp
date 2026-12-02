@@ -35,6 +35,7 @@ int main() {
     // One switch per patch that has a variable.
     const struct { const char * option; const char * env; const char * patch; } expected[] = {
         { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE",            "0014" },
+        { "localai_mmq_few_start",        "LLAMA_LOCALAI_MMQ_FEW_START",        "0015" },
         { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL",      "0016" },
         { "localai_drop_page_cache",      "LLAMA_LOCALAI_DROP_PAGE_CACHE",      "0020" },
         { "localai_fast_sample",          "LLAMA_LOCALAI_FAST_SAMPLE",          "0021" },

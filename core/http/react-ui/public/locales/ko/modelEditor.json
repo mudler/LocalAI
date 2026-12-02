@@ -129,6 +129,7 @@
             "draft_model": "초안 모델 파일",
             "options_spec_max_streams": "스트림이 N개를 넘으면 초안 일시 중지",
             "options_localai_pdl_stage": "CUDA 가중치 사전 읽기",
+            "options_localai_mmq_few_start": "CUDA 소수 행 matmul 시작점",
             "options_localai_moe_group_small": "CUDA MoE 전문가 공유",
             "options_localai_drop_page_cache": "로드 후 페이지 캐시 해제",
             "options_localai_fast_sample": "빠른 샘플링",
@@ -569,6 +570,7 @@
         },
         "fieldHints": {
             "options_localai_pdl_stage": "양자화 mat-vec 커널이 이전 커널을 기다리기 전에 가중치를 L2에 미리 읽어 둡니다. 디코드가 GB10에서 3~14%, Thor에서 약 6% 빨라지고 결과는 같습니다.",
+            "options_localai_mmq_few_start": "스텝당 토큰이 2~8개일 때(디코딩 시퀀스 또는 검증 창) 양자화 matmul이 GPU마다 가장 빠르게 측정된 열 수에서 mat-vec 커널에서 소수 행 MMQ 커널로 바뀝니다. GB10: Qwen3-8B와 Llama-3.1-8B Q4_K_M이 스트림 2개에서 4% 빠르게 디코드했습니다. Thor: 스트림 2개에서 12%, 3개에서 28% 빠릅니다.",
             "options_localai_moe_group_small": "스텝당 토큰이 2~8개인 MoE 모델: 각 전문가를 그쪽으로 보내진 모든 토큰이 한 번만 읽어 공유합니다. 자동은 GB10의 MXFP4/Q5_0 전문가에만 적용하며, gpt-oss-20b가 스트림 4~8개에서 6.5~12.3% 빠르게 디코드했습니다. 켜기는 모든 GPU의 지원되는 모든 타입에 적용하며 Thor에서는 더 느렸습니다. 끄기는 원본 코드를 실행합니다.",
             "options_localai_drop_page_cache": "CPU와 메모리를 공유하는 GPU에서는 파일에서 읽은 모델이 페이지 캐시에 가중치의 두 번째 사본을 남깁니다. 이 옵션은 모델을 로드하는 동안 그 사본을 버려서 가중치가 메모리를 한 번만 차지하게 하므로 더 큰 모델이나 컨텍스트가 들어갑니다. 속도는 변하지 않습니다. 같은 모델을 다시 로드하면 디스크에서 파일을 다시 읽습니다.",
             "options_localai_fast_sample": "샘플링이 전체 어휘에 대한 후보 목록을 만들고 정렬하는 대신 출력 행에서 가장 큰 로짓을 바로 가져옵니다. 샘플링되는 토큰은 같습니다. GB10에서 Qwen3-8B로 1개와 8개 스트림일 때 디코딩이 2.7%~3.8% 빨라지고, Thor에서는 차이가 노이즈 범위 안입니다.",

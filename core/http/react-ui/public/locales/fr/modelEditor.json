@@ -129,6 +129,7 @@
             "draft_model": "Fichier du modèle brouillon",
             "options_spec_max_streams": "Suspendre le brouillon au-delà de N flux",
             "options_localai_pdl_stage": "Préchargement des poids sur CUDA",
+            "options_localai_mmq_few_start": "Début du matmul à peu de lignes sur CUDA",
             "options_localai_moe_group_small": "Partage des experts MoE sur CUDA",
             "options_localai_drop_page_cache": "Libérer le cache de pages après le chargement",
             "options_localai_fast_sample": "Échantillonnage rapide",
@@ -569,6 +570,7 @@
         },
         "fieldHints": {
             "options_localai_pdl_stage": "Le noyau mat-vec quantifié précharge ses poids dans le L2 avant d'attendre le noyau précédent. Décodage de 3 à 14 % plus rapide sur GB10 et environ 6 % sur Thor, avec des résultats identiques.",
+            "options_localai_mmq_few_start": "Avec 2 à 8 jetons par étape (séquences en décodage ou fenêtre de vérification), les matmul quantifiés passent du noyau mat-vec au noyau MMQ à peu de lignes au nombre de colonnes mesuré le plus rapide sur chaque GPU. GB10 : Qwen3-8B et Llama-3.1-8B Q4_K_M ont décodé 4 % plus vite avec 2 flux. Thor : 12 % plus vite avec 2 flux et 28 % avec 3.",
             "options_localai_moe_group_small": "Modèles MoE avec 2 à 8 jetons par étape : chaque expert est lu une seule fois pour tous les jetons qui lui sont envoyés. Automatique ne l'utilise que pour les experts MXFP4/Q5_0 sur GB10, où gpt-oss-20b a décodé de 6,5 à 12,3 % plus vite avec 4 à 8 flux. Activé l'utilise pour tous les types pris en charge sur tout GPU, ce qui était plus lent sur Thor. Désactivé exécute le code d'origine.",
             "options_localai_drop_page_cache": "Sur un GPU qui partage la mémoire avec le CPU, un modèle lu depuis son fichier laisse une seconde copie des poids dans le cache de pages. Ce réglage abandonne cette copie pendant le chargement : les poids n'occupent la mémoire qu'une fois et un modèle ou un contexte plus grand tient. La vitesse ne change pas. Recharger le même modèle relit le fichier sur le disque.",
             "options_localai_fast_sample": "L'échantillonnage prend les logits les plus élevés directement dans la ligne de sortie au lieu de construire et de trier une liste de candidats sur tout le vocabulaire. Les tokens échantillonnés sont les mêmes. Décodage de 2,7 % à 3,8 % plus rapide sur GB10 avec Qwen3-8B à 1 et 8 flux ; sur Thor, l'écart reste dans le bruit.",

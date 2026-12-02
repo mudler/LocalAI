@@ -165,6 +165,7 @@
       "draft_model": "草稿模型文件",
       "options_spec_max_streams": "超过 N 个流时暂停草稿",
       "options_localai_pdl_stage": "CUDA 权重预取",
+      "options_localai_mmq_few_start": "CUDA 少行矩阵乘法起点",
       "options_localai_moe_group_small": "CUDA MoE 专家共享",
             "options_localai_drop_page_cache": "加载后释放页缓存",
             "options_localai_fast_sample": "快速采样",
@@ -605,6 +606,7 @@
     },
     "fieldHints": {
       "options_localai_pdl_stage": "量化 mat-vec 内核在等待前一个内核之前，先把权重预取到 L2。解码在 GB10 上快 3% 到 14%，在 Thor 上约快 6%，结果完全相同。",
+      "options_localai_mmq_few_start": "每步 2 到 8 个 token 时（多路解码或验证窗口），量化矩阵乘法在每种 GPU 上测得最快的列数处从 mat-vec 内核切换到少行 MMQ 内核。GB10：Qwen3-8B 和 Llama-3.1-8B Q4_K_M 在 2 路并发时解码快 4%。Thor：2 路时快 12%，3 路时快 28%。",
       "options_localai_moe_group_small": "每步 2 到 8 个 token 的 MoE 模型：路由到同一专家的所有 token 共用一次该专家的读取。自动仅对 GB10 上的 MXFP4/Q5_0 专家启用，gpt-oss-20b 在 4 到 8 路并发时解码快 6.5% 到 12.3%。开对所有 GPU 上每种受支持的类型启用，这在 Thor 上更慢。关运行上游代码。",
             "options_localai_drop_page_cache": "在与 CPU 共享内存的 GPU 上，从文件读取的模型会在页缓存中留下第二份权重。此选项在加载模型时丢弃这份副本，权重只占用一次内存，因此可以容纳更大的模型或上下文。速度不变。再次加载同一模型时会重新从磁盘读取文件。",
             "options_localai_fast_sample": "采样直接从输出行中取出最大的 logits，而不是在整个词表上构建并排序候选列表。采样得到的 token 相同。在 GB10 上用 Qwen3-8B 以 1 和 8 个流解码快 2.7% 到 3.8%；在 Thor 上差异在噪声范围内。",

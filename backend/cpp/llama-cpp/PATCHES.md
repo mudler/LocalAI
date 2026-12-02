@@ -37,6 +37,7 @@ description. `patch` ignores all of it.
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
+| `0015-cuda-mmq-few-start.patch` | CUDA: the number of src1 columns (2 to 8 decoding sequences, a speculative verify window) where few-row MMQ takes over from the mat-vec kernel, per GPU, where it measured faster. NVIDIA Thor: `MUL_MAT` Q4_K from 2 columns and Q8_0 from 4, `MUL_MAT_ID` Q8_0 from 6 tokens (earlier than upstream). GB10: `MUL_MAT` from 3 columns (upstream 2). Other GPUs keep the upstream start. New header plus one hook in `mmq-few.cu`; `LLAMA_LOCALAI_MMQ_FEW_START=0`, or the model option `localai_mmq_few_start:false`, runs the upstream start. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 and Q5_0 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
@@ -186,6 +187,19 @@ Measured and not carried (do not add them back without new numbers):
   never adjacent, and a loader change (a group allocation, mmap and the
   repacked and split buffer types left out) is well over the size a LocalAI
   patch should have. Not worth it for the gain.
+- A multi-column quantized mat-vec kernel for 2 to 8 src1 columns (one warp
+  owns 1, 2 or 4 whole rows, decodes each Q4_K, Q6_K, Q8_0 or MXFP4 weight
+  block once for all columns, and reads the q8_1 activations from a second,
+  interleaved copy or from the upstream layout). It passes
+  `test-backend-ops -o MUL_MAT` on GB10 and Thor, and with 4 rows per warp it
+  is 15% to 35% faster than upstream MMVQ in isolation for Q4_K, Q8_0 and
+  MXFP4 at 2 to 8 columns. But few-row MMQ is faster still wherever it runs
+  (Q4_K and Q8_0 rows with a multiple of 256 values), Q6_K is slower, and
+  output heads at 2 and 3 columns are slower. End to end it lost: gpt-oss-20b
+  (Q8_0 K=2880, which few-row MMQ cannot take) decoded 1.0% to 4.7% slower at
+  2 to 8 streams on GB10, and 1.6% to 2.3% slower at 2 to 4 streams on Thor
+  (0.5% to 1.7% faster at 6 and 8). Not carried; the Thor part of the idea
+  is 0015 (few-row MMQ from 2 columns).
 - Speculative-decoding extras from the engine surveys, checked against the
   pin and not carried (2026-12):
   - Verify rows shared across slots by draft confidence (Basalt: 2,035 to
@@ -1212,6 +1226,109 @@ Drop it when the pin contains an equivalent: watch for MMVQ code before
 `ggml_cuda_pdl_sync()` or a `ggml_cuda_pdl_lc()` in the dense
 `mul_mat_vec_q`.
 
+## Rules for 0015 (CUDA few-row MMQ start per GPU)
+
+Scope: the CUDA backend, NVIDIA Thor (sm_110, cc 1100) and GB10 (DGX Spark,
+sm_121, cc 1210). New file `ggml/src/ggml-cuda/localai-mmq-few-start.cuh`,
+one include and one hook in `mmq-few.cu`. Other GPUs, HIP and MUSA run the
+upstream start. No new kernel: it only moves the point where
+`ggml_cuda_should_use_mmq_few()` hands a matmul with few src1 columns from
+MMVQ to few-row MMQ, so both sides are upstream kernels that
+`test-backend-ops` covers. The results are within `test-backend-ops`
+tolerance, not bit-identical (the two kernels round differently;
+perplexity with 3-token micro-batches moves in the third decimal, for
+example Qwen3-8B 5.0268 off, 5.0134 on).
+
+What upstream does at the pin (`ggml_cuda_mmq_few_min_ncols`): on GB10,
+few-row MMQ from 2 columns for every type that has a few-row decoder
+(IQ4_NL and IQ4_XS from 8), `MUL_MAT_ID` included. On other NVIDIA GPUs from
+Ampere on, `MUL_MAT` from 3 to 6 columns by type (Q4_K 4, Q8_0 5, tuned on
+an RTX 5090) and `MUL_MAT_ID` after the MMVQ limit (9).
+
+0015 changes, when `LLAMA_LOCALAI_MMQ_FEW_START` is unset or `1`:
+
+| GPU | `MUL_MAT` | `MUL_MAT_ID` |
+|---|---|---|
+| Thor | Q4_K from 2 (upstream 4), Q8_0 from 4 (upstream 5) | Q8_0 from 6 (upstream 9) |
+| GB10 | every type from 3 (upstream 2) | unchanged |
+
+`0` runs the upstream start everywhere. The model option
+`localai_mmq_few_start` writes `1` (`true`) or `0` (`false`).
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| S1 | `localai_mmq_few_start_min_ncols` in `ggml_cuda_should_use_mmq_few` (`mmq-few.cu`) | Wraps the upstream start from `ggml_cuda_mmq_few_min_ncols`; returns it unchanged when it is 0 (no few-row decoder, or a row too short). |
+| S2 | `#include "localai-mmq-few-start.cuh"` at the top of `mmq-few.cu` | |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_should_use_mmq_few()` is the only place that decides between
+   MMVQ and few-row MMQ for `MUL_MAT` and `MUL_MAT_ID` with 2 to 8 columns,
+   and every caller goes through it: the dense and `MUL_MAT_ID` dispatch
+   and the graph-sync check in `ggml-cuda.cu`, and the fusion checks in
+   `fusion.cu`, so a fused node and its kernel agree.
+2. A start the hook returns is only a lower bound: the alignment and
+   row-length checks after it still apply, and a matmul that fails them
+   runs MMVQ as upstream does.
+3. The GB10 entry was measured with 0014 on (MMVQ weight staging). With
+   `LLAMA_LOCALAI_PDL_STAGE=0`, MMVQ at 2 columns is slower and the
+   upstream start may be the better one.
+4. When upstream retunes `ggml_cuda_mmq_few_min_ncols` for Thor or GB10,
+   measure again and drop the entry that no longer wins.
+
+Measured on Thor and GB10, CUDA 13.0, the same binary with the switch off
+and on, alternated, 3 runs, median t/s (spread between runs under 1% unless
+noted), `llama-batched-bench -npp 128 -ntg 64` decode, and `llama-bench -p N
+-ub 8 -n 0` for an N-token window in one micro-batch:
+
+GB10 (`llama-batched-bench -npp 128 -ntg 128` decode t/s; window pp2 and
+pp3), upstream start vs 0015:
+
+| Model | 1 stream | 2 streams | 3 streams | pp2 | pp3 |
+|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M | 52.08 / 52.04 (-0.1%) | 94.53 / 98.57 (+4.3%) | 140.20 / 139.69 (-0.4%) | 94.51 / 98.48 (+4.2%) | 142.54 / 142.93 (+0.3%) |
+| Llama-3.1-8B Q4_K_M | 52.93 / 52.93 (0.0%) | 96.06 / 100.13 (+4.2%) | 142.61 / 141.83 (-0.5%) | 96.17 / 99.86 (+3.8%) | 144.66 / 145.22 (+0.4%) |
+| Ornith-1.5-35B-A3B Q8_0 | 63.30 / 64.34 (+1.6%, spread 2%) | 97.66 / 98.82 (+1.2%) | 124.98 / 125.30 (+0.3%) | 91.31 / 91.10 (-0.2%) | 119.33 / 120.17 (+0.7%) |
+
+At 1 and 3 streams the two settings run the same kernels, so those
+differences are noise.
+
+GB10 again with the final patch (`-npp 128 -ntg 64`, 4 streams added), switch
+off vs on:
+
+| Model | 1 | 2 | 3 | 4 | pp2 | pp3 | pp4 |
+|---|---|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M | -0.1% | 91.97 / 95.86 (+4.2%) | -0.6% | -0.6% | 92.26 / 95.84 (+3.9%) | 0.0% | +0.2% |
+| Llama-3.1-8B Q4_K_M | -0.3% | 92.99 / 97.27 (+4.6%) | -0.5% | -0.7% | 93.38 / 97.07 (+4.0%) | +0.3% | -0.3% |
+| Ornith-1.5-35B-A3B Q8_0 | -0.5% | +1.2% | +0.5% | +0.7% | +0.4% | -1.3% | +0.5% |
+
+From 3 columns up both settings run few-row MMQ on GB10, so the cells
+other than 2 streams and pp2 are noise.
+
+Thor (`-npp 128 -ntg 64`), switch off vs on:
+
+| Model | 1 | 2 | 3 | 4 | 6 | 8 | pp2 | pp3 | pp4 |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-8B Q4_K_M | +1.0% | 77.82 / 87.14 (+12.0%) | 97.50 / 125.21 (+28.4%) | +0.4% | +0.3% | -0.1% | 78.58 / 87.83 (+11.8%) | 101.12 / 131.32 (+29.9%) | +1.2% |
+| Ornith-1.5-35B-A3B Q8_0 | -0.3% | +1.5% | +0.5% | +2.0% | 163.93 / 174.62 (+6.5%) | 183.52 / 199.90 (+8.9%) | -1.2% (spread 3%) | +1.1% | +0.4% |
+
+Llama-3.1-8B Q4_K_M on Thor measured like Qwen3-8B: 78.86 / 89.54 (+13.5%)
+at 2 streams and 99.82 / 129.65 (+29.9%) at 3.
+
+Op level (`test-backend-ops perf`, us per op, Thor, upstream start vs
+few-row from 2): Q4_K 4096x4096 at 2 and 3 columns 53.7 and 66.0 vs 32.4,
+Q4_K 12288x4096 158 and 204 vs 92, Q8_0 8192x2048 at 2 to 4 columns 60 to
+83 vs 51. Losses that kept the table narrow: Q6_K 4096x12288 at 2 and 3
+columns 168 and 177 vs 193, the Q8_0 output head (248320 rows) at 2 and 3
+columns 2150 vs 2414, Q8_0 `MUL_MAT_ID` at 2 to 4 tokens
+(Ornith-1.5-35B-A3B decode at 2 streams 3% to 9% slower). On GB10, MMVQ at 2 columns beats few-row MMQ for
+Q6_K 4096x12288 (173 vs 202), Q8_0 4096x4096 (18 vs 24) and Q4_K 4096x12288
+(83 vs 92); at 3 columns and up few-row MMQ wins. Moving the GB10 output
+heads to 4 columns, or `MUL_MAT_ID` to 3 or 4 tokens, measured 0% to 2.5%
+slower and is not in the table.
+
+Drop or retune it when the pin changes `ggml_cuda_mmq_few_min_ncols` for
+these GPUs (probe: a Thor entry, or a GB10 start other than 2).
 ## Rules for 0016 (CUDA MUL_MAT_ID with 2 to 8 tokens, expert read once)
 
 Scope: the CUDA backend. New file `ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh`

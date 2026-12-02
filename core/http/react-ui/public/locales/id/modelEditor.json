@@ -165,6 +165,7 @@
             "draft_model": "Berkas model draf",
             "options_spec_max_streams": "Jeda draf di atas N aliran",
             "options_localai_pdl_stage": "Prefetch bobot di CUDA",
+            "options_localai_mmq_few_start": "Awal matmul sedikit baris di CUDA",
             "options_localai_moe_group_small": "Berbagi expert MoE di CUDA",
             "options_localai_drop_page_cache": "Bebaskan cache halaman setelah pemuatan",
             "options_localai_fast_sample": "Sampling cepat",
@@ -605,6 +606,7 @@
         },
         "fieldHints": {
             "options_localai_pdl_stage": "Kernel mat-vec terkuantisasi memuat bobotnya lebih dulu ke L2 sebelum menunggu kernel sebelumnya. Dekode 3 sampai 14% lebih cepat di GB10 dan sekitar 6% di Thor, dengan hasil identik.",
+            "options_localai_mmq_few_start": "Dengan 2 sampai 8 token per langkah (sekuens yang sedang didekode atau jendela verifikasi), matmul terkuantisasi berpindah dari kernel mat-vec ke kernel MMQ sedikit baris pada jumlah kolom yang terukur paling cepat di setiap GPU. GB10: Qwen3-8B dan Llama-3.1-8B Q4_K_M mendekode 4% lebih cepat dengan 2 stream. Thor: 12% lebih cepat dengan 2 stream dan 28% dengan 3.",
             "options_localai_moe_group_small": "Model MoE dengan 2 sampai 8 token per langkah: setiap expert dibaca sekali untuk semua token yang diarahkan ke sana. Otomatis hanya menjalankannya untuk expert MXFP4/Q5_0 di GB10, tempat gpt-oss-20b mendekode 6,5 sampai 12,3% lebih cepat dengan 4 sampai 8 stream. Aktif menjalankannya untuk setiap tipe yang didukung di setiap GPU, yang lebih lambat di Thor. Nonaktif menjalankan kode asli.",
             "options_localai_drop_page_cache": "Pada GPU yang berbagi memori dengan CPU, model yang dibaca dari berkasnya meninggalkan salinan kedua bobot di cache halaman. Opsi ini membuang salinan itu saat model dimuat, sehingga bobot hanya memakai memori satu kali dan model atau konteks yang lebih besar muat. Kecepatan tidak berubah. Memuat model yang sama lagi membaca berkas dari disk.",
             "options_localai_fast_sample": "Sampling mengambil logit terbesar langsung dari baris output alih-alih membangun dan mengurutkan daftar kandidat atas seluruh kosakata. Token yang diambil tetap sama. Dekode 2,7% hingga 3,8% lebih cepat di GB10 dengan Qwen3-8B pada 1 dan 8 aliran; di Thor perbedaannya masih dalam derau.",
