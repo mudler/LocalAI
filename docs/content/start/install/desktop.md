@@ -117,6 +117,18 @@ Open the tray menu to see the last snapshot of the selected server. The menu ope
 
 **Loaded models** lists up to two names from `/system`, followed by a count of any remaining models. **Workers** shows healthy workers out of registered workers, for example `Workers: 3 / 4`. Standalone servers do not show a worker count. A failed request does not mean zero models or workers. **Last checked** shows when the launcher last obtained a complete snapshot.
 
+## Server settings
+
+Open **Settings** to set up the server on this computer. The sections under **LocalAI** and **Advanced** cover the options that you can otherwise set with flags or environment variables of `local-ai run`. Use the search box to find one by a plain word, a flag name or a variable name.
+
+- Settings that the web interface can also change apply at once.
+- Other settings wait until you select **Apply and restart**. Select **Review** to see the changes first.
+- Passwords, tokens and keys are kept as secrets and are not shown again.
+- An option that your system environment sets is read-only.
+- **Command line** shows the equivalent `local-ai run` command, with secrets hidden.
+
+Cluster options have no setting. Set them under **Settings > Environment variables**.
+
 ## Servers
 
 Open **Settings > Servers** to keep several LocalAI servers. One of them is the default.
@@ -146,7 +158,7 @@ The app checks for a new LocalAI server version once a day. It never installs an
 | Release candidates | The newest release, including release candidates. |
 | Development | The rolling `dev-master` build of the server, made from the `master` branch. |
 
-The Development channel is not supported. It installs the binaries that are described in [Development builds]({{% relref "/start/install" %}}#development-builds), with names like `local-ai-master-<os>-<arch>`. It also starts the server with the development backend images, by setting `LOCALAI_PREFER_DEV_BACKENDS`. Backends that are already installed stay as they are. The app also updates itself from the `dev-master` build while this channel is on: the next development build of the app is offered like a release update, and the same checksum check applies. A development build of the app (version like `5.0.1-dev.42`) updates itself only on this channel. The portable Windows zip does not update itself. The app asks you to confirm the first change to this channel. The app shows a Development chip while you use This computer. If a remote server is the default, the channel applies to This computer only.
+The Development channel is not supported. It installs the binaries that are described in [Development builds]({{% relref "/start/install" %}}#development-builds), with names like `local-ai-master-<os>-<arch>`. It also tells the server to prefer the development backend images. This is a server setting that you can change in the web interface. Backends that are already installed stay as they are. The app also updates itself from the `dev-master` build while this channel is on: the next development build of the app is offered like a release update, and the same checksum check applies. A development build of the app (version like `5.0.1-dev.42`) updates itself only on this channel. The portable Windows zip does not update itself. The app asks you to confirm the first change to this channel. The app shows a Development chip while you use This computer. If a remote server is the default, the channel applies to This computer only.
 
 When you leave the Development channel with **Back to Stable**, the app keeps the development binary as a rollback copy. The app also keeps the previous binary after each update. If a new server binary does not become ready, the app restores the previous one.
 
@@ -178,7 +190,7 @@ The new app reads the same `~/.localai` folder. Your models, backends and settin
 
 ## Registry credentials
 
-The server on this computer can pull backends, models and add-ons from private registries. To give it the credentials, open **Settings > Advanced** and use **Registry credentials**. Each rule has:
+The server on this computer can pull backends, models and add-ons from private registries. To give it the credentials, open **Settings > Models** and use **Registry credentials**. Each rule has:
 
 - **Registry**: the registry host, with an optional port and path, for example `registry.example` or `registry.example:5000/team`. You can add `https://` in front. Plain `http://` registries are not supported here.
 - **Type**: **Basic** (a user name and a password) or **Bearer token**.
@@ -198,7 +210,7 @@ When the server starts, the app writes `registry-credentials.yaml` next to `laun
 
 On Linux and macOS, the app keeps everything for the local server under `~/.localai`:
 
-- Models and backends. To move them, open Settings and select **Change...** next to the folder, then choose a folder in the dialog.
+- Models and backends. To move them, open **Settings > Storage** and select **Change...** next to the folder, then choose a folder in the dialog.
 - `bin`, with the `local-ai` server binary and `local-ai.previous`, the copy that the app keeps for a rollback.
 - The server configuration.
 - `launcher.json`, the settings of the app, including the saved server addresses.
