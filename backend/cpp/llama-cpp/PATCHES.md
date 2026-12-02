@@ -45,6 +45,7 @@ description. `patch` ignores all of it.
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; `LLAMA_LOCALAI_DROP_PAGE_CACHE=0`, or the model option `localai_drop_page_cache:false`, runs the upstream loader. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0022-graph-arenas-per-topology.patch` | Backport of ggml-org/llama.cpp#31156 (open): the context keeps the graphs of up to 16 to 64 ubatch shapes instead of two, and a decode or speculative verify ubatch smaller than `n_ubatch` gets a scheduler of its own that shares the compute buffers of the main one, so its graph, splits and CUDA graph are reused when the number of streams or drafted tokens changes. Test cases of the pull request left out. `LLAMA_LOCALAI_GRAPH_ARENAS=0`, or the model option `localai_graph_arenas:false`, keeps two graphs on the main scheduler. Drop it when the pin contains #31156. Rules below. |
+| `0023-cuda-mmvq-small-k-row-bounds.patch` | The row-bounds fix of ggml-org/llama.cpp#33019 (open), without its speed change: the single-token quantized mat-vec kernel guards a partial last row block with the row count, not with the output column stride, so `MUL_MAT_ID` no longer writes into the next expert's output or past the buffer. No switch. Drop it when the pin contains a fix. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -1761,6 +1762,46 @@ on / off:
 | Prompt, mode `1` / `0` | +1.7% | +0.3% | 0.0% | -0.8% |
 | Prompt, mode `2` / `0` (the pull request) | -3.4% | -3.4% | -0.5% | -1.3% |
 | Prompt, mode `1` / `2` | +1.9% | +1.9% | -0.1% | +0.3% |
+
+## Rules for 0023 (MMVQ row bounds, from #33019)
+
+Scope: `ggml/src/ggml-cuda/mmvq.cu`, so CUDA and HIP. The patch is only the bug
+fix of the pull request (head `73728b85d22f5627ddd465d333460f4cefd8aed4`):
+`mul_mat_vec_q` gets `nrows_x`, as `mul_mat_vec_q_moe` already does, and uses it
+to guard the bias read and the result write.
+
+The bug: a block of the single-token kernel can compute several rows. When the
+row count is not a multiple of the rows per block, the last block has rows past
+the end. They were guarded by `stride_col_dst`, which for `MUL_MAT_ID` with one
+token is the size of all experts' outputs of that token. The extra rows went
+into the next expert's output, or past the end of the buffer.
+
+It needs all of these:
+
+- `MUL_MAT_ID` with a quantized weight type and one token (a MoE model that
+  decodes one sequence, or a one-token ubatch);
+- several rows per block: short rows (`small_k`; with four warps, a row shorter
+  than 1024 elements for Q8_0, 2048 for Q4_0, Q4_K, Q5_K and Q6_K, 4096 for
+  Q2_K, Q3_K and IQ4_XS), or a GPU and type with several rows at any length (Jetson
+  Orin; two rows for some low-bit types);
+- an expert row count that is not a multiple of the rows per block (2 or 4).
+
+The hidden and expert sizes of the published MoE configurations checked here
+(Qwen3 and Qwen3.5 MoE, Mixtral, gpt-oss, OLMoE, Granite MoE, LFM2 MoE,
+GLM-4.5-Air, DeepSeek-V3, Hunyuan A13B, Gemma 4 MoE) are all multiples of 32,
+so none of them reaches it. A model with other sizes would.
+
+Without the patch the `MUL_MAT_FUSION` cases of the pull request with
+`use_id=1`, `n=29` and `k=1792` fail on NVIDIA Thor (wrong values and NaN, 4 to
+6 cases per run, 3 runs). LocalAI does not carry the test cases, so add them by
+hand to check a re-port.
+
+There is no switch: it is a bug fix.
+
+Upstream invariants it relies on: `mul_mat_vec_q_switch_ncols_dst()` has
+`nrows_x`, the number of output rows of one expert (or of the matrix), and the
+kernel's `dst` row 0 of a block is `rows_per_cuda_block * blockIdx.x`. Check
+that `localai-mmvq-moe-group.cuh` (0016) keeps its own `nrows_x` guard.
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 
