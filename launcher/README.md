@@ -578,7 +578,9 @@ one.
 - A runtime setting (one that the web app can change too) is saved at once:
   through `POST /api/settings` while the server is ready, else in
   `runtime_settings.json`. It never becomes a flag or a variable, which would
-  lock it in the web app.
+  lock it in the web app. A change made while the server is
+  starting is kept in `runtime-pending.json` (mode 0600) until the server is
+  ready or is next started.
 - A startup setting is kept in `launcher.json` (`server_settings`) and passed
   as a flag at the next start. A credential is kept in the secret store and
   passed in the environment, never as an argument.

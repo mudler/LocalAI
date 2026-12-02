@@ -129,7 +129,7 @@ import {
   type ReleaseSource,
   type SupervisorHandle,
 } from './serverInstall'
-import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch } from './runtimeSettings'
+import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch, PendingRuntime } from './runtimeSettings'
 import { commandPreview, savedSettingSecrets, saveServerSettings, serverSettingsView, type ServerSettingsHost } from './serverSettings'
 import { serverSettingValues } from './configStore'
 import { settingForEnv } from '../core/serverSettings'
@@ -850,6 +850,7 @@ export class LauncherCore {
       ...this.d.supervisorTuning,
     })
     this.supervisor.on('state', () => {
+      if (this.supervisor.state === 'ready') void this.sendPendingRuntime()
       this.webuiInputs({ server: this.supervisor.state })
       const s = this.supervisor.snapshot()
       if (s.state !== 'starting') this.serverLines.flush((l) => this.hub.write('server', this.redact(l)))
@@ -986,8 +987,24 @@ export class LauncherCore {
 
   // ---- runtime settings -------------------------------------------------------
 
-  /** Changes that could not be sent while the server was starting; saved before the next start. */
-  private pendingRuntime: RuntimePatch = {}
+  /** Changes that could not be sent while the server was starting; sent when it is ready, or saved before the next start. */
+  private pendingStore?: PendingRuntime
+
+  private get pendingRuntime(): PendingRuntime {
+    return (this.pendingStore ??= new PendingRuntime(path.join(this.layout().launcherDir, 'runtime-pending.json')))
+  }
+
+  private async sendPendingRuntime(): Promise<void> {
+    // A removal cannot be posted: it waits for the file, before the next start.
+    const send = Object.fromEntries(Object.entries(this.pendingRuntime.get()).filter(([, v]) => v !== undefined))
+    if (Object.keys(send).length === 0) return
+    try {
+      await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), send, this.d.fetch)
+      await this.pendingRuntime.done(send)
+    } catch {
+      this.launcherLog('settings: the server did not take the waiting changes; they apply at the next start', 'warn')
+    }
+  }
 
   runtimeFile(): string {
     return runtimeSettingsFile(dataPath(this.store.get(), this.d.home, this.layout()))
@@ -1001,11 +1018,13 @@ export class LauncherCore {
   async applyRuntimeSettings(patch: RuntimePatch): Promise<'applied' | 'saved' | 'next-start'> {
     if (this.supervisor.state === 'ready') {
       await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), patch, this.d.fetch)
-      for (const k of Object.keys(patch)) delete this.pendingRuntime[k]
+      // The posted values replace anything that waited for these keys.
+      await this.pendingRuntime.add(patch)
+      await this.pendingRuntime.done(patch)
       return 'applied'
     }
     if (this.serverRunning()) {
-      Object.assign(this.pendingRuntime, patch)
+      await this.pendingRuntime.add(patch)
       this.launchStale = true
       return 'next-start'
     }
@@ -1021,7 +1040,8 @@ export class LauncherCore {
   private async syncRuntimeBeforeStart(): Promise<void> {
     if (this.serverRunning()) return
     try {
-      const patch: RuntimePatch = { ...this.pendingRuntime }
+      const waiting = this.pendingRuntime.get()
+      const patch: RuntimePatch = { ...waiting }
       if (
         updateChannel(this.store.get()) === 'dev' &&
         !runtimeSettingsDisabled(this.d.env, this.userEnv()) &&
@@ -1031,7 +1051,7 @@ export class LauncherCore {
         patch.prefer_development_backends = true
       }
       if (Object.keys(patch).length > 0) await mergeRuntimeSettings(this.runtimeFile(), patch)
-      this.pendingRuntime = {}
+      await this.pendingRuntime.done(waiting)
     } catch {
       this.launcherLog('settings: could not write runtime_settings.json', 'warn')
     }
@@ -1356,10 +1376,10 @@ export class LauncherCore {
       processEnv: this.d.env,
       userEnv: () => this.userEnv(),
       runtimeFile: () => this.runtimeFile(),
-      pendingRuntime: () => this.pendingRuntime,
+      pendingRuntime: () => this.pendingRuntime.get(),
       applyRuntime: (p) => this.applyRuntimeSettings(p),
       deferRuntime: (p) => {
-        Object.assign(this.pendingRuntime, p)
+        void this.pendingRuntime.add(p)
         if (this.serverRunning()) this.launchStale = true
       },
       running: () => this.serverRunning(),

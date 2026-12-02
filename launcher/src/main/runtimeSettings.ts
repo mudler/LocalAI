@@ -52,3 +52,53 @@ export async function postRuntimeSettings(endpoint: string, apiKey: string | und
   })
   if (!res.ok) throw new Error(`the server refused the settings (HTTP ${res.status})`)
 }
+
+/**
+ * The changes that could not be sent yet: the server was starting. They are
+ * kept in a file of mode 0600 (the destination, runtime_settings.json, holds
+ * the same values), so quitting the app does not lose them.
+ */
+export class PendingRuntime {
+  private patch: RuntimePatch = {}
+  private writing: Promise<void> = Promise.resolve()
+
+  constructor(private readonly file: string) {
+    try {
+      const saved = readRuntimeSettings(file) as { set?: RuntimePatch; remove?: string[] }
+      Object.assign(this.patch, saved.set)
+      for (const k of saved.remove ?? []) this.patch[k] = undefined
+    } catch {
+      // A damaged file holds nothing that can be applied.
+    }
+  }
+
+  get(): RuntimePatch {
+    return { ...this.patch }
+  }
+
+  add(patch: RuntimePatch): Promise<void> {
+    Object.assign(this.patch, patch)
+    return this.save()
+  }
+
+  /** Forgets the keys of `sent`, unless a newer value has replaced the sent one. */
+  done(sent: RuntimePatch): Promise<void> {
+    let changed = false
+    for (const [k, v] of Object.entries(sent)) {
+      if (k in this.patch && this.patch[k] === v) {
+        delete this.patch[k]
+        changed = true
+      }
+    }
+    return changed ? this.save() : this.writing
+  }
+
+  private save(): Promise<void> {
+    const set = Object.fromEntries(Object.entries(this.patch).filter(([, v]) => v !== undefined))
+    const remove = Object.keys(this.patch).filter((k) => this.patch[k] === undefined)
+    const empty = Object.keys(this.patch).length === 0
+    const write = () => (empty ? fs.promises.rm(this.file, { force: true }) : writeFileAtomic(this.file, JSON.stringify({ set, remove }) + '\n'))
+    this.writing = this.writing.then(write, write)
+    return this.writing
+  }
+}
