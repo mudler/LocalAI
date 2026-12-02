@@ -39,6 +39,7 @@ description. `patch` ignores all of it.
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
+| `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; off by default: `LLAMA_LOCALAI_DROP_PAGE_CACHE=1`, or the model option `localai_drop_page_cache:true`, turns it on. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
@@ -1016,6 +1017,20 @@ not kept.
 Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
 expert-grouped MMVQ MoE path.
 
+## Rules for 0018 (draft vocabulary list)
+
+Backport of ggml-org/llama.cpp#31031. A drafter that scores the whole
+vocabulary reads its whole output matrix at every drafted token. The patch lets
+the draft context use a copy of only the listed rows of the head
+(`llama_context_params::vocab_subset`), in the type and buffer of the head; the
+draft multiplies by the copy and scatters the result into a full-size logits
+tensor of -inf, so the sampler and the probabilities are unchanged and the
+target still verifies over the whole vocabulary. The list comes from
+`--spec-draft-vocab FNAME`. The patch is `git diff` of the PR without its
+tests, docs and READMEs.
+
+Drop 0018 when #31031 lands (probe: `vocab_subset` in `include/llama.h`).
+
 ## Rules for 0020 (drop the page cache after a buffered load)
 
 Scope: `llama_model_loader::load_all_data()` when the load is buffered (no mmap,
@@ -1638,6 +1653,7 @@ the new pin.
 | Preemption TODO in `decode()` ("try to terminate only the largest active slot") | the TODO is gone, or a new preempt symbol | Delete H5 and H6, keep H3 if upstream has no admission, map `paged_preempt` | overcommit-preempt, parity |
 | ggml-org/llama.cpp#32520 quantized-KV `kv_rows` on CUDA (merged) | `kv_rows` in `ggml/src/ggml-cuda/fattn-vec*` | No hunk change; update the docs; add a q8_0 KV arm | steady, single on GPU |
 | ggml-org/llama.cpp#32303 disk prompt cache (open) | `cache_disk_path` in `common/common.h` | Drop 0006; re-port 0007 onto the merged version (file names, lora handling) | reload warm, zero-retention, other user |
+| ggml-org/llama.cpp#31031 draft vocabulary list (open, applies to the pin) | `vocab_subset` in `include/llama.h` | Drop 0018.parameter names | MTP draft vocabulary A/B below |
 | ggml-org/llama.cpp#24124 `--kv-unified-per-slot` (merged) | `kv_unified_per_slot` in `common.h` (`HAS_KV_UNIFIED_PER_SLOT`) | Nothing to do; H3 respects `n_ctx_slot()` | overcommit with a per-slot cap |
 
 `upstream-watch.sh [llama.cpp dir]` runs these probes on a checkout and prints
