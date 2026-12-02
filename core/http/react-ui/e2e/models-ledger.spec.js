@@ -308,6 +308,16 @@ test.describe('Models ledger - disk strip', () => {
     await expect(strip(page)).toHaveAccessibleName(/171 GB free of 931 GB/)
   })
 
+  test('one chip carries the GPU memory and the disk, and a phone keeps the disk', async ({ page }) => {
+    await open(page)
+    await expect(strip(page)).toContainText('24 GB of GPU memory')
+    await expect(strip(page)).toContainText('171 GB free')
+    await expect(page.getByTestId('disk-strip')).toHaveCount(1)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(strip(page)).toContainText('171 GB free')
+    await expect(strip(page).locator('.ledger-disk__host')).toBeHidden()
+  })
+
   test('it turns amber and says so when the disk is low', async ({ page }) => {
     await open(page, { resources: withDisk(PROFILES.gpu24, { total: 931 * GB, used: 908 * GB, available: 23 * GB }) })
     await expect(strip(page)).toHaveAttribute('data-low', 'true')

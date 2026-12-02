@@ -5,8 +5,9 @@ import Icon from '../Icon'
 import Popover from '../Popover'
 import { Button } from '../ui'
 
-// The host chip in the Models header: what is free on the models disk, as a
-// number and a thin bar (amber when the disk is low: under 10 percent or under
+// The host chip in the Models header: the GPU memory (or the system memory
+// when there is no GPU) and what is free on the models disk, as one line and a
+// thin bar (amber when the disk is low: under 10 percent or under
 // 20 GB free). With no disk report it names the memory instead.
 //
 // A click opens "Your host": the memory, the GPU (or that there is none) and
@@ -26,7 +27,7 @@ export default function DiskStrip({ disk, facts = [], summary = '', onCleanup, c
   const otherFraction = disk && disk.total > 0 ? disk.other / disk.total : 0
   const modelsFraction = disk && disk.total > 0 ? disk.models / disk.total : 0
   const close = () => setOpen(false)
-  const chipText = disk ? t('disk.free', { amount: gbLabel(disk.free) }) : summary
+  const diskText = disk ? t('disk.free', { amount: gbLabel(disk.free) }) : ''
   return (
     <>
       <button
@@ -42,7 +43,13 @@ export default function DiskStrip({ disk, facts = [], summary = '', onCleanup, c
         onClick={() => setOpen(v => !v)}
       >
         <Icon name={disk ? 'hard-drive' : 'memory'} className="ledger-disk__icon" />
-        <span className="ledger-disk__free">{chipText}</span>
+        <span className="ledger-disk__free">
+          {disk && summary && (
+            // The GPU (or memory) figure is dropped on a phone; the disk stays.
+            <span className="ledger-disk__host">{summary}<span className="ledger-disk__sep" aria-hidden="true">{"\u00a0·\u00a0"}</span></span>
+          )}
+          {disk ? diskText : summary}
+        </span>
         {disk?.low && <span className="ledger-disk__low">{t('disk.low')}</span>}
         {disk && (
           <span className="ledger-disk__bar" aria-hidden="true">
