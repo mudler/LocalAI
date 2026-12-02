@@ -124,6 +124,12 @@ cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
+# Unit tests of headers the patches carry into src/ and common/: the test
+# targets in CMakeLists.txt build them from this directory, with the header
+# next to them.
+cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r moe_stream_io.h moe_stream_io_test.cpp llama.cpp/tools/grpc-server/
+cp -r moe_stream_policy.h moe_stream_policy_test.cpp llama.cpp/tools/grpc-server/
 # Runtime switches of the LocalAI patches (option -> environment variable) and their test.
 cp -r patch_switches.h llama.cpp/tools/grpc-server/
 cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
