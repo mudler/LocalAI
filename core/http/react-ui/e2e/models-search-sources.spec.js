@@ -108,6 +108,31 @@ test.describe('model search sources', () => {
     expect(seen.search.at(-1).has('filters.peer.seeds')).toBe(false)
   })
 
+  test('the filters of an add-on source stay inside the Filters popover on desktop and phone', async ({ page }) => {
+    await mockLedger(page)
+    await mockSources(page, { sources: [HF_SOURCE, PEER_SOURCE], enabled: ['huggingface', 'peer'] })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/app/models')
+    await openLibraryMenu(page)
+    await chip(page, 'peer').click()
+    await closeMenu(page)
+    // The same page, then narrowed to a phone.
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size)
+      const pop = await openFilters(page)
+      await expect(page.getByTestId('source-filter-peer-seeds')).toBeVisible()
+      const box = await pop.boundingBox()
+      for (const id of ['kind', 'fresh', 'seeds']) {
+        const row = await page.getByTestId(`source-filter-peer-${id}`).boundingBox()
+        expect(row.x + row.width).toBeLessThanOrEqual(box.x + box.width + 1)
+      }
+      expect(await pop.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      await shot(page, `filters-${size.width}`)
+      await closeFilters(page)
+    }
+  })
+
   test('a source that fails shows its own error and the other source still answers', async ({ page }) => {
     // Tall enough to see the Hugging Face rows above the failed section.
     await page.setViewportSize({ width: 1280, height: 1500 })

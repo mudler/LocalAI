@@ -47,7 +47,9 @@
 .ledger-disk:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ledger-disk[data-low="true"] { border-color: var(--dk-warn); }
 .ledger-disk__icon { color: var(--dk-muted); font-size: 16px; }
-.ledger-disk__free { font-variant-numeric: tabular-nums; }
+.ledger-disk__free { font-variant-numeric: tabular-nums; min-width: 0; }
+.ledger-disk__host { color: var(--dk-muted); }
+.ledger-disk__host .ledger-disk__sep { color: var(--dk-muted); }
 .ledger-disk__low { font-size: var(--dk-text-12); font-weight: var(--dk-weight-semibold); color: var(--dk-warn-text); }
 .ledger-disk__bar {
   flex: none;
@@ -759,6 +761,7 @@ tr[data-selected="true"] .ledger-mark {
   .models-bar__actions .dk-btn { min-width: 44px; height: 44px; }
   .ledger-disk { height: 44px; }
   .ledger-disk__bar { width: 32px; }
+  .ledger-disk__host { display: none; }
   .host-pop.popover { width: auto; }
 
   .ledger-search { flex: 1 1 0; min-width: 0; }
@@ -937,8 +940,11 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
 
 .source-filter {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--dk-space-2);
+  gap: var(--dk-space-1) var(--dk-space-2);
+  min-width: 0;
+  max-width: 100%;
   min-height: 40px;
   font-size: var(--dk-text-13);
   color: var(--dk-text);
@@ -946,12 +952,12 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
 
 .source-filter__label {
   color: var(--dk-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.source-filter__range { display: inline-flex; align-items: center; gap: var(--dk-space-2); }
+.source-filter__range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-2); min-width: 0; max-width: 100%; }
 .source-filter__unit { color: var(--dk-muted); }
-.source-filter__text { width: 12rem; }
+.source-filter__text { width: 12rem; max-width: 100%; min-width: 0; }
 
 .source-hint {
   margin: 0 0 var(--dk-space-3);
@@ -972,6 +978,6 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
 .source-panel__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dk-space-2); }
 .source-panel__kind { color: var(--dk-muted); font-size: var(--dk-text-12); }
 
-.source-filter .ui-slider { width: auto; }
-.source-filter .ui-slider__range { flex: none; width: 8rem; }
+.source-filter .ui-slider { width: auto; max-width: 100%; min-width: 0; }
+.source-filter .ui-slider__range { flex: 1 1 6rem; width: 8rem; min-width: 4rem; max-width: 100%; }
 .source-filter .ui-slider__box { width: 4.5rem; }
