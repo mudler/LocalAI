@@ -177,6 +177,37 @@
 .nx-waiting .nx-item__title { color: var(--color-text-primary); font-weight: var(--font-weight-medium, 600); }
 .nx-waiting .nx-item__go { opacity: 1; }
 
+/* The add-on changes that wait for a confirmation: a head like the one of the
+   chat proposals, then one row per change with its Review and confirm button. */
+.nx-awaiting {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--dk-warn-wash);
+}
+.nx-awaiting__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nx-awaiting__title { margin: 0; font-size: var(--fs-body); color: var(--color-text-primary); font-weight: var(--font-weight-medium, 600); }
+.nx-awaiting__list { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.nx-awaiting__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-md);
+  background: var(--dk-card);
+}
+.nx-awaiting__what { display: flex; flex-direction: column; min-width: 0; }
+.nx-awaiting__addon { font-weight: 600; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.nx-awaiting__facts { color: var(--color-text-secondary); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.nx-awaiting__action { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
 .nx-tile {
   display: grid;
   place-items: center;

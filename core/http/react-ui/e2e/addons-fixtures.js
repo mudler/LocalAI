@@ -65,6 +65,9 @@ export async function stubAddonRoutes(page) {
   })
   await page.context().route('**/api/addons/builtin', route => route.fulfill({ json: { builtin: [] } }))
   await page.context().route('**/api/addons/pins', route => route.fulfill({ json: [] }))
+  // The inbox reads the person's waiting add-on changes on every page; none
+  // waits unless a spec answers the route itself.
+  await page.context().route(/\/api\/addons\/proposals\?state=pending$/, route => route.fulfill({ json: { proposals: [] } }))
   // The shell reads the host-access overview for the Updates badge; with no
   // owner behind the test server it would answer 503 on every page.
   await page.context().route('**/api/addons/host-grants', route => route.fulfill({ json: { revision: 1, addons: [] } }))
