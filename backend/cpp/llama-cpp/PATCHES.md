@@ -37,7 +37,7 @@ description. `patch` ignores all of it.
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
-| `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
+| `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 and Q5_0 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
 | `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
@@ -1182,10 +1182,11 @@ What upstream does at the pin, for `MUL_MAT_ID` with 2 to 24 tokens:
 row block; the block of the first pair of an expert computes all pairs of
 that expert against one read of the expert rows, and the other blocks exit.
 
-It measured faster only for MXFP4 on GB10, so that is the default; the other
-cases run the upstream kernel. On Thor it was slower for every type (fewer
-SMs: the leader blocks leave too little parallelism), and on GB10 Q2_K and
-IQ4_XS lose too. `LLAMA_LOCALAI_MOE_GROUP_SMALL` (read once): unset = the
+It measured faster only for MXFP4 and Q5_0 on GB10, so those are the default;
+the other cases run the upstream kernel. On Thor it was slower for every type
+it was measured on (MXFP4 and Q8_0 models; fewer SMs: the leader blocks leave
+too little parallelism), and on GB10 Q2_K, IQ4_NL and IQ4_XS lose too. The
+default is limited to GB10, so Thor never runs it unless the switch is 1. `LLAMA_LOCALAI_MOE_GROUP_SMALL` (read once): unset = the
 default above, `0` = upstream everywhere, `1` = every supported type on every
 GPU (Q4_0 to Q8_0, MXFP4, Q2_K to Q6_K, IQ4_NL, IQ4_XS; not NVFP4, not the
 shared-expert fusion). The model option `localai_moe_group_small` writes `1`
@@ -1220,6 +1221,30 @@ Measured with the switch off (`0`) and on (`1`), same binary, alternated,
 | Ornith 35B-A3B Q8_0, GB10, off / on | 99.7 / 99.5 | 149.4 / 149.3 | 211.0 / 211.4 |
 | gpt-oss-20b MXFP4, Thor, off / on | 107.3 / 72.5 | 132.2 / 92.2 | 137.0 / 104.1 |
 | Ornith 35B-A3B Q8_0, Thor, off / on | 97.6 / 82.8 | 134.0 / 103.7 | 183.5 / 121.2 |
+
+GB10 recheck of the other types (2026-12-02 owner decision: GB10 decides, Thor
+checks). OLMoE-1B-7B (64 experts, 8 used); Q4_K_M is the model's own file, the
+other types were requantized from its Q8_0 file with `llama-quantize
+--allow-requantize` (speed does not depend on the values). `llama-batched-bench
+-npp 128 -ntg 64`, decode t/s, switch `0` / `1`, median of 3 alternated runs
+(spread under 1.5% unless noted); change of `1` against `0`:
+
+| Experts | 2 seq | 4 seq | 8 seq |
+|---|---|---|---|
+| gpt-oss-20b MXFP4 (control) | +1.8% | +6.9% | +13.2% |
+| Q5_0 | -0.2% | +3.5% | +8.0% |
+| Q4_0 | -1.3% | -0.5% | -0.5% |
+| IQ4_NL | -1.8% | -1.0% | -1.0% |
+| IQ4_XS | +1.1% | -1.0% | +0.2% (-5.2% at 6) |
+| Q2_K | -3.7% | -5.4% | -7.9% |
+| Q4_K_M (Q4_K and Q6_K), Q6_K, Q8_0 | within +-1% | within +-1% | within +-1% |
+
+Q4_K, Q5_K, Q6_K and Q8_0 do not reach the kernel on GB10 (few-row MMQ takes
+them from 2 tokens), so they are unchanged. Q5_0 is the one other type that
+wins, so the GB10 default covers MXFP4 and Q5_0. Q4_1 and Q5_1 were not
+measured and stay off. A Q5_0 MoE model was not measured on Thor; the default
+does not reach Thor. `test-backend-ops -o MUL_MAT_ID` passes with the switch
+`0` and `1` on GB10.
 
 Ornith on GB10 does not change because few-row MMQ already takes its Q8_0
 experts. Single-stream decode does not change (one token never reaches the

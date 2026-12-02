@@ -6,8 +6,8 @@ The upstream multi-token MMVQ MoE kernel gives each (token, slot) pair its
 own warp, so an expert used by several tokens of a window is read once per
 token. Here the CUDA block of the first pair of an expert computes all pairs
 of that expert against one read of its rows; the blocks of the other pairs
-exit. It is used only where it measured faster: MXFP4 experts on GB10 (DGX
-Spark), where the few-row MMQ path does not cover MXFP4. Switch:
+exit. It is used only where it measured faster: MXFP4 and Q5_0 experts on GB10
+(DGX Spark), where the few-row MMQ path covers neither. Switch:
 LLAMA_LOCALAI_MOE_GROUP_SMALL unset = that default, 0 = upstream kernel
 everywhere, 1 = every supported type on every GPU. New code:
 ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh; the hook in mmvq.cu carries
@@ -30,13 +30,13 @@ index 0000000000..995e283089
 +// of an expert collects all entries of that expert (at most one per token) and does their dot products against one
 +// read of the expert rows. The blocks of the other entries of that expert exit.
 +//
-+// Switch: LLAMA_LOCALAI_MOE_GROUP_SMALL, read once. Unset = MXFP4 experts on GB10 only, 0 = off (upstream kernel),
++// Switch: LLAMA_LOCALAI_MOE_GROUP_SMALL, read once. Unset = MXFP4 and Q5_0 experts on GB10 only, 0 = off (upstream kernel),
 +// 1 = on for every supported type.
 +// Included by mmvq.cu after its type tables (get_vec_dot_q_cuda, get_vdr_mmvq).
 +
 +#include <cstdlib>
 +
-+// -1 (unset) = auto: only where it measured faster (MXFP4 experts on GB10), 0 = off, 1 = on for every supported type.
++// -1 (unset) = auto: only where it measured faster (MXFP4 and Q5_0 experts on GB10), 0 = off, 1 = on for every supported type.
 +static int localai_moe_group_small_mode() {
 +    static const int mode = [] {
 +        const char * env = getenv("LLAMA_LOCALAI_MOE_GROUP_SMALL");
@@ -50,7 +50,7 @@ index 0000000000..995e283089
 +    if (mode >= 0) {
 +        return mode != 0;
 +    }
-+    return type == GGML_TYPE_MXFP4 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_GB10;
++    return (type == GGML_TYPE_MXFP4 || type == GGML_TYPE_Q5_0) && GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_GB10;
 +}
 +
 +// the types with an MMVQ dot product, without NVFP4 (its per-expert scale is not handled here)
