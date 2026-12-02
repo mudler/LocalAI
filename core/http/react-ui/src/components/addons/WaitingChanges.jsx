@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addonsApi } from '../../utils/addonsClient'
 import { approvalState } from '../../addons/approval'
-import { waitingRows } from '../../utils/waitingChanges'
+import { useWaitingAddonChanges } from '../../hooks/useWaitingAddonChanges'
 import { useAddonTitle } from '../../addons/useAddonRegistry'
-import { PROPOSAL_SETTLED } from '../../utils/proposalSettled'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
 import { ReviewChange } from '../chat/ChangeNote'
 
@@ -13,24 +11,13 @@ import { ReviewChange } from '../chat/ChangeNote'
 // to confirm them in the chat or here; this is the place that lists every one
 // of them (GET /api/addons/proposals?state=pending, the person's own), with the
 // same Review and confirm button that opens the host approval of each. A
-// decided one leaves the list. Nothing is drawn while none waits.
+// decided or expired one leaves the list; the list stays fresh by the rules of
+// the inbox (hooks/useWaitingAddonChanges.js), which lists the same changes.
+// Nothing is drawn while none waits.
 export default function WaitingChanges({ api = addonsApi }) {
   const { t } = useTranslation('addons')
   const { t: tc } = useTranslation('chats')
-  const [rows, setRows] = useState([])
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const ctl = new AbortController()
-    api.call('/api/addons/proposals?state=pending', { signal: ctl.signal })
-      .then(list => setRows(waitingRows(list)))
-      .catch(() => { if (!ctl.signal.aborted) setRows([]) })
-    return () => ctl.abort()
-  }, [api, tick])
-  useEffect(() => {
-    const on = () => setTick(n => n + 1)
-    globalThis.addEventListener?.(PROPOSAL_SETTLED, on)
-    return () => globalThis.removeEventListener?.(PROPOSAL_SETTLED, on)
-  }, [])
+  const { rows } = useWaitingAddonChanges({ api })
   if (rows.length === 0) return null
   return (
     <section className="ao-waiting" data-testid="addons-waiting" aria-labelledby="ao-waiting-title">
@@ -43,8 +30,10 @@ export default function WaitingChanges({ api = addonsApi }) {
   )
 }
 
-// eslint-disable-next-line no-unused-vars -- used as JSX above
-function WaitingRow({ proposal, t, tc }) {
+// One waiting change: the add-on, the connection, the tool and when it runs
+// out, with the Review and confirm button. The inbox panel draws the same row
+// under its own class names (cls) and test id.
+export function WaitingRow({ proposal, t, tc, cls = 'ao-waiting', testId = 'addons-waiting-row' }) {
   const { i18n } = useTranslation()
   const title = useAddonTitle(proposal.addonId) || proposal.addonId
   const state = approvalState(proposal)
@@ -54,12 +43,12 @@ function WaitingRow({ proposal, t, tc }) {
     state.expiresAt ? t('waiting.expires', { time: new Date(state.expiresAt).toLocaleTimeString(i18n.language) }) : '',
   ].filter(Boolean)
   return (
-    <li className="ao-waiting__row" data-testid="addons-waiting-row" data-proposal={proposal.id}>
-      <span className="ao-waiting__what">
-        <span className="ao-waiting__addon">{title}</span>
-        {facts.length > 0 && <span className="ao-waiting__facts">{facts.join(' · ')}</span>}
+    <li className={`${cls}__row`} data-testid={testId} data-proposal={proposal.id}>
+      <span className={`${cls}__what`}>
+        <span className={`${cls}__addon`}>{title}</span>
+        {facts.length > 0 && <span className={`${cls}__facts`}>{facts.join(' · ')}</span>}
       </span>
-      <span className="ao-waiting__action">
+      <span className={`${cls}__action`}>
         <ReviewChange change={{ addonId: proposal.addonId, proposalId: proposal.id }} t={tc} />
       </span>
     </li>

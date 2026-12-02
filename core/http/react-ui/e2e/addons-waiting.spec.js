@@ -24,14 +24,23 @@ function pending(extra = {}) {
   }
 }
 
+// The tab hides or shows, as the browser reports it.
+async function setVisibility(page, state) {
+  await page.evaluate((v) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, state)
+}
+
 async function open(page, list) {
-  const s = { lists: 0, confirms: [] }
+  const s = { lists: 0, confirms: [], list }
   let proposal = list[0] || null
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(MEMBER, { addons: true }) }))
   await mockAddons(page, { apps: [GDRIVE] })
   await page.route(`**${GDRIVE.ui.entry}`, route => route.fulfill({ contentType: 'text/javascript', body: 'export const createAddon = () => ({dispose() {}})' }))
   await page.route(/\/api\/addons\/proposals\?state=pending$/, (route) => {
     s.lists += 1
+    if (s.list !== list) { list = s.list; proposal = list[0] || null }
     return route.fulfill({ json: { proposals: proposal && proposal.state === 'pending' ? list : [] } })
   })
   await page.route(/\/api\/addons\/proposals\/[^/?]+(\/confirm)?$/, (route) => {
@@ -74,6 +83,35 @@ test.describe('Add-ons: changes that wait for a confirmation', () => {
     await expect(page.locator('[data-app="gdrive"]').first()).toBeVisible()
     await expect.poll(() => s.lists).toBeGreaterThan(0)
     await expect(page.getByTestId('addons-waiting')).toHaveCount(0)
+  })
+
+  test('a change that appears while the tab is hidden is listed when the tab shows again', async ({ page }) => {
+    const s = await open(page, [])
+    // Both readers (this page and the inbox) have read once.
+    await expect.poll(() => s.lists).toBeGreaterThan(1)
+    await setVisibility(page, 'hidden')
+    await page.waitForTimeout(500)
+    // The change is proposed elsewhere (another tab, an agent) meanwhile.
+    s.list = [pending()]
+    // Counter-check: a hidden tab reads nothing and draws nothing.
+    const before = s.lists
+    await page.waitForTimeout(500)
+    expect(s.lists).toBe(before)
+    await expect(page.getByTestId('addons-waiting')).toHaveCount(0)
+    // Showing it again reads the list at once, not on the next minute.
+    await setVisibility(page, 'visible')
+    await expect(page.getByTestId('addons-waiting-row')).toHaveAttribute('data-proposal', PROPOSAL)
+  })
+
+  test('a change that a chat drew is listed at once', async ({ page }) => {
+    const s = await open(page, [])
+    await expect.poll(() => s.lists).toBeGreaterThan(0)
+    s.list = [pending()]
+    await expect(page.getByTestId('addons-waiting')).toHaveCount(0)
+    // The event the Review and confirm button of a chat card sends when it
+    // draws a held change (ReviewChange in components/chat/ChangeNote.jsx).
+    await page.evaluate((id) => window.dispatchEvent(new CustomEvent('localai:addon-proposal-waiting', { detail: { id } })), PROPOSAL)
+    await expect(page.getByTestId('addons-waiting-row')).toHaveAttribute('data-proposal', PROPOSAL)
   })
 
   test('on a phone the list with its button fits the screen', async ({ page }) => {

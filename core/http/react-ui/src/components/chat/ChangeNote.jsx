@@ -11,6 +11,7 @@ import { newOperationId } from '../catalog/catalogState'
 import { useAddonGlyph, useAddonTitle } from '../../addons/useAddonRegistry'
 import { RegistryContext } from '../../addons/registryContext'
 import { usable } from '../../addons/registryState'
+import { announceProposalWaiting } from '../../utils/waitingChanges'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
 import { AddonGlyph } from '../addons/AddonBits'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
@@ -270,6 +271,9 @@ export function ReviewChange({ change, t }) {
   // knows whether the add-on can show its approval.
   useEffect(() => (acquire && allowed ? acquire() : undefined), [acquire, allowed])
   useEffect(() => () => { held.current?.release(); held.current = null }, [])
+  // A held change on screen: the inbox and the Add-ons page read their lists
+  // again at once when they do not know it yet, instead of on their next minute.
+  useEffect(() => { announceProposalWaiting(change.proposalId) }, [change.proposalId])
   const app = registry ? registry.apps.find(a => a.id === change.addonId) : null
   const instance = registry ? registry.instances.find(i => i.id === change.addonId) : null
   const ready = Boolean(app && instance && instance.status === 'ready' && instance.generation === app.generation)
