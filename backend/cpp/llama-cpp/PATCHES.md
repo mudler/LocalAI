@@ -144,7 +144,13 @@ Measured and not carried (do not add them back without new numbers):
   pp512 +0.1%, pp2048 -0.9%, tg128 -0.2%, 8-sequence decode +0.9%; gpt-oss-20b
   MXFP4 pp512 +0.4%, pp2048 -1.6%, tg128 -0.6%; Ornith-1.5-35B-A3B Q8_0 pp512
   -0.1%, pp2048 -0.8%, tg128 +0.3%. Each part alone on Qwen3-8B is within +-1%
-  as well. The saved F32 write and quantize launch are small next to the weight
+  as well. On GB10 (sm_121a, same runs) it is flat to slightly slower: Qwen3-8B
+  pp512 -0.5%, pp2048 -2.5%, tg128 -0.2%; gpt-oss-20b pp512 +1.6%, pp2048 -4.5%,
+  tg128 -0.2%; Ornith pp512 -0.3%, pp2048 -1.2%, tg128 +1.0%. It is exact:
+  `test-backend-ops` passes on GB10 for MUL_MAT (2815), MUL_MAT_ID (1097),
+  RMS_NORM (121) and the pull request's own scheduler-prequantize cases (17), and
+  greedy output is byte-identical to the tree without it for all three models
+  with the whole pull request and with each part. The saved F32 write and quantize launch are small next to the weight
   traffic on a 273 GB/s part. #30489 (the SwiGLU to MMQ part alone, +1.0% to
   +1.8% pp2048 on an RTX 4090, decode unchanged) is the same path as the SwiGLU
   part measured here, so it is not carried either. Probe: look for
