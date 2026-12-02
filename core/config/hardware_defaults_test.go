@@ -22,6 +22,12 @@ var _ = Describe("Hardware-driven config defaults", func() {
 		Entry("unknown", "", false),
 	)
 
+	It("gives Jetson Thor (sm_110) the raised physical batch", func() {
+		Expect(GPU{ComputeCapability: "11.0"}.IsNVIDIAThor()).To(BeTrue())
+		Expect(GPU{ComputeCapability: "10.0"}.IsNVIDIAThor()).To(BeFalse())
+		Expect(PhysicalBatch(GPU{ComputeCapability: "11.0"})).To(Equal(BlackwellPhysicalBatch))
+	})
+
 	Describe("PhysicalBatch / IsManagedPhysicalBatch", func() {
 		It("returns the Blackwell batch on Blackwell", func() {
 			Expect(PhysicalBatch(GPU{ComputeCapability: "12.1"})).To(Equal(BlackwellPhysicalBatch))

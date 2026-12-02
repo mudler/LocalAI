@@ -71,6 +71,20 @@ func (g GPU) IsNVIDIABlackwell() bool {
 	return maj >= 12
 }
 
+// IsNVIDIAThor reports whether the GPU is a Jetson Thor (sm_110, compute
+// capability 11.x), an integrated Blackwell part with unified memory. On Thor
+// a physical batch of 2048 raised prompt processing of gpt-oss-20b (MoE) by
+// 23% over 512 and left a dense Qwen3-8B within +2%, as on GB10.
+func (g GPU) IsNVIDIAThor() bool {
+	maj, _ := parseComputeCapability(g.ComputeCapability)
+	return maj == 11
+}
+
+// raisesPhysicalBatch reports whether the GPU gets BlackwellPhysicalBatch.
+func (g GPU) raisesPhysicalBatch() bool {
+	return g.IsNVIDIABlackwell() || g.IsNVIDIAThor()
+}
+
 // Compute-buffer headroom guard for the raised physical batch.
 //
 // Raising n_ubatch grows the CUDA *compute buffer* (the scratch for the forward
@@ -102,7 +116,7 @@ const (
 // PhysicalBatchForContext when a model context and per-device VRAM are known
 // (the load paths) so the raised batch can't overflow a single device.
 func PhysicalBatch(g GPU) int {
-	if g.IsNVIDIABlackwell() {
+	if g.raisesPhysicalBatch() {
 		return BlackwellPhysicalBatch
 	}
 	return DefaultPhysicalBatch
@@ -118,7 +132,7 @@ func PhysicalBatch(g GPU) int {
 // VRAM 0 (unknown) stays conservative rather than risk a per-device OOM; the
 // GB10 / unified-memory path reports system RAM, so it still clears the guard.
 func PhysicalBatchForContext(g GPU, ctx int) int {
-	if !g.IsNVIDIABlackwell() {
+	if !g.raisesPhysicalBatch() {
 		return DefaultPhysicalBatch
 	}
 	if g.VRAM == 0 {
