@@ -119,6 +119,13 @@ Measured and not carried (do not add them back without new numbers):
   with `draft-mtp`, 1 stream: GB10 +1.2%, Thor -1.9%; `llama-batched-bench`
   decode with 1 to 8 sequences: -0.4% to +0.6% on GB10, -0.2% to +1.7% on
   Thor. Outputs identical. Take it when it lands upstream.
+- Segmented CUDA graph capture: already upstream (ggml-org/llama.cpp#30804,
+  `GGML_CUDA_GRAPH_CHUNK_SIZE`, 512 nodes by default), so there is nothing to
+  backport. Other chunk sizes on GB10, Ornith-1.5-35B-A3B with `draft-mtp`,
+  1 stream, 2 alternated rounds against 512: no chunking (`0`) +1.4%, 1024
+  +1.5%, outputs identical. Within noise, so the default stays. (A run with
+  256 measured 43.7 tok/s for the 512 arm against about 50 in every other run,
+  so it is not used.)
 
 - Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
   the output rows after the MTP attention; 12 lines in each of
@@ -1328,20 +1335,20 @@ per round, total tokens per second, medians of 3 rounds (spread in brackets):
 | Qwen3-8B, temperature 0.7 seed 42, 1 stream | 48.5 / 50.0, +2.9% | 42.0 / 42.3, +0.6% |
 | same, 8 streams | 270.8 / 280.9, +3.7% | 246.3 [246.1-247.9] / 251.5 [251.3-251.6], +2.1% |
 | Qwen3-8B + Qwen3-0.6B draft, `n_max` 8, 1 stream | 46.5 / 47.2, +1.5% | 34.3 / 34.8, +1.6% |
-| Ornith-1.5-35B-A3B Q8_0, `draft-mtp`, 1 stream | 49.0 / 49.1, +0.1% | 44.3 / 42.9, -3.2% |
+| Ornith-1.5-35B-A3B Q8_0, `draft-mtp`, 1 stream | 48.6 [47.0-49.7] / 50.0 [47.8-50.5], +3.0% (6 rounds; first run of 3: +0.1%) | 44.3 / 42.9, -3.2% (3 rounds) |
 
 At 1 stream the output of every request was identical with the switch off
 and on (temperature 0 and temperature 0.7 with a fixed seed; with 8 streams
 the text depends on the batching in both settings).
 
-To recheck: the Thor MTP result is one run of 3 alternated pairs, lower with
-the switch on in all 3 (44.3/43.0, 42.2/40.6, 44.4/42.9 tok/s off/on), while
-GB10 is neutral with 24 of 24 outputs identical. Thor blocks the default only
-on a repeatable loss of more than about 3%, so the next step is a rerun on
-Thor and GB10 with 6 alternated rounds. If it confirms the loss, keep the drafters' samplers
-(`common/speculative.cpp`: top-k alone, or top-k then temperature) on the
-upstream path in `localai_fast_sample_init()`. Until then,
-`LLAMA_LOCALAI_FAST_SAMPLE=0` turns the patch off.
+Thor MTP: one run of 3 alternated pairs was lower with the switch on in all 3
+(44.3/43.0, 42.2/40.6, 44.4/42.9 tok/s off/on). On GB10, the baseline, a rerun
+of 6 alternated rounds was faster with the switch on in 6 of 6 pairs (+1.5% to
++3.6%), with 48 of 48 outputs identical. Thor blocks the default only on a
+repeatable loss of more than about 3%; the Thor rerun has not run yet. If it
+confirms the loss, keep the drafters' samplers (`common/speculative.cpp`:
+top-k alone, or top-k then temperature) on the upstream path in
+`localai_fast_sample_init()`. `LLAMA_LOCALAI_FAST_SAMPLE=0` turns the patch off.
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 
