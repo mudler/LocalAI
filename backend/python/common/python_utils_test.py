@@ -14,7 +14,12 @@ import json
 import types
 import unittest
 
-from python_utils import attach_media_parts, messages_to_dicts, parse_options
+from python_utils import (
+    attach_media_parts,
+    messages_to_dicts,
+    parse_options,
+    wants_json_object,
+)
 
 
 def _msg(**fields):
@@ -174,6 +179,19 @@ class TestAttachMediaParts(unittest.TestCase):
                 n_images=1,
             )
         )
+
+
+class TestWantsJsonObject(unittest.TestCase):
+    def _req(self, response_format=None):
+        metadata = {} if response_format is None else {"response_format": response_format}
+        return types.SimpleNamespace(Metadata=metadata)
+
+    def test_json_object(self):
+        self.assertTrue(wants_json_object(self._req(json.dumps({"type": "json_object"}))))
+
+    def test_other_formats(self):
+        for rf in (None, "", "not json", "[]", json.dumps({"type": "json_schema"})):
+            self.assertFalse(wants_json_object(self._req(rf)), rf)
 
 
 if __name__ == "__main__":

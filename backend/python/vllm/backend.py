@@ -19,7 +19,7 @@ import backend_pb2_grpc
 import grpc
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'common'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'common'))
-from python_utils import attach_media_parts
+from python_utils import attach_media_parts, wants_json_object
 from grpc_auth import get_auth_interceptors
 from model_utils import resolve_model_reference
 from temp_utils import materialize_base64
@@ -794,7 +794,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
         sampling_params = self._build_sampling_params(request)
 
         # Structured-output decoding: use Grammar field to pass JSON schema or BNF
-        if HAS_GUIDED_DECODING and request.Grammar:
+        if HAS_GUIDED_DECODING and wants_json_object(request):
+            sampling_params.structured_outputs = StructuredOutputsParams(json_object=True)
+        elif HAS_GUIDED_DECODING and request.Grammar:
             try:
                 json.loads(request.Grammar)  # valid JSON = JSON schema
                 sampling_params.structured_outputs = StructuredOutputsParams(json=request.Grammar)
