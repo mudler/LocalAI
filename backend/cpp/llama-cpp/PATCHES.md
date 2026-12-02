@@ -102,7 +102,12 @@ Measured and not carried (do not add them back without new numbers):
 
 - ggml-org/llama.cpp#33351 (MMQ MoE force_tiling): on Thor, gpt-oss-20b
   MXFP4 prompt processing is 3.6% to 4.3% slower (an MoE Q8_0 model gains
-  1% to 2%); GB10 is unchanged.
+  1% to 2%). GB10 (the baseline, rechecked 2026-12-02, `llama-bench -p 512,2048`
+  and `llama-batched-bench`, switch off against on, 4 alternated rounds, medians,
+  spread 0.5% to 3%): gpt-oss-20b MXFP4 -0.7% (pp512 and pp2048), OLMoE Q4_K_M
+  +1.2% and -1.3%, OLMoE Q8_0 +0.5% and +0.4%; the dense Qwen3-8B Q4_K_M, which
+  the change does not touch, moves by +1.6% and -0.2%, so the noise floor is
+  about 1.5%. No gain on either device, so it stays out.
 - ggml-org/llama.cpp#31022 (Vulkan `mul_mat_vecq` dequant hoist): on Strix
   Halo (RADV gfx1151), Qwen3-8B Q4_K_M decode with 8 sequences is 6% to 8%
   slower; single-stream decode is unchanged.
