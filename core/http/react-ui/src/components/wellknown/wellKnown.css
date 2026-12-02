@@ -53,20 +53,21 @@
   .wk-card__head { flex-direction: column; }
 }
 
-/* Shortcuts row, above the composer of a chat */
+/* Shortcuts row, above the composer of a chat. The Workers roster also uses
+   .wk-chip and .wk-row, so these rules name their parent. */
 .wk-shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
 .wk-shortcuts__chips { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
-.wk-chip {
+.wk-shortcuts__chips > .wk-chip {
   display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h-sm); max-width: 100%; padding: 0 10px;
   border-radius: var(--r-md); border: 0; box-shadow: inset 0 0 0 1px var(--dk-control-edge); background: var(--dk-card);
   color: var(--color-text-primary); font: inherit; font-size: var(--fs-small); font-weight: var(--font-weight-medium); white-space: nowrap; cursor: pointer;
   transition: background var(--dur-instant) var(--ease-out), transform var(--dur-instant) var(--ease-out);
 }
-.wk-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-chip .lai-icon { width: 14px; height: 14px; color: var(--dk-accent-text); flex-shrink: 0; }
-.wk-chip:hover { background: var(--dk-hover); }
-.wk-chip:active { transform: scale(0.98); }
-.wk-chip:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.wk-shortcuts__chips > .wk-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-shortcuts__chips > .wk-chip .lai-icon { width: 14px; height: 14px; color: var(--dk-accent-text); flex-shrink: 0; }
+.wk-shortcuts__chips > .wk-chip:hover { background: var(--dk-hover); }
+.wk-shortcuts__chips > .wk-chip:active { transform: scale(0.98); }
+.wk-shortcuts__chips > .wk-chip:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .wk-shortcuts__note { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); flex-wrap: wrap; margin-left: auto; font-size: var(--fs-meta); color: var(--color-text-muted); }
 .wk-shortcuts__note .wk-src code { background: var(--color-bg-tertiary); }
 @media (max-width: 640px) {
@@ -75,7 +76,7 @@
   .wk-shortcuts { gap: var(--sp-1) var(--sp-3); }
   .wk-shortcuts__chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
   .wk-shortcuts__chips::-webkit-scrollbar { display: none; }
-  .wk-chip { flex: none; max-width: none; }
+  .wk-shortcuts__chips > .wk-chip { flex: none; max-width: none; }
   .wk-shortcuts__note { flex: none; }
   .wk-shortcuts__note .wk-src { display: none; }
 }
@@ -84,7 +85,7 @@
 .wk-pop { width: min(312px, calc(100vw - 24px)); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .wk-pop h3 { margin: 0; font-size: var(--fs-small); font-weight: var(--font-weight-semibold); }
 .wk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 420px); overflow: auto; }
-.wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 4px; padding: var(--sp-2); border: 1px solid var(--color-border-card); border-radius: var(--r-md); background: var(--color-bg-primary); contain: layout paint; }
+.wk-rows > .wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 4px; padding: var(--sp-2); border: 1px solid var(--color-border-card); border-radius: var(--r-md); background: var(--color-bg-primary); contain: layout paint; }
 .wk-row__fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .wk-row__fields .dk-input { height: 32px; }
 .wk-row__fields textarea.dk-input { height: auto; min-height: 56px; resize: vertical; padding-top: 6px; }
