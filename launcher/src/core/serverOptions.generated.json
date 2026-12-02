@@ -1,0 +1,2687 @@
+[
+  {
+    "flag": "addon-host-blanket",
+    "env": [
+      "LOCALAI_ADDON_HOST_BLANKET"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Blanket approval of declared host operations at install and upgrade: off, official or any. When set, the UI shows it read-only. Unset leaves the choice to the administrator in the UI"
+  },
+  {
+    "flag": "addon-host-deny",
+    "env": [
+      "LOCALAI_ADDON_HOST_DENY"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Host operations no grant may enable, as a comma list of addon-id=operation (a prefix such as egress., an exact name or *). Use *=prefix for every add-on. Deny always wins over grants and is unioned with the deny rules of the policy file"
+  },
+  {
+    "flag": "addon-host-ops",
+    "env": [
+      "LOCALAI_ADDON_HOST_OPS"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Add-ons that may call host operations, as a comma list of addon-id=operation-prefix. An add-on that is not listed gets no host operation channel. Empty gives none"
+  },
+  {
+    "flag": "addon-host-policy",
+    "env": [
+      "LOCALAI_ADDON_HOST_POLICY"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Absolute path to administrator host operation policy JSON, read once at startup. Empty disables environment policy"
+  },
+  {
+    "flag": "addon-host-ui-grants",
+    "env": [
+      "LOCALAI_ADDON_HOST_UI_GRANTS"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "addons",
+    "help": "Let an administrator grant host operations to add-ons in the UI. Turn it off with --addon-host-ui-grants=false to make the policy file and flags the only source of grants"
+  },
+  {
+    "flag": "addon-host-ui-grants-without-auth",
+    "env": [
+      "LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "addons",
+    "help": "Let the UI change host grants although authentication is off. By default they are locked then, because anyone who can reach this server could change them"
+  },
+  {
+    "flag": "addons-backend-library",
+    "env": [
+      "LOCALAI_ADDONS_BACKEND_LIBRARY"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "addons",
+    "help": "Register the backend library on the first start, when the add-on owner has no sources.json yet. A build from master reads it as the backend source; a tagged build reads the backend gallery until the release cutover. Turn it off to read the backend gallery only"
+  },
+  {
+    "flag": "addons-backend-max-bytes",
+    "env": [
+      "LOCALAI_ADDONS_BACKEND_MAX_BYTES"
+    ],
+    "type": "int",
+    "default": "8589934592",
+    "group": "addons",
+    "help": "Largest compressed size, in bytes, of a backend image installed from a library. Add-ons keep their own limit of 512 MiB"
+  },
+  {
+    "flag": "addons-carrier-dir",
+    "env": [
+      "LOCALAI_ADDONS_CARRIER_DIR"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Directory with the carrier key set made by 'local-ai util addons-carrier-keys'. Required for the owner and frontend roles"
+  },
+  {
+    "flag": "addons-enabled",
+    "env": [
+      "LOCALAI_ADDONS_ENABLED"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "addons",
+    "help": "Run the add-on owner, which installs and supervises add-ons. Turn it off with --addons-enabled=false"
+  },
+  {
+    "flag": "addons-migrate-host-settings",
+    "env": [
+      "LOCALAI_ADDONS_MIGRATE_HOST_SETTINGS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "addons",
+    "help": "Owner role only: explicitly select this process's effective legacy host policy for first-start migration. Never imports frontend settings; ignored once the owner store exists"
+  },
+  {
+    "flag": "addons-official-library",
+    "env": [
+      "LOCALAI_ADDONS_OFFICIAL_LIBRARY"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "addons",
+    "help": "Register the official add-on library on the first start, when the add-on owner has no sources.json yet. A library the admin removes later stays removed. Turn it off with --addons-official-library=false"
+  },
+  {
+    "flag": "addons-owner-address",
+    "env": [
+      "LOCALAI_ADDONS_OWNER_ADDRESS"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Address of the add-on owner carrier, as https://host:port with no path. Use a stable service name, never a pod address. Required for the owner and frontend roles"
+  },
+  {
+    "flag": "addons-owner-listen",
+    "env": [
+      "LOCALAI_ADDONS_OWNER_LISTEN"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Owner role only: the address the carrier listens on. Empty listens on all interfaces, on the port of --addons-owner-address"
+  },
+  {
+    "flag": "addons-ownership-mode",
+    "env": [
+      "LOCALAI_ADDONS_OWNERSHIP_MODE"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Who may use add-ons: named-user (each account has its own access; needs authentication) or local-owner (every caller shares one owner). Default: local-owner when authentication is off, named-user when it is on"
+  },
+  {
+    "flag": "addons-role",
+    "env": [
+      "LOCALAI_ADDONS_ROLE"
+    ],
+    "type": "string",
+    "default": "combined",
+    "group": "addons",
+    "help": "How this process takes part in the add-on owner: combined (this node is its own owner, the default), owner (only the owner, serves the carrier on the network) or frontend (no owner here; every add-on request goes to the owner). owner and frontend need --addons-owner-address and --addons-carrier-dir"
+  },
+  {
+    "flag": "addons-wsl-distro",
+    "env": [
+      "LOCALAI_ADDONS_WSL_DISTRO"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Windows only: the WSL 2 distribution that runs the add-ons whose package runs in WSL 2 (osSettings.windows.execution wsl2). Empty uses the default distribution of WSL"
+  },
+  {
+    "flag": "address",
+    "env": [
+      "LOCALAI_ADDRESS",
+      "ADDRESS"
+    ],
+    "type": "string",
+    "default": ":8080",
+    "group": "api",
+    "help": "Bind address for the API server"
+  },
+  {
+    "flag": "agent-hub-url",
+    "env": [
+      "LOCALAI_AGENT_HUB_URL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-job-retention-days",
+    "env": [
+      "LOCALAI_AGENT_JOB_RETENTION_DAYS",
+      "AGENT_JOB_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "default": "30",
+    "group": "chats",
+    "help": "Days to keep finished agent jobs"
+  },
+  {
+    "flag": "agent-pool-api-key",
+    "env": [
+      "LOCALAI_AGENT_POOL_API_KEY"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-api-key",
+    "secret": true
+  },
+  {
+    "flag": "agent-pool-apiurl",
+    "env": [
+      "LOCALAI_AGENT_POOL_API_URL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-api-url"
+  },
+  {
+    "flag": "agent-pool-chunk-overlap",
+    "env": [
+      "LOCALAI_AGENT_POOL_CHUNK_OVERLAP"
+    ],
+    "type": "int",
+    "hidden": true,
+    "help": "Deprecated: use --collections-chunk-overlap"
+  },
+  {
+    "flag": "agent-pool-collection-db-path",
+    "env": [
+      "LOCALAI_AGENT_POOL_COLLECTION_DB_PATH"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-db-path"
+  },
+  {
+    "flag": "agent-pool-custom-actions-dir",
+    "env": [
+      "LOCALAI_AGENT_POOL_CUSTOM_ACTIONS_DIR"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-database-url",
+    "env": [
+      "LOCALAI_AGENT_POOL_DATABASE_URL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-database-url",
+    "secret": true
+  },
+  {
+    "flag": "agent-pool-default-model",
+    "env": [
+      "LOCALAI_AGENT_POOL_DEFAULT_MODEL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-default-model"
+  },
+  {
+    "flag": "agent-pool-embedding-model",
+    "env": [
+      "LOCALAI_AGENT_POOL_EMBEDDING_MODEL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-embedding-model"
+  },
+  {
+    "flag": "agent-pool-enable-logs",
+    "env": [
+      "LOCALAI_AGENT_POOL_ENABLE_LOGS"
+    ],
+    "type": "bool",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-enable-skills",
+    "env": [
+      "LOCALAI_AGENT_POOL_ENABLE_SKILLS"
+    ],
+    "type": "bool",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-max-chunking-size",
+    "env": [
+      "LOCALAI_AGENT_POOL_MAX_CHUNKING_SIZE"
+    ],
+    "type": "int",
+    "hidden": true,
+    "help": "Deprecated: use --collections-max-chunking-size"
+  },
+  {
+    "flag": "agent-pool-multimodal-model",
+    "env": [
+      "LOCALAI_AGENT_POOL_MULTIMODAL_MODEL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-state-dir",
+    "env": [
+      "LOCALAI_AGENT_POOL_STATE_DIR"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-state-dir"
+  },
+  {
+    "flag": "agent-pool-timeout",
+    "env": [
+      "LOCALAI_AGENT_POOL_TIMEOUT"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-transcription-language",
+    "env": [
+      "LOCALAI_AGENT_POOL_TRANSCRIPTION_LANGUAGE"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-transcription-model",
+    "env": [
+      "LOCALAI_AGENT_POOL_TRANSCRIPTION_MODEL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-tts-model",
+    "env": [
+      "LOCALAI_AGENT_POOL_TTS_MODEL"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Removed; ignored"
+  },
+  {
+    "flag": "agent-pool-vector-engine",
+    "env": [
+      "LOCALAI_AGENT_POOL_VECTOR_ENGINE"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "Deprecated: use --collections-vector-engine"
+  },
+  {
+    "flag": "allow-insecure-public-bind",
+    "env": [
+      "LOCALAI_ALLOW_INSECURE_PUBLIC_BIND"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "Allow binding the API to a public-internet address without any authentication configured. Without this flag the server refuses to start when the bind address is public (or a wildcard on a host with a public interface) and no auth backend or static API key is set. Loopback, RFC 1918 LAN, ULA, link-local, and CGNAT (Tailscale) ranges are accepted regardless."
+  },
+  {
+    "flag": "api-keys",
+    "env": [
+      "LOCALAI_API_KEY",
+      "API_KEY"
+    ],
+    "type": "list",
+    "group": "api",
+    "help": "List of API Keys to enable API authentication. When this is set, all the requests must be authenticated with one of these API keys",
+    "secret": true,
+    "runtimeKey": "api_keys"
+  },
+  {
+    "flag": "artifact-download-concurrency",
+    "env": [
+      "LOCALAI_ARTIFACT_DOWNLOAD_CONCURRENCY"
+    ],
+    "type": "int",
+    "default": "1",
+    "group": "storage",
+    "help": "How many files of a model artifact to download at once. 1 (the default) downloads sequentially. Raising it helps artifacts split into many files on a fast link, at the cost of more concurrent load on the models volume",
+    "runtimeKey": "artifact_download_concurrency"
+  },
+  {
+    "flag": "auth-admin-email",
+    "env": [
+      "LOCALAI_ADMIN_EMAIL"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Verified OAuth/OIDC email address to auto-promote; does not reserve bootstrap admin (the first account is admin)"
+  },
+  {
+    "flag": "auth-api-key-hmac-secret",
+    "env": [
+      "LOCALAI_AUTH_HMAC_SECRET"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "HMAC secret for API key hashing (auto-generated if empty)",
+    "secret": true
+  },
+  {
+    "flag": "auth-database-url",
+    "env": [
+      "LOCALAI_AUTH_DATABASE_URL",
+      "DATABASE_URL"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Database URL for auth (postgres:// or file path for SQLite). Defaults to {DataPath}/database.db",
+    "secret": true
+  },
+  {
+    "flag": "auth-enabled",
+    "env": [
+      "LOCALAI_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "auth",
+    "help": "Enable user authentication and authorization"
+  },
+  {
+    "flag": "auth-legacy-owner-email",
+    "env": [
+      "LOCALAI_AUTH_LEGACY_OWNER"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Email address of the account that keeps the data created while auth was off (root storage area)"
+  },
+  {
+    "flag": "auth-registration-mode",
+    "env": [
+      "LOCALAI_REGISTRATION_MODE"
+    ],
+    "type": "string",
+    "default": "open",
+    "group": "auth",
+    "help": "Registration mode: 'open' (default), 'approval', or 'invite' (invite code required)"
+  },
+  {
+    "flag": "auto-approve-nodes",
+    "env": [
+      "LOCALAI_AUTO_APPROVE_NODES"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Auto-approve new worker nodes (skip admin approval)"
+  },
+  {
+    "flag": "auto-upgrade-addons",
+    "env": [
+      "LOCALAI_AUTO_UPGRADE_ADDONS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "addons",
+    "help": "Upgrade installed add-ons on their own when a newer version appears in their library. Off by default; upgrades then stay manual",
+    "runtimeKey": "auto_upgrade_addons"
+  },
+  {
+    "flag": "auto-upgrade-backends",
+    "env": [
+      "LOCALAI_AUTO_UPGRADE_BACKENDS",
+      "AUTO_UPGRADE_BACKENDS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Automatically upgrade backends when new versions are detected",
+    "runtimeKey": "auto_upgrade_backends"
+  },
+  {
+    "flag": "autoload-backend-galleries",
+    "env": [
+      "LOCALAI_AUTOLOAD_BACKEND_GALLERIES",
+      "AUTOLOAD_BACKEND_GALLERIES"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "backends",
+    "help": "",
+    "runtimeKey": "autoload_backend_galleries"
+  },
+  {
+    "flag": "autoload-galleries",
+    "env": [
+      "LOCALAI_AUTOLOAD_GALLERIES",
+      "AUTOLOAD_GALLERIES"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "models",
+    "help": "",
+    "runtimeKey": "autoload_galleries"
+  },
+  {
+    "flag": "backend-dev-suffix",
+    "env": [
+      "LOCALAI_BACKEND_DEV_SUFFIX",
+      "BACKEND_DEV_SUFFIX"
+    ],
+    "type": "string",
+    "default": "development",
+    "group": "backends",
+    "help": "Development suffix for backend images"
+  },
+  {
+    "flag": "backend-galleries",
+    "env": [
+      "LOCALAI_BACKEND_GALLERIES",
+      "BACKEND_GALLERIES"
+    ],
+    "type": "string",
+    "group": "backends",
+    "help": "JSON list of backend galleries",
+    "runtimeKey": "backend_galleries"
+  },
+  {
+    "flag": "backend-images-branch-tag",
+    "env": [
+      "LOCALAI_BACKEND_IMAGES_BRANCH_TAG",
+      "BACKEND_IMAGES_BRANCH_TAG"
+    ],
+    "type": "string",
+    "default": "master",
+    "group": "backends",
+    "help": "Fallback branch tag for backend images"
+  },
+  {
+    "flag": "backend-images-release-tag",
+    "env": [
+      "LOCALAI_BACKEND_IMAGES_RELEASE_TAG",
+      "BACKEND_IMAGES_RELEASE_TAG"
+    ],
+    "type": "string",
+    "default": "latest",
+    "group": "backends",
+    "help": "Fallback release tag for backend images"
+  },
+  {
+    "flag": "backend-install-timeout",
+    "env": [
+      "LOCALAI_NATS_BACKEND_INSTALL_TIMEOUT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS round-trip timeout for backend.install requests sent to worker nodes (default 15m). Increase for slow links pulling multi-GB images."
+  },
+  {
+    "flag": "backend-upgrade-timeout",
+    "env": [
+      "LOCALAI_NATS_BACKEND_UPGRADE_TIMEOUT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS round-trip timeout for backend.upgrade requests (default 15m)."
+  },
+  {
+    "flag": "backends-path",
+    "env": [
+      "LOCALAI_BACKENDS_PATH",
+      "BACKENDS_PATH"
+    ],
+    "type": "string",
+    "default": "<base>/backends",
+    "group": "backends",
+    "help": "Path containing backends used for inferencing"
+  },
+  {
+    "flag": "backends-system-path",
+    "env": [
+      "LOCALAI_BACKENDS_SYSTEM_PATH",
+      "BACKEND_SYSTEM_PATH"
+    ],
+    "type": "string",
+    "default": "<system-backends>",
+    "group": "backends",
+    "help": "Path containing system backends used for inferencing"
+  },
+  {
+    "flag": "chat-start-timeout",
+    "env": [
+      "LOCALAI_CHAT_START_TIMEOUT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How long a frontend waits for a chat worker to start a turn, and how long a chat worker gives the start (default 30s). A start that times out fails its trigger run, job or connector message and is not run on the frontend, because the worker may have started it. Set the same value on frontends and chat workers. Distributed mode only."
+  },
+  {
+    "flag": "chat-worker",
+    "env": [
+      "LOCALAI_CHAT_WORKER"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Run this instance as a chat worker: it runs the chat turns that frontends send it over NATS and starts no triggers, connectors or agent jobs. Distributed mode only."
+  },
+  {
+    "flag": "chat-worker-max-turns",
+    "env": [
+      "LOCALAI_CHAT_WORKER_MAX_TURNS"
+    ],
+    "type": "int",
+    "default": "32",
+    "group": "distributed",
+    "help": "On a chat worker, the most turns it runs at once. A start beyond it is refused, and its trigger run, job or connector message fails with an error that says the worker is full. 0 means no limit. Distributed mode only."
+  },
+  {
+    "flag": "chats-auto-resume",
+    "env": [
+      "LOCALAI_CHATS_AUTO_RESUME"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "assistant",
+    "help": "Go on by itself with a chat turn that a restart interrupted: up to 3 tries, after 15 seconds, 1 minute and 5 minutes, and only within 30 minutes of the interruption. Off: a person, or the page, resumes it"
+  },
+  {
+    "flag": "chats-host-exec",
+    "env": [
+      "LOCALAI_CHATS_HOST_EXEC"
+    ],
+    "type": "string",
+    "enum": [
+      "",
+      "off",
+      "ask",
+      "on"
+    ],
+    "group": "assistant",
+    "help": "Who gets the chats' built-in bash, which runs commands on this machine with no isolation and with its network: off, ask (administrators, who allow each command) or on. Empty: off with accounts, ask without. An add-on that runs commands in isolation replaces it",
+    "runtimeKey": "chats_host_exec"
+  },
+  {
+    "flag": "chats-model-load-wait",
+    "env": [
+      "LOCALAI_CHATS_MODEL_LOAD_WAIT"
+    ],
+    "type": "duration",
+    "default": "15m",
+    "group": "assistant",
+    "help": "How long a chat turn waits, in total, for its model while the model is still loading, before the turn stops with a 'still loading' error. 0 means the default (15m)"
+  },
+  {
+    "flag": "collections-api-key",
+    "env": [
+      "LOCALAI_COLLECTIONS_API_KEY"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "API key the collections service uses for embeddings (defaults to first LocalAI API key)",
+    "secret": true
+  },
+  {
+    "flag": "collections-apiurl",
+    "env": [
+      "LOCALAI_COLLECTIONS_API_URL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "API URL the collections service uses for embeddings (defaults to self-referencing LocalAI)"
+  },
+  {
+    "flag": "collections-chunk-overlap",
+    "env": [
+      "LOCALAI_COLLECTIONS_CHUNK_OVERLAP"
+    ],
+    "type": "int",
+    "group": "collections",
+    "help": "Chunk overlap size for collection documents (default 0)",
+    "runtimeKey": "collections_chunk_overlap"
+  },
+  {
+    "flag": "collections-database-url",
+    "env": [
+      "LOCALAI_COLLECTIONS_DATABASE_URL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Database URL of the collections, for the postgres vector engine",
+    "secret": true,
+    "runtimeKey": "collections_database_url"
+  },
+  {
+    "flag": "collections-db-path",
+    "env": [
+      "LOCALAI_COLLECTIONS_DB_PATH"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Where the vector engine of the collections keeps its data",
+    "runtimeKey": "collections_db_path"
+  },
+  {
+    "flag": "collections-default-model",
+    "env": [
+      "LOCALAI_COLLECTIONS_DEFAULT_MODEL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Default model of the collections service",
+    "runtimeKey": "collections_default_model"
+  },
+  {
+    "flag": "collections-embedding-model",
+    "env": [
+      "LOCALAI_COLLECTIONS_EMBEDDING_MODEL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Embedding model of the collections (default granite-embedding-107m-multilingual)",
+    "runtimeKey": "collections_embedding_model"
+  },
+  {
+    "flag": "collections-max-chunking-size",
+    "env": [
+      "LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE"
+    ],
+    "type": "int",
+    "group": "collections",
+    "help": "Maximum chunking size for collection documents (default 400)",
+    "runtimeKey": "collections_max_chunking_size"
+  },
+  {
+    "flag": "collections-state-dir",
+    "env": [
+      "LOCALAI_COLLECTIONS_STATE_DIR"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "State directory of the collections"
+  },
+  {
+    "flag": "collections-vector-engine",
+    "env": [
+      "LOCALAI_COLLECTIONS_VECTOR_ENGINE"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Vector engine of the collections: chromem or postgres (default chromem)",
+    "runtimeKey": "collections_vector_engine"
+  },
+  {
+    "flag": "color",
+    "env": [
+      "COLOR"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": ""
+  },
+  {
+    "flag": "context-size",
+    "env": [
+      "LOCALAI_CONTEXT_SIZE",
+      "CONTEXT_SIZE"
+    ],
+    "type": "int",
+    "group": "performance",
+    "help": "Default context size for models",
+    "runtimeKey": "context_size"
+  },
+  {
+    "flag": "cors",
+    "env": [
+      "LOCALAI_CORS",
+      "CORS"
+    ],
+    "type": "bool",
+    "group": "api",
+    "help": "",
+    "runtimeKey": "cors"
+  },
+  {
+    "flag": "cors-allow-origins",
+    "env": [
+      "LOCALAI_CORS_ALLOW_ORIGINS",
+      "CORS_ALLOW_ORIGINS"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "",
+    "runtimeKey": "cors_allow_origins"
+  },
+  {
+    "flag": "credentials-file",
+    "env": [
+      "LOCALAI_CREDENTIALS_FILE"
+    ],
+    "type": "string",
+    "help": "YAML file with credentials for private registries, galleries and download hosts (see https://localai.io/advanced/private-sources/)"
+  },
+  {
+    "flag": "data-path",
+    "env": [
+      "LOCALAI_DATA_PATH"
+    ],
+    "type": "string",
+    "default": "<base>/data",
+    "group": "storage",
+    "help": "Path for persistent data (chats, files, collections, jobs and the JSON stores when there is no database). Separates mutable data from configuration. Use - to keep nothing on disk: chats then live in memory and files are off"
+  },
+  {
+    "flag": "debug",
+    "env": [
+      "LOCALAI_DEBUG",
+      "DEBUG"
+    ],
+    "type": "bool",
+    "default": "false",
+    "hidden": true,
+    "help": "DEPRECATED, use --log-level=debug instead. Enable debug logging",
+    "runtimeKey": "debug"
+  },
+  {
+    "flag": "default-api-key-expiry",
+    "env": [
+      "LOCALAI_DEFAULT_API_KEY_EXPIRY"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Default expiry for API keys (e.g. 90d, 1y; empty = no expiry)"
+  },
+  {
+    "flag": "default-language",
+    "env": [
+      "LOCALAI_DEFAULT_LANGUAGE"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "Default UI language code (e.g. en, it, es, de, zh-CN, id, ko, pt-BR, fr, bn) when no user preference is set",
+    "runtimeKey": "default_language"
+  },
+  {
+    "flag": "disable-agents",
+    "env": [
+      "LOCALAI_DISABLE_AGENTS"
+    ],
+    "type": "bool",
+    "hidden": true,
+    "help": "Deprecated: use --disable-chats and --disable-collections"
+  },
+  {
+    "flag": "disable-api-key-requirement-for-http-get",
+    "env": [
+      "LOCALAI_DISABLE_API_KEY_REQUIREMENT_FOR_HTTP_GET"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, a valid API key is not required to issue GET requests to portions of the web ui. This should only be enabled in secure testing environments"
+  },
+  {
+    "flag": "disable-backend-install",
+    "env": [
+      "LOCALAI_DISABLE_BACKEND_INSTALL",
+      "DISABLE_BACKEND_INSTALL"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, refuse to install or upgrade backends from galleries, OCI images, URLs or paths, including automatic installs, so the running backend set stays exactly what was deployed and tested; only backends already present or provided via --backends-system-path are used."
+  },
+  {
+    "flag": "disable-chats",
+    "env": [
+      "LOCALAI_DISABLE_CHATS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Turn off the chats: the /api/chats API, saved agents, triggers, connectors and the agent tasks and jobs. Nothing of them starts"
+  },
+  {
+    "flag": "disable-collections",
+    "env": [
+      "LOCALAI_DISABLE_COLLECTIONS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "collections",
+    "help": "Disable the collections service (the knowledge base API under /api/collections)",
+    "runtimeKey": "collections_enabled",
+    "inverted": true
+  },
+  {
+    "flag": "disable-connector-talkback",
+    "env": [
+      "LOCALAI_DISABLE_CONNECTOR_TALKBACK"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Turn off the tool with which an agent writes to a chat of its connection, and the reports of triggers to a channel (the rest of the connectors stays on)"
+  },
+  {
+    "flag": "disable-connectors",
+    "env": [
+      "LOCALAI_DISABLE_CONNECTORS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Turn off the connector bots (Telegram, Slack) and the connectors API (the rest of the chats stays on)"
+  },
+  {
+    "flag": "disable-csrf",
+    "env": [
+      "LOCALAI_DISABLE_CSRF"
+    ],
+    "type": "bool",
+    "group": "api",
+    "help": "Disable CSRF middleware (enabled by default)",
+    "runtimeKey": "csrf"
+  },
+  {
+    "flag": "disable-gallery-endpoint",
+    "env": [
+      "LOCALAI_DISABLE_GALLERY_ENDPOINT",
+      "DISABLE_GALLERY_ENDPOINT"
+    ],
+    "type": "bool",
+    "group": "api",
+    "help": "Disable the gallery endpoints"
+  },
+  {
+    "flag": "disable-http-compression",
+    "env": [
+      "LOCALAI_DISABLE_HTTP_COMPRESSION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Disable gzip compression of HTTP responses (enabled by default). Streaming endpoints are never compressed"
+  },
+  {
+    "flag": "disable-local-ai-assistant",
+    "env": [
+      "LOCALAI_DISABLE_ASSISTANT"
+    ],
+    "type": "bool",
+    "hidden": true,
+    "help": "Deprecated: maps to chats_localai_admin=false (Settings > Tools)"
+  },
+  {
+    "flag": "disable-local-auth",
+    "env": [
+      "LOCALAI_DISABLE_LOCAL_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "auth",
+    "help": "Disable local email/password registration and login (use with OAuth/OIDC-only setups)"
+  },
+  {
+    "flag": "disable-mcp",
+    "env": [
+      "LOCALAI_DISABLE_MCP",
+      "DISABLE_MCP"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Disable MCP (Model Context Protocol) support"
+  },
+  {
+    "flag": "disable-metrics-endpoint",
+    "env": [
+      "LOCALAI_DISABLE_METRICS_ENDPOINT",
+      "DISABLE_METRICS_ENDPOINT"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Disable the /metrics endpoint"
+  },
+  {
+    "flag": "disable-page-area",
+    "env": [
+      "LOCALAI_DISABLE_PAGE_AREA"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "assistant",
+    "help": "Turn off the page area of Home for all users (it can be switched on again in the runtime settings)",
+    "runtimeKey": "home_page_area_enabled",
+    "inverted": true
+  },
+  {
+    "flag": "disable-predownload-scan",
+    "env": [
+      "LOCALAI_DISABLE_PREDOWNLOAD_SCAN"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, disables the best-effort security scanner before downloading any files."
+  },
+  {
+    "flag": "disable-runtime-settings",
+    "env": [
+      "LOCALAI_DISABLE_RUNTIME_SETTINGS",
+      "DISABLE_RUNTIME_SETTINGS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Disables the runtime settings. When set to true, the server will not load the runtime settings from the runtime_settings.json file"
+  },
+  {
+    "flag": "disable-shared-pages",
+    "env": [
+      "LOCALAI_DISABLE_SHARED_PAGES"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "assistant",
+    "help": "Turn off the pages of shared folders (they can be switched on again in the runtime settings)",
+    "runtimeKey": "shared_pages_enabled",
+    "inverted": true
+  },
+  {
+    "flag": "disable-triggers",
+    "env": [
+      "LOCALAI_DISABLE_TRIGGERS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Turn off the trigger runner and the triggers API (the rest of the chats stays on)"
+  },
+  {
+    "flag": "disable-user-page-shares",
+    "env": [
+      "LOCALAI_DISABLE_USER_PAGE_SHARES"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "assistant",
+    "help": "Turn off the pages that people share from their own homes (they can be switched on again in the runtime settings)",
+    "runtimeKey": "user_page_shares_enabled",
+    "inverted": true
+  },
+  {
+    "flag": "disable-web-ui",
+    "env": [
+      "LOCALAI_DISABLE_WEBUI",
+      "DISABLE_WEBUI"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Disables the web user interface. When set to true, the server will only expose API endpoints without serving the web interface"
+  },
+  {
+    "flag": "distributed",
+    "env": [
+      "LOCALAI_DISTRIBUTED"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Enable distributed mode (requires PostgreSQL; NATS is optional)"
+  },
+  {
+    "flag": "distributed-chat-workers",
+    "env": [
+      "LOCALAI_DISTRIBUTED_CHAT_WORKERS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Send the turns of triggers, agent jobs and connector messages to chat workers (instances started with --chat-worker). When no chat worker listens, the turn runs on this frontend. Chats that a person starts stay on the frontend. Distributed mode only."
+  },
+  {
+    "flag": "distributed-disk-headroom-check",
+    "env": [
+      "LOCALAI_DISTRIBUTED_DISK_HEADROOM_CHECK"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "distributed",
+    "help": "Reject worker nodes that lack free space to store the model, at scheduling time rather than partway through staging (default true). Free space is measured on the filesystem backing each worker's models directory, and compared against the model's own size plus a small margin. When false, node selection ignores free disk (pre-#11054 behaviour); the check still runs and warns when it would have rejected every node. Can also be toggled at runtime via the distributed_disk_headroom_check setting.",
+    "runtimeKey": "distributed_disk_headroom_check"
+  },
+  {
+    "flag": "distributed-memory-eviction",
+    "env": [
+      "LOCALAI_DISTRIBUTED_MEMORY_EVICTION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Distributed mode: unload least recently used idle models on a node to make room for a model whose size estimate is read from its local weight file. Such a load is never refused; without this, the model loads beside the others. A worker can override it for its node (default: false)",
+    "runtimeKey": "distributed_memory_eviction"
+  },
+  {
+    "flag": "distributed-prefix-cache",
+    "env": [
+      "LOCALAI_DISTRIBUTED_PREFIX_CACHE"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "distributed",
+    "help": "Enable prefix-cache-aware routing in distributed mode (default true). When false, routing falls back to round-robin."
+  },
+  {
+    "flag": "distributed-prefix-cache-ttl",
+    "env": [
+      "LOCALAI_DISTRIBUTED_PREFIX_CACHE_TTL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Idle-timeout for prefix-cache index entries; also drives the background eviction cadence (every TTL/2). Default 5m."
+  },
+  {
+    "flag": "distributed-require-auth",
+    "env": [
+      "LOCALAI_DISTRIBUTED_REQUIRE_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Umbrella switch: require BOTH NATS JWT credentials and a registration token when distributed mode is enabled (implies --nats-require-auth and --registration-require-auth)"
+  },
+  {
+    "flag": "distributed-shared-models",
+    "env": [
+      "LOCALAI_DISTRIBUTED_SHARED_MODELS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Assert that every node mounts the SAME models directory at the SAME path (shared volume). When true, the router skips staging model files to workers and loads them directly from the shared path, avoiding re-downloads."
+  },
+  {
+    "flag": "download-staging-path",
+    "env": [
+      "LOCALAI_DOWNLOAD_STAGING_PATH",
+      "DOWNLOAD_STAGING_PATH"
+    ],
+    "type": "string",
+    "default": "<base>/downloading",
+    "group": "storage",
+    "help": "Path where in-flight downloads are staged before extraction"
+  },
+  {
+    "flag": "drain-timeout",
+    "env": [
+      "LOCALAI_DRAIN_TIMEOUT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How long a drained worker node keeps the replicas it serves while their replacements load on other nodes (default 10m). After it, the replicas left on the node are removed. A drain request can set its own deadline with ?timeout=."
+  },
+  {
+    "flag": "enable-memory-reclaimer",
+    "env": [
+      "LOCALAI_MEMORY_RECLAIMER",
+      "MEMORY_RECLAIMER",
+      "LOCALAI_GPU_RECLAIMER",
+      "GPU_RECLAIMER"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Enable memory threshold monitoring to auto-evict backends when memory usage exceeds threshold (uses GPU VRAM if available, otherwise RAM)",
+    "runtimeKey": "memory_reclaimer_enabled"
+  },
+  {
+    "flag": "enable-tracing",
+    "env": [
+      "LOCALAI_ENABLE_TRACING",
+      "ENABLE_TRACING"
+    ],
+    "type": "bool",
+    "group": "api",
+    "help": "Enable API tracing",
+    "runtimeKey": "enable_tracing"
+  },
+  {
+    "flag": "enable-watchdog-busy",
+    "env": [
+      "LOCALAI_WATCHDOG_BUSY",
+      "WATCHDOG_BUSY"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Enable watchdog for stopping backends that are busy longer than the watchdog-busy-timeout",
+    "runtimeKey": "watchdog_busy_enabled"
+  },
+  {
+    "flag": "enable-watchdog-idle",
+    "env": [
+      "LOCALAI_WATCHDOG_IDLE",
+      "WATCHDOG_IDLE"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Enable watchdog for stopping backends that are idle longer than the watchdog-idle-timeout",
+    "runtimeKey": "watchdog_idle_enabled"
+  },
+  {
+    "flag": "expose-node-header",
+    "env": [
+      "LOCALAI_EXPOSE_NODE_HEADER"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Set the X-LocalAI-Node response header on inference responses (OpenAI chat/completions/embeddings, Anthropic /v1/messages, Ollama /api/chat,/api/generate,/api/embed) with the ID of the worker that served the request. Disabled by default: the node ID reveals internal topology and should not be exposed on a public endpoint. Best-effort: under heavy concurrency the header may reflect a recent routing decision rather than this exact request's."
+  },
+  {
+    "flag": "external-backends",
+    "env": [
+      "LOCALAI_EXTERNAL_BACKENDS",
+      "EXTERNAL_BACKENDS"
+    ],
+    "type": "list",
+    "group": "backends",
+    "help": "A list of external backends to load from gallery on boot"
+  },
+  {
+    "flag": "external-base-url",
+    "env": [
+      "LOCALAI_BASE_URL"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "External base URL of this instance (e.g. https://localhost:8080). Used for OAuth callbacks and self-referential links (generated images/videos, job status). When unset, derived from X-Forwarded-Proto/Host or Forwarded headers."
+  },
+  {
+    "flag": "external-grpc-backends",
+    "env": [
+      "LOCALAI_EXTERNAL_GRPC_BACKENDS",
+      "EXTERNAL_GRPC_BACKENDS"
+    ],
+    "type": "list",
+    "group": "backends",
+    "help": "A list of external grpc backends"
+  },
+  {
+    "flag": "f16",
+    "env": [
+      "LOCALAI_F16",
+      "F16"
+    ],
+    "type": "bool",
+    "group": "performance",
+    "help": "Default to 16-bit float (f16) memory and KV cache for models whose config does not set f16",
+    "runtimeKey": "f16"
+  },
+  {
+    "flag": "force-eviction-when-busy",
+    "env": [
+      "LOCALAI_FORCE_EVICTION_WHEN_BUSY",
+      "FORCE_EVICTION_WHEN_BUSY"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Force eviction even when models have active API calls (default: false for safety)",
+    "runtimeKey": "force_eviction_when_busy"
+  },
+  {
+    "flag": "galleries",
+    "env": [
+      "LOCALAI_GALLERIES",
+      "GALLERIES"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "JSON list of galleries",
+    "runtimeKey": "galleries"
+  },
+  {
+    "flag": "generated-content-path",
+    "env": [
+      "LOCALAI_GENERATED_CONTENT_PATH",
+      "GENERATED_CONTENT_PATH"
+    ],
+    "type": "string",
+    "default": "<generated>",
+    "group": "storage",
+    "help": "Location for generated content (e.g. images, audio, videos)"
+  },
+  {
+    "flag": "git-hub-client-id",
+    "env": [
+      "GITHUB_CLIENT_ID"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "GitHub OAuth App Client ID (auto-enables auth when set)"
+  },
+  {
+    "flag": "git-hub-client-secret",
+    "env": [
+      "GITHUB_CLIENT_SECRET"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "GitHub OAuth App Client Secret",
+    "secret": true
+  },
+  {
+    "flag": "hf-token",
+    "env": [
+      "HF_TOKEN"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": "",
+    "secret": true
+  },
+  {
+    "flag": "http-compression-min-length",
+    "env": [
+      "LOCALAI_HTTP_COMPRESSION_MIN_LENGTH"
+    ],
+    "type": "int",
+    "default": "1024",
+    "group": "api",
+    "help": "Minimum response size in bytes before gzip compression is applied"
+  },
+  {
+    "flag": "http-get-exempted-endpoints",
+    "env": [
+      "LOCALAI_HTTP_GET_EXEMPTED_ENDPOINTS"
+    ],
+    "type": "list",
+    "default": "^/$,^/app(/.*)?$,^/browse(/.*)?$,^/login/?$,^/assets/.*$,^/static/.*$,^/swagger.*$",
+    "group": "hardening",
+    "help": "If LOCALAI_DISABLE_API_KEY_REQUIREMENT_FOR_HTTP_GET is overriden to true, this is the list of endpoints to exempt. Only adjust this in case of a security incident or as a result of a personal security posture review"
+  },
+  {
+    "flag": "incognito",
+    "env": [
+      "LOCALAI_INCOGNITO"
+    ],
+    "type": "string",
+    "enum": [
+      "",
+      "allow",
+      "forbid"
+    ],
+    "group": "assistant",
+    "help": "Whether web UI sessions may start incognito conversations: allow or forbid. Empty: allow. It can be changed in the runtime settings",
+    "runtimeKey": "incognito"
+  },
+  {
+    "flag": "incognito-max-level",
+    "env": [
+      "LOCALAI_INCOGNITO_MAX_LEVEL"
+    ],
+    "type": "string",
+    "enum": [
+      "",
+      "memory-off",
+      "zero-retention"
+    ],
+    "group": "assistant",
+    "help": "The highest incognito level the server honours: memory-off (no long-term memory, logs and traces stay) or zero-retention (no persisted content, usage counters only). Empty: zero-retention",
+    "runtimeKey": "incognito_max_level"
+  },
+  {
+    "flag": "instance-id",
+    "env": [
+      "LOCALAI_INSTANCE_ID"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Unique instance ID for distributed mode (auto-generated UUID if empty)"
+  },
+  {
+    "flag": "legacy-navigation",
+    "env": [
+      "LOCALAI_LEGACY_NAVIGATION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "ui",
+    "help": "Show the previous sidebar instead of Chat, Models, Add-ons and Settings with pinned add-ons"
+  },
+  {
+    "flag": "link-verified-email",
+    "env": [
+      "LOCALAI_AUTH_LINK_VERIFIED_EMAIL"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "auth",
+    "help": "Let a first OAuth or OIDC sign-in whose email the provider verified sign in to the local account with that email. When off, such a sign-in is refused"
+  },
+  {
+    "flag": "load-to-memory",
+    "env": [
+      "LOCALAI_LOAD_TO_MEMORY",
+      "LOAD_TO_MEMORY"
+    ],
+    "type": "list",
+    "group": "models",
+    "help": "A list of models to load into memory at startup"
+  },
+  {
+    "flag": "localai-config-dir",
+    "env": [
+      "LOCALAI_CONFIG_DIR"
+    ],
+    "type": "string",
+    "default": "<base>/configuration",
+    "group": "storage",
+    "help": "Directory for dynamic loading of certain configuration files (currently api_keys.json and external_backends.json)"
+  },
+  {
+    "flag": "localai-config-dir-poll-interval",
+    "env": [
+      "LOCALAI_CONFIG_DIR_POLL_INTERVAL"
+    ],
+    "type": "duration",
+    "group": "storage",
+    "help": "Typically the config path picks up changes automatically, but if your system has broken fsnotify events, set this to an interval to poll the LocalAI Config Dir (example: 1m)"
+  },
+  {
+    "flag": "log-client",
+    "env": [
+      "LOCALAI_LOG_CLIENT"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "logging",
+    "help": "Add the duration, client address, user agent and request id to the HTTP access log. Off by default. The address is the TCP peer unless it is a trusted proxy (see --trusted-proxies). Turn it on with --log-client"
+  },
+  {
+    "flag": "log-dedup-logs",
+    "env": [
+      "LOCALAI_LOG_DEDUP"
+    ],
+    "type": "bool",
+    "help": "Deduplicate consecutive identical log lines (auto-detected for terminals, use --log-dedup-logs to force on or --no-log-dedup-logs to force off)"
+  },
+  {
+    "flag": "log-format",
+    "env": [
+      "LOCALAI_LOG_FORMAT"
+    ],
+    "type": "string",
+    "default": "default",
+    "enum": [
+      "default",
+      "text",
+      "json"
+    ],
+    "help": "Set the format of logs to output [default,text,json]"
+  },
+  {
+    "flag": "log-level",
+    "env": [
+      "LOCALAI_LOG_LEVEL"
+    ],
+    "type": "string",
+    "enum": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "trace"
+    ],
+    "help": "Set the level of logs to output [error,warn,info,debug,trace]"
+  },
+  {
+    "flag": "lru-eviction-max-retries",
+    "env": [
+      "LOCALAI_LRU_EVICTION_MAX_RETRIES",
+      "LRU_EVICTION_MAX_RETRIES"
+    ],
+    "type": "int",
+    "default": "30",
+    "group": "backends",
+    "help": "Maximum number of retries when waiting for busy models to become idle before eviction (default: 30)",
+    "runtimeKey": "lru_eviction_max_retries"
+  },
+  {
+    "flag": "lru-eviction-retry-interval",
+    "env": [
+      "LOCALAI_LRU_EVICTION_RETRY_INTERVAL",
+      "LRU_EVICTION_RETRY_INTERVAL"
+    ],
+    "type": "string",
+    "default": "1s",
+    "group": "backends",
+    "help": "Interval between retries when waiting for busy models to become idle (e.g., 1s, 2s) (default: 1s)",
+    "runtimeKey": "lru_eviction_retry_interval"
+  },
+  {
+    "flag": "machine-tag",
+    "env": [
+      "LOCALAI_MACHINE_TAG",
+      "MACHINE_TAG"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "Add Machine-Tag header to each response which is useful to track the machine in the P2P network"
+  },
+  {
+    "flag": "max-active-backends",
+    "env": [
+      "LOCALAI_MAX_ACTIVE_BACKENDS",
+      "MAX_ACTIVE_BACKENDS"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "backends",
+    "help": "Maximum number of backends to keep loaded at once (0 = unlimited, 1 = single backend mode). Least recently used backends are evicted when limit is reached",
+    "runtimeKey": "max_active_backends"
+  },
+  {
+    "flag": "max-concurrent-backend-operations",
+    "env": [
+      "LOCALAI_MAX_CONCURRENT_BACKEND_OPERATIONS"
+    ],
+    "type": "int",
+    "default": "2",
+    "group": "backends",
+    "help": "How many backend install, upgrade and delete operations run at once. The default is 2; 1 runs them one after the other. Operations on the same backend never overlap. In distributed mode it also bounds how many nodes one operation is sent to at the same time",
+    "runtimeKey": "max_concurrent_backend_operations"
+  },
+  {
+    "flag": "max-concurrent-backend-requests",
+    "env": [
+      "LOCALAI_MAX_CONCURRENT_BACKEND_REQUESTS",
+      "MAX_CONCURRENT_BACKEND_REQUESTS"
+    ],
+    "type": "int",
+    "default": "1024",
+    "group": "backends",
+    "help": "Maximum number of concurrent backend inference operations. Excess inference requests receive HTTP 429 with a Retry-After header; UI and administrative endpoints remain available."
+  },
+  {
+    "flag": "max-concurrent-model-operations",
+    "env": [
+      "LOCALAI_MAX_CONCURRENT_MODEL_OPERATIONS"
+    ],
+    "type": "int",
+    "default": "2",
+    "group": "models",
+    "help": "How many model install, upgrade and delete operations run at once. The default is 2; 1 runs them one after the other. Operations on the same model never overlap",
+    "runtimeKey": "max_concurrent_model_operations"
+  },
+  {
+    "flag": "mcp-ci-job-timeout",
+    "env": [
+      "LOCALAI_MCP_CI_JOB_TIMEOUT"
+    ],
+    "type": "duration",
+    "default": "10m",
+    "group": "chats",
+    "help": "Longest an agent job may run"
+  },
+  {
+    "flag": "memory-reclaimer-threshold",
+    "env": [
+      "LOCALAI_MEMORY_RECLAIMER_THRESHOLD",
+      "MEMORY_RECLAIMER_THRESHOLD",
+      "LOCALAI_GPU_RECLAIMER_THRESHOLD",
+      "GPU_RECLAIMER_THRESHOLD"
+    ],
+    "type": "float",
+    "default": "0.95",
+    "group": "backends",
+    "help": "Memory usage threshold (0.0-1.0) that triggers backend eviction (default 0.95 = 95%%)",
+    "runtimeKey": "memory_reclaimer_threshold"
+  },
+  {
+    "flag": "mitm-listen",
+    "env": [
+      "LOCALAI_MITM_LISTEN"
+    ],
+    "type": "string",
+    "group": "middleware",
+    "help": "Address (host:port) for the cloudproxy MITM listener. Empty = disabled. Clients set HTTPS_PROXY=http://<this>:<port>. Intercept hosts are declared per-model via the model YAML mitm.hosts: block; create one from the Add Model UI.",
+    "runtimeKey": "mitm_listen"
+  },
+  {
+    "flag": "mitmca-dir",
+    "env": [
+      "LOCALAI_MITM_CA_DIR"
+    ],
+    "type": "string",
+    "group": "middleware",
+    "help": "Directory holding the MITM proxy CA cert + key. Defaults to <data-path>/mitm-ca."
+  },
+  {
+    "flag": "model-config-resync-interval",
+    "env": [
+      "LOCALAI_MODEL_CONFIG_RESYNC_INTERVAL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How often each frontend compares its model configs with the shared models directory (default 30s). Frontends normally learn about a model install, edit or removal from a message on NATS; this pass catches a change whose message a frontend missed, for example during a NATS reconnect, so an old config is served for at most this long. A pass reads only the config files and skips the parse when none of them changed."
+  },
+  {
+    "flag": "model-load-failure-cooldown",
+    "env": [
+      "LOCALAI_MODEL_LOAD_FAILURE_COOLDOWN",
+      "MODEL_LOAD_FAILURE_COOLDOWN"
+    ],
+    "type": "string",
+    "default": "10s",
+    "group": "backends",
+    "help": "After a model load fails, refuse new load attempts for that model for this long (returned as HTTP 503 + Retry-After) so a client polling a broken model doesn't respawn a crashing backend every request. Doubles per consecutive failure up to 5m; reset on success. Set to 0 to disable (e.g., 10s, 30s)"
+  },
+  {
+    "flag": "model-load-stall",
+    "env": [
+      "LOCALAI_MODEL_LOAD_STALL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How long a running cold load of a model may make no progress (no new phase, file or bytes) before a request starts a load of the same model on another node that matches the model's rule, instead of waiting for it (default 5m). Set to 0 to always wait for the running load."
+  },
+  {
+    "flag": "model-load-timeout",
+    "env": [
+      "LOCALAI_NATS_MODEL_LOAD_TIMEOUT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Fixed gRPC deadline for the remote LoadModel call sent to a worker node once its backend is installed and model files are staged. Unset (the default), the deadline is derived from the checkpoint size instead: 5m plus 20s per GiB, capped at 6h, so multi-tens-of-GB diffusion/video checkpoints get the minutes they need without a fixed cliff. Set this only to pin a specific budget; the value is used verbatim, including when it is shorter than the derived one."
+  },
+  {
+    "flag": "model-load-wait",
+    "env": [
+      "LOCALAI_MODEL_LOAD_WAIT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How long an inference request waits for a model that is still cold-loading onto a worker before it is answered with 503, a Retry-After header and live staging progress (default 60s). The request is served the moment the model becomes ready, so a model already most of the way staged needs no client retry. Set to 0 to wait as long as the load takes — only safe when no ingress or load balancer with an idle timeout sits in front."
+  },
+  {
+    "flag": "model-scheduling",
+    "env": [
+      "LOCALAI_MODEL_SCHEDULING"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Declarative per-model scheduling config applied at startup (inline JSON list of {model_name,node_selector,min_replicas,max_replicas,replicas:\"all\"}). Authoritative: overwrites matching models on every boot. Distributed mode only."
+  },
+  {
+    "flag": "model-scheduling-config",
+    "env": [
+      "LOCALAI_MODEL_SCHEDULING_CONFIG"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Path to a YAML file with the same per-model scheduling list as LOCALAI_MODEL_SCHEDULING. Distributed mode only."
+  },
+  {
+    "flag": "model-swap",
+    "env": [
+      "LOCALAI_MODEL_SWAP",
+      "MODEL_SWAP"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "backends",
+    "help": "Unload the least recently used idle model to make room for another when the active model limit or the memory is reached. When false, the request waits for the LRU retry window, then gets a 503 with Retry-After (default: true)",
+    "runtimeKey": "model_swap"
+  },
+  {
+    "flag": "models",
+    "env": [
+      "LOCALAI_MODELS",
+      "MODELS"
+    ],
+    "type": "list",
+    "group": "models",
+    "help": "A List of model configuration URLs to load"
+  },
+  {
+    "flag": "models-config-file",
+    "env": [
+      "LOCALAI_MODELS_CONFIG_FILE",
+      "CONFIG_FILE"
+    ],
+    "type": "string",
+    "group": "storage",
+    "help": "YAML file containing a list of model backend configs"
+  },
+  {
+    "flag": "models-path",
+    "env": [
+      "LOCALAI_MODELS_PATH",
+      "MODELS_PATH"
+    ],
+    "type": "string",
+    "default": "<base>/models",
+    "group": "storage",
+    "help": "Path containing models used for inferencing"
+  },
+  {
+    "flag": "nats-account-seed",
+    "env": [
+      "LOCALAI_NATS_ACCOUNT_SEED"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS account signing seed (SU...) used to mint per-node worker JWTs at registration",
+    "secret": true
+  },
+  {
+    "flag": "nats-require-auth",
+    "env": [
+      "LOCALAI_NATS_REQUIRE_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Require NATS JWT credentials (service JWT + account seed) when distributed mode is enabled"
+  },
+  {
+    "flag": "nats-service-jwt",
+    "env": [
+      "LOCALAI_NATS_SERVICE_JWT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS user JWT for the frontend (and agent workers) to publish control-plane messages",
+    "secret": true
+  },
+  {
+    "flag": "nats-service-seed",
+    "env": [
+      "LOCALAI_NATS_SERVICE_SEED"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS user signing seed (SU...) paired with LOCALAI_NATS_SERVICE_JWT",
+    "secret": true
+  },
+  {
+    "flag": "nats-tls-cert",
+    "env": [
+      "LOCALAI_NATS_TLS_CERT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Client certificate for NATS mTLS"
+  },
+  {
+    "flag": "nats-tls-key",
+    "env": [
+      "LOCALAI_NATS_TLS_KEY"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Client private key for NATS mTLS"
+  },
+  {
+    "flag": "nats-tlsca",
+    "env": [
+      "LOCALAI_NATS_TLS_CA"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "PEM file for NATS server CA (private PKI); use with tls:// in --nats-url"
+  },
+  {
+    "flag": "nats-url",
+    "env": [
+      "LOCALAI_NATS_URL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "NATS server URL (e.g., nats://localhost:4222)"
+  },
+  {
+    "flag": "nats-worker-jwtttl",
+    "env": [
+      "LOCALAI_NATS_WORKER_JWT_TTL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Lifetime of minted per-node NATS JWTs (e.g. 24h, default 24h)"
+  },
+  {
+    "flag": "no-color",
+    "env": [
+      "NO_COLOR"
+    ],
+    "type": "string",
+    "hidden": true,
+    "help": ""
+  },
+  {
+    "flag": "node-heartbeat-checkpoint",
+    "env": [
+      "LOCALAI_NODE_HEARTBEAT_CHECKPOINT"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Minimum gap between durable heartbeat writes for a worker node (default 60s). A beat that only carries a fresher timestamp is dropped until this interval elapses; every field is compared against the value last written, so a node's first beat, a changed total VRAM/total disk/GPU vendor, and a free VRAM/RAM/disk reading that has moved more than 256 MiB from the written value all still write immediately, and a node that is not active is never suppressed. Set below the worker heartbeat interval to write on every beat."
+  },
+  {
+    "flag": "official-libraries",
+    "env": [
+      "LOCALAI_OFFICIAL_LIBRARIES"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "addons",
+    "help": "Use the official (shipped default) library sources of add-ons, backends and models. Off: they stay in the list, shown as off, and are not read. Sources you added are not affected. Also a runtime setting (official_libraries)",
+    "runtimeKey": "official_libraries"
+  },
+  {
+    "flag": "oidc-client-id",
+    "env": [
+      "LOCALAI_OIDC_CLIENT_ID"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "OIDC Client ID (auto-enables auth)"
+  },
+  {
+    "flag": "oidc-client-secret",
+    "env": [
+      "LOCALAI_OIDC_CLIENT_SECRET"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "OIDC Client Secret",
+    "secret": true
+  },
+  {
+    "flag": "oidc-issuer",
+    "env": [
+      "LOCALAI_OIDC_ISSUER"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "OIDC issuer URL for auto-discovery"
+  },
+  {
+    "flag": "ollama-api-root-endpoint",
+    "env": [
+      "LOCALAI_OLLAMA_API_ROOT_ENDPOINT"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "api",
+    "help": "Register Ollama-compatible health check on / (replaces web UI on root path). The /api/* Ollama endpoints are always available regardless of this flag"
+  },
+  {
+    "flag": "opaque-errors",
+    "env": [
+      "LOCALAI_OPAQUE_ERRORS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, all error responses are replaced with blank 500 errors. This is intended only for hardening against information leaks and is normally not recommended."
+  },
+  {
+    "flag": "open-responses-store-ttl",
+    "env": [
+      "LOCALAI_OPEN_RESPONSES_STORE_TTL",
+      "OPEN_RESPONSES_STORE_TTL"
+    ],
+    "type": "string",
+    "default": "0",
+    "group": "api",
+    "help": "TTL for Open Responses store (e.g., 1h, 30m, 0 = no expiration)",
+    "runtimeKey": "open_responses_store_ttl"
+  },
+  {
+    "flag": "p2p-bootstrap",
+    "env": [
+      "LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS"
+    ],
+    "type": "list",
+    "group": "p2p",
+    "help": "Bootstrap peers of the P2P host, multiaddrs that end in /p2p/<peer ID> (default: the public bootstrap peers while the public DHT is on). Runtime setting p2p_bootstrap_peers",
+    "runtimeKey": "p2p_bootstrap_peers"
+  },
+  {
+    "flag": "p2p-identity",
+    "env": [
+      "LOCALAI_P2P_IDENTITY"
+    ],
+    "type": "string",
+    "group": "p2p",
+    "help": "Key file of the P2P peer identity (default: <data path>/p2p/identity.key). It must survive a restart: every paired device and remote knows this server by it"
+  },
+  {
+    "flag": "p2p-listen",
+    "env": [
+      "LOCALAI_P2P_LISTEN_MADDRS"
+    ],
+    "type": "list",
+    "group": "p2p",
+    "help": "Listen multiaddrs of the P2P host in mode share (default: TCP and QUIC on every interface, random ports)"
+  },
+  {
+    "flag": "p2p-mode",
+    "env": [
+      "LOCALAI_P2P_MODE"
+    ],
+    "type": "string",
+    "default": "off",
+    "enum": [
+      "off",
+      "connect",
+      "share"
+    ],
+    "group": "p2p",
+    "help": "P2P mode: off, connect (dial out to remotes over P2P, accept nobody; needs no authentication) or share (connect, and accept paired devices; needs authentication)",
+    "runtimeKey": "p2p_mode"
+  },
+  {
+    "flag": "p2p-relay",
+    "type": "list",
+    "splitsCommas": false,
+    "group": "p2p",
+    "help": "Relay multiaddr ending in /p2p/<peer ID>. Repeat for multiple addresses, or use none for direct connections only. Overrides the comma-separated LOCALAI_P2P_RELAYS list.",
+    "runtimeKey": "p2p_relays"
+  },
+  {
+    "flag": "peer-address",
+    "env": [
+      "LOCALAI_PEER_ADDRESS"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "host:port at which the other frontends dial this one to reach a worker tunnel it holds (found from the route to the database if empty)"
+  },
+  {
+    "flag": "peer-tls",
+    "env": [
+      "LOCALAI_PEER_TLS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "dial the other frontends over wss; they must sit behind TLS at the address they publish. On when this frontend serves the API over TLS (--tls-cert, --tls-self-signed). Without either, the peer link, which carries the credential of this replica and relayed requests, is clear text"
+  },
+  {
+    "flag": "peer-tls-ca",
+    "env": [
+      "LOCALAI_PEER_TLS_CA"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "PEM file with the CA that signs the certificate of the other frontends (system roots if empty); use with --peer-tls"
+  },
+  {
+    "flag": "pii-default-detectors",
+    "env": [
+      "LOCALAI_PII_DEFAULT_DETECTORS"
+    ],
+    "type": "list",
+    "group": "middleware",
+    "help": "Instance-wide default PII/secret detector model names applied to any PII-enabled model (chiefly cloud-proxy / MITM models) that names no pii.detectors of its own. Comma-separated, e.g. privacy-filter-nemotron,secret-filter. Takes precedence over the value persisted via the Middleware UI.",
+    "runtimeKey": "pii_default_detectors"
+  },
+  {
+    "flag": "pirateface-url",
+    "env": [
+      "LOCALAI_PIRATEFACE_URL"
+    ],
+    "type": "string",
+    "default": "https://pirateface.co",
+    "group": "torrent",
+    "help": "Pirate Face site that pirateface:// URIs and model page URLs resolve against"
+  },
+  {
+    "flag": "plugin-marketplaces",
+    "env": [
+      "LOCALAI_PLUGIN_MARKETPLACES"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Marketplaces of plugins in the Claude Code plugin format that a fresh server gets instead of the curated LocalAI marketplace: comma-separated owner/repo, https git URLs or https marketplace.json URLs, each optionally id=source. Read at the first start only"
+  },
+  {
+    "flag": "pprof",
+    "env": [
+      "LOCALAI_PPROF"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "diagnostics",
+    "help": "Enable the private loopback profiling listener"
+  },
+  {
+    "flag": "pprof-address",
+    "env": [
+      "LOCALAI_PPROF_ADDRESS"
+    ],
+    "type": "string",
+    "default": "127.0.0.1:6060",
+    "group": "diagnostics",
+    "help": "Numeric loopback address and port for profiling"
+  },
+  {
+    "flag": "pprof-block-profile-rate",
+    "env": [
+      "LOCALAI_PPROF_BLOCK_PROFILE_RATE"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "diagnostics",
+    "help": "Block sampling rate in nanoseconds (0 disables sampling); requires pprof"
+  },
+  {
+    "flag": "pprof-mutex-profile-fraction",
+    "env": [
+      "LOCALAI_PPROF_MUTEX_PROFILE_FRACTION"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "diagnostics",
+    "help": "Mutex sampling fraction (0 disables sampling); requires pprof"
+  },
+  {
+    "flag": "prefer-development-backends",
+    "env": [
+      "LOCALAI_PREFER_DEV_BACKENDS",
+      "PREFER_DEV_BACKENDS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Prefer compatible installed development backends for generic aliases and development downloads (requires restart)",
+    "runtimeKey": "prefer_development_backends"
+  },
+  {
+    "flag": "preload-backend-only",
+    "env": [
+      "LOCALAI_PRELOAD_BACKEND_ONLY",
+      "PRELOAD_BACKEND_ONLY"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Do not launch the API services, only the preloaded models / backends are started (useful for multi-node setups)"
+  },
+  {
+    "flag": "preload-models",
+    "env": [
+      "LOCALAI_PRELOAD_MODELS",
+      "PRELOAD_MODELS"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "A List of models to apply in JSON at start"
+  },
+  {
+    "flag": "preload-models-config",
+    "env": [
+      "LOCALAI_PRELOAD_MODELS_CONFIG",
+      "PRELOAD_MODELS_CONFIG"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "A List of models to apply at startup. Path to a YAML config file"
+  },
+  {
+    "flag": "prompt-cache-disk",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "models",
+    "help": "Keep the prompt cache of long llama.cpp prompts on disk under <data-path>/prompt-cache, so it survives a model reload. Each user has a separate namespace. Can also be changed at runtime via the prompt_cache_disk setting",
+    "runtimeKey": "prompt_cache_disk"
+  },
+  {
+    "flag": "prompt-cache-disk-critical-free-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk",
+    "runtimeKey": "prompt_cache_disk_critical_free_mib"
+  },
+  {
+    "flag": "prompt-cache-disk-low-free-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: the larger of 15% of the disk and 10 GiB",
+    "runtimeKey": "prompt_cache_disk_low_free_mib"
+  },
+  {
+    "flag": "prompt-cache-disk-max-size-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_MAX_SIZE_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Most MiB the disk prompt cache of this node may use. 0 is automatic: the smaller of 20 GiB and a tenth of the free disk at start",
+    "runtimeKey": "prompt_cache_disk_max_size_mib"
+  },
+  {
+    "flag": "prompt-cache-disk-min-tokens",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_MIN_TOKENS"
+    ],
+    "type": "int",
+    "default": "1024",
+    "group": "models",
+    "help": "Shortest prompt, in tokens, that the disk prompt cache keeps",
+    "runtimeKey": "prompt_cache_disk_min_tokens"
+  },
+  {
+    "flag": "prompt-cache-disk-shared",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_SHARED"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Use one disk prompt cache namespace for every user, so users reuse each other's entries. Turn on only when every user may see the prompts of every other user",
+    "runtimeKey": "prompt_cache_disk_shared"
+  },
+  {
+    "flag": "prompt-cache-disk-ttl",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_TTL"
+    ],
+    "type": "duration",
+    "default": "168h",
+    "group": "models",
+    "help": "How long a disk prompt cache entry is kept after its last use",
+    "runtimeKey": "prompt_cache_disk_ttl"
+  },
+  {
+    "flag": "prompt-cache-disk-user-quota-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_USER_QUOTA_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Most MiB of the disk prompt cache one user may use. 0 is automatic: an equal share of the cap when there is more than one user. -1 is no quota",
+    "runtimeKey": "prompt_cache_disk_user_quota_mib"
+  },
+  {
+    "flag": "prompt-cache-path",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_PATH"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Directory of the disk prompt cache. Give a directory on a local disk. Default: <data-path>/prompt-cache. On a network disk, or when it is not writable, the disk prompt cache is off"
+  },
+  {
+    "flag": "registration-require-auth",
+    "env": [
+      "LOCALAI_REGISTRATION_REQUIRE_AUTH"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Fail startup when distributed mode is enabled but LOCALAI_REGISTRATION_TOKEN is empty (node endpoints and worker file-transfer server would otherwise be unauthenticated)"
+  },
+  {
+    "flag": "registration-token",
+    "env": [
+      "LOCALAI_REGISTRATION_TOKEN"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Token that backend nodes must provide to register (empty = no auth required)",
+    "secret": true
+  },
+  {
+    "flag": "request-phase-timing",
+    "env": [
+      "LOCALAI_REQUEST_PHASE_TIMING"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "diagnostics",
+    "help": "Log sanitized request and config-reload phase timings at Info"
+  },
+  {
+    "flag": "require-backend-integrity",
+    "env": [
+      "LOCALAI_REQUIRE_BACKEND_INTEGRITY",
+      "REQUIRE_BACKEND_INTEGRITY"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, backend installs without a configured signature verification policy (for OCI URIs) or SHA256 (for tarball/HTTP URIs) are rejected. Default is to warn and install. Set this in production once your gallery's verification: block is populated."
+  },
+  {
+    "flag": "shutdown-timeout",
+    "env": [
+      "LOCALAI_SHUTDOWN_TIMEOUT"
+    ],
+    "type": "duration",
+    "default": "20s",
+    "group": "api",
+    "help": "On SIGTERM or SIGINT, stop accepting requests and wait this long for in-flight requests to finish, then close the chats and exit. The whole stop takes up to this plus 21s, so keep the sum below the termination grace period of the platform (the default 20s needs a grace period of at least 41s). 0 exits without waiting"
+  },
+  {
+    "flag": "single-active-backend",
+    "env": [
+      "LOCALAI_SINGLE_ACTIVE_BACKEND",
+      "SINGLE_ACTIVE_BACKEND"
+    ],
+    "type": "bool",
+    "group": "backends",
+    "help": "Allow only one backend to be run at a time (deprecated: use --max-active-backends=1 instead)",
+    "runtimeKey": "single_backend"
+  },
+  {
+    "flag": "size-aware-eviction",
+    "env": [
+      "LOCALAI_SIZE_AWARE_EVICTION",
+      "SIZE_AWARE_EVICTION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Evict the largest loaded model first rather than the least-recently-used one, keeping small utility models resident and maximizing freed memory per eviction",
+    "runtimeKey": "size_aware_eviction"
+  },
+  {
+    "flag": "skip-binding-caps-migration",
+    "env": [
+      "LOCALAI_SKIP_BINDING_CAPS_MIGRATION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Do not give the usual permissions, once, to connector bindings saved before permissions were enforced (they stay with none until the owner chooses); also skip the one-time add of loops.wait to existing bindings"
+  },
+  {
+    "flag": "smtp-from",
+    "env": [
+      "LOCALAI_SMTP_FROM"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Sender email address for outbound auth emails"
+  },
+  {
+    "flag": "smtp-host",
+    "env": [
+      "LOCALAI_SMTP_HOST"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Outbound SMTP server hostname for password reset and invite emails (needs --external-base-url)"
+  },
+  {
+    "flag": "smtp-password",
+    "env": [
+      "LOCALAI_SMTP_PASSWORD"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Outbound SMTP password",
+    "secret": true
+  },
+  {
+    "flag": "smtp-port",
+    "env": [
+      "LOCALAI_SMTP_PORT"
+    ],
+    "type": "int",
+    "default": "587",
+    "group": "auth",
+    "help": "Outbound SMTP server port"
+  },
+  {
+    "flag": "smtp-user",
+    "env": [
+      "LOCALAI_SMTP_USER"
+    ],
+    "type": "string",
+    "group": "auth",
+    "help": "Outbound SMTP username"
+  },
+  {
+    "flag": "smtptls",
+    "env": [
+      "LOCALAI_SMTP_TLS"
+    ],
+    "type": "string",
+    "default": "starttls",
+    "group": "auth",
+    "help": "Outbound SMTP TLS mode: starttls, tls, or none"
+  },
+  {
+    "flag": "stale-node-threshold",
+    "env": [
+      "LOCALAI_STALE_NODE_THRESHOLD"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "How long a worker node may go without a durable heartbeat before the health monitor marks it offline (default 5m). Because a beat that only carries a fresher timestamp is held back by --node-heartbeat-checkpoint, this must stay comfortably wider than that interval; raise both together. Dead-node detection through the per-model gRPC health check and through request-time failure is unaffected by this knob."
+  },
+  {
+    "flag": "storage-accept-blob-backend",
+    "env": [
+      "LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND"
+    ],
+    "type": "string",
+    "enum": [
+      "",
+      "filesystem",
+      "objectstore"
+    ],
+    "group": "distributed",
+    "help": "Accept a planned switch of the Files blob storage to this backend (filesystem or objectstore). The database records the backend the Files were set up with and refuses a node that uses the other one. Set this on one node for one start after you moved the blobs, then remove it"
+  },
+  {
+    "flag": "storage-access-key",
+    "env": [
+      "LOCALAI_STORAGE_ACCESS_KEY"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 access key ID",
+    "secret": true
+  },
+  {
+    "flag": "storage-bucket",
+    "env": [
+      "LOCALAI_STORAGE_BUCKET"
+    ],
+    "type": "string",
+    "default": "localai",
+    "group": "distributed",
+    "help": "S3 bucket name for object storage"
+  },
+  {
+    "flag": "storage-region",
+    "env": [
+      "LOCALAI_STORAGE_REGION"
+    ],
+    "type": "string",
+    "default": "us-east-1",
+    "group": "distributed",
+    "help": "S3 region"
+  },
+  {
+    "flag": "storage-secret-key",
+    "env": [
+      "LOCALAI_STORAGE_SECRET_KEY"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 secret access key",
+    "secret": true
+  },
+  {
+    "flag": "storage-url",
+    "env": [
+      "LOCALAI_STORAGE_URL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3-compatible storage endpoint URL (e.g., http://minio:9000)"
+  },
+  {
+    "flag": "threads",
+    "env": [
+      "LOCALAI_THREADS",
+      "THREADS"
+    ],
+    "type": "int",
+    "group": "performance",
+    "help": "Number of threads used for parallel computation. Usage of the number of physical cores in the system is suggested",
+    "runtimeKey": "threads"
+  },
+  {
+    "flag": "tls-cert",
+    "env": [
+      "LOCALAI_TLS_CERT"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "PEM file with the certificate (and its chain) the API server presents. Needs --tls-key. TLS is off when no certificate and no --tls-self-signed is set. TLS 1.3 is the minimum"
+  },
+  {
+    "flag": "tls-key",
+    "env": [
+      "LOCALAI_TLS_KEY"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "PEM file with the private key of --tls-cert"
+  },
+  {
+    "flag": "tls-self-signed",
+    "env": [
+      "LOCALAI_TLS_SELF_SIGNED"
+    ],
+    "type": "bool",
+    "group": "api",
+    "help": "Serve TLS with a self-signed certificate that LocalAI makes once and keeps in the data path (tls/). The SHA-256 fingerprint is logged at start and shown with each pairing code, so a paired client can pin it. Without a data path the certificate lives in memory and changes at each start. Not with --tls-cert"
+  },
+  {
+    "flag": "torrent-dht",
+    "env": [
+      "LOCALAI_TORRENT_DHT"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "torrent",
+    "help": "Use the BitTorrent DHT to find peers. It opens a UDP socket; needed only for magnet links that name no tracker"
+  },
+  {
+    "flag": "torrent-fallback",
+    "env": [
+      "LOCALAI_TORRENT_FALLBACK"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "torrent",
+    "help": "When a Pirate Face download fails over BitTorrent, retry the same file from Hugging Face"
+  },
+  {
+    "flag": "torrent-listen-port",
+    "env": [
+      "LOCALAI_TORRENT_LISTEN_PORT"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "torrent",
+    "help": "TCP and uTP port for incoming BitTorrent peers. 0 (the default) accepts no connection from the network and asks no router to forward a port; a positive port listens on all interfaces and enables UPnP/NAT-PMP port mapping"
+  },
+  {
+    "flag": "torrent-metadata-timeout",
+    "env": [
+      "LOCALAI_TORRENT_METADATA_TIMEOUT"
+    ],
+    "type": "duration",
+    "default": "90s",
+    "group": "torrent",
+    "help": "How long to wait for peers to send a torrent's file list when it is not in a .torrent file"
+  },
+  {
+    "flag": "torrent-mode",
+    "env": [
+      "LOCALAI_TORRENT_MODE"
+    ],
+    "type": "string",
+    "default": "swarm",
+    "enum": [
+      "swarm",
+      "webseed"
+    ],
+    "group": "torrent",
+    "help": "How to download magnet, .torrent and pirateface:// URIs. swarm: HTTP web seeds and BitTorrent peers together. webseed: web seeds only; opens no socket and contacts no tracker or peer"
+  },
+  {
+    "flag": "tracing-max-body-bytes",
+    "env": [
+      "LOCALAI_TRACING_MAX_BODY_BYTES"
+    ],
+    "type": "int",
+    "default": "65536",
+    "group": "api",
+    "help": "Maximum bytes captured per request/response body in the trace buffer (0 = uncapped). Caps memory growth from chatty endpoints like /embeddings.",
+    "runtimeKey": "tracing_max_body_bytes"
+  },
+  {
+    "flag": "tracing-max-items",
+    "env": [
+      "LOCALAI_TRACING_MAX_ITEMS"
+    ],
+    "type": "int",
+    "default": "1024",
+    "group": "api",
+    "help": "Maximum number of traces to keep",
+    "runtimeKey": "tracing_max_items"
+  },
+  {
+    "flag": "trigger-run-keep",
+    "env": [
+      "LOCALAI_TRIGGER_RUN_KEEP"
+    ],
+    "type": "int",
+    "default": "200",
+    "group": "chats",
+    "help": "Finished runs kept for each trigger, beyond those of the last two days (-1 keeps all)"
+  },
+  {
+    "flag": "trigger-run-retention-days",
+    "env": [
+      "LOCALAI_TRIGGER_RUN_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "default": "30",
+    "group": "chats",
+    "help": "Days to keep finished trigger runs (-1 keeps them forever)"
+  },
+  {
+    "flag": "trusted-proxies",
+    "env": [
+      "LOCALAI_TRUSTED_PROXIES"
+    ],
+    "type": "string",
+    "group": "api",
+    "help": "Comma-separated IPs and CIDRs of reverse proxies in front of LocalAI. Only when the TCP peer is in this list is the client address taken from X-Forwarded-For (right-most untrusted entry). Used by the access log, login rate limits and traces. The scheme, host and prefix headers (X-Forwarded-Proto, X-Forwarded-Host, X-Forwarded-Prefix, Forwarded) are also believed only from these peers; they set the links, redirects and the Web UI base path. Empty trusts nobody"
+  },
+  {
+    "flag": "upgrade-run-keep",
+    "env": [
+      "LOCALAI_UPGRADE_RUN_KEEP"
+    ],
+    "type": "int",
+    "default": "200",
+    "group": "backends",
+    "help": "Most finished upgrade runs kept; the oldest beyond it are removed (-1 keeps any number)"
+  },
+  {
+    "flag": "upgrade-run-retention-days",
+    "env": [
+      "LOCALAI_UPGRADE_RUN_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "default": "30",
+    "group": "backends",
+    "help": "Days to keep finished upgrade runs (-1 keeps them forever)"
+  },
+  {
+    "flag": "upload-limit",
+    "env": [
+      "LOCALAI_UPLOAD_LIMIT",
+      "UPLOAD_LIMIT"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "api",
+    "help": "Upload limit in MB for request bodies (15 when not set). When set, it also applies to uploads of the Files page and to chat messages with attachments, which are otherwise limited only by the 256 MiB workspace file size and 1 GiB per message"
+  },
+  {
+    "flag": "upload-path",
+    "env": [
+      "LOCALAI_UPLOAD_PATH",
+      "UPLOAD_PATH"
+    ],
+    "type": "string",
+    "default": "<uploads>",
+    "group": "storage",
+    "help": "Path to store uploads from files api"
+  },
+  {
+    "flag": "use-subtle-key-comparison",
+    "env": [
+      "LOCALAI_SUBTLE_KEY_COMPARISON"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "hardening",
+    "help": "If true, API Key validation comparisons will be performed using constant-time comparisons rather than simple equality. This trades off performance on each request for resiliancy against timing attacks."
+  },
+  {
+    "flag": "version",
+    "type": "bool",
+    "help": ""
+  },
+  {
+    "flag": "vram-budget",
+    "env": [
+      "LOCALAI_VRAM_BUDGET"
+    ],
+    "type": "string",
+    "group": "backends",
+    "help": "Cap VRAM used for model allocation on this node, as a percentage (e.g. 80%) or absolute amount (e.g. 12GB). Empty uses all detected VRAM.",
+    "runtimeKey": "vram_budget"
+  },
+  {
+    "flag": "vram-persistent-cache",
+    "env": [
+      "LOCALAI_VRAM_PERSISTENT_CACHE",
+      "VRAM_PERSISTENT_CACHE"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "models",
+    "help": "Persist successful remote VRAM metadata probes across restarts",
+    "runtimeKey": "vram_persistent_cache"
+  },
+  {
+    "flag": "vram-total",
+    "env": [
+      "LOCALAI_VRAM_TOTAL"
+    ],
+    "type": "string",
+    "group": "backends",
+    "help": "Total VRAM of this node as an absolute amount (e.g. 40GB or 48GiB). Overrides GPU detection; use it when the detected VRAM is wrong. LOCALAI_VRAM_BUDGET then caps the share LocalAI may use. Empty uses detection."
+  },
+  {
+    "flag": "watchdog-busy-timeout",
+    "env": [
+      "LOCALAI_WATCHDOG_BUSY_TIMEOUT",
+      "WATCHDOG_BUSY_TIMEOUT"
+    ],
+    "type": "string",
+    "default": "5m",
+    "group": "backends",
+    "help": "Threshold beyond which a busy backend should be stopped",
+    "runtimeKey": "watchdog_busy_timeout"
+  },
+  {
+    "flag": "watchdog-idle-timeout",
+    "env": [
+      "LOCALAI_WATCHDOG_IDLE_TIMEOUT",
+      "WATCHDOG_IDLE_TIMEOUT"
+    ],
+    "type": "string",
+    "default": "15m",
+    "group": "backends",
+    "help": "Threshold beyond which an idle backend should be stopped",
+    "runtimeKey": "watchdog_idle_timeout"
+  },
+  {
+    "flag": "watchdog-interval",
+    "env": [
+      "LOCALAI_WATCHDOG_INTERVAL",
+      "WATCHDOG_INTERVAL"
+    ],
+    "type": "string",
+    "default": "500ms",
+    "group": "backends",
+    "help": "Interval between watchdog checks (e.g., 500ms, 5s, 1m) (default: 500ms)",
+    "runtimeKey": "watchdog_interval"
+  },
+  {
+    "flag": "web-rtc-udp-port",
+    "env": [
+      "LOCALAI_WEBRTC_UDP_PORT"
+    ],
+    "type": "int",
+    "group": "api",
+    "help": "Shared UDP port for /v1/realtime WebRTC ICE traffic. Publish this port as UDP and allow it through the firewall."
+  },
+  {
+    "flag": "web-rtcice-interfaces",
+    "env": [
+      "LOCALAI_WEBRTC_ICE_INTERFACES",
+      "WEBRTC_ICE_INTERFACES"
+    ],
+    "type": "list",
+    "group": "api",
+    "help": "Restrict /v1/realtime WebRTC ICE candidate gathering to these network interfaces (e.g. eth0), filtering out docker0/veth noise."
+  },
+  {
+    "flag": "web-rtcnat-1-to-1-i-ps",
+    "env": [
+      "LOCALAI_WEBRTC_NAT_1TO1_IPS",
+      "WEBRTC_NAT_1TO1_IPS"
+    ],
+    "type": "list",
+    "group": "api",
+    "help": "IPs advertised as the host ICE candidates for /v1/realtime WebRTC instead of every local interface. Set to the reachable host/LAN IP when running under Docker host networking or NAT, where pion otherwise offers unreachable bridge addresses and the connection drops after ICE consent checks fail."
+  }
+]
