@@ -61,6 +61,51 @@ static void test_adaptive_budget() {
     EXPECT(step_prefill_budget(prefill_budget_adaptive, 8, 2048) == 256, "adaptive follows the decoders");
 }
 
+static void test_protected_streams() {
+    // No held-back prompt: every decoding stream counts, as before.
+    EXPECT(protected_streams({ 10, 20, 30 }, -1) == 3, "no held-back prompt: all streams count");
+    EXPECT(protected_streams({}, 100) == 0, "no stream decodes");
+
+    // Only the streams that decoded before the oldest held-back prompt arrived.
+    EXPECT(protected_streams({ 10, 20, 30 }, 25) == 2, "two streams decoded before the prompt arrived");
+    EXPECT(protected_streams({ 10, 20, 30 }, 20) == 1, "a stream that starts in the same microsecond is not older");
+    EXPECT(protected_streams({ 0, 50 }, 25) == 1, "an unknown start (0) counts as protected");
+
+    // A burst of 32 equal long prompts that all arrived at t=100: the streams of
+    // the burst that finished their prompts first are not protected, so the
+    // rest of the burst is read in whole batches.
+    std::vector<int64_t> burst;
+    for (int i = 0; i < 31; i++) {
+        burst.push_back(1000 + i);
+    }
+    const int32_t n_burst = protected_streams(burst, 100);
+    EXPECT(n_burst == 0, "burst: early finishers are not protected");
+    EXPECT(step_prefill_budget(prefill_budget_adaptive, n_burst, 2048) == 2048, "burst: whole batch");
+
+    // mixed: 8 chats decoding since before a long prompt arrived keep their budget.
+    const int32_t n_mixed = protected_streams({ 1, 2, 3, 4, 5, 6, 7, 8 }, 100);
+    EXPECT(n_mixed == 8, "chats decoding before the long prompt are protected");
+    EXPECT(step_prefill_budget(prefill_budget_adaptive, n_mixed, 2048) == 256, "mixed: the budget of 8 streams");
+
+    // A burst of long prompts while old chats decode: the old chats still count,
+    // the burst's own streams do not.
+    std::vector<int64_t> both = { 1, 2, 3, 4 };
+    for (int i = 0; i < 12; i++) {
+        both.push_back(500 + i);
+    }
+    EXPECT(protected_streams(both, 100) == 4, "a burst over old chats protects the old chats only");
+
+    // Starvation: a long prompt next to 32 old streams still advances (floor 128).
+    std::vector<int64_t> many(32, 1);
+    const int32_t n_many = protected_streams(many, 100);
+    EXPECT(n_many == 32, "32 old streams");
+    EXPECT(prefill_tokens_this_step(step_prefill_budget(prefill_budget_adaptive, n_many, 2048), 32, 2048) == 96,
+           "32 old streams: the long prompt still gets 96 tokens");
+
+    // A fixed budget ignores the count.
+    EXPECT(step_prefill_budget(256, protected_streams(burst, 100), 2048) == 256, "a fixed budget stays fixed");
+}
+
 static void test_effective_reserve() {
     EXPECT(effective_reserve(256, -1) == 256, "unlimited output keeps the reserve");
     EXPECT(effective_reserve(256, 200) == 200, "reserve is capped at n_predict");
@@ -417,6 +462,7 @@ static void test_idle_trim() {
 int main() {
     test_prefill_budget();
     test_adaptive_budget();
+    test_protected_streams();
     test_effective_reserve();
     test_admit();
     test_claim();

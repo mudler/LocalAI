@@ -71,8 +71,33 @@ inline int32_t adaptive_prefill_budget(int32_t n_decoding, int32_t n_batch) {
     return std::min(hi, std::max((int32_t) 128, (int32_t) (2048 / n_decoding)));
 }
 
+// Decoding streams the adaptive budget protects in this step: the streams that
+// were already decoding when the oldest prompt the budget holds back arrived.
+//
+// t_decode       when each decoding stream started to decode (0 when unknown:
+//                such a stream counts as protected).
+// t_prompt_first arrival of the oldest prompt the budget holds back, < 0 when
+//                no such prompt waits (then every decoding stream counts).
+//
+// A stream that started to decode after that prompt arrived was not waiting
+// for its tokens when the prompt came in. Mostly it is one of the same burst
+// that finished its own prompt first. Counting it shrank every step of the
+// burst: 32 equal 4K-token prompts were read in chunks of 100-400 tokens, and
+// each chunk paid the full fixed cost of a prompt step.
+inline int32_t protected_streams(const std::vector<int64_t> & t_decode, int64_t t_prompt_first) {
+    if (t_prompt_first < 0) {
+        return (int32_t) t_decode.size();
+    }
+    int32_t n = 0;
+    for (const int64_t t : t_decode) {
+        n += t < t_prompt_first;
+    }
+    return n;
+}
+
 // The budget of this step for a prefill_budget option: a fixed value (> 0),
-// off (0), or adaptive (< 0).
+// off (0), or adaptive (< 0). For the adaptive budget, n_decoding is the
+// count of protected_streams.
 inline int32_t step_prefill_budget(int32_t option, int32_t n_decoding, int32_t n_batch) {
     if (option < 0) {
         return adaptive_prefill_budget(n_decoding, n_batch);

@@ -34,13 +34,15 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
  #include <atomic>
  #include <thread>
  #include "base64.hpp"
-@@ -373,6 +374,23 @@ struct server_slot {
+@@ -373,6 +374,25 @@ struct server_slot {
      // state
      slot_state state = SLOT_STATE_IDLE;
  
 +    // LocalAI paged serving: waits for admission, and the tokens to recompute after a preemption
 +    bool         paged_wait = false;
 +    llama_tokens paged_resume;
++    int64_t      paged_t_prompt = 0;          // when its prompt (or the recompute after a preemption) started to wait (us)
++    int64_t      paged_t_decode = 0;          // when it started to decode (us), 0 = unknown
 +    bool         paged_cache_load = false; // load the RAM prompt cache at admission, not at launch
 +    int          paged_src   = -1;            // slot this one copied its prompt from
 +    int          paged_src_task = -1;         // task of that slot at the copy (-2: idle)
@@ -58,13 +60,15 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
      server_prompt prompt;
  
      bool prompt_save(server_prompt_cache & prompt_cache) const {
-@@ -511,6 +529,19 @@ struct server_slot {
+@@ -511,6 +531,21 @@ struct server_slot {
          audio_commit_rows.clear();
          inp_embd.clear();
          rt.reset();
 +
 +        paged_wait = false;
 +        paged_resume.clear();
++        paged_t_prompt = 0;
++        paged_t_decode = 0;
 +        paged_stashed = false;
 +        paged_stash_prompt.clear();
 +        std::vector<uint8_t>().swap(paged_stash_tgt);
@@ -78,7 +82,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
      }
  
      void init_sampler() const {
-@@ -897,6 +928,9 @@ struct server_slot {
+@@ -897,6 +932,9 @@ struct server_slot {
          mem.seq_cp(id, other.id, -1, -1);
  
          other.prompt = prompt.clone();
@@ -88,7 +92,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
      }
  
      void copy_state_to(server_slot & other) const {
-@@ -910,6 +944,9 @@ struct server_slot {
+@@ -910,6 +948,9 @@ struct server_slot {
          other.stats = stats;
  
          other.prompt = prompt.clone();
@@ -98,7 +102,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
          other.init_sampler();
      }
  };
-@@ -1527,6 +1564,15 @@ private:
+@@ -1527,6 +1568,15 @@ private:
          slots.clear();
  
          ctx_tgt_seq_rm_type = common_context_can_seq_rm(ctx_tgt);
@@ -114,7 +118,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
          if (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              SRV_WRN("%s", "speculative decoding not supported by this context\n");
          }
-@@ -1558,6 +1604,11 @@ private:
+@@ -1558,6 +1608,11 @@ private:
  
          if (ctx_dft) {
              ctx_dft_seq_rm_type = common_context_can_seq_rm(ctx_dft);
@@ -126,7 +130,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
          }
  
          if (spec) {
-@@ -1941,6 +1992,356 @@ private:
+@@ -1941,6 +1996,357 @@ private:
          return res;
      }
  
@@ -433,6 +437,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
 +        SLT_INF(slot, "paged: KV pool full, preempting %d tokens for recompute (this request: %d, preemptions = %" PRId64 ")\n",
 +                slot.prompt.n_tokens(), ++slot.paged_n_preempted, ++n_paged_preempt);
 +        slot.paged_t_preempted = ggml_time_us();
++        slot.paged_t_prompt    = slot.paged_t_preempted; // the recompute is a new prompt for the budget
 +        if (slot.state == SLOT_STATE_GENERATING) {
 +            // keep every decoded token, the sampler and the grammar keep their state
 +            slot.paged_resume = slot.prompt.tokens.get_text_tokens();
@@ -483,7 +488,17 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
      std::vector<common_adapter_lora_info> construct_lora_list(const std::map<int, float> & config) const {
          std::vector<common_adapter_lora_info> output = params_base.lora_adapters; // copy
          for (size_t i = 0; i < output.size(); ++i) {
-@@ -3299,7 +3700,15 @@ private:
+@@ -2111,6 +2517,9 @@ private:
+         slot.n_predict_max = task.params.n_predict != -1 ? task.params.n_predict : params_base.n_predict;
+ 
+         slot.task = std::make_unique<const server_task>(std::move(task));
++        if (params_base.prefill_budget < 0) {
++            slot.paged_t_prompt = ggml_time_us(); // LocalAI paged serving: arrival, for the adaptive prefill budget
++        }
+ 
+         if (slot.task->type == SERVER_TASK_TYPE_TTS) {
+             slot.state = SLOT_STATE_PROCESSING_PROMPT;
+@@ -3299,7 +3708,15 @@ private:
  
                      // the task is not deferred past this point
                      if (plan.update_cache && prompt_cache) {
@@ -500,7 +515,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                      }
  
                      if (task.is_parent()) {
-@@ -4071,6 +4480,24 @@ private:
+@@ -4071,6 +4488,24 @@ private:
          // start populating the batch for this iteration
          batch.clear();
  
@@ -525,7 +540,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
          // track if given slot can be batched with slots already in the batch
          auto & slot_batched = batch.slot_batched;
  
-@@ -4102,7 +4529,7 @@ private:
+@@ -4102,7 +4537,7 @@ private:
                  const bool use_ckpt_tgt = ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
                  const bool use_ckpt_dft = ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
  
@@ -534,19 +549,36 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4216,6 +4643,11 @@ private:
+@@ -4216,6 +4651,28 @@ private:
          auto & alora_scale       = batch.alora_scale;
          auto & alora_disabled_id = batch.alora_disabled_id;
  
-+        // LocalAI paged serving: decode-first prompt budget (fixed, or adaptive to the decoding streams), n_batch when off
-+        const int32_t prefill_budget = serving_policy::step_prefill_budget(params_base.prefill_budget, (int32_t) generating.size(), n_batch);
++        // LocalAI paged serving: decode-first prompt budget (fixed, or adaptive to the decoding streams), n_batch when off.
++        // The adaptive budget protects only the streams that already decoded when the oldest prompt it holds back arrived.
++        int32_t n_protected = (int32_t) generating.size();
++        if (params_base.prefill_budget < 0) {
++            int64_t t_prompt_first = -1;
++            for (const auto & slot : slots) {
++                if (slot.is_processing() && (slot.state == SLOT_STATE_STARTED || slot.state == SLOT_STATE_PROCESSING_PROMPT) &&
++                    serving_policy::budget_applies(slot.task->n_tokens(), params_base.prefill_long) &&
++                    (t_prompt_first < 0 || slot.paged_t_prompt < t_prompt_first)) {
++                    t_prompt_first = slot.paged_t_prompt;
++                }
++            }
++            std::vector<int64_t> t_decode;
++            for (const server_slot * slot : generating) {
++                t_decode.push_back(slot->paged_t_decode);
++            }
++            n_protected = serving_policy::protected_streams(t_decode, t_prompt_first);
++        }
++        const int32_t prefill_budget = serving_policy::step_prefill_budget(params_base.prefill_budget, n_protected, n_batch);
 +        const int32_t n_fill_max = prefill_budget <= 0 ? n_batch :
 +            std::min(n_batch, batch.size() + serving_policy::prefill_tokens_this_step(prefill_budget, batch.size(), n_batch));
 +
          // next, batch any pending prompts without exceeding n_batch
          if (params_base.cont_batching || batch.size() == 0) {
              bool add_ok = true; // false means the batch is full, skip remaining slots
-@@ -4229,6 +4661,12 @@ private:
+@@ -4229,6 +4686,12 @@ private:
                      return;
                  }
  
@@ -559,7 +591,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                  // check if we can batch this slot with the previous one
                  if (slot_batched && !slot_batched->can_batch_with(slot)) {
                      return;
-@@ -4248,6 +4686,25 @@ private:
+@@ -4248,6 +4711,25 @@ private:
  
                  // this slot still has a prompt to be processed
                  if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_STARTED) {
@@ -585,7 +617,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                      const auto & input_tokens = slot.task->tokens;
  
                      // used to determine the number of tokens added to the batch for the current slot
-@@ -4436,6 +4893,12 @@ private:
+@@ -4436,6 +4918,12 @@ private:
                                  n_past = 0;
                              }
  
@@ -598,7 +630,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                              llama_pos pos_next = slot.prompt.tokens.pos_next(n_past);
  
                              // number of cached tokens shared with the new prompt, before any checkpoint is restored
-@@ -4694,7 +5157,8 @@ private:
+@@ -4694,7 +5182,8 @@ private:
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  
                      // add prompt tokens for processing in the current batch
@@ -608,3 +640,13 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
                          if (cur_tok == LLAMA_TOKEN_NULL) {
+@@ -5167,6 +5656,9 @@ private:
+ 
+                 // prompt evaluated for next-token prediction
+                 slot.state = SLOT_STATE_GENERATING;
++                if (params_base.prefill_budget < 0) {
++                    slot.paged_t_decode = ggml_time_us(); // LocalAI paged serving: for the adaptive prefill budget
++                }
+ 
+                 if (slot.can_speculate()) {
+                     common_speculative_begin(spec.get(), slot.id, slot.prompt.tokens.get_text_tokens());

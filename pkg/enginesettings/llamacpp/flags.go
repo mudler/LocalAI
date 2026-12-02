@@ -134,7 +134,7 @@ var flags = []es.Flag{
 		Type: es.TypeString, Min: es.F64(0), Default: "auto with paged serving, 0 without", Group: GroupServing, LocalAIOnly: true,
 		Named: []es.Named{{Value: "auto", Word: "auto", Aliases: []string{"adaptive"}}, {Value: "0", Word: "off"}},
 		Doc: "Prompt tokens read per step while chats run: smaller steps keep running chats smooth but make long prompts slower. " +
-			"Auto follows the load (the whole batch while at most one stream decodes, less as more streams decode), Off reads prompts in whole batches, Fixed sets the step to a number. A number also caps a long prompt that runs alone.",
+			"Auto follows the load (the whole batch while at most one stream decodes, less as more streams decode), Off reads prompts in whole batches, Fixed sets the step to a number. Auto counts only the streams that were decoding when the oldest waiting long prompt arrived. A number also caps a long prompt that runs alone.",
 		OptionAliases: []string{"max_prefill_tokens"},
 	},
 	{
