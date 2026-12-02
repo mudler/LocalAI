@@ -362,8 +362,9 @@ only when fit_stream (0061) decides to stream, or when the model sets
 | E1 | `src/CMakeLists.txt` | `localai-moe-stream.cpp` in the `llama` sources. |
 | E2 | `src/llama-context.cpp`, `sched_copy_experts` | The two upstream `ggml_backend_tensor_set_async(... src->data ...)` calls run only when `localai_moe_stream_defer()` does not take the range; `localai_moe_stream_flush()` before the final `return true`. |
 | E3 | `common/CMakeLists.txt` | `localai-moe-stream-fit.cpp` in the `common` sources. |
-| E4 | `common/localai-fit-auto.cpp`, streaming branch | `localai_moe_stream_fit()` before the plain-mapping settings; `localai_fit_stream_plain_mmap_path()` returns false when the host tier is on, so the pinned host buffers and repacking stay. The early return for a model with every layer on the GPU also asks `localai_moe_stream_check_igpu()`, so a GPU that shares the RAM still gets the RAM check. `localai_ram_available()` asks `localai_moe_stream_ram_available_os()` when `/proc/meminfo` is missing (macOS). |
+| E4 | `common/localai-fit-auto.cpp`, streaming branch | `localai_moe_stream_fit()` before the plain-mapping settings; `localai_fit_stream_plain_mmap_path()` returns false when the host tier is on (0083 sets the mapped-weight settings itself). `localai_moe_stream_fit_reset()` at the start of each fit. The early return for a model with every layer on the GPU also asks `localai_moe_stream_check_igpu()`, so a GPU that shares the RAM still gets the RAM check. `localai_ram_available()` asks `localai_moe_stream_ram_available_os()` when `/proc/meminfo` is missing (macOS). |
 | E5 | `common/localai-fit-report.h` | Fields `moe_cache_host_mib` and `n_ubatch`. |
+| E6 | `src/llama-moe-cache.cpp`, cache constructor | The host tier buffer type stays pinned (`ggml_backend_dev_host_buffer_type`) with `no_host` set when `localai_moe_stream_pinned_host_tier()` is true; one include. |
 
 ### Decisions of the fit
 
@@ -395,6 +396,13 @@ only when fit_stream (0061) decides to stream, or when the model sets
   4K prompt reads them once instead of eight times. The larger compute buffer
   comes out of the device tier; when the tier would drop below one token's
   experts, the ubatch is halved.
+- The host weights that are not experts (token embeddings and other input
+  tables) stay in the mapped file, as on the plain streaming path: the fit
+  sets `no_host` and turns off repacking, and only the host tier of the MoE
+  cache is pinned (hook E6). Without this the loader copies them into a
+  pinned host buffer, and a model with a large input table needs that full
+  size in RAM. The RAM check counts the mapped weights as page cache: it
+  keeps 1 GiB for them and leaves the rest out.
 - fit_stream `off` still refuses a model that does not fit, and a model that
   fits is not touched.
 
@@ -460,21 +468,46 @@ the CPU computes them.
   why 0083 raises the ubatch to 4096 when it streams.
 
 Fit (0083) on GB10 with no `-ngl` and no cache flags, under a 24 GiB RAM
-budget (`LLAMA_LOCALAI_RAM_MIB=24576`):
+budget (`LLAMA_LOCALAI_RAM_MIB=24576`). "System memory" is the drop of
+`MemAvailable` from before the load, sampled every 2 s: on GB10 the process
+RSS does not show device or pinned allocations, so the RSS column alone does
+not say whether a run kept the budget. "GPU" is the memory of the CUDA
+processes.
 
-| Arm | Decode | doc6k prompt | prefill4k prompt | Peak RSS GiB |
-|---|---|---|---|---|
-| Engine off | 36.6 (36.6-36.9) | 1031.0 (1028.4-1033.2) | 1010.3 (1009.1-1012.6) | 28.2-29.3 |
-| Engine on | 11.5 (11.2-11.6) | 127.5 (127.4-127.7) | 124.6 (124.5-125.7) | 12.8-16.3 |
+| Arm | Decode | doc6k prompt | prefill4k prompt | System memory GiB | GPU GiB | Peak RSS GiB |
+|---|---|---|---|---|---|---|
+| Engine off | 35.2-36.8 | 1033.1 (1028.8-1033.5) | 1001.2 (972.0-1008.0) | 73.6-73.9 | 44.4 | 28.2-29.3 |
+| Engine on, first version | 11.5 (11.2-11.6) | 127.5 (127.4-127.7) | 124.6 (124.5-125.7) | not sampled | not sampled | 12.8-16.3 |
+| Engine on | 23.8-24.0 | 478.9 (464.2-482.7) | 499.7 (482.6-503.1) | 23.7-23.9 | 20.7 | 7.5-11.3 |
+| By hand: `-ngl 99 --moe-cache-mib 8192 --moe-cache-host-mib 768 -ub 4096`, no budget | 18.6-19.9 | 737.7 (621.8-769.3) | 763.1 (723.7-768.7) | 44.2-44.3 | 14.2 | 31.3-32.2 |
 
 - With the engine off, fit_stream returns early because every layer fits on
-  the integrated GPU, and the whole model goes to device memory, outside the
-  budget. Under a real memory limit of that size the load is killed. It is not
-  a speed reference.
-- With the engine on, the fit streams the experts and stays inside the
-  budget. Its tier sizing is conservative: a 1 GiB device tier, a 768 MiB host
-  tier and ubatch 512, which leaves 6 to 9 GiB of the budget unused. Sizing the
-  tiers and the ubatch from the memory the budget leaves is open work.
+  the integrated GPU, and the whole model goes to device memory: 74 GiB,
+  outside the budget. Under a real memory limit of that size the load is
+  killed. It is not a speed reference.
+- The first version of 0083 picked a 1 GiB device tier, a 768 MiB host tier
+  and ubatch 512. The non-expert host weights of this model (27 GB: token
+  embeddings and a large input table) went into a pinned host buffer, because
+  the host buffer stayed on for the host tier and the loader maps only the
+  default buffer type. The fit counted that correctly as RAM, found no room
+  and shrank everything. Peak RSS (12.8 to 16.3 GiB) does not show this.
+- The fit now keeps those weights in the mapped file and pins only the host
+  tier (see the decisions above). It picks a 14848 MiB device tier, a 768 MiB
+  host tier and ubatch 4096. Decode is 2.0x and prompts 3.8x to 4.0x the first
+  version, and the system memory in use stays at the budget (23.7 to 23.9 of
+  24 GiB). The 2 GiB margin of the fit is mostly taken by memory that the
+  measure does not count (the CUDA context and the server), so the budget has
+  little room left.
+- Prompts run on the direct I/O path, because the fit streams. They are below
+  the warm-cache hand-set arm, and about at the direct I/O arm of the table
+  above (450 / 478).
+- The hand-set arm is not inside the budget: it also copies the 27 GB of host
+  weights into pinned memory (44 GiB in use).
+- On Thor the fit picks the same tiers: decode 18.9-19.0 (first version
+  11.6-12.5), prompts 345.0 / 360.3 (100.9 / 98.1). On the 16 GB M4 the RAM
+  that macOS reports is below the floor of the tiers, so the fit keeps the
+  floor there (4 GiB device, 512 MiB host, ubatch 512), as before.
+- Engine on, the fit and the hand-set arm give the same text.
 - `fit_stream: off` still refuses a model that does not fit, with the memory
   it needs and the memory available in the message.
 
