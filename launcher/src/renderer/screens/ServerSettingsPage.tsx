@@ -1,8 +1,9 @@
 // A category of server settings, basic ones first and the advanced ones behind
 // one disclosure per group, and the search over all of them.
+import { uiSetting, type UiSetting } from '../serverSettingsText'
 import { useState, type ReactNode } from 'react'
 import { Button, Callout, EmptyState } from '@localai/ui-kit'
-import { SERVER_SETTINGS_EXCLUDED, serverSetting, type ServerSetting, type SettingCategory } from '../../core/serverSettings'
+import { SERVER_SETTINGS_EXCLUDED, type SettingCategory } from '../../core/serverSettings'
 import generated from '../../core/serverOptions.generated.json'
 import { Card } from '../parts'
 import { categorySettings, searchSettings, startupDrafts } from '../serverSettingsModel'
@@ -14,13 +15,13 @@ export type RowContext = Omit<RowProps, 'setting'>
 export interface PageProps {
   context: RowContext
   /** Rows the launcher draws itself: bound and managed settings. */
-  own: (s: ServerSetting) => ReactNode | undefined
+  own: (s: UiSetting) => ReactNode | undefined
   /** The disclosed groups, by "category/group". */
   open: Record<string, boolean>
   onToggle: (key: string) => void
 }
 
-const rows = (list: ServerSetting[], { context, own }: PageProps) =>
+const rows = (list: UiSetting[], { context, own }: PageProps) =>
   list.map((s) => {
     const mine = own(s)
     if (mine !== undefined) return <div key={s.flag}>{mine}</div>
@@ -29,8 +30,8 @@ const rows = (list: ServerSetting[], { context, own }: PageProps) =>
 
 export function ServerSettingsPage({ category, before, after, ...props }: PageProps & { category: SettingCategory; before?: ReactNode; after?: ReactNode }) {
   const all = categorySettings(category)
-  const basic = all.filter((s) => !s.section)
-  const sections = [...new Set(all.flatMap((s) => (s.section ? [s.section] : [])))]
+  const basic = all.filter((s) => !s.group)
+  const sections = [...new Set(all.flatMap((s) => (s.group ? [s.group] : [])))]
   const waiting = new Set([...Object.keys(startupDrafts(props.context.drafts))])
   return (
     <>
@@ -38,7 +39,7 @@ export function ServerSettingsPage({ category, before, after, ...props }: PagePr
       {basic.length > 0 && <Card>{rows(basic, props)}</Card>}
       {sections.length > 0 && <h3 className="dk-eyebrow lnr-section">{S.server.advancedGroups}</h3>}
       {sections.map((section) => {
-        const list = all.filter((s) => s.section === section)
+        const list = all.filter((s) => s.group === section)
         const key = `${category}/${section}`
         // A group with something to fix or to apply cannot be folded away.
         const open = !!props.open[key] || list.some((s) => waiting.has(s.flag))
@@ -61,7 +62,7 @@ export function ServerSettingsPage({ category, before, after, ...props }: PagePr
 function excludedMatches(query: string): { env: string; why: string }[] {
   const words = query.toLowerCase().replaceAll(/--|localai_/g, '').split(/[\s_-]+/).filter(Boolean)
   return (generated as { flag: string; env?: string[] }[]).flatMap((o) => {
-    const why = SERVER_SETTINGS_EXCLUDED[o.flag]
+    const why = S.settingExcluded[SERVER_SETTINGS_EXCLUDED[o.flag]]
     const env = o.env?.[0]
     if (!why || !env) return []
     const hay = `${o.flag} ${env}`.toLowerCase().replaceAll(/[_-]/g, ' ')
@@ -117,4 +118,4 @@ export function ServerSettingsNotices({ remote, unreadable, disabled, error }: {
   )
 }
 
-export const settingLabel = (flag: string) => serverSetting(flag)?.label ?? flag
+export const settingLabel = (flag: string) => uiSetting(flag)?.label ?? flag

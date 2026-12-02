@@ -1,11 +1,12 @@
 // The server settings of the local server: the saved view, the drafts, and the
 // saves. Runtime settings are saved as they are chosen; startup ones wait for
 // Apply.
+import { uiSetting } from './serverSettingsText'
 import { useCallback, useEffect, useState } from 'react'
 import type { ServerSettingsChanges, ServerSettingsView } from '../shared/types'
 import { useBridge } from './bridge'
 import { startupDrafts } from './serverSettingsModel'
-import { serverSetting } from '../core/serverSettings'
+
 import { S } from './strings'
 
 export function useServerSettings(serverState: string | undefined) {
@@ -41,7 +42,7 @@ export function useServerSettings(serverState: string | undefined) {
       const r = await b.saveServerSettings?.(changes)
       if (!r) return false
       if (!r.ok) {
-        const label = r.flag ? serverSetting(r.flag)?.label : undefined
+        const label = r.flag ? uiSetting(r.flag)?.label : undefined
         setError(`${label ? `${label}: ` : ''}${S.server.saveFailed[r.reason]}`)
         return false
       }
@@ -58,7 +59,7 @@ export function useServerSettings(serverState: string | undefined) {
   const commit = async (flag: string, value: string | null) => {
     const running = view?.running
     if (await save({ [flag]: value })) {
-      const label = serverSetting(flag)!.label
+      const label = uiSetting(flag)!.label
       setNote(running ? S.server.applied(label) : S.server.savedNext(label))
     }
   }

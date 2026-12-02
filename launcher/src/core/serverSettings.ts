@@ -36,19 +36,15 @@ export type SettingCategory = 'access' | 'signin' | 'models' | 'performance' | '
 export interface ServerSettingEntry {
   flag: string
   category: SettingCategory
-  label: string
-  help: string
   type: SettingType
   /** Set for an advanced setting: the group it is revealed with. */
   section?: string
-  options?: readonly (readonly [string, string])[]
+  options?: readonly string[]
   /** The switch reads positively: on means the flag is false. */
   inverted?: boolean
   min?: number
   max?: number
-  unit?: string
   example?: string
-  defaultText?: string
   /** Another setting that must be set when this one is. */
   needs?: string
   warning?: SettingWarning
@@ -133,7 +129,7 @@ export function settingProblem(s: ServerSettingEntry, value: string): SettingPro
         return 'json'
       }
     case 'enum':
-      return s.options?.some(([v]) => v === value) ? undefined : 'enum'
+      return s.options?.includes(value) ? undefined : 'enum'
     default:
       return undefined
   }

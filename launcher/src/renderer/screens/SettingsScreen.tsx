@@ -1,3 +1,4 @@
+import { uiSetting, type UiSetting } from '../serverSettingsText'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { Button, Callout, Page, SearchField, StatusChip, Switch } from '@localai/ui-kit'
 import type { FolderKind, LauncherSettings, LoginItemView, ServerLogLevel } from '../../shared/types'
@@ -10,8 +11,8 @@ import { inviteScanner } from '../invitePreview'
 import { P2PKeepCard } from './P2PKeepCard'
 import { UpdatesTab } from './UpdatesTab'
 import { S } from '../strings'
-import type { ServerSetting, SettingCategory } from '../../core/serverSettings'
-import { serverSetting } from '../../core/serverSettings'
+import { SettingCategory } from '../../core/serverSettings'
+
 import { draftErrors } from '../serverSettingsModel'
 import { useServerSettings } from '../useServerSettings'
 import { ServerSearchResults, ServerSettingsNotices, ServerSettingsPage, type RowContext } from './ServerSettingsPage'
@@ -276,7 +277,7 @@ export function SettingsScreen({
   }
 
   /** The settings the launcher already had: they keep their own rows. */
-  const own = (x: ServerSetting): React.ReactNode | undefined => {
+  const own = (x: UiSetting): React.ReactNode | undefined => {
     if (!settings || !draft) return null
     if (x.managed === 'apiKey') {
       return (
@@ -446,7 +447,7 @@ export function SettingsScreen({
         ...serverChanges(server.view, server.pending, protection, (f) => server.draft(f, undefined)),
         ...Object.entries(patch).map(([k, v]) => ({
           key: k,
-          label: serverSetting(k === 'address' ? 'address' : 'log-level')?.label ?? k,
+          label: uiSetting(k === 'address' ? 'address' : 'log-level')?.label ?? k,
           from: String(settings?.[k as keyof LauncherSettings] ?? ''),
           to: String(v),
           undo: () => setEdits((e) => { const { [k as keyof SettingsDraft]: _, ...rest } = e; return rest }),

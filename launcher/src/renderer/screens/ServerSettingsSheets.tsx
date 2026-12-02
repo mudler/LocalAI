@@ -1,7 +1,8 @@
 // The review of the changes that wait, and the equivalent command line.
+import { uiSetting } from '../serverSettingsText'
 import { useEffect, useId, useState } from 'react'
 import { Button, Callout, Segmented } from '@localai/ui-kit'
-import { serverSetting } from '../../core/serverSettings'
+
 import type { CommandPreview, ServerSettingsChanges, ServerSettingsView } from '../../shared/types'
 import { useBridge } from '../bridge'
 import { Dialog } from '../Dialog'
@@ -20,7 +21,7 @@ export interface Change {
 /** The rows of the review for the server settings drafts. */
 export function serverChanges(view: ServerSettingsView, drafts: ServerSettingsChanges, protection: Protection, undo: (flag: string) => void): (Change & { problem?: string; warning?: string })[] {
   return Object.entries(drafts).map(([flag, next]) => {
-    const s = serverSetting(flag)!
+    const s = uiSetting(flag)!
     return {
       key: flag,
       label: s.label,

@@ -1,15 +1,16 @@
 // One server setting: label and help on the left, the control on the right.
 // Markers appear only when they say something: a lock, a change that waits,
 // a warning, a problem.
+import { type UiSetting } from '../serverSettingsText'
 import { useId, useState } from 'react'
 import { Button, Segmented, Switch } from '@localai/ui-kit'
-import { envName, isRuntime, isSecret, type ServerSetting } from '../../core/serverSettings'
+import { envName, isRuntime, isSecret } from '../../core/serverSettings'
 import type { ServerSettingsChanges, ServerSettingsView } from '../../shared/types'
 import { defaultText, enumValue, problemText, shownValue, switchOn, warningText, type Protection } from '../serverSettingsModel'
 import { S } from '../strings'
 
 export interface RowProps {
-  setting: ServerSetting
+  setting: UiSetting
   view: ServerSettingsView
   drafts: ServerSettingsChanges
   protection: Protection
@@ -77,7 +78,7 @@ export function ServerSettingRow({ setting: s, view, drafts, protection, showNam
       </>
     )
   } else if (s.type === 'enum') {
-    const options = s.options ?? []
+    const options = s.choices ?? []
     const current = enumValue(s, value)
     const pick = (v: string) => choose(v === enumValue(s, undefined) ? null : v)
     control =
