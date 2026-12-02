@@ -112,7 +112,11 @@ func (f *fakeAddons) Call(ctx context.Context, user, conv, name string, args jso
 	f.bindings = append(f.bindings, gateway.ConnectionOverride(ctx))
 	if f.held != nil && name == f.heldTool {
 		addontools.OutcomeFrom(ctx).Held(*f.held)
-		return "The add-on proposed a change. Nothing has been changed.", nil
+		// The form the host gives a chat for a held write (studioAddonText): a
+		// proposal document with the reference and a note for the model.
+		return addontools.ToolResult{Kind: addontools.ResultProposal, Tool: name,
+			Proposal: &addontools.ProposalRef{ID: f.held.ID, AddonID: f.held.AddonID, Action: "write", State: "pending", Hold: f.held.Hold},
+			Note:     "The add-on proposed a change. Nothing has been changed."}.JSON(), nil
 	}
 	return "result of " + name, nil
 }
