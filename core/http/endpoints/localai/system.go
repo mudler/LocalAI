@@ -48,11 +48,16 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			}
 		}
 		remoteFit := map[string][]byte{}
+		remoteDefaults := map[string][]byte{}
 		for _, nm := range remote {
-			if nm.State == "loaded" && len(nm.MemoryFit) > 0 {
-				if _, ok := remoteFit[nm.ModelName]; !ok {
-					remoteFit[nm.ModelName] = nm.MemoryFit
-				}
+			if nm.State != "loaded" {
+				continue
+			}
+			if _, ok := remoteFit[nm.ModelName]; !ok && len(nm.MemoryFit) > 0 {
+				remoteFit[nm.ModelName] = nm.MemoryFit
+			}
+			if _, ok := remoteDefaults[nm.ModelName]; !ok && len(nm.EngineDefaults) > 0 {
+				remoteDefaults[nm.ModelName] = nm.EngineDefaults
 			}
 		}
 
@@ -64,6 +69,11 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				entry.MemoryFit = parseMemoryFit(raw)
 			} else if raw, ok := remoteFit[m.ID]; ok {
 				entry.MemoryFit = parseMemoryFit(raw)
+			}
+			if raw := m.EngineDefaults(); len(raw) > 0 {
+				entry.EngineDefaults = parseEngineDefaults(raw)
+			} else if raw, ok := remoteDefaults[m.ID]; ok {
+				entry.EngineDefaults = parseEngineDefaults(raw)
 			}
 			// The loader tracks only the ID. Which engine is serving a model is
 			// the first thing an operator wants beside its name, and it is one
@@ -104,6 +114,9 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				if raw, ok := remoteFit[nm.ModelName]; ok {
 					entry.MemoryFit = parseMemoryFit(raw)
 				}
+				if raw, ok := remoteDefaults[nm.ModelName]; ok {
+					entry.EngineDefaults = parseEngineDefaults(raw)
+				}
 				if cfg, ok := cl.GetModelConfig(nm.ModelName); ok {
 					entry.Backend = cfg.Backend
 				}
@@ -142,4 +155,16 @@ func parseMemoryFit(raw []byte) *schema.MemoryFit {
 		return nil
 	}
 	return &fit
+}
+
+// parseEngineDefaults decodes a backend's engine defaults report (the devices
+// a model is on and what each patch switch does there). A report that does not
+// decode is dropped, like a memory fit report.
+func parseEngineDefaults(raw []byte) *schema.EngineDefaults {
+	var d schema.EngineDefaults
+	if err := json.Unmarshal(raw, &d); err != nil {
+		xlog.Debug("Ignoring an engine defaults report that does not decode", "error", err)
+		return nil
+	}
+	return &d
 }

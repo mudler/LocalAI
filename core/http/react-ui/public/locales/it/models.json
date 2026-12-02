@@ -298,12 +298,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Carica il modello per vedere dove lo colloca llama.cpp.",
     "autofit": {
-      "some": "Auto: {{gpu}}/{{total}} layer sulla GPU.",
-      "all": "Auto: tutti i {{total}} layer sulla GPU.",
-      "someMoe": "Auto: {{gpu}}/{{total}} layer sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
-      "allMoe": "Auto: tutti i {{total}} layer sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
-      "cpu": "Auto: tutti i {{total}} layer sulla CPU.",
+      "some": "Collocazione scelta da llama.cpp: {{gpu}} layer su {{total}} sulla GPU.",
+      "all": "Collocazione scelta da llama.cpp: tutti i {{total}} layer sulla GPU.",
+      "someMoe": "Collocazione scelta da llama.cpp: {{gpu}} layer su {{total}} sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
+      "allMoe": "Collocazione scelta da llama.cpp: tutti i {{total}} layer sulla GPU, esperti di {{moe}} layer nella memoria di sistema.",
+      "cpu": "Collocazione scelta da llama.cpp: tutti i {{total}} layer sulla CPU.",
       "failed": "Auto non ha potuto collocare il modello, quindi il caricamento ha usato i valori del file del modello: {{reason}}",
       "failedNoReason": "Auto non ha potuto collocare il modello, quindi il caricamento ha usato i valori del file del modello.",
       "error": "Auto non ha potuto misurare il modello: {{reason}}",

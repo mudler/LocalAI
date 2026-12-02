@@ -833,6 +833,7 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "加载模型后可查看 llama.cpp 把它放在哪里。",
     "title": "部署位置",
     "runOn": "运行此模型的设备",
     "modes": {
@@ -841,7 +842,7 @@
       "custom": "自定义",
       "autoWrites": "不写入配置"
     },
-    "autoHint": "gpu_layers 保持未设置。LocalAI 请求将所有层放到 GPU 上，llama.cpp 会将其降低到可容纳的层数。其他引擎对未设置值使用各自默认值。",
+    "autoHint": "LocalAI 将层数交给 llama.cpp 决定：放得下时所有层都在 GPU 上，否则更少。gpu_layers 保持未设置。其他引擎对未设置值使用各自默认值。",
     "noGpu": "未发现 GPU，此模型将在 CPU 上运行。",
     "noMachine": "无法读取本机内存，因此不显示内存视图。",
     "layers": "GPU 层数",
@@ -960,11 +961,11 @@
       "estimateNote": "The estimate does not include expert placement."
     },
     "autofit": {
-      "some": "自动：{{gpu}}/{{total}} 层在 GPU 上。",
-      "all": "自动：全部 {{total}} 层在 GPU 上。",
-      "someMoe": "自动：{{gpu}}/{{total}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
-      "allMoe": "自动：全部 {{total}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
-      "cpu": "自动：全部 {{total}} 层在 CPU 上。",
+      "some": "由 llama.cpp 选择放置：{{total}} 层中的 {{gpu}} 层在 GPU 上。",
+      "all": "由 llama.cpp 选择放置：全部 {{total}} 层在 GPU 上。",
+      "someMoe": "由 llama.cpp 选择放置：{{total}} 层中的 {{gpu}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
+      "allMoe": "由 llama.cpp 选择放置：全部 {{total}} 层在 GPU 上，{{moe}} 层的专家在系统内存中。",
+      "cpu": "由 llama.cpp 选择放置：全部 {{total}} 层在 CPU 上。",
       "failed": "自动无法放置该模型，因此加载使用了模型文件中的值：{{reason}}",
       "failedNoReason": "自动无法放置该模型，因此加载使用了模型文件中的值。",
       "error": "自动无法测量该模型：{{reason}}",

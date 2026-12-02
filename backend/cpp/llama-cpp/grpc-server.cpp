@@ -94,6 +94,7 @@
 #endif
 #include "option_parse.h"
 #include "patch_switches.h"
+#include "patch_report.h"
 #include "passthrough_options.h"
 #include "cached_tokens.h"
 #include "stream_peer.h"
@@ -742,6 +743,10 @@ static void add_rpc_devices(std::string servers) {
 #define LOCALAI_SET_TASK_PRIORITY(task, request) ((void) 0)
 #endif
 
+// Who set each patch switch of this load ("model" or "environment"; absent:
+// the patch default), filled by params_parse for engine_defaults_report.
+static llama_grpc::switch_origin patch_switch_origin;
+
 // Set by params_parse when the model asks for paged_kv:true together with an
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
@@ -754,6 +759,14 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // before the options below can load a ggml backend and before LoadModel
     // initializes the backends and runs the warmup. A variable that is already
     // set in the environment is kept.
+    // Who set each switch, for the patch report (patch_report.h): a variable
+    // already in the environment wins over the model option.
+    patch_switch_origin.clear();
+    for (const auto & sw : llama_grpc::patch_switches) {
+        if (std::getenv(sw.env) != nullptr) {
+            patch_switch_origin[sw.option] = "environment";
+        }
+    }
     for (int i = 0; i < request->options_size(); i++) {
         const std::string & opt = request->options(i);
         const auto colon = opt.find(':');
@@ -770,6 +783,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
         const char * env = std::getenv(sw->env);
         if (const auto v = llama_grpc::patch_switch_value(on, env)) {
+            patch_switch_origin[sw->option] = "model";
 #ifdef _WIN32
             // MinGW and MSVC have no setenv. _putenv_s changes the C runtime
             // environment that getenv in the patch reads.
@@ -3387,6 +3401,53 @@ public:
         return Status::OK;
     }
 
+    // engine_defaults_report says which devices the model just loaded is on
+    // (shared or separate memory, GPU generation) and what each patch switch
+    // does there. The CUDA and HIP patches answer through the function
+    // patches/0090 adds to ggml-cuda's registry; a tree without it leaves
+    // those switches out.
+    nlohmann::json engine_defaults_report(const nlohmann::json & fit) {
+        const llama_model * model = ctx_server.impl->model_tgt;
+        if (model == nullptr) {
+            return nullptr;
+        }
+        std::vector<llama_grpc::report_device> devices;
+        const int n_dev = llama_model_n_devices(model);
+        for (int i = 0; i < n_dev; i++) {
+            ggml_backend_dev_t dev = llama_model_get_device(model, i);
+            if (dev == nullptr) {
+                continue;
+            }
+            ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+            devices.push_back({
+                ggml_backend_dev_name(dev),
+                reg != nullptr ? ggml_backend_reg_name(reg) : "",
+                ggml_backend_dev_description(dev),
+                ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_IGPU,
+            });
+        }
+        nlohmann::json cuda_report = nullptr;
+        for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+            ggml_backend_reg_t reg = ggml_backend_reg_get(i);
+            using report_fn = const char * (*)(void);
+            auto fn = (report_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_patch_report");
+            if (fn == nullptr) {
+                continue;
+            }
+            const char * text = fn();
+            if (text != nullptr) {
+                cuda_report = nlohmann::json::parse(text, nullptr, false);
+                if (cuda_report.is_discarded()) {
+                    cuda_report = nullptr;
+                }
+            }
+            break;
+        }
+        const std::string load_mode = fit.is_object() ? fit.value("load_mode", std::string()) : std::string();
+        return llama_grpc::build_engine_defaults(devices, cuda_report, patch_switch_origin,
+            [](const char * name) -> const char * { return std::getenv(name); }, load_mode);
+    }
+
     // memory_fit_report collects what the memory fit decided for the model just
     // loaded. params is the caller's copy of the load parameters, which holds the
     // fit record after load_model() (patches/0060). Null when the llama.cpp tree has
@@ -3665,11 +3726,22 @@ public:
 
         // What the memory fit decided travels back in the load result, for the
         // API and the UI (fit_report.h).
+        // So do the devices the model is on and what each patch switch does on
+        // them (patch_report.h).
         {
+            nlohmann::json metadata = nlohmann::json::object();
             const nlohmann::json fit = memory_fit_report(params);
             if (!fit.is_null()) {
                 LOG_INF("memory fit: %s\n", fit.dump().c_str());
-                result->set_metadata(nlohmann::json{{"memory_fit", fit}}.dump());
+                metadata["memory_fit"] = fit;
+            }
+            const nlohmann::json defaults = engine_defaults_report(fit);
+            if (!defaults.is_null()) {
+                LOG_INF("engine defaults: %s\n", defaults.dump().c_str());
+                metadata["engine_defaults"] = defaults;
+            }
+            if (!metadata.empty()) {
+                result->set_metadata(metadata.dump());
             }
         }
 

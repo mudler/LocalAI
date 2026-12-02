@@ -314,12 +314,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Carregue o modelo para ver onde o llama.cpp o posiciona.",
     "autofit": {
-      "some": "Auto: {{gpu}}/{{total}} camadas na GPU.",
-      "all": "Auto: todas as {{total}} camadas na GPU.",
-      "someMoe": "Auto: {{gpu}}/{{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
-      "allMoe": "Auto: todas as {{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
-      "cpu": "Auto: todas as {{total}} camadas na CPU.",
+      "some": "Posicionamento escolhido pelo llama.cpp: {{gpu}} de {{total}} camadas na GPU.",
+      "all": "Posicionamento escolhido pelo llama.cpp: todas as {{total}} camadas na GPU.",
+      "someMoe": "Posicionamento escolhido pelo llama.cpp: {{gpu}} de {{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
+      "allMoe": "Posicionamento escolhido pelo llama.cpp: todas as {{total}} camadas na GPU, especialistas de {{moe}} camadas na memória do sistema.",
+      "cpu": "Posicionamento escolhido pelo llama.cpp: todas as {{total}} camadas na CPU.",
       "failed": "Auto não conseguiu posicionar o modelo, então o carregamento usou os valores do arquivo do modelo: {{reason}}",
       "failedNoReason": "Auto não conseguiu posicionar o modelo, então o carregamento usou os valores do arquivo do modelo.",
       "error": "Auto não conseguiu medir o modelo: {{reason}}",

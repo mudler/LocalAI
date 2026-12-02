@@ -29,6 +29,7 @@ Returns available backends and currently loaded models.
 | `loaded_models[].process.started_at` | `string` | When the process started (RFC 3339) |
 | `loaded_models[].size_vram` | `integer` | Optional DRM-accounted resident device memory, in bytes |
 | `loaded_models[].memory_fit` | `object` | What llama.cpp's memory fit decided when it loaded the model (`llama-cpp` backend only). Omitted when the backend sent none. See [Memory fit](#memory-fit) |
+| `loaded_models[].engine_defaults` | `object` | The devices the model is on and what each switch of LocalAI's llama.cpp patches does there (`llama-cpp` backend only). Omitted when the backend sent none. See [Engine defaults](#engine-defaults) |
 
 ### Per-model VRAM
 
@@ -82,8 +83,9 @@ and returns what it decided. `memory_fit` has these fields:
 | `moe_cache_host_mib` | `integer` | Host tier of the MoE cache, in MiB: the routed experts stay in the model file and are read into this much pinned RAM as needed. Absent or `0`: off. Set by `fit_stream` when it streams a MoE model with a GPU, or by the model option `moe_cache_host_mib` |
 | `n_ubatch` | `integer` | Prompt ubatch that `fit_stream` set for streaming, in tokens. Absent or `0`: unchanged |
 
-A short form for a UI is "Auto: `gpu_layers`/`total_layers` layers on GPU,
-experts of `expert_host_layers` layers in RAM". The web UI shows it under the
+A short form for a UI is "Placement chosen by llama.cpp: `gpu_layers` of
+`total_layers` layers on the GPU, experts of `expert_host_layers` layers in
+system memory". The web UI shows it under the
 **Auto** placement choice, only when `auto_layers` is `true`, and shows the
 `reason` when `status` is `failed` or `error`. When `streaming` is `true` it
 also says that the experts are read from the SSD, with `host_weights_mib`,
@@ -93,6 +95,34 @@ The report belongs to the running backend process and is replaced at the next
 load. In distributed mode the worker's replica row in the node registry keeps
 it, so every frontend returns the same report; the same object is in the
 `memory_fit` field of the replica in the node API.
+
+### Engine defaults
+
+LocalAI sets as little as it can: llama.cpp and LocalAI's llama.cpp patches
+look at the GPU and choose their own defaults. `engine_defaults` says what they
+detected and chose for this load. LocalAI keeps no table of GPUs for this: the
+CUDA and HIP patches answer through their own code, and the other patches
+follow the rule in the table of `localai_*` switches in
+[Engine settings]({{%relref "/models/engine-settings" %}}).
+
+| Field | Type | Description |
+|---|---|---|
+| `devices` | `array` | The GPUs the model is on, in order. Empty when it runs on the CPU only |
+| `devices[].name` | `string` | The device's name, for example `NVIDIA GB10` |
+| `devices[].backend` | `string` | ggml's backend of the device: `CUDA`, `ROCm`, `Metal`, `Vulkan`... |
+| `devices[].memory` | `string` | `shared`: the GPU uses the system memory (GB10, Thor, Apple silicon, integrated GPUs). `separate`: the GPU has its own memory |
+| `devices[].generation` | `string` | The GPU architecture when the backend knows it: `sm_121` (NVIDIA), `gfx1151` (AMD). Omitted otherwise |
+| `switches` | `array` | One entry per patch switch the backend can answer for. A switch that is missing is unknown (an older backend, or a llama.cpp build without the patch report) |
+| `switches[].option` | `string` | The model option of the switch, for example `localai_pdl_stage` |
+| `switches[].state` | `string` | `on`: the patch runs on this hardware. `off`: it runs the upstream code here, because it is switched off or because its automatic choice is off for this GPU. `not_used`: this hardware has nothing the patch changes |
+| `switches[].set_by` | `string` | `default`: nothing set, the patch decides. `model`: the model option. `environment`: the `LLAMA_LOCALAI_*` variable was set when the backend started; it wins over the model option |
+| `switches[].detail` | `string` | The weight types the patch is limited to on this GPU, comma separated, when it is. For example `q5_0,mxfp4` for `localai_moe_group_small` on a GB10 |
+
+`on` means the patch is active for this hardware. Whether it changes a given
+run also depends on the model: a MoE patch does nothing for a dense model. The
+web UI shows it in the model editor as "Automatic: on for this GPU" next to
+each switch. The report belongs to the running backend process, like
+`memory_fit`, and in distributed mode the replica row keeps it.
 
 ### Usage
 
@@ -124,6 +154,14 @@ curl http://localhost:8080/system
         "context_size": 8192,
         "context_requested": 8192,
         "devices": [{"name": "CUDA0", "layers": 41, "expert_host_layers": 12}]
+      },
+      "engine_defaults": {
+        "devices": [{"name": "NVIDIA GB10", "backend": "CUDA", "memory": "shared", "generation": "sm_121"}],
+        "switches": [
+          {"option": "localai_pdl_stage", "state": "on", "set_by": "default"},
+          {"option": "localai_moe_group_small", "state": "on", "set_by": "default", "detail": "q5_0,mxfp4"},
+          {"option": "localai_metal_fa_gqa", "state": "not_used", "set_by": "default"}
+        ]
       },
       "process": {
         "pid": 48213,

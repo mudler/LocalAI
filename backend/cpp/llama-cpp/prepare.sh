@@ -127,6 +127,10 @@ cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
 # Runtime switches of the LocalAI patches (option -> environment variable) and their test.
 cp -r patch_switches.h llama.cpp/tools/grpc-server/
 cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
+# What the hardware is and what each patch switch does on it (engine_defaults
+# of the load result) and its standalone regression test.
+cp -r patch_report.h llama.cpp/tools/grpc-server/
+cp -r patch_report_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_cache_option_test.cpp llama.cpp/tools/grpc-server/
 # Parent-death watcher (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).

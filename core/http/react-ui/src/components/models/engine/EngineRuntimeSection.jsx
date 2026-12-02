@@ -26,7 +26,7 @@ import { CommandPreview, PasteCommand } from './CommandTools'
 // eslint-disable-next-line no-unused-vars
 import QuickSetup from './QuickSetup'
 // eslint-disable-next-line no-unused-vars
-import PatchesProfile from './PatchesProfile'
+import PatchSwitches from './PatchSwitches'
 // eslint-disable-next-line no-unused-vars
 import DraftingSection from './DraftingSection'
 import './engine-settings.css'
@@ -366,10 +366,21 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
                 <fieldset className="rt-group" key={g.id} data-testid={`rt-group-${g.id}`}>
                   <legend className="rt-group__title">{groupTitle(g.id)}</legend>
                   {groupLead(g.id) && <p className="dk-hint rt-group__lead">{groupLead(g.id)}</p>}
-                  {g.id === PATCHES_GROUP && schema.patchProfiles.length > 0 && (
-                    <PatchesProfile schema={schema} values={values} onPick={runPreset} readOnly={readOnly} />
-                  )}
-                  {groupGrid(g)}
+                  {g.id === PATCHES_GROUP
+                    ? (
+                      <PatchSwitches
+                        t={t}
+                        schema={schema}
+                        items={g.items}
+                        model={model}
+                        values={values}
+                        onPick={runPreset}
+                        onWrite={write}
+                        onValidity={onFieldValidity}
+                        readOnly={readOnly}
+                      />
+                    )
+                    : groupGrid(g)}
                 </fieldset>
               )))}
 

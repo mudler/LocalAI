@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+// What the hardware of a load is and what each runtime switch of LocalAI's
+// llama.cpp patches (patch_switches.h) does on it: the engine_defaults object
+// of the LoadModel result, which LocalAI returns as
+// loaded_models[].engine_defaults in GET /system and the model editor shows
+// as "Automatic: on for this GPU".
+//
+// The CUDA and HIP patches answer for themselves: patches/0090 gives ggml-cuda
+// a report function (ggml_backend_localai_patch_report) that asks each
+// patch's own switch reader and GPU test. The other switches have no GPU
+// test; their rule is below and in PATCHES.md:
+//   0010, 0012 (CUDA)     through the CUDA report, like 0014 to 0016
+//   0020 drop_page_cache  an integrated GPU (ggml device type IGPU; Linux), and
+//                         weights read into memory, not mapped: the loader
+//                         skips it under mmap (detail "mmap")
+//   0021 fast_sample      every backend
+//   0022 graph_arenas     every backend
+//   0070, 0071 (Metal)    a Metal device
+//   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
+// A switch this file does not know, or a CUDA switch without the CUDA report
+// (a fork without 0090), is left out: the editor then shows the plain default.
+//
+// Pure functions over plain inputs, so patch_report_test.cpp can test them
+// without a model or a GPU.
+
+#include "patch_switches.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace llama_grpc {
+
+// One device the model was loaded on, as ggml names it.
+struct report_device {
+    std::string name;        // ggml device name, e.g. "CUDA0", "MTL0", "Vulkan0"
+    std::string backend;     // its backend registry, e.g. "CUDA", "ROCm", "Metal", "Vulkan"
+    std::string description; // e.g. "NVIDIA GB10"
+    bool        integrated = false; // GGML_BACKEND_DEVICE_TYPE_IGPU
+};
+
+// Where each switch got its value: "default" (nothing set), "model" (the
+// model option) or "environment" (the variable was set when the backend
+// started; it wins over the option).
+using switch_origin = std::map<std::string, std::string>;
+
+using env_lookup = std::function<const char *(const char *)>;
+
+inline bool report_is_metal(const report_device & d) {
+    return d.backend == "Metal" || d.backend == "MTL" || d.name.rfind("MTL", 0) == 0;
+}
+
+// The device index in the CUDA report for a ggml device name such as "CUDA1"
+// or "ROCm0", or -1.
+inline int report_cuda_index(const report_device & d) {
+    const std::string & n = d.name;
+    size_t i = n.size();
+    while (i > 0 && n[i - 1] >= '0' && n[i - 1] <= '9') {
+        i--;
+    }
+    if (i == n.size() || i == 0) {
+        return -1;
+    }
+    const std::string prefix = n.substr(0, i);
+    if (prefix != "CUDA" && prefix != "ROCm" && prefix != "HIP" && prefix != "MUSA") {
+        return -1;
+    }
+    return std::atoi(n.c_str() + i);
+}
+
+// The order of strength when devices disagree: a patch that runs on one of the
+// model's GPUs is on for the load.
+inline int report_state_rank(const std::string & s) {
+    if (s == "on") {
+        return 2;
+    }
+    if (s == "off") {
+        return 1;
+    }
+    return 0;
+}
+
+// A switch's variable turns its patch off with "0", the value the model
+// option writes for false.
+inline bool report_env_off(const env_lookup & env, const char * var) {
+    const char * v = env ? env(var) : nullptr;
+    return v != nullptr && std::string(v) == "0";
+}
+
+// Where a switch's patch can run. Every switch of patch_switches.h needs a
+// rule here; patch_report_test checks it.
+enum class report_rule { unknown, cuda, integrated_gpu, every_backend, metal, any_gpu };
+
+inline report_rule report_rule_of(const std::string & option) {
+    static const std::map<std::string, report_rule> rules = {
+        { "localai_mmq_stream_k_order",   report_rule::cuda           }, // 0010
+        { "localai_fa_ncols2",            report_rule::cuda           }, // 0012
+        { "localai_pdl_stage",            report_rule::cuda           }, // 0014
+        { "localai_mmq_few_start",        report_rule::cuda           }, // 0015
+        { "localai_moe_group_small",      report_rule::cuda           }, // 0016
+        { "localai_drop_page_cache",      report_rule::integrated_gpu }, // 0020
+        { "localai_fast_sample",          report_rule::every_backend  }, // 0021
+        { "localai_graph_arenas",         report_rule::every_backend  }, // 0022
+        { "localai_rdna35_q6k_mmq",       report_rule::cuda           }, // 0040 (HIP, through the CUDA report)
+        { "localai_rdna35_fa_wmma_nogqa", report_rule::cuda           }, // 0041 (HIP, through the CUDA report)
+        { "localai_metal_moe_fewrow",     report_rule::metal          }, // 0070
+        { "localai_metal_fa_gqa",         report_rule::metal          }, // 0071
+        { "localai_moe_stream",           report_rule::any_gpu        }, // 0082 and 0083
+    };
+    const auto it = rules.find(option);
+    return it == rules.end() ? report_rule::unknown : it->second;
+}
+
+// report_load_mapped says whether a load mode, as llama_load_mode_name names
+// it, maps the model file: 1 yes, 0 no, -1 unknown. "auto" maps unless the
+// loader falls back, as llama-model-loader does.
+inline int report_load_mapped(const std::string & load_mode) {
+    if (load_mode == "mmap" || load_mode == "mmap+mlock" || load_mode == "auto") {
+        return 1;
+    }
+    if (load_mode == "none" || load_mode == "mlock" || load_mode == "dio") {
+        return 0;
+    }
+    return -1;
+}
+
+// build_engine_defaults returns
+//   {"devices":[{"name","backend","memory":"shared"|"separate","generation"}],
+//    "switches":[{"option","state":"on"|"off"|"not_used","set_by","detail"?}]}
+// cuda_report is the parsed JSON of ggml_backend_localai_patch_report, or null.
+// load_mode is the memory fit's load_mode ("" when unknown).
+inline nlohmann::json build_engine_defaults(const std::vector<report_device> & devices,
+                                            const nlohmann::json & cuda_report,
+                                            const switch_origin & origin,
+                                            const env_lookup & env,
+                                            const std::string & load_mode = "") {
+    // The CUDA report's entry of each model device that has one.
+    std::vector<const nlohmann::json *> cuda_entries;
+    bool cuda_device = false;
+    bool any_gpu = false, igpu = false, metal = false;
+
+    nlohmann::json out_devices = nlohmann::json::array();
+    for (const auto & d : devices) {
+        const bool is_metal = report_is_metal(d);
+        const int  idx      = report_cuda_index(d);
+        const nlohmann::json * entry = nullptr;
+        if (idx >= 0) {
+            cuda_device = true;
+            if (cuda_report.is_object() && cuda_report.contains("devices") && cuda_report["devices"].is_array()) {
+                for (const auto & e : cuda_report["devices"]) {
+                    if (e.is_object() && e.value("index", -1) == idx) {
+                        entry = &e;
+                        break;
+                    }
+                }
+            }
+            if (entry != nullptr) {
+                cuda_entries.push_back(entry);
+            }
+        }
+        // Apple GPUs always share the system memory.
+        const bool shared = d.integrated || is_metal || (entry != nullptr && entry->value("integrated", false));
+        any_gpu = true;
+        // 0020 tests ggml's device type, which is GPU, not IGPU, for Metal.
+        igpu    = igpu || d.integrated || (entry != nullptr && entry->value("integrated", false));
+        metal   = metal || is_metal;
+
+        std::string name = d.description;
+        if (entry != nullptr && !entry->value("name", std::string()).empty()) {
+            name = entry->value("name", std::string());
+        }
+        nlohmann::json dev = {
+            { "name", name.empty() ? d.name : name },
+            { "backend", d.backend },
+            { "memory", shared ? "shared" : "separate" },
+        };
+        const std::string arch = entry != nullptr ? entry->value("arch", std::string()) : std::string();
+        if (!arch.empty()) {
+            dev["generation"] = arch;
+        }
+        out_devices.push_back(dev);
+    }
+
+    nlohmann::json out_switches = nlohmann::json::array();
+    for (const auto & s : patch_switches) {
+        const report_rule rule = report_rule_of(s.option);
+        std::string state;
+        std::string detail;
+        switch (rule) {
+            case report_rule::unknown:
+                continue;
+            case report_rule::cuda:
+                if (cuda_device && cuda_entries.empty()) {
+                    continue; // a CUDA device without the report: unknown
+                }
+                state = "not_used";
+                for (const auto * e : cuda_entries) {
+                    if (!e->contains("switches") || !(*e)["switches"].is_object() || !(*e)["switches"].contains(s.option)) {
+                        continue;
+                    }
+                    const auto & sw = (*e)["switches"][s.option];
+                    const std::string st = sw.value("state", std::string());
+                    if (report_state_rank(st) > report_state_rank(state)) {
+                        state  = st;
+                        detail = sw.value("detail", std::string());
+                    }
+                }
+                break;
+            case report_rule::integrated_gpu:
+#if defined(__linux__)
+                if (igpu && report_load_mapped(load_mode) == 1) {
+                    state  = "not_used"; // the loader drops the page cache only when it reads the file
+                    detail = "mmap";
+                    break;
+                }
+                state = !igpu ? "not_used" : report_env_off(env, s.env) ? "off" : "on";
+#else
+                state = "not_used"; // the patch drops the page cache with posix_fadvise, on Linux only
+#endif
+                break;
+            case report_rule::metal:
+                state = !metal ? "not_used" : report_env_off(env, s.env) ? "off" : "on";
+                break;
+            case report_rule::any_gpu:
+                state = !any_gpu ? "not_used" : report_env_off(env, s.env) ? "off" : "on";
+                break;
+            case report_rule::every_backend:
+                state = report_env_off(env, s.env) ? "off" : "on";
+                break;
+        }
+
+        const auto o = origin.find(s.option);
+        nlohmann::json sw = {
+            { "option", s.option },
+            { "state", state },
+            { "set_by", o != origin.end() ? o->second : "default" },
+        };
+        if (!detail.empty()) {
+            sw["detail"] = detail;
+        }
+        out_switches.push_back(sw);
+    }
+
+    return nlohmann::json{ { "devices", out_devices }, { "switches", out_switches } };
+}
+
+} // namespace llama_grpc

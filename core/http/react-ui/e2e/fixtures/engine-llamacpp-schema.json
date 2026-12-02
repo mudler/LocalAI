@@ -2024,7 +2024,7 @@
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_STREAM",
-      "hardware": "GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk"
+      "hardware": "Any GPU, for mixture-of-experts models that run partly from disk"
     }
   ],
   "groups": [

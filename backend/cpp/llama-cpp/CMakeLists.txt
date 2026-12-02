@@ -169,6 +169,13 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(patch_switches_test PRIVATE cxx_std_17)
     add_test(NAME patch_switches_test COMMAND patch_switches_test)
 
+    # engine_defaults: devices and what each patch switch does on them.
+    add_executable(patch_report_test patch_report_test.cpp patch_report.h patch_switches.h)
+    target_include_directories(patch_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(patch_report_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
+    target_compile_features(patch_report_test PRIVATE cxx_std_17)
+    add_test(NAME patch_report_test COMMAND patch_report_test)
+
     add_executable(parallel_params_test parallel_params_test.cpp parallel_params.h)
     target_include_directories(parallel_params_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(parallel_params_test PRIVATE cxx_std_17)

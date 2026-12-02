@@ -128,19 +128,19 @@
             "options_spec_lookup_cache_dynamic": "동적 n-gram 캐시 파일",
             "draft_model": "초안 모델 파일",
             "options_spec_max_streams": "스트림이 N개를 넘으면 초안 일시 중지",
-            "options_localai_mmq_stream_k_order": "CUDA 프롬프트 matmul 타일 순서",
-            "options_localai_fa_ncols2": "CUDA 프롬프트 어텐션 헤드 패딩",
-            "options_localai_pdl_stage": "CUDA 가중치 사전 읽기",
-            "options_localai_mmq_few_start": "CUDA 소수 행 matmul 시작점",
-            "options_localai_moe_group_small": "CUDA MoE 전문가 공유",
-            "options_localai_drop_page_cache": "로드 후 페이지 캐시 해제",
-            "options_localai_fast_sample": "빠른 샘플링",
-            "options_localai_graph_arenas": "배치 형태별 그래프",
-            "options_localai_rdna35_q6k_mmq": "ROCm Q6_K 양자화 행렬곱",
-            "options_localai_rdna35_fa_wmma_nogqa": "ROCm GQA 없는 프롬프트 어텐션",
-            "options_localai_metal_moe_fewrow": "Metal MoE 전문가 공유",
-            "options_localai_metal_fa_gqa": "Metal GQA 디코드 어텐션",
-            "options_localai_moe_stream": "MoE 스트리밍 엔진",
+            "options_localai_mmq_stream_k_order": "긴 프롬프트를 더 빨리 읽기",
+            "options_localai_fa_ncols2": "일부 모델의 프롬프트 읽기 가속",
+            "options_localai_pdl_stage": "최신 NVIDIA GPU에서 더 빠른 답변",
+            "options_localai_mmq_few_start": "몇 개의 요청이 동시에 올 때 더 빠른 답변",
+            "options_localai_moe_group_small": "부하가 있을 때 더 빠른 mixture-of-experts 모델",
+            "options_localai_drop_page_cache": "메모리의 불필요한 모델 복사본 비우기",
+            "options_localai_fast_sample": "다음 단어를 더 빠르게 고르기",
+            "options_localai_graph_arenas": "단어 사이의 준비 작업 줄이기",
+            "options_localai_rdna35_q6k_mmq": "AMD에서 Q6_K 모델의 프롬프트 읽기 가속",
+            "options_localai_rdna35_fa_wmma_nogqa": "AMD에서 더 많은 모델의 프롬프트 읽기 가속",
+            "options_localai_metal_moe_fewrow": "Apple에서 더 빠른 mixture-of-experts 모델",
+            "options_localai_metal_fa_gqa": "Apple에서 긴 대화의 답변 가속",
+            "options_localai_moe_stream": "메모리에 다 안 들어가는 모델의 프롬프트 가속",
             "options_spec_adaptive": "적응형 초안 길이"
         },
         "choices": {
@@ -569,9 +569,9 @@
         },
         "more": "더 보기",
         "groupLeads": {
-            "localai_patches": "LocalAI가 llama.cpp에 직접 넣은 변경입니다. 각 변경은 표시된 하드웨어에서만 동작하고 다른 곳에서는 아무 일도 하지 않습니다. 권장은 각 패치를 자체 기본값에 맡기고, 원본 llama.cpp는 비교를 위해 모두 끕니다. 변경은 모델을 다음에 불러올 때 적용됩니다."
+            "localai_patches": "LocalAI가 llama.cpp에 더한 추가 가속 기능입니다. 자동에서는 각 기능이 도움이 되는 곳에서만 사용됩니다. 업스트림 llama.cpp를 선택하면 모두 끄고 비교할 수 있습니다. 변경 사항은 다음에 모델을 로드할 때 적용됩니다."
         },
-        "fieldHints": {
+        "fieldDetails": {
             "options_localai_mmq_stream_k_order": "프롬프트 처리: 양자화 matmul의 타일 수가 GPU 블록보다 많을 때 열 타일을 가장 바깥 루프로 순회하여, 같은 가중치 행을 읽는 블록들이 L2에서 이를 공유합니다. 아직 병합되지 않은 llama.cpp pull request의 백포트입니다. 자동은 GB10에서만 실행하며, 마이크로 배치 256과 512에서 프롬프트 처리가 2%~13% 빨랐습니다. 켬은 모든 NVIDIA GPU에서 실행하는데, 공개된 외장 그래픽 카드 측정에서는 성능 저하가 나타났습니다. 끔은 업스트림 코드를 실행합니다. 두 순서의 결과는 약간 다릅니다.",
             "options_localai_fa_ncols2": "헤드 그룹에 패딩이 많이 필요한 모델(예: KV 헤드당 query 헤드 5개 또는 6개)의 32토큰 이상 프롬프트 처리: flash attention이 패딩이 가장 적은 타일 폭을 선택합니다. 아직 병합되지 않은 llama.cpp pull request의 백포트입니다. 자동은 GB10에서만 실행하며, Qwen3-14B 프롬프트 처리가 11%~13% 빨랐습니다. 켬은 모든 NVIDIA GPU에서 실행하는데, 작성자는 외장 그래픽 카드에서 일부 배치 크기와 마스크가 약 절반 속도라고 보고했습니다. 끔은 업스트림 코드를 실행합니다.",
             "options_localai_pdl_stage": "양자화 mat-vec 커널이 이전 커널을 기다리기 전에 가중치를 L2에 미리 읽어 둡니다. 디코드가 GB10에서 3~14%, Thor에서 약 6% 빨라지고 결과는 같습니다.",
@@ -584,11 +584,59 @@
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE처럼 그룹 쿼리 어텐션(GQA)이 없는 모델은 프롬프트 어텐션을 WMMA 플래시 어텐션 커널에서 실행합니다. Strix Halo에서 OLMoE의 프롬프트 처리가 2~6% 빨라집니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 전문가를 쓰는 MoE 모델: 같은 전문가로 보내진 8~31개 토큰이 그 가중치를 한 번만 읽어 공유합니다. OLMoE는 8~16개 시퀀스에서 1.5~1.7배 빠르게 디코드했습니다.",
             "options_localai_metal_fa_gqa": "디코드 어텐션이 KV가 4096 토큰 이상일 때 GQA 그룹의 모든 쿼리 헤드를 위해 각 K/V 요소를 한 번만 읽습니다. 32K 컨텍스트에서 최대 1.10배 빠릅니다.",
-            "options_localai_moe_stream": "MoE 모델이 메모리에 들어가지 않으면 전문가 가중치는 모델 파일에 남고 MoE 캐시가 사용 중인 것을 보관합니다. 프롬프트는 페이지 폴트를 하나씩 기다리는 대신 여러 스레드로 4096 토큰마다 각 전문가를 한 번 읽습니다. GB10에서 프롬프트는 매핑에서 CPU로 전문가를 계산할 때보다 1.6~1.7배, 끈 상태보다 2.5~5배 빨랐고, 출력은 같았으며 최대 RAM 사용량은 절반이었습니다. 끄면 이전처럼 전체 매핑을 스트리밍합니다.",
+            "options_localai_moe_stream": "MoE 모델이 메모리에 들어가지 않으면 전문가 가중치는 모델 파일에 남고 MoE 캐시가 사용 중인 것을 보관합니다. 프롬프트는 페이지 폴트를 하나씩 기다리는 대신 여러 스레드로 4096 토큰마다 각 전문가를 한 번 읽습니다. GB10에서 프롬프트는 매핑에서 CPU로 전문가를 계산할 때보다 1.6~1.7배, 끈 상태보다 2.5~5배 빨랐고, 출력은 같았으며 최대 RAM 사용량은 절반이었습니다. 끄면 이전처럼 전체 매핑을 스트리밍합니다."
+        },
+        "fieldHints": {
+            "options_localai_mmq_stream_k_order": "긴 프롬프트에 조금 더 일찍 답하기 시작하며, 자동은 NVIDIA GB10(DGX Spark)에서만 사용합니다. 결과가 아주 조금 달라질 수 있으니 사용하지 않을 때와 똑같아야 하면 끄세요.",
+            "options_localai_fa_ncols2": "Qwen3-14B 같은 일부 모델이 프롬프트를 더 일찍 읽으며, 자동은 NVIDIA GB10(DGX Spark)에서만 사용합니다. 다른 NVIDIA 카드처럼 프롬프트가 느려지면 끄세요.",
+            "options_localai_pdl_stage": "결과는 똑같고 답변이 더 빨리 작성됩니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_mmq_few_start": "NVIDIA GB10이나 Thor에서 몇 개의 요청이 함께 실행될 때 답변이 빨라집니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_moe_group_small": "gpt-oss 같은 일부 mixture-of-experts 모델이 여러 요청에 더 빨리 답합니다. 자동으로 두세요: 켜기는 모든 곳에 강제 적용해 느려질 수 있고, 끄기는 사용하지 않습니다.",
+            "options_localai_drop_page_cache": "프로세서와 GPU가 메모리를 공유하는 곳에서 더 큰 모델이나 컨텍스트가 들어갑니다. 같은 모델을 자주 다시 로드하고 더 빨리 시작하길 원하면 끄세요.",
+            "options_localai_fast_sample": "같은 단어를 고르면서 답변이 조금 더 빨리 작성됩니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_graph_arenas": "주로 초안 모델을 쓸 때 답변이 조금 더 빨라집니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_rdna35_q6k_mmq": "Strix Halo 같은 AMD RDNA3.5 그래픽에서 Q6_K 파일의 프롬프트를 더 일찍 읽습니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 같은 일부 모델이 AMD RDNA3.5 그래픽에서 프롬프트를 조금 더 일찍 읽습니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_metal_moe_fewrow": "Q8_0 형식의 mixture-of-experts 모델이 Apple GPU에서 많은 요청에 더 빨리 답합니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_metal_fa_gqa": "Apple GPU에서 대화나 문서가 길어졌을 때 답변이 더 빨리 작성됩니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
+            "options_localai_moe_stream": "일부를 디스크에서 실행하는 mixture-of-experts 모델이 프롬프트를 더 일찍 읽고 메모리를 덜 씁니다. 속도를 비교하거나 문제를 찾을 때만 끄세요.",
             "options_fit_stream": "모델이 시스템 메모리에 들어가지 않을 때의 동작입니다. 자동은 모델이 메모리에 들어가지 않을 때만 SSD에서 전문가를 읽습니다. 켜기는 항상 SSD에서 읽습니다. 끄기는 SSD에서 읽는 대신 그런 모델의 로드를 명확한 오류와 함께 거부합니다. 인스턴스 전체의 기본값은 환경 변수 LOCALAI_FIT_STREAM이며, 이 설정이 우선합니다. 스트리밍은 SSD에서 읽기만 하고 쓰지는 않습니다."
         },
         "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다.",
         "patches": {
+            "environment": {
+              "off": "서버 환경에서 끄기로 고정했습니다 ({{env}}). 모델 설정은 효과가 없습니다.",
+              "on": "서버 환경에서 켜기로 고정했습니다 ({{env}}). 모델 설정은 효과가 없습니다."
+            },
+            "backToAutomatic": "자동으로 되돌리기",
+            "override": {
+              "off": "이 모델에서 끄기로 설정했습니다.",
+              "on": "이 모델에서 켜기로 설정했습니다."
+            },
+            "auto": {
+              "plain": "자동",
+              "unused": "자동: 이 하드웨어에서 사용 안 함",
+              "unusedMmap": "자동: mmap에서는 사용 안 함",
+              "onTypes": "자동: {{types}} 전문가에 켜짐",
+              "offHardware": "자동: 이 하드웨어에서 꺼짐",
+              "onHardware": "자동: 이 하드웨어에서 켜짐",
+              "offGpu": "자동: 이 GPU에서 꺼짐",
+              "onGpu": "자동: 이 GPU에서 켜짐"
+            },
+            "unused": "이 하드웨어에서 사용 안 함 ({{count}})",
+            "all": "모든 스위치 ({{count}})",
+            "forHardware": "이 하드웨어용 스위치 ({{count}})",
+            "forGpu": "이 GPU용 스위치 ({{count}})",
+            "setHere": "이 모델에서 설정함: {{count}}개.",
+            "counts": "로드된 모델: {{on}}개 켜짐, {{off}}개 꺼짐, {{unused}}개 사용 안 함.",
+            "notLoaded": "이 GPU에 무엇이 적용되는지 보려면 모델을 로드하세요.",
+            "memory": {
+              "separate": "{{name}}, 별도 GPU 메모리",
+              "shared": "{{name}}, 공유 메모리"
+            },
+            "detected": "감지됨: {{devices}}",
+            "unusedHere": "여기서 사용 안 함({{count}})",
+            "mmapNote": "모델 파일이 메모리에 매핑(mmap)되어 있어 사용되지 않습니다. 모델을 메모리로 읽어 올 때만 메모리를 비웁니다.",
             "title": "프로필"
         }
     }

@@ -235,6 +235,7 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 		return nil, outdatedBackend(backend, fmt.Errorf("could not load model (no success): %s", res.Message))
 	}
 	client.SetMemoryFit(MemoryFitFromLoadMetadata(res.Metadata))
+	client.SetEngineDefaults(EngineDefaultsFromLoadMetadata(res.Metadata))
 
 	// Register size for size-aware eviction using the caller-supplied estimate
 	// (computed via pkg/vram, which handles multi-file and non-GGUF models).

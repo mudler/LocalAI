@@ -52,6 +52,18 @@
 .rt-patches__profile .rt-quick__set { grid-template-columns: minmax(0, 1fr); gap: var(--dk-space-2); }
 .rt-patches__profile .rt-quick__title { line-height: 1.3; }
 .rt-group__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--dk-space-4); min-width: 0; }
+/* The speed patches: what was detected, then the switches, folded. */
+.rt-detected { display: flex; align-items: center; gap: var(--dk-space-2); margin: 0; font-size: var(--dk-text-13); font-weight: var(--dk-weight-semibold); overflow-wrap: anywhere; }
+.rt-detected--none { font-weight: var(--dk-weight-regular); color: var(--dk-muted); }
+.rt-switches { min-width: 0; }
+.rt-switches__summary { display: flex; align-items: center; gap: var(--dk-space-2); min-height: var(--ctl-h); cursor: pointer; list-style: none; font-size: var(--dk-text-13); font-weight: var(--dk-weight-semibold); }
+.rt-switches__summary::-webkit-details-marker { display: none; }
+.rt-switches[open] > .rt-switches__summary .rt-group__chevron { transform: rotate(90deg); }
+.rt-switches[open] > .rt-group__grid { margin-top: var(--dk-space-2); }
+.rt-switches--unused > .rt-switches__summary { color: var(--dk-muted); }
+.rt-override { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-1) var(--dk-space-2); margin: 0; font-size: var(--dk-text-12); }
+/* A note keeps its icon beside the words. */
+.rt-override--note { flex-wrap: nowrap; align-items: flex-start; }
 .rt-group__sub { padding-top: var(--dk-space-4); border-top: 1px dashed var(--dk-edge); }
 
 .rt-field { align-content: start; }

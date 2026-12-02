@@ -1,0 +1,249 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: report what the CUDA and HIP patches do on each device.
+
+The backend registry of ggml-cuda hands out one more function under the name
+"ggml_backend_localai_patch_report": a JSON object with, per device, its
+name, architecture (sm_121, gfx1151), whether it is integrated (shares the
+system memory), and for each runtime switch of LocalAI's CUDA and HIP
+patches (0010, 0012, 0014, 0015, 0016, 0040, 0041) whether the patch runs there: on,
+off (switched off, or its automatic choice is off for this GPU) or not_used
+(the GPU has nothing the patch changes). Every answer comes from the
+patch's own code: its switch reader and its GPU test (0015 is asked through
+its own start function, 0016 through its own type test, by a small
+accessor at the end of mmvq.cu). So the report cannot drift from what the
+patches do. LocalAI's grpc-server reads it after a model load. New files
+ggml/src/ggml-cuda/localai-patch-report.{cu,cuh}; one include and one
+proc-address entry in ggml-cuda.cu carry "LocalAI:" comments. It changes no
+decision, so it has no switch. Update it with any change to the gates of
+those patches. See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 8bae601333..6e38ea166a 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -59,6 +59,7 @@
+ #include "ggml-cuda/tsembd.cuh"
+ #include "ggml-cuda/unary.cuh"
+ #include "ggml-cuda/upscale.cuh"
++#include "ggml-cuda/localai-patch-report.cuh" // LocalAI: patch report
+ #include "ggml-cuda/wkv.cuh"
+ #include "ggml-cuda/gla.cuh"
+ #include "ggml-cuda/gated_delta_net.cuh"
+@@ -4848,6 +4849,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
+     if (strcmp(name, "ggml_backend_get_features") == 0) {
+         return (void *)ggml_backend_cuda_get_features;
+     }
++    if (strcmp(name, "ggml_backend_localai_patch_report") == 0) { // LocalAI: what the patches do per device
++        return (void *)ggml_backend_cuda_localai_patch_report;   // LocalAI
++    }                                                             // LocalAI
+     return nullptr;
+ }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+new file mode 100644
+index 0000000000..6c0eab2066
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -0,0 +1,145 @@
++// LocalAI: per-device report of LocalAI's CUDA and HIP patches (see localai-patch-report.cuh).
++
++#include "common.cuh"
++#include "localai-patch-report.cuh"
++#include "localai-mmq-stream-k-order.cuh" // 0010
++#include "localai-fa-ncols2.cuh"      // 0012
++#include "localai-pdl-stage.cuh"      // 0014
++#include "localai-mmq-few-start.cuh"  // 0015
++#include "localai-rdna35-q6k.cuh"     // 0040
++#include "localai-rdna35-fa.cuh"      // 0041
++
++#include <cstdio>
++#include <string>
++
++static void localai_report_json_string(std::string & out, const char * s) {
++    out += '"';
++    for (; s != nullptr && *s; s++) {
++        const char c = *s;
++        if (c == '"' || c == '\\') {
++            out += '\\';
++            out += c;
++        } else if ((unsigned char) c < 0x20) {
++            out += ' ';
++        } else {
++            out += c;
++        }
++    }
++    out += '"';
++}
++
++static void localai_report_switch(std::string & out, bool & first, const char * option, const char * state,
++        const std::string & detail = "") {
++    out += first ? "" : ",";
++    first = false;
++    localai_report_json_string(out, option);
++    out += ":{\"state\":";
++    localai_report_json_string(out, state);
++    if (!detail.empty()) {
++        out += ",\"detail\":";
++        localai_report_json_string(out, detail.c_str());
++    }
++    out += "}";
++}
++
++// "sm_121" for NVIDIA, "gfx1151" for AMD, empty for others.
++static std::string localai_report_arch(const int cc) {
++    char buf[32] = {0};
++    if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
++        snprintf(buf, sizeof(buf), "sm_%d", cc / 10);
++    } else if (GGML_CUDA_CC_IS_AMD(cc)) {
++        snprintf(buf, sizeof(buf), "gfx%x", cc - GGML_CUDA_CC_OFFSET_AMD);
++    }
++    return buf;
++}
++
++// 0015 changes the start only on the GPUs it has a table for: ask its own function with two upstream starts.
++static bool localai_report_mmq_few_start_changes(const int cc) {
++    const ggml_type types[] = { GGML_TYPE_Q4_K, GGML_TYPE_Q8_0, GGML_TYPE_Q4_0, GGML_TYPE_Q6_K };
++    for (const ggml_type type : types) {
++        for (const bool has_ids : { false, true }) {
++            for (const int start : { 2, 9 }) {
++                if (localai_mmq_few_start_min_ncols(type, has_ids, cc, start) != start) {
++                    return true;
++                }
++            }
++        }
++    }
++    return false;
++}
++
++const char * ggml_backend_cuda_localai_patch_report(void) {
++    static const std::string report = [] {
++        std::string out = "{\"devices\":[";
++        const ggml_cuda_device_info & info = ggml_cuda_info();
++        for (int id = 0; id < info.device_count; id++) {
++            const int cc = info.devices[id].cc;
++            cudaDeviceProp prop;
++            const bool have_prop = cudaGetDeviceProperties(&prop, info.devices[id].physical_device) == cudaSuccess;
++
++            out += id == 0 ? "{" : ",{";
++            out += "\"index\":" + std::to_string(id) + ",\"name\":";
++            localai_report_json_string(out, have_prop ? prop.name : "");
++            out += ",\"arch\":";
++            localai_report_json_string(out, localai_report_arch(cc).c_str());
++            out += ",\"integrated\":";
++            out += info.devices[id].integrated ? "true" : "false";
++            out += ",\"switches\":{";
++            bool first = true;
++
++            // 0010 and 0012: NVIDIA only, the same test as their hooks in mmq.cuh and fattn.cu;
++            // their automatic choice runs them on GB10 only.
++            {
++                const bool nv = GGML_CUDA_CC_IS_NVIDIA(cc);
++                localai_report_switch(out, first, "localai_mmq_stream_k_order",
++                    !nv ? "not_used" : localai_mmq_stream_k_order_enabled(cc) ? "on" : "off");
++                localai_report_switch(out, first, "localai_fa_ncols2",
++                    !nv ? "not_used" : localai_fa_ncols2_enabled(cc) ? "on" : "off");
++            }
++
++            // 0014: Hopper and newer, with PDL in the build and a Hopper or newer kernel compiled.
++            {
++                bool hw = false;
++#if defined(GGML_CUDA_USE_PDL)
++                hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_HOPPER &&
++                    ggml_cuda_highest_compiled_arch(cc) >= GGML_CUDA_CC_HOPPER;
++#endif // defined(GGML_CUDA_USE_PDL)
++                const char * state = !hw ? "not_used" : localai_pdl_stage_mode() == 0 ? "off" : "on";
++                localai_report_switch(out, first, "localai_pdl_stage", state);
++            }
++
++            // 0015: the per-GPU table; other GPUs keep the upstream start.
++            {
++                const char * state = "not_used";
++                if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
++                    state = !localai_mmq_few_start_enabled() ? "off" : localai_report_mmq_few_start_changes(cc) ? "on" : "not_used";
++                }
++                localai_report_switch(out, first, "localai_mmq_few_start", state);
++            }
++
++            // 0016: auto runs it for some types on some GPUs, 1 for every supported type.
++            {
++                char types[256] = {0};
++                const int mode = localai_moe_group_small_types(cc, types, sizeof(types));
++                const char * state = "not_used";
++                if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
++                    state = mode == 0 ? "off" : types[0] != '\0' ? "on" : "off";
++                }
++                localai_report_switch(out, first, "localai_moe_group_small", state, mode < 0 ? std::string(types) : "");
++            }
++
++            // 0040 and 0041: RDNA3.5 only, the same test as their hooks in mmq.cu and fattn.cu.
++            {
++                const bool rdna35 = GGML_CUDA_CC_IS_RDNA3_5(cc);
++                localai_report_switch(out, first, "localai_rdna35_q6k_mmq",
++                    !rdna35 ? "not_used" : localai_rdna35_q6k_mmq() ? "on" : "off");
++                localai_report_switch(out, first, "localai_rdna35_fa_wmma_nogqa",
++                    !rdna35 ? "not_used" : localai_rdna35_fa_wmma_nogqa() ? "on" : "off");
++            }
++            out += "}}";
++        }
++        out += "]}";
++        return out;
++    }();
++    return report.c_str();
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cuh b/ggml/src/ggml-cuda/localai-patch-report.cuh
+new file mode 100644
+index 0000000000..dc5db6824c
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-patch-report.cuh
+@@ -0,0 +1,20 @@
++#pragma once
++
++// LocalAI: what the CUDA and HIP patches of LocalAI do on each device of this process.
++//
++// ggml_backend_cuda_localai_patch_report() returns a JSON object that the backend registry hands out under the name
++// "ggml_backend_localai_patch_report" (ggml_backend_reg_get_proc_address). LocalAI's grpc-server reads it after a
++// model load and shows, per switch, whether its patch runs on this GPU. Each answer comes from the patch's own code
++// (its switch reader and its GPU test), so the report cannot drift from what the patch does. Changes no decision.
++//
++//   {"devices":[{"index":0,"name":"...","arch":"sm_121","integrated":true,
++//                "switches":{"localai_pdl_stage":{"state":"on"}, ...}}]}
++//
++// state: "on" (the patch runs here), "off" (switched off, or its automatic choice is off for this GPU),
++// "not_used" (this GPU has nothing the patch changes). detail: the weight types it is limited to, when it is.
++
++const char * ggml_backend_cuda_localai_patch_report(void);
++
++// 0016: the types MUL_MAT_ID groups small token windows for on a GPU, as a comma list (lowercase ggml type names);
++// defined in mmvq.cu next to the patch's own test. Returns the switch mode (-1 auto, 0 off, 1 on).
++int localai_moe_group_small_types(int cc, char * buf, size_t size);
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index da4d81bdc1..f4b68c0b0f 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1718,3 +1718,25 @@ void ggml_cuda_op_mul_mat_vec_q(
+ 
+     GGML_UNUSED_VARS(src1, dst, src1_ddf_i, src1_ncols, src1_padded_row_size);
+ }
++
++// LocalAI: the types 0016 runs for on a GPU, for the patch report (localai-patch-report.cu).
++#include "localai-patch-report.cuh" // LocalAI
++int localai_moe_group_small_types(int cc, char * buf, size_t size) { // LocalAI
++    static const struct { ggml_type type; const char * name; } types[] = {
++        { GGML_TYPE_Q4_0, "q4_0" }, { GGML_TYPE_Q4_1, "q4_1" }, { GGML_TYPE_Q5_0, "q5_0" }, { GGML_TYPE_Q5_1, "q5_1" },
++        { GGML_TYPE_Q8_0, "q8_0" }, { GGML_TYPE_MXFP4, "mxfp4" }, { GGML_TYPE_Q2_K, "q2_k" }, { GGML_TYPE_Q3_K, "q3_k" },
++        { GGML_TYPE_Q4_K, "q4_k" }, { GGML_TYPE_Q5_K, "q5_k" }, { GGML_TYPE_Q6_K, "q6_k" },
++        { GGML_TYPE_IQ4_NL, "iq4_nl" }, { GGML_TYPE_IQ4_XS, "iq4_xs" },
++    };
++    std::string out;
++    for (const auto & t : types) {
++        if (localai_moe_group_type_supported(t.type) && localai_moe_group_small_enabled(t.type, cc)) {
++            out += out.empty() ? "" : ",";
++            out += t.name;
++        }
++    }
++    if (size > 0) {
++        snprintf(buf, size, "%s", out.c_str());
++    }
++    return localai_moe_group_small_mode();
++}

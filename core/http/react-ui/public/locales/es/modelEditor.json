@@ -128,19 +128,19 @@
             "options_spec_lookup_cache_dynamic": "Archivo de caché n-gram dinámica",
             "draft_model": "Archivo del modelo borrador",
             "options_spec_max_streams": "Pausar el borrador con más de N flujos",
-            "options_localai_mmq_stream_k_order": "Orden de bloques de la matmul del prompt en CUDA",
-            "options_localai_fa_ncols2": "Relleno de cabezas en la atención del prompt en CUDA",
-            "options_localai_pdl_stage": "Precarga de pesos en CUDA",
-            "options_localai_mmq_few_start": "Inicio de la matmul de pocas filas en CUDA",
-            "options_localai_moe_group_small": "Expertos MoE compartidos en CUDA",
-            "options_localai_drop_page_cache": "Liberar la caché de páginas tras la carga",
-            "options_localai_fast_sample": "Muestreo rápido",
-            "options_localai_graph_arenas": "Un grafo por forma de lote",
-            "options_localai_rdna35_q6k_mmq": "Matmul cuantizado Q6_K en ROCm",
-            "options_localai_rdna35_fa_wmma_nogqa": "Atención del prompt sin GQA en ROCm",
-            "options_localai_metal_moe_fewrow": "Expertos MoE compartidos en Metal",
-            "options_localai_metal_fa_gqa": "Atención de decodificación GQA en Metal",
-            "options_localai_moe_stream": "Motor de streaming MoE",
+            "options_localai_mmq_stream_k_order": "Lectura más rápida de prompts largos",
+            "options_localai_fa_ncols2": "Prompts más rápidos en algunos modelos",
+            "options_localai_pdl_stage": "Respuestas más rápidas en GPU NVIDIA recientes",
+            "options_localai_mmq_few_start": "Respuestas más rápidas con pocas peticiones",
+            "options_localai_moe_group_small": "Modelos mixture-of-experts más rápidos con carga",
+            "options_localai_drop_page_cache": "Liberar la copia extra del modelo en memoria",
+            "options_localai_fast_sample": "Elección más rápida de cada palabra",
+            "options_localai_graph_arenas": "Menos preparación entre palabras",
+            "options_localai_rdna35_q6k_mmq": "Prompts más rápidos para modelos Q6_K en AMD",
+            "options_localai_rdna35_fa_wmma_nogqa": "Prompts más rápidos para más modelos en AMD",
+            "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts más rápidos en Apple",
+            "options_localai_metal_fa_gqa": "Respuestas más rápidas en chats largos en Apple",
+            "options_localai_moe_stream": "Prompts rápidos con modelos que no caben en memoria",
             "options_spec_adaptive": "Longitud de borrador adaptativa"
         },
         "choices": {
@@ -569,9 +569,9 @@
         },
         "more": "Más",
         "groupLeads": {
-            "localai_patches": "Los cambios propios de LocalAI en llama.cpp. Cada uno funciona solo en el hardware que indica y no hace nada en otro. Recomendado deja cada parche en su valor predeterminado; llama.cpp original los desactiva todos, para comparar. El cambio se aplica la próxima vez que se carga el modelo."
+            "localai_patches": "Aceleraciones que LocalAI añade a llama.cpp. En Automático, cada una se usa solo donde ayuda. Elige llama.cpp original para desactivarlas todas y comparar. Un cambio se aplica la próxima vez que se cargue el modelo."
         },
-        "fieldHints": {
+        "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Procesamiento del prompt: cuando una matmul cuantizada tiene más teselas que bloques de GPU, las teselas de columna se recorren en el bucle exterior, de modo que los bloques que leen las mismas filas de pesos las comparten en la L2. Backport de una pull request abierta de llama.cpp. Automático lo usa solo en GB10, donde el procesamiento del prompt fue entre un 2% y un 13% más rápido con micro-batch 256 y 512. Activado lo usa en cualquier GPU NVIDIA, donde las mediciones publicadas en tarjetas dedicadas muestran pérdidas. Desactivado ejecuta el código original. Los resultados difieren ligeramente entre los dos órdenes.",
             "options_localai_fa_ncols2": "Procesamiento del prompt a partir de 32 tokens para modelos cuyos grupos de cabezas requieren mucho relleno (por ejemplo, 5 o 6 cabezas query por cabeza KV): flash attention elige el ancho de tesela con menos relleno. Backport de una pull request abierta de llama.cpp. Automático lo usa solo en GB10, donde el procesamiento del prompt de Qwen3-14B fue entre un 11% y un 13% más rápido. Activado lo usa en cualquier GPU NVIDIA, donde su autor informa de que algunos tamaños de batch y máscaras van a cerca de la mitad de velocidad en una tarjeta dedicada. Desactivado ejecuta el código original.",
             "options_localai_pdl_stage": "El kernel mat-vec cuantizado precarga sus pesos en la L2 antes de esperar al kernel anterior. Decodificación de un 3 % a un 14 % más rápida en GB10 y cerca de un 6 % en Thor, con resultados idénticos.",
@@ -584,11 +584,59 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Los modelos sin atención de consulta agrupada (GQA), como OLMoE, ejecutan la atención del prompt en el kernel WMMA de atención flash. Procesamiento del prompt de un 2 % a un 6 % más rápido con OLMoE en Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelos MoE con expertos Q8_0: de 8 a 31 tokens enviados al mismo experto comparten una sola lectura de sus pesos. OLMoE decodificó de 1,5 a 1,7 veces más rápido con 8 a 16 secuencias.",
             "options_localai_metal_fa_gqa": "La atención de decodificación lee cada elemento K/V una vez para todas las cabezas de consulta de un grupo GQA, desde una KV de 4096 tokens. Hasta 1,10 veces más rápido con un contexto de 32K.",
-            "options_localai_moe_stream": "Cuando un modelo MoE no cabe en memoria, sus expertos se quedan en el archivo del modelo y la caché MoE guarda los que están en uso. Los prompts leen cada experto una vez cada 4096 tokens con varios hilos, en lugar de un fallo de página a la vez. En GB10 los prompts fueron de 1,6 a 1,7 veces más rápidos que con los expertos en la CPU desde el mapeo y de 2,5 a 5 veces más rápidos que desactivado, con la misma salida y la mitad de la RAM máxima. Desactivado lee todo el mapeo como antes.",
+            "options_localai_moe_stream": "Cuando un modelo MoE no cabe en memoria, sus expertos se quedan en el archivo del modelo y la caché MoE guarda los que están en uso. Los prompts leen cada experto una vez cada 4096 tokens con varios hilos, en lugar de un fallo de página a la vez. En GB10 los prompts fueron de 1,6 a 1,7 veces más rápidos que con los expertos en la CPU desde el mapeo y de 2,5 a 5 veces más rápidos que desactivado, con la misma salida y la mitad de la RAM máxima. Desactivado lee todo el mapeo como antes."
+        },
+        "fieldHints": {
+            "options_localai_mmq_stream_k_order": "El modelo empieza a responder algo antes con prompts largos; en Automático solo se usa en NVIDIA GB10 (DGX Spark). Desactívalo si necesitas resultados idénticos a los de no usarlo, porque pueden variar muy poco.",
+            "options_localai_fa_ncols2": "Algunos modelos, como Qwen3-14B, leen antes tu prompt; en Automático solo se usa en NVIDIA GB10 (DGX Spark). Desactívalo si los prompts van más lentos, algo posible en otras tarjetas NVIDIA.",
+            "options_localai_pdl_stage": "Las respuestas se escriben más rápido, con resultados idénticos. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_mmq_few_start": "Las respuestas son más rápidas cuando hay unas pocas peticiones a la vez en NVIDIA GB10 o Thor. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_moe_group_small": "Algunos modelos mixture-of-experts, como gpt-oss, responden antes a varias peticiones a la vez. Déjalo en Automático: Activado lo fuerza en todas partes y puede ir más lento, y Desactivado lo apaga.",
+            "options_localai_drop_page_cache": "Donde el procesador y la GPU comparten memoria, cabe un modelo o contexto más grande. Desactívalo si recargas a menudo el mismo modelo y quieres que arranque antes.",
+            "options_localai_fast_sample": "Las respuestas se escriben algo más rápido, eligiendo las mismas palabras. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_graph_arenas": "Las respuestas llegan algo antes, sobre todo con un modelo borrador. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_rdna35_q6k_mmq": "Los prompts se leen antes con archivos Q6_K en gráficos AMD RDNA3.5, como Strix Halo. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Algunos modelos, como OLMoE, leen los prompts algo antes en gráficos AMD RDNA3.5. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_metal_moe_fewrow": "Los modelos mixture-of-experts en formato Q8_0 responden antes a muchas peticiones en GPU Apple. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_metal_fa_gqa": "En GPU Apple las respuestas son más rápidas cuando el chat o documento es largo. Desactívalo solo para comparar velocidades o buscar un problema.",
+            "options_localai_moe_stream": "Los modelos mixture-of-experts que funcionan en parte desde disco leen antes los prompts y usan menos memoria. Desactívalo solo para comparar velocidades o buscar un problema.",
             "options_fit_stream": "Qué hacer cuando el modelo no cabe en la memoria del sistema. Automático lee los expertos del SSD solo cuando el modelo no cabe en la memoria. Activado los lee siempre del SSD. Desactivado se niega a cargar un modelo así, con un error claro, en lugar de leer del SSD. El valor predeterminado de toda la instancia es la variable de entorno LOCALAI_FIT_STREAM, y este ajuste tiene prioridad. El streaming solo lee del SSD y nunca escribe en él."
         },
         "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada.",
         "patches": {
+            "environment": {
+              "off": "El entorno del servidor lo fija en Desactivado ({{env}}). El ajuste del modelo no tiene efecto.",
+              "on": "El entorno del servidor lo fija en Activado ({{env}}). El ajuste del modelo no tiene efecto."
+            },
+            "backToAutomatic": "Volver a Automático",
+            "override": {
+              "off": "Desactivado para este modelo.",
+              "on": "Activado para este modelo."
+            },
+            "auto": {
+              "plain": "Automático",
+              "unused": "Automático: sin uso en este hardware",
+              "unusedMmap": "Automático: no se usa con mmap",
+              "onTypes": "Automático: activado para expertos {{types}}",
+              "offHardware": "Automático: desactivado en este hardware",
+              "onHardware": "Automático: activado en este hardware",
+              "offGpu": "Automático: desactivado en esta GPU",
+              "onGpu": "Automático: activado en esta GPU"
+            },
+            "unused": "Sin uso en este hardware ({{count}})",
+            "all": "Todos los interruptores ({{count}})",
+            "forHardware": "Interruptores para este hardware ({{count}})",
+            "forGpu": "Interruptores para esta GPU ({{count}})",
+            "setHere": "Fijados en este modelo: {{count}}.",
+            "counts": "Modelo cargado: {{on}} activados, {{off}} desactivados, {{unused}} sin uso.",
+            "notLoaded": "Cargue el modelo para ver qué se aplica a esta GPU.",
+            "memory": {
+              "separate": "{{name}}, memoria de GPU propia",
+              "shared": "{{name}}, memoria compartida"
+            },
+            "detected": "Detectado: {{devices}}",
+            "unusedHere": "No se usan aquí ({{count}})",
+            "mmapNote": "No se usa porque el archivo del modelo está mapeado en memoria (mmap). Solo libera memoria cuando el modelo se lee en memoria.",
             "title": "Perfil"
         }
     }

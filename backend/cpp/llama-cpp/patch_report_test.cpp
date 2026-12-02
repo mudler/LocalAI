@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT
+
+#include "patch_report.h"
+
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+
+static int failures = 0;
+
+#define EXPECT(cond)                                                     \
+    do {                                                                 \
+        if (!(cond)) {                                                   \
+            std::fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            failures++;                                                  \
+        }                                                                \
+    } while (0)
+
+using llama_grpc::build_engine_defaults;
+using llama_grpc::report_device;
+
+static llama_grpc::env_lookup env_of(const std::map<std::string, std::string> & vars) {
+    return [vars](const char * name) -> const char * {
+        const auto it = vars.find(name);
+        return it == vars.end() ? nullptr : it->second.c_str();
+    };
+}
+
+static const nlohmann::json * find_switch(const nlohmann::json & r, const char * option) {
+    for (const auto & s : r["switches"]) {
+        if (s["option"] == option) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+static std::string state_of(const nlohmann::json & r, const char * option) {
+    const auto * s = find_switch(r, option);
+    return s == nullptr ? "absent" : s->value("state", std::string());
+}
+
+// A CUDA report as patches/0090 writes it for one GB10.
+static nlohmann::json gb10_report() {
+    return nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GB10","arch":"sm_121","integrated":true,
+        "switches":{"localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
+        "localai_moe_group_small":{"state":"on","detail":"q5_0,mxfp4"},
+        "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},
+        "localai_rdna35_q6k_mmq":{"state":"not_used"},"localai_rdna35_fa_wmma_nogqa":{"state":"not_used"}}}]})");
+}
+
+int main() {
+    // Every switch has a rule, so a new switch cannot be left out by accident.
+    for (const auto & s : llama_grpc::patch_switches) {
+        EXPECT(llama_grpc::report_rule_of(s.option) != llama_grpc::report_rule::unknown);
+    }
+
+    // Device names to report indices.
+    EXPECT(llama_grpc::report_cuda_index({"CUDA0", "CUDA", "", false}) == 0);
+    EXPECT(llama_grpc::report_cuda_index({"CUDA12", "CUDA", "", false}) == 12);
+    EXPECT(llama_grpc::report_cuda_index({"ROCm1", "ROCm", "", false}) == 1);
+    EXPECT(llama_grpc::report_cuda_index({"Vulkan0", "Vulkan", "", false}) == -1);
+    EXPECT(llama_grpc::report_cuda_index({"CUDA", "CUDA", "", false}) == -1);
+
+    // GB10: the CUDA patches answer for themselves, the shared memory turns
+    // 0020 on, the Metal patches are not used.
+    {
+        const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(r["devices"].size() == 1);
+        EXPECT(r["devices"][0]["name"] == "NVIDIA GB10");
+        EXPECT(r["devices"][0]["memory"] == "shared");
+        EXPECT(r["devices"][0]["generation"] == "sm_121");
+        EXPECT(r["devices"][0]["backend"] == "CUDA");
+        EXPECT(state_of(r, "localai_pdl_stage") == "on");
+        EXPECT(state_of(r, "localai_moe_group_small") == "on");
+        EXPECT(find_switch(r, "localai_moe_group_small")->value("detail", std::string()) == "q5_0,mxfp4");
+        EXPECT(state_of(r, "localai_rdna35_q6k_mmq") == "not_used");
+        EXPECT(state_of(r, "localai_drop_page_cache") == "on");
+        EXPECT(state_of(r, "localai_fast_sample") == "on");
+        EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");
+        EXPECT(state_of(r, "localai_mmq_stream_k_order") == "on");
+        EXPECT(state_of(r, "localai_fa_ncols2") == "off");
+        EXPECT(state_of(r, "localai_moe_stream") == "on");
+        EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
+    }
+
+    // 0020 under mmap: the loader skips it, whatever the switch says.
+    {
+        const auto mapped = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}), "mmap");
+        EXPECT(state_of(mapped, "localai_drop_page_cache") == "not_used");
+        EXPECT(find_switch(mapped, "localai_drop_page_cache")->value("detail", std::string()) == "mmap");
+        const auto read = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}), "none");
+        EXPECT(state_of(read, "localai_drop_page_cache") == "on");
+        EXPECT(llama_grpc::report_load_mapped("auto") == 1);
+        EXPECT(llama_grpc::report_load_mapped("dio") == 0);
+        EXPECT(llama_grpc::report_load_mapped("") == -1);
+    }
+
+    // A discrete card: separate memory, 0020 not used.
+    {
+        const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GeForce RTX 5090","arch":"sm_120","integrated":false,
+            "switches":{"localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"not_used"},
+            "localai_moe_group_small":{"state":"off"}}}]})");
+        const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, rep, {}, env_of({}));
+        EXPECT(r["devices"][0]["memory"] == "separate");
+        EXPECT(state_of(r, "localai_mmq_few_start") == "not_used");
+        EXPECT(state_of(r, "localai_moe_group_small") == "off");
+        EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
+        // a switch the report does not name stays not used
+        EXPECT(state_of(r, "localai_rdna35_q6k_mmq") == "not_used");
+    }
+
+    // Two GPUs: a patch on for one of them is on for the load.
+    {
+        const auto rep = nlohmann::json::parse(R"({"devices":[
+            {"index":0,"name":"A","arch":"sm_86","integrated":false,"switches":{"localai_pdl_stage":{"state":"not_used"}}},
+            {"index":1,"name":"B","arch":"sm_90","integrated":false,"switches":{"localai_pdl_stage":{"state":"on"}}}]})");
+        const auto r = build_engine_defaults({{"CUDA0", "CUDA", "A", false}, {"CUDA1", "CUDA", "B", false}}, rep, {}, env_of({}));
+        EXPECT(r["devices"].size() == 2);
+        EXPECT(state_of(r, "localai_pdl_stage") == "on");
+    }
+
+    // A CUDA device but no report (a fork without patches/0090): the CUDA
+    // switches are unknown and left out, the others still answer.
+    {
+        const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, nullptr, {}, env_of({}));
+        EXPECT(state_of(r, "localai_pdl_stage") == "absent");
+        EXPECT(state_of(r, "localai_fast_sample") == "on");
+        EXPECT(r["devices"][0]["memory"] == "shared");
+        EXPECT(!r["devices"][0].contains("generation"));
+    }
+
+    // Metal: shared memory, the Metal patches on, the CUDA ones not used.
+    {
+        const auto r = build_engine_defaults({{"MTL0", "Metal", "Apple M4 Max", false}}, nullptr, {}, env_of({}));
+        EXPECT(r["devices"][0]["memory"] == "shared");
+        EXPECT(state_of(r, "localai_metal_moe_fewrow") == "on");
+        EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
+        // ggml calls a Metal device GPU, not IGPU, so 0020 does not run there
+        EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
+    }
+
+    // CPU only: no devices, only the backend-wide patches run.
+    {
+        const auto r = build_engine_defaults({}, nullptr, {}, env_of({}));
+        EXPECT(r["devices"].empty());
+        EXPECT(state_of(r, "localai_fast_sample") == "on");
+        EXPECT(state_of(r, "localai_graph_arenas") == "on");
+        EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
+        EXPECT(state_of(r, "localai_moe_stream") == "not_used");
+        EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
+    }
+
+    // Switched off by the model option or the environment, and who set it.
+    {
+        const llama_grpc::switch_origin origin = {
+            {"localai_fast_sample", "model"}, {"localai_metal_fa_gqa", "environment"},
+        };
+        const auto r = build_engine_defaults({{"MTL0", "Metal", "Apple M4", false}}, nullptr, origin,
+            env_of({{"LLAMA_LOCALAI_FAST_SAMPLE", "0"}, {"LLAMA_LOCALAI_METAL_FA_GQA", "0"}, {"LLAMA_LOCALAI_GRAPH_ARENAS", "1"}}));
+        EXPECT(state_of(r, "localai_fast_sample") == "off");
+        EXPECT(find_switch(r, "localai_fast_sample")->value("set_by", std::string()) == "model");
+        EXPECT(state_of(r, "localai_metal_fa_gqa") == "off");
+        EXPECT(find_switch(r, "localai_metal_fa_gqa")->value("set_by", std::string()) == "environment");
+        EXPECT(state_of(r, "localai_graph_arenas") == "on");
+    }
+
+    if (failures > 0) {
+        std::fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("patch_report_test: OK\n");
+    return 0;
+}

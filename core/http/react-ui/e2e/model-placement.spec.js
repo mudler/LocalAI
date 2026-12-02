@@ -57,16 +57,23 @@ test.describe('Placement - modes', () => {
   test('Auto is the recommended choice and, for a loaded model, says what llama.cpp fitted', async ({ page }) => {
     await loaded(page, { status: 'adjusted', auto_layers: true, gpu_layers: 30, total_layers: 40, expert_host_layers: 10, context_size: 8192, context_requested: 8192 })
     await expect(mode(page, 'auto')).toContainText('Auto (recommended)')
-    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto: 30/40 layers on the GPU, experts of 10 layers in system memory.')
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Placement chosen by llama.cpp: 30 of 40 layers on the GPU, experts of 10 layers in system memory.')
     await expect(page.getByTestId('placement-streaming')).toHaveCount(0)
     // Only for Auto: a placement set by hand is not what fit chose.
     await mode(page, 'custom').click()
     await expect(page.getByTestId('placement-autofit')).toHaveCount(0)
   })
 
+  test('on Auto, a model that is not loaded says how to see its placement', async ({ page }) => {
+    await setup(page)
+    await expect(page.getByTestId('placement-autofit-unloaded')).toHaveText('Load the model to see where llama.cpp places it.')
+    await mode(page, 'custom').click()
+    await expect(page.getByTestId('placement-autofit-unloaded')).toHaveCount(0)
+  })
+
   test('a fit that changed nothing says every layer is on the GPU', async ({ page }) => {
     await loaded(page, { status: 'unchanged', auto_layers: true, gpu_layers: 41, total_layers: 41, expert_host_layers: 0, context_size: 8192, context_requested: 8192 })
-    await expect(page.getByTestId('placement-autofit')).toHaveText('Auto: all 41 layers on the GPU.')
+    await expect(page.getByTestId('placement-autofit')).toHaveText('Placement chosen by llama.cpp: all 41 layers on the GPU.')
   })
 
   test('a fit that gave up says why in a plain line', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
-import { Segmented, Slider, Tag } from '../../ui'
+import { Button, Segmented, Slider, Tag } from '../../ui'
 import Icon from '../../Icon'
 import { namedChoice, readItem, validate } from '../../../utils/engineSettings'
 import { choiceWords, fieldLabel } from './labels'
@@ -25,6 +25,20 @@ function defaultLabel(t, item) {
   return t('engineSettings.defaultIs', { value: choiceWords(t, String(d)) })
 }
 
+// The words of the unset choice of a speed patch switch, from what the loaded
+// model reported. Null keeps the schema's default words.
+function automaticLabel(t, language, patch) {
+  const r = patch.report
+  if (!r) return null
+  if (r.kind === 'unused') return t(`engineSettings.patches.auto.${r.reason === 'mmap' ? 'unusedMmap' : 'unused'}`)
+  if (r.kind !== 'auto') return t('engineSettings.patches.auto.plain')
+  if (r.state === 'on' && r.types.length) {
+    const types = new Intl.ListFormat(language, { type: 'conjunction' }).format(r.types)
+    return t('engineSettings.patches.auto.onTypes', { types })
+  }
+  return t(`engineSettings.patches.auto.${r.state}${patch.gpu ? 'Gpu' : 'Hardware'}`)
+}
+
 // One engine setting: a label, the control its type asks for, the
 // command-line flag and the server's description. Typed text that does not
 // validate stays in the box, is marked, and is not written.
@@ -33,8 +47,10 @@ function defaultLabel(t, item) {
 //   values      the editor's flat values
 //   onWrite     (item, value) => void; undefined unsets the setting
 //   onValidity  (id, ok) => void
-export default function RuntimeField({ item, values, onWrite, onValidity, readOnly }) {
-  const { t } = useTranslation('modelEditor')
+//   patch       for a speed patch switch: { report, gpu }, where report is
+//               what the loaded model said (utils/engineDefaults switchReport)
+export default function RuntimeField({ item, values, onWrite, onValidity, readOnly, patch = null }) {
+  const { t, i18n } = useTranslation('modelEditor')
   const value = readItem(values, item)
   const id = `rt-${item.id.replace(/\./g, '-')}`
   const label = fieldLabel(t, item)
@@ -74,20 +90,29 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const errorId = `${id}-error`
   // A translated hint when there is one; else the server's words.
   const doc = item.doc ? t(`engineSettings.fieldHints.${item.id.replace(/\./g, '_')}`, { defaultValue: item.doc }) : ''
+  // A speed patch switch shows plain words and keeps the technical ones, the
+  // schema's, behind More.
+  const details = patch ? t(`engineSettings.fieldDetails.${item.id.replace(/\./g, '_')}`, { defaultValue: '' }) : ''
   const hint = (
     <div className="dk-hint rt-field__hint" id={hintId}>
       {item.flag && <code className="rt-flag rt-flag--hint" data-testid={`${id}-flag`}>{item.flag}</code>}
       {item.env && <code className="rt-flag rt-flag--hint" data-testid={`${id}-env`}>{item.env}</code>}
-      {doc && <MoreText text={doc} />}
+      {patch && <code className="rt-flag rt-flag--hint" data-testid={`${id}-option`}>{item.option}</code>}
+      {doc && <MoreText text={doc} rest={details} />}
     </div>
   )
   // The hardware a setting changes, so nobody expects a Metal switch to do
   // anything on CUDA.
-  const hardware = item.hardware && (
+  // A switch the report places on this hardware needs no tag.
+  const mmapped = patch?.report?.reason === 'mmap'
+  const placed = patch?.report && (patch.report.kind !== 'unused' || mmapped)
+  const hardware = item.hardware && !placed && (
     <Tag icon="cpu" title={t('engineSettings.hardware', { hardware: item.hardware })} testId={`${id}-hardware`}>
       {item.hardware}
     </Tag>
   )
+  const environment = patch?.report?.kind === 'environment' ? patch.report : null
+  const automatic = patch ? automaticLabel(t, i18n.language, patch) : null
   const describedBy = error ? `${hintId} ${errorId}` : hintId
 
   const numberBox = (extra = {}) => (
@@ -138,7 +163,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
     )
   } else if (item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)) {
     const options = item.type === 'bool'
-      ? [{ id: '', label: defaultLabel(t, item) }, { id: 'true', label: t('engineSettings.on') }, { id: 'false', label: t('engineSettings.off') }]
+      ? [{ id: '', label: automatic || defaultLabel(t, item) }, { id: 'true', label: t('engineSettings.on') }, { id: 'false', label: t('engineSettings.off') }]
       : [{ id: '', label: defaultLabel(t, item) }, ...item.enum.map(v => ({ id: v, label: choiceWords(t, v) }))]
     const current = value === undefined ? '' : String(value)
     control = (
@@ -146,7 +171,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
         mode="radio"
         labelledBy={`${id}-label`}
         value={current}
-        options={options.map(o => ({ ...o, disabled: readOnly }))}
+        options={options.map(o => ({ ...o, disabled: readOnly || Boolean(environment) }))}
         onChange={next => {
           if (readOnly) return
           onWrite(item, next === '' ? undefined : item.type === 'bool' ? next === 'true' : next)
@@ -224,6 +249,28 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
           ? <span className="dk-label" id={`${id}-label`}>{label}</span>
           : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
       {control}
+      {environment && (
+        <p className="rt-override rt-override--note" data-testid={`${id}-environment`}>
+          <Icon name="lock" />
+          <span>{t(`engineSettings.patches.environment.${environment.state}`, { env: item.env })}</span>
+        </p>
+      )}
+      {mmapped && (
+        <p className="rt-override rt-override--note" data-testid={`${id}-mmap`}>
+          <Icon name="info" />
+          <span>{t('engineSettings.patches.mmapNote')}</span>
+        </p>
+      )}
+      {patch && value !== undefined && (
+        <p className="rt-override" data-testid={`${id}-override`}>
+          {!environment && <span>{t(`engineSettings.patches.override.${value ? 'on' : 'off'}`)}</span>}
+          {!readOnly && (
+            <Button size="sm" variant="ghost" icon="undo" onClick={() => onWrite(item, undefined)} data-testid={`${id}-automatic`}>
+              {t('engineSettings.patches.backToAutomatic')}
+            </Button>
+          )}
+        </p>
+      )}
       {error && <p className="dk-field-error" id={errorId} role="alert" data-testid={`${id}-error`}><Icon name="alert-circle" />{error}</p>}
       {hint}
     </div>

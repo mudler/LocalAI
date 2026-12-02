@@ -117,7 +117,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_rdna35_fa_wmma_nogqa': 'AMD ROCm, RDNA3.5',
     'options.localai_metal_moe_fewrow': 'Apple Metal',
     'options.localai_metal_fa_gqa': 'Apple Metal',
-    'options.localai_moe_stream': 'GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk',
+    'options.localai_moe_stream': 'Any GPU, for mixture-of-experts models that run partly from disk',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')

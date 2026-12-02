@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { refreshLoadedModels } from './useLoadedModel'
 import { useTranslation } from 'react-i18next'
 import { backendControlApi, modelsApi } from '../utils/api'
 import { deleteModel as deleteAndWatch } from '../utils/modelDelete'
@@ -39,6 +40,7 @@ export function useModelActions({ addToast, afterAction }) {
       // result that gives [message, tone].
       const [message, tone] = typeof successMessage === 'function' ? successMessage(result) : [successMessage, 'success']
       if (message) addToast(message, tone)
+      refreshLoadedModels()
       await after.current?.()
       return true
     } catch (err) {

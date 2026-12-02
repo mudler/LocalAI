@@ -295,9 +295,9 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   setting out of the file. A value that does not fit the type or the range is
   marked, and **Save** stays off until you correct it.
 - **Drafting (speculative decoding).** See [Drafting](#drafting).
-- **LocalAI speed patches.** A **Profile** choice (**Recommended** or
-  **Upstream llama.cpp**) and one switch for each speed patch of LocalAI's
-  llama.cpp that can be turned off. See
+- **LocalAI speed patches.** What the loaded model detected, a **Profile**
+  choice (**Recommended** or **Upstream llama.cpp**) and, folded, one switch for
+  each speed patch of LocalAI's llama.cpp that can be turned off. See
   [LocalAI speed patches](#localai-speed-patches).
 - **Load mode.** One choice for `mmap`, `mmlock` and `direct_io`, as in the
   load mode table.
@@ -400,12 +400,48 @@ new one does not list, as the other Quick setup choices do.
 
 LocalAI builds llama.cpp with some patches of its own
 (`backend/cpp/llama-cpp/PATCHES.md`). A patch that can be turned off has a
-switch in the **LocalAI speed patches** group. Each switch shows the hardware
-it applies to: elsewhere it does nothing, so a Metal switch has no effect on
-CUDA, and a ROCm switch has no effect on any other GPU. **Default** keeps the
-option out of the file and the patch default applies; **On** and **Off** write
-the option. Turn on **Show llama.cpp flags** to see the environment variable of
-each switch.
+switch in the **LocalAI speed patches** group. A switch works only on the
+hardware of the table below: elsewhere it does nothing, so a Metal switch has
+no effect on CUDA, and a ROCm switch has no effect on any other GPU.
+
+You do not have to set anything. While the model is loaded, the group shows what
+llama.cpp detected (for example "Detected: NVIDIA GB10, shared memory
+(sm_121)") and the first choice of each switch says what happens on that
+hardware:
+
+| Choice reads | Meaning |
+|---|---|
+| **Automatic: on for this GPU** | No switch is set, and the patch runs for this load. |
+| **Automatic: off for this GPU** | No switch is set, and the upstream code runs. |
+| **Automatic: on for MXFP4 and Q5_0 experts** | The patch runs only for these weight types. |
+| **Automatic: not used on this hardware** | This hardware has nothing that the patch changes. |
+| **Automatic: not used with mmap** | The model file is memory-mapped (`mmap`), so there is no extra copy to free. The switch frees memory only when the model is read into memory. |
+| **Automatic** | The model set the switch when it loaded, so the load did not report what Automatic does. |
+
+The words come from `loaded_models[].engine_defaults` in
+[`GET /system`]({{%relref "/reference/system-info" %}}). When the model is not
+loaded, the group asks you to load it. Then, and when the backend reports
+nothing, the first choice shows the default of the patch, for example
+**Default (On)**, and each switch shows the hardware it applies to. After you
+save a model, the editor reads the report again every 2 seconds until the
+reloaded model reports something new: for up to a minute, or, when the model
+was loaded and goes away to reload, for up to 5 minutes from then.
+
+Each switch has a short description of what you get and when to turn it off.
+**More** shows the technical details, the same as in the table below.
+
+The switches are folded. With a report, the switches for the detected hardware
+come first, and the others are under **Not used on this hardware** (**Not used
+here** when one of them is ruled out by the load mode). The list
+opens by itself when the model sets some switches one by one, or when the server
+environment sets one.
+
+The first choice keeps the option out of the file and the patch default applies;
+**On** and **Off** write the option. A switch that you set shows **Back to
+Automatic**, which removes the option. A switch that an `LLAMA_LOCALAI_*`
+variable sets is locked: the model option cannot override the environment. Turn
+on **Show llama.cpp flags** to see the option name and the environment variable
+of each switch.
 
 You do not have to choose. The **Profile** choice at the top of the group
 shows which setup the model has:
@@ -426,34 +462,34 @@ settings the profile changed, with **Undo**.
 
 | Switch | Option | Environment variable | Default | Hardware | What it does |
 |---|---|---|---|---|---|
-| CUDA prompt matmul tile order | `localai_mmq_stream_k_order` | `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER` | auto | NVIDIA CUDA | Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders. |
-| CUDA prompt attention head padding | `localai_fa_ncols2` | `LLAMA_LOCALAI_FA_NCOLS2` | auto | NVIDIA CUDA | Prompt processing from 32 tokens up for models whose attention head groups pad badly (5 or 6 query heads per KV head, for example): flash attention picks the tile width with the least padding. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where Qwen3-14B prompt processing was 11% to 13% faster. On runs it on every NVIDIA GPU, where its author reports some batch sizes and masks at about half speed on a discrete card. Off runs the upstream code. |
-| CUDA weight prefetch | `localai_pdl_stage` | `LLAMA_LOCALAI_PDL_STAGE` | on | NVIDIA CUDA, Hopper and newer | The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results. |
-| CUDA few-row matmul start | `localai_mmq_few_start` | `LLAMA_LOCALAI_MMQ_FEW_START` | on | NVIDIA GB10 and Thor | With 2 to 8 tokens in a step (decoding sequences or a verify window), quantized matmuls move from the mat-vec kernel to the few-row MMQ kernel at the column count that measured fastest on each GPU. GB10: Qwen3-8B and Llama-3.1-8B Q4_K_M decoded 4% faster with 2 streams. Thor: 12% faster with 2 streams and 28% with 3. |
-| CUDA MoE expert sharing | `localai_moe_group_small` | `LLAMA_LOCALAI_MOE_GROUP_SMALL` | auto | NVIDIA CUDA | MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 and Q5_0 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code. |
-| Free the page cache after load | `localai_drop_page_cache` | `LLAMA_LOCALAI_DROP_PAGE_CACHE` | on | Linux, GPU that shares memory with the CPU | On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. Speed does not change. Loading the same model again reads the file from disk. |
-| Fast sampling | `localai_fast_sample` | `LLAMA_LOCALAI_FAST_SAMPLE` | on | Every backend | Sampling takes the largest logits straight from the output row instead of building and sorting a candidate list over the whole vocabulary. The sampled tokens are the same. Decode 2.7% to 3.8% faster on GB10 with Qwen3-8B at 1 and 8 streams; on Thor the change is within noise. |
-| Graph per batch shape | `localai_graph_arenas` | `LLAMA_LOCALAI_GRAPH_ARENAS` | on | Every backend | Decode and speculative verify steps keep the graph of each batch shape instead of rebuilding it whenever the number of streams or drafted tokens changes. Backport of an open llama.cpp pull request. With a draft model, decode 5% to 8% faster on GB10 with Qwen3-8B; plain and MTP decode unchanged or faster. |
-| ROCm Q6_K quantized matmul | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. |
-| ROCm prompt attention without GQA | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
-| Metal MoE expert sharing | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
-| Metal GQA decode attention | `localai_metal_fa_gqa` | `LLAMA_LOCALAI_METAL_FA_GQA` | on | Apple Metal | Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context. |
-| MoE streaming engine | `localai_moe_stream` | `LLAMA_LOCALAI_MOE_STREAM` | on | GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk | When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before. See [MoE streaming]({{%relref "/models/moe-streaming" %}}). |
+| Quicker reading of long prompts | `localai_mmq_stream_k_order` | `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER` | auto | NVIDIA CUDA | Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders. |
+| Quicker prompt reading for some model designs | `localai_fa_ncols2` | `LLAMA_LOCALAI_FA_NCOLS2` | auto | NVIDIA CUDA | Prompt processing from 32 tokens up for models whose attention head groups pad badly (5 or 6 query heads per KV head, for example): flash attention picks the tile width with the least padding. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where Qwen3-14B prompt processing was 11% to 13% faster. On runs it on every NVIDIA GPU, where its author reports some batch sizes and masks at about half speed on a discrete card. Off runs the upstream code. |
+| Faster replies on newer NVIDIA GPUs | `localai_pdl_stage` | `LLAMA_LOCALAI_PDL_STAGE` | on | NVIDIA CUDA, Hopper and newer | The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results. |
+| Faster replies with a few requests at once | `localai_mmq_few_start` | `LLAMA_LOCALAI_MMQ_FEW_START` | on | NVIDIA GB10 and Thor | With 2 to 8 tokens in a step (decoding sequences or a verify window), quantized matmuls move from the mat-vec kernel to the few-row MMQ kernel at the column count that measured fastest on each GPU. GB10: Qwen3-8B and Llama-3.1-8B Q4_K_M decoded 4% faster with 2 streams. Thor: 12% faster with 2 streams and 28% with 3. |
+| Faster mixture-of-experts models under load | `localai_moe_group_small` | `LLAMA_LOCALAI_MOE_GROUP_SMALL` | auto | NVIDIA CUDA | MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 and Q5_0 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code. |
+| Free the extra copy of the model in memory | `localai_drop_page_cache` | `LLAMA_LOCALAI_DROP_PAGE_CACHE` | on | Linux, GPU that shares memory with the CPU | On a GPU that shares memory with the CPU, a model that is read from its file leaves a second copy of the weights in the page cache. This drops that copy while the model loads, so the weights take their memory once and a bigger model or context fits. Speed does not change. Loading the same model again reads the file from disk. |
+| Faster choice of each next word | `localai_fast_sample` | `LLAMA_LOCALAI_FAST_SAMPLE` | on | Every backend | Sampling takes the largest logits straight from the output row instead of building and sorting a candidate list over the whole vocabulary. The sampled tokens are the same. Decode 2.7% to 3.8% faster on GB10 with Qwen3-8B at 1 and 8 streams; on Thor the change is within noise. |
+| Less preparation work between words | `localai_graph_arenas` | `LLAMA_LOCALAI_GRAPH_ARENAS` | on | Every backend | Decode and speculative verify steps keep the graph of each batch shape instead of rebuilding it whenever the number of streams or drafted tokens changes. Backport of an open llama.cpp pull request. With a draft model, decode 5% to 8% faster on GB10 with Qwen3-8B; plain and MTP decode unchanged or faster. |
+| Quicker prompt reading for Q6_K models on AMD | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. |
+| Quicker prompt reading for more models on AMD | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
+| Faster mixture-of-experts models on Apple | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
+| Faster replies in long chats on Apple | `localai_metal_fa_gqa` | `LLAMA_LOCALAI_METAL_FA_GQA` | on | Apple Metal | Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context. |
+| Faster prompts for models too big for memory | `localai_moe_stream` | `LLAMA_LOCALAI_MOE_STREAM` | on | Any GPU, for mixture-of-experts models that run partly from disk | When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before. See [MoE streaming]({{%relref "/models/moe-streaming" %}}). |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
-The default of **CUDA prompt matmul tile order** and **CUDA prompt attention
-head padding** is **Auto**: LocalAI runs them only on a GB10 (DGX Spark), where
-it measured them faster. Published llama.cpp runs on discrete NVIDIA cards show
+The default of **Quicker reading of long prompts** and
+**Quicker prompt reading for some model designs** is **Auto**:
+LocalAI runs them only on a GB10 (DGX Spark), where it measured them faster. Published llama.cpp runs on discrete NVIDIA cards show
 some cases slower with them, and LocalAI has not measured a discrete card.
 **On** runs the patch on every NVIDIA GPU; **Off** runs the upstream code
 everywhere. If you try **On** on a discrete card, compare prompt processing
 speed with **Off**.
 
-The default of **CUDA MoE expert sharing** is **Auto**, not on. The patch is
+The default of **Faster mixture-of-experts models under load** is **Auto**, not on. The patch is
 faster only for MXFP4 and Q5_0 experts on a GB10 (DGX Spark), so those are the cases
 Auto turns it on for. On a Thor it was slower for every type, and on a GB10
 slower for Q2_K and IQ4_XS, so **On** is for testing: it runs the patch for

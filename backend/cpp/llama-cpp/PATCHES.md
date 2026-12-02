@@ -56,6 +56,7 @@ description. `patch` ignores all of it.
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
 | `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload and turns off 0083. Rules below. |
 | `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
+| `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 
 ## Runtime switches
 
@@ -74,6 +75,13 @@ An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012 and 0016
 are `auto` when unset (on only where they measured faster), so `true` forces
 them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
+
+After a load the backend reports what each switch does on the model's
+devices (`engine_defaults`, `patch_report.h`, "Rules for 0090" below): on, off
+or not used on this hardware, and who set it. A new switch needs a rule in
+`report_rule_of` too (`patch_report_test` fails without one), and a CUDA or HIP
+switch a line in `localai-patch-report.cu` of 0090 that asks the patch's own
+code.
 
 The model editor has a Profile choice over all the switches (`patchProfiles`
 in `patches.go`): Recommended leaves every switch unset, Upstream llama.cpp
@@ -2095,6 +2103,36 @@ Drop it when the pin contains an equivalent: watch ggml-org/llama.cpp#30728
 (Metal GQA vec decode) or any upstream vec kernel that reads K/V once per
 GQA group. `upstream-watch.sh` probes for `FA_VEC_GQA` or a `_gqa` vec
 pipeline.
+
+## Rules for 0090 (patch report)
+
+LocalAI sets as little as it can and lets the patches pick their defaults per
+GPU. 0090 makes that visible without a GPU table in LocalAI: the answer for each
+CUDA or HIP switch comes from the patch's own code.
+
+| Switch | How 0090 answers |
+|---|---|
+| 0010 `localai_mmq_stream_k_order`, 0012 `localai_fa_ncols2` | `localai_mmq_stream_k_order_enabled(cc)` and `localai_fa_ncols2_enabled(cc)` on an NVIDIA GPU, the test of their hooks in `mmq.cuh` and `fattn.cu`; on Automatic they are on for GB10 and off elsewhere |
+| 0014 `localai_pdl_stage` | `localai_pdl_stage_mode()`; runs where ggml uses PDL: NVIDIA, Hopper or newer, `GGML_CUDA_USE_PDL` in the build and a Hopper or newer kernel compiled (`ggml_cuda_highest_compiled_arch`) |
+| 0015 `localai_mmq_few_start` | `localai_mmq_few_start_enabled()`, then `localai_mmq_few_start_min_ncols()` asked with the upstream starts 2 and 9 for Q4_K, Q8_0, Q4_0 and Q6_K: on when it changes one of them for this GPU |
+| 0016 `localai_moe_group_small` | `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
+| 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
+
+The report is built once per process, after the switches are set and the model
+is loaded. A change to the GPU test of one of these patches must change its line
+in `localai-patch-report.cu`. `patch_report.h` adds the devices of the model
+(ggml device type IGPU, or a Metal device, is `shared` memory) and the rules of
+the switches without a GPU test:
+
+| Switch | Rule |
+|---|---|
+| 0020 `localai_drop_page_cache` | on Linux with an integrated GPU (ggml device type IGPU), the test of its hook; Metal is GPU, not IGPU. When the memory fit's `load_mode` maps the file (`mmap`, `mmap+mlock`, `auto`), `not_used` with detail `mmap`: the loader drops the page cache only when it reads the file |
+| 0021, 0022 | every backend |
+| 0070, 0071 | a Metal device |
+| 0082 `localai_moe_stream` | any GPU (it acts only when a MoE model is streamed) |
+
+A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
+so those switches are left out and the editor shows the plain default.
 
 ## Rules for 0002
 

@@ -120,7 +120,7 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Option: "localai_moe_stream", Env: "LLAMA_LOCALAI_MOE_STREAM",
-		Patch: "0082-moe-stream-prefill.patch", Default: PatchOn, Hardware: "GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk",
+		Patch: "0082-moe-stream-prefill.patch", Default: PatchOn, Hardware: "Any GPU, for mixture-of-experts models that run partly from disk",
 		Doc: "When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; " +
 			"prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. " +
 			"On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before.",

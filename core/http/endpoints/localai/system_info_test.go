@@ -181,3 +181,66 @@ var _ = Describe("SystemInformations memory fit", func() {
 		Expect(fits(nil, local)["local"]).To(BeNil())
 	})
 })
+
+var _ = Describe("SystemInformations engine defaults", func() {
+	const report = `{"devices":[{"name":"NVIDIA GB10","backend":"CUDA","memory":"shared","generation":"sm_121"}],"switches":[{"option":"localai_pdl_stage","state":"on","set_by":"default"},{"option":"localai_moe_group_small","state":"on","set_by":"default","detail":"q5_0,mxfp4"}]}`
+
+	defaults := func(remote localai.RemoteLoadedModelsFunc, local *model.Model) map[string]map[string]any {
+		path, err := os.MkdirTemp("", "system-info-")
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(os.RemoveAll, path)
+		cl := config.NewModelConfigLoader(path)
+		ml := model.NewModelLoader(&system.SystemState{})
+		store := model.NewInMemoryModelStore()
+		store.Set(local.ID, local)
+		ml.SetModelStore(store)
+		app := echo.New()
+		app.GET("/system", localai.SystemInformations(cl, ml, &config.ApplicationConfig{}, nil, remote))
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/system", nil))
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var response struct {
+			Models []map[string]any `json:"loaded_models"`
+		}
+		Expect(json.Unmarshal(rec.Body.Bytes(), &response)).To(Succeed())
+		out := map[string]map[string]any{}
+		for _, m := range response.Models {
+			d, _ := m["engine_defaults"].(map[string]any)
+			out[m["id"].(string)] = d
+		}
+		return out
+	}
+
+	It("reports the devices and the switches of a model loaded here", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetEngineDefaults([]byte(report))
+		got := defaults(nil, local)["local"]
+		Expect(got["devices"]).To(HaveLen(1))
+		dev := got["devices"].([]any)[0].(map[string]any)
+		Expect(dev).To(HaveKeyWithValue("memory", "shared"))
+		Expect(dev).To(HaveKeyWithValue("generation", "sm_121"))
+		sw := got["switches"].([]any)[1].(map[string]any)
+		Expect(sw).To(HaveKeyWithValue("option", "localai_moe_group_small"))
+		Expect(sw).To(HaveKeyWithValue("detail", "q5_0,mxfp4"))
+		Expect(sw).To(HaveKeyWithValue("set_by", "default"))
+	})
+
+	It("reads the report of a worker's replica from the registry", func() {
+		local := model.NewModel("routed", "worker:50051", nil)
+		got := defaults(func(context.Context) ([]nodes.NodeModel, error) {
+			return []nodes.NodeModel{
+				{ModelName: "routed", NodeID: "a", State: "loaded", EngineDefaults: []byte(report)},
+				{ModelName: "worker-only", NodeID: "b", State: "loaded", EngineDefaults: []byte(report)},
+			}, nil
+		}, local)
+		Expect(got["routed"]["devices"]).To(HaveLen(1))
+		Expect(got["worker-only"]["switches"]).To(HaveLen(2))
+	})
+
+	It("leaves the field out when there is no report or it does not decode", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		Expect(defaults(nil, local)["local"]).To(BeNil())
+		local.SetEngineDefaults([]byte(`not json`))
+		Expect(defaults(nil, local)["local"]).To(BeNil())
+	})
+})

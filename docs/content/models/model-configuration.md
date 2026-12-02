@@ -323,12 +323,13 @@ and `context_size` and nothing else.
   system memory, unless the model turns off `fit_params` (see [GPU auto-fit](#gpu-auto-fit-mode)).
   Other backends offload every layer. It is the recommended choice,
   **Auto (recommended)**. For a loaded model on Auto, a line under the choice
-  says what the fit decided, for example "Auto: 30/40 layers on the GPU,
-  experts of 10 layers in system memory", when the server reports it
+  says what the fit decided, for example "Placement chosen by llama.cpp: 30 of
+  40 layers on the GPU, experts of 10 layers in system memory", when the server reports it
   (`loaded_models[].memory_fit` in [`GET /system`]({{%relref "/reference/system-info#memory-fit" %}})).
   When the fit gave up or could not measure the model, the line says so and
   shows the reason llama.cpp gave. There is no line when the fit is off or the
-  model was loaded with a `gpu_layers` value.
+  model was loaded with a `gpu_layers` value. While a `llama-cpp` model on Auto
+  is not loaded, the section says to load it to see where llama.cpp places it.
 - **Custom** writes the number you enter. **All layers** writes `999`, which
   forces every layer onto the GPU and keeps the fit from placing layers
   (`99999999`, the value LocalAI sends when the key is unset, means Auto for

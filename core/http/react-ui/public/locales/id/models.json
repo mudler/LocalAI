@@ -311,12 +311,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Muat model untuk melihat di mana llama.cpp menempatkannya.",
     "autofit": {
-      "some": "Otomatis: {{gpu}}/{{total}} layer di GPU.",
-      "all": "Otomatis: semua {{total}} layer di GPU.",
-      "someMoe": "Otomatis: {{gpu}}/{{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
-      "allMoe": "Otomatis: semua {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
-      "cpu": "Otomatis: semua {{total}} layer di CPU.",
+      "some": "Penempatan dipilih llama.cpp: {{gpu}} dari {{total}} layer di GPU.",
+      "all": "Penempatan dipilih llama.cpp: semua {{total}} layer di GPU.",
+      "someMoe": "Penempatan dipilih llama.cpp: {{gpu}} dari {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "allMoe": "Penempatan dipilih llama.cpp: semua {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "cpu": "Penempatan dipilih llama.cpp: semua {{total}} layer di CPU.",
       "failed": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model: {{reason}}",
       "failedNoReason": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model.",
       "error": "Otomatis tidak dapat mengukur model: {{reason}}",

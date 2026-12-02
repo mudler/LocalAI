@@ -164,19 +164,19 @@
       "options_spec_lookup_cache_dynamic": "动态 n-gram 缓存文件",
       "draft_model": "草稿模型文件",
       "options_spec_max_streams": "超过 N 个流时暂停草稿",
-      "options_localai_mmq_stream_k_order": "CUDA 提示词矩阵乘法分块顺序",
-      "options_localai_fa_ncols2": "CUDA 提示词注意力的 head 填充",
-      "options_localai_pdl_stage": "CUDA 权重预取",
-      "options_localai_mmq_few_start": "CUDA 少行矩阵乘法起点",
-      "options_localai_moe_group_small": "CUDA MoE 专家共享",
-            "options_localai_drop_page_cache": "加载后释放页缓存",
-            "options_localai_fast_sample": "快速采样",
-            "options_localai_graph_arenas": "按批次形状保留计算图",
-      "options_localai_rdna35_q6k_mmq": "ROCm Q6_K 量化矩阵乘",
-      "options_localai_rdna35_fa_wmma_nogqa": "ROCm 无 GQA 提示词注意力",
-      "options_localai_metal_moe_fewrow": "Metal MoE 专家共享",
-      "options_localai_metal_fa_gqa": "Metal GQA 解码注意力",
-      "options_localai_moe_stream": "MoE 流式引擎",
+      "options_localai_mmq_stream_k_order": "更快读取长提示词",
+      "options_localai_fa_ncols2": "部分模型更快读取提示词",
+      "options_localai_pdl_stage": "在较新的 NVIDIA GPU 上更快回答",
+      "options_localai_mmq_few_start": "少量并发请求时更快回答",
+      "options_localai_moe_group_small": "负载下更快的混合专家模型",
+            "options_localai_drop_page_cache": "释放内存中多余的模型副本",
+            "options_localai_fast_sample": "更快挑选下一个词",
+            "options_localai_graph_arenas": "减少词与词之间的准备工作",
+      "options_localai_rdna35_q6k_mmq": "AMD 上更快读取 Q6_K 模型的提示词",
+      "options_localai_rdna35_fa_wmma_nogqa": "AMD 上更多模型更快读取提示词",
+      "options_localai_metal_moe_fewrow": "Apple 上更快的混合专家模型",
+      "options_localai_metal_fa_gqa": "Apple 上长对话更快回答",
+      "options_localai_moe_stream": "内存放不下的模型更快处理提示词",
       "options_spec_adaptive": "自适应草稿长度"
     },
     "choices": {
@@ -605,26 +605,74 @@
     },
     "more": "更多",
     "groupLeads": {
-      "localai_patches": "LocalAI 对 llama.cpp 的自有修改。每一项只在标明的硬件上起作用，在其他硬件上不做任何事。推荐让每个补丁使用自己的默认值；上游 llama.cpp 关闭全部补丁，用于对比。更改在下次加载模型时生效。"
+      "localai_patches": "LocalAI 为 llama.cpp 增加的额外提速功能。设为自动时，每项只在有帮助的地方使用。选择上游 llama.cpp 可全部关闭以便对比。更改在下次加载模型时生效。"
     },
-    "fieldHints": {
+    "fieldDetails": {
       "options_localai_mmq_stream_k_order": "提示词处理：当量化矩阵乘法的分块多于 GPU 块时，列分块放在最外层循环遍历，使读取相同权重行的 GPU 块在 L2 中共享这些行。移植自 llama.cpp 尚未合并的 pull request。自动仅在 GB10 上启用，micro-batch 为 256 和 512 时提示词处理快 2% 到 13%。开对所有 NVIDIA GPU 启用，而公开的独立显卡测试显示性能下降。关运行上游代码。两种顺序的结果略有差异。",
       "options_localai_fa_ncols2": "针对 head 分组需要大量填充的模型（例如每个 KV head 对应 5 或 6 个 query head），32 个 token 及以上的提示词处理：flash attention 选择填充最少的分块宽度。移植自 llama.cpp 尚未合并的 pull request。自动仅在 GB10 上启用，Qwen3-14B 的提示词处理快 11% 到 13%。开对所有 NVIDIA GPU 启用，而其作者报告在一块独立显卡上部分 batch 大小和掩码的速度约为原来的一半。关运行上游代码。",
       "options_localai_pdl_stage": "量化 mat-vec 内核在等待前一个内核之前，先把权重预取到 L2。解码在 GB10 上快 3% 到 14%，在 Thor 上约快 6%，结果完全相同。",
       "options_localai_mmq_few_start": "每步 2 到 8 个 token 时（多路解码或验证窗口），量化矩阵乘法在每种 GPU 上测得最快的列数处从 mat-vec 内核切换到少行 MMQ 内核。GB10：Qwen3-8B 和 Llama-3.1-8B Q4_K_M 在 2 路并发时解码快 4%。Thor：2 路时快 12%，3 路时快 28%。",
       "options_localai_moe_group_small": "每步 2 到 8 个 token 的 MoE 模型：路由到同一专家的所有 token 共用一次该专家的读取。自动仅对 GB10 上的 MXFP4/Q5_0 专家启用，gpt-oss-20b 在 4 到 8 路并发时解码快 6.5% 到 12.3%。开对所有 GPU 上每种受支持的类型启用，这在 Thor 上更慢。关运行上游代码。",
-            "options_localai_drop_page_cache": "在与 CPU 共享内存的 GPU 上，从文件读取的模型会在页缓存中留下第二份权重。此选项在加载模型时丢弃这份副本，权重只占用一次内存，因此可以容纳更大的模型或上下文。速度不变。再次加载同一模型时会重新从磁盘读取文件。",
-            "options_localai_fast_sample": "采样直接从输出行中取出最大的 logits，而不是在整个词表上构建并排序候选列表。采样得到的 token 相同。在 GB10 上用 Qwen3-8B 以 1 和 8 个流解码快 2.7% 到 3.8%；在 Thor 上差异在噪声范围内。",
-            "options_localai_graph_arenas": "解码和推测验证步骤为每种批次形状保留计算图，而不是在流数或草稿 token 数变化时重建。这是一个尚未合并的 llama.cpp 拉取请求的回移。使用草稿模型时，GB10 上 Qwen3-8B 解码快 5% 到 8%；普通解码和 MTP 不变或更快。",
+      "options_localai_drop_page_cache": "在与 CPU 共享内存的 GPU 上，从文件读取的模型会在页缓存中留下第二份权重。此选项在加载模型时丢弃这份副本，权重只占用一次内存，因此可以容纳更大的模型或上下文。速度不变。再次加载同一模型时会重新从磁盘读取文件。",
+      "options_localai_fast_sample": "采样直接从输出行中取出最大的 logits，而不是在整个词表上构建并排序候选列表。采样得到的 token 相同。在 GB10 上用 Qwen3-8B 以 1 和 8 个流解码快 2.7% 到 3.8%；在 Thor 上差异在噪声范围内。",
+      "options_localai_graph_arenas": "解码和推测验证步骤为每种批次形状保留计算图，而不是在流数或草稿 token 数变化时重建。这是一个尚未合并的 llama.cpp 拉取请求的回移。使用草稿模型时，GB10 上 Qwen3-8B 解码快 5% 到 8%；普通解码和 MTP 不变或更快。",
       "options_localai_rdna35_q6k_mmq": "提示词为 257 到 512 个 token 时，Q6_K 权重使用量化矩阵乘内核，而不是先反量化再用 hipBLAS 矩阵乘。在 Strix Halo 上，8B 的 Q6_K 模型提示词处理快 8.7% 到 10.1%。",
       "options_localai_rdna35_fa_wmma_nogqa": "没有分组查询注意力（GQA）的模型，例如 OLMoE，在 WMMA Flash Attention 内核上运行提示词注意力。在 Strix Halo 上，OLMoE 的提示词处理快 2% 到 6%。",
       "options_localai_metal_moe_fewrow": "使用 Q8_0 专家的 MoE 模型：路由到同一专家的 8 到 31 个 token 共用一次权重读取。OLMoE 在 8 到 16 条序列时解码快 1.5 到 1.7 倍。",
       "options_localai_metal_fa_gqa": "当 KV 达到 4096 个 token 时，解码注意力为一个 GQA 组的所有查询头只读取每个 K/V 元素一次。在 32K 上下文时最多快 1.10 倍。",
-      "options_localai_moe_stream": "当 MoE 模型放不进内存时，专家权重留在模型文件中，MoE 缓存保存正在使用的专家。提示词每 4096 个 token 用多个线程读取每个专家一次，而不是逐个缺页读取。在 GB10 上，提示词比从映射在 CPU 上计算专家快 1.6 到 1.7 倍，比关闭时快 2.5 到 5 倍，输出相同，峰值内存减半。关闭时像以前一样流式读取整个映射。",
+      "options_localai_moe_stream": "当 MoE 模型放不进内存时，专家权重留在模型文件中，MoE 缓存保存正在使用的专家。提示词每 4096 个 token 用多个线程读取每个专家一次，而不是逐个缺页读取。在 GB10 上，提示词比从映射在 CPU 上计算专家快 1.6 到 1.7 倍，比关闭时快 2.5 到 5 倍，输出相同，峰值内存减半。关闭时像以前一样流式读取整个映射。"
+    },
+    "fieldHints": {
+      "options_localai_mmq_stream_k_order": "长提示词能稍早开始回答；自动模式仅在 NVIDIA GB10（DGX Spark）上使用。如果需要与不使用时完全一致的结果，请关闭，因为结果可能有极小差异。",
+      "options_localai_fa_ncols2": "Qwen3-14B 等部分模型能更早读完提示词；自动模式仅在 NVIDIA GB10（DGX Spark）上使用。如果提示词处理变慢（其他 NVIDIA 显卡可能出现），请关闭。",
+      "options_localai_pdl_stage": "回答生成更快，结果完全相同。仅在比较速度或排查问题时关闭。",
+      "options_localai_mmq_few_start": "在 NVIDIA GB10 或 Thor 上同时处理几个请求时，回答更快。仅在比较速度或排查问题时关闭。",
+      "options_localai_moe_group_small": "gpt-oss 等部分混合专家模型能更快地同时回答多个请求。建议保持自动：开会在所有情况下强制使用，可能更慢；关则停用。",
+            "options_localai_drop_page_cache": "在处理器与 GPU 共享内存的设备上，可容纳更大的模型或上下文。如果经常重新加载同一模型并希望更快启动，请关闭。",
+            "options_localai_fast_sample": "回答生成略快，选出的词相同。仅在比较速度或排查问题时关闭。",
+            "options_localai_graph_arenas": "回答略快，主要在使用草稿模型时。仅在比较速度或排查问题时关闭。",
+      "options_localai_rdna35_q6k_mmq": "在 Strix Halo 等 AMD RDNA3.5 显卡上，使用 Q6_K 模型文件时更早读完提示词。仅在比较速度或排查问题时关闭。",
+      "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 等部分模型在 AMD RDNA3.5 显卡上稍早读完提示词。仅在比较速度或排查问题时关闭。",
+      "options_localai_metal_moe_fewrow": "Q8_0 格式的混合专家模型在 Apple GPU 上能更快地回答大量请求。仅在比较速度或排查问题时关闭。",
+      "options_localai_metal_fa_gqa": "在 Apple GPU 上，当对话或文档较长时回答更快。仅在比较速度或排查问题时关闭。",
+      "options_localai_moe_stream": "部分从磁盘运行的混合专家模型能更早读完提示词，且占用内存更少。仅在比较速度或排查问题时关闭。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },
     "hardware": "只改变 {{hardware}}。在其他硬件上此设置不起作用。",
     "patches": {
+      "environment": {
+        "off": "服务器环境固定为关闭（{{env}}）。模型设置不生效。",
+        "on": "服务器环境固定为开启（{{env}}）。模型设置不生效。"
+      },
+      "backToAutomatic": "恢复为自动",
+      "override": {
+        "off": "已为此模型设为关闭。",
+        "on": "已为此模型设为开启。"
+      },
+      "auto": {
+        "plain": "自动",
+        "unused": "自动：此硬件上不使用",
+        "unusedMmap": "自动：mmap 下不使用",
+        "onTypes": "自动：对 {{types}} 专家开启",
+        "offHardware": "自动：此硬件上关闭",
+        "onHardware": "自动：此硬件上开启",
+        "offGpu": "自动：此 GPU 上关闭",
+        "onGpu": "自动：此 GPU 上开启"
+      },
+      "unused": "此硬件上不使用（{{count}}）",
+      "all": "全部开关（{{count}}）",
+      "forHardware": "适用于此硬件的开关（{{count}}）",
+      "forGpu": "适用于此 GPU 的开关（{{count}}）",
+      "setHere": "本模型中已设置：{{count}} 个。",
+      "counts": "已加载的模型：{{on}} 个开启，{{off}} 个关闭，{{unused}} 个未使用。",
+      "notLoaded": "加载模型后可查看哪些适用于此 GPU。",
+      "memory": {
+        "separate": "{{name}}，独立显存",
+        "shared": "{{name}}，共享内存"
+      },
+      "detected": "检测到：{{devices}}",
+      "unusedHere": "此处未使用（{{count}}）",
+      "mmapNote": "未使用，因为模型文件是内存映射（mmap）的。只有当模型被读入内存时它才会释放内存。",
       "title": "配置"
     }
   }

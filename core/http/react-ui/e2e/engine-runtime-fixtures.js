@@ -61,6 +61,39 @@ export const METADATA = {
   ],
 }
 
+// The engine_defaults object of a loaded model (loaded_models in GET /system):
+// what llama.cpp detected and what each LocalAI speed patch does for the load.
+export const sw = (option, state, set_by = 'default', detail) => ({ option: `localai_${option}`, state, set_by, ...(detail ? { detail } : {}) })
+export const GB10_DEFAULTS = {
+  devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
+  switches: [
+    sw('mmq_stream_k_order', 'on'), sw('fa_ncols2', 'on'),
+    sw('pdl_stage', 'on'), sw('mmq_few_start', 'on'), sw('moe_group_small', 'on', 'default', 'mxfp4,q5_0'),
+    sw('drop_page_cache', 'on'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('rdna35_q6k_mmq', 'not_used'),
+    sw('rdna35_fa_wmma_nogqa', 'not_used'), sw('metal_moe_fewrow', 'not_used'), sw('metal_fa_gqa', 'not_used'), sw('moe_stream', 'on'),
+  ],
+}
+// A card with memory of its own where most patches have nothing to change.
+export const DISCRETE_DEFAULTS = {
+  devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
+  switches: [
+    ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
+    sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'),
+  ],
+}
+// An NVIDIA card with its own memory: the two prompt switches that run only on
+// GB10 are off by Automatic, and the page cache one does not apply to it.
+export const NVIDIA_DEFAULTS = {
+  devices: [{ name: 'NVIDIA RTX 4090', backend: 'CUDA', memory: 'separate', generation: 'sm_89' }],
+  switches: [
+    sw('mmq_stream_k_order', 'off'), sw('fa_ncols2', 'off'), sw('pdl_stage', 'not_used'), sw('mmq_few_start', 'not_used'),
+    sw('moe_group_small', 'off'), sw('drop_page_cache', 'not_used'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'),
+    ...['rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
+    sw('moe_stream', 'on'),
+  ],
+}
+export const loadedModel = (defaults, extra = {}) => [{ id: MODEL, backend: 'llama-cpp', ...(defaults ? { engine_defaults: defaults } : {}), ...extra }]
+
 // A stand-in for the preview handler: the flags of the keys it gets, so a
 // spec can see the line follow the form. The real line comes from the server.
 export function previewOf(config) {
@@ -93,10 +126,15 @@ function engineFor(backend) {
 //   schema    'ok', 'error' (500) or 'slow' (answers after slowMs)
 //   preview   'ok' or 'error'
 //   engines   false leaves the /api/engines routes to the real server
+//   loaded    the loaded_models of GET /system (default: nothing is loaded)
 export async function mockRuntime(page, options = {}) {
-  const { configs = CONFIGS, schema = 'ok', preview = 'ok', engines = true, slowMs = 1500 } = options
+  const { configs = CONFIGS, schema = 'ok', preview = 'ok', engines = true, slowMs = 1500, loaded = [] } = options
   const state = { patches: [], edits: [], previews: [], parses: [], placements: [], toyCalls: [], configs: { ...configs }, schema }
 
+  // `state.loaded` may be changed by a spec; `state.reads` counts the reads.
+  state.loaded = loaded
+  state.reads = 0
+  await page.route('**/system', route => { state.reads++; return route.fulfill({ json: { loaded_models: state.loaded } }) })
   await page.route('**/api/models/config-metadata*', route => route.fulfill({ json: METADATA }))
   await page.route('**/api/models/config-metadata/autocomplete/*', route => route.fulfill({ json: { values: [] } }))
   await page.route('**/api/models/vram-estimate', route => route.fulfill({ json: { message: 'no weight files found for estimation' } }))

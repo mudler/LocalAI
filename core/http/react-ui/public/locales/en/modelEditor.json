@@ -164,19 +164,19 @@
             "options_spec_lookup_cache_dynamic": "Dynamic n-gram cache file",
             "draft_model": "Draft model file",
             "options_spec_max_streams": "Pause drafting above N streams",
-            "options_localai_mmq_stream_k_order": "CUDA prompt matmul tile order",
-            "options_localai_fa_ncols2": "CUDA prompt attention head padding",
-            "options_localai_pdl_stage": "CUDA weight prefetch",
-            "options_localai_mmq_few_start": "CUDA few-row matmul start",
-            "options_localai_moe_group_small": "CUDA MoE expert sharing",
-            "options_localai_drop_page_cache": "Free the page cache after load",
-            "options_localai_fast_sample": "Fast sampling",
-            "options_localai_graph_arenas": "Graph per batch shape",
-            "options_localai_rdna35_q6k_mmq": "ROCm Q6_K quantized matmul",
-            "options_localai_rdna35_fa_wmma_nogqa": "ROCm prompt attention without GQA",
-            "options_localai_metal_moe_fewrow": "Metal MoE expert sharing",
-            "options_localai_metal_fa_gqa": "Metal GQA decode attention",
-            "options_localai_moe_stream": "MoE streaming engine",
+            "options_localai_mmq_stream_k_order": "Quicker reading of long prompts",
+            "options_localai_fa_ncols2": "Quicker prompt reading for some model designs",
+            "options_localai_pdl_stage": "Faster replies on newer NVIDIA GPUs",
+            "options_localai_mmq_few_start": "Faster replies with a few requests at once",
+            "options_localai_moe_group_small": "Faster mixture-of-experts models under load",
+            "options_localai_drop_page_cache": "Free the extra copy of the model in memory",
+            "options_localai_fast_sample": "Faster choice of each next word",
+            "options_localai_graph_arenas": "Less preparation work between words",
+            "options_localai_rdna35_q6k_mmq": "Quicker prompt reading for Q6_K models on AMD",
+            "options_localai_rdna35_fa_wmma_nogqa": "Quicker prompt reading for more models on AMD",
+            "options_localai_metal_moe_fewrow": "Faster mixture-of-experts models on Apple",
+            "options_localai_metal_fa_gqa": "Faster replies in long chats on Apple",
+            "options_localai_moe_stream": "Faster prompts for models too big for memory",
             "options_spec_adaptive": "Adaptive draft length"
         },
         "choices": {
@@ -605,9 +605,9 @@
         },
         "more": "More",
         "groupLeads": {
-            "localai_patches": "LocalAI's own changes to llama.cpp. Each one works only on the hardware it names and does nothing elsewhere. Recommended leaves each patch to its own default; Upstream llama.cpp turns them all off, to compare. A change applies the next time the model loads."
+            "localai_patches": "Extra speed-ups that LocalAI adds to llama.cpp. On Automatic, each one is used only where it helps. Choose Upstream llama.cpp to turn them all off and compare. A change applies the next time the model loads."
         },
-        "fieldHints": {
+        "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders.",
             "options_localai_fa_ncols2": "Prompt processing from 32 tokens up for models whose attention head groups pad badly (5 or 6 query heads per KV head, for example): flash attention picks the tile width with the least padding. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where Qwen3-14B prompt processing was 11% to 13% faster. On runs it on every NVIDIA GPU, where its author reports some batch sizes and masks at about half speed on a discrete card. Off runs the upstream code.",
             "options_localai_pdl_stage": "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results.",
@@ -620,11 +620,59 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
             "options_localai_metal_moe_fewrow": "MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences.",
             "options_localai_metal_fa_gqa": "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context.",
-            "options_localai_moe_stream": "When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use. Prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before.",
+            "options_localai_moe_stream": "When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use. Prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before."
+        },
+        "fieldHints": {
+            "options_localai_mmq_stream_k_order": "The model starts answering long prompts a bit sooner; Automatic uses this only on NVIDIA GB10 (DGX Spark). Turn it off if you need exactly the same results as without it, because they can differ very slightly.",
+            "options_localai_fa_ncols2": "Some models, such as Qwen3-14B, read your prompt sooner; Automatic uses this only on NVIDIA GB10 (DGX Spark). Turn it off if prompts get slower, which can happen on other NVIDIA cards.",
+            "options_localai_pdl_stage": "Replies are written faster, with identical results. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_mmq_few_start": "Replies are written faster when a few requests run together on NVIDIA GB10 or Thor. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_moe_group_small": "Some mixture-of-experts models, such as gpt-oss, answer several requests at once faster. Leave it on Automatic: On forces it everywhere and can be slower, and Off disables it.",
+            "options_localai_drop_page_cache": "Where the processor and the GPU share memory, a bigger model or context fits. Turn it off if you reload the same model often and want it to start sooner.",
+            "options_localai_fast_sample": "Replies are written a little faster, with the same words chosen. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_graph_arenas": "Replies come a bit faster, mostly when you use a draft model. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_rdna35_q6k_mmq": "Prompts are read sooner with Q6_K model files on AMD RDNA3.5 graphics, such as Strix Halo. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Some models, such as OLMoE, read prompts a little sooner on AMD RDNA3.5 graphics. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_metal_moe_fewrow": "Mixture-of-experts models in the Q8_0 format answer many requests at once faster on Apple GPUs. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_metal_fa_gqa": "Replies are written faster on Apple GPUs once the chat or document is long. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_moe_stream": "Mixture-of-experts models that run partly from disk read prompts sooner and need less memory. Turn it off only to compare speeds or to track down a problem.",
             "options_fit_stream": "What to do when the model does not fit in system memory. Auto reads the experts from the SSD only when the model does not fit in memory. On always reads them from the SSD. Off refuses to load such a model, with a clear error, instead of reading from the SSD. The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. Streaming only reads from the SSD and never writes to it."
         },
         "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing.",
         "patches": {
+            "environment": {
+              "off": "Fixed to Off by the server environment ({{env}}). The model setting has no effect.",
+              "on": "Fixed to On by the server environment ({{env}}). The model setting has no effect."
+            },
+            "backToAutomatic": "Back to Automatic",
+            "override": {
+              "off": "Set to Off for this model.",
+              "on": "Set to On for this model."
+            },
+            "auto": {
+              "plain": "Automatic",
+              "unused": "Automatic: not used on this hardware",
+              "unusedMmap": "Automatic: not used with mmap",
+              "onTypes": "Automatic: on for {{types}} experts",
+              "offHardware": "Automatic: off for this hardware",
+              "onHardware": "Automatic: on for this hardware",
+              "offGpu": "Automatic: off for this GPU",
+              "onGpu": "Automatic: on for this GPU"
+            },
+            "unused": "Not used on this hardware ({{count}})",
+            "all": "All switches ({{count}})",
+            "forHardware": "Switches for this hardware ({{count}})",
+            "forGpu": "Switches for this GPU ({{count}})",
+            "setHere": "Set in this model: {{count}}.",
+            "counts": "Loaded model: {{on}} on, {{off}} off, {{unused}} not used.",
+            "notLoaded": "Load the model to see what applies to this GPU.",
+            "memory": {
+              "separate": "{{name}}, separate GPU memory",
+              "shared": "{{name}}, shared memory"
+            },
+            "detected": "Detected: {{devices}}",
+            "unusedHere": "Not used here ({{count}})",
+            "mmapNote": "Not used because the model file is memory-mapped (mmap). It frees memory only when the model is read into memory.",
             "title": "Profile"
         }
     }

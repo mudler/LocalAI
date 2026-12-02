@@ -298,12 +298,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Cargue el modelo para ver dónde lo ubica llama.cpp.",
     "autofit": {
-      "some": "Auto: {{gpu}}/{{total}} capas en la GPU.",
-      "all": "Auto: las {{total}} capas en la GPU.",
-      "someMoe": "Auto: {{gpu}}/{{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
-      "allMoe": "Auto: las {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
-      "cpu": "Auto: las {{total}} capas en la CPU.",
+      "some": "Ubicación elegida por llama.cpp: {{gpu}} de {{total}} capas en la GPU.",
+      "all": "Ubicación elegida por llama.cpp: las {{total}} capas en la GPU.",
+      "someMoe": "Ubicación elegida por llama.cpp: {{gpu}} de {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "allMoe": "Ubicación elegida por llama.cpp: las {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "cpu": "Ubicación elegida por llama.cpp: las {{total}} capas en la CPU.",
       "failed": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo: {{reason}}",
       "failedNoReason": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo.",
       "error": "Auto no pudo medir el modelo: {{reason}}",

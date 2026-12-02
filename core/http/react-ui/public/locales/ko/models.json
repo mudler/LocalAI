@@ -282,12 +282,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "llama.cpp가 어디에 배치하는지 보려면 모델을 로드하세요.",
     "autofit": {
-      "some": "자동: GPU에 {{gpu}}/{{total}}개 레이어.",
-      "all": "자동: {{total}}개 레이어 모두 GPU에.",
-      "someMoe": "자동: GPU에 {{gpu}}/{{total}}개 레이어, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
-      "allMoe": "자동: {{total}}개 레이어 모두 GPU에, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
-      "cpu": "자동: {{total}}개 레이어 모두 CPU에.",
+      "some": "llama.cpp가 선택한 배치: {{total}}개 중 {{gpu}}개 레이어를 GPU에.",
+      "all": "llama.cpp가 선택한 배치: {{total}}개 레이어 모두 GPU에.",
+      "someMoe": "llama.cpp가 선택한 배치: {{total}}개 중 {{gpu}}개 레이어를 GPU에, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
+      "allMoe": "llama.cpp가 선택한 배치: {{total}}개 레이어 모두 GPU에, {{moe}}개 레이어의 전문가는 시스템 메모리에.",
+      "cpu": "llama.cpp가 선택한 배치: {{total}}개 레이어 모두 CPU에.",
       "failed": "자동이 모델을 배치하지 못해 로드가 모델 파일의 값을 사용했습니다: {{reason}}",
       "failedNoReason": "자동이 모델을 배치하지 못해 로드가 모델 파일의 값을 사용했습니다.",
       "error": "자동이 모델을 측정하지 못했습니다: {{reason}}",

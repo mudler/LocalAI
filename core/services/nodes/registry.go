@@ -265,8 +265,11 @@ type NodeModel struct {
 	// load (the "memory_fit" object of the LoadModel result, JSON). Empty
 	// when the backend sent none. Written once the replica is loaded.
 	MemoryFit json.RawMessage `gorm:"column:memory_fit;type:bytea" json:"memory_fit,omitempty"`
-	CreatedAt time.Time       `json:"created_at"`
-	UpdatedAt time.Time       `json:"updated_at"`
+	// EngineDefaults is the "engine_defaults" object of the same load: the
+	// devices and what each llama.cpp patch switch does on them.
+	EngineDefaults json.RawMessage `gorm:"column:engine_defaults;type:bytea" json:"engine_defaults,omitempty"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
 }
 
 // ModelLoadInfo is per-model load metadata kept independently of NodeModel rows

@@ -11,7 +11,7 @@ import {
   MOE_CACHE_PRESETS, cacheLabel, isLlamaCppBackend, parseMoeOptions, setMoeOptions,
 } from '../../../utils/moePlacement'
 import { autofitWords, streamingWords } from '../../../utils/autofit'
-import { useAutofit } from '../../../hooks/useAutofit'
+import { useLoadedModel } from '../../../hooks/useLoadedModel'
 import Icon from '../../Icon'
 // eslint-disable-next-line no-unused-vars
 import { Callout } from '../../ui'
@@ -47,7 +47,7 @@ export default function PlacementSection({ model, values, onChange, headerAction
   const mode = placementMode(values.gpu_layers)
   // What llama.cpp's memory fit decided for the loaded model. The line about
   // the layers is Auto's; the one about the SSD is true of any placement.
-  const memoryFit = useAutofit(model)
+  const { status: loadStatus, fit: memoryFit } = useLoadedModel(model)
   const autofit = mode === 'auto' ? autofitWords(memoryFit) : null
   const streaming = streamingWords(memoryFit)
   const layers = estimateLayers(mode, values.gpu_layers)
@@ -296,6 +296,9 @@ export default function PlacementSection({ model, values, onChange, headerAction
             <Icon name="cpu" className="placement__autofit-icon" />
             <span>{t(autofit.key, autofit.values)}</span>
           </p>
+        )}
+        {mode === 'auto' && loadStatus === 'unloaded' && devices.kind === 'gpu' && isLlamaCppBackend(values.backend) && (
+          <p className="dk-hint placement__hint" data-testid="placement-autofit-unloaded">{t('placement.autofitUnloaded')}</p>
         )}
         {streaming && (
           <Callout tone="warn" icon="hard-drive" title={t('placement.streaming.title')} role="status" testId="placement-streaming">

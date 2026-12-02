@@ -205,6 +205,55 @@ type SysInfoModel struct {
 	// MemoryFit is what the backend's memory fit decided when it loaded the
 	// model (llama.cpp only). Absent when the backend sent none.
 	MemoryFit *MemoryFit `json:"memory_fit,omitempty"`
+	// EngineDefaults says which devices the backend loaded the model on and
+	// what each switch of LocalAI's llama.cpp patches does there (llama.cpp
+	// only). Absent when the backend sent none.
+	EngineDefaults *EngineDefaults `json:"engine_defaults,omitempty"`
+}
+
+// EngineDefaults is what the llama.cpp backend detected for a load and what
+// each runtime switch of LocalAI's llama.cpp patches resolved to on that
+// hardware. The patches answer for themselves (the CUDA and HIP ones through
+// patches/0090); LocalAI keeps no hardware table and passes it through. Built
+// by backend/cpp/llama-cpp/patch_report.h.
+type EngineDefaults struct {
+	// Devices are the GPUs the model is on, in order. Empty on CPU only.
+	Devices []EngineDevice `json:"devices"`
+	// Switches lists the patch switches the backend could answer for. A
+	// switch that is missing is unknown (an older backend, or a llama.cpp
+	// tree without the patch report).
+	Switches []EngineSwitch `json:"switches"`
+}
+
+// EngineDevice is one device of an EngineDefaults report.
+type EngineDevice struct {
+	// Name is the device's own name, for example "NVIDIA GB10".
+	Name string `json:"name"`
+	// Backend is ggml's backend of the device: CUDA, ROCm, Metal, Vulkan...
+	Backend string `json:"backend"`
+	// Memory is "shared" (the GPU uses the system memory: GB10, Thor, Apple,
+	// integrated GPUs) or "separate" (its own memory).
+	Memory string `json:"memory"`
+	// Generation is the GPU architecture when the backend knows it, for
+	// example "sm_121" (NVIDIA) or "gfx1151" (AMD).
+	Generation string `json:"generation,omitempty"`
+}
+
+// EngineSwitch is what one patch switch does on the devices of a load.
+type EngineSwitch struct {
+	// Option is the model option of the switch, for example
+	// "localai_pdl_stage".
+	Option string `json:"option"`
+	// State is "on" (the patch runs on this hardware), "off" (it runs the
+	// upstream code: switched off, or its automatic choice is off for this
+	// GPU) or "not_used" (the hardware has nothing the patch changes).
+	State string `json:"state"`
+	// SetBy is "default" (nothing set), "model" (the model option) or
+	// "environment" (the variable was set when the backend started).
+	SetBy string `json:"set_by"`
+	// Detail lists the weight types the patch is limited to on this GPU,
+	// comma separated, when it is (localai_moe_group_small on Automatic).
+	Detail string `json:"detail,omitempty"`
 }
 
 // MemoryFit is what llama.cpp's memory fit (--fit) decided for a load: how

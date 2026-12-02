@@ -44,5 +44,16 @@ var _ = Describe("Replica memory fit report", func() {
 		loaded, err = a.ListAllLoadedModels(ctx)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(loaded[0].MemoryFit).To(BeEmpty())
+
+		// The engine defaults report sits next to it and works the same way.
+		defaults := []byte(`{"devices":[{"name":"NVIDIA GB10","backend":"CUDA","memory":"shared"}],"switches":[]}`)
+		Expect(a.SetReplicaEngineDefaults(ctx, node.ID, "moe", 0, defaults)).To(Succeed())
+		loaded, err = b.ListAllLoadedModels(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(loaded[0].EngineDefaults).To(MatchJSON(defaults))
+		Expect(b.SetReplicaEngineDefaults(ctx, node.ID, "moe", 0, nil)).To(Succeed())
+		loaded, err = a.ListAllLoadedModels(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(loaded[0].EngineDefaults).To(BeEmpty())
 	})
 })

@@ -744,12 +744,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Load the model to see where llama.cpp places it.",
     "autofit": {
-      "some": "Auto: {{gpu}}/{{total}} layers on the GPU.",
-      "all": "Auto: all {{total}} layers on the GPU.",
-      "someMoe": "Auto: {{gpu}}/{{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
-      "allMoe": "Auto: all {{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
-      "cpu": "Auto: all {{total}} layers on the CPU.",
+      "some": "Placement chosen by llama.cpp: {{gpu}} of {{total}} layers on the GPU.",
+      "all": "Placement chosen by llama.cpp: all {{total}} layers on the GPU.",
+      "someMoe": "Placement chosen by llama.cpp: {{gpu}} of {{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
+      "allMoe": "Placement chosen by llama.cpp: all {{total}} layers on the GPU, experts of {{moe}} layers in system memory.",
+      "cpu": "Placement chosen by llama.cpp: all {{total}} layers on the CPU.",
       "failed": "Auto could not place the model, so the load used the values of the model file: {{reason}}",
       "failedNoReason": "Auto could not place the model, so the load used the values of the model file.",
       "error": "Auto could not measure the model: {{reason}}",
@@ -771,7 +772,7 @@
       "custom": "Custom",
       "autoWrites": "writes nothing"
     },
-    "autoHint": "gpu_layers stays unset. LocalAI then asks for every layer on the GPU, and the llama.cpp engine lowers that to what fits. Other engines read an unset value as their own default.",
+    "autoHint": "LocalAI leaves the layer count to llama.cpp, which puts every layer on the GPU when it fits and fewer when it does not. gpu_layers stays unset. Other engines read an unset value as their own default.",
     "noGpu": "No GPU was found, so this model runs on the CPU.",
     "noMachine": "This machine's memory could not be read, so there is no memory view.",
     "layers": "GPU layers",

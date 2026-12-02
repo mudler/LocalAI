@@ -826,12 +826,13 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "llama.cpp মডেলটি কোথায় রাখে তা দেখতে মডেলটি লোড করুন।",
     "autofit": {
-      "some": "স্বয়ংক্রিয়: GPU-তে {{gpu}}/{{total}}টি লেয়ার।",
-      "all": "স্বয়ংক্রিয়: সব {{total}}টি লেয়ার GPU-তে।",
-      "someMoe": "স্বয়ংক্রিয়: GPU-তে {{gpu}}/{{total}}টি লেয়ার, {{moe}}টি লেয়ারের এক্সপার্ট সিস্টেম মেমরিতে।",
-      "allMoe": "স্বয়ংক্রিয়: সব {{total}}টি লেয়ার GPU-তে, {{moe}}টি লেয়ারের এক্সপার্ট সিস্টেম মেমরিতে।",
-      "cpu": "স্বয়ংক্রিয়: সব {{total}}টি লেয়ার CPU-তে।",
+      "some": "llama.cpp-এর বেছে নেওয়া প্লেসমেন্ট: {{total}}টির মধ্যে {{gpu}}টি লেয়ার GPU-তে।",
+      "all": "llama.cpp-এর বেছে নেওয়া প্লেসমেন্ট: সব {{total}}টি লেয়ার GPU-তে।",
+      "someMoe": "llama.cpp-এর বেছে নেওয়া প্লেসমেন্ট: {{total}}টির মধ্যে {{gpu}}টি লেয়ার GPU-তে, {{moe}}টি লেয়ারের এক্সপার্ট সিস্টেম মেমরিতে।",
+      "allMoe": "llama.cpp-এর বেছে নেওয়া প্লেসমেন্ট: সব {{total}}টি লেয়ার GPU-তে, {{moe}}টি লেয়ারের এক্সপার্ট সিস্টেম মেমরিতে।",
+      "cpu": "llama.cpp-এর বেছে নেওয়া প্লেসমেন্ট: সব {{total}}টি লেয়ার CPU-তে।",
       "failed": "স্বয়ংক্রিয় মডেলটি বসাতে পারেনি, তাই লোড মডেল ফাইলের মান ব্যবহার করেছে: {{reason}}",
       "failedNoReason": "স্বয়ংক্রিয় মডেলটি বসাতে পারেনি, তাই লোড মডেল ফাইলের মান ব্যবহার করেছে।",
       "error": "স্বয়ংক্রিয় মডেলটি মাপতে পারেনি: {{reason}}",
@@ -853,7 +854,7 @@
       "custom": "কাস্টম",
       "autoWrites": "কিছুই লেখে না"
     },
-    "autoHint": "gpu_layers stays unset. LocalAI then asks for every layer on the GPU, and the llama.cpp engine lowers that to what fits. Other engines read an unset value as their own default.",
+    "autoHint": "LocalAI লেয়ার সংখ্যা llama.cpp-এর হাতে ছেড়ে দেয়: জায়গা হলে সব লেয়ার, নইলে কম লেয়ার GPU-তে রাখে। gpu_layers অনির্ধারিত থাকে। অন্য ইঞ্জিন অনির্ধারিত মানকে নিজের ডিফল্ট হিসেবে পড়ে।",
     "noGpu": "কোনও GPU পাওয়া যায়নি, তাই এই মডেলটি CPU-এ চলে।",
     "noMachine": "এই যন্ত্রের মেমোরি পড়া যায়নি, তাই মেমোরি ভিউ নেই।",
     "layers": "GPU layers",
