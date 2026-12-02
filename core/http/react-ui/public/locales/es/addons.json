@@ -1543,5 +1543,12 @@
     "stale": "Esta revisión ya no es válida. Vuelve a revisar el archivo.",
     "strict": "La política de despliegue exige un editor verificado.",
     "refused": "No se ha podido verificar este archivo."
+  },
+  "waiting": {
+    "title_one": "{{count}} cambio espera tu confirmación",
+    "title_other": "{{count}} cambios esperan tu confirmación",
+    "supporting": "Un chat o un agente propuso estos cambios. Todavía no se ha cambiado nada: revisa cada uno y confírmalo o cancélalo.",
+    "connection": "con {{name}}",
+    "expires": "caduca {{time}}"
   }
 }

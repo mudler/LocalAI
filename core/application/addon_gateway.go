@@ -1574,7 +1574,7 @@ func heldSentence(surface, hold string) string {
 		why = " because this tool always asks first"
 	}
 	if surface == addontools.SurfaceMessaging {
-		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI; it cannot be confirmed from this chat; the host did not ask for it here. " +
+		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI, on the Add-ons page, which lists every change that waits; it cannot be confirmed from this chat; the host did not ask for it here. " +
 			"Tell the sender in one sentence that the change is waiting for the owner."
 	}
 	return "It is waiting" + why + " for the user to confirm: the change in this chat has a Review and confirm button that shows what will change, with Confirm and Cancel. " +

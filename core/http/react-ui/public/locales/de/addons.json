@@ -1543,5 +1543,12 @@
     "stale": "Diese Prüfung ist nicht mehr gültig. Prüfe die Datei erneut.",
     "strict": "Die Bereitstellungsrichtlinie verlangt einen verifizierten Herausgeber.",
     "refused": "Diese Datei konnte nicht verifiziert werden."
+  },
+  "waiting": {
+    "title_one": "{{count}} Änderung wartet auf deine Bestätigung",
+    "title_other": "{{count}} Änderungen warten auf deine Bestätigung",
+    "supporting": "Ein Chat oder ein Agent hat diese Änderungen vorgeschlagen. Geändert ist noch nichts: prüfe jede und bestätige oder verwirf sie.",
+    "connection": "mit {{name}}",
+    "expires": "läuft ab {{time}}"
   }
 }

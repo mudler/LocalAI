@@ -1543,5 +1543,12 @@
     "stale": "This review is no longer valid. Review the file again.",
     "strict": "Deployment policy requires a verified publisher.",
     "refused": "This file could not be verified."
+  },
+  "waiting": {
+    "title_one": "{{count}} change waits for your confirmation",
+    "title_other": "{{count}} changes wait for your confirmation",
+    "supporting": "A chat or an agent proposed these changes. Nothing has been changed yet: review each one and confirm or cancel it.",
+    "connection": "with {{name}}",
+    "expires": "expires {{time}}"
   }
 }

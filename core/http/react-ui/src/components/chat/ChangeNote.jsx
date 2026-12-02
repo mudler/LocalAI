@@ -260,7 +260,7 @@ function UndoChange({ change, t }) {
 // button is off and says why. The frame says the outcome; the card keeps its
 // row until the confirmed result is stored in the chat.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
-function ReviewChange({ change, t }) {
+export function ReviewChange({ change, t }) {
   const registry = useContext(RegistryContext)
   const [state, setState] = useState('idle')
   const held = useRef(null)

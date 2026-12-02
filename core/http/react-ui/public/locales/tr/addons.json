@@ -1543,5 +1543,12 @@
     "stale": "Bu inceleme artık geçerli değil. Dosyayı yeniden inceleyin.",
     "strict": "Dağıtım ilkesi, yayımcının doğrulanmış olmasını gerektirir.",
     "refused": "Bu dosya doğrulanamadı."
+  },
+  "waiting": {
+    "title_one": "{{count}} değişiklik onayınızı bekliyor",
+    "title_other": "{{count}} değişiklik onayınızı bekliyor",
+    "supporting": "Bu değişiklikleri bir sohbet veya bir ajan önerdi. Henüz hiçbir şey değişmedi: her birini inceleyip onaylayın ya da iptal edin.",
+    "connection": "{{name}} ile",
+    "expires": "{{time}} süresi doluyor"
   }
 }

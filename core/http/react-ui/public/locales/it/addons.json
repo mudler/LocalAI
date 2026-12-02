@@ -1543,5 +1543,12 @@
     "stale": "Questa revisione non è più valida. Esamina di nuovo il file.",
     "strict": "I criteri di distribuzione richiedono un editore verificato.",
     "refused": "Non è stato possibile verificare questo file."
+  },
+  "waiting": {
+    "title_one": "{{count}} modifica attende la tua conferma",
+    "title_other": "{{count}} modifiche attendono la tua conferma",
+    "supporting": "Una chat o un agente ha proposto queste modifiche. Non è ancora cambiato nulla: controlla ognuna e confermala o annullala.",
+    "connection": "con {{name}}",
+    "expires": "scade {{time}}"
   }
 }

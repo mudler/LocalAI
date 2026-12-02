@@ -1543,5 +1543,12 @@
     "stale": "Tinjauan ini tidak lagi berlaku. Tinjau kembali berkas tersebut.",
     "strict": "Kebijakan penerapan mengharuskan penerbit terverifikasi.",
     "refused": "Berkas ini tidak dapat diverifikasi."
+  },
+  "waiting": {
+    "title_one": "{{count}} perubahan menunggu konfirmasi Anda",
+    "title_other": "{{count}} perubahan menunggu konfirmasi Anda",
+    "supporting": "Sebuah chat atau agen mengusulkan perubahan ini. Belum ada yang diubah: tinjau masing-masing lalu konfirmasi atau batalkan.",
+    "connection": "dengan {{name}}",
+    "expires": "berakhir {{time}}"
   }
 }

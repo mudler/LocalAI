@@ -147,7 +147,7 @@ var _ = Describe("the studio add-ons", func() {
 		Entry("web chat, connection only proposes", "", "write_mode_propose",
 			[]string{"for the user to confirm", "because the connection is set to ask", "Review and confirm", "Nothing has been changed"}, []string{"cannot be confirmed from this chat", "Add-ons page"}),
 		Entry("messaging chat, the tool always asks", addontools.SurfaceMessaging, "approval_always",
-			[]string{"for the owner", "in the web UI", "cannot be confirmed from this chat", "because this tool always asks first"}, []string{"for the user to confirm", "Add-ons page"}),
+			[]string{"for the owner", "in the web UI, on the Add-ons page", "cannot be confirmed from this chat", "because this tool always asks first"}, []string{"for the user to confirm"}),
 		Entry("messaging chat, a rule of the host", addontools.SurfaceMessaging, "held_by_host",
 			[]string{"waiting for the owner"}, []string{"because"}),
 	)

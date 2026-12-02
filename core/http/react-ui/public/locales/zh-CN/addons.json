@@ -1543,5 +1543,12 @@
     "stale": "此审核已失效。请重新审核文件。",
     "strict": "部署策略要求发布者必须经过验证。",
     "refused": "无法验证此文件。"
+  },
+  "waiting": {
+    "title_one": "{{count}} 项更改等待你确认",
+    "title_other": "{{count}} 项更改等待你确认",
+    "supporting": "这些更改由聊天或智能体提出。目前尚未更改任何内容：请逐项检查后确认或取消。",
+    "connection": "通过 {{name}}",
+    "expires": "{{time}} 过期"
   }
 }
