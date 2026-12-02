@@ -2,7 +2,7 @@ import { test, expect } from './coverage-fixtures.js'
 
 // Library sources of all three kinds: add-ons on the Add-ons Libraries tab,
 // models on the Models page and backends on the Backends page, each in the
-// panel its "Manage libraries" button opens, against a real
+// panel its "Manage libraries" item opens, against a real
 // server that starts like a normal install (playwright.library.config.js): the
 // default sources of the add-on, backend and model kinds are in the store, and
 // the routes change the store the `local-ai library` command edits. The specs
@@ -28,8 +28,14 @@ async function openLibraries(page, kind = 'addon') {
   if (kind === 'backend') {
     await page.getByRole('button', { name: 'More backend actions' }).click()
     await page.getByRole('menuitem', { name: 'Manage libraries…' }).click()
-  } else if (kind !== 'addon') await page.getByRole('button', { name: 'Manage libraries' }).click()
+  } else if (kind !== 'addon') await manageModelLibraries(page)
   await expect(page.getByRole('list', { name: 'Libraries' })).toBeVisible()
+}
+
+// The Models page keeps "Manage libraries" in its library menu.
+async function manageModelLibraries(page) {
+  await page.getByTestId('models-library-menu').click()
+  await page.getByTestId('manage-libraries').click()
 }
 
 async function sources(page) {
@@ -75,7 +81,7 @@ test.describe('Library sources: all three kinds', () => {
     const stored = (await sources(page)).sources.find(s => s.id === 'team-models')
     expect(stored).toMatchObject({ kind: 'model', format: 'gallery', default: false, enabled: true, url: 'https://models.example.org/index.yaml' })
     await page.reload()
-    await page.getByRole('button', { name: 'Manage libraries' }).click()
+    await manageModelLibraries(page)
     await expect(ROW(page, 'team-models')).toBeVisible()
 
     // The same address twice is refused with the reason.
@@ -105,7 +111,7 @@ test.describe('Library sources: all three kinds', () => {
     // The tombstone is in the store the CLI reads, not only on the page.
     expect((await sources(page)).sources.find(s => s.id === 'official-models')).toMatchObject({ removed: true, enabled: false, default: true })
     await page.reload()
-    await page.getByRole('button', { name: 'Manage libraries' }).click()
+    await manageModelLibraries(page)
     await expect(ROW(page, 'official-models')).toHaveAttribute('data-state', 'removed')
 
     await ROW(page, 'official-models').locator('[data-action="restore"]').click()
