@@ -604,6 +604,7 @@
       "write": "已保存",
       "create": "已创建",
       "change": "已修改",
+      "proposed": "已提议",
       "move": "已移动",
       "delete": "已删除",
       "search": "已搜索",

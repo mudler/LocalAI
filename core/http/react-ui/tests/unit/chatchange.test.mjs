@@ -170,3 +170,22 @@ test('change groups: nothing to group gives no group', () => {
   assert.deepEqual(groupAddonChanges(undefined), [])
   assert.deepEqual(groupAddonChanges([{ text: 'bash: ls\nfile' }]), [])
 })
+
+// The entry the chat stores for a held change, written by the server's own test
+// (core/application/studio_addons_test.go). The card reads it exactly as stored,
+// so the Review and confirm button finds the proposal; a card that parsed a form
+// the server never wrote left the button out in every real chat.
+test('chat change: a held change in the form the server stores offers its approval', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const stored = await readFile(new URL('./fixtures/held-change-entry.txt', import.meta.url), 'utf8')
+  const c = addonChange(stored)
+  assert.equal(c?.kind, 'proposed', 'the stored held change is not read as one')
+  assert.equal(c.proposalId, 't2df028cd858e11585979e41c7c04f2fc')
+  assert.equal(c.addonId, 'tracker')
+  assert.equal(c.tool, 'update-item')
+  const [group] = groupAddonChanges([{ text: stored, duration: null }])
+  assert.equal(group.waiting, 1, 'the card does not say the change waits')
+  assert.equal(group.failed, 0, 'a waiting change counted as failed')
+  // Counter-check: the sentence the server stored before gave no card at all.
+  assert.equal(addonChange('addon__tracker__update-item: {"id":"0"}\nThe add-on tracker proposed a change (write, proposal p1). Nothing has been changed.'), null)
+})
