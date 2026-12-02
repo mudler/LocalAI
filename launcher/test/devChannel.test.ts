@@ -110,25 +110,26 @@ function installOldRig() {
 
 describe('the server environment of the development channel', () => {
   const cfg = { models_path: '/m', backends_path: '/b', address: '127.0.0.1:8080', log_level: 'info' }
-  it('asks for development backend images only on dev', () => {
-    const stable = buildServerLaunch(cfg, '/d', {}, undefined, {}, 'stable')
-    const rc = buildServerLaunch(cfg, '/d', {}, undefined, {}, 'rc')
-    const dev = buildServerLaunch(cfg, '/d', {}, undefined, {}, 'dev')
-    expect(stable.env.LOCALAI_PREFER_DEV_BACKENDS).toBeUndefined()
-    expect(rc.env.LOCALAI_PREFER_DEV_BACKENDS).toBeUndefined()
-    expect(dev.env.LOCALAI_PREFER_DEV_BACKENDS).toBe('true')
+  // prefer_development_backends is a runtime setting. A variable would win over
+  // runtime_settings.json at every start, so a change made in the web app
+  // would be lost.
+  it('does not export the runtime setting as a variable on any channel', () => {
+    for (const channel of ['stable', 'rc', 'dev'] as const) {
+      const s = buildServerLaunch(cfg, '/d', {}, undefined, {}, channel)
+      expect(s.env.LOCALAI_PREFER_DEV_BACKENDS).toBeUndefined()
+    }
   })
-  it('sets nothing else: the tag and suffix defaults of the server already mean master and development', () => {
-    const dev = buildServerLaunch(cfg, '/d', {}, undefined, {}, 'dev')
-    const stable = buildServerLaunch(cfg, '/d', {}, undefined, {}, 'stable')
-    expect(Object.keys(dev.env).filter((k) => !(k in stable.env))).toEqual(['LOCALAI_PREFER_DEV_BACKENDS'])
+  it('falls back to the variable when the server does not read the runtime settings file', () => {
+    const off = { LOCALAI_DISABLE_RUNTIME_SETTINGS: 'true' }
+    expect(buildServerLaunch(cfg, '/d', off, undefined, {}, 'dev').env.LOCALAI_PREFER_DEV_BACKENDS).toBe('true')
+    expect(buildServerLaunch(cfg, '/d', {}, undefined, { env: off }, 'dev').env.LOCALAI_PREFER_DEV_BACKENDS).toBe('true')
+    expect(buildServerLaunch(cfg, '/d', off, undefined, {}, 'stable').env.LOCALAI_PREFER_DEV_BACKENDS).toBeUndefined()
   })
-  it('wins over a user variable of the same name while the channel is dev', () => {
-    const dev = buildServerLaunch(cfg, '/d', {}, undefined, { env: { LOCALAI_PREFER_DEV_BACKENDS: 'false' } }, 'dev')
-    expect(dev.env.LOCALAI_PREFER_DEV_BACKENDS).toBe('true')
-  })
-  it('leaves a user variable alone on stable', () => {
+  it('leaves a user variable alone', () => {
     const s = buildServerLaunch(cfg, '/d', {}, undefined, { env: { LOCALAI_PREFER_DEV_BACKENDS: 'true' } }, 'stable')
     expect(s.env.LOCALAI_PREFER_DEV_BACKENDS).toBe('true')
+  })
+  it('still hands the API key to the server at start', () => {
+    expect(buildServerLaunch(cfg, '/d', {}, undefined, { apiKey: 'k' }, 'stable').env.LOCALAI_API_KEY).toBe('k')
   })
 })

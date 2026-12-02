@@ -78,8 +78,19 @@ export const API_KEY_ENV = 'LOCALAI_API_KEY'
  * server's fallback tag (`master`) and suffix (`development`) already default
  * to the development names, so nothing else is needed. Backends that are
  * already installed are not touched by it.
+ *
+ * It is a runtime setting: the launcher saves it in runtime_settings.json (see
+ * runtimeSettings.ts) and uses this variable only when the user turned that
+ * file off.
  */
 export const PREFER_DEV_BACKENDS_ENV = 'LOCALAI_PREFER_DEV_BACKENDS'
+
+/** True when the user told the server not to read runtime_settings.json. */
+export function runtimeSettingsDisabled(processEnv: NodeJS.ProcessEnv, userEnv: Record<string, string> = {}): boolean {
+  const env = { ...processEnv, ...userEnv }
+  const v = env.LOCALAI_DISABLE_RUNTIME_SETTINGS ?? env.DISABLE_RUNTIME_SETTINGS
+  return v !== undefined && ['1', 't', 'true', 'yes'].includes(v.toLowerCase())
+}
 
 export function buildServerLaunch(
   config: Pick<LauncherConfig, 'models_path' | 'backends_path' | 'address' | 'log_level'>,
@@ -132,9 +143,9 @@ export function buildServerLaunch(
       // on Windows, log that the folder holds LocalAI files, and stage
       // downloads there.
       [BASE_PATH_ENV]: dataFolder,
-      // The update channel decides this one, so it is in the launcher's own layer.
       ...registry,
-      ...(channel === 'dev' ? { [PREFER_DEV_BACKENDS_ENV]: 'true' } : {}),
+      // Without runtime settings the variable is the only way to say it.
+      ...(channel === 'dev' && runtimeSettingsDisabled(processEnv, secrets.env) ? { [PREFER_DEV_BACKENDS_ENV]: 'true' } : {}),
     }),
     endpoint,
     healthUrl: `${endpoint}/readyz`,

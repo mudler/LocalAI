@@ -113,7 +113,7 @@ import { initialNotice, reduceNotice, type NoticeEvent, type NoticeState, type S
 import type { SandboxProbe } from './sandboxProbe'
 import { InvalidAttachPattern, validateAttachPattern, type SandboxPlan } from './sandboxProfile'
 import { prepareRemove, prepareSetup, runPlan, type Runner, type SetupResult } from './sandboxSetup'
-import { buildServerLaunch, isCredentialsFileName, needsRestart, userCredentialsFile, type RegistryCredentialsLaunch, type ServerLaunch } from './serverLaunch'
+import { buildServerLaunch, isCredentialsFileName, needsRestart, runtimeSettingsDisabled, userCredentialsFile, type RegistryCredentialsLaunch, type ServerLaunch } from './serverLaunch'
 import { CREDENTIALS_FILE_NAME, prepareRegistryCredentials } from './credentialsFile'
 import { RegistryCredentials } from './registryCredentials'
 import { probeRegistry } from './registryProbe'
@@ -125,6 +125,7 @@ import {
   type ReleaseSource,
   type SupervisorHandle,
 } from './serverInstall'
+import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch } from './runtimeSettings'
 import { applySettings, checkDataFolder, toSettings, type FolderProbe } from './settings'
 import { ServerSupervisor, type SupervisorOptions } from './supervisor'
 import { releasePageUrl, type PlatformTarget } from './updateProvider'
@@ -975,12 +976,66 @@ export class LauncherCore {
     }
   }
 
+  // ---- runtime settings -------------------------------------------------------
+
+  /** Changes that could not be sent while the server was starting; saved before the next start. */
+  private pendingRuntime: RuntimePatch = {}
+
+  runtimeFile(): string {
+    return runtimeSettingsFile(dataPath(this.store.get(), this.d.home, this.layout()))
+  }
+
+  /**
+   * Saves runtime settings where the server reads them: through its API while
+   * it runs, in runtime_settings.json while it is stopped (runtimeSettings.ts).
+   * Returns 'next-start' when the change waits for the next start.
+   */
+  async applyRuntimeSettings(patch: RuntimePatch): Promise<'applied' | 'saved' | 'next-start'> {
+    if (this.supervisor.state === 'ready') {
+      await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), patch, this.d.fetch)
+      for (const k of Object.keys(patch)) delete this.pendingRuntime[k]
+      return 'applied'
+    }
+    if (this.serverRunning()) {
+      Object.assign(this.pendingRuntime, patch)
+      this.launchStale = true
+      return 'next-start'
+    }
+    await mergeRuntimeSettings(this.runtimeFile(), patch)
+    return 'saved'
+  }
+
+  /**
+   * Writes what waited for a stopped server. On the development channel it also
+   * saves the preference for development backends, once: a value that is
+   * already there, from the web app for instance, is the user's choice.
+   */
+  private async syncRuntimeBeforeStart(): Promise<void> {
+    if (this.serverRunning()) return
+    try {
+      const patch: RuntimePatch = { ...this.pendingRuntime }
+      if (
+        updateChannel(this.store.get()) === 'dev' &&
+        !runtimeSettingsDisabled(this.d.env, this.userEnv()) &&
+        !('prefer_development_backends' in patch) &&
+        !('prefer_development_backends' in readRuntimeSettings(this.runtimeFile()))
+      ) {
+        patch.prefer_development_backends = true
+      }
+      if (Object.keys(patch).length > 0) await mergeRuntimeSettings(this.runtimeFile(), patch)
+      this.pendingRuntime = {}
+    } catch {
+      this.launcherLog('settings: could not write runtime_settings.json', 'warn')
+    }
+  }
+
   /**
    * Run before every start of the supervisor, and the only way to one: the
    * rules may have changed since the launch was built, and a stale launch may
    * name a credentials file that was removed.
    */
   private async prepareStart(): Promise<void> {
+    await this.syncRuntimeBeforeStart()
     if (await this.refreshRegistryCredentials()) this.launchStale = true
     if (this.launchStale) this.buildSupervisor(this.store.get())
   }
@@ -1057,7 +1112,10 @@ export class LauncherCore {
     // The launcher's own updater follows the channel too: release candidates, or the development feed.
     this.d.onUpdateChannel?.(channel)
     // The server environment differs on Development: the next start uses it.
-    if ((cur === 'dev') !== (channel === 'dev')) this.launchChanged()
+    if ((cur === 'dev') !== (channel === 'dev')) {
+      await this.applyRuntimeSettings({ prefer_development_backends: channel === 'dev' }).catch(() => this.launcherLog('settings: could not save the development backend preference', 'warn'))
+      this.launchChanged()
+    }
     return { ok: true, info: await this.updateInfo() }
   }
 
