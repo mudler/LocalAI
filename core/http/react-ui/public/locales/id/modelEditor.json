@@ -164,6 +164,8 @@
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamis",
             "draft_model": "Berkas model draf",
             "options_spec_max_streams": "Jeda draf di atas N aliran",
+            "options_localai_mmq_stream_k_order": "Urutan tile matmul prompt di CUDA",
+            "options_localai_fa_ncols2": "Padding head pada attention prompt di CUDA",
             "options_localai_pdl_stage": "Prefetch bobot di CUDA",
             "options_localai_mmq_few_start": "Awal matmul sedikit baris di CUDA",
             "options_localai_moe_group_small": "Berbagi expert MoE di CUDA",
@@ -606,6 +608,8 @@
             "localai_patches": "Perubahan LocalAI sendiri pada llama.cpp. Masing-masing hanya bekerja pada perangkat keras yang disebutkan dan tidak berpengaruh di tempat lain. Disarankan membiarkan tiap patch pada nilai bawaannya; llama.cpp asli mematikan semuanya, untuk membandingkan. Perubahan berlaku saat model dimuat berikutnya."
         },
         "fieldHints": {
+            "options_localai_mmq_stream_k_order": "Pemrosesan prompt: saat matmul terkuantisasi memiliki lebih banyak tile daripada blok GPU, tile kolom ditelusuri di loop terluar, sehingga blok yang membaca baris bobot yang sama berbagi baris itu di L2. Backport dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di GB10, tempat pemrosesan prompt 2% hingga 13% lebih cepat pada micro-batch 256 dan 512. Aktif menjalankannya di setiap GPU NVIDIA, padahal pengukuran yang dipublikasikan pada kartu diskret menunjukkan penurunan. Nonaktif menjalankan kode upstream. Hasil kedua urutan sedikit berbeda.",
+            "options_localai_fa_ncols2": "Pemrosesan prompt mulai 32 token untuk model yang grup head-nya butuh banyak padding (misalnya 5 atau 6 head query per head KV): flash attention memilih lebar tile dengan padding paling sedikit. Backport dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di GB10, tempat pemrosesan prompt Qwen3-14B 11% hingga 13% lebih cepat. Aktif menjalankannya di setiap GPU NVIDIA, padahal penulisnya melaporkan beberapa ukuran batch dan mask hanya sekitar setengah kecepatan pada kartu diskret. Nonaktif menjalankan kode upstream.",
             "options_localai_pdl_stage": "Kernel mat-vec terkuantisasi memuat bobotnya lebih dulu ke L2 sebelum menunggu kernel sebelumnya. Dekode 3 sampai 14% lebih cepat di GB10 dan sekitar 6% di Thor, dengan hasil identik.",
             "options_localai_mmq_few_start": "Dengan 2 sampai 8 token per langkah (sekuens yang sedang didekode atau jendela verifikasi), matmul terkuantisasi berpindah dari kernel mat-vec ke kernel MMQ sedikit baris pada jumlah kolom yang terukur paling cepat di setiap GPU. GB10: Qwen3-8B dan Llama-3.1-8B Q4_K_M mendekode 4% lebih cepat dengan 2 stream. Thor: 12% lebih cepat dengan 2 stream dan 28% dengan 3.",
             "options_localai_moe_group_small": "Model MoE dengan 2 sampai 8 token per langkah: setiap expert dibaca sekali untuk semua token yang diarahkan ke sana. Otomatis hanya menjalankannya untuk expert MXFP4/Q5_0 di GB10, tempat gpt-oss-20b mendekode 6,5 sampai 12,3% lebih cepat dengan 4 sampai 8 stream. Aktif menjalankannya untuk setiap tipe yang didukung di setiap GPU, yang lebih lambat di Thor. Nonaktif menjalankan kode asli.",

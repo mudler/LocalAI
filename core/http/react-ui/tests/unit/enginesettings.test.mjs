@@ -95,7 +95,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream'])
   // Every switch is a bool of the LocalAI backend with its variable and hardware.
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
@@ -105,6 +105,8 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     assert.ok(i.doc, i.id)
   }
   assert.deepEqual(Object.fromEntries(patches.items.map(i => [i.id, i.hardware])), {
+    'options.localai_mmq_stream_k_order': 'NVIDIA CUDA',
+    'options.localai_fa_ncols2': 'NVIDIA CUDA',
     'options.localai_pdl_stage': 'NVIDIA CUDA, Hopper and newer',
     'options.localai_mmq_few_start': 'NVIDIA GB10 and Thor',
     'options.localai_moe_group_small': 'NVIDIA CUDA',
@@ -139,6 +141,8 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   // The default is a state of its own, not on: the editor draws "Default (Auto)".
   assert.equal(item.default, 'auto')
   assert.equal(byId['options.localai_pdl_stage'].default, 'on')
+  assert.equal(byId['options.localai_mmq_stream_k_order'].default, 'auto')
+  assert.equal(byId['options.localai_fa_ncols2'].default, 'auto')
   const values = { options: ['keep:1'] }
   assert.equal(readItem(values, item), undefined)
   writeItem(values, item, true)
@@ -499,7 +503,7 @@ test('engine settings: the patches profile reads Recommended, Upstream llama.cpp
   assert.ok(schema.patchProfiles.every(p => p.profile && p.set === PATCHES_SET))
   const [recommended, upstream] = schema.patchProfiles
   const switches = schema.items.filter(i => i.group === PATCHES_GROUP)
-  assert.equal(switches.length, 11)
+  assert.equal(switches.length, 13)
   // Both profiles name every switch of the group, so a new switch is part of them.
   assert.deepEqual(Object.keys(recommended.settings).sort(), switches.map(i => i.id).sort())
   assert.deepEqual(Object.keys(upstream.settings).sort(), switches.map(i => i.id).sort())
@@ -558,7 +562,7 @@ test('engine settings: picking a patches profile writes or removes the switches 
   const edited = { ...up, options: up.options.filter(e => e !== 'localai_pdl_stage:false') }
   assert.equal(held(edited), CUSTOM_PROFILE)
   const changes = describeChanges(schema, { context_size: 8192, options: ['keep:1'] }, up)
-  assert.equal(changes.length, 11)
+  assert.equal(changes.length, 13)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

@@ -1,19 +1,62 @@
 Upstream-Author: Aman Gupta (@am17an), Pratik Narola (@pratiknarola-t)
 Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32921
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out; added a runtime switch and limited the default to GB10)
 
 Backport of ggml-org/llama.cpp#32921 at 5bc67fe5d273edad9a854b3cc08f26fcf7789710
 ("CUDA: walk MMQ stream-k column tiles outermost"): when the MMQ stream-k
 grid has more tiles than CUDA blocks (NVIDIA, dense, J == 128), the column
 tile becomes the slowest index, so blocks that read the same rows of x run
 together and share them in L2. Results are not bit-exact with the old order.
-The test-backend-ops cases of the pull request are left out. Drop this patch
-when the pin contains #32921.
+The test-backend-ops cases of the pull request are left out.
 
+LocalAI uses the new order only on GB10 (DGX Spark) unless told otherwise;
+published runs on discrete cards show losses. Switch:
+LLAMA_LOCALAI_MMQ_STREAM_K_ORDER, or the model option
+localai_mmq_stream_k_order: unset = GB10 only, 0 = the upstream tile order
+everywhere, 1 = every NVIDIA GPU. The choice is made at kernel launch and the
+order stays a template parameter. New code:
+ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh; the hooks in mmq.cuh carry
+"LocalAI:" comments. Drop this patch when the pin contains #32921. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh b/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh
+new file mode 100644
+index 0000000000..6c6aa83fee
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh
+@@ -0,0 +1,19 @@
++#pragma once
++
++// LocalAI: runtime switch of the MMQ stream-k column tile order (0010).
++//
++// Switch: LLAMA_LOCALAI_MMQ_STREAM_K_ORDER, read once. Unset = NVIDIA GB10 only, 0 = off (the upstream code), 1 = on for every NVIDIA GPU.
++// The caller has already checked that the GPU is an NVIDIA one.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++static bool localai_mmq_stream_k_order_enabled(const int cc) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_MMQ_STREAM_K_ORDER");
++        return env != nullptr ? atoi(env) : -1;
++    }();
++    return mode >= 0 ? mode != 0 : cc == GGML_CUDA_CC_GB10;
++}
 diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
+index 637e913635..2982482ad6 100644
 --- a/ggml/src/ggml-cuda/mmq.cuh
 +++ b/ggml/src/ggml-cuda/mmq.cuh
-@@ -1016,10 +1016,35 @@ static __device__ __forceinline__ void mul_mat_q_process_tile(
+@@ -3,6 +3,7 @@
+ #include "common.cuh"
+ #include "mmid.cuh"
+ #include "unary.cuh"
++#include "localai-mmq-stream-k-order.cuh" // LocalAI: switch of the stream-k column tile order (0010)
+ 
+ #include <climits>
+ #include <cstdint>
+@@ -1016,10 +1017,35 @@ static __device__ __forceinline__ void mul_mat_q_process_tile(
  }
  
  
@@ -50,7 +93,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  __launch_bounds__(ggml_cuda_mmq_get_nthreads(type, J, fallback, prec_src1), ggml_cuda_mmq_get_occupancy(type, J, fallback, prec_src1))
  static __global__ void mul_mat_q(
          const char * __restrict__ x, const char * __restrict__ x_gate, const int * __restrict__ y, const int32_t * __restrict__ ids_dst,
-@@ -1029,7 +1054,7 @@ static __global__ void mul_mat_q(
+@@ -1029,7 +1055,7 @@ static __global__ void mul_mat_q(
          const uint3 blocks_per_ne00, const int nrows_x, const int ncols_dst, const int stride_row_x, const int ncols_y, const int stride_col_dst,
          const uint3 channel_ratio, const uint3 nchannels_y, const int stride_channel_x, const int stride_channel_y, const int stride_channel_dst,
          const uint3 sample_ratio, const uint3 nsamples_y, const int stride_sample_x, const int stride_sample_y, const int stride_sample_dst,
@@ -59,7 +102,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  
  #ifdef TURING_MMA_AVAILABLE
      constexpr bool fusion_available = true;
-@@ -1160,16 +1185,8 @@ static __global__ void mul_mat_q(
+@@ -1160,16 +1186,8 @@ static __global__ void mul_mat_q(
      int kb0_start = fastmodulo(kbc, blocks_per_ne00);
      int kb0_stop  = min(blocks_per_ne00.z, uint32_t(kb0_start + kbc_stop - kbc));
      while (kbc < kbc_stop && kb0_stop == int(blocks_per_ne00.z)) {
@@ -78,7 +121,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  
          // Defaults for regular matrix multiplication:
          int col_low        = jt*J;
-@@ -1241,16 +1258,8 @@ static __global__ void mul_mat_q(
+@@ -1241,16 +1259,8 @@ static __global__ void mul_mat_q(
          return;
      }
  
@@ -97,7 +140,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  
      // Defaults for regular matrix multiplication:
      int col_low        = jt*J;
-@@ -1324,7 +1333,7 @@ static __global__ void mul_mat_q_stream_k_fixup(
+@@ -1324,7 +1334,7 @@ static __global__ void mul_mat_q_stream_k_fixup(
          const int32_t * __restrict__ ids_dst, const ggml_cuda_mm_id_tile_spec * __restrict__ tile_spec, float * __restrict__ dst,
          float * __restrict__ tmp_last_tile, const uint3 blocks_per_ne00, const int nrows_x, const int ncols_dst,
          const int stride_col_dst, const uint3 nchannels_y, const int stride_channel_dst, const uint3 nsamples_y,
@@ -106,7 +149,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
      constexpr int warp_size       = ggml_cuda_get_physical_warp_size();
      constexpr int nwarps          = mul_mat_q_stream_k_fixup_nthreads<type, J, fallback, prec_src1>() / warp_size;
      constexpr int I               = ggml_cuda_mmq_get_I(type, J, fallback, prec_src1);
-@@ -1391,16 +1400,12 @@ static __global__ void mul_mat_q_stream_k_fixup(
+@@ -1391,16 +1401,12 @@ static __global__ void mul_mat_q_stream_k_fixup(
          return;
      }
  
@@ -129,7 +172,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  
      if (!ids_dst) {
          const int64_t offset_dst = (int64_t) wt*stride_sample_dst + (int64_t) zt*stride_channel_dst + (int64_t) jt*J*stride_col_dst + it*I;
-@@ -1528,7 +1533,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1528,7 +1534,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
               blocks_per_ne00_fd, args.nrows_x, args.ncols_dst, args.stride_row_x, args.ncols_y, args.nrows_dst,
               channel_ratio_fd, nchannels_y_fd, args.stride_channel_x, args.stride_channel_y, args.stride_channel_dst,
               sample_ratio_fd, nsamples_y_fd, args.stride_sample_x, args.stride_sample_y, args.stride_sample_dst,
@@ -138,7 +181,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
          return;
      }
  
-@@ -1557,7 +1562,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1557,7 +1563,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
               blocks_per_ne00_fd, args.nrows_x, args.ncols_dst, args.stride_row_x, args.ncols_y, args.nrows_dst,
               channel_ratio_fd, nchannels_y_fd, args.stride_channel_x, args.stride_channel_y, args.stride_channel_dst,
               sample_ratio_fd, nsamples_y_fd, args.stride_sample_x, args.stride_sample_y, args.stride_sample_dst,
@@ -147,20 +190,22 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
          return;
      }
  
-@@ -1571,6 +1576,12 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1571,6 +1577,14 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
      }
      const dim3 block_nums_stream_k(nblocks_stream_k, 1, 1);
  
 +    // If a block works on several tiles, the column tiles go outermost.
 +    // Then the blocks that work on the same rows of x run at the same time and share x in L2.
 +    // Only the widest tiles get this kernel variant, to limit the compile time.
-+    const mmq_iter_order iter_order = (J == 128 && GGML_CUDA_CC_IS_NVIDIA(cc) && args.ids_dst == nullptr && ntiles_dst > nblocks_stream_k) ? mmq_iter_order::JIWZ : mmq_iter_order::IWZJ;
++    const mmq_iter_order iter_order = (J == 128 && GGML_CUDA_CC_IS_NVIDIA(cc) &&
++        localai_mmq_stream_k_order_enabled(cc) && // LocalAI: GB10 unless the switch says otherwise (0010)
++        args.ids_dst == nullptr && ntiles_dst > nblocks_stream_k) ? mmq_iter_order::JIWZ : mmq_iter_order::IWZJ;
 +    const uint3 ntizw_fd = (iter_order == mmq_iter_order::JIWZ) ? init_fastdiv_values(nti*ntzw) : make_uint3(0, 0, 0);
 +
      const bool fixup_needed = ntiles_dst % block_nums_stream_k.x != 0;
  
      ggml_cuda_pool & pool = ctx.pool(id);
-@@ -1585,13 +1596,22 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1585,13 +1599,22 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
      const int nwarps_fixup = GGML_CUDA_CC_IS_GCN(cc) ? nwarps : nwarps/2;
      const dim3 block_dims_fixup(block_dims.x, nwarps_fixup, block_dims.z);
  
@@ -185,7 +230,7 @@ diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
  
      if (!fixup_needed) {
          return;
-@@ -1601,7 +1621,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1601,7 +1624,7 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
      mul_mat_q_stream_k_fixup<type, J, fallback, prec_src1><<<block_nums_fixup, block_dims_fixup, 0, stream>>>
          (args.ids_dst, args.tile_spec, args.dst, tmp_fixup.ptr, blocks_per_ne00_fd, args.nrows_x, args.ncols_dst,
           args.nrows_dst, nchannels_y_fd, args.stride_channel_dst, nsamples_y_fd, args.stride_sample_dst,

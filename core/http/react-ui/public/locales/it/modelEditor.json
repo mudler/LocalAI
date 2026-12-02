@@ -128,6 +128,8 @@
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamica",
             "draft_model": "File del modello bozza",
             "options_spec_max_streams": "Sospendi le bozze oltre N flussi",
+            "options_localai_mmq_stream_k_order": "Ordine dei tile della matmul del prompt su CUDA",
+            "options_localai_fa_ncols2": "Padding delle teste nell'attention del prompt su CUDA",
             "options_localai_pdl_stage": "Precaricamento dei pesi su CUDA",
             "options_localai_mmq_few_start": "Inizio della matmul a poche righe su CUDA",
             "options_localai_moe_group_small": "Condivisione degli esperti MoE su CUDA",
@@ -570,6 +572,8 @@
             "localai_patches": "Le modifiche di LocalAI a llama.cpp. Ognuna funziona solo sull'hardware indicato e altrove non fa nulla. Consigliato lascia ogni patch al suo valore predefinito; llama.cpp originale le disattiva tutte, per confrontare. La modifica vale dal prossimo caricamento del modello."
         },
         "fieldHints": {
+            "options_localai_mmq_stream_k_order": "Elaborazione del prompt: quando una matmul quantizzata ha più tile che blocchi della GPU, i tile di colonna vengono percorsi per ultimi (ciclo esterno), così i blocchi che leggono le stesse righe dei pesi le condividono nella L2. Backport di una pull request aperta di llama.cpp. Automatico lo usa solo su GB10, dove l'elaborazione del prompt è stata dal 2% al 13% più veloce con micro-batch 256 e 512. Attivo lo usa su ogni GPU NVIDIA, dove le misure pubblicate su schede discrete mostrano perdite. Disattivo usa il codice originale. I risultati differiscono leggermente tra i due ordini.",
+            "options_localai_fa_ncols2": "Elaborazione del prompt da 32 token in su per i modelli i cui gruppi di teste richiedono molto padding (per esempio 5 o 6 teste query per testa KV): la flash attention sceglie la larghezza di tile con meno padding. Backport di una pull request aperta di llama.cpp. Automatico lo usa solo su GB10, dove l'elaborazione del prompt di Qwen3-14B è stata dall'11% al 13% più veloce. Attivo lo usa su ogni GPU NVIDIA, dove l'autore segnala alcune dimensioni di batch e maschere a circa metà velocità su una scheda discreta. Disattivo usa il codice originale.",
             "options_localai_pdl_stage": "Il kernel mat-vec quantizzato precarica i suoi pesi nella L2 prima di attendere il kernel precedente. Decodifica dal 3% al 14% più veloce su GB10 e circa il 6% su Thor, con risultati identici.",
             "options_localai_mmq_few_start": "Con da 2 a 8 token per passo (sequenze in decodifica o una finestra di verifica), le matmul quantizzate passano dal kernel mat-vec al kernel MMQ a poche righe al numero di colonne misurato più veloce su ogni GPU. GB10: Qwen3-8B e Llama-3.1-8B Q4_K_M hanno decodificato il 4% più veloce con 2 flussi. Thor: il 12% più veloce con 2 flussi e il 28% con 3.",
             "options_localai_moe_group_small": "Modelli MoE con da 2 a 8 token per passo: ogni esperto viene letto una sola volta per tutti i token instradati verso di lui. Automatico lo usa solo per gli esperti MXFP4/Q5_0 su GB10, dove gpt-oss-20b ha decodificato dal 6,5% al 12,3% più veloce con 4-8 flussi. Attivo lo usa per ogni tipo supportato su ogni GPU, il che su Thor era più lento. Disattivo usa il codice originale.",

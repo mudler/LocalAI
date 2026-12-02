@@ -47,6 +47,16 @@ const (
 // PatchSwitches lists the runtime switches of LocalAI's llama.cpp patches.
 var PatchSwitches = []PatchSwitch{
 	{
+		Option: "localai_mmq_stream_k_order", Env: "LLAMA_LOCALAI_MMQ_STREAM_K_ORDER",
+		Patch: "0010-cuda-mmq-stream-k-column-order.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders.",
+	},
+	{
+		Option: "localai_fa_ncols2", Env: "LLAMA_LOCALAI_FA_NCOLS2",
+		Patch: "0012-cuda-fa-mma-ncols2-head-padding.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt processing from 32 tokens up for models whose attention head groups pad badly (5 or 6 query heads per KV head, for example): flash attention picks the tile width with the least padding. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where Qwen3-14B prompt processing was 11% to 13% faster. On runs it on every NVIDIA GPU, where its author reports some batch sizes and masks at about half speed on a discrete card. Off runs the upstream code.",
+	},
+	{
 		Option: "localai_pdl_stage", Env: "LLAMA_LOCALAI_PDL_STAGE",
 		Patch: "0014-cuda-mmvq-pdl-weight-staging.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, Hopper and newer",
 		Doc: "The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. " +

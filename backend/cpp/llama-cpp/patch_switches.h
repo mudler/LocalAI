@@ -28,6 +28,8 @@ struct patch_switch {
 };
 
 inline constexpr patch_switch patch_switches[] = {
+    { "localai_mmq_stream_k_order",   "LLAMA_LOCALAI_MMQ_STREAM_K_ORDER"   }, // patches/0010
+    { "localai_fa_ncols2",            "LLAMA_LOCALAI_FA_NCOLS2"            }, // patches/0012
     { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE"            }, // patches/0014
     { "localai_mmq_few_start",        "LLAMA_LOCALAI_MMQ_FEW_START"        }, // patches/0015
     { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL"      }, // patches/0016

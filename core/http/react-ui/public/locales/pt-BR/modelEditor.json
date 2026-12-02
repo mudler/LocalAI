@@ -164,6 +164,8 @@
       "options_spec_lookup_cache_dynamic": "Arquivo de cache n-gram dinâmico",
       "draft_model": "Arquivo do modelo rascunho",
       "options_spec_max_streams": "Pausar o rascunho acima de N fluxos",
+      "options_localai_mmq_stream_k_order": "Ordem dos blocos da matmul do prompt no CUDA",
+      "options_localai_fa_ncols2": "Preenchimento de cabeças na atenção do prompt no CUDA",
       "options_localai_pdl_stage": "Pré-busca de pesos no CUDA",
       "options_localai_mmq_few_start": "Início da matmul de poucas linhas no CUDA",
       "options_localai_moe_group_small": "Especialistas MoE compartilhados no CUDA",
@@ -606,6 +608,8 @@
       "localai_patches": "As mudanças próprias do LocalAI no llama.cpp. Cada uma só funciona no hardware indicado e não faz nada em outro. Recomendado deixa cada patch no seu padrão; llama.cpp original desliga todos, para comparar. A mudança vale a partir do próximo carregamento do modelo."
     },
     "fieldHints": {
+      "options_localai_mmq_stream_k_order": "Processamento do prompt: quando uma matmul quantizada tem mais tiles do que blocos da GPU, os tiles de coluna são percorridos no laço externo, para que os blocos que leem as mesmas linhas de pesos as compartilhem na L2. Backport de um pull request aberto do llama.cpp. Automático usa só no GB10, onde o processamento do prompt ficou de 2% a 13% mais rápido com micro-batch 256 e 512. Ligado usa em qualquer GPU NVIDIA, onde medições publicadas em placas dedicadas mostram perdas. Desligado executa o código original. Os resultados diferem levemente entre as duas ordens.",
+      "options_localai_fa_ncols2": "Processamento do prompt a partir de 32 tokens para modelos cujos grupos de cabeças exigem muito preenchimento (por exemplo, 5 ou 6 cabeças query por cabeça KV): a flash attention escolhe a largura de tile com menos preenchimento. Backport de um pull request aberto do llama.cpp. Automático usa só no GB10, onde o processamento do prompt do Qwen3-14B ficou de 11% a 13% mais rápido. Ligado usa em qualquer GPU NVIDIA, onde o autor relata alguns tamanhos de batch e máscaras com cerca de metade da velocidade em uma placa dedicada. Desligado executa o código original.",
       "options_localai_pdl_stage": "O kernel mat-vec quantizado busca seus pesos antecipadamente na L2 antes de esperar o kernel anterior. Decodificação de 3% a 14% mais rápida no GB10 e cerca de 6% no Thor, com resultados idênticos.",
       "options_localai_mmq_few_start": "Com 2 a 8 tokens por passo (sequências em decodificação ou uma janela de verificação), as matmuls quantizadas passam do kernel mat-vec para o kernel MMQ de poucas linhas no número de colunas que mediu mais rápido em cada GPU. GB10: Qwen3-8B e Llama-3.1-8B Q4_K_M decodificaram 4% mais rápido com 2 fluxos. Thor: 12% mais rápido com 2 fluxos e 28% com 3.",
       "options_localai_moe_group_small": "Modelos MoE com 2 a 8 tokens por passo: cada especialista é lido uma vez para todos os tokens enviados a ele. Automático usa isso só para especialistas MXFP4/Q5_0 no GB10, onde o gpt-oss-20b decodificou de 6,5% a 12,3% mais rápido com 4 a 8 fluxos. Ligado usa para todos os tipos compatíveis em qualquer GPU, o que foi mais lento no Thor. Desligado usa o código original.",

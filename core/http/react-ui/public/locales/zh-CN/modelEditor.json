@@ -164,6 +164,8 @@
       "options_spec_lookup_cache_dynamic": "动态 n-gram 缓存文件",
       "draft_model": "草稿模型文件",
       "options_spec_max_streams": "超过 N 个流时暂停草稿",
+      "options_localai_mmq_stream_k_order": "CUDA 提示词矩阵乘法分块顺序",
+      "options_localai_fa_ncols2": "CUDA 提示词注意力的 head 填充",
       "options_localai_pdl_stage": "CUDA 权重预取",
       "options_localai_mmq_few_start": "CUDA 少行矩阵乘法起点",
       "options_localai_moe_group_small": "CUDA MoE 专家共享",
@@ -606,6 +608,8 @@
       "localai_patches": "LocalAI 对 llama.cpp 的自有修改。每一项只在标明的硬件上起作用，在其他硬件上不做任何事。推荐让每个补丁使用自己的默认值；上游 llama.cpp 关闭全部补丁，用于对比。更改在下次加载模型时生效。"
     },
     "fieldHints": {
+      "options_localai_mmq_stream_k_order": "提示词处理：当量化矩阵乘法的分块多于 GPU 块时，列分块放在最外层循环遍历，使读取相同权重行的 GPU 块在 L2 中共享这些行。移植自 llama.cpp 尚未合并的 pull request。自动仅在 GB10 上启用，micro-batch 为 256 和 512 时提示词处理快 2% 到 13%。开对所有 NVIDIA GPU 启用，而公开的独立显卡测试显示性能下降。关运行上游代码。两种顺序的结果略有差异。",
+      "options_localai_fa_ncols2": "针对 head 分组需要大量填充的模型（例如每个 KV head 对应 5 或 6 个 query head），32 个 token 及以上的提示词处理：flash attention 选择填充最少的分块宽度。移植自 llama.cpp 尚未合并的 pull request。自动仅在 GB10 上启用，Qwen3-14B 的提示词处理快 11% 到 13%。开对所有 NVIDIA GPU 启用，而其作者报告在一块独立显卡上部分 batch 大小和掩码的速度约为原来的一半。关运行上游代码。",
       "options_localai_pdl_stage": "量化 mat-vec 内核在等待前一个内核之前，先把权重预取到 L2。解码在 GB10 上快 3% 到 14%，在 Thor 上约快 6%，结果完全相同。",
       "options_localai_mmq_few_start": "每步 2 到 8 个 token 时（多路解码或验证窗口），量化矩阵乘法在每种 GPU 上测得最快的列数处从 mat-vec 内核切换到少行 MMQ 内核。GB10：Qwen3-8B 和 Llama-3.1-8B Q4_K_M 在 2 路并发时解码快 4%。Thor：2 路时快 12%，3 路时快 28%。",
       "options_localai_moe_group_small": "每步 2 到 8 个 token 的 MoE 模型：路由到同一专家的所有 token 共用一次该专家的读取。自动仅对 GB10 上的 MXFP4/Q5_0 专家启用，gpt-oss-20b 在 4 到 8 路并发时解码快 6.5% 到 12.3%。开对所有 GPU 上每种受支持的类型启用，这在 Thor 上更慢。关运行上游代码。",

@@ -33,9 +33,9 @@ description. `patch` ignores all of it.
 | `0007-prompt-cache-disk-localai.patch` | LocalAI hooks on 0006: cache namespaces (a salt in the prefix hash chain), zero-retention prompts kept off disk, the writer thread, the bounded save on unload, retention (ttl, namespace quota), free-space watermarks, the read-or-recompute gate and fewer checkpoints per file. See "Disk prompt cache" below. |
 | `0008-llguidance-template-grammars.patch` | The grammars llama.cpp generates (chat-template tool calls, a response format next to tools) run on llguidance when `common_params_sampling::grammar_llguidance` is set: the GBNF is translated to llguidance Lark at sampler creation, the lazy triggers are kept, and the request falls back to GBNF when translation, compilation or llguidance fails, or when llguidance rejects a sampled token that GBNF accepts. `grpc-server.cpp` sets the field when `grammar_engine` is `llguidance` (`template_grammars_on_llguidance`, `grammar_engine.h`). Rules below. |
 | `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
-| `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. |
+| `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=0`, or the model option `localai_mmq_stream_k_order:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=1`, or `localai_mmq_stream_k_order:true`, runs it on every NVIDIA GPU. Rules below. |
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
-| `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. |
+| `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_FA_NCOLS2=0`, or the model option `localai_fa_ncols2:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_FA_NCOLS2=1`, or `localai_fa_ncols2:true`, runs it on every NVIDIA GPU. Rules below. |
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
 | `0015-cuda-mmq-few-start.patch` | CUDA: the number of src1 columns (2 to 8 decoding sequences, a speculative verify window) where few-row MMQ takes over from the mat-vec kernel, per GPU, where it measured faster. NVIDIA Thor: `MUL_MAT` Q4_K from 2 columns and Q8_0 from 4, `MUL_MAT_ID` Q8_0 from 6 tokens (earlier than upstream). GB10: `MUL_MAT` from 3 columns (upstream 2). Other GPUs keep the upstream start. New header plus one hook in `mmq-few.cu`; `LLAMA_LOCALAI_MMQ_FEW_START=0`, or the model option `localai_mmq_few_start:false`, runs the upstream start. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 and Q5_0 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
@@ -70,9 +70,9 @@ checks the row), the hint translations of the model editor and a row in the
 switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
-are on when unset, so `false` is the only useful value. 0016 is `auto` when
-unset (on only where it measured faster), so `true` forces it on and `false`
-off. 0014 also reads `2` from the environment, which the option never writes.
+are on when unset, so `false` is the only useful value. 0010, 0012 and 0016
+are `auto` when unset (on only where they measured faster), so `true` forces
+them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
 
 The model editor has a Profile choice over all the switches (`patchProfiles`
 in `patches.go`): Recommended leaves every switch unset, Upstream llama.cpp
@@ -83,7 +83,8 @@ are built from the table, so a new switch is part of them.
 
 These patches carry open upstream pull requests that make CUDA inference
 faster, so LocalAI users get the speed before upstream merges them. They
-change only ggml kernel code: no API, option or file format. Each patch is
+change only ggml kernel code: no API or file format. 0009 has no switch;
+0010 and 0012 have one (see their rules below). Each patch is
 the source part of the pull request at the head commit named in its header,
 regenerated against the pin; the `tests/test-backend-ops.cpp` cases of the
 pull requests are left out, because LocalAI does not build that test and the
@@ -99,6 +100,57 @@ decode (tg128) does not change on either device.
 | 0009 | #33427 | +16% decode with a unified KV cache, q8_0 K/V and several populated slots (RTX 3060 Ti). | GB10, Qwen3-8B Q4_K_M, `-kvu`, q8_0 K/V: prompt +6% to +8% at 1, 3 and 8 sequences, decode unchanged. Thor: 0% to +3%. |
 | 0010 | #32921 | Up to +26% prompt processing at micro-batch 256 and 512 on GB10 (27B Q8_0). Not bit-exact with the old order. | GB10, micro-batch 256 / 512: gemma-3-27B Q4_K_M +6.5% / +13.1%, Llama-3.1-8B +4.2% / +8.8%, Qwen3-8B +2.3% / +6.7%. Thor: within noise. |
 | 0012 | #31641 | 1.24x to 1.42x flash attention for GQA ratios 5 and 6 at batches of 32 to 2048. | GB10, Qwen3-14B (GQA ratio 5), `-fa 1 -ub 512`: pp512 +11.4%, pp2048 +13.4%. |
+
+### Rules for 0010 and 0012 (GB10 only by default)
+
+Published runs show that both changes lose in some cases on discrete NVIDIA
+cards, and LocalAI has no discrete card to check. So each has a runtime switch,
+read once: unset = on for GB10 only, `0` = upstream everywhere, `1` = on for
+every NVIDIA GPU.
+
+| Patch | Variable | Model option | New file |
+|---|---|---|---|
+| 0010 | `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER` | `localai_mmq_stream_k_order` | `ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh` |
+| 0012 | `LLAMA_LOCALAI_FA_NCOLS2` | `localai_fa_ncols2` | `ggml/src/ggml-cuda/localai-fa-ncols2.cuh` |
+
+Other unified-memory NVIDIA GPUs stay off: on Thor 0010 was within noise and
+LocalAI has no gain measured there for 0012.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| O1 | `localai_mmq_stream_k_order_enabled(cc)` in the `iter_order` condition of `launch_mul_mat_q` (`mmq.cuh`) | Off: `iter_order` is `IWZJ`, the upstream order. The host picks the kernel at launch; the order stays a template parameter, so the tile decode has no new runtime branch (the pull request reports that one slowed a kernel by up to 8%). |
+| O2 | `#include "localai-mmq-stream-k-order.cuh"` in `mmq.cuh` | The switch. |
+| N1 | `localai_fa_ncols2_enabled(cc)` in `ggml_cuda_flash_attn_ext_mma_f16_get_ncols2` (`fattn.cu`) | Off: the added rule is skipped and `ncols2` is the upstream one. |
+| N2 | `#include "localai-fa-ncols2.cuh"` above that function | The switch. |
+
+With the switch off, 0010 walks the tiles in the upstream order with the same
+arithmetic, but the kernel source is the pull request's: the tile index decode
+is a template function, the kernels take one more argument, and the stream-k
+fixup kernel picks the order with a runtime branch outside the tile loop.
+
+Upstream invariants they rely on: `iter_order` of the pull request is the only
+thing that selects the new tile order, and `ncols2` is chosen on the host by
+that one function.
+
+Published reports for discrete cards (upstream authors and reviewers; **not
+measured by LocalAI**):
+
+- 0010, [#32921 comment of 2026-11-27](https://github.com/ggml-org/llama.cpp/pull/32921#issuecomment-7222396675),
+  head 5bc67fe5d (the code carried here) against b12680, LLaMA 3 8B, pp8192,
+  micro-batch 128 to 2048. RTX 4090 at micro-batch 128: Q4_0 0.65x, IQ3_S mix
+  0.84x, IQ3_S and Q5_1 0.85x. RTX 5090 at micro-batch 128: Q4_0 0.89x, Q4_1
+  0.92x. Some cells gain (RTX 5090 IQ4_XS 1.26x, RTX 4090 Q5_0 1.12x, both at
+  micro-batch 128) and most are within a few percent. The reviewer calls the
+  changes small and inconsistent. An earlier table in the thread was withdrawn
+  by its author and is not used here. The pull request author then
+  [suggested enabling it only for GB10](https://github.com/ggml-org/llama.cpp/pull/32921#issuecomment-7282492472).
+- 0012, [#31641 comment of 2026-11-28](https://github.com/ggml-org/llama.cpp/pull/31641#issuecomment-7238649073),
+  by the author, head 1d54320b0 (the code carried here): `test-backend-ops -o
+  FLASH_ATTN_EXT` passes on an RTX 3070 Ti, but some cases are slower than
+  master, down to about half the speed on split streams with masked tails at
+  batch 40 and 48; a causal mask at batch 2040 and ratios 5 and 6 at batch 33
+  and 40 lose too. The comment does not say how GB10 behaves in those cases,
+  and LocalAI has not measured them on GB10 either.
 
 Measured and not carried (do not add them back without new numbers):
 

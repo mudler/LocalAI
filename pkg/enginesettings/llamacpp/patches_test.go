@@ -45,6 +45,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			got[s.Option] = s.Env
 		}
 		Expect(got).To(Equal(map[string]string{
+			"localai_mmq_stream_k_order":   "LLAMA_LOCALAI_MMQ_STREAM_K_ORDER",
+			"localai_fa_ncols2":            "LLAMA_LOCALAI_FA_NCOLS2",
 			"localai_pdl_stage":            "LLAMA_LOCALAI_PDL_STAGE",
 			"localai_mmq_few_start":        "LLAMA_LOCALAI_MMQ_FEW_START",
 			"localai_moe_group_small":      "LLAMA_LOCALAI_MOE_GROUP_SMALL",
@@ -107,14 +109,14 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		Expect(engine.Schema().Groups).To(ContainElement(lc.GroupPatches))
 	})
 
-	It("has an Auto default only on the patch that picks by hardware and model", func() {
+	It("has an Auto default only on the patches that pick by hardware or model", func() {
 		auto := []string{}
 		for _, s := range lc.PatchSwitches {
 			if s.Default == lc.PatchAuto {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_moe_group_small"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {

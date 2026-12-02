@@ -426,6 +426,8 @@ settings the profile changed, with **Undo**.
 
 | Switch | Option | Environment variable | Default | Hardware | What it does |
 |---|---|---|---|---|---|
+| CUDA prompt matmul tile order | `localai_mmq_stream_k_order` | `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER` | auto | NVIDIA CUDA | Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders. |
+| CUDA prompt attention head padding | `localai_fa_ncols2` | `LLAMA_LOCALAI_FA_NCOLS2` | auto | NVIDIA CUDA | Prompt processing from 32 tokens up for models whose attention head groups pad badly (5 or 6 query heads per KV head, for example): flash attention picks the tile width with the least padding. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where Qwen3-14B prompt processing was 11% to 13% faster. On runs it on every NVIDIA GPU, where its author reports some batch sizes and masks at about half speed on a discrete card. Off runs the upstream code. |
 | CUDA weight prefetch | `localai_pdl_stage` | `LLAMA_LOCALAI_PDL_STAGE` | on | NVIDIA CUDA, Hopper and newer | The quantized mat-vec kernel prefetches its weights into L2 before it waits for the previous kernel. Decode 3% to 14% faster on GB10 and about 6% on Thor, with identical results. |
 | CUDA few-row matmul start | `localai_mmq_few_start` | `LLAMA_LOCALAI_MMQ_FEW_START` | on | NVIDIA GB10 and Thor | With 2 to 8 tokens in a step (decoding sequences or a verify window), quantized matmuls move from the mat-vec kernel to the few-row MMQ kernel at the column count that measured fastest on each GPU. GB10: Qwen3-8B and Llama-3.1-8B Q4_K_M decoded 4% faster with 2 streams. Thor: 12% faster with 2 streams and 28% with 3. |
 | CUDA MoE expert sharing | `localai_moe_group_small` | `LLAMA_LOCALAI_MOE_GROUP_SMALL` | auto | NVIDIA CUDA | MoE models with 2 to 8 tokens in a step: each expert is read once for all the tokens routed to it. Auto runs it only for MXFP4 and Q5_0 experts on GB10, where gpt-oss-20b decoded 6.5% to 12.3% faster with 4 to 8 streams. On runs it for every supported type on every GPU, which was slower on Thor. Off runs the upstream code. |
@@ -443,6 +445,14 @@ variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
+The default of **CUDA prompt matmul tile order** and **CUDA prompt attention
+head padding** is **Auto**: LocalAI runs them only on a GB10 (DGX Spark), where
+it measured them faster. Published llama.cpp runs on discrete NVIDIA cards show
+some cases slower with them, and LocalAI has not measured a discrete card.
+**On** runs the patch on every NVIDIA GPU; **Off** runs the upstream code
+everywhere. If you try **On** on a discrete card, compare prompt processing
+speed with **Off**.
+
 The default of **CUDA MoE expert sharing** is **Auto**, not on. The patch is
 faster only for MXFP4 and Q5_0 experts on a GB10 (DGX Spark), so those are the cases
 Auto turns it on for. On a Thor it was slower for every type, and on a GB10
@@ -454,6 +464,8 @@ In YAML, the options of the **Upstream llama.cpp** profile:
 
 ```yaml
 options:
+  - localai_mmq_stream_k_order:false
+  - localai_fa_ncols2:false
   - localai_pdl_stage:false
   - localai_mmq_few_start:false
   - localai_moe_group_small:false

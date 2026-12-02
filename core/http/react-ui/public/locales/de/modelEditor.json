@@ -128,6 +128,8 @@
             "options_spec_lookup_cache_dynamic": "Dynamische N-Gramm-Cache-Datei",
             "draft_model": "Datei des Entwurfsmodells",
             "options_spec_max_streams": "Entwürfe über N Streams pausieren",
+            "options_localai_mmq_stream_k_order": "CUDA: Kachelreihenfolge der Prompt-Matmul",
+            "options_localai_fa_ncols2": "CUDA: Head-Padding der Prompt-Attention",
             "options_localai_pdl_stage": "CUDA: Gewichte vorab laden",
             "options_localai_mmq_few_start": "CUDA: Start der Few-Row-Matmul",
             "options_localai_moe_group_small": "CUDA: MoE-Experten teilen",
@@ -570,6 +572,8 @@
             "localai_patches": "Die eigenen Änderungen von LocalAI an llama.cpp. Jede wirkt nur auf der genannten Hardware und tut anderswo nichts. Empfohlen überlässt jeden Patch seinem eigenen Standard, Originales llama.cpp schaltet alle aus, um zu vergleichen. Eine Änderung gilt ab dem nächsten Laden des Modells."
         },
         "fieldHints": {
+            "options_localai_mmq_stream_k_order": "Prompt-Verarbeitung: Hat eine quantisierte Matmul mehr Kacheln als GPU-Blöcke, werden die Spaltenkacheln in der äußersten Schleife durchlaufen, sodass Blöcke, die dieselben Gewichtszeilen lesen, sie im L2 teilen. Backport eines offenen llama.cpp-Pull-Requests. Auto nutzt es nur auf GB10, wo die Prompt-Verarbeitung bei Micro-Batch 256 und 512 um 2% bis 13% schneller war. An nutzt es auf jeder NVIDIA-GPU, wo veröffentlichte Messungen auf dedizierten Karten Verluste zeigen. Aus führt den Upstream-Code aus. Die Ergebnisse beider Reihenfolgen weichen leicht voneinander ab.",
+            "options_localai_fa_ncols2": "Prompt-Verarbeitung ab 32 Tokens für Modelle, deren Head-Gruppen viel Padding brauchen (zum Beispiel 5 oder 6 Query-Heads pro KV-Head): Flash Attention wählt die Kachelbreite mit dem geringsten Padding. Backport eines offenen llama.cpp-Pull-Requests. Auto nutzt es nur auf GB10, wo die Prompt-Verarbeitung von Qwen3-14B um 11% bis 13% schneller war. An nutzt es auf jeder NVIDIA-GPU, wo der Autor bei einigen Batchgrößen und Masken auf einer dedizierten Karte etwa halbe Geschwindigkeit meldet. Aus führt den Upstream-Code aus.",
             "options_localai_pdl_stage": "Der quantisierte Mat-Vec-Kernel lädt seine Gewichte in den L2-Cache vor, bevor er auf den vorherigen Kernel wartet. Decode auf GB10 3 bis 14 % schneller, auf Thor etwa 6 %, mit identischen Ergebnissen.",
             "options_localai_mmq_few_start": "Mit 2 bis 8 Tokens pro Schritt (dekodierende Sequenzen oder ein Prüffenster) wechseln quantisierte Matmuls vom Mat-Vec-Kernel zum Few-Row-MMQ-Kernel bei der Spaltenzahl, die auf der jeweiligen GPU am schnellsten gemessen wurde. GB10: Qwen3-8B und Llama-3.1-8B Q4_K_M dekodierten mit 2 Streams 4 % schneller. Thor: mit 2 Streams 12 % und mit 3 Streams 28 % schneller.",
             "options_localai_moe_group_small": "MoE-Modelle mit 2 bis 8 Tokens pro Schritt: Jeder Experte wird einmal für alle Tokens gelesen, die zu ihm geleitet werden. Automatisch nutzt es nur für MXFP4/Q5_0-Experten auf GB10, wo gpt-oss-20b mit 4 bis 8 Streams 6,5 bis 12,3 % schneller dekodierte. An nutzt es für jeden unterstützten Typ auf jeder GPU, was auf Thor langsamer war. Aus nutzt den Originalcode.",

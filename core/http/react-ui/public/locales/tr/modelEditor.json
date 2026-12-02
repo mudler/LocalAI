@@ -164,6 +164,8 @@
             "options_prompt_cache_disk_shared": "Paylaşılan disk önbelleği",
             "options_prompt_cache_disk_low_free_mib": "Disk önbelleği düşük boş alan (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)",
+            "options_localai_mmq_stream_k_order": "CUDA istem matmul döşeme sırası",
+            "options_localai_fa_ncols2": "CUDA istem dikkatinde head dolgusu",
             "options_localai_pdl_stage": "CUDA ağırlık ön yüklemesi",
             "options_localai_mmq_few_start": "CUDA az satırlı matmul başlangıcı",
             "options_localai_moe_group_small": "CUDA MoE uzman paylaşımı",
@@ -606,6 +608,8 @@
             "localai_patches": "LocalAI'nin llama.cpp üzerindeki kendi değişiklikleri. Her biri yalnızca adı geçen donanımda çalışır, başka yerde hiçbir şey yapmaz. Önerilen, her yamayı kendi varsayılanına bırakır; Orijinal llama.cpp karşılaştırmak için hepsini kapatır. Değişiklik model bir sonraki yüklendiğinde geçerli olur."
         },
         "fieldHints": {
+            "options_localai_mmq_stream_k_order": "İstem işleme: nicemlenmiş bir matmul'da GPU bloklarından çok döşeme olduğunda sütun döşemeleri en dış döngüde gezilir; böylece aynı ağırlık satırlarını okuyan bloklar bu satırları L2'de paylaşır. Açık bir llama.cpp pull request'inin backport'udur. Otomatik yalnızca GB10'da çalıştırır; orada istem işleme 256 ve 512 micro-batch ile %2 ila %13 daha hızlıydı. Açık, her NVIDIA GPU'da çalıştırır; ayrık kartlarda yayımlanan ölçümler kayıp gösteriyor. Kapalı, upstream kodunu çalıştırır. İki sıranın sonuçları biraz farklıdır.",
+            "options_localai_fa_ncols2": "Head grupları çok dolgu gerektiren modellerde (örneğin KV head başına 5 veya 6 query head) 32 token ve üzeri istem işleme: flash attention en az dolgulu döşeme genişliğini seçer. Açık bir llama.cpp pull request'inin backport'udur. Otomatik yalnızca GB10'da çalıştırır; orada Qwen3-14B istem işlemesi %11 ila %13 daha hızlıydı. Açık, her NVIDIA GPU'da çalıştırır; yazarı ayrık bir kartta bazı batch boyutlarının ve maskelerin yaklaşık yarı hızda olduğunu bildiriyor. Kapalı, upstream kodunu çalıştırır.",
             "options_localai_pdl_stage": "Nicemlenmiş mat-vec çekirdeği, önceki çekirdeği beklemeden önce ağırlıklarını L2'ye önceden yükler. GB10'da çözümleme %3 ile %14 arasında, Thor'da yaklaşık %6 daha hızlı; sonuçlar aynı.",
             "options_localai_mmq_few_start": "Adım başına 2 ila 8 token olduğunda (çözümlenen diziler veya bir doğrulama penceresi), nicemlenmiş matmul'lar her GPU'da en hızlı ölçülen sütun sayısında mat-vec çekirdeğinden az satırlı MMQ çekirdeğine geçer. GB10: Qwen3-8B ve Llama-3.1-8B Q4_K_M 2 akışta %4 daha hızlı çözümledi. Thor: 2 akışta %12, 3 akışta %28 daha hızlı.",
             "options_localai_moe_group_small": "Adım başına 2 ila 8 token'lı MoE modelleri: her uzman, kendisine yönlendirilen tüm token'lar için bir kez okunur. Otomatik bunu yalnızca GB10'daki MXFP4/Q5_0 uzmanlar için çalıştırır; gpt-oss-20b orada 4 ila 8 akışta %6,5 ile %12,3 arasında daha hızlı çözümledi. Açık bunu her GPU'da desteklenen her tür için çalıştırır, bu Thor'da daha yavaştı. Kapalı orijinal kodu çalıştırır.",

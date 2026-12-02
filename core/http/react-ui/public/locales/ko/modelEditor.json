@@ -128,6 +128,8 @@
             "options_spec_lookup_cache_dynamic": "동적 n-gram 캐시 파일",
             "draft_model": "초안 모델 파일",
             "options_spec_max_streams": "스트림이 N개를 넘으면 초안 일시 중지",
+            "options_localai_mmq_stream_k_order": "CUDA 프롬프트 matmul 타일 순서",
+            "options_localai_fa_ncols2": "CUDA 프롬프트 어텐션 헤드 패딩",
             "options_localai_pdl_stage": "CUDA 가중치 사전 읽기",
             "options_localai_mmq_few_start": "CUDA 소수 행 matmul 시작점",
             "options_localai_moe_group_small": "CUDA MoE 전문가 공유",
@@ -570,6 +572,8 @@
             "localai_patches": "LocalAI가 llama.cpp에 직접 넣은 변경입니다. 각 변경은 표시된 하드웨어에서만 동작하고 다른 곳에서는 아무 일도 하지 않습니다. 권장은 각 패치를 자체 기본값에 맡기고, 원본 llama.cpp는 비교를 위해 모두 끕니다. 변경은 모델을 다음에 불러올 때 적용됩니다."
         },
         "fieldHints": {
+            "options_localai_mmq_stream_k_order": "프롬프트 처리: 양자화 matmul의 타일 수가 GPU 블록보다 많을 때 열 타일을 가장 바깥 루프로 순회하여, 같은 가중치 행을 읽는 블록들이 L2에서 이를 공유합니다. 아직 병합되지 않은 llama.cpp pull request의 백포트입니다. 자동은 GB10에서만 실행하며, 마이크로 배치 256과 512에서 프롬프트 처리가 2%~13% 빨랐습니다. 켬은 모든 NVIDIA GPU에서 실행하는데, 공개된 외장 그래픽 카드 측정에서는 성능 저하가 나타났습니다. 끔은 업스트림 코드를 실행합니다. 두 순서의 결과는 약간 다릅니다.",
+            "options_localai_fa_ncols2": "헤드 그룹에 패딩이 많이 필요한 모델(예: KV 헤드당 query 헤드 5개 또는 6개)의 32토큰 이상 프롬프트 처리: flash attention이 패딩이 가장 적은 타일 폭을 선택합니다. 아직 병합되지 않은 llama.cpp pull request의 백포트입니다. 자동은 GB10에서만 실행하며, Qwen3-14B 프롬프트 처리가 11%~13% 빨랐습니다. 켬은 모든 NVIDIA GPU에서 실행하는데, 작성자는 외장 그래픽 카드에서 일부 배치 크기와 마스크가 약 절반 속도라고 보고했습니다. 끔은 업스트림 코드를 실행합니다.",
             "options_localai_pdl_stage": "양자화 mat-vec 커널이 이전 커널을 기다리기 전에 가중치를 L2에 미리 읽어 둡니다. 디코드가 GB10에서 3~14%, Thor에서 약 6% 빨라지고 결과는 같습니다.",
             "options_localai_mmq_few_start": "스텝당 토큰이 2~8개일 때(디코딩 시퀀스 또는 검증 창) 양자화 matmul이 GPU마다 가장 빠르게 측정된 열 수에서 mat-vec 커널에서 소수 행 MMQ 커널로 바뀝니다. GB10: Qwen3-8B와 Llama-3.1-8B Q4_K_M이 스트림 2개에서 4% 빠르게 디코드했습니다. Thor: 스트림 2개에서 12%, 3개에서 28% 빠릅니다.",
             "options_localai_moe_group_small": "스텝당 토큰이 2~8개인 MoE 모델: 각 전문가를 그쪽으로 보내진 모든 토큰이 한 번만 읽어 공유합니다. 자동은 GB10의 MXFP4/Q5_0 전문가에만 적용하며, gpt-oss-20b가 스트림 4~8개에서 6.5~12.3% 빠르게 디코드했습니다. 켜기는 모든 GPU의 지원되는 모든 타입에 적용하며 Thor에서는 더 느렸습니다. 끄기는 원본 코드를 실행합니다.",
