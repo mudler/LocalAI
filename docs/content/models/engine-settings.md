@@ -339,6 +339,18 @@ tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
 never pauses). The other drafting options are under **More drafting options**.
 
+**Draft vocabulary** (`spec_vocab_trim`) shows under MTP. The head that drafts
+scores every token of the vocabulary for each drafted token, which on a model
+with a vocabulary of about 250,000 tokens is the largest weight a drafting step
+reads. With **Auto** (the default) it scores a shortlist of the common tokens
+instead, an eighth of the vocabulary, and the server keeps whichever of the
+shortlist and the full vocabulary is faster for the text it is generating: it
+measures both in alternating windows of steps, so a conversation in a language
+the shortlist does not cover goes back to the full vocabulary. **Off** scores
+every token; a size (16384 to 65536) fixes the shortlist. The model still
+checks every drafted token over the whole vocabulary, so the answers do not
+change; only the number of accepted drafts, and so the speed, can.
+
 **Adaptive draft length** (`spec_adaptive`) shows under every mode except
 Off. When it is not set, it is on for a draft model (`draft-simple`,
 `draft-eagle3`) and off for n-gram, MTP, DFlash and DSpark drafting: the

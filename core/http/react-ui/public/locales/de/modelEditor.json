@@ -98,6 +98,7 @@
             "options_spec_n_max": "Max. Entwurfs-Tokens",
             "options_spec_n_min": "Min. Entwurfs-Tokens",
             "options_spec_p_min": "Min. Entwurfswahrscheinlichkeit",
+            "options_spec_vocab_trim": "Entwurfsvokabular",
             "options_spec_p_split": "Verzweigungswahrscheinlichkeit",
             "options_draft_gpu_layers": "GPU-Schichten des Entwurfs",
             "options_draft_threads": "Threads des Entwurfs",
@@ -481,6 +482,10 @@
                     "options_spec_p_min": {
                         "label": "Annahmeschwelle",
                         "hint": "Der Kopf bricht einen Entwurf ab, wenn er sich weniger sicher ist als dieser Wert, von 0 bis 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Entwurfsvokabular",
+                        "hint": "Wie viele Token-IDs der MTP-Kopf für jedes vorgeschlagene Token bewertet. Auto wählt eine Kurzliste der häufigen IDs und behält die schnellere von Kurzliste und vollem Vokabular. Off bewertet alle IDs. Das Modell prüft jedes vorgeschlagene Token weiterhin über das volle Vokabular, die Ausgabe ändert sich also nicht."
                     }
                 }
             },

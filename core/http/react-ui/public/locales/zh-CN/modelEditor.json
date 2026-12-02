@@ -134,6 +134,7 @@
       "options_spec_n_max": "最多草稿 token",
       "options_spec_n_min": "最少草稿 token",
       "options_spec_p_min": "草稿最低概率",
+      "options_spec_vocab_trim": "草稿词表",
       "options_spec_p_split": "分支概率",
       "options_draft_gpu_layers": "草稿 GPU 层数",
       "options_draft_threads": "草稿线程",
@@ -517,7 +518,11 @@
           "options_spec_p_min": {
             "label": "接受阈值",
             "hint": "预测头的把握低于此值时停止草稿，取值 0 到 1。"
-          }
+          },
+                    "options_spec_vocab_trim": {
+                        "label": "草稿词表",
+                        "hint": "MTP 头为每个草稿 token 评分的 token ID 数量。Auto 会选取常用 ID 的短列表，并在短列表与完整词表中保留更快的一个。Off 对所有 ID 评分。模型仍会在完整词表上校验每个草稿 token，因此输出不会改变。"
+                    }
         }
       },
       "streams": {

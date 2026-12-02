@@ -127,6 +127,7 @@
             "options_spec_n_max": "En çok taslak token",
             "options_spec_n_min": "En az taslak token",
             "options_spec_p_min": "En düşük taslak olasılığı",
+            "options_spec_vocab_trim": "Taslak sözlüğü",
             "options_spec_p_split": "Taslak bölme olasılığı",
             "options_draft_gpu_layers": "Taslak GPU katmanları",
             "options_draft_threads": "Taslak iş parçacıkları",
@@ -378,6 +379,10 @@
                     "options_spec_p_min": {
                         "label": "Kabul eşiği",
                         "hint": "Başlık bu değerden daha az eminse taslağı keser, 0 ile 1 arası."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Taslak sözlüğü",
+                        "hint": "MTP başlığının önerilen her token için kaç token kimliğini puanladığı. Auto, yaygın kimliklerden kısa bir liste seçer ve kısa liste ile tam sözlükten hangisi daha hızlıysa onu kullanır. Off tüm kimlikleri puanlar. Model önerilen her tokeni yine tam sözlük üzerinden doğrular, bu yüzden çıktı değişmez."
                     }
                 }
             },

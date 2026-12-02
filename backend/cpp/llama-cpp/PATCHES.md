@@ -40,6 +40,7 @@ description. `patch` ignores all of it.
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
 | `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
+| `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; off by default: `LLAMA_LOCALAI_DROP_PAGE_CACHE=1`, or the model option `localai_drop_page_cache:true`, turns it on. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
@@ -143,6 +144,53 @@ Measured and not carried (do not add them back without new numbers):
   never adjacent, and a loader change (a group allocation, mmap and the
   repacked and split buffer types left out) is well over the size a LocalAI
   patch should have. Not worth it for the gain.
+- Speculative-decoding extras from the engine surveys, checked against the
+  pin and not carried (2026-12):
+  - Verify rows shared across slots by draft confidence (Basalt: 2,035 to
+    2,621 tokens per second at 64 slots). 0017 already does this: it picks
+    the draft length of every slot jointly, by greedy marginal gain of
+    expected accepted tokens per unit of step time, from the acceptance of
+    each draft position of each slot and the calibrated probabilities of the
+    drafter, so the rows of the verify window go to the slots whose drafts
+    are most likely accepted. There is no second allocator to add.
+  - Position-keyed random numbers and coupled draft sampling (so sampled
+    output does not depend on whether drafting is on). At the pin,
+    `common_sampler_sample_and_accept_n` draws once per emitted token from
+    the slot's own stream, as plain decoding does, and the rejection
+    sampler (`common_sampler_sample_and_accept_n_rejection`, used with
+    probabilistic drafts) takes its extra draws from the sampler's own
+    stream too ("so they stay independent of what was drafted"). It is exact
+    in distribution; making each emitted token use the same random number
+    with and without drafting needs the drafter to sample with the same
+    numbers and a change of both samplers, which is not a small hook. It is
+    a quality-of-service property with no speed gain.
+  - Replay-based rollback of the recurrent layers instead of one state
+    snapshot per draft token. The pin has it: `rs_replay` in
+    `src/llama-context.cpp` is on for the Qwen3.5 and Qwen3.6 families
+    (Gated DeltaNet), Kimi and GLM-5-Next: one state plus the inputs of the
+    last micro-batch (`llama_memory_recurrent` with `rs_replay`), and the
+    GDN op replays the kept tokens. Nothing to carry.
+  - Prompt cache retention by decayed hit frequency (the buun fork's "DF2":
+    evict by decayed frequency instead of least recently used, reuse credit
+    only for 256 or more shared tokens). Not built; the design, for whoever
+    picks it up. The RAM tier (`server_prompt_cache`, `pop_oldest()` in
+    `server-slot-sched.cpp`) is a list in least-recently-used order, and a
+    restore (`load()`) erases the entry from the list: the prompt moves to the
+    slot and is saved again, as a new entry, when the slot is evicted. So an
+    entry has no hit history to decay. A frequency policy therefore needs
+    (1) a counter and a time stamp carried in `server_prompt` through restore
+    and save, increased in `load()` only when `lcp` is at least
+    `paged_min_attach` (256) tokens, (2) a victim choice in `pop_oldest()` and
+    `alloc()` by the lowest `hits * 2^(-age / half_life)` per MiB, ties to the
+    oldest, (3) the same score for the disk tier's quota order
+    (`quota_evictions` in `prompt_cache_policy.h`, which is the part with unit
+    tests: it takes sizes in eviction order, so the change is the order the
+    caller passes). It only beats LRU when the workload has a hot set (a long
+    system prompt or a few conversations that return) next to a stream of
+    one-shot prompts larger than the cache; LRU already keeps the hot set when
+    it returns more often than the cache turns over. The measurement needs a
+    replayed multi-conversation trace with a cache a fraction of the trace;
+    none exists yet, so there is no number and no patch.
 
 - Expert weighted sum fused into the MoE down projection (Basalt, claim 2% to 4%):
   the pin already fuses the router-weight multiply and the sum over the experts
@@ -540,6 +588,119 @@ Drop 0017 when upstream chooses the draft length from measured cost
 #33429 cover parts of it; probe: an adaptive or `n_max` decision in
 `common/speculative.cpp` or `tools/server/server-context.cpp`), and map
 `spec_adaptive` to the upstream switch.
+
+## Rules for 0018 and 0019 (draft vocabulary trim)
+
+A drafter that scores the whole vocabulary at every drafted token reads its
+output matrix once per token: for an MTP head on a model with a vocabulary of
+248,320 tokens that is a 2048 x 248320 matrix, 540 MB in Q8_0. 0018 (backport of
+#31031) lets the draft context use a copy of only the listed rows of the head
+(`llama_context_params::vocab_subset`), in the type and buffer of the head; the
+draft multiplies by the copy and scatters the result into a full-size logits
+tensor of -inf, so the sampler, the probabilities and `d2t`-less drafters need
+no change. The target keeps its full head and verifies every drafted token, so
+the output does not change: a token outside the list is never drafted, and that
+only lowers the acceptance.
+
+0019 adds what LocalAI needs on top, in the files of its own
+(`draft_vocab_policy.h`, copied to `common/` by `prepare.sh`; `common/localai-draft-vocab.h`):
+
+- `vocab_trim`: no file, a shortlist built when the draft context is created
+  from the token attributes of the vocabulary: the control and user-defined
+  tokens (the chat markers) and the end-of-generation tokens, then the lowest
+  ids up to the size. The ids of a byte-level BPE vocabulary are numbered by
+  merge order, so the low ids are the common pieces (the same fill the
+  upstream list builder uses for the slots it has no counts for).
+- `vocab_auto`: the size comes from the vocabulary (`draft_vocab_policy::auto_size`,
+  an eighth of it, a multiple of 1024, none below 100,000 tokens), and the server
+  keeps the faster head: `llama_set_draft_vocab(ctx, bool)` switches the draft
+  context between the shortlist and the full head (a graph reserve on the next
+  decode, and the shortlist pointer is part of the graph reuse check), and
+  `draft_vocab_policy::controller` compares the tokens per second of the
+  server (tokens produced by the verifies over drafter plus step time) in
+  alternating windows of 48 steps, probing the other head for one window every 512
+  steps. A text the shortlist does not cover (another language) falls back to
+  the full vocabulary, and comes back when the shortlist wins again.
+
+LocalAI sets the fields from the model option `spec_vocab_trim` in
+`grpc-server.cpp`: `auto` (for `draft-mtp` only), `auto` (for `draft-mtp` only; the default, `draft_vocab_policy::default_mode`), `off`, a number, or
+the path of a list file. A `--spec-draft-vocab` passthrough flag sets the same
+fields when the option is not set. Unit tests: `draft_vocab_policy_test.cpp`.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| V1 | `vocab_subset` in `llama.h`, `llama-context.cpp`, `llama-graph.cpp` (0018) | The reduced head: parameters, the copy at load, the multiplication and the scatter in `build_lora_mm`. |
+| V2 | `llama_set_draft_vocab`, `vocab_subset_active` (0019) | Run-time switch of the draft context; `llm_graph_params::allow_reuse` compares the shortlist pointer. |
+| V3 | `vocab_derive` in `speculative.cpp` (0019) | Builds the ids when no file is given, before the draft context is created (for a draft model after it is loaded, for MTP against the target model). It clears `vocab_auto` when there is no shortlist. |
+| V4 | `spec_vocab` in `server-context.cpp` (0019) | Tokens and drafter time of each step go into the controller; a change of head calls `llama_set_draft_vocab` on the draft context. Only decode-only steps with a draft count. |
+| V5 | `--spec-draft-vocab` in `arg.cpp` (0019) | `auto` and a number next to a file name. |
+
+Measured on NVIDIA Thor (secondary target), Ornith-1.5-35B-A3B Q8_0 (248,320-token
+vocabulary, the MTP head reuses the 540 MB output matrix), `llama-server` with
+`--spec-type draft-mtp --spec-draft-n-max 4`, 8 slots, one server at a time
+(two 38 GB servers do not fit), 8 prompts of 256 tokens per round, temperature
+0, median of 3 rounds of total tokens per second. P is the requests in flight.
+The full head was measured before, in the middle of and after the runs; the two
+full-head runs agree to 0.4% at P=1.
+
+| Setting | prose P=1 | code P=1 | acceptance prose / code |
+|---|---|---|---|
+| full head | 44.7 / 44.5 / 44.3 | 52.6 / 52.7 / 52.8 | 0.281 / 0.573 |
+| 32768 lowest ids (`spec_vocab_trim:32768`) | 53.1 (+19%) | 58.0 (+10%) | 0.260 / 0.504 |
+| 65536 lowest ids | 52.8 (+18%) | 58.4 (+11%) | 0.274 / 0.552 |
+| `auto` (30720 ids and the guard) | 51.9 (+17%) | 58.0 (+10%) | 0.262 / 0.506 |
+| PR list `mix32` (32768) | 53.1 (+19%) | 53.4 (+1.4%) | 0.266 / 0.437 |
+| PR list `mix48` (49152) | 53.5 (+20%) | 54.3 (+3%) | 0.271 / 0.465 |
+
+At P=4 the Thor numbers moved with the time of day: the same full-head server
+measured 55.8 and 82.1 tokens per second on prose in two runs of the same job,
+so only a comparison inside one stretch of time means anything. Inside one
+stretch (the job with `full`, `auto`, 32768, `full`): `auto` against the full
+head, prose +9% (61.0 against 55.8) and code -1.7% (62.9 against 64.0, inside
+the spread of 3%); 32768 against the second full-head run, prose +8% (88.9
+against 82.1). No repeatable loss at P=4.
+
+The acceptance drops a little (prose 0.281 to 0.260, code 0.573 to 0.504 at
+32768) and the head saving is larger, so the speed rises. The lowest ids beat
+the frequency lists of #31031 on code (0.504 against 0.437) because those lists
+were built from answers to chat prompts; they cover English and code worse and
+Korean and Chinese better (token coverage of this repository's text: English
+documentation 93.0% against 89.9%, C++ 94.0% against 85.1%, Korean 44.5% against
+70.7%, Chinese 40.2% against 62.7%, at 32768 ids). Text in a language the
+shortlist does not cover is what the guard is for. Output: the greedy text is
+the same as the full head for 58 of 96 requests, and the two full-head runs
+agree with each other on 59 of 96, so the differences are the numerics of the
+batch shape (the verify window differs), as for any change of the draft.
+
+NVIDIA GB10 (the baseline for the default), same model and settings, median of
+3 rounds, tokens per second. At one request the gain is clear and repeatable:
+
+| Setting | prose P=1 | code P=1 | acceptance prose / code |
+|---|---|---|---|
+| full head | 47.7 / 48.8 | 57.6 / 57.4 | 0.277 / 0.572 |
+| 32768 lowest ids | 57.3 (+18%) | 63.8 (+11%) | 0.252 / 0.509 |
+| 65536 lowest ids | 57.4 (+18%) | 67.0 (+17%) | 0.270 / 0.551 |
+| `auto` | 55.9 (+16%) | 63.1 (+10%) | 0.254 / 0.524 |
+
+At P=4 the same full-head server moved by 10% between two runs (prose 91.0 and
+75.3, code 88.6 and 80.4), so the P=4 rows only bound the effect: `auto` prose
+98.7 (+8% against the better full run), `auto` code 81.8 (between the two
+full runs), 65536 prose 97.1 and code 89.5. No repeatable loss. Greedy text
+equals the full head for 60 of 96 requests for `auto` and 65536 and for the
+second full-head run alike, so the differences are batch numerics, not the
+trim. Decision: `auto` is the default for `draft-mtp`. The 65536 size looked
+better on code here and equal on Thor; the guard and the eighth rule stay, as
+the larger shortlist costs part of the saving on a smaller head.
+
+Upstream invariants. Check them after a bump:
+
+1. `build_lora_mm` is the only place the output head is multiplied for the
+   MTP graphs; a model that multiplies its head elsewhere keeps the full head
+   (the reduced head is looked up by the weight tensor).
+2. A draft that maps its vocabulary with `d2t` ignores the list (upstream
+   warns), the list holds target ids.
+3. `llm_graph_params::allow_reuse` decides graph reuse; a field that changes
+   the graph shape must be compared there.
 
 ## Rules for 0060 (memory fit record)
 
@@ -1016,20 +1177,6 @@ not kept.
 
 Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
 expert-grouped MMVQ MoE path.
-
-## Rules for 0018 (draft vocabulary list)
-
-Backport of ggml-org/llama.cpp#31031. A drafter that scores the whole
-vocabulary reads its whole output matrix at every drafted token. The patch lets
-the draft context use a copy of only the listed rows of the head
-(`llama_context_params::vocab_subset`), in the type and buffer of the head; the
-draft multiplies by the copy and scatters the result into a full-size logits
-tensor of -inf, so the sampler and the probabilities are unchanged and the
-target still verifies over the whole vocabulary. The list comes from
-`--spec-draft-vocab FNAME`. The patch is `git diff` of the PR without its
-tests, docs and READMEs.
-
-Drop 0018 when #31031 lands (probe: `vocab_subset` in `include/llama.h`).
 
 ## Rules for 0020 (drop the page cache after a buffered load)
 
@@ -1653,7 +1800,7 @@ the new pin.
 | Preemption TODO in `decode()` ("try to terminate only the largest active slot") | the TODO is gone, or a new preempt symbol | Delete H5 and H6, keep H3 if upstream has no admission, map `paged_preempt` | overcommit-preempt, parity |
 | ggml-org/llama.cpp#32520 quantized-KV `kv_rows` on CUDA (merged) | `kv_rows` in `ggml/src/ggml-cuda/fattn-vec*` | No hunk change; update the docs; add a q8_0 KV arm | steady, single on GPU |
 | ggml-org/llama.cpp#32303 disk prompt cache (open) | `cache_disk_path` in `common/common.h` | Drop 0006; re-port 0007 onto the merged version (file names, lora handling) | reload warm, zero-retention, other user |
-| ggml-org/llama.cpp#31031 draft vocabulary list (open, applies to the pin) | `vocab_subset` in `include/llama.h` | Drop 0018.parameter names | MTP draft vocabulary A/B below |
+| ggml-org/llama.cpp#31031 draft vocabulary list (open, applies to the pin) | `vocab_subset` in `include/llama.h` | Drop 0018; re-port 0019 onto the merged parameter names | MTP draft vocabulary A/B below |
 | ggml-org/llama.cpp#24124 `--kv-unified-per-slot` (merged) | `kv_unified_per_slot` in `common.h` (`HAS_KV_UNIFIED_PER_SLOT`) | Nothing to do; H3 respects `n_ctx_slot()` | overcommit with a per-slot cap |
 
 `upstream-watch.sh [llama.cpp dir]` runs these probes on a checkout and prints

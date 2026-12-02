@@ -98,6 +98,7 @@
             "options_spec_n_max": "Token di bozza massimi",
             "options_spec_n_min": "Token di bozza minimi",
             "options_spec_p_min": "Probabilità minima della bozza",
+            "options_spec_vocab_trim": "Vocabolario della bozza",
             "options_spec_p_split": "Probabilità di ramificazione",
             "options_draft_gpu_layers": "Layer della bozza su GPU",
             "options_draft_threads": "Thread della bozza",
@@ -481,6 +482,10 @@
                     "options_spec_p_min": {
                         "label": "Soglia di accettazione",
                         "hint": "La testa interrompe la bozza quando è meno sicura di questo valore, da 0 a 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Vocabolario della bozza",
+                        "hint": "Quanti identificativi di token valuta la testa MTP per ogni token proposto. Auto sceglie una lista ristretta degli identificativi comuni e tiene la più veloce tra la lista ristretta e il vocabolario completo. Off valuta tutti gli identificativi. Il modello controlla comunque ogni token proposto sull'intero vocabolario, quindi l'output non cambia."
                     }
                 }
             },

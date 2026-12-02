@@ -212,7 +212,7 @@ var drafting = &es.Drafting{
 			// The values LocalAI applies to a model with an MTP head
 			// (core/config mtpSpecOptions); a test keeps them equal.
 			Set:    map[string]any{"spec_n_max": 6, "spec_p_min": 0.75},
-			Fields: []string{"spec_n_max", "spec_p_min"},
+			Fields: []string{"spec_n_max", "spec_p_min", "spec_vocab_trim"},
 		},
 	},
 }

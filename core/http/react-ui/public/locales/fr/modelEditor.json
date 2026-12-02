@@ -98,6 +98,7 @@
             "options_spec_n_max": "Tokens de brouillon max.",
             "options_spec_n_min": "Tokens de brouillon min.",
             "options_spec_p_min": "Probabilité min. du brouillon",
+            "options_spec_vocab_trim": "Vocabulaire du brouillon",
             "options_spec_p_split": "Probabilité de branchement",
             "options_draft_gpu_layers": "Couches GPU du brouillon",
             "options_draft_threads": "Threads du brouillon",
@@ -481,6 +482,10 @@
                     "options_spec_p_min": {
                         "label": "Seuil d'acceptation",
                         "hint": "La tête arrête un brouillon quand elle est moins sûre que cette valeur, de 0 à 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Vocabulaire du brouillon",
+                        "hint": "Nombre d'identifiants de tokens que la tête MTP évalue pour chaque token proposé. Auto choisit une liste restreinte des identifiants courants et garde la plus rapide de la liste restreinte et du vocabulaire complet. Off évalue tous les identifiants. Le modèle vérifie toujours chaque token proposé sur le vocabulaire complet, donc la sortie ne change pas."
                     }
                 }
             },

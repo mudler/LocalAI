@@ -200,6 +200,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(moe_stream_policy_test PRIVATE cxx_std_17)
     add_test(NAME moe_stream_policy_test COMMAND moe_stream_policy_test)
 
+    add_executable(draft_vocab_policy_test draft_vocab_policy_test.cpp draft_vocab_policy.h)
+    target_include_directories(draft_vocab_policy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(draft_vocab_policy_test PRIVATE cxx_std_17)
+    add_test(NAME draft_vocab_policy_test COMMAND draft_vocab_policy_test)
+
     add_executable(slot_cache_test slot_cache_test.cpp slot_cache.h)
     target_include_directories(slot_cache_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(slot_cache_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json

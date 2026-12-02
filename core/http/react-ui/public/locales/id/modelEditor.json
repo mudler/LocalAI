@@ -134,6 +134,7 @@
             "options_spec_n_max": "Token draf maksimum",
             "options_spec_n_min": "Token draf minimum",
             "options_spec_p_min": "Probabilitas draf minimum",
+            "options_spec_vocab_trim": "Kosakata draf",
             "options_spec_p_split": "Probabilitas percabangan",
             "options_draft_gpu_layers": "Lapisan draf di GPU",
             "options_draft_threads": "Thread draf",
@@ -517,6 +518,10 @@
                     "options_spec_p_min": {
                         "label": "Ambang penerimaan",
                         "hint": "Kepala menghentikan draf jika keyakinannya lebih rendah dari nilai ini, dari 0 sampai 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Kosakata draf",
+                        "hint": "Berapa banyak ID token yang dinilai kepala MTP untuk setiap token yang diusulkan. Auto memilih daftar pendek ID yang umum dan memakai yang lebih cepat antara daftar pendek dan kosakata penuh. Off menilai semua ID. Model tetap memeriksa setiap token yang diusulkan pada kosakata penuh, jadi keluarannya tidak berubah."
                     }
                 }
             },

@@ -29,6 +29,11 @@ cp -r prompt_cache_policy.h llama.cpp/tools/server/
 ## Adaptive draft length policy (draft_policy.h). patches/0017 includes it from
 ## tools/server/server-context.cpp.
 cp -r draft_policy.h llama.cpp/tools/server/
+## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
+## from common/speculative.cpp and tools/server/server-context.cpp (the server
+## finds it through the include path of common); grpc-server.cpp parses the
+## option with it.
+cp -r draft_vocab_policy.h llama.cpp/common/
 
 ## MoE streaming engine (patches/0082 and later). The read planning and the
 ## fit_stream policy are header-only and unit tested here (moe_stream_io_test.cpp,
@@ -146,6 +151,7 @@ cp -r serving_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
 # Adaptive draft length policy test (run-unit-tests.sh).
 cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
 # and its standalone unit test.
@@ -353,6 +359,12 @@ if grep -q "spec_adaptive" llama.cpp/common/common.h; then
 else
     HAS_SPEC_ADAPTIVE=0
 fi
+# Draft vocabulary trim (patches/0019 adds common_params_speculative_draft::vocab_auto).
+if grep -q "vocab_auto" llama.cpp/common/common.h; then
+    HAS_SPEC_VOCAB_TRIM=1
+else
+    HAS_SPEC_VOCAB_TRIM=0
+fi
 # Record of the memory fit's decisions (patches/0060 adds
 # common_params::localai_fit). Forks that drop the patches report less.
 if grep -q "localai_fit_report localai_fit" llama.cpp/common/common.h; then
@@ -414,6 +426,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_LLAMA_PIN "${LLAMA_PIN}"
 #define LOCALAI_HAS_LLG_TEMPLATE_GRAMMARS ${HAS_LLG_TEMPLATE_GRAMMARS}
 #define LOCALAI_HAS_SPEC_ADAPTIVE ${HAS_SPEC_ADAPTIVE}
+#define LOCALAI_HAS_SPEC_VOCAB_TRIM ${HAS_SPEC_VOCAB_TRIM}
 #define LOCALAI_HAS_FIT_REPORT ${HAS_FIT_REPORT}
 #define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}
 #define LOCALAI_HAS_MOE_STREAM ${HAS_MOE_STREAM}

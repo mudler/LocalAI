@@ -492,6 +492,15 @@ var flags = []es.Flag{
 			"When not set, it is on for a draft model (draft-simple, draft-eagle3) and off for n-gram, MTP, DFlash and DSpark drafting.",
 	},
 	{
+		Key: "spec_vocab_trim", Target: es.TargetOption, Path: "options", Option: "spec_vocab_trim",
+		Type: es.TypeEnum, Enum: []string{"auto", "off", "16384", "32768", "49152", "65536"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "How many token ids the MTP head scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which on a model with a vocabulary of about 250,000 tokens is the largest weight a drafting step reads. " +
+			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. " +
+			"Auto (the default) picks the size from the vocabulary and keeps whichever of the shortlist and the full head is faster on the running server. " +
+			"Off scores the whole vocabulary. A number is the size of the shortlist. " +
+			"Also takes a number not in this list, or the path of a file of token ids (a JSON array, or one id per line), in the model options.",
+	},
+	{
 		Key: "spec_n_max", Target: es.TargetOption, Path: "options", Option: "spec_n_max",
 		CLI: []string{"--spec-draft-n-max", "--draft", "--draft-n", "--draft-max"}, Type: es.TypeInt, Min: es.F64(0), Default: "3", Group: GroupSpeculative,
 		OptionAliases: []string{"draft_max"},

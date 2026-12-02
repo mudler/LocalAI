@@ -98,6 +98,7 @@
             "options_spec_n_max": "Tokens de borrador máximos",
             "options_spec_n_min": "Tokens de borrador mínimos",
             "options_spec_p_min": "Probabilidad mínima del borrador",
+            "options_spec_vocab_trim": "Vocabulario del borrador",
             "options_spec_p_split": "Probabilidad de ramificación",
             "options_draft_gpu_layers": "Capas del borrador en GPU",
             "options_draft_threads": "Hilos del borrador",
@@ -481,6 +482,10 @@
                     "options_spec_p_min": {
                         "label": "Umbral de aceptación",
                         "hint": "El cabezal corta el borrador cuando está menos seguro que este valor, de 0 a 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Vocabulario del borrador",
+                        "hint": "Cuántos identificadores de token puntúa la cabeza MTP por cada token propuesto. Auto elige una lista corta de los identificadores comunes y se queda con la más rápida entre la lista corta y el vocabulario completo. Off puntúa todos. El modelo sigue comprobando cada token propuesto sobre el vocabulario completo, así que la salida no cambia."
                     }
                 }
             },

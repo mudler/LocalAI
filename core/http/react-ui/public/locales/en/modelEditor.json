@@ -134,6 +134,7 @@
             "options_spec_n_max": "Max draft tokens",
             "options_spec_n_min": "Min draft tokens",
             "options_spec_p_min": "Min draft probability",
+            "options_spec_vocab_trim": "Draft vocabulary",
             "options_spec_p_split": "Draft split probability",
             "options_draft_gpu_layers": "Draft GPU layers",
             "options_draft_threads": "Draft threads",
@@ -517,6 +518,10 @@
                     "options_spec_p_min": {
                         "label": "Acceptance threshold",
                         "hint": "The head stops a draft when it is less sure than this, from 0 to 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Draft vocabulary",
+                        "hint": "How many token ids the MTP head scores for each drafted token. Auto picks a shortlist of the common ids and keeps whichever of the shortlist and the full vocabulary is faster. Off scores every id. The model still checks every drafted token over the full vocabulary, so the output does not change."
                     }
                 }
             },

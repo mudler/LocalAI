@@ -134,6 +134,7 @@
       "options_spec_n_max": "Máx. de tokens de rascunho",
       "options_spec_n_min": "Mín. de tokens de rascunho",
       "options_spec_p_min": "Probabilidade mínima do rascunho",
+      "options_spec_vocab_trim": "Vocabulário do rascunho",
       "options_spec_p_split": "Probabilidade de ramificação",
       "options_draft_gpu_layers": "Camadas do rascunho na GPU",
       "options_draft_threads": "Threads do rascunho",
@@ -517,7 +518,11 @@
           "options_spec_p_min": {
             "label": "Limite de aceitação",
             "hint": "A cabeça interrompe o rascunho quando está menos segura que este valor, de 0 a 1."
-          }
+          },
+                    "options_spec_vocab_trim": {
+                        "label": "Vocabulário do rascunho",
+                        "hint": "Quantos identificadores de token a cabeça MTP pontua para cada token proposto. Auto escolhe uma lista curta dos identificadores comuns e mantém a mais rápida entre a lista curta e o vocabulário completo. Off pontua todos os identificadores. O modelo ainda confere cada token proposto sobre o vocabulário completo, então a saída não muda."
+                    }
         }
       },
       "streams": {

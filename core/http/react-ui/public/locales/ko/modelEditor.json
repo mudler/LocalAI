@@ -98,6 +98,7 @@
             "options_spec_n_max": "최대 초안 토큰",
             "options_spec_n_min": "최소 초안 토큰",
             "options_spec_p_min": "최소 초안 확률",
+            "options_spec_vocab_trim": "초안 어휘",
             "options_spec_p_split": "분기 확률",
             "options_draft_gpu_layers": "초안 GPU 레이어",
             "options_draft_threads": "초안 스레드",
@@ -481,6 +482,10 @@
                     "options_spec_p_min": {
                         "label": "수락 임계값",
                         "hint": "헤드의 확신이 이 값보다 낮으면 초안을 멈춥니다. 0에서 1 사이입니다."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "초안 어휘",
+                        "hint": "MTP 헤드가 제안하는 각 토큰마다 점수를 매기는 토큰 ID의 수입니다. Auto는 흔한 ID의 짧은 목록을 고르고, 짧은 목록과 전체 어휘 중 더 빠른 쪽을 유지합니다. Off는 모든 ID에 점수를 매깁니다. 모델은 제안된 모든 토큰을 여전히 전체 어휘로 검증하므로 출력은 변하지 않습니다."
                     }
                 }
             },
