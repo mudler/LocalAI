@@ -304,7 +304,7 @@ tool always asks) comes back to the chat as a `proposal` document: the reference
 stored proposal and a `note` that says nothing changed and who can confirm it. The sample
 of the effects stays with the proposal, so the document fits what the chat stores of a
 tool's output and the web chat can draw the card of the held change from it. In the web UI
-the user confirms or cancels it with the **Review and confirm** button on that card. In a messaging chat the model tells the sender that the change waits
+the user confirms or cancels it with the **Review and confirm** button on that card. A plain write confirmed there (a tool without chat outputs) is noted in the chat that made the call as an `applied` document with the same operation ID (`NoteApplied`, best effort: a failed note never changes the receipt), so the card draws it as made and the next turn tells the model; a tool with chat outputs keeps its own delivery. In a messaging chat the model tells the sender that the change waits
 for the owner, who confirms it in the web UI: a chat turn never confirms a change.
 
 ### Tools that replace a built-in tool
