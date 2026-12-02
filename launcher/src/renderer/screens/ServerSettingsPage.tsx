@@ -24,7 +24,7 @@ export interface PageProps {
 const rows = (list: UiSetting[], { context, own }: PageProps) =>
   list.map((s) => {
     const mine = own(s)
-    if (mine !== undefined) return <div key={s.flag}>{mine}</div>
+    if (mine !== undefined) return <div key={s.flag} data-setting={s.flag}>{mine}</div>
     return <ServerSettingRow key={s.flag} setting={s} {...context} />
   })
 
@@ -70,18 +70,25 @@ function excludedMatches(query: string): { env: string; why: string }[] {
   })
 }
 
-export function ServerSearchResults({ query, onClear, onAddVariable, ...props }: PageProps & { query: string; onClear: () => void; onAddVariable: () => void }) {
+export function ServerSearchResults({ query, onClear, onAddVariable, onGoTo, ...props }: PageProps & { query: string; onClear: () => void; onAddVariable: () => void; onGoTo: (flag: string) => void }) {
   const hits = searchSettings(query)
   const excluded = excludedMatches(query)
   const categories = [...new Set(hits.map((s) => s.category))]
   return (
     <>
       <p role="status" className="dk-muted">{S.server.results(hits.length, query)}</p>
-      {categories.map((c) => (
-        <Card key={c} title={S.server.categories[c][0]}>
-          {rows(hits.filter((s) => s.category === c), props)}
-        </Card>
-      ))}
+      {categories.map((c) => {
+        const list = hits.filter((s) => s.category === c)
+        return (
+          <Card key={c} title={S.server.categories[c][0]}>
+            <div className="lnr-row">
+              <span className="lnr-grow" />
+              <button type="button" className="lnr-link" aria-label={S.server.openLabel(S.server.categories[c][0])} onClick={() => onGoTo(list[0].flag)}>{S.server.open}</button>
+            </div>
+            {rows(list, props)}
+          </Card>
+        )
+      })}
       {excluded.length > 0 && (
         <Card title={S.server.envOnly}>
           {excluded.map((x) => (

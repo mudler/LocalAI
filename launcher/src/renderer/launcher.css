@@ -418,11 +418,20 @@ button.lnr-choice__card:focus-visible { outline: 2px solid var(--dk-accent-text)
 .lnr-settings__side > .ui-search { flex: none; }
 .lnr-nav { display: flex; flex-direction: column; }
 .lnr-nav__group { margin: var(--sp-3) 0 var(--sp-1) var(--sp-2); }
-.lnr-nav__item { padding: 6px var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--dk-muted); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
+/* rail items: icon, name, marker */
+.lnr-nav__item { display: flex; align-items: center; gap: var(--sp-2); padding: 6px var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--dk-muted); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
 .lnr-nav__item:hover { background: var(--dk-inset); color: var(--dk-text); }
 .lnr-nav__item[aria-selected="true"] { background: var(--dk-inset); color: var(--dk-text); font-weight: var(--font-weight-semibold); }
 .lnr-nav__item:focus-visible, .lnr-group__head:focus-visible { box-shadow: var(--focus-ring); outline: none; }
 .lnr-settings__main { min-width: 0; }
+/* markers and the coverage table */
+.lnr-nav__count { padding: 0 6px; border-radius: var(--r-sm); background: var(--dk-error-wash); color: var(--dk-error-text); font-size: var(--fs-meta); }
+.lnr-nav__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dk-warn-text); flex: none; }
+.lnr-settings__search { flex: none; display: flex; }
+.lnr-settings__search .ui-search { flex: 1; min-width: 0; }
+.lnr-coverage__filter { flex-wrap: wrap; }
+.lnr-coverage { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.lnr-coverage th, .lnr-coverage td { padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; border-bottom: 1px solid var(--dk-edge); }
 .lnr-setting { align-items: flex-start; }
 .lnr-setting__side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .lnr-setting__control { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h); }

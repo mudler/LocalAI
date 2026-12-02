@@ -563,7 +563,8 @@ used).
 
 ## Server settings
 
-Settings has one section for each area of the server. Every option of
+Settings has one section for each area of the server. "All options" lists every
+option and where it lives; "/" and Ctrl+K (Cmd+K) go to the search. Every option of
 `local-ai run` either has a typed setting or a written reason not to have
 one.
 

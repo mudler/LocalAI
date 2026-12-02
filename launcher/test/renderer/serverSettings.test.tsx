@@ -92,3 +92,53 @@ describe('server settings pages', () => {
     expect(within(screen.getByTestId('command-sheet')).getAllByLabelText('Equivalent command line').some((e) => e.textContent?.includes('local-ai run'))).toBe(true)
   })
 })
+
+describe('finding your way in the settings', () => {
+  it('goes to the search with "/" and Ctrl+K, and Escape clears it', async () => {
+    await open('Access')
+    const search = screen.getByRole('searchbox', { name: 'Search settings' })
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(document.activeElement).toBe(search)
+    ;(search as HTMLInputElement).blur()
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
+    expect(document.activeElement).toBe(search)
+    fireEvent.change(search, { target: { value: 'memory' } })
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect((search as HTMLInputElement).value).toBe('')
+  })
+
+  it('opens the section of a search result', async () => {
+    await open('Access')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'context size' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open Memory and speed' }))
+    expect(screen.getByRole('tab', { name: 'Memory and speed' }).getAttribute('aria-selected')).toBe('true')
+    expect(row('context-size').contains(document.activeElement)).toBe(true)
+  })
+
+  it('marks the section with a problem and leads to it from the pending bar', async () => {
+    await open('Access')
+    group('HTTPS with your own certificate')
+    fireEvent.change(within(row('tls-cert')).getByRole('textbox'), { target: { value: '/etc/cert.pem' } })
+    expect(screen.getByRole('tab', { name: 'Access' }).getAttribute('aria-description')).toBe('1 to fix')
+    fireEvent.click(screen.getByRole('tab', { name: 'Storage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fix Certificate file' }))
+    expect(screen.getByRole('tab', { name: 'Access' }).getAttribute('aria-selected')).toBe('true')
+    expect(row('tls-cert').contains(document.activeElement)).toBe(true)
+  })
+
+  it('lists every option and leads to its setting', async () => {
+    await open('All options')
+    expect(screen.getByTestId('coverage-summary').textContent).toMatch(/\d+ of \d+ server options/)
+    expect(screen.getByText('LOCALAI_NATS_URL')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Memory and speed › Default context size/ }))
+    expect(row('context-size')).toBeTruthy()
+  })
+
+  it('sends a variable that has a setting to that setting', async () => {
+    await open('Environment variables')
+    fireEvent.click(screen.getByRole('button', { name: 'Add variable' }))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'LOCALAI_CONTEXT_SIZE' } })
+    fireEvent.click(screen.getByRole('button', { name: /Memory and speed › Default context size/ }))
+    expect(row('context-size')).toBeTruthy()
+  })
+})

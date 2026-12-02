@@ -376,11 +376,11 @@ describe('settings', () => {
     expect(screen.getByRole('tab', { name: 'Servers' }).getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Servers' }))
     fireEvent.keyDown(document.activeElement!, { key: 'End' })
-    expect(screen.getByRole('tab', { name: 'Environment variables' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'All options' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
     expect(screen.getByRole('tab', { name: 'General' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
-    expect(screen.getByRole('tab', { name: 'Environment variables' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'All options' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('lists environment variables by name with masked values; values go to the main process only', async () => {

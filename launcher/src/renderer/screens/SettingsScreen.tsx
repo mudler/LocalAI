@@ -1,6 +1,6 @@
 import { uiSetting, type UiSetting } from '../serverSettingsText'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import { Button, Callout, Page, SearchField, StatusChip, Switch } from '@localai/ui-kit'
+import { Button, Callout, Icon, Page, SearchField, StatusChip, Switch } from '@localai/ui-kit'
 import type { FolderKind, LauncherSettings, LoginItemView, ServerLogLevel } from '../../shared/types'
 import { hasLocal, useBridge, type NetworkView } from '../bridge'
 import { Card, Field, fieldIds } from '../parts'
@@ -15,15 +15,21 @@ import { SettingCategory } from '../../core/serverSettings'
 
 import { draftErrors } from '../serverSettingsModel'
 import { useServerSettings } from '../useServerSettings'
+import { CoveragePage } from './CoveragePage'
 import { ServerSearchResults, ServerSettingsNotices, ServerSettingsPage, type RowContext } from './ServerSettingsPage'
 import { CommandSheet, ReviewSheet, serverChanges } from './ServerSettingsSheets'
 import type { ShellControls, ShellData } from '../useLauncher'
 import { addressOf, currentRow, draftOf, draftPatch, sandboxRow, serverVersion, timeAgo, type SettingsDraft } from '../viewModel'
 
-export type SettingsTab = 'general' | 'servers' | 'updates' | SettingCategory | 'env'
+export type SettingsTab = 'general' | 'servers' | 'updates' | SettingCategory | 'env' | 'all'
 const APP_TABS: SettingsTab[] = ['general', 'servers', 'updates']
 const SERVER_TABS: SettingsTab[] = ['access', 'signin', 'models', 'performance', 'chats', 'addons', 'knowledge', 'storage']
-const ADVANCED_TABS: SettingsTab[] = ['diagnostics', 'env']
+const ADVANCED_TABS: SettingsTab[] = ['diagnostics', 'env', 'all']
+const TAB_ICONS: Record<SettingsTab, string> = {
+  general: 'settings', servers: 'server', updates: 'arrow-up',
+  access: 'globe', signin: 'shield', models: 'cube', performance: 'gauge', chats: 'chat', addons: 'puzzle', knowledge: 'book', storage: 'folder',
+  diagnostics: 'chart-line', env: 'terminal', all: 'list',
+}
 const TABS: SettingsTab[] = [...APP_TABS, ...SERVER_TABS, ...ADVANCED_TABS]
 /** The tabs of an app with no local server: the others set up the local server. */
 const CLIENT_TABS: SettingsTab[] = APP_TABS
@@ -88,6 +94,36 @@ export function SettingsScreen({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [showNames, setShowNames] = useState(false)
   const [sheet, setSheet] = useState<'review' | 'command'>()
+  const searchRef = useRef<HTMLDivElement>(null)
+  const [focusFlag, setFocusFlag] = useState<string>()
+
+  // "/" and Ctrl+K (Cmd+K) go to the search; Escape leaves it. A dialog keeps its own keys.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const input = searchRef.current?.querySelector('input')
+      if (!input || document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')
+      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault()
+        input.focus()
+      } else if (e.key === 'Escape' && input.value) {
+        e.preventDefault()
+        setQuery('')
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
+  // After a jump to a setting, its first control gets the focus.
+  useEffect(() => {
+    if (!focusFlag) return
+    const row = document.querySelector(`[data-setting="${focusFlag}"]`)
+    if (!row) return
+    row.scrollIntoView?.({ block: 'center' })
+    row.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
+    setFocusFlag(undefined)
+  }, [focusFlag, tab, openGroups])
 
   // Without a local server there are no launcher settings to wait for.
   if (!settings && !clientOnly) return <Page className="lnr-screen" aria-busy="true" data-screen="settings" />
@@ -392,12 +428,21 @@ export function SettingsScreen({
       </>
     )
 
+  /** Opens the section of a setting, with its group, and focuses it. */
+  const goTo = (flag: string) => {
+    const x = uiSetting(flag)!
+    setQuery('')
+    setTab(x.category)
+    if (x.group) setOpenGroups((o) => ({ ...o, [`${x.category}/${x.group}`]: true }))
+    setFocusFlag(flag)
+  }
   const env = settings && (
     <Card>
       <EnvVarsField
         plainFileOn={settings.secretsPlaintextFile}
         onPlainFile={(on) => saveNow({ secretsPlaintextFile: on })}
         onRestartNeeded={() => setRestartNote(true)}
+        onGoTo={goTo}
       />
     </Card>
   )
@@ -425,7 +470,7 @@ export function SettingsScreen({
 
   const panel = (): React.ReactNode => {
     if (query.trim() && pageProps) {
-      return <ServerSearchResults {...pageProps} query={query.trim()} onClear={() => setQuery('')} onAddVariable={() => { setQuery(''); setTab('env') }} />
+      return <ServerSearchResults onGoTo={goTo} {...pageProps} query={query.trim()} onClear={() => setQuery('')} onAddVariable={() => { setQuery(''); setTab('env') }} />
     }
     if (tab === 'general') return general
     if (tab === 'servers') {
@@ -438,9 +483,19 @@ export function SettingsScreen({
     }
     if (tab === 'updates') return updates
     if (tab === 'env') return env
+    if (tab === 'all') return <CoveragePage onGoTo={goTo} />
     return serverPage(tab)
   }
   const errors = server.view ? draftErrors(server.view, server.drafts) : []
+
+  const marker = (t: SettingsTab) => {
+    const bad = errors.filter((x) => x.category === t).length
+    if (bad) return { text: S.server.toFix(bad), node: <span className="lnr-nav__count" aria-hidden="true">{bad}</span> }
+    if (Object.keys(server.pending).some((f) => uiSetting(f)!.category === t)) {
+      return { text: S.server.waiting, node: <span className="lnr-nav__dot" aria-hidden="true" title={S.server.waiting} /> }
+    }
+    return undefined
+  }
   const applyLabel = running ? S.settings.applyRestart : S.settings.save
   const reviewRows = server.view
     ? [
@@ -465,7 +520,11 @@ export function SettingsScreen({
       )}
       <div className={clientOnly ? 'lnr-settings lnr-settings--app' : 'lnr-settings'}>
         <div className="lnr-settings__side">
-          {!clientOnly && server.view && <SearchField value={query} onChange={setQuery} label={S.server.search} placeholder={S.server.search} />}
+          {!clientOnly && server.view && (
+            <div ref={searchRef} className="lnr-settings__search">
+              <SearchField value={query} onChange={setQuery} label={S.server.search} placeholder={S.server.search} />
+            </div>
+          )}
           <div className="lnr-nav" role="tablist" aria-orientation="vertical" aria-label={S.settings.tabsLabel}>
             {tabs.map((t, i) => (
               <Fragment key={t}>
@@ -482,6 +541,8 @@ export function SettingsScreen({
                   role="tab"
                   id={`${ids}-tab-${t}`}
                   className="lnr-nav__item"
+                  aria-label={tabName(t)}
+                  aria-description={marker(t)?.text}
                   aria-selected={tab === t}
                   aria-controls={`${ids}-panel`}
                   tabIndex={tab === t ? 0 : -1}
@@ -491,7 +552,9 @@ export function SettingsScreen({
                   }}
                   onKeyDown={(e) => onTabKey(e, i)}
                 >
-                  {tabName(t)}
+                  <Icon name={TAB_ICONS[t]} />
+                  <span className="lnr-grow">{tabName(t)}</span>
+                  {marker(t)?.node}
                 </button>
               </Fragment>
             ))}
@@ -502,7 +565,7 @@ export function SettingsScreen({
             <div className="lnr-row">
               <p className="lnr-grow dk-muted">{S.server.categories[tab][1]}</p>
               {server.view && <Button size="sm" variant="ghost" icon="terminal" onClick={() => setSheet('command')}>{S.server.commandLine}</Button>}
-              {server.view && tab !== 'env' && (
+              {server.view && tab !== 'env' && tab !== 'all' && (
                 <label className="lnr-row lnr-row--tight dk-small">
                   <Switch checked={showNames} onChange={setShowNames} label={S.server.names} />
                   <span aria-hidden="true">{S.server.names}</span>
@@ -526,9 +589,14 @@ export function SettingsScreen({
       </div>
       {(changes > 0 || errors.length > 0) && (
         <div className="lnr-row lnr-actions lnr-pending" role="region" aria-label={S.settings.title}>
-          <StatusChip tone={errors.length ? 'error' : 'warn'}>
-            {errors.length ? S.server.fix(errors[0].label) : running ? S.settings.pending(changes) : S.settings.unsaved(changes)}
-          </StatusChip>
+          {errors.length ? (
+            <span className="lnr-setting__note lnr-setting__note--error">
+              <button type="button" className="lnr-link" onClick={() => goTo(errors[0].flag)}>{S.server.fix(errors[0].label)}</button>
+              {errors.length > 1 && ` ${S.server.andMore(errors.length - 1)}`}
+            </span>
+          ) : (
+            <StatusChip tone="warn">{running ? S.settings.pending(changes) : S.settings.unsaved(changes)}</StatusChip>
+          )}
           <span className="lnr-grow" />
           <Button onClick={discard}>{S.settings.discard}</Button>
           {server.view && <Button onClick={() => setSheet('review')}>{S.server.review}</Button>}
