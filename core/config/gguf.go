@@ -140,13 +140,10 @@ func guessGGUFFromFile(cfg *ModelConfig, f ggufHeader, defaultCtx int) {
 		}
 	}
 
-	if cfg.NGPULayers == nil {
-		// we assume we want to offload all layers
-		defaultHigh := DefaultNGPULayers
-		cfg.NGPULayers = &defaultHigh
-	}
-
-	xlog.Debug("[gguf] guessDefaultsFromFile: NGPULayers set", "NGPULayers", cfg.NGPULayers, "modelName", f.Name)
+	// gpu_layers stays unset when the user did not set it: the backend options
+	// send the "unset" marker (DefaultNGPULayers), and the llama.cpp backend
+	// lets llama.cpp's memory fit place the layers. Writing the marker into the
+	// config would make it look like a value the user chose.
 
 	// identify from well known templates first, otherwise use the raw jinja template
 	if f.HasChatTemplate {

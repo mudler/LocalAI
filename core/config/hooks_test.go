@@ -288,7 +288,8 @@ var _ = Describe("Backend hooks and parser defaults", func() {
 			Expect(cfg.GetModelTemplate()).To(Equal(chatTemplate))
 			// scalar-derived defaults are still applied
 			Expect(cfg.ContextSize).NotTo(BeNil())
-			Expect(cfg.NGPULayers).NotTo(BeNil())
+			// gpu_layers stays unset, so llama.cpp's memory fit places the layers
+			Expect(cfg.NGPULayers).To(BeNil())
 			Expect(cfg.TemplateConfig.UseTokenizerTemplate).To(BeTrue())
 			Expect(cfg.KnownUsecaseStrings).To(ContainElement("FLAG_CHAT"))
 		})

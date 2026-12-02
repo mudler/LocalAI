@@ -46,11 +46,14 @@ const (
 	// serves no chat. It is display-only and never sizes a load.
 	DefaultEstimateContextSize = harnessctx.RecommendedContext
 
-	// DefaultNGPULayers is what a model config without gpu_layers sends. To
-	// most backends it means "offload all layers". The llama.cpp backend maps
-	// it to llama.cpp's auto value (-1, backend/cpp/llama-cpp/fit_report.h),
-	// so that its memory fit (--fit) places layers and MoE experts to fit
-	// device memory; an explicit gpu_layers turns that placement off.
+	// DefaultNGPULayers is the "unset" marker a model config without
+	// gpu_layers sends on the wire (core/backend/options.go). The config
+	// itself keeps gpu_layers nil. To most backends the marker means "offload
+	// all layers". The llama.cpp backend maps it to llama.cpp's auto value
+	// (-1, backend/cpp/llama-cpp/fit_report.h), so that its memory fit (--fit)
+	// places layers and MoE experts to fit device memory; an explicit
+	// gpu_layers turns that placement off. The proto field is a plain int32
+	// where 0 means CPU only, so "unset" needs a value of its own.
 	DefaultNGPULayers = 99999999
 
 	// DefaultFlashAttention is the flash-attention mode default; "auto" lets the
