@@ -46,7 +46,9 @@ declare module '@localai/ui-kit' {
     options: { id: string; label: ReactNode; count?: number; disabled?: boolean }[]
     value: string
     onChange?: (id: string) => void
-    label: string
+    label?: string
+    mode?: 'filter' | 'radio'
+    labelledBy?: string
     className?: string
     testId?: string
     itemTestId?: string

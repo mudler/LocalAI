@@ -58,7 +58,7 @@ async function open(
   fireEvent.click(within(screen.getByRole('contentinfo', { name: 'LocalAI status bar' })).getByRole('button', { name: 'Menu' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
   await settle()
-  fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
   await settle()
   return Object.assign(bridge, { unmount })
 }

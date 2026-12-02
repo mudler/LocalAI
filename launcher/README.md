@@ -228,8 +228,11 @@ build, for the server and for the launcher itself:
   not a higher version. The previous binary stays as `local-ai.previous`,
   in both directions, so Back to Stable keeps the development build as the
   rollback copy.
-- The server starts with `LOCALAI_PREFER_DEV_BACKENDS=true` (`serverLaunch.ts`);
-  backends that are already installed are not touched.
+- The server prefers the development backends. The launcher writes
+  `prefer_development_backends` to the server's `runtime_settings.json`, so
+  the web app can still change it. It sets `LOCALAI_PREFER_DEV_BACKENDS=true`
+  only when the runtime settings file is turned off (`serverLaunch.ts`).
+  Backends that are already installed are not touched.
 - The launcher updates itself from the same release. The `dev-master`
   pre-release also carries the update feed files (`latest-linux.yml`,
   `latest-linux-arm64.yml`, `latest-mac.yml`, `latest.yml`) and the macOS
@@ -558,6 +561,32 @@ electron-updater would rename it. The updated file is not added to a
 desktop menu by the AppImage runtime (`APPIMAGE_SILENT_INSTALL` is not
 used).
 
+## Server settings
+
+Settings has one section for each area of the server. "All options" lists every
+option and where it lives; "/" and Ctrl+K (Cmd+K) go to the search. Every option of
+`local-ai run` either has a typed setting or a written reason not to have
+one.
+
+- `src/core/serverOptions.generated.json` lists the options of the CLI model.
+  `core/cli/launcher_options_test.go` fails when it is out of date, when an
+  option that looks like a credential is not classified, and when a runtime
+  setting has no mapping. To write the file again:
+  `UPDATE_LAUNCHER_OPTIONS=1 go test ./core/cli/ -run TestCLI -ginkgo.focus='launcher options'`.
+- `src/core/serverSettingsCatalog.ts` gives each option its section, label and
+  help, or excludes it with a reason. `test/serverSettings.test.ts` fails when
+  a generated option is in neither list.
+- A runtime setting (one that the web app can change too) is saved at once:
+  through `POST /api/settings` while the server is ready, else in
+  `runtime_settings.json`. It never becomes a flag or a variable, which would
+  lock it in the web app. A change made while the server is
+  starting is kept in `runtime-pending.json` (mode 0600) until the server is
+  ready or is next started.
+- A startup setting is kept in `launcher.json` (`server_settings`) and passed
+  as a flag at the next start. A credential is kept in the secret store and
+  passed in the environment, never as an argument.
+- An option that the system environment sets is read-only.
+
 ## Secrets, network exposure and environment variables
 
 The API key, the worker token and the values of the server's environment
@@ -568,7 +597,7 @@ in a log line (`secretStore.ts`):
 |---|---|---|
 | OS secure storage (`safeStorage`): base64 of each encrypted blob in a 0600 file, written atomically | the OS has secure storage (macOS Keychain; on Linux a keyring, not Chromium's `basic_text` fallback) | the main process, as this user, while the keyring is unlocked |
 | memory only ("Your system has no keyring") | no secure storage: the default | the main process, until it quits |
-| a plain 0600 file | no secure storage and the user turned on "Keep secrets in a file" (Settings, Advanced) | anything running as this user |
+| a plain 0600 file | no secure storage and the user turned on "Keep secrets in a file" (Settings, Environment variables) | anything running as this user |
 
 How the store finds secure storage: once at start, it encrypts and decrypts
 a fixed probe string (never a secret). On Linux the backends `basic_text`
@@ -625,7 +654,7 @@ it and applies it only on Allow, with `setNetworkExposed(true, planId)`; the
 plan id is single use and expires after 5 minutes. The key is created before
 the address changes, so the server never listens on the network without one.
 Turning it off goes back to `127.0.0.1:<port>` and keeps the key. A typed
-address that reaches other devices (Settings, Network) also creates the key,
+address that reaches other devices (Settings, Access) also creates the key,
 and so does a start with such an address and no readable key (no keyring, so
 the last key lived only for that session, or an old config that exposed the
 server without one). In the last case, when secrets are kept across a
@@ -637,7 +666,9 @@ The WebUI view always uses the loopback URL. A running server restarts to
 apply the change (the plan says so). The Go launcher had no CORS or API key
 settings, so there are none here beyond the key.
 
-**Environment variables** (Settings, Advanced): names match
+**Environment variables** (Settings, Environment variables). A new variable that
+has a typed setting is refused (see Server settings); one that was saved
+before keeps working. The names match
 `^[A-Za-z_][A-Za-z0-9_]*$`, at most 128 characters, values up to 32 KB, at
 most 200 variables. Refused names: the variables the launcher strips
 (`ELECTRON_*`, `APPDIR`, `APPIMAGE*`, `ARGV0`, `OWD`, `LD_LIBRARY_PATH`,
@@ -661,7 +692,7 @@ text, or anything the renderer gets without asking.
 
 ### Registry credentials
 
-Settings, Advanced, "Registry credentials" keeps rules (a registry, Basic or
+Settings, Models, "Registry credentials" keeps rules (a registry, Basic or
 Bearer token, and a user name for Basic) used when the server pulls add-ons,
 backends and models from private registries. The launcher keeps the rule
 metadata in `launcher.json` and each secret only in the secret store. Before

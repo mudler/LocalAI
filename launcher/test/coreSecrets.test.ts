@@ -245,9 +245,9 @@ describe('environment variables', () => {
       expect(await core.setEnvVar(n, 'x'), n).toEqual({ ok: false, reason })
     }
     expect(core.envVarsView().vars).toEqual([])
-    const r = await core.setEnvVar('LOCALAI_THREADS', '8')
-    expect(r.ok && r.view.vars).toEqual([{ name: 'LOCALAI_THREADS', ignored: false, sessionOnly: false }])
-    expect((await core.deleteEnvVar('LOCALAI_THREADS')).vars).toEqual([])
+    const r = await core.setEnvVar('LLAMACPP_PARALLEL', '8')
+    expect(r.ok && r.view.vars).toEqual([{ name: 'LLAMACPP_PARALLEL', ignored: false, sessionOnly: false }])
+    expect((await core.deleteEnvVar('LLAMACPP_PARALLEL')).vars).toEqual([])
   })
 
   it('a change while the server runs needs a restart', async () => {
@@ -259,7 +259,7 @@ describe('environment variables', () => {
     expect(core.envVarsView().restartRequired).toBe(false)
     await core.startServer()
     await until(() => core.snapshot().state === 'ready')
-    const r = await core.setEnvVar('LOCALAI_THREADS', '8')
+    const r = await core.setEnvVar('LLAMACPP_PARALLEL', '8')
     expect(r.ok && r.view.restartRequired).toBe(true)
     expect((await core.regenerateApiKey()).restartRequired).toBe(true)
     await core.restartServer()
@@ -391,11 +391,11 @@ describe('a secret value never leaks', () => {
     const write = vi.fn()
     const { core } = makeCore({ safeStorage: fakeSafe() })
     await core.init()
-    await core.setEnvVar('HF_TOKEN', 'hf_a-value-that-must-not-be-logged')
+    await core.setEnvVar('EXAMPLE_TOKEN', 'hf_a-value-that-must-not-be-logged')
     await core.regenerateApiKey()
     write(core.queryLogs({ limit: 5000 }).map((l) => l.text))
     const text = write.mock.calls[0][0].join('\n') as string
-    expect(text).toContain('environment variable HF_TOKEN set')
+    expect(text).toContain('environment variable EXAMPLE_TOKEN set')
     expect(text).toContain('api key replaced')
     expect(text).not.toContain('hf_a-value-that-must-not-be-logged')
   })

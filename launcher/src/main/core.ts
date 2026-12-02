@@ -50,6 +50,10 @@ import type {
   InstallOptions,
   InstallStateView,
   LauncherSettings,
+  CommandPreview,
+  SaveServerSettingsResult,
+  ServerSettingsChanges,
+  ServerSettingsView,
   LogLineView,
   LogQueryInput,
   SandboxPlanKind,
@@ -113,7 +117,7 @@ import { initialNotice, reduceNotice, type NoticeEvent, type NoticeState, type S
 import type { SandboxProbe } from './sandboxProbe'
 import { InvalidAttachPattern, validateAttachPattern, type SandboxPlan } from './sandboxProfile'
 import { prepareRemove, prepareSetup, runPlan, type Runner, type SetupResult } from './sandboxSetup'
-import { buildServerLaunch, isCredentialsFileName, needsRestart, userCredentialsFile, type RegistryCredentialsLaunch, type ServerLaunch } from './serverLaunch'
+import { buildServerLaunch, isCredentialsFileName, needsRestart, runtimeSettingsDisabled, userCredentialsFile, type RegistryCredentialsLaunch, type ServerLaunch } from './serverLaunch'
 import { CREDENTIALS_FILE_NAME, prepareRegistryCredentials } from './credentialsFile'
 import { RegistryCredentials } from './registryCredentials'
 import { probeRegistry } from './registryProbe'
@@ -125,6 +129,10 @@ import {
   type ReleaseSource,
   type SupervisorHandle,
 } from './serverInstall'
+import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch, PendingRuntime } from './runtimeSettings'
+import { commandPreview, savedSettingSecrets, saveServerSettings, serverSettingsView, type ServerSettingsHost } from './serverSettings'
+import { serverSettingValues } from './configStore'
+import { settingForEnv } from '../core/serverSettings'
 import { applySettings, checkDataFolder, toSettings, type FolderProbe } from './settings'
 import { ServerSupervisor, type SupervisorOptions } from './supervisor'
 import { releasePageUrl, type PlatformTarget } from './updateProvider'
@@ -830,8 +838,9 @@ export class LauncherCore {
     this.supervisor?.removeAllListeners()
     const apiKey = this.secrets.get(API_KEY_SECRET)
     const env = this.userEnv()
-    for (const v of [apiKey, ...Object.values(env), ...Object.values(this.registryLaunch?.env ?? {})]) if (v && v.length >= REDACT_MIN_LENGTH) this.redactValues.add(v)
-    this.launch = buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env, apiKey }, updateChannel(config), this.registryLaunch)
+    const settings = savedSettingSecrets(this.secrets)
+    for (const v of [apiKey, ...Object.values(env), ...Object.values(settings), ...Object.values(this.registryLaunch?.env ?? {})]) if (v && v.length >= REDACT_MIN_LENGTH) this.redactValues.add(v)
+    this.launch = buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env, apiKey, settings }, updateChannel(config), this.registryLaunch, serverSettingValues(config))
     this.supervisor = new ServerSupervisor({
       command: this.serverBinary(),
       args: this.launch.args,
@@ -841,6 +850,7 @@ export class LauncherCore {
       ...this.d.supervisorTuning,
     })
     this.supervisor.on('state', () => {
+      if (this.supervisor.state === 'ready') void this.sendPendingRuntime()
       this.webuiInputs({ server: this.supervisor.state })
       const s = this.supervisor.snapshot()
       if (s.state !== 'starting') this.serverLines.flush((l) => this.hub.write('server', this.redact(l)))
@@ -975,12 +985,85 @@ export class LauncherCore {
     }
   }
 
+  // ---- runtime settings -------------------------------------------------------
+
+  /** Changes that could not be sent while the server was starting; sent when it is ready, or saved before the next start. */
+  private pendingStore?: PendingRuntime
+
+  private get pendingRuntime(): PendingRuntime {
+    return (this.pendingStore ??= new PendingRuntime(path.join(this.layout().launcherDir, 'runtime-pending.json')))
+  }
+
+  private async sendPendingRuntime(): Promise<void> {
+    // A removal cannot be posted: it waits for the file, before the next start.
+    const send = Object.fromEntries(Object.entries(this.pendingRuntime.get()).filter(([, v]) => v !== undefined))
+    if (Object.keys(send).length === 0) return
+    try {
+      await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), send, this.d.fetch)
+      await this.pendingRuntime.done(send)
+    } catch {
+      this.launcherLog('settings: the server did not take the waiting changes; they apply at the next start', 'warn')
+    }
+  }
+
+  runtimeFile(): string {
+    return runtimeSettingsFile(dataPath(this.store.get(), this.d.home, this.layout()))
+  }
+
+  /**
+   * Saves runtime settings where the server reads them: through its API while
+   * it runs, in runtime_settings.json while it is stopped (runtimeSettings.ts).
+   * Returns 'next-start' when the change waits for the next start.
+   */
+  async applyRuntimeSettings(patch: RuntimePatch): Promise<'applied' | 'saved' | 'next-start'> {
+    if (this.supervisor.state === 'ready') {
+      await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), patch, this.d.fetch)
+      // The posted values replace anything that waited for these keys.
+      await this.pendingRuntime.add(patch)
+      await this.pendingRuntime.done(patch)
+      return 'applied'
+    }
+    if (this.serverRunning()) {
+      await this.pendingRuntime.add(patch)
+      this.launchStale = true
+      return 'next-start'
+    }
+    await mergeRuntimeSettings(this.runtimeFile(), patch)
+    return 'saved'
+  }
+
+  /**
+   * Writes what waited for a stopped server. On the development channel it also
+   * saves the preference for development backends, once: a value that is
+   * already there, from the web app for instance, is the user's choice.
+   */
+  private async syncRuntimeBeforeStart(): Promise<void> {
+    if (this.serverRunning()) return
+    try {
+      const waiting = this.pendingRuntime.get()
+      const patch: RuntimePatch = { ...waiting }
+      if (
+        updateChannel(this.store.get()) === 'dev' &&
+        !runtimeSettingsDisabled(this.d.env, this.userEnv()) &&
+        !('prefer_development_backends' in patch) &&
+        !('prefer_development_backends' in readRuntimeSettings(this.runtimeFile()))
+      ) {
+        patch.prefer_development_backends = true
+      }
+      if (Object.keys(patch).length > 0) await mergeRuntimeSettings(this.runtimeFile(), patch)
+      await this.pendingRuntime.done(waiting)
+    } catch {
+      this.launcherLog('settings: could not write runtime_settings.json', 'warn')
+    }
+  }
+
   /**
    * Run before every start of the supervisor, and the only way to one: the
    * rules may have changed since the launch was built, and a stale launch may
    * name a credentials file that was removed.
    */
   private async prepareStart(): Promise<void> {
+    await this.syncRuntimeBeforeStart()
     if (await this.refreshRegistryCredentials()) this.launchStale = true
     if (this.launchStale) this.buildSupervisor(this.store.get())
   }
@@ -1057,7 +1140,10 @@ export class LauncherCore {
     // The launcher's own updater follows the channel too: release candidates, or the development feed.
     this.d.onUpdateChannel?.(channel)
     // The server environment differs on Development: the next start uses it.
-    if ((cur === 'dev') !== (channel === 'dev')) this.launchChanged()
+    if ((cur === 'dev') !== (channel === 'dev')) {
+      await this.applyRuntimeSettings({ prefer_development_backends: channel === 'dev' }).catch(() => this.launcherLog('settings: could not save the development backend preference', 'warn'))
+      this.launchChanged()
+    }
     return { ok: true, info: await this.updateInfo() }
   }
 
@@ -1281,6 +1367,46 @@ export class LauncherCore {
     if (r.status !== 'ok') this.hub.write('launcher', `launch at login: could not refresh the login item (${r.reason})`, 'warn')
   }
 
+  // ---- server settings ----------------------------------------------------------
+
+  private settingsHost(): ServerSettingsHost {
+    return {
+      store: this.store,
+      secrets: this.secrets,
+      processEnv: this.d.env,
+      userEnv: () => this.userEnv(),
+      runtimeFile: () => this.runtimeFile(),
+      pendingRuntime: () => this.pendingRuntime.get(),
+      applyRuntime: (p) => this.applyRuntimeSettings(p),
+      deferRuntime: (p) => {
+        void this.pendingRuntime.add(p)
+        if (this.serverRunning()) this.launchStale = true
+      },
+      running: () => this.serverRunning(),
+      restartRequired: () => this.restartRequired(),
+      launchChanged: () => void this.launchChanged(),
+      buildLaunch: (values, settings) => {
+        const config = this.store.get()
+        return buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env: this.userEnv(), apiKey: this.secrets.get(API_KEY_SECRET), settings }, updateChannel(config), this.registryLaunch, values)
+      },
+    }
+  }
+
+  serverSettingsView(): ServerSettingsView {
+    return serverSettingsView(this.settingsHost())
+  }
+
+  async saveServerSettings(changes: ServerSettingsChanges): Promise<SaveServerSettingsResult> {
+    const r = await saveServerSettings(this.settingsHost(), changes)
+    // Names only: a value may be a credential.
+    this.hub.write('launcher', `server settings ${r.ok ? 'saved' : `refused (${r.reason})`}: ${Object.keys(changes).join(', ')}`, r.ok ? 'info' : 'warn')
+    return r
+  }
+
+  serverCommandPreview(changes: ServerSettingsChanges): CommandPreview {
+    return commandPreview(this.settingsHost(), changes)
+  }
+
   // ---- network exposure and the API key ----------------------------------------
 
   private ifaces(): NodeJS.Dict<os.NetworkInterfaceInfo[]> {
@@ -1417,6 +1543,9 @@ export class LauncherCore {
     const problem = envNameProblem(name, this.envIgnoreCase())
     if (problem) return { ok: false, reason: problem === 'format' ? 'name-format' : problem === 'length' ? 'name-length' : 'name-controlled' }
     if (value.length > MAX_ENV_VALUE) return { ok: false, reason: 'value-length' }
+    // A new variable for an option that has a setting would fight it. One saved
+    // by an earlier version keeps working and can be replaced.
+    if (!this.secrets.has(envSecret(name)) && settingForEnv(name, this.envIgnoreCase())) return { ok: false, reason: 'name-has-setting' }
     if (!this.secrets.has(envSecret(name)) && this.secrets.list(ENV_PREFIX).length >= MAX_ENV_VARS) return { ok: false, reason: 'too-many' }
     await this.secrets.set(envSecret(name), value)
     // An old plain-text value of the same name must not come back at the next start.

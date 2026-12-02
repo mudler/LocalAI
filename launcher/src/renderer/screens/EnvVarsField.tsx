@@ -5,6 +5,8 @@
 import { useEffect, useId, useState } from 'react'
 import { Button, StatusChip, Switch } from '@localai/ui-kit'
 import { envNameProblem, MAX_ENV_VALUE } from '../../shared/envVars'
+import { settingForEnv } from '../../core/serverSettings'
+import { uiSetting } from '../serverSettingsText'
 import type { EnvVarFailReason, EnvVarsView } from '../../shared/types'
 import { useBridge } from '../bridge'
 import { Field, fieldIds } from '../parts'
@@ -24,11 +26,14 @@ export function EnvVarsField({
   plainFileOn,
   onPlainFile,
   onRestartNeeded,
+  onGoTo,
 }: {
   /** The saved opt-in (settings.secretsPlaintextFile). */
   plainFileOn: boolean
   onPlainFile: (on: boolean) => Promise<unknown>
   onRestartNeeded: () => void
+  /** Opens the setting that a variable name belongs to. */
+  onGoTo?: (flag: string) => void
 }) {
   const b = useBridge()
   const ids = useId()
@@ -93,6 +98,10 @@ export function EnvVarsField({
   }
 
   const storage = view.storage
+  // A variable saved before keeps working; only a new one is sent to its setting.
+  const typed = name.trim()
+  const own = adding && !view.vars.some((v) => v.name === typed) ? settingForEnv(typed) : undefined
+  const ownSetting = own && uiSetting(own.flag)
   const errId = `${ids}-err`
 
   return (
@@ -174,8 +183,16 @@ export function EnvVarsField({
                 aria-label={shown ? S.settings.envHide(name) : S.settings.envShow(name)}
                 onClick={() => setShown(!shown)}
               />
-              <Button size="sm" variant="primary" busy={busy} onClick={() => void save(name.trim(), value, resetAdd)}>{S.settings.envSave}</Button>
+              <Button disabled={!!ownSetting} size="sm" variant="primary" busy={busy} onClick={() => void save(name.trim(), value, resetAdd)}>{S.settings.envSave}</Button>
               <Button size="sm" variant="ghost" onClick={() => (resetAdd(), setError(undefined))}>{S.settings.envCancel}</Button>
+            </div>
+          )}
+          {ownSetting && (
+            <div className="lnr-setting__note lnr-setting__note--error" role="alert">
+              {S.server.ownSetting}{' '}
+              <button type="button" className="lnr-link" onClick={() => onGoTo?.(ownSetting.flag)}>
+                {S.server.categories[ownSetting.category][0]} › {ownSetting.label}
+              </button>
             </div>
           )}
           {view.vars.some((v) => v.ignored) && <span className="dk-small dk-muted">{S.settings.envIgnored}</span>}
