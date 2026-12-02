@@ -1322,8 +1322,36 @@ Q6_K 4096x12288 (173 vs 202), Q8_0 4096x4096 (18 vs 24) and Q4_K 4096x12288
 heads to 4 columns, or `MUL_MAT_ID` to 3 or 4 tokens, measured 0% to 2.5%
 slower and is not in the table.
 
+GB10 `MUL_MAT_ID`, measured and not carried: a later few-row start for
+MoE experts (MMVQ below it), against the GB10 start of 0015 (upstream, 2
+tokens). Decode t/s, `-npp 128 -ntg 128`, 6 alternated rounds, median;
+the spread between rounds is under 1% in every cell:
+
+| Model | Start | 2 | 3 | 4 | 6 | 8 |
+|---|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B Q8_0 | 2 (0015) | 98.79 | 125.69 | 148.56 | 182.59 | 209.67 |
+| | 4 | -0.7% | -1.7% | -0.1% | 0.0% | +0.1% |
+| | 5 | -0.6% | -1.6% | -3.0% | +0.7% | -0.1% |
+| | 6 | -0.6% | -1.7% | -3.0% | +0.9% | +0.1% |
+| | 9 (never) | -0.5% | -1.6% | -3.1% | -5.6% | -8.5% |
+| OLMoE-1B-7B Q8_0 | 2 (0015) | 246.04 | 308.53 | 355.42 | 442.62 | 517.35 |
+| | 4 | -8.0% | -13.6% | 0.0% | +0.1% | +0.1% |
+| | 5 | -8.1% | -13.6% | -18.6% | +0.6% | +0.1% |
+| | 6 | -8.0% | -13.5% | -18.5% | +0.3% | -0.3% |
+| | 9 (never) | -8.1% | -13.6% | -18.5% | -26.9% | -35.6% |
+
+Every token count that moves to MMVQ is slower, and no start is faster
+anywhere by more than 1%. gpt-oss-20b (MXFP4 experts, K=2880, which
+few-row MMQ does not take) is within 0.2% for every start. At op level
+(`test-backend-ops perf`) MMVQ is faster at 2 tokens for the Ornith expert
+shapes (Q8_0 512x2048: 14.3 vs 33.6 us; 2048x512: 15.8 vs 29.0 us) and
+slower from 4 tokens up (8 tokens: 317 vs 281 us, 303 vs 272 us), but the
+2-token gain does not show end to end. On Thor few-row MMQ for `MUL_MAT_ID`
+starts at 6 tokens, as in the table above.
+
 Drop or retune it when the pin changes `ggml_cuda_mmq_few_min_ncols` for
 these GPUs (probe: a Thor entry, or a GB10 start other than 2).
+
 ## Rules for 0016 (CUDA MUL_MAT_ID with 2 to 8 tokens, expert read once)
 
 Scope: the CUDA backend. New file `ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh`
