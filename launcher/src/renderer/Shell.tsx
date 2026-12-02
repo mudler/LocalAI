@@ -341,7 +341,7 @@ export function Shell({ now }: { now?: number }) {
           />
         )
       case 'start-failed':
-        return data.server ? <StartFailedScreen input={{ ...data, server: data.server }} failedAt={data.failedAt} version={version} onLogs={() => open('logs')} onSettings={() => open('settings', 'network')} /> : null
+        return data.server ? <StartFailedScreen input={{ ...data, server: data.server }} failedAt={data.failedAt} version={version} onLogs={() => open('logs')} onSettings={() => open('settings', 'access')} /> : null
       case 'first-run':
         return <FirstRunScreen input={data} hardware={data.hardware} />
       case 'starting':

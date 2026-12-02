@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Button, Callout, EmptyState, Page, StatusChip, Switch } from '@localai/ui-kit'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Button, Callout, Page, SearchField, StatusChip, Switch } from '@localai/ui-kit'
 import type { FolderKind, LauncherSettings, LoginItemView, ServerLogLevel } from '../../shared/types'
 import { hasLocal, useBridge, type NetworkView } from '../bridge'
 import { Card, Field, fieldIds } from '../parts'
@@ -10,13 +10,27 @@ import { inviteScanner } from '../invitePreview'
 import { P2PKeepCard } from './P2PKeepCard'
 import { UpdatesTab } from './UpdatesTab'
 import { S } from '../strings'
+import type { ServerSetting, SettingCategory } from '../../core/serverSettings'
+import { serverSetting } from '../../core/serverSettings'
+import { draftErrors } from '../serverSettingsModel'
+import { useServerSettings } from '../useServerSettings'
+import { ServerSearchResults, ServerSettingsNotices, ServerSettingsPage, type RowContext } from './ServerSettingsPage'
+import { CommandSheet, ReviewSheet, serverChanges } from './ServerSettingsSheets'
 import type { ShellControls, ShellData } from '../useLauncher'
 import { addressOf, currentRow, draftOf, draftPatch, sandboxRow, serverVersion, timeAgo, type SettingsDraft } from '../viewModel'
 
-export type SettingsTab = 'general' | 'servers' | 'updates' | 'network' | 'performance' | 'advanced'
-const TABS: SettingsTab[] = ['general', 'servers', 'updates', 'network', 'performance', 'advanced']
+export type SettingsTab = 'general' | 'servers' | 'updates' | SettingCategory | 'env'
+const APP_TABS: SettingsTab[] = ['general', 'servers', 'updates']
+const SERVER_TABS: SettingsTab[] = ['access', 'signin', 'models', 'performance', 'chats', 'addons', 'knowledge', 'storage']
+const ADVANCED_TABS: SettingsTab[] = ['diagnostics', 'env']
+const TABS: SettingsTab[] = [...APP_TABS, ...SERVER_TABS, ...ADVANCED_TABS]
 /** The tabs of an app with no local server: the others set up the local server. */
-const CLIENT_TABS: SettingsTab[] = ['general', 'servers', 'updates']
+const CLIENT_TABS: SettingsTab[] = APP_TABS
+
+function tabName(t: SettingsTab): string {
+  if (t === 'general' || t === 'servers' || t === 'updates') return S.settings.tabs[t]
+  return S.server.categories[t][0]
+}
 const LOG_LEVELS: ServerLogLevel[] = ['error', 'warn', 'info', 'debug', 'trace']
 
 export function SettingsScreen({
@@ -46,7 +60,7 @@ export function SettingsScreen({
   const ids = useId()
   const now = fixedNow ?? Date.now()
   const clientOnly = !data.capabilities.localServer
-  const tabs = clientOnly ? TABS.filter((t) => CLIENT_TABS.includes(t)) : TABS
+  const tabs = (clientOnly ? TABS.filter((t) => CLIENT_TABS.includes(t)) : TABS).filter((t) => t !== 'env' || !!b.getEnvVars)
   const [tab, setTab] = useState<SettingsTab>(tabs.includes(initialTab) ? initialTab : 'general')
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const settings = data.settings
@@ -68,12 +82,18 @@ export function SettingsScreen({
     }
   }, [b, netKey])
 
+  const server = useServerSettings(data.server?.state)
+  const [query, setQuery] = useState('')
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
+  const [showNames, setShowNames] = useState(false)
+  const [sheet, setSheet] = useState<'review' | 'command'>()
+
   // Without a local server there are no launcher settings to wait for.
   if (!settings && !clientOnly) return <Page className="lnr-screen" aria-busy="true" data-screen="settings" />
 
   const draft: SettingsDraft | undefined = settings && { ...draftOf(settings), ...edits }
   const patch = settings && draft ? draftPatch(settings, draft) : {}
-  const changes = Object.keys(patch).length
+  const changes = Object.keys(patch).length + Object.keys(server.pending).length
   const running = data.server?.state === 'ready' || data.server?.state === 'starting'
 
   // Only the local-server controls save settings; they are not shown without a local server.
@@ -93,11 +113,21 @@ export function SettingsScreen({
   }
   const apply = async () => {
     setSaving(true)
+    setSheet(undefined)
     try {
-      const r = await saveNow(patch)
-      if (!r) return
-      setEdits({})
-      if (running && r.restartRequired) {
+      let restart = false
+      if (Object.keys(server.pending).length > 0) {
+        if (!(await server.save(server.pending))) return
+        restart = true
+        setRestartNote(true)
+      }
+      if (Object.keys(patch).length > 0) {
+        const r = await saveNow(patch)
+        if (!r) return
+        setEdits({})
+        restart ||= r.restartRequired
+      }
+      if (running && restart) {
         await b.restart?.()
         setRestartNote(false)
       }
@@ -105,7 +135,10 @@ export function SettingsScreen({
       setSaving(false)
     }
   }
-  const discard = () => setEdits({})
+  const discard = () => {
+    setEdits({})
+    server.discard()
+  }
   const edit = <K extends keyof SettingsDraft>(k: K, v: SettingsDraft[K]) => setEdits((e) => ({ ...e, [k]: v }))
   // The main process opens the picker, checks the folder and saves it; the renderer never sends a path.
   const pick = async (kind: FolderKind) => {
@@ -140,7 +173,7 @@ export function SettingsScreen({
   )
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
-    const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null
+    const n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null
     if (n === null) return
     e.preventDefault()
     const to = (n + tabs.length) % tabs.length
@@ -227,74 +260,144 @@ export function SettingsScreen({
             <span className="lnr-grow" />
             {sw(`${ids}-login`, settings.startOnBoot, (v) => void saveNow({ startOnBoot: v }))}
           </Field>
-          <Field id={`${ids}-models`} name={S.settings.models} note={S.settings.modelsNote}>
-            {folder(`${ids}-models`, settings.modelsPath, 'models')}
-          </Field>
         </Card>
       )}
     </>
   )
 
-  const network = draft && (
-    <Card title={S.settings.network}>
-      <Field id={`${ids}-addr`} name={S.settings.address} note={S.settings.addressNote}>
-        <input
-          className="dk-input dk-input--mono lnr-field__input"
-          value={draft.address}
-          onChange={(e) => edit('address', e.target.value)}
-          aria-labelledby={`${ids}-addr-name`}
-          aria-describedby={`${ids}-addr-note`}
-          spellCheck={false}
-        />
-      </Field>
-      <Field name={S.settings.otherDevices} note={S.settings.otherDevicesNote}>
-        <span className="lnr-grow">
-          {net && (
-            <StatusChip tone={net.exposed ? (net.apiKeySet ? 'accent' : 'error') : 'idle'} dot testId="network-status">
-              {net.exposed ? (net.apiKeySet ? S.settings.otherDevicesOn : S.settings.otherDevicesOnNoKey) : S.settings.otherDevicesOff}
-            </StatusChip>
+  const protection = { address: draft?.address ?? '', apiKeySet: !!net?.apiKeySet }
+  const context: RowContext | undefined = server.view && {
+    view: server.view,
+    drafts: server.drafts,
+    protection,
+    showNames,
+    onDraft: server.draft,
+    onCommit: (flag, value) => void server.commit(flag, value),
+  }
+
+  /** The settings the launcher already had: they keep their own rows. */
+  const own = (x: ServerSetting): React.ReactNode | undefined => {
+    if (!settings || !draft) return null
+    if (x.managed === 'apiKey') {
+      return (
+        <Field name={x.label} note={x.help}>
+          <span className="lnr-grow dk-small dk-muted">{net?.apiKeySet ? S.server.apiKeyOn : S.server.apiKeyOff}</span>
+          <Button size="sm" onClick={onConnect}>{S.server.apiKeyOpen}</Button>
+        </Field>
+      )
+    }
+    if (x.managed === 'registry') {
+      return (
+        <Field name={x.label} note={x.help}>
+          <span className="lnr-grow dk-small dk-muted">{S.server.registryBelow}</span>
+        </Field>
+      )
+    }
+    if (x.managed === 'devBackends') {
+      return (
+        <Field name={x.label} note={S.server.followsChannel}>
+          <span className="lnr-grow" />
+          <Button size="sm" onClick={() => setTab('updates')}>{S.server.openUpdates}</Button>
+        </Field>
+      )
+    }
+    switch (x.bound) {
+      case 'address':
+        return (
+          <Field id={`${ids}-addr`} name={S.settings.address} note={S.settings.addressNote}>
+            <input
+              className="dk-input dk-input--mono lnr-field__input"
+              value={draft.address}
+              onChange={(e) => edit('address', e.target.value)}
+              aria-labelledby={`${ids}-addr-name`}
+              aria-describedby={`${ids}-addr-note`}
+              spellCheck={false}
+            />
+          </Field>
+        )
+      case 'modelsPath':
+        return (
+          <Field id={`${ids}-models`} name={S.settings.models} note={S.settings.modelsNote}>
+            {folder(`${ids}-models`, settings.modelsPath, 'models')}
+          </Field>
+        )
+      case 'backendsPath':
+        return (
+          <Field id={`${ids}-backends`} name={S.settings.backends} note={S.settings.backendsNote}>
+            {folder(`${ids}-backends`, settings.backendsPath, 'backends')}
+          </Field>
+        )
+      case 'dataFolder':
+        return (
+          <Field name={x.label} note={x.help}>
+            <span className="lnr-grow dk-small dk-muted">{S.server.dataFolderNote}</span>
+          </Field>
+        )
+      case 'logLevel':
+        return (
+          <Field id={`${ids}-level`} name={S.settings.logLevel} note={S.settings.logLevelNote}>
+            <span className="lnr-grow" />
+            <span className="dk-select-wrap lnr-field__select">
+              <select
+                className="dk-select"
+                value={draft.logLevel}
+                onChange={(e) => edit('logLevel', e.target.value as ServerLogLevel)}
+                aria-labelledby={`${ids}-level-name`}
+                aria-describedby={`${ids}-level-note`}
+              >
+                {LOG_LEVELS.map((l) => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </span>
+          </Field>
+        )
+      default:
+        return undefined
+    }
+  }
+
+  const pageProps = context && {
+    context,
+    own,
+    open: openGroups,
+    onToggle: (key: string) => setOpenGroups((o) => ({ ...o, [key]: !o[key] })),
+  }
+
+  const remote = !!data.servers && data.servers.defaultId !== 'local'
+  const serverPage = (category: SettingCategory) =>
+    pageProps && (
+      <>
+        <ServerSettingsNotices remote={remote} unreadable={pageProps.context.view.runtimeUnreadable} disabled={pageProps.context.view.runtimeDisabled} />
+        <ServerSettingsPage
+          {...pageProps}
+          category={category}
+          before={category === 'access' && (
+            <Card title={S.settings.network}>
+              <Field name={S.settings.otherDevices} note={S.settings.otherDevicesNote}>
+                <span className="lnr-grow">
+                  {net && (
+                    <StatusChip tone={net.exposed ? (net.apiKeySet ? 'accent' : 'error') : 'idle'} dot testId="network-status">
+                      {net.exposed ? (net.apiKeySet ? S.settings.otherDevicesOn : S.settings.otherDevicesOnNoKey) : S.settings.otherDevicesOff}
+                    </StatusChip>
+                  )}
+                </span>
+                <Button size="sm" onClick={onConnect}>{S.settings.openConnect}</Button>
+              </Field>
+            </Card>
           )}
-        </span>
-        <Button size="sm" onClick={onConnect}>{S.settings.openConnect}</Button>
-      </Field>
-    </Card>
-  )
+          after={category === 'models' && <RegistryCredentialsField onRestartNeeded={() => setRestartNote(true)} />}
+        />
+      </>
+    )
 
-  const performance = <EmptyState variant="unavailable" icon="gauge" title={S.settings.perfTitle} body={S.settings.perfBody} level={3} />
-
-  const advanced = settings && draft && (
-    <Card title={S.settings.advanced}>
-      <Field id={`${ids}-level`} name={S.settings.logLevel} note={S.settings.logLevelNote}>
-        <span className="lnr-grow" />
-        <span className="dk-select-wrap lnr-field__select">
-          <select
-            className="dk-select"
-            value={draft.logLevel}
-            onChange={(e) => edit('logLevel', e.target.value as ServerLogLevel)}
-            aria-labelledby={`${ids}-level-name`}
-            aria-describedby={`${ids}-level-note`}
-          >
-            {LOG_LEVELS.map((l) => (
-              <option key={l} value={l}>{l}</option>
-            ))}
-          </select>
-        </span>
-      </Field>
-      <Field id={`${ids}-backends`} name={S.settings.backends} note={S.settings.backendsNote}>
-        {folder(`${ids}-backends`, settings.backendsPath, 'backends')}
-      </Field>
+  const env = settings && (
+    <Card>
       <EnvVarsField
         plainFileOn={settings.secretsPlaintextFile}
         onPlainFile={(on) => saveNow({ secretsPlaintextFile: on })}
         onRestartNeeded={() => setRestartNote(true)}
       />
-      <RegistryCredentialsField onRestartNeeded={() => setRestartNote(true)} />
-      {b.getWorker && (
-        <Field name={S.settings.runMode} note={data.worker?.mode === 'worker' ? S.settings.runModeWorker : S.settings.runModeLocal}>
-          <span className="lnr-grow" />
-          <Button size="sm" onClick={onWorker}>{S.settings.changeMode}</Button>
-        </Field>
-      )}
     </Card>
   )
 
@@ -310,7 +413,46 @@ export function SettingsScreen({
     />
   ) : null
   const updates = <UpdatesTab data={data} controls={controls} now={now} />
-  const panels: Record<SettingsTab, React.ReactNode> = { general, servers, updates, network, performance, advanced }
+  const runMode = !clientOnly && b.getWorker && (
+        <Card>
+          <Field name={S.settings.runMode} note={data.worker?.mode === 'worker' ? S.settings.runModeWorker : S.settings.runModeLocal}>
+            <span className="lnr-grow" />
+            <Button size="sm" onClick={onWorker}>{S.settings.changeMode}</Button>
+          </Field>
+        </Card>
+      )
+
+  const panel = (): React.ReactNode => {
+    if (query.trim() && pageProps) {
+      return <ServerSearchResults {...pageProps} query={query.trim()} onClear={() => setQuery('')} onAddVariable={() => { setQuery(''); setTab('env') }} />
+    }
+    if (tab === 'general') return general
+    if (tab === 'servers') {
+      return (
+        <>
+          {servers}
+          {runMode}
+        </>
+      )
+    }
+    if (tab === 'updates') return updates
+    if (tab === 'env') return env
+    return serverPage(tab)
+  }
+  const errors = server.view ? draftErrors(server.view, server.drafts) : []
+  const applyLabel = running ? S.settings.applyRestart : S.settings.save
+  const reviewRows = server.view
+    ? [
+        ...serverChanges(server.view, server.pending, protection, (f) => server.draft(f, undefined)),
+        ...Object.entries(patch).map(([k, v]) => ({
+          key: k,
+          label: serverSetting(k === 'address' ? 'address' : 'log-level')?.label ?? k,
+          from: String(settings?.[k as keyof LauncherSettings] ?? ''),
+          to: String(v),
+          undo: () => setEdits((e) => { const { [k as keyof SettingsDraft]: _, ...rest } = e; return rest }),
+        })),
+      ]
+    : []
 
   return (
     <Page className="lnr-screen" data-screen="settings">
@@ -320,49 +462,82 @@ export function SettingsScreen({
           {S.banner.configBody}
         </Callout>
       )}
-      <div className="dk-tabs lnr-tabs" role="tablist" aria-label={S.settings.tabsLabel}>
-        {tabs.map((t, i) => (
-          <button
-            key={t}
-            ref={(el) => {
-              tabRefs.current[i] = el
-            }}
-            type="button"
-            role="tab"
-            id={`${ids}-tab-${t}`}
-            className="dk-tab"
-            aria-selected={tab === t}
-            aria-controls={`${ids}-panel`}
-            tabIndex={tab === t ? 0 : -1}
-            onClick={() => setTab(t)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {S.settings.tabs[t]}
-          </button>
-        ))}
+      <div className={clientOnly ? 'lnr-settings lnr-settings--app' : 'lnr-settings'}>
+        <div className="lnr-settings__side">
+          {!clientOnly && server.view && <SearchField value={query} onChange={setQuery} label={S.server.search} placeholder={S.server.search} />}
+          <div className="lnr-nav" role="tablist" aria-orientation="vertical" aria-label={S.settings.tabsLabel}>
+            {tabs.map((t, i) => (
+              <Fragment key={t}>
+                {!clientOnly && (t === APP_TABS[0] || t === SERVER_TABS[0] || t === ADVANCED_TABS[0]) && (
+                  <span className="dk-eyebrow lnr-nav__group" role="presentation">
+                    {S.server.nav[t === APP_TABS[0] ? 'app' : t === SERVER_TABS[0] ? 'localai' : 'advanced']}
+                  </span>
+                )}
+                <button
+                  ref={(el) => {
+                    tabRefs.current[i] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${ids}-tab-${t}`}
+                  className="lnr-nav__item"
+                  aria-selected={tab === t}
+                  aria-controls={`${ids}-panel`}
+                  tabIndex={tab === t ? 0 : -1}
+                  onClick={() => {
+                    setQuery('')
+                    setTab(t)
+                  }}
+                  onKeyDown={(e) => onTabKey(e, i)}
+                >
+                  {tabName(t)}
+                </button>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="lnr-stack lnr-settings__main">
+          {tab !== 'general' && tab !== 'servers' && tab !== 'updates' && !query.trim() && (
+            <div className="lnr-row">
+              <p className="lnr-grow dk-muted">{S.server.categories[tab][1]}</p>
+              {server.view && <Button size="sm" variant="ghost" icon="terminal" onClick={() => setSheet('command')}>{S.server.commandLine}</Button>}
+              {server.view && tab !== 'env' && (
+                <label className="lnr-row lnr-row--tight dk-small">
+                  <Switch checked={showNames} onChange={setShowNames} label={S.server.names} />
+                  <span aria-hidden="true">{S.server.names}</span>
+                </label>
+              )}
+            </div>
+          )}
+          {error && <Callout tone="error" role="alert" title={error} />}
+          {server.error && <Callout tone="error" role="alert" title={server.error} />}
+          {server.note && <Callout tone="ok" role="status" title={server.note} />}
+          {restartNote && changes === 0 && (
+            <Callout
+              tone="info"
+              role="status"
+              title={S.settings.savedRestart}
+              actions={running && <Button size="sm" onClick={async () => { await b.restart?.(); setRestartNote(false) }}>{S.settings.restartNow}</Button>}
+            />
+          )}
+          {panel()}
+        </div>
       </div>
-      <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="lnr-stack">
-        {error && <Callout tone="error" role="alert" title={error} />}
-        {restartNote && changes === 0 && (
-          <Callout
-            tone="info"
-            role="status"
-            title={S.settings.savedRestart}
-            actions={running && <Button size="sm" onClick={async () => { await b.restart?.(); setRestartNote(false) }}>{S.settings.restartNow}</Button>}
-          />
-        )}
-        {panels[tab]}
-      </div>
-      {changes > 0 && (
-        <div className="lnr-row lnr-actions" role="region" aria-label={S.settings.title}>
-          <StatusChip tone="warn">{running ? S.settings.pending(changes) : S.settings.unsaved(changes)}</StatusChip>
+      {(changes > 0 || errors.length > 0) && (
+        <div className="lnr-row lnr-actions lnr-pending" role="region" aria-label={S.settings.title}>
+          <StatusChip tone={errors.length ? 'error' : 'warn'}>
+            {errors.length ? S.server.fix(errors[0].label) : running ? S.settings.pending(changes) : S.settings.unsaved(changes)}
+          </StatusChip>
           <span className="lnr-grow" />
           <Button onClick={discard}>{S.settings.discard}</Button>
-          <Button variant="primary" busy={saving} onClick={apply} data-testid="settings-apply">
-            {running ? S.settings.applyRestart : S.settings.save}
+          {server.view && <Button onClick={() => setSheet('review')}>{S.server.review}</Button>}
+          <Button variant="primary" busy={saving} disabled={errors.length > 0} onClick={apply} data-testid="settings-apply">
+            {applyLabel}
           </Button>
         </div>
       )}
+      {sheet === 'review' && <ReviewSheet changes={reviewRows} applyLabel={applyLabel} applyDisabled={errors.length > 0 || changes === 0} onApply={() => void apply()} onClose={() => setSheet(undefined)} />}
+      {sheet === 'command' && <CommandSheet drafts={server.drafts} onClose={() => setSheet(undefined)} />}
     </Page>
   )
 }
