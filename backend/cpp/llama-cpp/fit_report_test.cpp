@@ -263,6 +263,23 @@ int main() {
         EXPECT(j["streaming"] == false);
     }
 
+    // fit_stream streamed through the MoE cache tiers (patches/0083).
+    {
+        auto in = one_gpu(40);
+        in.stream.present            = true;
+        in.stream.fit_stream         = "auto";
+        in.stream.moe_cache_mib      = 18432;
+        in.stream.moe_cache_auto     = true;
+        in.stream.streaming          = true;
+        in.stream.moe_cache_host_mib = 768;
+        in.stream.n_ubatch           = 4096;
+        const auto j = build_fit_report(in);
+        EXPECT(j["status"] == "adjusted");
+        EXPECT(j["moe_cache_host_mib"] == 768);
+        EXPECT(j["n_ubatch"] == 4096);
+        EXPECT(j["moe_cache_mib"] == 18432);
+    }
+
     if (failures > 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

@@ -812,6 +812,20 @@
       "group": "engine_advanced"
     },
     {
+      "key": "moe_cache_host_mib",
+      "target": "option",
+      "path": "options",
+      "option": "moe_cache_host_mib",
+      "cli": [
+        "--moe-cache-host-mib"
+      ],
+      "type": "int",
+      "min": 0,
+      "default": "0",
+      "doc": "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+      "group": "engine_advanced"
+    },
+    {
       "key": "lazy_mode",
       "target": "option",
       "path": "options",

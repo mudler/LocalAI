@@ -79,6 +79,8 @@ and returns what it decided. `memory_fit` has these fields:
 | `ram_avail_mib` | `integer` | RAM available to the backend, in MiB. `-1`: unknown |
 | `streaming` | `boolean` | `true` when the weights in system memory are read from the mapped model file as needed (disk streaming is active). With `fit_stream` `off` it is never `true`; a model that does not fit is not loaded, so it is not listed |
 | `stream_reasons` | `array` | Why `fit_stream` changed what it changed |
+| `moe_cache_host_mib` | `integer` | Host tier of the MoE cache, in MiB: the routed experts stay in the model file and are read into this much pinned RAM as needed. Absent or `0`: off. Set by `fit_stream` when it streams a MoE model with a GPU, or by the model option `moe_cache_host_mib` |
+| `n_ubatch` | `integer` | Prompt ubatch that `fit_stream` set for streaming, in tokens. Absent or `0`: unchanged |
 
 A short form for a UI is "Auto: `gpu_layers`/`total_layers` layers on GPU,
 experts of `expert_host_layers` layers in RAM". The web UI shows it under the

@@ -351,6 +351,11 @@ var flags = []es.Flag{
 		Doc: "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
 	},
 	{
+		Key: "moe_cache_host_mib", Target: es.TargetOption, Path: "options", Option: "moe_cache_host_mib",
+		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeInt, Min: es.F64(0), Default: "0", Group: GroupAdvanced,
+		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+	},
+	{
 		Key: "lazy_mode", Target: es.TargetOption, Path: "options", Option: "lazy_mode",
 		CLI: []string{"-lzm", "--lazy-mode"}, Type: es.TypeEnum, Enum: []string{"auto", "on", "off"}, Default: "auto", Group: GroupAdvanced,
 		OptionAliases: []string{"lazy-mode", "lzm"},

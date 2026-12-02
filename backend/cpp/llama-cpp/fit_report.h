@@ -52,6 +52,9 @@ struct fit_stream_input {
     int64_t     ram_avail_mib    = -1;
     bool        streaming        = false;
     std::vector<std::string> reasons;
+    // MoE streaming tiers (patches/0083): host tier of the MoE cache (0 = off) and the prompt ubatch fit_stream set (0 = unchanged)
+    int64_t     moe_cache_host_mib = 0;
+    int32_t     n_ubatch           = 0;
 };
 
 // parse_fit_stream reads the fit_stream model option: off, auto or on
@@ -186,6 +189,10 @@ inline int device_of_layer(uint32_t il, uint32_t n_total, uint32_t n_gpu,
 //   ram_avail_mib       RAM available to the process (-1 when unknown)
 //   streaming           host weights read on demand from the mapped file
 //   stream_reasons      why fit_stream changed what it changed
+//   moe_cache_host_mib  host tier of the MoE cache (patches/0083): the routed
+//                       experts stay in the model file, 0 when off
+//   n_ubatch            prompt ubatch fit_stream set for streaming, 0 when it
+//                       kept the configured one
 inline nlohmann::json build_fit_report(const fit_report_input & in) {
     nlohmann::json out = nlohmann::json::object();
 
@@ -279,6 +286,8 @@ inline nlohmann::json build_fit_report(const fit_report_input & in) {
         out["ram_avail_mib"]    = in.stream.ram_avail_mib;
         out["streaming"]        = in.stream.streaming;
         out["stream_reasons"]   = in.stream.reasons;
+        out["moe_cache_host_mib"] = in.stream.moe_cache_host_mib;
+        out["n_ubatch"]           = in.stream.n_ubatch;
         if (status == "unchanged" && (in.stream.streaming || in.stream.moe_cache_auto)) {
             out["status"] = "adjusted";
         }

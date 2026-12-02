@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: MIT
+//
+// Decisions of fit_stream for the MoE streaming engine (patches/0083 and
+// later): when the disk-backed host tier of the MoE cache (patches/0080) is
+// turned on, how large the host and device tiers are, and the prompt batch
+// size. Pure functions of numbers that fit_stream measures, so they are unit
+// tested (moe_stream_policy_test.cpp); prepare.sh copies this header to
+// llama.cpp/common/.
+//
+// The tiers, from the design of the engine:
+//   SSD (GGUF) -> host tier (pinned RAM) -> device tier (VRAM) -> MUL_MAT_ID
+// With the host tier on, every routed expert tensor stays in the file and is
+// read on demand; the device tier caches the experts in use.
+#pragma once
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+
+namespace localai_moe_stream {
+
+constexpr int64_t MiB = 1024 * 1024;
+
+// the slot path of the MoE cache serves ubatches of at most this many tokens
+constexpr int64_t slot_path_max_batch = 32;
+
+// tier sizes are multiples of this
+constexpr int64_t tier_step = 256 * MiB;
+
+// what fit_stream knows when it decides
+struct model_facts {
+    bool    gpu           = false; // a GPU backend runs the model (the MoE cache needs one)
+    bool    unified       = false; // the GPU allocates from the host RAM (integrated GPU, Apple silicon, Jetson, GB10)
+    bool    igpu          = false; // a device reports itself as an integrated GPU (CUDA on Jetson and GB10, Vulkan iGPUs)
+    bool    rpc           = false; // an RPC device is in use
+    bool    spec          = false; // a draft model or an MTP context
+    int64_t n_expert      = 0;     // routed experts per MoE layer
+    int64_t n_expert_used = 0;     // experts selected per token
+    int64_t n_moe_layers  = 0;     // layers with routed experts
+    int64_t expert_bytes  = 0;     // bytes of one expert of one layer, all its routed tensors
+};
+
+inline int64_t round_down(int64_t x, int64_t step) {
+    return x <= 0 ? 0 : x / step * step;
+}
+
+inline int64_t round_up(int64_t x, int64_t step) {
+    return x <= 0 ? 0 : (x + step - 1) / step * step;
+}
+
+// all routed expert bytes of the model
+inline int64_t total_expert_bytes(const model_facts & f) {
+    return f.n_expert * f.n_moe_layers * f.expert_bytes;
+}
+
+// the host tier must hold the distinct experts of one slot-path ubatch, else
+// the cache falls back to the mapping for that layer
+inline int64_t min_host_tier(const model_facts & f) {
+    return round_up(std::min(slot_path_max_batch * f.n_expert_used, f.n_expert) * f.expert_bytes, tier_step);
+}
+
+// the device tier must hold the experts of one token of every MoE layer to be useful
+inline int64_t min_device_tier(const model_facts & f) {
+    return round_up(f.n_expert_used * f.n_moe_layers * f.expert_bytes, tier_step);
+}
+
+struct host_tier_choice {
+    bool        on    = false;
+    int64_t     bytes = 0;
+    std::string reason;
+};
+
+// Whether fit_stream turns on the host tier for a load that streams, and its
+// size. ram_left is the RAM left after the weights that are not routed
+// experts, the context and the compute buffers (less the margin).
+//   - needs a GPU, routed experts and no RPC device or speculative context
+//     (the MoE cache refuses them or fit_stream does not reserve its device
+//     tier then);
+//   - unified memory: one pool feeds both tiers, and an inclusive host tier
+//     holds a second copy of what the device tier holds, so the host tier
+//     stays at the minimum and the device tier gets the memory;
+//   - a discrete GPU: the RAM left over, up to all the experts; a host tier
+//     too small for one ubatch is not worth it.
+inline host_tier_choice choose_host_tier(const model_facts & f, int64_t ram_left) {
+    host_tier_choice c;
+    if (!f.gpu) {
+        c.reason = "no GPU: the MoE cache needs one";
+        return c;
+    }
+    if (f.rpc) {
+        c.reason = "an RPC device is in use";
+        return c;
+    }
+    if (f.spec) {
+        c.reason = "a draft model or an MTP context is in use";
+        return c;
+    }
+    if (f.n_expert <= 0 || f.n_expert_used <= 0 || f.n_moe_layers <= 0 || f.expert_bytes <= 0) {
+        c.reason = "the model has no routed experts";
+        return c;
+    }
+    const int64_t lo = min_host_tier(f);
+    if (f.unified) {
+        c.on     = true;
+        c.bytes  = lo;
+        c.reason = "unified memory: smallest host tier, the device tier gets the memory";
+        return c;
+    }
+    const int64_t want = std::min(round_down(ram_left, tier_step), round_up(total_expert_bytes(f), tier_step));
+    if (want < lo) {
+        c.on     = true;
+        c.bytes  = lo;
+        c.reason = "little RAM left: smallest host tier";
+        return c;
+    }
+    c.on     = true;
+    c.bytes  = want;
+    c.reason = "host tier from the RAM left";
+    return c;
+}
+
+// The device tier once the experts are no longer loaded: the device memory
+// that is free after the other weights, the context and the compute buffers,
+// less the margin of the fit. On unified memory the device and the host share
+// the RAM, so it is also capped by the RAM left after the host tier.
+// Returns 0 when that is less than one token's experts.
+inline int64_t device_tier_bytes(const model_facts & f, int64_t dev_free, int64_t dev_used, int64_t margin,
+                                 int64_t ram_left, int64_t host_tier) {
+    int64_t room = dev_free - dev_used - margin;
+    if (f.unified) {
+        room = std::min(room, ram_left - host_tier);
+    }
+    room = std::min(round_down(room, tier_step), round_up(total_expert_bytes(f), tier_step));
+    return room >= min_device_tier(f) ? room : 0;
+}
+
+// Prompt batch while streaming: every ubatch above the slot path reads all the
+// experts it uses from the file, so a long prompt read in one ubatch reads each
+// expert once per layer instead of once per 512 tokens. Raises n_ubatch (and
+// n_batch, which bounds it) to `target`, capped by the context; never lowers.
+struct batch_choice {
+    uint32_t n_batch  = 0;
+    uint32_t n_ubatch = 0;
+    bool     changed  = false;
+};
+
+inline batch_choice choose_batch(uint32_t n_batch, uint32_t n_ubatch, uint32_t n_ctx, uint32_t target) {
+    batch_choice b{ n_batch, n_ubatch, false };
+    uint32_t want = target;
+    if (n_ctx > 0) {
+        want = std::min(want, n_ctx);
+    }
+    if (want > n_ubatch) {
+        b.n_ubatch = want;
+        b.changed  = true;
+    }
+    if (b.n_ubatch > b.n_batch) {
+        b.n_batch = b.n_ubatch;
+        b.changed = true;
+    }
+    return b;
+}
+
+} // namespace localai_moe_stream

@@ -262,6 +262,12 @@ type MemoryFit struct {
 	Streaming bool `json:"streaming,omitempty"`
 	// StreamReasons says why fit_stream changed what it changed.
 	StreamReasons []string `json:"stream_reasons,omitempty"`
+	// MoECacheHostMiB is the host tier of the MoE cache, in MiB: the routed
+	// experts stay in the model file and are read into this much pinned RAM
+	// as needed. Absent when off. NUbatch is the prompt ubatch fit_stream set
+	// for it; absent when unchanged.
+	MoECacheHostMiB int64 `json:"moe_cache_host_mib,omitempty"`
+	NUbatch         int   `json:"n_ubatch,omitempty"`
 }
 
 // MemoryFitDevice is one GPU of a memory fit report. Layers and

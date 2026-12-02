@@ -49,7 +49,8 @@ description. `patch` ignores all of it.
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 | `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), unmodified: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
-| `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload. Rules below. |
+| `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload and turns off 0083. Rules below. |
+| `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
 
 ## Runtime switches
 
@@ -225,10 +226,9 @@ What 0080 does when `moe_cache_host_size` is above 0:
 - The MoE cache needs a GPU backend; CPU-only builds compile the code and
   never use it.
 
-With the option at 0 (the default, and what LocalAI sets today), no tensor
-changes its load mode and the upstream path runs. `grpc-server.cpp` does not
-set `moe_cache_host_size` yet: the model option comes with the streaming
-engine patches.
+With the option at 0 (the default), no tensor changes its load mode and the
+upstream path runs. The model option `moe_cache_host_mib` sets it; fit_stream
+sets it by itself when it streams a MoE model (0083).
 
 0081 has no switch. It changes when the pages of a lazily loaded tensor are
 read (ahead of the copy instead of fault by fault), not which bytes are
@@ -266,13 +266,14 @@ scheduler copy callback (`sched_copy_experts`); `llama_file` can be opened
 twice on one path; the model loader keeps `TENSOR_READ_LAZY` for tensors
 read on demand.
 
-## Rules for 0082 (MoE streaming engine)
+## Rules for 0082 and 0083 (MoE streaming engine)
 
 The engine runs a MoE model whose experts do not fit in RAM and VRAM by
 reading the experts from the model file as the router selects them, through
 the tiers of the MoE cache (0080): SSD, host tier (pinned RAM), device tier
-(VRAM), `MUL_MAT_ID`. It runs only when the host tier of the MoE cache is
-on. It only reads the model file and never writes to disk.
+(VRAM), `MUL_MAT_ID`. It is never the default for a model that fits: it runs
+only when fit_stream (0061) decides to stream, or when the model sets
+`moe_cache_host_mib`. It only reads the model file and never writes to disk.
 
 ### What runs where
 
@@ -280,6 +281,8 @@ on. It only reads the model file and never writes to disk.
 |---|---|---|
 | Read planning | `moe_stream_io.h` (here, copied to `llama.cpp/src/` by `prepare.sh`) | Sorts and merges the reads, cuts them into pieces that fit the staging buffers, aligns direct I/O, parses `auto`/`on`/`off`. Unit test `moe_stream_io_test.cpp`. |
 | Prompt reader (0082) | `src/localai-moe-stream.{h,cpp}` | Takes the uploads of file-backed experts from `sched_copy_experts`, reads them with N threads into two pinned staging buffers per device, uploads with `ggml_backend_tensor_set_async`. Host-memory destinations are read directly. |
+| Fit policy | `moe_stream_policy.h` (here, copied to `llama.cpp/common/`) | Whether the host tier goes on, the host and device tier sizes, the prompt batch. Unit test `moe_stream_policy_test.cpp`. |
+| Fit (0083) | `common/localai-moe-stream-fit.{h,cpp}` | Reads the expert facts from the GGUF files, measures the memory with the host tier on (`common_fit_measure`), applies the policy, records `moe_cache_host_mib` and `n_ubatch` in the fit report. |
 
 ### Hooks
 
@@ -287,6 +290,42 @@ on. It only reads the model file and never writes to disk.
 |---|---|---|
 | E1 | `src/CMakeLists.txt` | `localai-moe-stream.cpp` in the `llama` sources. |
 | E2 | `src/llama-context.cpp`, `sched_copy_experts` | The two upstream `ggml_backend_tensor_set_async(... src->data ...)` calls run only when `localai_moe_stream_defer()` does not take the range; `localai_moe_stream_flush()` before the final `return true`. |
+| E3 | `common/CMakeLists.txt` | `localai-moe-stream-fit.cpp` in the `common` sources. |
+| E4 | `common/localai-fit-auto.cpp`, streaming branch | `localai_moe_stream_fit()` before the plain-mapping settings; `localai_fit_stream_plain_mmap_path()` returns false when the host tier is on, so the pinned host buffers and repacking stay. The early return for a model with every layer on the GPU also asks `localai_moe_stream_check_igpu()`, so a GPU that shares the RAM still gets the RAM check. `localai_ram_available()` asks `localai_moe_stream_ram_available_os()` when `/proc/meminfo` is missing (macOS). |
+| E5 | `common/localai-fit-report.h` | Fields `moe_cache_host_mib` and `n_ubatch`. |
+
+### Decisions of the fit
+
+- The host tier goes on only with a GPU backend, routed experts, a MoE cache
+  in device memory (fit_stream reserves one), no RPC device and no draft model
+  or MTP context. Otherwise fit_stream streams the plain mapping as before.
+- An integrated GPU reports the free system memory as its own, and does not
+  see a cgroup limit, so the fit can put a MoE model that does not fit in RAM
+  entirely on the GPU. With the engine on, a MoE model and a GPU that shares
+  the RAM (an integrated GPU, Apple silicon), fit_stream checks the RAM in
+  that case too.
+- macOS has no `/proc/meminfo`, so fit_stream knew no RAM figure there and
+  never streamed, and `fit_stream: off` never refused a load.
+  `localai_moe_stream_ram_available_os()` gives it the free, inactive,
+  purgeable and speculative pages. This applies to every model on macOS,
+  not only MoE models.
+- When no MoE cache is reserved yet (the experts are on the GPU) and the fit
+  placed the layers itself, the engine turns the host tier on, which moves the
+  experts out of the device buffers, and fits again with the smallest device
+  tier reserved. Layers placed by hand are left alone.
+- Unified memory (an integrated GPU, Apple silicon): one pool feeds both
+  tiers, and the host tier holds a second copy of what the device tier holds.
+  So the host tier is the smallest that one 32-token ubatch needs, and the
+  device tier gets the RAM left.
+- Discrete GPU: the host tier gets the RAM left (up to all experts), the
+  device tier the VRAM left.
+- The prompt ubatch goes up to 4096 tokens (capped by the context, never
+  lowered): each ubatch above 32 tokens reads every expert it uses once, so a
+  4K prompt reads them once instead of eight times. The larger compute buffer
+  comes out of the device tier; when the tier would drop below one token's
+  experts, the ubatch is halved.
+- fit_stream `off` still refuses a model that does not fit, and a model that
+  fits is not touched.
 
 ### Invariants
 
@@ -306,7 +345,7 @@ on. It only reads the model file and never writes to disk.
 and A/B tests, and are in `notSwitches`: `_DIRECT` (`auto`: direct I/O when
 fit_stream streams or the file is more than half the RAM), `_IO_THREADS` (6),
 `_STAGING_MIB` (64, two buffers), `_PIECE_KIB` (4096), `_LOG` (one line per
-upload).
+upload), `_UBATCH` (4096, 0 keeps the configured ubatch).
 
 ### Measurements
 
@@ -348,6 +387,25 @@ the CPU computes them.
   experts into the process) to 30 to 31 GiB.
 - With ubatch 512 the engine beats off but stays below `mmap` on GB10. This is
   why 0083 raises the ubatch to 4096 when it streams.
+
+Fit (0083) on GB10 with no `-ngl` and no cache flags, under a 24 GiB RAM
+budget (`LLAMA_LOCALAI_RAM_MIB=24576`):
+
+| Arm | Decode | doc6k prompt | prefill4k prompt | Peak RSS GiB |
+|---|---|---|---|---|
+| Engine off | 36.6 (36.6-36.9) | 1031.0 (1028.4-1033.2) | 1010.3 (1009.1-1012.6) | 28.2-29.3 |
+| Engine on | 11.5 (11.2-11.6) | 127.5 (127.4-127.7) | 124.6 (124.5-125.7) | 12.8-16.3 |
+
+- With the engine off, fit_stream returns early because every layer fits on
+  the integrated GPU, and the whole model goes to device memory, outside the
+  budget. Under a real memory limit of that size the load is killed. It is not
+  a speed reference.
+- With the engine on, the fit streams the experts and stays inside the
+  budget. Its tier sizing is conservative: a 1 GiB device tier, a 768 MiB host
+  tier and ubatch 512, which leaves 6 to 9 GiB of the budget unused. Sizing the
+  tiers and the ubatch from the memory the budget leaves is open work.
+- `fit_stream: off` still refuses a model that does not fit, with the memory
+  it needs and the memory available in the message.
 
 ## Rules for 0017
 

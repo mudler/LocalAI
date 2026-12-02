@@ -35,6 +35,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB": "the size of the pinned staging buffers of MoE streaming, for tuning",
 	"LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB":   "the largest single read of MoE streaming, for tuning",
 	"LLAMA_LOCALAI_MOE_STREAM_LOG":         "logs one line per expert upload of MoE streaming, for debugging",
+	"LLAMA_LOCALAI_MOE_STREAM_UBATCH":      "the prompt ubatch fit_stream sets for MoE streaming (0 keeps the configured one), for A/B tests",
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {

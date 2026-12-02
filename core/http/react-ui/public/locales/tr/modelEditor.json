@@ -102,6 +102,7 @@
             "options_fit_params_min_ctx": "Sığdırma için en küçük bağlam",
             "options_n_cpu_ffn": "CPU'daki yoğun FFN katmanları",
             "options_moe_cache_cpu_share": "MoE önbelleğinin CPU payı",
+            "options_moe_cache_host_mib": "MoE önbelleği ana bellek katmanı (MiB)",
             "options_lazy_mode": "Tembel yükleme",
             "options_split_mode": "Çoklu GPU bölme",
             "options_device": "Cihazlar",

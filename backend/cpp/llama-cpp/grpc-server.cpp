@@ -1666,6 +1666,23 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #endif
                 }
             }
+        } else if (!strcmp(optname, "moe_cache_host_mib")) {
+            // Host tier of the MoE cache (patches/0080, upstream --moe-cache-host-mib): the routed
+            // experts stay in the model file and are read into this much pinned RAM on demand.
+            // Needs a device tier (moe_cache_mib, or the one fit_stream reserves). Whole MiB, 0
+            // (off) by default, and fit_stream sizes it when it streams.
+            if (optval != NULL) {
+                const auto bytes = llama_grpc::parse_moe_cache_bytes(optval_str);
+                if (!bytes) {
+                    SRV_WRN("moe_cache_host_mib: ignoring invalid value '%s' (expected a non-negative integer in MiB)\n", optval_str.c_str());
+                } else {
+#if LOCALAI_HAS_MOE_CACHE_HOST
+                    params.moe_cache_host_size = *bytes;
+#else
+                    SRV_WRN("%s", "moe_cache_host_mib: this llama.cpp build has no MoE cache host tier, ignoring\n");
+#endif
+                }
+            }
         } else if (!strcmp(optname, "moe_cache_cpu_share")) {
             // Share of MoE cache misses the CPU computes from the host experts instead of
             // uploading them (upstream --moe-cache-cpu-share). A float from 0 to 1;
@@ -2360,6 +2377,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
 #endif
     }
+
+#if LOCALAI_HAS_MOE_CACHE_HOST
+    // the host tier feeds the device tier: without one (set here or reserved by the fit) it would
+    // leave the experts in the file with nothing to cache them
+    if (params.moe_cache_host_size > 0 && params.moe_cache_size == 0 && !params.fit_params) {
+        SRV_WRN("%s", "moe_cache_host_mib: needs moe_cache_mib when the memory fit is off, ignoring\n");
+        params.moe_cache_host_size = 0;
+    }
+#endif
 
 #if LOCALAI_HAS_SPEC_ADAPTIVE
     {
@@ -3342,6 +3368,10 @@ public:
         in.stream.ram_avail_mib    = fit.ram_avail_mib;
         in.stream.streaming        = fit.streaming;
         in.stream.reasons          = fit.reasons;
+#endif
+#if LOCALAI_HAS_MOE_STREAM
+        in.stream.moe_cache_host_mib = fit.moe_cache_host_mib;
+        in.stream.n_ubatch           = fit.n_ubatch;
 #endif
         const int n_dev = llama_model_n_devices(model);
         for (int i = 0; i < n_dev; i++) {
