@@ -1978,7 +1978,7 @@
     "switchWarning": "切换会重启沙箱。你的文件会保留，正在运行的进程和已安装的软件包会丢失。",
     "switchTo": "切换到 {{title}}",
     "cancel": "取消",
-    "preparing": "正在准备 {{title}} 镜像，{{percent}}%",
+    "preparing": "正在准备 {{title}} 镜像",
     "failed": "无法准备 {{title}} 镜像：{{error}}",
     "fallback": "无法使用 {{title}}，因此命令在 {{base}} 中运行。",
     "newerImage": "有更新的镜像。沙箱重启后生效。",

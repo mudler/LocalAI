@@ -382,8 +382,6 @@ button.cx-step__head:hover,
   .cx-step[data-state="done"] .cx-step__icon,
   .cx-step[data-state="failed"] .cx-step__icon { opacity: 0; transform: scale(.8); }
 }
-.cx-step__progress { display: flex; align-items: center; gap: var(--sp-2); color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.cx-step__progress progress { flex: 0 0 8rem; }
 .cx-step__line { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .cx-step__verb { flex: none; color: var(--dk-text); font-weight: 500; }
 .cx-step__arg, .cx-step__tool, .cx-step__gist { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

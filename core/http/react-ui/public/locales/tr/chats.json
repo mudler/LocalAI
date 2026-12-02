@@ -1978,7 +1978,7 @@
     "switchWarning": "Geçiş yapmak sandbox'ı yeniden başlatır. Dosyaların kalır. Çalışan işlemler ve kurulu paketler kaybolur.",
     "switchTo": "{{title}} profiline geç",
     "cancel": "İptal",
-    "preparing": "{{title}} imajı hazırlanıyor, %{{percent}}",
+    "preparing": "{{title}} imajı hazırlanıyor",
     "failed": "{{title}} imajı hazırlanamadı: {{error}}",
     "fallback": "{{title}} kullanılamadı, bu yüzden komutlar {{base}} içinde çalışıyor.",
     "newerImage": "Daha yeni bir imaj var. Sandbox yeniden başladığında uygulanır.",

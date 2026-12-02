@@ -115,9 +115,9 @@ test.describe('Sandbox profile of the commands', () => {
     })
     const row = await openMenu(page)
     const bar = row.getByTestId('chat-sandbox-profile-pulling-media')
-    await expect(bar).toContainText('Preparing the Media image, 10%')
+    await expect(bar.getByRole('progressbar', { name: 'Preparing the Media image' })).toHaveAttribute('aria-valuenow', '10')
     await shot(page, 'sbp-pulling')
-    await expect(bar).toContainText('Preparing the Media image, 55%', { timeout: 6_000 })
+    await expect(bar).toContainText('55%', { timeout: 6_000 })
     await expect(bar).toHaveCount(0, { timeout: 10_000 })
     const after = state.gets
     await page.waitForTimeout(2600)

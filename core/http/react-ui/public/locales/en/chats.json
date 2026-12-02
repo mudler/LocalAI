@@ -1978,7 +1978,7 @@
     "switchWarning": "Switching restarts the sandbox. Your files stay. Running processes and installed packages are lost.",
     "switchTo": "Switch to {{title}}",
     "cancel": "Cancel",
-    "preparing": "Preparing the {{title}} image, {{percent}}%",
+    "preparing": "Preparing the {{title}} image",
     "failed": "The {{title}} image could not be prepared: {{error}}",
     "fallback": "{{title}} could not be used, so commands run in {{base}}.",
     "newerImage": "A newer image is available. It applies when the sandbox restarts.",

@@ -1,0 +1,24 @@
+/* Add-on preparation status. Tokens only. */
+.prep-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 24rem;
+  font-size: var(--fs-meta);
+  color: var(--color-text-secondary);
+}
+.prep-progress__head { display: flex; align-items: baseline; gap: var(--sp-2); }
+.prep-progress__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prep-progress__pct { flex: none; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+.prep-progress__bar { height: 4px; }
+/* Under a call: the left edge of the call's text (padding, icon and gap of
+   .cx-step__head), the right edge of its duration. */
+.prep-progress--step {
+  max-width: calc(24rem + 36px + var(--sp-2));
+  padding: 0 var(--sp-2) var(--sp-2) calc(10px + 18px + var(--sp-2));
+}
+/* A still, faint full track: a stopped partial fill would read as a value. */
+@media (prefers-reduced-motion: reduce) {
+  .prep-progress .dk-progress[data-indeterminate] .dk-progress-bar { width: 100%; animation: none; opacity: .4; }
+}

@@ -1629,7 +1629,7 @@
     "switchWarning": "바꾸면 샌드박스가 다시 시작됩니다. 파일은 그대로 남습니다. 실행 중인 프로세스와 설치한 패키지는 사라집니다.",
     "switchTo": "{{title}}(으)로 전환",
     "cancel": "취소",
-    "preparing": "{{title}} 이미지를 준비하는 중, {{percent}}%",
+    "preparing": "{{title}} 이미지를 준비하는 중",
     "failed": "{{title}} 이미지를 준비하지 못했습니다: {{error}}",
     "fallback": "{{title}}을(를) 사용할 수 없어 명령이 {{base}}에서 실행됩니다.",
     "newerImage": "더 새로운 이미지가 있습니다. 샌드박스를 다시 시작하면 적용됩니다.",

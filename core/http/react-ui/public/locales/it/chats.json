@@ -1629,7 +1629,7 @@
     "switchWarning": "Il cambio riavvia la sandbox. I tuoi file restano. I processi in esecuzione e i pacchetti installati vanno persi.",
     "switchTo": "Passa a {{title}}",
     "cancel": "Annulla",
-    "preparing": "Preparazione dell'immagine {{title}}, {{percent}}%",
+    "preparing": "Preparazione dell'immagine {{title}}",
     "failed": "Non è stato possibile preparare l'immagine {{title}}: {{error}}",
     "fallback": "{{title}} non si è potuto usare, quindi i comandi girano in {{base}}.",
     "newerImage": "È disponibile un'immagine più recente. Vale dal riavvio della sandbox.",

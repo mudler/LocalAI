@@ -1979,7 +1979,7 @@
     "switchWarning": "সুইচিং স্যান্ডবক্সটি পুনরায় চালু করে। আপনার ফাইলগুলো থাকবে। চলমান প্রক্রিয়া এবং ইনস্টল করা প্যাকেজগুলো হারিয়ে যাবে।",
     "switchTo": "{{title}}-এ স্যুইচ করুন",
     "cancel": "বাতিল করুন",
-    "preparing": "Preparing the {{title}} image, {{percent}}%",
+    "preparing": "Preparing the {{title}} image",
     "failed": "{{title}} চিত্রটি প্রস্তুত করা যায়নি: {{error}}",
     "fallback": "{{title}} could not be used, so commands run in {{base}}.",
     "newerImage": "একটি নতুন চিত্র উপলব্ধ আছে। এটি স্যান্ডবক্স পুনরায় চালু হলে প্রয়োগ হবে।",

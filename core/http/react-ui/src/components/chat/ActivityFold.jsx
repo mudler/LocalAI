@@ -23,6 +23,7 @@ import TriggerChangeCard from './TriggerChangeCard'
 import CommandsConsentCard from './CommandsConsentCard'
 import NetworkConsentCard from './NetworkConsentCard'
 import { EgressCardsContext } from './egressCardsContext'
+import PrepProgress from './PrepProgress'
 import { providerTag } from '../../utils/chatCommands'
 import { useAddonTitle } from '../../addons/useAddonRegistry'
 
@@ -79,17 +80,6 @@ function summarise(items, t, lng) {
 function labelText(label, t) {
   const verb = t(`steps.verb.${label.verb}`)
   return [verb, label.verb === 'used' ? label.tool : '', label.arg].filter(Boolean).join(' ')
-}
-
-function ToolProgress({ progress }) {
-  const { message, percent } = progress
-  const label = percent === undefined ? message : `${message}, ${percent}%`
-  return (
-    <div className="cx-step__progress">
-      <progress value={percent} max="100" aria-label={label} />
-      <span>{label}</span>
-    </div>
-  )
 }
 
 // The line of a fold: what the run was, and a chevron. The live turn draws it
@@ -557,7 +547,7 @@ export function StreamingFlow({ live, renderText }) {
         testId="chat-step"
         split={label.file && Boolean(label.arg)}
         defaultOpen={state === 'failed'}
-        after={!ended && state === 'running' && tc.progress ? <ToolProgress progress={tc.progress} /> : null}
+        after={!ended && state === 'running' && tc.progress ? <PrepProgress className="prep-progress--step" label={tc.progress.message} percent={tc.progress.percent} /> : null}
         detail={<ToolDetail name={tc.name} summary={tc.summary} output={tc.output} />}
       >
         <ToolText label={label} />
