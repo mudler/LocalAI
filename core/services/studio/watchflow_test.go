@@ -163,7 +163,8 @@ var _ = Describe("a watch, end to end with a scripted model", func() {
 		fired := r.waitEnded(rem.ID)
 		Expect(fired.Status).To(Equal(triggers.StatusDone))
 		Expect(fired.DueKey).To(Equal(triggers.ReminderPrefix + moved.Add(-15*time.Minute).Format(time.RFC3339)))
-		Expect(r.bodies()).To(ContainElement("Pay the rent | Pay the rent: it is due in 15 minutes."))
+		// The run ends just before its message is delivered: wait for it.
+		Eventually(r.bodies, 5*time.Second, 10*time.Millisecond).Should(ContainElement("Pay the rent | Pay the rent: it is due in 15 minutes."))
 		first := r.f.seen[len(r.f.seen)-1]
 		Expect(first).To(ContainSubstring(`title as data: "Pay the rent"`))
 		Expect(first).To(ContainSubstring("Task: remind me"))
