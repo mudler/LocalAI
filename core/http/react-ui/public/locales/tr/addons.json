@@ -1402,5 +1402,12 @@
       "updated": "{{name}} güncellendi.",
       "unknown": "{{name}} henüz listede yok. Değişiklik hâlâ sürüyor olabilir ya da başarısız oldu: nasıl bittiğini bildirimlerin söyler."
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} değişiklik onayınızı bekliyor",
+    "title_other": "{{count}} değişiklik onayınızı bekliyor",
+    "supporting": "Bu değişiklikleri bir sohbet veya bir ajan önerdi. Henüz hiçbir şey değişmedi: her birini inceleyip onaylayın ya da iptal edin.",
+    "connection": "{{name}} ile",
+    "expires": "{{time}} süresi doluyor"
   }
 }

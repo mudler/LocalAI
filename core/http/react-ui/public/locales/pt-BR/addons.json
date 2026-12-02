@@ -1402,5 +1402,12 @@
       "updated": "{{name}} está atualizado.",
       "unknown": "{{name}} ainda não está na lista. A mudança pode ainda estar em andamento ou ter falhado: suas notificações dizem como terminou."
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} alteração aguarda sua confirmação",
+    "title_other": "{{count}} alterações aguardam sua confirmação",
+    "supporting": "Um chat ou um agente propôs estas alterações. Nada foi alterado ainda: revise cada uma e confirme ou cancele.",
+    "connection": "com {{name}}",
+    "expires": "expira {{time}}"
   }
 }

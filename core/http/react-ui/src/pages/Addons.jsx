@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import WaitingChanges from '../components/addons/WaitingChanges'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { Button, Page, PageHeader, Tabs } from '../components/ui'
@@ -118,6 +119,7 @@ export default function Addons() {
         />
       )}
 
+      <WaitingChanges />
       {isAdmin && <AddonQueue queue={queue} />}
       {isAdmin && <FileInstallBanner install={fileInstall} onRetry={() => select('apps')} />}
 

@@ -1402,5 +1402,12 @@
       "updated": "{{name}} sudah diperbarui.",
       "unknown": "{{name}} belum ada di daftar. Perubahan mungkin masih berjalan, atau gagal: notifikasimu memberi tahu hasilnya."
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} perubahan menunggu konfirmasi Anda",
+    "title_other": "{{count}} perubahan menunggu konfirmasi Anda",
+    "supporting": "Sebuah chat atau agen mengusulkan perubahan ini. Belum ada yang diubah: tinjau masing-masing lalu konfirmasi atau batalkan.",
+    "connection": "dengan {{name}}",
+    "expires": "berakhir {{time}}"
   }
 }

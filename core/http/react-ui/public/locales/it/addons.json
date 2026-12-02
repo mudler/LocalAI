@@ -1402,5 +1402,12 @@
       "updated": "{{name}} è aggiornato.",
       "unknown": "{{name}} non è ancora nell'elenco. La modifica potrebbe essere ancora in corso oppure non è riuscita: le tue notifiche dicono com'è finita."
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} modifica attende la tua conferma",
+    "title_other": "{{count}} modifiche attendono la tua conferma",
+    "supporting": "Una chat o un agente ha proposto queste modifiche. Non è ancora cambiato nulla: controlla ognuna e confermala o annullala.",
+    "connection": "con {{name}}",
+    "expires": "scade {{time}}"
   }
 }

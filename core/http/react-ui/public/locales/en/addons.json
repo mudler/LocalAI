@@ -1402,5 +1402,12 @@
       "updated": "{{name}} is updated.",
       "unknown": "{{name}} is not in the list yet. The change may still run, or it failed: your notifications say how it ended."
     }
+  },
+  "waiting": {
+    "title_one": "{{count}} change waits for your confirmation",
+    "title_other": "{{count}} changes wait for your confirmation",
+    "supporting": "A chat or an agent proposed these changes. Nothing has been changed yet: review each one and confirm or cancel it.",
+    "connection": "with {{name}}",
+    "expires": "expires {{time}}"
   }
 }
