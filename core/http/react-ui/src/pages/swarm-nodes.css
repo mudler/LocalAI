@@ -12,15 +12,21 @@
 /* ---- Roster and inspector ------------------------------------------------------ */
 
 .sw-split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--dk-space-4); align-items: start; }
-.sw-roster { padding: 0; overflow: hidden; container-type: inline-size; }
+/* Two classes, so the roster keeps no padding whatever order the bundled CSS
+   comes in: a build that puts every file in one stylesheet can place the
+   kit's .dk-card rule after this file. */
+.sw-roster.dk-card { padding: 0; }
+.sw-roster { overflow: hidden; container-type: inline-size; }
 .sw-roster .sw-pager { padding: var(--dk-space-3) var(--dk-space-4); border-top: 1px solid var(--dk-edge); }
 .wk-sortdir .ui-btn__icon { transition: transform var(--dur-fast, 120ms); }
 .wk-sortdir[data-dir="desc"] .ui-btn__icon { transform: rotate(180deg); }
 .wk-filter { display: flex; flex-direction: column; gap: var(--dk-space-1); font-size: var(--fs-small); color: var(--dk-muted); }
 
+/* The Make room column keeps room for its longest tag ("Allowed · this
+   worker") with some margin, also in a wider fallback font. */
 .wk-list__head, .wk-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 124px minmax(0, 1.1fr) minmax(0, 1.7fr) 92px 60px;
+  grid-template-columns: 20px minmax(0, 1fr) 124px minmax(0, 1.1fr) minmax(168px, 1.7fr) 92px 60px;
   align-items: center;
   column-gap: var(--dk-space-3);
   padding: 0 var(--dk-space-4);
