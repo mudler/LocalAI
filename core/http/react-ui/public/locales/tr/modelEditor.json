@@ -48,6 +48,7 @@
         "on": "Açık",
         "off": "Kapalı",
         "auto": "Otomatik",
+        "fixed": "Sabit",
         "reset": "Sıfırla: {{name}}",
         "groups": {
             "memory": "Bellek",

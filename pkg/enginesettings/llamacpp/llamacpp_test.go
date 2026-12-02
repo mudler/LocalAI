@@ -912,3 +912,29 @@ var _ = Describe("the llama.cpp engine", func() {
 		})
 	})
 })
+
+var _ = Describe("prefill budget values", func() {
+	var budget es.Flag
+	BeforeEach(func() {
+		for _, f := range lc.Engine().Schema().Flags {
+			if f.Key == "prefill_budget" {
+				budget = f
+			}
+		}
+	})
+
+	It("takes auto, off as 0, or a whole number", func() {
+		for in, want := range map[string]string{"auto": "auto", "Adaptive": "auto", "0": "0", "512": "512", " 256 ": "256"} {
+			got, err := es.NormalizeValue(&budget, in)
+			Expect(err).NotTo(HaveOccurred(), in)
+			Expect(got).To(Equal(want), in)
+		}
+	})
+
+	It("refuses other words and negative numbers", func() {
+		for _, in := range []string{"off", "fast", "-1", "1.5", ""} {
+			_, err := es.NormalizeValue(&budget, in)
+			Expect(err).To(HaveOccurred(), in)
+		}
+	})
+})

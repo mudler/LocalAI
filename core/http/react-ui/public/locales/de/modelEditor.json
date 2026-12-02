@@ -12,6 +12,7 @@
         "on": "An",
         "off": "Aus",
         "auto": "Automatisch",
+        "fixed": "Fest",
         "reset": "{{name}} zurücksetzen",
         "groups": {
             "memory": "Speicher",

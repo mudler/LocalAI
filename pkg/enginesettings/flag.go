@@ -49,8 +49,12 @@ type Flag struct {
 	CLINegated []string  `json:"cli_negated,omitempty"`
 	Type       ValueType `json:"type"`
 	Enum       []string  `json:"enum,omitempty"`
-	Min        *float64  `json:"min,omitempty"`
-	Max        *float64  `json:"max,omitempty"`
+	// Named are the named values of a string setting that otherwise takes
+	// a whole number in Min..Max, such as auto or off. An editor shows them
+	// as choices next to a number box.
+	Named []Named  `json:"named,omitempty"`
+	Min   *float64 `json:"min,omitempty"`
+	Max   *float64 `json:"max,omitempty"`
 	// Default describes what applies when the setting is not set.
 	Default string `json:"default,omitempty"`
 	Doc     string `json:"doc"`
@@ -77,6 +81,16 @@ type Flag struct {
 	// Hardware names the hardware the setting changes, such as "Apple Metal".
 	// Elsewhere it does nothing. Optional.
 	Hardware string `json:"hardware,omitempty"`
+}
+
+// Named is one named value of a flag.
+type Named struct {
+	// Value is the text the setting stores, such as "auto" or "0".
+	Value string `json:"value"`
+	// Word names the value in an editor: on, off, auto or the value itself.
+	Word string `json:"word"`
+	// Aliases are other spellings the backend reads as the same value.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // F64 returns a pointer to v, for the Min and Max of a flag.

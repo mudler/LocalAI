@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Segmented, Slider, Tag } from '../../ui'
 import Icon from '../../Icon'
-import { readItem, validate } from '../../../utils/engineSettings'
+import { namedChoice, readItem, validate } from '../../../utils/engineSettings'
 import { choiceWords, fieldLabel } from './labels'
 // eslint-disable-next-line no-unused-vars
 import MoreText from './MoreText'
@@ -39,12 +39,17 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const id = `rt-${item.id.replace(/\./g, '-')}`
   const label = fieldLabel(t, item)
 
-  const [text, setText] = useState(shown(value))
+  // A setting with named values shows a number in the box only when it holds one.
+  const named = namedChoice(item, value)
+  const boxValue = named === undefined ? value : undefined
+  const [text, setText] = useState(shown(boxValue))
   const [error, setError] = useState(null)
+  // The fixed choice of a setting with named values, picked before a number is typed.
+  const [fixed, setFixed] = useState(false)
   const editing = useRef(false)
   useEffect(() => {
-    if (!editing.current) { setText(shown(value)); setError(null) }
-  }, [value])
+    if (!editing.current) { setText(shown(boxValue)); setError(null) }
+  }, [boxValue])
   useEffect(() => { onValidity?.(item.id, !error) }, [error, item.id, onValidity])
   useEffect(() => () => onValidity?.(item.id, true), [item.id, onValidity])
 
@@ -61,7 +66,8 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   }
   const settle = () => {
     editing.current = false
-    if (!error) setText(shown(readItem(values, item)))
+    const now = readItem(values, item)
+    if (!error) setText(shown(namedChoice(item, now) === undefined ? now : undefined))
   }
 
   const hintId = `${id}-hint`
@@ -84,8 +90,53 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   )
   const describedBy = error ? `${hintId} ${errorId}` : hintId
 
+  const numberBox = (extra = {}) => (
+    <input
+      id={id}
+      className={`dk-input rt-field__input`}
+      type="text"
+      inputMode={item.type === 'float' ? 'decimal' : 'numeric'}
+      value={text}
+      placeholder={defaultLabel(t, item)}
+      readOnly={readOnly}
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={describedBy}
+      onChange={e => type(e.target.value)}
+      onBlur={settle}
+      data-testid={id}
+      {...extra}
+    />
+  )
+
   let control
-  if (item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)) {
+  if (item.named) {
+    // Default, each named value (auto, off), or a fixed number typed in the box.
+    const current = value === undefined && !fixed ? '' : (named !== undefined && !fixed ? named : 'fixed')
+    const options = [
+      { id: '', label: defaultLabel(t, item) },
+      ...item.named.map(n => ({ id: n.value, label: choiceWords(t, n.word) })),
+      { id: 'fixed', label: t('engineSettings.fixed') },
+    ]
+    control = (
+      <>
+        <Segmented
+          mode="radio"
+          labelledBy={`${id}-label`}
+          value={current}
+          options={options.map(o => ({ ...o, disabled: readOnly }))}
+          onChange={next => {
+            if (readOnly) return
+            if (next === 'fixed') { setFixed(true); return }
+            setFixed(false); setError(null)
+            onWrite(item, next === '' ? undefined : next)
+          }}
+          itemTestId={`${id}-`}
+          testId={`${id}-choice`}
+        />
+        {current === 'fixed' && numberBox({ 'aria-labelledby': `${id}-label` })}
+      </>
+    )
+  } else if (item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)) {
     const options = item.type === 'bool'
       ? [{ id: '', label: defaultLabel(t, item) }, { id: 'true', label: t('engineSettings.on') }, { id: 'false', label: t('engineSettings.off') }]
       : [{ id: '', label: defaultLabel(t, item) }, ...item.enum.map(v => ({ id: v, label: choiceWords(t, v) }))]
@@ -157,7 +208,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   }
 
   // A radio group is named by aria-labelledby; a label element would point at nothing.
-  const grouped = item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)
+  const grouped = Boolean(item.named) || item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)
   return (
     <div className="dk-field rt-field" data-testid={`${id}-field`}>
       {hardware

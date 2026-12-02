@@ -48,6 +48,7 @@
     "on": "开",
     "off": "关",
     "auto": "自动",
+    "fixed": "固定",
     "reset": "重置{{name}}",
     "groups": {
       "memory": "内存",

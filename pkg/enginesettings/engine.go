@@ -326,6 +326,9 @@ func (e *Engine) Validate() error {
 		if f.Type == TypeEnum && len(f.Enum) == 0 {
 			bad("engine %s: enum flag %s lists no value", e.ID, f.Key)
 		}
+		if len(f.Named) > 0 && f.Type != TypeString {
+			bad("engine %s: flag %s has named values, so it must be a string", e.ID, f.Key)
+		}
 		if f.LocalAIOnly {
 			if f.Target != TargetOption || len(f.CLI) > 0 || len(f.CLINegated) > 0 || f.Raw {
 				bad("engine %s: flag %s is LocalAI only, so it must be a plain option with no command-line spelling", e.ID, f.Key)

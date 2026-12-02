@@ -12,6 +12,7 @@
         "on": "켜기",
         "off": "끄기",
         "auto": "자동",
+        "fixed": "고정",
         "reset": "{{name}} 초기화",
         "groups": {
             "memory": "메모리",

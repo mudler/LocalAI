@@ -131,9 +131,10 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "prefill_budget", Target: es.TargetOption, Path: "options", Option: "prefill_budget",
-		Type: es.TypeString, Default: "auto with paged serving, 0 without", Group: GroupServing, LocalAIOnly: true,
-		Doc: "Prompt tokens read per step while other requests generate, so a long prompt does not stall them. " +
-			"A number, 0 to turn it off, or auto to follow the load: the whole batch while at most one stream decodes, less as more streams decode. A number also caps a long prompt that runs alone.",
+		Type: es.TypeString, Min: es.F64(0), Default: "auto with paged serving, 0 without", Group: GroupServing, LocalAIOnly: true,
+		Named: []es.Named{{Value: "auto", Word: "auto", Aliases: []string{"adaptive"}}, {Value: "0", Word: "off"}},
+		Doc: "Prompt tokens read per step while chats run: smaller steps keep running chats smooth but make long prompts slower. " +
+			"Auto follows the load (the whole batch while at most one stream decodes, less as more streams decode), Off reads prompts in whole batches, Fixed sets the step to a number. A number also caps a long prompt that runs alone.",
 		OptionAliases: []string{"max_prefill_tokens"},
 	},
 	{

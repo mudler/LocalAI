@@ -38,6 +38,10 @@ func NormalizeValue(f *Flag, v string) (string, error) {
 			return "false", nil
 		}
 		return "", fmt.Errorf("%q is not a boolean", v)
+	case TypeString:
+		if len(f.Named) > 0 {
+			return namedValue(f, v)
+		}
 	case TypeEnum:
 		lv := strings.ToLower(v)
 		for _, e := range f.Enum {
@@ -51,6 +55,34 @@ func NormalizeValue(f *Flag, v string) (string, error) {
 		return "", fmt.Errorf("empty value")
 	}
 	return v, nil
+}
+
+// namedValue checks the value of a flag with named values: a named value or
+// one of its aliases (written as the named value), or a whole number in range.
+func namedValue(f *Flag, v string) (string, error) {
+	lv := strings.ToLower(strings.TrimSpace(v))
+	for _, nv := range f.Named {
+		if lv == nv.Value {
+			return nv.Value, nil
+		}
+		for _, a := range nv.Aliases {
+			if lv == a {
+				return nv.Value, nil
+			}
+		}
+	}
+	n, err := strconv.Atoi(lv)
+	if err != nil {
+		words := make([]string, len(f.Named))
+		for i, nv := range f.Named {
+			words[i] = nv.Value
+		}
+		return "", fmt.Errorf("%q is not a whole number or one of %s", v, strings.Join(words, ", "))
+	}
+	if err := checkRange(f, float64(n)); err != nil {
+		return "", err
+	}
+	return strconv.Itoa(n), nil
 }
 
 func checkRange(f *Flag, n float64) error {

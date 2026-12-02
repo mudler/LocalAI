@@ -138,6 +138,10 @@ export function normalizeSchema(raw) {
       option: option ? String(option) : undefined,
       names,
       enum: Array.isArray(f.enum) && f.enum.length ? f.enum.map(String) : undefined,
+      // Named values of a setting that otherwise takes a whole number (auto, off as 0).
+      named: Array.isArray(f.named) && f.named.length
+        ? f.named.map(n => ({ value: String(n.value), word: String(n.word || n.value), aliases: Array.isArray(n.aliases) ? n.aliases.map(String) : [] }))
+        : undefined,
       default: f.default,
       min: typeof f.min === 'number' ? f.min : undefined,
       max: typeof f.max === 'number' ? f.max : undefined,
@@ -451,6 +455,16 @@ export function writeItem(draft, item, value) {
 }
 
 /**
+ * The named value of a setting with named values that a value holds, matched
+ * by value or alias without regard to case, or undefined (unset, or a number).
+ */
+export function namedChoice(item, value) {
+  if (!item.named || value === undefined || value === null) return undefined
+  const v = String(value).trim().toLowerCase()
+  return item.named.find(n => n.value === v || n.aliases.includes(v))?.value
+}
+
+/**
  * Checks the text typed for a setting. Returns { ok, value } or
  * { ok: false, error, params }; error is a key under engineSettings.errors.
  * Empty text is valid and means "not set".
@@ -458,6 +472,12 @@ export function writeItem(draft, item, value) {
 export function validate(item, text) {
   const s = String(text ?? '').trim()
   if (s === '') return { ok: true, value: undefined }
+  if (item.named) {
+    const named = namedChoice(item, s)
+    if (named !== undefined) return { ok: true, value: named }
+    const got = validate({ ...item, named: undefined, type: 'int' }, s)
+    return got.ok ? { ok: true, value: String(got.value) } : got
+  }
   if (item.type === 'int' || item.type === 'float') {
     const n = Number(s)
     if (!Number.isFinite(n) || (item.type === 'int' && !/^-?\d+$/.test(s))) {

@@ -48,6 +48,7 @@
         "on": "On",
         "off": "Off",
         "auto": "Auto",
+        "fixed": "Fixed",
         "reset": "Reset {{name}}",
         "groups": {
             "memory": "Memory",

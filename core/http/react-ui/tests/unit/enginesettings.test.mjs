@@ -6,6 +6,7 @@ import {
   validateOverride, ownedOptionNames, rawOptions, replaceRawOptions, validateRawOption,
   rawOptionFor, applyPreset, applyParsed, describeChanges, undoChanges, diffPaths, unflatten,
   optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET, PATCHES_SET, PATCHES_GROUP,
+  namedChoice,
 } from '../../src/utils/engineSettings.js'
 import { ALL_LAYERS, isAllLayers } from '../../src/utils/placement.js'
 // The answers of the real handlers (pkg/enginesettings), saved for the specs.
@@ -616,4 +617,28 @@ test('a hint shows its first sentence and keeps the rest for More', async () => 
   assert.deepEqual(firstSentence('One sentence only.'), ['One sentence only.', ''])
   assert.deepEqual(firstSentence('负载下降后恢复。0 表示从不暂停。'), ['负载下降后恢复。', '0 表示从不暂停。'])
   assert.deepEqual(firstSentence(undefined), ['', ''])
+})
+
+test('the prefill budget takes Auto, Off (0) or a fixed number', () => {
+  const budget = byId['options.prefill_budget']
+  assert.deepEqual(budget.named.map(n => [n.value, n.word]), [['auto', 'auto'], ['0', 'off']])
+  assert.deepEqual(budget.named[0].aliases, ['adaptive'])
+  // A file value reads as its named value, by alias and without regard to case.
+  assert.equal(namedChoice(budget, readItem({ options: ['prefill_budget:Adaptive'] }, budget)), 'auto')
+  assert.equal(namedChoice(budget, readItem({ options: ['max_prefill_tokens:0'] }, budget)), '0')
+  assert.equal(namedChoice(budget, readItem({ options: ['prefill_budget:512'] }, budget)), undefined)
+  assert.equal(namedChoice(budget, undefined), undefined)
+  assert.equal(namedChoice(byId['options.prefill_long'], '512'), undefined)
+  // Typed text: a named value (canonical), a whole number, or nothing.
+  assert.deepEqual(validate(budget, 'adaptive'), { ok: true, value: 'auto' })
+  assert.deepEqual(validate(budget, ' 768 '), { ok: true, value: '768' })
+  assert.deepEqual(validate(budget, ''), { ok: true, value: undefined })
+  assert.equal(validate(budget, 'fast').error, 'notInteger')
+  assert.equal(validate(budget, '-5').error, 'min')
+  // Off writes 0, which the backend reads as no budget; a write round-trips.
+  const draft = { options: ['prefill_budget:auto', 'keep:1'] }
+  writeItem(draft, budget, '0')
+  assert.deepEqual(draft.options, ['prefill_budget:0', 'keep:1'])
+  writeItem(draft, budget, validate(budget, '').value)
+  assert.deepEqual(draft.options, ['keep:1'])
 })

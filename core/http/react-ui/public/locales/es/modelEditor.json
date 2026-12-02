@@ -12,6 +12,7 @@
         "on": "Activado",
         "off": "Desactivado",
         "auto": "Automático",
+        "fixed": "Fijo",
         "reset": "Restablecer {{name}}",
         "groups": {
             "memory": "Memoria",

@@ -283,8 +283,22 @@
         "max_prefill_tokens"
       ],
       "type": "string",
+      "named": [
+        {
+          "value": "auto",
+          "word": "auto",
+          "aliases": [
+            "adaptive"
+          ]
+        },
+        {
+          "value": "0",
+          "word": "off"
+        }
+      ],
+      "min": 0,
       "default": "auto with paged serving, 0 without",
-      "doc": "Prompt tokens read per step while other requests generate, so a long prompt does not stall them. A number, 0 to turn it off, or auto to follow the load: the whole batch while at most one stream decodes, less as more streams decode. A number also caps a long prompt that runs alone.",
+      "doc": "Prompt tokens read per step while chats run: smaller steps keep running chats smooth but make long prompts slower. Auto follows the load (the whole batch while at most one stream decodes, less as more streams decode), Off reads prompts in whole batches, Fixed sets the step to a number. A number also caps a long prompt that runs alone.",
       "group": "serving",
       "localai_only": true
     },

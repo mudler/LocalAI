@@ -206,6 +206,9 @@ var _ = Describe("Engine.Validate", func() {
 			"special without parser": func(e *es.Engine) {
 				e.Command.Special = []es.SpecialFlag{{CLI: []string{"--x"}}}
 			},
+			"named values on an int": func(e *es.Engine) {
+				e.Flags[0].Named = []es.Named{{Value: "auto", Word: "auto"}}
+			},
 			"placement incomplete":         func(e *es.Engine) { e.Placement = &es.TensorPlacement{Option: "-x", Group: "limits"} },
 			"LocalAI only with a spelling": func(e *es.Engine) { e.Flags[2].LocalAIOnly = true },
 			"LocalAI only config key": func(e *es.Engine) {

@@ -48,6 +48,7 @@
         "on": "Aktif",
         "off": "Nonaktif",
         "auto": "Otomatis",
+        "fixed": "Tetap",
         "reset": "Atur ulang {{name}}",
         "groups": {
             "memory": "Memori",
