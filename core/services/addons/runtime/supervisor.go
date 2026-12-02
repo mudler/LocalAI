@@ -657,6 +657,11 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	defer ticker.Stop()
 	// lastProbe is what the last readiness probe found, for the cause.
 	lastProbe := "no probe was made"
+	// rejected is the last health answer that did not repeat the
+	// registration. The probes go on until the deadline, and the probe that
+	// the deadline cuts fails without an answer: that failure must not hide
+	// the answers the process gave before it.
+	var rejected *LaunchFailure
 	for {
 		probe := c.health(ctx, r)
 		if probe == nil {
@@ -678,6 +683,15 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 		switch {
 		case errors.As(probe, &lf):
 			lastProbe = lf.Cause()
+			if lf.Stage == StageRegistrationRejected {
+				rejected = lf
+			}
+		case ctx.Err() != nil:
+			// The end of the launch context stopped this probe, not the
+			// process: keep what the probes before it found.
+			if lastProbe == "no probe was made" {
+				lastProbe = "no probe ended before the deadline"
+			}
 		case errors.Is(probe, ErrNotSent):
 			lastProbe = "the process did not accept a connection"
 		default:
@@ -687,8 +701,8 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 		case <-ctx.Done():
 			detail := how()
 			s.terminate(p)
-			if lf != nil && lf.Stage == StageRegistrationRejected {
-				return nil, failed(StageRegistrationRejected, lf.Reason+"; "+detail)
+			if rejected != nil {
+				return nil, failed(StageRegistrationRejected, rejected.Reason+"; "+detail)
 			}
 			if ctx.Err() == context.DeadlineExceeded {
 				return nil, failed(StageReadinessTimeout, "no good health answer within "+s.config.ReadyTimeout.String()+"; last probe: "+lastProbe+"; "+detail)

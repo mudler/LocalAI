@@ -128,8 +128,9 @@ var _ = Describe("The cause of a failed launch", func() {
 		// timeout ends. Unlike the scripts, it is a new executable: macOS takes
 		// seconds to admit it, and a loaded Linux runner can take more than the
 		// 1.5 s of the script specs (startBudget is only 300 ms there). The
-		// spec ends at the first rejected answer, so a long timeout costs
-		// nothing when the process starts at once.
+		// supervisor probes until the timeout ends, so the spec takes the
+		// whole timeout; the probe that the timeout cuts must not hide the
+		// rejected answers before it.
 		s.config.ReadyTimeout = max(s.config.ReadyTimeout, startBudget, 15*time.Second)
 		cause := causeOf(s, fixture("forged", service))
 		Expect(cause).To(ContainSubstring(StageRegistrationRejected + ": the health answer does not repeat the registration"))
