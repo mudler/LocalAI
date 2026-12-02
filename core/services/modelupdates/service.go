@@ -71,6 +71,8 @@ type Options struct {
 type Service struct {
 	opts      Options
 	localLock sync.Mutex
+	// dismissMu orders the read-modify-write of the dismissed file in this process.
+	dismissMu sync.Mutex
 }
 
 // New returns a Service. ListGallery and SystemState are required.
@@ -355,11 +357,19 @@ func (s *Service) Snapshot(_ context.Context) Snapshot {
 	}
 	snap := Snapshot{CheckedAt: cf.CheckedAt, Sources: map[string]backendupdates.Source{SourceGallery: source(cf)}, Items: []Item{}}
 	names, _ := gallery.SidecarNames(s.modelsPath())
+	dismissed := dismissedSet(s.modelsPath())
 	for _, name := range names {
 		if it, ok := s.item(name, cf); ok {
 			switch it.State {
 			case StateUpdateAvailable, StateEdited, StateFailed:
 				it.NeedsPerson = true
+			}
+			// A dismissed model is left out of everything that asks for
+			// attention; only a model that still waits for an adoption keeps
+			// the flag, so a stale entry does nothing.
+			if _, ok := dismissed[name]; ok && adoptable(it) {
+				it.Dismissed = true
+				it.NeedsPerson = false
 			}
 			snap.Items = append(snap.Items, it)
 		}

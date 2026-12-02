@@ -97,7 +97,11 @@ type Item struct {
 	// upgrade. Models have no automatic update, so every update needs a
 	// person; this is not the backend rule, where the automatic update
 	// removes items from the digest.
-	NeedsPerson     bool   `json:"needsPerson"`
+	NeedsPerson bool `json:"needsPerson"`
+	// Dismissed is true when a person chose not to track this model (see
+	// Service.SetDismissed). It is set only on a model that waits for an
+	// adoption, and such a model never needs a person.
+	Dismissed       bool   `json:"dismissed,omitempty"`
 	Gallery         string `json:"gallery,omitempty"`
 	EntryName       string `json:"entryName,omitempty"`
 	InstalledDigest string `json:"installedDigest,omitempty"`
