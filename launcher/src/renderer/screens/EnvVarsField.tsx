@@ -183,7 +183,7 @@ export function EnvVarsField({
                 aria-label={shown ? S.settings.envHide(name) : S.settings.envShow(name)}
                 onClick={() => setShown(!shown)}
               />
-              <Button size="sm" variant="primary" busy={busy} onClick={() => void save(name.trim(), value, resetAdd)}>{S.settings.envSave}</Button>
+              <Button disabled={!!ownSetting} size="sm" variant="primary" busy={busy} onClick={() => void save(name.trim(), value, resetAdd)}>{S.settings.envSave}</Button>
               <Button size="sm" variant="ghost" onClick={() => (resetAdd(), setError(undefined))}>{S.settings.envCancel}</Button>
             </div>
           )}

@@ -405,13 +405,13 @@ describe('settings', () => {
     expect(screen.getByRole('alert').textContent).toBe('The launcher sets this variable itself. Use the typed settings instead.')
     expect(called(b, 'setEnvVar')).toHaveLength(0)
 
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'THREADS' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'EXAMPLE_LIMIT' } })
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: '8' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Show the value of THREADS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show the value of EXAMPLE_LIMIT' }))
     expect((screen.getByLabelText('Value') as HTMLInputElement).type).toBe('text')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await settle()
-    expect(called(b, 'setEnvVar')[0]?.args).toEqual(['THREADS', '8'])
+    expect(called(b, 'setEnvVar')[0]?.args).toEqual(['EXAMPLE_LIMIT', '8'])
     expect(screen.getByText('Saved. A restart applies the change.')).toBeTruthy()
     // The saved value is not kept in the page.
     expect(document.body.innerHTML).not.toContain('value="8"')
