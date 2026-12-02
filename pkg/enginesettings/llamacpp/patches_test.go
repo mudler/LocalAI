@@ -26,10 +26,15 @@ func readBackendFile(name string) string {
 // notSwitches are LLAMA_LOCALAI variables a patch reads that do not turn the
 // patch on or off, with the reason. They have no switch in the editor.
 var notSwitches = map[string]string{
-	"LLAMA_LOCALAI_FIT_STREAM":       "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
-	"LLAMA_LOCALAI_RAM_MIB":          "overrides the RAM budget of disk streaming, to test a model that does not fit",
-	"LLAMA_LOCALAI_STREAM_MADV":      "turns off the mapping advice of disk streaming, for A/B tests",
-	"LLAMA_LOCALAI_EXPERT_READAHEAD": "turns off the expert read-ahead of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_FIT_STREAM":             "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
+	"LLAMA_LOCALAI_RAM_MIB":                "overrides the RAM budget of disk streaming, to test a model that does not fit",
+	"LLAMA_LOCALAI_STREAM_MADV":            "turns off the mapping advice of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_EXPERT_READAHEAD":       "turns off the expert read-ahead of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_MOE_STREAM_DIRECT":      "chooses direct I/O for the expert reads of MoE streaming (auto, on, off), for A/B tests",
+	"LLAMA_LOCALAI_MOE_STREAM_IO_THREADS":  "the number of reader threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB": "the size of the pinned staging buffers of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB":   "the largest single read of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_LOG":         "logs one line per expert upload of MoE streaming, for debugging",
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
@@ -47,6 +52,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
 			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",
 			"localai_metal_fa_gqa":         "LLAMA_LOCALAI_METAL_FA_GQA",
+			"localai_moe_stream":           "LLAMA_LOCALAI_MOE_STREAM",
 		}))
 	})
 

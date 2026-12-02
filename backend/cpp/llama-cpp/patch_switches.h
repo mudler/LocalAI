@@ -36,6 +36,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA" }, // patches/0041
     { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW"     }, // patches/0070
     { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA"         }, // patches/0071
+    { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM"           }, // patches/0082 and 0083
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

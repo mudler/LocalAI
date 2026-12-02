@@ -169,6 +169,7 @@
       "options_localai_rdna35_fa_wmma_nogqa": "Atenção do prompt sem GQA no ROCm",
       "options_localai_metal_moe_fewrow": "Especialistas MoE compartilhados no Metal",
       "options_localai_metal_fa_gqa": "Atenção de decodificação GQA no Metal",
+      "options_localai_moe_stream": "Motor de streaming MoE",
       "options_spec_adaptive": "Tamanho de rascunho adaptativo"
     },
     "choices": {
@@ -604,6 +605,7 @@
       "options_localai_rdna35_fa_wmma_nogqa": "Modelos sem atenção de consulta agrupada (GQA), como o OLMoE, executam a atenção do prompt no kernel WMMA de flash attention. Processamento do prompt de 2% a 6% mais rápido para o OLMoE no Strix Halo.",
       "options_localai_metal_moe_fewrow": "Modelos MoE com especialistas Q8_0: de 8 a 31 tokens enviados ao mesmo especialista compartilham uma única leitura dos pesos dele. O OLMoE decodificou de 1,5 a 1,7 vez mais rápido com 8 a 16 sequências.",
       "options_localai_metal_fa_gqa": "A atenção de decodificação lê cada elemento K/V uma vez para todas as cabeças de consulta de um grupo GQA, a partir de um KV de 4096 tokens. Até 1,10 vez mais rápido com contexto de 32K.",
+      "options_localai_moe_stream": "Quando um modelo MoE não cabe na memória, seus especialistas ficam no arquivo do modelo e o cache MoE guarda os que estão em uso. Os prompts leem cada especialista uma vez a cada 4096 tokens com várias threads, em vez de uma falha de página por vez. No GB10 os prompts foram de 1,6 a 1,7 vez mais rápidos que com os especialistas na CPU a partir do mapeamento e de 2,5 a 5 vezes mais rápidos que desligado, com a mesma saída e metade do pico de RAM. Desligado lê todo o mapeamento como antes.",
       "options_fit_stream": "O que fazer quando o modelo não cabe na memória do sistema. Automático lê os especialistas do SSD apenas quando o modelo não cabe na memória. Ligado sempre os lê do SSD. Desligado recusa carregar esse modelo, com um erro claro, em vez de ler do SSD. O padrão da instância inteira é a variável de ambiente LOCALAI_FIT_STREAM, e esta configuração tem prioridade sobre ela. O streaming só lê do SSD e nunca grava nele."
     },
     "hardware": "Muda apenas {{hardware}}. Em outro hardware esta configuração não faz nada.",

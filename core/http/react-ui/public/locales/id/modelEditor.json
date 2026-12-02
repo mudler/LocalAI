@@ -169,6 +169,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Attention prompt tanpa GQA di ROCm",
             "options_localai_metal_moe_fewrow": "Berbagi expert MoE di Metal",
             "options_localai_metal_fa_gqa": "Attention dekode GQA di Metal",
+            "options_localai_moe_stream": "Mesin streaming MoE",
             "options_spec_adaptive": "Panjang draf adaptif"
         },
         "choices": {
@@ -604,6 +605,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Model tanpa grouped-query attention, seperti OLMoE, menjalankan attention prompt di kernel flash attention WMMA. Pemrosesan prompt 2 sampai 6% lebih cepat untuk OLMoE di Strix Halo.",
             "options_localai_metal_moe_fewrow": "Model MoE dengan expert Q8_0: 8 sampai 31 token yang diarahkan ke expert yang sama berbagi satu kali baca bobotnya. OLMoE mendekode 1,5 sampai 1,7x lebih cepat pada 8 sampai 16 sekuens.",
             "options_localai_metal_fa_gqa": "Attention dekode membaca setiap elemen K/V sekali untuk semua head query dalam satu grup GQA, mulai dari KV 4096 token. Hingga 1,10x lebih cepat pada konteks 32K.",
+            "options_localai_moe_stream": "Jika model MoE tidak muat di memori, para ahlinya tetap di file model dan cache MoE menyimpan yang sedang dipakai. Prompt membaca setiap ahli sekali per 4096 token dengan beberapa thread, bukan satu page fault demi satu. Di GB10 prompt berjalan 1,6x hingga 1,7x lebih cepat daripada ahli di CPU dari pemetaan dan 2,5x hingga 5x lebih cepat daripada saat mati, dengan output yang sama dan setengah puncak RAM. Mati membaca seluruh pemetaan seperti sebelumnya.",
             "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
         },
         "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh.",

@@ -96,6 +96,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. " +
 			"Up to 1.10x faster at a 32K context.",
 	},
+	{
+		Option: "localai_moe_stream", Env: "LLAMA_LOCALAI_MOE_STREAM",
+		Patch: "0082-moe-stream-prefill.patch", Default: PatchOn, Hardware: "GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk",
+		Doc: "When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; " +
+			"prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. " +
+			"On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

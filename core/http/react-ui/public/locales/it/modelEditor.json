@@ -133,6 +133,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Attenzione del prompt senza GQA su ROCm",
             "options_localai_metal_moe_fewrow": "Condivisione degli esperti MoE su Metal",
             "options_localai_metal_fa_gqa": "Attenzione di decodifica GQA su Metal",
+            "options_localai_moe_stream": "Motore di streaming MoE",
             "options_spec_adaptive": "Lunghezza della bozza adattiva"
         },
         "choices": {
@@ -568,6 +569,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "I modelli senza grouped-query attention, come OLMoE, eseguono l'attenzione del prompt sul kernel flash attention WMMA. Elaborazione del prompt dal 2% al 6% più veloce per OLMoE su Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelli MoE con esperti Q8_0: da 8 a 31 token instradati allo stesso esperto condividono una sola lettura dei suoi pesi. OLMoE ha decodificato da 1,5 a 1,7 volte più veloce con 8-16 sequenze.",
             "options_localai_metal_fa_gqa": "L'attenzione in decodifica legge ogni elemento K/V una sola volta per tutte le teste di query di un gruppo GQA, da una KV di 4096 token. Fino a 1,10 volte più veloce con un contesto di 32K.",
+            "options_localai_moe_stream": "Quando un modello MoE non entra in memoria, i suoi esperti restano nel file del modello e la cache MoE tiene quelli in uso. I prompt leggono ogni esperto una volta ogni 4096 token con più thread, invece di un page fault alla volta. Su GB10 i prompt sono stati da 1,6 a 1,7 volte più veloci degli esperti sulla CPU dalla mappatura e da 2,5 a 5 volte più veloci che da disattivo, con lo stesso output e metà della RAM di picco. Disattivo legge l'intera mappatura come prima.",
             "options_fit_stream": "Cosa fare quando il modello non entra nella memoria di sistema. Automatico legge gli esperti dall'SSD solo quando il modello non entra in memoria. Attivo li legge sempre dall'SSD. Disattivo rifiuta di caricare un modello simile, con un errore chiaro, invece di leggerlo dall'SSD. Il valore predefinito dell'intera istanza è la variabile d'ambiente LOCALAI_FIT_STREAM, e questa impostazione ha la precedenza. Lo streaming legge soltanto dall'SSD e non scrive mai."
         },
         "hardware": "Cambia solo {{hardware}}. Altrove questa impostazione non fa nulla.",

@@ -1913,6 +1913,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_METAL_FA_GQA",
       "hardware": "Apple Metal"
+    },
+    {
+      "key": "localai_moe_stream",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_stream",
+      "type": "bool",
+      "default": "on",
+      "doc": "When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_STREAM",
+      "hardware": "GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk"
     }
   ],
   "groups": [
@@ -2277,6 +2290,7 @@
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
         "localai_moe_group_small": null,
+        "localai_moe_stream": null,
         "localai_pdl_stage": null,
         "localai_rdna35_fa_wmma_nogqa": null,
         "localai_rdna35_q6k_mmq": null
@@ -2295,6 +2309,7 @@
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
         "localai_moe_group_small": false,
+        "localai_moe_stream": false,
         "localai_pdl_stage": false,
         "localai_rdna35_fa_wmma_nogqa": false,
         "localai_rdna35_q6k_mmq": false

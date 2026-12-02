@@ -42,6 +42,7 @@ int main() {
         { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
         { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },
         { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA",         "0071" },
+        { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM",           "0082" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

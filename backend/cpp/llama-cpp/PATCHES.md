@@ -49,6 +49,7 @@ description. `patch` ignores all of it.
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
 | `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), unmodified: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
+| `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload. Rules below. |
 
 ## Runtime switches
 
@@ -264,6 +265,89 @@ diff still applies: `llama_moe_cache` keeps its ClassLRU planner and the
 scheduler copy callback (`sched_copy_experts`); `llama_file` can be opened
 twice on one path; the model loader keeps `TENSOR_READ_LAZY` for tensors
 read on demand.
+
+## Rules for 0082 (MoE streaming engine)
+
+The engine runs a MoE model whose experts do not fit in RAM and VRAM by
+reading the experts from the model file as the router selects them, through
+the tiers of the MoE cache (0080): SSD, host tier (pinned RAM), device tier
+(VRAM), `MUL_MAT_ID`. It runs only when the host tier of the MoE cache is
+on. It only reads the model file and never writes to disk.
+
+### What runs where
+
+| Piece | File | What it does |
+|---|---|---|
+| Read planning | `moe_stream_io.h` (here, copied to `llama.cpp/src/` by `prepare.sh`) | Sorts and merges the reads, cuts them into pieces that fit the staging buffers, aligns direct I/O, parses `auto`/`on`/`off`. Unit test `moe_stream_io_test.cpp`. |
+| Prompt reader (0082) | `src/localai-moe-stream.{h,cpp}` | Takes the uploads of file-backed experts from `sched_copy_experts`, reads them with N threads into two pinned staging buffers per device, uploads with `ggml_backend_tensor_set_async`. Host-memory destinations are read directly. |
+
+### Hooks
+
+| # | File and function | Hook |
+|---|---|---|
+| E1 | `src/CMakeLists.txt` | `localai-moe-stream.cpp` in the `llama` sources. |
+| E2 | `src/llama-context.cpp`, `sched_copy_experts` | The two upstream `ggml_backend_tensor_set_async(... src->data ...)` calls run only when `localai_moe_stream_defer()` does not take the range; `localai_moe_stream_flush()` before the final `return true`. |
+
+### Invariants
+
+- `sched_copy_experts` keeps the two upload calls from `src->data` for
+  ubatches above the slot path, and the scheduler synchronizes the split
+  backend before the callback. The engine also synchronizes before it reuses
+  a staging buffer.
+- `llama_model::moe_cache_source()` returns the file, offset and stride of an
+  expert tensor, with the stride equal to `nb[2]`; the engine checks this and
+  falls back to the upstream upload otherwise.
+- The staging buffers come from `ggml_backend_dev_host_buffer_type()` (pinned)
+  or the CPU buffer type, and live for the process.
+
+### Variables
+
+`LLAMA_LOCALAI_MOE_STREAM` is the switch. The others are read once, for tuning
+and A/B tests, and are in `notSwitches`: `_DIRECT` (`auto`: direct I/O when
+fit_stream streams or the file is more than half the RAM), `_IO_THREADS` (6),
+`_STAGING_MIB` (64, two buffers), `_PIECE_KIB` (4096), `_LOG` (one line per
+upload).
+
+### Measurements
+
+Harness `bench/moe-stream`: greedy, context 8192, one slot, prompt tokens per
+second as medians with the range. `doc6k` is a 6K-token document with 200
+tokens of decode, `prefill4k` a 4K-token prompt. The model is a 47 GB IQ3_XXS
+MoE GGUF on GB10 and Thor (page cache warm, no memory limit) and a 66 GB Q2_0
+GGUF of the same model on a 16 GB M4 Mac mini (cold by construction). Arms:
+`--moe-cache-mib 12288 --moe-cache-host-mib 1024 --no-repack` (4096 on the
+M4), with ubatch 512 or `-b 4096 -ub 4096`, and the engine off
+(`LLAMA_LOCALAI_MOE_STREAM=0`) or on. `mmap` is the upstream build with
+`-ngl 99 --cpu-moe --no-repack --no-host`: the experts stay in the mapping and
+the CPU computes them.
+
+| Device | Arm | doc6k prompt | prefill4k prompt |
+|---|---|---|---|
+| GB10 | mmap | 494.6 | 476.3 |
+| GB10 | ubatch 512, off | 104.8 (66.9-116.5) | 225.0 (220.4-235.1) |
+| GB10 | ubatch 512, on | 387.7 (373.0-399.5) | 392.9 (390.3-401.6) |
+| GB10 | ubatch 4096, off | 159.0 (153.8-180.5) | 332.7 (219.6-393.1) |
+| GB10 | ubatch 4096, on | 804.8 (756.7-825.3) | 818.8 (797.0-827.2) |
+| GB10 | ubatch 4096, on, direct I/O | 450.0 (425.9-454.0) | 477.5 (468.4-479.5) |
+| Thor | mmap | 226.7 | 218.4 |
+| Thor | ubatch 512, off | 53.0 (52.6-57.8) | 160.2 (157.1-166.4) |
+| Thor | ubatch 512, on | 280.3 (255.7-285.9) | 282.1 (280.0-284.0) |
+| Thor | ubatch 4096, off | 260.5 (244.2-271.5) | 343.7 (315.7-361.0) |
+| Thor | ubatch 4096, on | 518.7 (517.3-520.7) | 527.6 (520.1-534.5) |
+| Thor | ubatch 4096, on, direct I/O | 332.9 (331.4-334.8) | 345.9 (345.0-350.1) |
+| M4 | ubatch 512, off | 6.2 | 6.2 |
+| M4 | ubatch 4096, on | 74.7 | 67.3 |
+
+- GB10 decides the default. With ubatch 4096 the engine is 1.6x to 1.7x
+  faster than `mmap` and 2.5x to 5x faster than off. Direct I/O, which stands
+  in for a cold SSD, still ties the warm `mmap`.
+- Engine on and off give the same text on every case and device.
+- Decode does not change (21.6 to 23.5 tokens/s on GB10): the slot path is
+  not touched.
+- Peak RSS on GB10 drops from 56 to 60 GiB (off: the lazy mapping faults the
+  experts into the process) to 30 to 31 GiB.
+- With ubatch 512 the engine beats off but stays below `mmap` on GB10. This is
+  why 0083 raises the ubatch to 4096 when it streams.
 
 ## Rules for 0017
 

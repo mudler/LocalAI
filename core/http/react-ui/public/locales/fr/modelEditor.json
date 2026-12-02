@@ -133,6 +133,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Attention du prompt sans GQA sur ROCm",
             "options_localai_metal_moe_fewrow": "Partage des experts MoE sur Metal",
             "options_localai_metal_fa_gqa": "Attention de décodage GQA sur Metal",
+            "options_localai_moe_stream": "Moteur de streaming MoE",
             "options_spec_adaptive": "Longueur de brouillon adaptative"
         },
         "choices": {
@@ -568,6 +569,7 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Les modèles sans attention à requêtes groupées (GQA), comme OLMoE, exécutent l'attention du prompt sur le noyau WMMA de flash attention. Traitement du prompt de 2 à 6 % plus rapide pour OLMoE sur Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modèles MoE avec experts Q8_0 : de 8 à 31 jetons envoyés au même expert partagent une seule lecture de ses poids. OLMoE a décodé 1,5 à 1,7 fois plus vite avec 8 à 16 séquences.",
             "options_localai_metal_fa_gqa": "L'attention de décodage lit chaque élément K/V une fois pour toutes les têtes de requête d'un groupe GQA, à partir d'un KV de 4096 jetons. Jusqu'à 1,10 fois plus rapide avec un contexte de 32K.",
+            "options_localai_moe_stream": "Quand un modèle MoE ne tient pas en mémoire, ses experts restent dans le fichier du modèle et le cache MoE garde ceux en cours d'utilisation. Les prompts lisent chaque expert une fois par tranche de 4096 tokens avec plusieurs threads, au lieu d'un défaut de page à la fois. Sur GB10, les prompts ont été 1,6 à 1,7 fois plus rapides qu'avec les experts sur le CPU depuis le mappage, et 2,5 à 5 fois plus rapides que désactivé, avec la même sortie et la moitié de la RAM de pointe. Désactivé lit tout le mappage comme avant.",
             "options_fit_stream": "Que faire quand le modèle ne tient pas dans la mémoire système. Automatique lit les experts depuis le SSD seulement quand le modèle ne tient pas en mémoire. Activé les lit toujours depuis le SSD. Désactivé refuse de charger un tel modèle, avec une erreur claire, au lieu de lire depuis le SSD. La valeur par défaut de toute l'instance est la variable d'environnement LOCALAI_FIT_STREAM, et ce réglage l'emporte sur elle. Le streaming lit seulement depuis le SSD et n'écrit jamais."
         },
         "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien.",

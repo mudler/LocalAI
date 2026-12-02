@@ -422,6 +422,7 @@ settings the profile changed, with **Undo**.
 | ROCm prompt attention without GQA | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
 | Metal MoE expert sharing | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
 | Metal GQA decode attention | `localai_metal_fa_gqa` | `LLAMA_LOCALAI_METAL_FA_GQA` | on | Apple Metal | Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context. |
+| MoE streaming engine | `localai_moe_stream` | `LLAMA_LOCALAI_MOE_STREAM` | on | GPUs with the MoE cache (CUDA, Metal, Vulkan, ROCm), MoE models streamed from disk | When a MoE model does not fit in memory, its experts stay in the model file and the MoE cache holds the ones in use; prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -447,6 +448,7 @@ options:
   - localai_rdna35_fa_wmma_nogqa:false
   - localai_metal_moe_fewrow:false
   - localai_metal_fa_gqa:false
+  - localai_moe_stream:false
 ```
 
 A model with none of these options is on the **Recommended** profile.

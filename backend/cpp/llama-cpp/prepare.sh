@@ -30,6 +30,10 @@ cp -r prompt_cache_policy.h llama.cpp/tools/server/
 ## tools/server/server-context.cpp.
 cp -r draft_policy.h llama.cpp/tools/server/
 
+## MoE streaming engine (patches/0082). The read planning is header-only and
+## unit tested here (moe_stream_io_test.cpp); the patch includes it from src/.
+cp -r moe_stream_io.h llama.cpp/src/
+
 ## Apple RDMA link fixup.
 
 ## ggml-rpc hands Apple's librdma to the linker with
