@@ -646,7 +646,7 @@ export const S = {
     sandboxRestart: 'Restart the launcher to turn it on',
     sandboxNotApplicable: 'This system does not need a profile',
     setUpSandbox: 'Set up sandbox profile',
-    startup: 'Startup and storage',
+    startup: 'Startup',
     autoStart: 'Start server when the launcher opens',
     autoStartNote: 'Recommended. LocalAI opens in this window.',
     login: 'Launch at login',
