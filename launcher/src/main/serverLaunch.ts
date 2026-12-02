@@ -5,6 +5,7 @@
 // the working directory or in a shared /tmp.
 import path from 'node:path'
 import type { LauncherConfig } from './config'
+import { settingsLaunch } from '../core/serverLaunchSettings'
 import { buildChildEnv } from './childEnv'
 import { isExposedAddress, normalizeAddress } from './network'
 import { BASE_PATH_ENV } from './paths'
@@ -66,6 +67,8 @@ export interface LaunchSecrets {
   env?: Record<string, string>
   /** The API key; the server reads it from LOCALAI_API_KEY. */
   apiKey?: string
+  /** The startup server settings that are credentials, by flag. */
+  settings?: Record<string, string>
 }
 
 /** The environment variable the server reads its API keys from (core/cli: `env:"LOCALAI_API_KEY,API_KEY"`). */
@@ -100,7 +103,10 @@ export function buildServerLaunch(
   secrets: LaunchSecrets = {},
   channel: UpdateChannel = 'stable',
   registryCredentials?: RegistryCredentialsLaunch,
+  /** The saved startup server settings, by flag. */
+  settingValues: Record<string, string> = {},
 ): ServerLaunch {
+  const typed = settingsLaunch(settingValues, secrets.settings ?? {}, processEnv)
   const userFile = userCredentialsFile(processEnv, secrets.env)
   // The user's own file wins; the launcher's file and secret variables are not passed then.
   const registry: Record<string, string> = userFile
@@ -116,17 +122,22 @@ export function buildServerLaunch(
     address = `${u.hostname.includes(':') ? `[${u.hostname}]` : u.hostname}:${u.port || '80'}`
     endpoint = endpointOverride.replace(/\/+$/, '')
   }
+  /** The launcher's own arguments, in pairs, without the ones a setting replaces. */
+  const base = (pairs: [string, string][]) => pairs.filter(([flag]) => !typed.flags.has(flag.slice(2))).flat()
   return {
     args: [
       'run',
-      '--models-path', config.models_path,
-      '--backends-path', config.backends_path,
-      '--address', address,
-      '--log-level', config.log_level,
-      '--data-path', path.join(dataFolder, 'data'),
-      '--localai-config-dir', path.join(dataFolder, 'configuration'),
-      '--generated-content-path', path.join(dataFolder, 'generated'),
-      '--upload-path', path.join(dataFolder, 'uploads'),
+      ...base([
+        ['--models-path', config.models_path],
+        ['--backends-path', config.backends_path],
+        ['--address', address],
+        ['--log-level', config.log_level],
+        ['--data-path', path.join(dataFolder, 'data')],
+        ['--localai-config-dir', path.join(dataFolder, 'configuration')],
+        ['--generated-content-path', path.join(dataFolder, 'generated')],
+        ['--upload-path', path.join(dataFolder, 'uploads')],
+      ]),
+      ...typed.args,
     ],
     // The explicit child environment rule: launcher-only variables are
     // dropped, the user's variables are applied on top, then the launcher's
@@ -137,6 +148,7 @@ export function buildServerLaunch(
       ...(!isExposedAddress(address) ? { LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH: 'true' } : {}),
       ...processEnv,
     }, secrets.env ?? {}, {
+      ...typed.env,
       ...(secrets.apiKey ? { [API_KEY_ENV]: secrets.apiKey } : {}),
       // The server's base folder is the data folder, as the paths in `args`
       // say. Without it the server would pick a base from the current folder
@@ -160,5 +172,6 @@ export function buildServerLaunch(
  */
 export function needsRestart(a: LauncherConfig, b: LauncherConfig): boolean {
   if (a.models_path !== b.models_path || a.backends_path !== b.backends_path) return true
+  if (JSON.stringify(a.extra?.server_settings ?? {}) !== JSON.stringify(b.extra?.server_settings ?? {})) return true
   return a.address !== b.address || a.log_level !== b.log_level
 }

@@ -50,6 +50,10 @@ import type {
   InstallOptions,
   InstallStateView,
   LauncherSettings,
+  CommandPreview,
+  SaveServerSettingsResult,
+  ServerSettingsChanges,
+  ServerSettingsView,
   LogLineView,
   LogQueryInput,
   SandboxPlanKind,
@@ -126,6 +130,9 @@ import {
   type SupervisorHandle,
 } from './serverInstall'
 import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch } from './runtimeSettings'
+import { commandPreview, savedSettingSecrets, saveServerSettings, serverSettingsView, type ServerSettingsHost } from './serverSettings'
+import { serverSettingValues } from './configStore'
+import { settingForEnv } from '../core/serverSettings'
 import { applySettings, checkDataFolder, toSettings, type FolderProbe } from './settings'
 import { ServerSupervisor, type SupervisorOptions } from './supervisor'
 import { releasePageUrl, type PlatformTarget } from './updateProvider'
@@ -831,8 +838,9 @@ export class LauncherCore {
     this.supervisor?.removeAllListeners()
     const apiKey = this.secrets.get(API_KEY_SECRET)
     const env = this.userEnv()
-    for (const v of [apiKey, ...Object.values(env), ...Object.values(this.registryLaunch?.env ?? {})]) if (v && v.length >= REDACT_MIN_LENGTH) this.redactValues.add(v)
-    this.launch = buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env, apiKey }, updateChannel(config), this.registryLaunch)
+    const settings = savedSettingSecrets(this.secrets)
+    for (const v of [apiKey, ...Object.values(env), ...Object.values(settings), ...Object.values(this.registryLaunch?.env ?? {})]) if (v && v.length >= REDACT_MIN_LENGTH) this.redactValues.add(v)
+    this.launch = buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env, apiKey, settings }, updateChannel(config), this.registryLaunch, serverSettingValues(config))
     this.supervisor = new ServerSupervisor({
       command: this.serverBinary(),
       args: this.launch.args,
@@ -1339,6 +1347,46 @@ export class LauncherCore {
     if (r.status !== 'ok') this.hub.write('launcher', `launch at login: could not refresh the login item (${r.reason})`, 'warn')
   }
 
+  // ---- server settings ----------------------------------------------------------
+
+  private settingsHost(): ServerSettingsHost {
+    return {
+      store: this.store,
+      secrets: this.secrets,
+      processEnv: this.d.env,
+      userEnv: () => this.userEnv(),
+      runtimeFile: () => this.runtimeFile(),
+      pendingRuntime: () => this.pendingRuntime,
+      applyRuntime: (p) => this.applyRuntimeSettings(p),
+      deferRuntime: (p) => {
+        Object.assign(this.pendingRuntime, p)
+        if (this.serverRunning()) this.launchStale = true
+      },
+      running: () => this.serverRunning(),
+      restartRequired: () => this.restartRequired(),
+      launchChanged: () => void this.launchChanged(),
+      buildLaunch: (values, settings) => {
+        const config = this.store.get()
+        return buildServerLaunch(config, dataPath(config, this.d.home, this.layout()), this.d.env, this.d.endpointOverride, { env: this.userEnv(), apiKey: this.secrets.get(API_KEY_SECRET), settings }, updateChannel(config), this.registryLaunch, values)
+      },
+    }
+  }
+
+  serverSettingsView(): ServerSettingsView {
+    return serverSettingsView(this.settingsHost())
+  }
+
+  async saveServerSettings(changes: ServerSettingsChanges): Promise<SaveServerSettingsResult> {
+    const r = await saveServerSettings(this.settingsHost(), changes)
+    // Names only: a value may be a credential.
+    this.hub.write('launcher', `server settings ${r.ok ? 'saved' : `refused (${r.reason})`}: ${Object.keys(changes).join(', ')}`, r.ok ? 'info' : 'warn')
+    return r
+  }
+
+  serverCommandPreview(changes: ServerSettingsChanges): CommandPreview {
+    return commandPreview(this.settingsHost(), changes)
+  }
+
   // ---- network exposure and the API key ----------------------------------------
 
   private ifaces(): NodeJS.Dict<os.NetworkInterfaceInfo[]> {
@@ -1475,6 +1523,9 @@ export class LauncherCore {
     const problem = envNameProblem(name, this.envIgnoreCase())
     if (problem) return { ok: false, reason: problem === 'format' ? 'name-format' : problem === 'length' ? 'name-length' : 'name-controlled' }
     if (value.length > MAX_ENV_VALUE) return { ok: false, reason: 'value-length' }
+    // A new variable for an option that has a setting would fight it. One saved
+    // by an earlier version keeps working and can be replaced.
+    if (!this.secrets.has(envSecret(name)) && settingForEnv(name, this.envIgnoreCase())) return { ok: false, reason: 'name-has-setting' }
     if (!this.secrets.has(envSecret(name)) && this.secrets.list(ENV_PREFIX).length >= MAX_ENV_VARS) return { ok: false, reason: 'too-many' }
     await this.secrets.set(envSecret(name), value)
     // An old plain-text value of the same name must not come back at the next start.

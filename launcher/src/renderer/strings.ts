@@ -340,6 +340,7 @@ export const S = {
       'name-format': 'Use letters, digits and _, and do not start with a digit.',
       'name-length': 'Use a name of 1 to 128 characters.',
       'name-controlled': 'The launcher sets this variable itself. Use the typed settings instead.',
+      'name-has-setting': 'This option has its own setting. Use that setting instead.',
       'value-length': 'The value is too long (32 KB at most).',
       'too-many': 'You can keep 200 variables at most.',
       failed: 'The variable could not be saved.',

@@ -286,9 +286,46 @@ export interface EnvVarsView {
   storage: SecretStorageView
 }
 
-export type EnvVarFailReason = 'name-format' | 'name-length' | 'name-controlled' | 'value-length' | 'too-many'
+export type EnvVarFailReason = 'name-format' | 'name-length' | 'name-controlled' | 'name-has-setting' | 'value-length' | 'too-many'
 
 export type EnvVarResult = { ok: true; view: EnvVarsView } | { ok: false; reason: EnvVarFailReason }
+
+// ---- server settings --------------------------------------------------------
+
+/** Changes by flag: a form value, or null to go back to the server default. */
+export type ServerSettingsChanges = Record<string, string | null>
+
+export interface ServerSettingsView {
+  /** The saved values by flag, startup and runtime. Credentials are not here. */
+  values: Record<string, string>
+  /** The credentials that have a saved value. */
+  secretsSet: string[]
+  /** Options the screen cannot change: the system environment or a user variable sets them. No credential values. */
+  locked: Record<string, { by: 'system' | 'variable'; value?: string }>
+  running: boolean
+  restartRequired: boolean
+  runtimeUnreadable: boolean
+  /** The user turned runtime_settings.json off. */
+  runtimeDisabled: boolean
+  storage: SecretStorageView
+}
+
+export type SaveServerSettingsResult =
+  | { ok: true; view: ServerSettingsView; nextStart: boolean }
+  | { ok: false; reason: 'invalid' | 'locked' | 'needs' | 'server'; flag?: string }
+
+export interface CommandPreview {
+  /** What the launcher runs, credentials masked. */
+  launcher: string
+  /** The same with the runtime settings as flags, for a terminal. */
+  terminal: string
+  /** The runtime settings the server reads from its file, credentials masked. */
+  runtime: Record<string, unknown>
+  /** Names of the user's extra variables. */
+  variables: string[]
+  /** Variables of the system environment that set an option. */
+  system: string[]
+}
 
 // ---- sandbox --------------------------------------------------------------
 
@@ -759,6 +796,9 @@ export interface LauncherApi {
   copyApiKey(format?: CopyKeyFormat): Promise<CopyKeyResult>
   /** Names only; values never leave the main process. */
   getEnvVars(): Promise<EnvVarsView>
+  getServerSettings(): Promise<ServerSettingsView>
+  saveServerSettings(changes: ServerSettingsChanges): Promise<SaveServerSettingsResult>
+  previewServerCommand(changes: ServerSettingsChanges): Promise<CommandPreview>
   setEnvVar(name: string, value: string): Promise<EnvVarResult>
   deleteEnvVar(name: string): Promise<EnvVarsView>
   getSecretStorageState(): Promise<SecretStorageView>

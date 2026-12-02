@@ -1,6 +1,8 @@
 // A fake bridge for the component tests and the screenshot harness. It answers
 // every call from a fixed state, records the calls, and can push events after a
 // listener subscribes. No server and no main process.
+import { isRuntime, isSecret, serverSetting } from '../../core/serverSettings'
+import type { ServerSettingsView } from '../../shared/types'
 import type {
   EnvVarsView,
   FolderRefusal,
@@ -60,6 +62,8 @@ export interface FakeState {
   /** The key the fake main process holds. Only revealApiKey hands it out, as the real one does. */
   apiKey?: string
   envVars?: EnvVarsView
+  /** What the fake main process holds for the server settings. */
+  serverSettings?: Partial<ServerSettingsView>
   /** Where secrets go. Default: the keychain. */
   storage?: SecretStorageView
   freePort?: number | null
@@ -244,6 +248,17 @@ export function fakeBridge(state: FakeState, opts: { extras?: boolean | Optional
   const storage = () => s.storage ?? KEYCHAIN
   const net = (over: Partial<NetworkView> = {}) => ({ ...networkView({ storage: storage() }), ...s.network, ...over })
   const env = (): EnvVarsView => s.envVars ?? { vars: [], restartRequired: false, storage: storage() }
+  const serverView = (): ServerSettingsView => ({
+    values: {},
+    secretsSet: [],
+    locked: {},
+    running: s.server.state === 'ready',
+    restartRequired: false,
+    runtimeUnreadable: false,
+    runtimeDisabled: false,
+    storage: storage(),
+    ...s.serverSettings,
+  })
   const servers = (): ServersView => s.servers ?? serversView()
   const pushServers = () => ls.servers.forEach((cb) => cb(servers()))
   const info = (): UpdateInfoView => ({ autoCheck: true, channel: 'stable', devConfirmed: false, remoteDefault: servers().defaultId !== 'local', ...s.updateInfo })
@@ -462,6 +477,26 @@ export function fakeBridge(state: FakeState, opts: { extras?: boolean | Optional
     },
     revealApiKey: () => rec('revealApiKey', s.apiKey ? { ok: true as const, key: s.apiKey } : { ok: false as const, reason: 'no-key' as const }),
     copyApiKey: (format) => rec('copyApiKey', s.apiKey ? { ok: true as const } : { ok: false as const, reason: 'no-key' as const }, format),
+    getServerSettings: () => rec('getServerSettings', serverView()),
+    saveServerSettings: (changes) => {
+      const view = serverView()
+      const values = { ...view.values }
+      const secretsSet = new Set(view.secretsSet)
+      let restart = view.restartRequired
+      for (const [flag, v] of Object.entries(changes)) {
+        const x = serverSetting(flag)!
+        if (!isRuntime(x) && view.running) restart = true
+        if (isSecret(x)) {
+          if (v === null) secretsSet.delete(flag)
+          else secretsSet.add(flag)
+        } else if (v === null) delete values[flag]
+        else values[flag] = v
+      }
+      s.serverSettings = { ...s.serverSettings, values, secretsSet: [...secretsSet], restartRequired: restart }
+      return rec('saveServerSettings', { ok: true as const, view: serverView(), nextStart: false }, changes)
+    },
+    previewServerCommand: (changes) =>
+      rec('previewServerCommand', { launcher: 'local-ai run \\\n  --address 127.0.0.1:8080', terminal: 'local-ai run \\\n  --address 127.0.0.1:8080 \\\n  --threads=8', runtime: { threads: 8 }, variables: [], system: [] }, changes),
     getEnvVars: () => rec('getEnvVars', env()),
     setEnvVar: (name, value) => {
       const vars = env().vars.filter((v) => v.name !== name)
