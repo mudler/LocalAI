@@ -1450,6 +1450,7 @@
     "agentGone": "O agente escolhido não existe mais, então as execuções são recusadas. Escolha outro ou nenhum.",
     "reconfirm": "Algo mudou desde a sua escolha: as ferramentas do agente ou o que ele pode fazer. As execuções mantêm só o que você confirmou. Revise as ferramentas e salve de novo.",
     "toolsChanged": "Estas ferramentas mudaram e agora estão desligadas:",
+    "stale": "O agente mudou enquanto esta página estava aberta: as ferramentas dele ou o que ele pode fazer. Nada foi salvo. Revise as ferramentas e salve de novo.",
     "agentNote": "Ele roda como você, com o modelo e as instruções do agente. As execuções contam no seu uso e na sua cota e aparecem no histórico do agente, onde você pode pará-las.",
     "save": "Salvar",
     "stop": "Parar",

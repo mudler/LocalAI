@@ -1450,6 +1450,7 @@
     "agentGone": "Agen yang Anda pilih sudah tidak ada, jadi prosesnya ditolak. Pilih agen lain atau tidak ada.",
     "reconfirm": "Ada yang berubah sejak Anda memilih: alat agen atau apa yang boleh dilakukannya. Prosesnya hanya memakai yang sudah Anda konfirmasi. Periksa alatnya dan simpan lagi.",
     "toolsChanged": "Alat-alat ini berubah dan sekarang mati:",
+    "stale": "Agen berubah saat halaman ini terbuka: alatnya atau apa yang boleh dilakukannya. Tidak ada yang disimpan. Periksa alatnya dan simpan lagi.",
     "agentNote": "Agen berjalan sebagai Anda, dengan model dan instruksi agen itu sendiri. Prosesnya dihitung dalam penggunaan dan kuota Anda dan tampil di riwayat agen, tempat Anda bisa menghentikannya.",
     "save": "Simpan",
     "stop": "Hentikan",

@@ -1450,6 +1450,7 @@
     "agentGone": "Der gewählte Agent existiert nicht mehr, daher werden seine Läufe abgelehnt. Wähle einen anderen oder keinen.",
     "reconfirm": "Seit deiner Wahl hat sich etwas geändert: die Werkzeuge des Agenten oder was er tun darf. Seine Läufe behalten nur, was du bestätigt hast. Prüfe die Werkzeuge und speichere erneut.",
     "toolsChanged": "Diese Werkzeuge haben sich geändert und sind jetzt aus:",
+    "stale": "Der Agent hat sich geändert, während diese Seite offen war: seine Werkzeuge oder was er tun darf. Nichts wurde gespeichert. Prüfe die Werkzeuge und speichere erneut.",
     "agentNote": "Er läuft als du, mit dem Modell und den Anweisungen des Agenten. Die Läufe zählen gegen deine Nutzung und dein Kontingent und erscheinen im Verlauf des Agenten, wo du sie stoppen kannst.",
     "save": "Speichern",
     "stop": "Stoppen",

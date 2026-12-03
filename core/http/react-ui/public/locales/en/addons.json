@@ -1450,6 +1450,7 @@
     "agentGone": "The agent you chose no longer exists, so its runs are refused. Choose another or none.",
     "reconfirm": "Something changed since you chose: the agent's tools or what it is allowed to do. Its runs keep only what you confirmed. Check the tools and save again.",
     "toolsChanged": "These tools changed and are off now:",
+    "stale": "The agent changed while this page was open: its tools or what it is allowed to do. Nothing was saved. Review the tools and save again.",
     "agentNote": "It runs as you, with the agent's own model and instructions. Its runs count against your usage and quota and show in the agent's run history, where you can stop them.",
     "save": "Save",
     "stop": "Stop",

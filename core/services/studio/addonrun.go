@@ -87,7 +87,13 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 	if json.Compact(&buf, t.Schema) == nil {
 		schema = buf.Bytes()
 	}
-	for _, part := range [][]byte{[]byte(t.Name), []byte(src), []byte(t.Description), schema} {
+	// Whether the tool only reads is part of its definition: the person
+	// chose it as one or the other.
+	ro := []byte("writes")
+	if t.ReadOnly {
+		ro = []byte("reads")
+	}
+	for _, part := range [][]byte{[]byte(t.Name), []byte(src), []byte(t.Description), schema, ro} {
 		h.Write(part)
 		h.Write([]byte{0})
 	}

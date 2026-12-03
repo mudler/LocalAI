@@ -1450,6 +1450,7 @@
     "agentGone": "Seçtiğin ajan artık yok, bu yüzden çalıştırmaları reddedilir. Başka birini seç ya da hiçbirini.",
     "reconfirm": "Seçiminden bu yana bir şey değişti: ajanın araçları veya yapmasına izin verilenler. Çalıştırmaları yalnızca onayladıklarını tutar. Araçları kontrol edip yeniden kaydet.",
     "toolsChanged": "Bu araçlar değişti ve artık kapalı:",
+    "stale": "Bu sayfa açıkken ajan değişti: araçları veya yapmasına izin verilenler. Hiçbir şey kaydedilmedi. Araçları kontrol edip yeniden kaydet.",
     "agentNote": "Senin adına, ajanın kendi modeli ve talimatlarıyla çalışır. Çalıştırmalar kullanımına ve kotana sayılır ve ajanın çalıştırma geçmişinde görünür; orada durdurabilirsin.",
     "save": "Kaydet",
     "stop": "Durdur",

@@ -1450,6 +1450,7 @@
     "agentGone": "L'agente scelto non esiste più, quindi le sue esecuzioni vengono rifiutate. Scegline un altro o nessuno.",
     "reconfirm": "Qualcosa è cambiato dalla tua scelta: gli strumenti dell'agente o ciò che può fare. Le sue esecuzioni tengono solo ciò che hai confermato. Controlla gli strumenti e salva di nuovo.",
     "toolsChanged": "Questi strumenti sono cambiati e ora sono spenti:",
+    "stale": "L'agente è cambiato mentre questa pagina era aperta: i suoi strumenti o ciò che può fare. Non è stato salvato nulla. Controlla gli strumenti e salva di nuovo.",
     "agentNote": "Viene eseguito come te, con il modello e le istruzioni dell'agente. Le esecuzioni contano sul tuo utilizzo e sulla tua quota e compaiono nella cronologia dell'agente, dove puoi fermarle.",
     "save": "Salva",
     "stop": "Ferma",

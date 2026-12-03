@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import { apiUrl } from '../../utils/basePath'
 import { modelsApi } from '../../utils/api'
-import { allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions } from '../../addons/delegationCalls'
+import { allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../addons/delegationCalls'
 
 async function send(call) {
   const r = delegationRequest(call)
@@ -17,6 +17,7 @@ async function send(call) {
   if (!res.ok) {
     const err = new Error(data?.error?.message || `HTTP ${res.status}`)
     err.status = res.status
+    err.type = data?.error?.type || ''
     throw err
   }
   return data
@@ -35,7 +36,9 @@ export default function AddonDelegation({ app }) {
   const [models, setModels] = useState([])
   const [draft, setDraft] = useState({ binding: '', model: '', agent: '', agentTools: [] })
   // The tools of the agent in the draft, read when the person picks another.
-  const [choices, setChoices] = useState({ agent: '', tools: [] })
+  const [choices, setChoices] = useState({ agent: '', tools: [], acts: [] })
+  // The agent changed since the person read its tools: they review again.
+  const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -46,7 +49,7 @@ export default function AddonDelegation({ app }) {
     setView(v)
     const agent = v?.agentGone ? '' : (v?.agent || '')
     setDraft({ binding: v?.binding || '', model: v?.model || '', agent, agentTools: agent ? allowedTools(v?.toolChoices, v?.agentTools) : [] })
-    setChoices({ agent, tools: agent ? toolOptions(v?.toolChoices) : [] })
+    setChoices({ agent, tools: agent ? toolOptions(v?.toolChoices) : [], acts: agent ? (v?.toolActs || []) : [] })
   }, [])
 
   useEffect(() => {
@@ -69,13 +72,14 @@ export default function AddonDelegation({ app }) {
   const pickAgent = async (agent) => {
     picked.current = agent
     setDraft(d => ({ ...d, agent, agentTools: [] }))
-    setChoices({ agent, tools: [] })
+    setChoices({ agent, tools: [], acts: [] })
+    setStale(false)
     if (!agent) return
     try {
       const v = await send({ op: 'get', addonId: app.id, agent })
       if (picked.current !== agent) return
       const tools = toolOptions(v?.toolChoices)
-      setChoices({ agent, tools })
+      setChoices({ agent, tools, acts: v?.toolActs || [] })
       // The tools that only read start on; the others stay off.
       setDraft(d => d.agent === agent ? { ...d, agentTools: defaultTools(tools) } : d)
     } catch (_e) {
@@ -87,12 +91,28 @@ export default function AddonDelegation({ app }) {
   }))
 
   const run = async (call) => {
-    setBusy(true); setError(''); setSaved(false)
+    setBusy(true); setError(''); setSaved(false); setStale(false)
     try {
       take(await send(call))
       setSaved(true)
     } catch (e) {
-      setError(e.status === 403 ? t('delegation.ownSession') : (e.message || t('delegation.saveFailed')))
+      if (e.type === 'choice_changed' && call.agent) {
+        // Read the agent's tools again. A tick stays only on a tool that is
+        // the same as the person saw it; a changed tool is off until they
+        // tick it again. Nothing is saved until they save again.
+        setStale(true)
+        try {
+          const v = await send({ op: 'get', addonId: app.id, agent: call.agent })
+          const tools = toolOptions(v?.toolChoices)
+          setChoices({ agent: call.agent, tools, acts: v?.toolActs || [] })
+          const same = unchangedTools(call.toolChoices, tools)
+          setDraft(d => d.agent === call.agent ? { ...d, agentTools: allowedTools(tools, d.agentTools).filter(n => same.has(n)) } : d)
+        } catch (_e) {
+          setError(t('delegation.loadFailed'))
+        }
+      } else {
+        setError(e.status === 403 ? t('delegation.ownSession') : (e.message || t('delegation.saveFailed')))
+      }
     } finally {
       setBusy(false)
     }
@@ -105,7 +125,7 @@ export default function AddonDelegation({ app }) {
   const keptTools = view?.agentGone ? [] : allowedTools(view?.toolChoices, view?.agentTools)
   // A choice the server asks to confirm again can be saved as it is.
   const reconfirm = Boolean(view?.reconfirm) && !view?.agentGone && draft.agent === (view?.agent || '')
-  const changed = view && (reconfirm || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') ||
+  const changed = view && (reconfirm || stale || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') ||
     draft.agent !== (view.agentGone ? '' : (view.agent || '')) || draft.agentTools.join('\n') !== keptTools.join('\n') ||
     (view.agentTools || []).length !== keptTools.length)
   const toolsChanged = reconfirm ? (view?.toolsChanged || []) : []
@@ -173,10 +193,11 @@ export default function AddonDelegation({ app }) {
           <p className="ao-quiet">{t('delegation.agentNote')}</p>
         </div>
       )}
+      {stale && <Callout tone="warn" role="alert" className="ao-callout" testId="delegation-stale">{t('delegation.stale')}</Callout>}
       {error && <Callout tone="error" role="alert" className="ao-callout" testId="delegation-error">{error}</Callout>}
       {saved && !error && !changed && <p className="ao-quiet" role="status" data-testid="delegation-saved">{t('delegation.saved')}</p>}
       <div className="ao-pane__acts">
-        <Button size="sm" disabled={busy || !changed} onClick={() => run({ op: 'set', addonId: app.id, ...draft })} data-testid="delegation-save">{t('delegation.save')}</Button>
+        <Button size="sm" disabled={busy || !changed} onClick={() => run({ op: 'set', addonId: app.id, ...draft, toolChoices: choices.agent === draft.agent ? choices.tools : [], toolActs: choices.agent === draft.agent ? choices.acts : [] })} data-testid="delegation-save">{t('delegation.save')}</Button>
         {view?.delegation && <Button variant="ghost" size="sm" disabled={busy} onClick={() => run({ op: 'clear', addonId: app.id })} data-testid="delegation-stop">{t('delegation.stop')}</Button>}
       </div>
     </section>

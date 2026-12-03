@@ -33,7 +33,18 @@ export function delegationRequest(call) {
       const tools = Array.isArray(call.agentTools) ? call.agentTools.map(name) : []
       need(tools.length <= MAX_TOOLS && tools.every(x => x && x.length <= 128), 'The tools are not valid')
       need(agent || tools.length === 0, 'Tools are chosen for an agent')
-      return { method: 'PUT', path, headers: confirm, body: { binding, model, agent, agentTools: agent ? [...new Set(tools)].sort() : [] } }
+      const agentTools = agent ? [...new Set(tools)].sort() : []
+      // What the person saw: the hash of each ticked tool and the grants of
+      // the agent. The server refuses the save when the agent changed since.
+      const seen = toolOptions(call.toolChoices)
+      const agentToolHashes = {}
+      for (const n of agentTools) {
+        const hash = seen.find(t => t.name === n)?.hash || ''
+        need(hash, 'A tool is chosen from the tools the agent has')
+        agentToolHashes[n] = hash
+      }
+      const agentActs = agent && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
+      return { method: 'PUT', path, headers: confirm, body: { binding, model, agent, agentTools, agentToolHashes, agentActs } }
     }
     case 'clear':
       return { method: 'DELETE', path, headers: confirm }
@@ -53,13 +64,14 @@ export function asksFor(delegable) {
 }
 
 // toolOptions reads the tools of an agent that the server offers: each is
-// { name, writes }. writes marks a tool that may write, send or spend; a
-// tool not known to only read counts as one.
+// { name, writes, hash }. writes marks a tool that may write, send or spend;
+// a tool not known to only read counts as one. hash digests the tool as the
+// person sees it, and goes back with a save.
 export function toolOptions(choices) {
   const out = []
   const seen = new Set()
   for (const c of Array.isArray(choices) ? choices : []) {
-    const tool = typeof c === 'string' ? { name: c, writes: true } : { name: name(c?.name), writes: c?.writes !== false }
+    const tool = typeof c === 'string' ? { name: c, writes: true, hash: '' } : { name: name(c?.name), writes: c?.writes !== false, hash: name(c?.hash) }
     if (!tool.name || seen.has(tool.name)) continue
     seen.add(tool.name)
     out.push(tool)
@@ -72,6 +84,13 @@ export function toolOptions(choices) {
 export function allowedTools(choices, allowed) {
   const have = new Set(toolOptions(choices).map(c => c.name))
   return [...new Set((Array.isArray(allowed) ? allowed : []).filter(x => have.has(x)))].sort()
+}
+
+// unchangedTools names the tools that are in both lists with the same hash:
+// the tools that are still as the person saw them.
+export function unchangedTools(before, after) {
+  const was = new Map(toolOptions(before).map(t => [t.name, t.hash]))
+  return new Set(toolOptions(after).filter(t => t.hash && was.get(t.name) === t.hash).map(t => t.name))
 }
 
 // defaultTools is what a newly picked agent starts with: the tools that only

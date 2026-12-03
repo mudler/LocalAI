@@ -1454,6 +1454,7 @@
     "agentGone": "L'agent choisi n'existe plus, ses exécutions sont donc refusées. Choisissez-en un autre ou aucun.",
     "reconfirm": "Quelque chose a changé depuis votre choix : les outils de l'agent ou ce qu'il a le droit de faire. Ses exécutions ne gardent que ce que vous avez confirmé. Vérifiez les outils et enregistrez à nouveau.",
     "toolsChanged": "Ces outils ont changé et sont désactivés :",
+    "stale": "L'agent a changé pendant que cette page était ouverte : ses outils ou ce qu'il a le droit de faire. Rien n'a été enregistré. Vérifiez les outils et enregistrez à nouveau.",
     "agentNote": "Il s'exécute en votre nom, avec le modèle et les instructions de l'agent. Ses exécutions comptent dans votre usage et votre quota et apparaissent dans l'historique de l'agent, où vous pouvez les arrêter.",
     "save": "Enregistrer",
     "stop": "Arrêter",

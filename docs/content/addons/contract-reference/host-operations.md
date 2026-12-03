@@ -326,7 +326,8 @@ its model calls count against the person's usage and quota.
   does not run, also in a run that is going. A tool that the agent gains later
   is off until the person ticks it. Each ticked tool is kept with who serves it
   (the model's MCP servers and their configuration, an MCP connector, an
-  add-on or the host) and a digest of its name, description and schema. A tool
+  add-on or the host) and a digest of its name, description, schema and
+  whether it only reads. A tool
   whose source or definition changed since, such as another server that now
   serves the same name, is off until the person confirms the choice again. A tool the agent
   itself does not have cannot be ticked. Sub-agents, loops and the tool
@@ -384,8 +385,8 @@ process that runs the add-on, like the rate window of `connector.notify`; the
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes}`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools}`; each may be empty, all empty clear it. The write replaces the whole delegation |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 
 A change needs the person's own browser session (`X-LocalAI-Confirm` set to the

@@ -153,10 +153,11 @@ var _ = Describe("the delegation routes", func() {
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, r)
 		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
-		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{{Name: "crm_lookup", Writes: true}, {Name: "web_search"}}), "the source stays on the server")
+		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{{Name: "crm_lookup", Writes: true, Hash: "c1"}, {Name: "web_search", Hash: "s1"}}), "the source stays on the server")
+		Expect(out.ToolActs).To(Equal([]string{"act.spend"}))
 		Expect(rec.Body.String()).NotTo(ContainSubstring("mcp:m:crm"))
 
-		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"]}`)
+		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]}`)
 		Expect(code).To(Equal(200), body)
 		Expect(out.Agent).To(Equal("ag1"))
 		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
@@ -181,7 +182,7 @@ var _ = Describe("the delegation routes", func() {
 	})
 
 	It("asks the caller to confirm again when an allowed tool changed or the agent gained a grant", func() {
-		code, _, body := req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"]}`)
+		code, _, body := req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"],"agentToolHashes":{"crm_lookup":"c1","web_search":"s1"},"agentActs":["act.spend"]}`)
 		Expect(code).To(Equal(200), body)
 
 		// Another server now serves crm_lookup: it is a different tool.
@@ -198,9 +199,9 @@ var _ = Describe("the delegation routes", func() {
 		Expect(out.ToolsChanged).To(Equal([]string{"web_search"}))
 		Expect(out.Reconfirm).To(BeTrue())
 
-		// Saving again takes the tool as it is now.
-		code, out, _ = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"]}`)
-		Expect(code).To(Equal(200))
+		// Saving again takes the tool as the caller sees it now.
+		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"],"agentToolHashes":{"crm_lookup":"c1","web_search":"s2"},"agentActs":["act.spend"]}`)
+		Expect(code).To(Equal(200), body)
 		Expect(out.Reconfirm).To(BeFalse())
 		Expect(out.ToolsChanged).To(BeEmpty())
 
@@ -212,6 +213,27 @@ var _ = Describe("the delegation routes", func() {
 		d, _, _ := store.Get(context.Background(), owner, "runner")
 		Expect(d.AgentActs).To(Equal([]string{"act.spend"}), "until the caller saves again")
 	})
+
+	DescribeTable("refuses a save of tools or grants other than those the agent has now, and keeps the choice",
+		func(body string) {
+			code, _, b := req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]}`)
+			Expect(code).To(Equal(200), b)
+			// The agent is edited while the page is open.
+			ag1.Tools[1].Hash = "s2"
+			ag1.Tools[0].Hash = "c2"
+			ag1.Acts = []string{"act.spend", "act.send"}
+			code, _, b = req(http.MethodPut, "runner", body)
+			Expect(code).To(Equal(409), b)
+			Expect(b).To(ContainSubstring(ChoiceChanged))
+			d, _, _ := store.Get(context.Background(), owner, "runner")
+			Expect(d.AgentTools).To(Equal([]delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s1"}}))
+			Expect(d.AgentActs).To(Equal([]string{"act.spend"}))
+		},
+		Entry("a tool whose definition the caller did not see", `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend","act.send"]}`),
+		Entry("a tool with no hash of what the caller saw", `{"agent":"ag1","agentTools":["crm_lookup"],"agentActs":["act.spend","act.send"]}`),
+		Entry("grants the caller did not see", `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s2"},"agentActs":["act.spend"]}`),
+		Entry("no grants seen at all", `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s2"}}`),
+	)
 
 	DescribeTable("refuses an agent or a tool that is not the caller's to give, and stores nothing",
 		func(id, body string) {
