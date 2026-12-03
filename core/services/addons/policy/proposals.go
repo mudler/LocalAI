@@ -1062,9 +1062,11 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		rec := &proposalRecord{ID: request.OperationID, Actor: actor, AddonID: key.AddonID, ResourceID: key.ResourceID, Generation: request.Generation,
 			Action: string(action), Arguments: args, Revision: preview.Revision, Effects: eff, State: gateway.ProposalPending, CreatedAt: created, ExpiresAt: expires}
 		rec.ChatOutputs = ct.def.ChatOutputs
-		if rec.ChatOutputs {
-			rec.Chat, _ = hostops.BindingOf(ctx)
-		}
+		// The chat of the preview is kept for every proposal, not only for
+		// chat outputs: the apply runs later, often from a browser confirm
+		// that carries no chat, and must keep the workspace access of the
+		// chat that proposed it.
+		rec.Chat, _ = hostops.BindingOf(ctx)
 		if credentialed {
 			rec.Credentialed = true
 			rec.ConnectionID, rec.ConnectionName = grant.BindingID, grant.BindingName
@@ -1092,6 +1094,17 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		return e
 	})
 	return out, err
+}
+
+// withProposalChat binds the apply to the chat that proposed the change. The
+// host operations of the add-on then act with that chat's access, as the
+// preview did, whoever confirms and from where. The stored chat wins over one
+// the confirming caller carries. A proposal that no chat made runs unbound.
+func withProposalChat(ctx context.Context, chat hostops.Binding) context.Context {
+	if !chat.Valid() {
+		return ctx
+	}
+	return hostops.WithBinding(ctx, chat)
 }
 
 // credentialRefusal is the credential source's refusal after a rejected
@@ -1782,7 +1795,7 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		if r.Action == createAction {
 			defer b.trackCreateProgress(actor, &r)()
 		}
-		receipt, err = instance.Client.Apply(applyCtx, env, r.Revision)
+		receipt, err = instance.Client.Apply(withProposalChat(applyCtx, r.Chat), env, r.Revision)
 		if err == nil && r.ChatOutputs && receipt.State == contract.ReceiptCommitted {
 			env.Request = wire
 			env.Authority.Scope = "output"
