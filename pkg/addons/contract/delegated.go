@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: MIT
+package contract
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// The delegated host operations let an add-on act for one person with no
+// request of that person in progress: send them a message on the connector
+// binding they chose, read the answers to its buttons, and run the model they
+// chose. The authority is the person's delegation, a record that only the
+// person makes in their own browser session. The add-on names it by an opaque
+// ID and never names the person, the binding or the owner.
+const (
+	// DelegationGetOp returns the delegation of the person of a live request.
+	DelegationGetOp = "delegation.get"
+	// ConnectorNotifyOp sends a message to the delegated binding.
+	ConnectorNotifyOp = "connector.notify"
+	// ConnectorActionsOp returns the taps and reply words on the actions of
+	// the add-on's messages.
+	ConnectorActionsOp = "connector.actions"
+	// ModelChatOp runs one chat completion with the delegated model.
+	ModelChatOp = "model.chat"
+)
+
+// DelegatedOps are the operations whose authority is a delegation. The owner
+// of a delegation is asked to choose a binding for the first three and a
+// model for the last.
+var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp}
+
+// Limits of the delegated operations.
+const (
+	MaxNotifyText          = 4000
+	MaxNotifyActionID      = 32
+	DefaultNotifyExpiry    = 86400
+	MinNotifyExpiry        = 60
+	MaxNotifyExpiry        = 7 * 86400
+	MaxActionsWait         = 20
+	MaxActionsLimit        = 50
+	DefaultActionsLimit    = 20
+	MaxChatMessages        = 256
+	MaxChatTools           = 64
+	MaxChatTokens          = 32768
+	DelegatedActionsPrefix = "addon:"
+)
+
+var (
+	notifyActionID = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	delegationID   = regexp.MustCompile(`^dlg_[a-z2-7]{20}$`)
+)
+
+// ValidDelegationID reports whether id has the shape of a delegation ID.
+func ValidDelegationID(id string) bool { return delegationID.MatchString(id) }
+
+// DelegationView is the result of DelegationGetOp. Delegation is empty when
+// the person chose nothing for the add-on.
+type DelegationView struct {
+	Delegation string             `json:"delegation"`
+	Binding    *DelegationBinding `json:"binding"`
+	Model      string             `json:"model"`
+}
+
+// DelegationBinding names a binding as an add-on may see it. Buttons tells
+// whether the kind shows actions as buttons; otherwise the message carries
+// the words to reply with.
+type DelegationBinding struct {
+	ID      string `json:"id,omitempty"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Buttons bool   `json:"buttons,omitempty"`
+}
+
+// NotifyRequest is the argument object of ConnectorNotifyOp.
+type NotifyRequest struct {
+	Delegation       string          `json:"delegation,omitempty"`
+	Text             string          `json:"text"`
+	Actions          []MessageAction `json:"actions,omitempty"`
+	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
+}
+
+// NotifyResult is the result of ConnectorNotifyOp. Queued says that the
+// binding was at its limit and the message waits to be sent.
+type NotifyResult struct {
+	Delegation   string `json:"delegation"`
+	Notification string `json:"notification"`
+	Queued       bool   `json:"queued"`
+	Buttons      bool   `json:"buttons"`
+}
+
+// Validate checks a notify request and fills the default expiry.
+func (r *NotifyRequest) Validate() error {
+	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
+		return errors.New("delegation")
+	}
+	if !notifyText(r.Text) {
+		return fmt.Errorf("text must be 1 to %d characters without control characters", MaxNotifyText)
+	}
+	if len(r.Actions) > MaxMessageActions {
+		return fmt.Errorf("actions: at most %d", MaxMessageActions)
+	}
+	seen := map[string]bool{}
+	labels := map[string]bool{}
+	for _, a := range r.Actions {
+		if len(a.ID) == 0 || len(a.ID) > MaxNotifyActionID || !notifyActionID.MatchString(a.ID) || seen[a.ID] {
+			return errors.New("actions: each needs a unique id of letters, digits, '.', '_' or '-', at most 32")
+		}
+		seen[a.ID] = true
+		if !plainText(a.Label, MaxActionLabel) {
+			return fmt.Errorf("actions: each needs a label of at most %d characters", MaxActionLabel)
+		}
+		w := ReplyWord(a.Label)
+		if w == "" || labels[w] {
+			return errors.New("actions: the labels must differ")
+		}
+		labels[w] = true
+	}
+	switch {
+	case r.ExpiresInSeconds == 0:
+		r.ExpiresInSeconds = DefaultNotifyExpiry
+	case r.ExpiresInSeconds < MinNotifyExpiry || r.ExpiresInSeconds > MaxNotifyExpiry:
+		return fmt.Errorf("expiresInSeconds must be %d to %d", MinNotifyExpiry, MaxNotifyExpiry)
+	}
+	return nil
+}
+
+// ReplyWord is the form of a label, or of a reply, that the host compares: it
+// lower-cases the text, trims spaces and end punctuation, and joins the inner
+// spaces. A reply matches an action when both give the same word.
+func ReplyWord(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimRight(s, ".!?")
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// notifyText allows line breaks and tabs, and no other control or format
+// character, so a message cannot hide text from the person who reads it.
+func notifyText(s string) bool {
+	n := utf8.RuneCountInString(s)
+	if !utf8.ValidString(s) || n == 0 || n > MaxNotifyText || strings.TrimSpace(s) == "" {
+		return false
+	}
+	for _, r := range s {
+		if r == '\n' || r == '\t' {
+			continue
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// ActionsRequest is the argument object of ConnectorActionsOp.
+type ActionsRequest struct {
+	WaitSeconds int `json:"waitSeconds,omitempty"`
+	Limit       int `json:"limit,omitempty"`
+}
+
+// Validate checks the request and fills the default limit.
+func (r *ActionsRequest) Validate() error {
+	if r.WaitSeconds < 0 || r.WaitSeconds > MaxActionsWait {
+		return fmt.Errorf("waitSeconds must be 0 to %d", MaxActionsWait)
+	}
+	switch {
+	case r.Limit == 0:
+		r.Limit = DefaultActionsLimit
+	case r.Limit < 1 || r.Limit > MaxActionsLimit:
+		return fmt.Errorf("limit must be 1 to %d", MaxActionsLimit)
+	}
+	return nil
+}
+
+// ActionEvent is one answer to an action of a message the add-on sent. Via
+// is "button" for a tap and "reply" for a reply word.
+type ActionEvent struct {
+	Notification string            `json:"notification"`
+	Action       string            `json:"action"`
+	Delegation   string            `json:"delegation"`
+	Binding      DelegationBinding `json:"binding"`
+	Sender       ActionSender      `json:"sender"`
+	Via          string            `json:"via"`
+	At           string            `json:"at"`
+}
+
+// ActionSender is who answered, as the platform names them.
+type ActionSender struct {
+	ID       string `json:"id"`
+	Name     string `json:"name,omitempty"`
+	Username string `json:"username,omitempty"`
+}
+
+// ActionsResult is the result of ConnectorActionsOp.
+type ActionsResult struct {
+	Actions []ActionEvent `json:"actions"`
+}
+
+// ChatRequest is the argument object of ModelChatOp. Messages, Tools,
+// ToolChoice and ResponseFormat have the shapes of the OpenAI chat
+// completion API; the host checks their outer shape and the model route
+// checks the rest. Model, when given, must be the delegated model.
+type ChatRequest struct {
+	Delegation     string            `json:"delegation,omitempty"`
+	Model          string            `json:"model,omitempty"`
+	Messages       []json.RawMessage `json:"messages"`
+	Tools          []json.RawMessage `json:"tools,omitempty"`
+	ToolChoice     json.RawMessage   `json:"tool_choice,omitempty"`
+	ResponseFormat json.RawMessage   `json:"response_format,omitempty"`
+	MaxTokens      int               `json:"max_tokens,omitempty"`
+	Temperature    *float64          `json:"temperature,omitempty"`
+	TopP           *float64          `json:"top_p,omitempty"`
+	Stop           json.RawMessage   `json:"stop,omitempty"`
+	Seed           *int64            `json:"seed,omitempty"`
+}
+
+// Validate checks the outer shape of a chat request.
+func (r ChatRequest) Validate() error {
+	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
+		return errors.New("delegation")
+	}
+	if len(r.Messages) == 0 || len(r.Messages) > MaxChatMessages {
+		return fmt.Errorf("messages: 1 to %d", MaxChatMessages)
+	}
+	for _, m := range r.Messages {
+		var probe struct {
+			Role string `json:"role"`
+		}
+		if json.Unmarshal(m, &probe) != nil {
+			return errors.New("messages: each must be an object with a role")
+		}
+		switch probe.Role {
+		case "system", "user", "assistant", "tool":
+		default:
+			return errors.New("messages: role must be system, user, assistant or tool")
+		}
+	}
+	if len(r.Tools) > MaxChatTools {
+		return fmt.Errorf("tools: at most %d", MaxChatTools)
+	}
+	for _, t := range r.Tools {
+		var probe struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(t, &probe) != nil || probe.Type != "function" {
+			return errors.New("tools: each must be an object of type function")
+		}
+	}
+	if r.MaxTokens < 0 || r.MaxTokens > MaxChatTokens {
+		return fmt.Errorf("max_tokens: 0 to %d", MaxChatTokens)
+	}
+	if len(r.ResponseFormat) > 0 {
+		var probe struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(r.ResponseFormat, &probe) != nil || (probe.Type != "text" && probe.Type != "json_object" && probe.Type != "json_schema") {
+			return errors.New("response_format: type must be text, json_object or json_schema")
+		}
+	}
+	return nil
+}
+
+// ChatResult is the result of ModelChatOp: the first choice of the answer.
+type ChatResult struct {
+	Delegation   string          `json:"delegation"`
+	Model        string          `json:"model"`
+	Message      json.RawMessage `json:"message" swaggertype:"object"`
+	FinishReason string          `json:"finish_reason"`
+	Usage        json.RawMessage `json:"usage,omitempty" swaggertype:"object"`
+}

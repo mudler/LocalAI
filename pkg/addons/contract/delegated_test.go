@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MIT
+package contract
+
+import (
+	"encoding/json"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("Delegated host operations", func() {
+	It("checks the text, the actions and the expiry of a notify request", func() {
+		r := NotifyRequest{Text: "Build failed", Actions: []MessageAction{{ID: "retry", Label: "Retry"}, {ID: "ignore", Label: "Ignore"}}}
+		Expect(r.Validate()).To(Succeed())
+		Expect(r.ExpiresInSeconds).To(Equal(DefaultNotifyExpiry))
+
+		for _, bad := range []NotifyRequest{
+			{Text: ""},
+			{Text: "   "},
+			{Text: strings.Repeat("x", MaxNotifyText+1)},
+			{Text: "hidden‮text"},
+			{Text: "bell\x07"},
+			{Text: "ok", Delegation: "someone-else"},
+			{Text: "ok", Actions: []MessageAction{{ID: "a", Label: "Yes"}, {ID: "a", Label: "No"}}},
+			{Text: "ok", Actions: []MessageAction{{ID: "a", Label: "Yes"}, {ID: "b", Label: "yes!"}}},
+			{Text: "ok", Actions: []MessageAction{{ID: "a b", Label: "Yes"}}},
+			{Text: "ok", Actions: []MessageAction{{ID: strings.Repeat("a", MaxNotifyActionID+1), Label: "Yes"}}},
+			{Text: "ok", Actions: []MessageAction{{ID: "a", Label: ""}}},
+			{Text: "ok", Actions: make([]MessageAction, MaxMessageActions+1)},
+			{Text: "ok", ExpiresInSeconds: MinNotifyExpiry - 1},
+			{Text: "ok", ExpiresInSeconds: MaxNotifyExpiry + 1},
+		} {
+			Expect(bad.Validate()).To(HaveOccurred(), "%+v", bad)
+		}
+		ok := NotifyRequest{Text: "line one\nline two\ttab", Delegation: "dlg_abcdefghijklmnopqrst", ExpiresInSeconds: MinNotifyExpiry}
+		Expect(ok.Validate()).To(Succeed())
+	})
+
+	It("compares reply words without case, spaces or end punctuation", func() {
+		Expect(ReplyWord("  Snooze   Later! ")).To(Equal("snooze later"))
+		Expect(ReplyWord("OK.")).To(Equal("ok"))
+	})
+
+	It("bounds the wait and the limit of an actions request", func() {
+		r := ActionsRequest{}
+		Expect(r.Validate()).To(Succeed())
+		Expect(r.Limit).To(Equal(DefaultActionsLimit))
+		Expect((&ActionsRequest{WaitSeconds: MaxActionsWait + 1}).Validate()).To(HaveOccurred())
+		Expect((&ActionsRequest{Limit: MaxActionsLimit + 1}).Validate()).To(HaveOccurred())
+		Expect((&ActionsRequest{WaitSeconds: -1}).Validate()).To(HaveOccurred())
+	})
+
+	It("checks the outer shape of a chat request", func() {
+		msg := json.RawMessage(`{"role":"user","content":"hi"}`)
+		tool := json.RawMessage(`{"type":"function","function":{"name":"f","parameters":{"type":"object"}}}`)
+		Expect(ChatRequest{Messages: []json.RawMessage{msg}, Tools: []json.RawMessage{tool}, ResponseFormat: json.RawMessage(`{"type":"json_schema","json_schema":{"name":"x","schema":{"type":"object"}}}`)}.Validate()).To(Succeed())
+		Expect(ChatRequest{}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{json.RawMessage(`{"role":"owner"}`)}}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{json.RawMessage(`"text"`)}}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{msg}, Tools: []json.RawMessage{json.RawMessage(`{"type":"code"}`)}}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{msg}, ResponseFormat: json.RawMessage(`{"type":"xml"}`)}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{msg}, MaxTokens: MaxChatTokens + 1}.Validate()).To(HaveOccurred())
+		Expect(ChatRequest{Messages: []json.RawMessage{msg}, Delegation: "x"}.Validate()).To(HaveOccurred())
+	})
+
+	It("knows the shape of a delegation ID", func() {
+		Expect(ValidDelegationID("dlg_abcdefghijklmnopqrst")).To(BeTrue())
+		Expect(ValidDelegationID("dlg_ABCDEFGHIJKLMNOPQRST")).To(BeFalse())
+		Expect(ValidDelegationID("user-1")).To(BeFalse())
+	})
+
+	It("keeps the argument names clear of identity and authority names", func() {
+		for _, name := range []string{"delegation", "text", "actions", "expiresInSeconds", "waitSeconds", "limit", "model", "messages", "tools", "tool_choice", "response_format", "max_tokens", "temperature", "top_p", "stop", "seed"} {
+			Expect(ForbiddenToolProperty(name)).To(BeFalse(), name)
+		}
+	})
+})
