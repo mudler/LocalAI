@@ -898,7 +898,9 @@
           "a zero-retention request keeps nothing",
           "a request with an unknown level keeps nothing",
           "accepts the known levels and refuses any other value",
-          "is a host feature level of its own"
+          "is a host feature level of its own",
+          "requires featureLevel 16 for chatFiles on a write tool, and a level 15 host refuses it",
+          "keeps chatFiles out of a host that does not know it: an unknown key is refused"
         ]
       },
       {
@@ -3066,7 +3068,15 @@
       "rejects unsafe output names, excessive counts and missing handles without trusting payload paths",
       "releases the live claim when the executing transition fails",
       "confirmed in chat",
-      "immediate"
+      "immediate",
+      "applies with the binding of the chat that proposed it, when the browser confirms",
+      "keeps the binding of the proposing chat over one the confirming caller carries",
+      "applies without a binding a proposal that no chat made",
+      "marks the apply of a chatFiles tool that a chat proposed, for that chat",
+      "does not mark a chatFiles tool that no chat proposed",
+      "does not mark a write tool without chatFiles",
+      "keeps the proposing chat when a person confirms a held call later, in another chat",
+      "keeps the mark of a stored proposal across a restart of the broker"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -3394,7 +3404,15 @@
           "rejects unsafe output names, excessive counts and missing handles without trusting payload paths",
           "releases the live claim when the executing transition fails",
           "failed transfer",
-          "verified transfer"
+          "verified transfer",
+          "applies with the binding of the chat that proposed it, when the browser confirms",
+          "keeps the binding of the proposing chat over one the confirming caller carries",
+          "applies without a binding a proposal that no chat made",
+          "marks the apply of a chatFiles tool that a chat proposed, for that chat",
+          "does not mark a chatFiles tool that no chat proposed",
+          "does not mark a write tool without chatFiles",
+          "keeps the proposing chat when a person confirms a held call later, in another chat",
+          "keeps the mark of a stored proposal across a restart of the broker"
         ]
       },
       {
@@ -6968,7 +6986,21 @@
       "refuses a call that no chat made",
       "refuses an escape from the output folder",
       "keeps the protections of the destination",
-      "leaves the output path unreachable when the host sets no opener"
+      "leaves the output path unreachable when the host sets no opener",
+      "saves a new file into the folder of an unscoped chat",
+      "saves into the chat folder of a scoped chat, never into the agent's folder",
+      "never replaces a file: a taken name gives the new file another name",
+      "refuses an overwrite, a version, or a path outside the chat folder",
+      "takes a file name only",
+      "refuses an apply that is not marked, as before",
+      "refuses a marked request that is no apply, or that no chat made",
+      "refuses a chat of another user, or a chat the host does not know",
+      "refuses a chat folder import of a call that no chat made",
+      "needs the grant of workspace.import",
+      "needs the chats feature of the actor",
+      "keeps the act route of an action as it was",
+      "lets only an act operation run under the apply of a chat's write tool",
+      "never marks a leased or a mixed entry"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
