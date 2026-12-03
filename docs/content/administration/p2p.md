@@ -480,9 +480,14 @@ Each frontend needs its own identity key. The key is in
 `<data path>/p2p/identity.key` unless `--p2p-identity` names another file.
 Frontends that share a data path (one volume mounted by several replicas, which
 Files needs when there is no S3 storage) share that key and so one peer ID. A
-frontend that starts a host checks this in the database: when another frontend
-already runs that peer ID, it does not start P2P and the status of P2P says why.
-Only one frontend then runs P2P. To run P2P on every frontend, give each one its
+frontend takes a lock on its peer ID in the database before it starts a host:
+when another frontend already holds it, it does not start P2P, the status of P2P
+says why, and it tries again later, every 10 seconds at first and then less
+often, up to every 5 minutes. So when the frontend that runs P2P stops, another
+one takes over. While a host runs, its frontend checks the lock every 15
+seconds; when the lock is lost (for example after the database session ends),
+the host stops at once and starts again once the lock can be taken. Only one
+frontend then runs P2P. To run P2P on every frontend, give each one its
 own `--p2p-identity`, on a disk of its own or at a path that differs per replica,
 and keep that file across restarts: paired devices know a frontend by its peer ID. An invite names the frontend that
 created it, so the device pairs with that frontend. Devices and invites are in the
