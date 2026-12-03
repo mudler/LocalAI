@@ -91,6 +91,16 @@ type Handler func(ctx context.Context, call Call) (json.RawMessage, error)
 // arguments.
 const ScopeInbound = "inbound"
 
+// ScopeDelegated is the authorization class of an operation that an add-on
+// makes for one person who delegated it something: a binding to write to or
+// a model to run. Like an inbound operation it needs no live request and the
+// broker checks no feature, because a background call has no actor. The
+// handler finds its authority in the person's delegation (see
+// DelegatedHost), never in the arguments. When the operation ID names a live
+// request of a person, Call.Actor is that person, so the handler can find
+// their delegation and refuse one of somebody else.
+const ScopeDelegated = "delegated"
+
 const (
 	// backgroundPerAddon bounds the results of background calls the host
 	// remembers for one add-on.
@@ -215,10 +225,13 @@ func (b *Broker) Register(s Spec) error {
 	if !contract.ValidHostOp(s.Op) {
 		return fmt.Errorf("host operation %q: malformed name", s.Op)
 	}
-	if s.Scope != "read" && s.Scope != "apply" && s.Scope != "act" && s.Scope != ScopeInbound {
-		return fmt.Errorf("host operation %q: scope must be read, apply, act or %s", s.Op, ScopeInbound)
+	if s.Scope != "read" && s.Scope != "apply" && s.Scope != "act" && s.Scope != ScopeInbound && s.Scope != ScopeDelegated {
+		return fmt.Errorf("host operation %q: scope must be read, apply, act, %s or %s", s.Op, ScopeInbound, ScopeDelegated)
 	}
-	if s.Handler == nil || (s.Feature == "" && s.Scope != ScopeInbound && !s.System) {
+	if s.Scope == ScopeDelegated && (s.Feature != "" || s.Admin || s.System || s.ChatFiles || s.Idempotent) {
+		return fmt.Errorf("host operation %q: a delegated operation finds its authority in the delegation alone", s.Op)
+	}
+	if s.Handler == nil || (s.Feature == "" && s.Scope != ScopeInbound && s.Scope != ScopeDelegated && !s.System) {
 		return fmt.Errorf("host operation %q: feature and handler are required", s.Op)
 	}
 	if s.ChatFiles && s.Scope != "act" {
@@ -389,6 +402,10 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		}
 		if spec.Scope == ScopeInbound {
 			b.serveInbound(w, r, spec, addonID, req)
+			return
+		}
+		if spec.Scope == ScopeDelegated {
+			b.serveDelegated(w, r, spec, addonID, req)
 			return
 		}
 		if spec.System && b.systemOff != "" {
@@ -591,6 +608,48 @@ func (b *Broker) serveBackground(w http.ResponseWriter, r *http.Request, spec Sp
 	ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 	defer cancel()
 	result, err := b.run(ctx, spec, Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Credential: credential, Uncommitted: uncommitted})
+	answer(w, result, err)
+}
+
+// serveDelegated runs a delegated operation. The caller checked the
+// credential of the incarnation and the grant. A live request of a person
+// lends its actor; a job lease, a paired client and an ID the host holds
+// nothing under make a background call with no actor, which counts against
+// the background bound of the add-on.
+func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spec, addonID string, req contract.HostRequest) {
+	if len(req.OperationID) > backgroundIDBytes {
+		refuse(w, http.StatusBadRequest, contract.HostBadRequest, "operation ID too long")
+		return
+	}
+	args, err := checkArguments(req.Arguments)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, contract.HostBadRequest, err.Error())
+		return
+	}
+	got := b.inflight.find(addonID, req.OperationID)
+	var actor contract.Actor
+	if got.ok && !got.leased && !strings.HasPrefix(got.env.Authority.Actor.CredentialID, contract.ClientCredentialPrefix) {
+		actor = got.env.Authority.Actor
+	} else {
+		b.mu.Lock()
+		full := b.running[addonID] >= backgroundRunning
+		if !full {
+			b.running[addonID]++
+		}
+		b.mu.Unlock()
+		if full {
+			refuse(w, http.StatusConflict, contract.HostConflict, "too many background calls run")
+			return
+		}
+		defer func() {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.running[addonID]--
+		}()
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
+	defer cancel()
+	result, err := b.run(ctx, spec, Call{AddonID: addonID, OperationID: req.OperationID, Actor: actor, Arguments: args, Lease: got.leased})
 	answer(w, result, err)
 }
 

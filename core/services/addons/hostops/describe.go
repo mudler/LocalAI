@@ -64,6 +64,10 @@ var descriptions = map[string]description{
 	"events.emit":            {"Report changes", "Tell your watches when something in the add-on is added, changed or removed.", RiskRead},
 	"events.subscribe":       {"React to events", "Receive the events of other add-ons that it subscribes to, with the data of each event.", RiskRead},
 	"client.list":            {"List paired clients", "List the names of the paired clients that may use this add-on.", RiskRead},
+	"delegation.get":         {"See your choices", "See which connection and model you chose for the add-on.", RiskRead},
+	"connector.notify":       {"Message you", "Send you messages, with buttons, on the connection you choose for the add-on, also when you are not using it.", RiskNetwork},
+	"connector.actions":      {"Read your answers", "Read which button of its messages you or an allowed sender tapped.", RiskRead},
+	"model.chat":             {"Use your model", "Run the model you choose for the add-on, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
 }
 
 // DescribeOperation gives the short title, one plain sentence and the risk word of a
