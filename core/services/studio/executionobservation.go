@@ -73,6 +73,11 @@ type executionObservation struct {
 	addon     string
 	detail    func() ExecutionDetail
 	provider  ExecutionObserver
+	// backendRuns keeps, by add-on, what runsImages learned from the add-on's
+	// status. backendMu is its own lock: the read it guards is slow, and mu
+	// must stay free.
+	backendMu   sync.Mutex
+	backendRuns map[string]bool
 }
 
 // executionScope borrows existing outer state. Nested consumers must not close

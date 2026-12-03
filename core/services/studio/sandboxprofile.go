@@ -286,13 +286,27 @@ type addonImageStatus struct {
 	} `json:"chat"`
 }
 
+// statusText calls the status tool, in the chat when there is one. Without one
+// the call goes as a provider call: the broker refuses a chat call that names
+// no chat.
+func (s *Service) statusText(ctx context.Context, user, conv, name string, args json.RawMessage) (string, error) {
+	if conv != "" {
+		return s.d.AddonTools.Call(ctx, user, conv, name, args)
+	}
+	caller, ok := s.d.AddonTools.(AddonProviderCaller)
+	if !ok {
+		return "", errors.New("studio: the add-on broker makes no call without a chat")
+	}
+	return caller.CallProvider(ctx, user, name, args)
+}
+
 // imageStatus asks the add-on for the state of its images. An add-on that does
 // not answer leaves the states unknown: the picker still works, without
 // progress.
 func (s *Service) imageStatus(ctx context.Context, user, conv, addon string) addonImageStatus {
 	var out addonImageStatus
 	args, _ := json.Marshal(map[string]string{"conversation": conv})
-	text, err := s.d.AddonTools.Call(ctx, user, conv, roleToolName(addon, "status"), args)
+	text, err := s.statusText(ctx, user, conv, roleToolName(addon, "status"), args)
 	if err != nil {
 		return out
 	}

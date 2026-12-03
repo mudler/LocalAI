@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 
@@ -26,9 +27,25 @@ type profileAddons struct {
 	opts     []contract.ExecutionCall
 	status   string
 	prepared [][4]string
+	probes   int // status reads without a chat
+}
+
+// CallProvider is the call without a chat.
+func (p *profileAddons) CallProvider(_ context.Context, _, name string, _ json.RawMessage) (string, error) {
+	if !strings.HasSuffix(name, "__status") {
+		return "", errors.New("not a status read")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.probes++
+	return p.status, nil
 }
 
 func (p *profileAddons) Call(ctx context.Context, user, conv, name string, args json.RawMessage) (string, error) {
+	// As the real broker: a chat call names its chat.
+	if conv == "" {
+		return "", errors.New("addon tool arguments are invalid")
+	}
 	if strings.HasSuffix(name, "__status") {
 		p.mu.Lock()
 		defer p.mu.Unlock()

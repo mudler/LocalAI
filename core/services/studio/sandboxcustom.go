@@ -5,6 +5,7 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
@@ -37,15 +38,22 @@ const customUnreadable = "the custom profiles cannot be read now"
 // custom profile: the host backend runs none, and off runs nothing. A backend
 // that cannot be told counts as one that can, because the add-on falls back to
 // base with a notice.
+//
+// It runs when tools are built and at every command, so its answer must be
+// cheap. The execution status is read once in a scope (a turn or a request) and
+// answers for isolated and host. Only when it cannot tell (off, or no chat) is
+// the add-on's status asked, once in a scope and for at most backendProbeWait.
 func (s *Service) runsImages(ctx context.Context, user, addon string) bool {
+	// The status of a turn or a request is reused. Without one there is no
+	// chat, and the read must still happen inside a scope.
+	scope, scoped := ctx.Value(executionObservationKey{}).(*executionObservation)
+	if !scoped || scope.user != user {
+		var done func()
+		ctx, done = s.executionScope(ctx, user, "")
+		defer done()
+		scope, _ = ctx.Value(executionObservationKey{}).(*executionObservation)
+	}
 	if iso, ok := s.d.AddonTools.(CommandIsolation); ok {
-		// The status of a turn or a request is reused. Without one there is no
-		// chat, and the read must still happen inside a scope.
-		if _, scoped := ctx.Value(executionObservationKey{}).(*executionObservation); !scoped {
-			var done func()
-			ctx, done = s.executionScope(ctx, user, "")
-			defer done()
-		}
 		switch iso.Isolation(ctx, user, addon) {
 		case "isolated":
 			return true
@@ -53,11 +61,26 @@ func (s *Service) runsImages(ctx context.Context, user, addon string) bool {
 			return false
 		}
 	}
-	// The execution status is per chat, so without one (the agent editor, the
-	// administrator's view) the add-on's own status names its backend.
-	st := s.imageStatus(ctx, user, "", addon)
-	return st.Active != "host" && st.Setting != "off"
+	scope.backendMu.Lock()
+	defer scope.backendMu.Unlock()
+	if runs, known := scope.backendRuns[addon]; known {
+		return runs
+	}
+	probe, cancel := context.WithTimeout(ctx, backendProbeWait)
+	defer cancel()
+	// No chat is named: the backend is the same for all of them.
+	st := s.imageStatus(probe, user, "", addon)
+	runs := st.Active != "host" && st.Setting != "off"
+	if scope.backendRuns == nil {
+		scope.backendRuns = map[string]bool{}
+	}
+	scope.backendRuns[addon] = runs
+	return runs
 }
+
+// backendProbeWait bounds the status read of runsImages. Past it the backend is
+// unknown.
+const backendProbeWait = 3 * time.Second
 
 // customOf returns the definition of id when it is a custom profile. A profile
 // the provider ships wins over a custom one with its ID.

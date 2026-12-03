@@ -276,6 +276,29 @@ var _ = Describe("custom sandbox profiles", func() {
 		Expect(ids(list)).To(ContainElement("golang"))
 	})
 
+	It("does not read the status again for each command of a turn when the isolation is not known", func() {
+		probesFor := func(commands int) int {
+			GinkgoHelper()
+			r := rig(true, func(workspace.Actor, string) []studiotest.ToolStep {
+				steps := []studiotest.ToolStep{}
+				for range commands {
+					steps = append(steps, studiotest.ToolStep{Tool: "bash", Args: `{"command":"true"}`})
+				}
+				return append(steps, studiotest.ToolStep{Say: "ok"})
+			})
+			r.fa.mode = ""
+			id := create(r.svc, alice)
+			r.run(alice, id)
+			r.fa.mu.Lock()
+			defer r.fa.mu.Unlock()
+			Expect(r.fa.opts).To(HaveLen(commands))
+			return r.fa.probes
+		}
+		one := probesFor(1)
+		Expect(one).To(BeNumerically("<=", 2))
+		Expect(probesFor(5)).To(Equal(one))
+	})
+
 	It("shows base, with the reason, while the list cannot be read", func() {
 		r := rig(true, func(workspace.Actor, string) []studiotest.ToolStep {
 			return []studiotest.ToolStep{{Tool: "sandbox_profile", Args: `{"action":"list"}`},
