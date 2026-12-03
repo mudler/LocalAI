@@ -69,7 +69,12 @@
       "send-draft": "이메일 보내기",
       "create-calendar-event": "캘린더 일정 만들기",
       "create-task": "할 일 만들기",
-      "complete-task": "할 일 완료"
+      "complete-task": "할 일 완료",
+      "update-calendar-event": "일정 수정",
+      "delete-calendar-event": "일정 삭제",
+      "update-task": "할 일 수정",
+      "delete-task": "할 일 삭제",
+      "reopen-task": "할 일 다시 열기"
     },
     "to": "받는 사람",
     "cc": "참조",
@@ -89,7 +94,17 @@
       "due": "마감일",
       "taskId": "할 일 ID",
       "description": "설명",
-      "note": "Google 캘린더 또는 할 일이 변경됩니다."
+      "note": "Google 캘린더 또는 할 일이 변경됩니다.",
+      "newTitle": "새 제목",
+      "currentStart": "현재 시작",
+      "currentEnd": "현재 종료",
+      "taskListId": "할 일 목록 ID",
+      "eventId": "일정 ID",
+      "currentAttendees": "현재 참석자",
+      "attendees": "변경할 참석자",
+      "sendUpdates": "Google 참석자 알림",
+      "sendAll": "모두에게 보내기",
+      "sendNone": "보내지 않기"
     }
   },
   "agendaNote": "캘린더와 할 일에는 ALL 항목과 선택적 Google 권한이 필요합니다. ALL은 전체 메일함에 대한 접근 권한을 줍니다. Gmail 라벨은 캘린더나 할 일을 제한하지 않습니다. 쓰기 모드도 이들에 적용됩니다."

@@ -73,6 +73,7 @@ func TestAgendaWritesAndStaleTask(t *testing.T) {
 			if r.Header.Get("If-Match") != etag {
 				t.Error("completion did not send the inspected revision")
 			}
+
 			writes++
 			fmt.Fprint(w, `{}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/calendar/v3/calendars/primary/events":
@@ -131,5 +132,154 @@ func TestAgendaWritesAndStaleTask(t *testing.T) {
 	}
 	if rc, err := rt.Apply(ctx, complete, preview.Revision); err != nil || rc.State != contract.ReceiptCommitted || writes != 3 {
 		t.Fatalf("complete task: %+v %v", rc, err)
+	}
+}
+
+func TestAgendaListsAndChanges(t *testing.T) {
+	etag := `"v1"`
+	writes := 0
+	var lastBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/tasks/v1/users/@me/lists":
+			fmt.Fprint(w, `{"items":[{"id":"list1","title":"Team"}],"nextPageToken":"next"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/tasks/v1/lists/list1/tasks":
+			if r.URL.Query().Get("showCompleted") != "true" || r.URL.Query().Get("showHidden") != "true" {
+				t.Error("completed and hidden flags missing")
+			}
+
+			fmt.Fprint(w, `{"items":[{"id":"task1","title":"Work"}]}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/tasks/v1/lists/list1/tasks/task1":
+			_ = json.NewEncoder(w).Encode(map[string]string{"etag": etag, "title": "Work", "status": "completed"})
+		case r.Method == http.MethodGet && r.URL.Path == "/calendar/v3/calendars/primary/events/event1":
+			_ = json.NewEncoder(w).Encode(map[string]any{"etag": etag, "summary": "Meeting", "start": map[string]string{"dateTime": "2026-01-01T10:00:00Z"}, "end": map[string]string{"dateTime": "2026-01-01T11:00:00Z"}, "attendees": []map[string]string{{"email": "old@example.test"}}})
+		case r.Method == http.MethodPatch || r.Method == http.MethodDelete:
+			if r.Header.Get("If-Match") != etag {
+				t.Errorf("missing inspected etag: %q", r.Header.Get("If-Match"))
+			}
+			if strings.Contains(r.URL.Path, "/calendar/") && r.URL.Query().Get("sendUpdates") != "all" {
+				t.Error("calendar notification choice missing")
+			}
+			writes++
+			lastBody = nil
+			if r.Method == http.MethodPatch {
+				if err := json.NewDecoder(r.Body).Decode(&lastBody); err != nil {
+					t.Error(err)
+				}
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	rt := tools.New(gmailapi.New()).WithDataDir(t.TempDir())
+	rt.Calendar.Base, rt.Tasks.Base = srv.URL, srv.URL
+	ctx := context.Background()
+	for _, read := range []contract.Envelope{
+		envFor(token, "ALL", tools.ToolListTaskLists, map[string]any{"label": "ALL"}, tools.ScopeTasksRead),
+		envFor(token, "ALL", tools.ToolListTasks, map[string]any{"label": "ALL", "taskListId": "list1", "showHidden": true}, tools.ScopeTasksRead),
+	} {
+		if _, err := rt.Read(ctx, read); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		tool  string
+		args  map[string]any
+		scope string
+		want  map[string]any
+	}{
+		{tools.ToolUpdateTask, map[string]any{"label": "ALL", "taskListId": "list1", "taskId": "task1", "due": "", "description": "Notes"}, tools.ScopeTasksWrite, map[string]any{"due": nil, "notes": "Notes"}},
+		{tools.ToolReopenTask, map[string]any{"label": "ALL", "taskListId": "list1", "taskId": "task1"}, tools.ScopeTasksWrite, map[string]any{"status": "needsAction"}},
+		{tools.ToolDeleteTask, map[string]any{"label": "ALL", "taskListId": "list1", "taskId": "task1"}, tools.ScopeTasksWrite, nil},
+		{tools.ToolUpdateEvent, map[string]any{"label": "ALL", "eventId": "event1", "title": "Updated", "attendees": []string{"new@example.test"}, "sendUpdates": "all"}, tools.ScopeCalendarWrite, map[string]any{"summary": "Updated"}},
+		{tools.ToolDeleteEvent, map[string]any{"label": "ALL", "eventId": "event1", "sendUpdates": "all"}, tools.ScopeCalendarWrite, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.tool, func(t *testing.T) {
+			env := envFor(token, "ALL", tc.tool, tc.args, tc.scope)
+			env.Request.OperationID = tc.tool
+			preview, err := rt.Preview(ctx, env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(tc.tool, "calendar") && !strings.Contains(string(preview.Summary), "old@example.test") {
+				t.Error("preview omits current attendees")
+			}
+			before := writes
+			etag = `"v2"`
+			if receipt, err := rt.Apply(ctx, env, preview.Revision); err != nil || receipt.State != contract.ReceiptRejected || writes != before {
+				t.Fatalf("stale revision: %+v %v", receipt, err)
+			}
+			env.Request.OperationID += "-fresh"
+			preview, err = rt.Preview(ctx, env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if receipt, err := rt.Apply(ctx, env, preview.Revision); err != nil || receipt.State != contract.ReceiptCommitted || writes != before+1 {
+				t.Fatalf("apply: %+v %v", receipt, err)
+			}
+			for key, value := range tc.want {
+				if got, ok := lastBody[key]; !ok || got != value {
+					t.Errorf("body %s = %v, want %v", key, got, value)
+				}
+			}
+			etag = `"v1"`
+		})
+	}
+}
+
+func TestAgendaCreatesWithAttendeesAndSelectedList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		switch r.URL.Path {
+		case "/calendar/v3/calendars/primary/events":
+			if r.URL.Query().Get("sendUpdates") != "none" {
+				t.Error("notifications should default to none")
+			}
+			people, ok := body["attendees"].([]any)
+			if !ok || len(people) != 1 || people[0].(map[string]any)["email"] != "member@example.test" {
+				t.Errorf("incorrect attendees: %#v", body["attendees"])
+			}
+			fmt.Fprint(w, `{"id":"event1"}`)
+		case "/tasks/v1/lists/list1/tasks":
+			if body["title"] != "Work" {
+				t.Errorf("wrong task: %#v", body)
+			}
+			fmt.Fprint(w, `{"id":"task1"}`)
+		default:
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	rt := tools.New(gmailapi.New()).WithDataDir(t.TempDir())
+	rt.Calendar.Base, rt.Tasks.Base = srv.URL, srv.URL
+	ctx := context.Background()
+	cases := []struct {
+		tool  string
+		args  map[string]any
+		scope string
+	}{
+		{tools.ToolCreateEvent, map[string]any{"label": "ALL", "title": "Meeting", "start": "2026-01-01T10:00:00Z", "end": "2026-01-01T11:00:00Z", "attendees": []string{"member@example.test"}}, tools.ScopeCalendarWrite},
+		{tools.ToolCreateTask, map[string]any{"label": "ALL", "taskListId": "list1", "title": "Work"}, tools.ScopeTasksWrite},
+	}
+	for _, tc := range cases {
+		env := envFor(token, "ALL", tc.tool, tc.args, tc.scope)
+		env.Request.OperationID = tc.tool
+		preview, err := rt.Preview(ctx, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if receipt, err := rt.Apply(ctx, env, preview.Revision); err != nil || receipt.State != contract.ReceiptCommitted {
+			t.Fatalf("%s: %+v %v", tc.tool, receipt, err)
+		}
+	}
+	invalid := envFor(token, "ALL", tools.ToolUpdateEvent, map[string]any{"label": "ALL", "eventId": "event1", "attendees": []string{"x@example.test\nBcc: other@example.test"}}, tools.ScopeCalendarWrite)
+	if _, err := rt.Preview(ctx, invalid); err == nil {
+		t.Fatal("invalid attendee was accepted")
 	}
 }

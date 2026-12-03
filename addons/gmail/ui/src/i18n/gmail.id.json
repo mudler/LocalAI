@@ -69,7 +69,12 @@
       "send-draft": "Kirim email",
       "create-calendar-event": "Buat acara kalender",
       "create-task": "Buat tugas",
-      "complete-task": "Selesaikan tugas"
+      "complete-task": "Selesaikan tugas",
+      "update-calendar-event": "Ubah acara",
+      "delete-calendar-event": "Hapus acara",
+      "update-task": "Ubah tugas",
+      "delete-task": "Hapus tugas",
+      "reopen-task": "Buka kembali tugas"
     },
     "to": "Kepada",
     "cc": "Cc",
@@ -89,7 +94,17 @@
       "due": "Tanggal jatuh tempo",
       "taskId": "ID tugas",
       "description": "Deskripsi",
-      "note": "Ini mengubah Google Kalender atau Tasks Anda."
+      "note": "Ini mengubah Google Kalender atau Tasks Anda.",
+      "newTitle": "Judul baru",
+      "currentStart": "Mulai saat ini",
+      "currentEnd": "Selesai saat ini",
+      "taskListId": "ID daftar tugas",
+      "eventId": "ID acara",
+      "currentAttendees": "Peserta saat ini",
+      "attendees": "Peserta pengganti",
+      "sendUpdates": "Notifikasi peserta Google",
+      "sendAll": "Kirim ke semua",
+      "sendNone": "Jangan kirim"
     }
   },
   "agendaNote": "Kalender dan Tasks memerlukan ALL dan izin Google opsional. ALL memberi akses ke seluruh kotak masuk. Label Gmail tidak membatasi Kalender atau Tasks. Mode tulis juga berlaku untuk keduanya."

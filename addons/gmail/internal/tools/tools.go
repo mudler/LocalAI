@@ -55,7 +55,7 @@ const (
 
 // ReadTools lists the read tools.
 func ReadTools() []string {
-	return []string{ToolSearch, ToolGetMessage, ToolGetThread, ToolListLabels, ToolReadAttachment, ToolListEvents, ToolListTasks}
+	return []string{ToolSearch, ToolGetMessage, ToolGetThread, ToolListLabels, ToolReadAttachment, ToolListEvents, ToolListTasks, ToolListTaskLists}
 }
 
 // Declared is everything the manifest lists under capabilities.tools.
@@ -138,7 +138,7 @@ func (r *Runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 			return c.listLabels(raw)
 		case ToolReadAttachment:
 			return c.readAttachment(raw)
-		case ToolListEvents, ToolListTasks:
+		case ToolListEvents, ToolListTasks, ToolListTaskLists:
 			return c.listAgenda(tool, raw)
 		}
 		return nil, bad("unknown tool")

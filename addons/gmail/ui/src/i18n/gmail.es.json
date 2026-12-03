@@ -69,7 +69,12 @@
       "send-draft": "Enviar un correo",
       "create-calendar-event": "Crear evento de calendario",
       "create-task": "Crear tarea",
-      "complete-task": "Completar tarea"
+      "complete-task": "Completar tarea",
+      "update-calendar-event": "Modificar evento",
+      "delete-calendar-event": "Eliminar evento",
+      "update-task": "Modificar tarea",
+      "delete-task": "Eliminar tarea",
+      "reopen-task": "Reabrir tarea"
     },
     "to": "Para",
     "cc": "Cc",
@@ -89,7 +94,17 @@
       "due": "Fecha de vencimiento",
       "taskId": "ID de tarea",
       "description": "Descripción",
-      "note": "Esto modifica Google Calendar o Tareas."
+      "note": "Esto modifica Google Calendar o Tareas.",
+      "newTitle": "Nuevo título",
+      "currentStart": "Inicio actual",
+      "currentEnd": "Fin actual",
+      "taskListId": "ID de lista de tareas",
+      "eventId": "ID de evento",
+      "currentAttendees": "Asistentes actuales",
+      "attendees": "Nuevos asistentes",
+      "sendUpdates": "Notificaciones de Google",
+      "sendAll": "Enviar a todos",
+      "sendNone": "No enviar"
     }
   },
   "agendaNote": "Calendario y Tareas requieren ALL y permisos opcionales de Google. ALL da acceso a todo el buzón. Las etiquetas de Gmail no limitan Calendario ni Tareas. El modo de escritura también se aplica a ellos."

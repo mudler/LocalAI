@@ -69,7 +69,12 @@
       "send-draft": "একটি ইমেইল পাঠান",
       "create-calendar-event": "ক্যালেন্ডার ইভেন্ট তৈরি",
       "create-task": "টাস্ক তৈরি",
-      "complete-task": "টাস্ক সম্পূর্ণ"
+      "complete-task": "টাস্ক সম্পূর্ণ",
+      "update-calendar-event": "ইভেন্ট পরিবর্তন",
+      "delete-calendar-event": "ইভেন্ট মুছুন",
+      "update-task": "কাজ পরিবর্তন",
+      "delete-task": "কাজ মুছুন",
+      "reopen-task": "কাজ আবার খুলুন"
     },
     "to": "প্রতি",
     "cc": "সিসি",
@@ -89,7 +94,17 @@
       "due": "শেষ তারিখ",
       "taskId": "টাস্ক আইডি",
       "description": "বিবরণ",
-      "note": "এতে আপনার Google Calendar বা Tasks পরিবর্তিত হবে।"
+      "note": "এতে আপনার Google Calendar বা Tasks পরিবর্তিত হবে।",
+      "newTitle": "নতুন শিরোনাম",
+      "currentStart": "বর্তমান শুরুর সময়",
+      "currentEnd": "বর্তমান শেষের সময়",
+      "taskListId": "কাজের তালিকার আইডি",
+      "eventId": "ইভেন্ট আইডি",
+      "currentAttendees": "বর্তমান অংশগ্রহণকারী",
+      "attendees": "নতুন অংশগ্রহণকারী",
+      "sendUpdates": "Google অংশগ্রহণকারী বিজ্ঞপ্তি",
+      "sendAll": "সবাইকে পাঠান",
+      "sendNone": "পাঠাবেন না"
     }
   },
   "agendaNote": "Calendar ও Tasks-এর জন্য ALL এবং ঐচ্ছিক Google অনুমতি প্রয়োজন। ALL পুরো মেইলে প্রবেশ দেয়। Gmail লেবেল Calendar বা Tasks সীমাবদ্ধ করে না। লেখার মোড সেগুলির ক্ষেত্রেও প্রযোজ্য।"

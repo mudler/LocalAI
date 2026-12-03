@@ -6,7 +6,7 @@ weight = 10
 keywords = ["gmail", "mail", "google", "add-on"]
 +++
 
-Agents can search and read your Gmail. With your permission, they can save and send drafts, list and create calendar events, and list, create and complete tasks.
+Agents can search and read your Gmail. With your permission, they can save and send drafts, manage primary-calendar events and attendees, and manage tasks in a selected Google Tasks list.
 
 ## At a glance
 
@@ -17,3 +17,11 @@ Agents can search and read your Gmail. With your permission, they can save and s
 | Guide | [Gmail in Chat apps and connections]({{% relref "/features/chat-apps/accounts#gmail" %}}) |
 
 Whatever the agent reads is sent to the chat's model. Calendar and Tasks require the `ALL` connection entry, which also grants access to the whole mailbox; Gmail labels do not restrict calendar or task access.
+
+Calendar and Tasks changes follow the connection's write mode, including
+deletions. A calendar event may include attendees; the add-on requests Google
+attendee email notifications only when `sendUpdates` is explicitly `all`. When updating
+attendees, the supplied list replaces the existing list. The approval preview
+refuses events with more than 20 attendees or a preview too large to show.
+Google Tasks stores due dates without the time. None of these operations
+automatically schedules a Telegram reminder.

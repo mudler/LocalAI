@@ -18,11 +18,17 @@ import (
 )
 
 const (
-	ToolListEvents   = "list-calendar-events"
-	ToolListTasks    = "list-tasks"
-	ToolCreateEvent  = "create-calendar-event"
-	ToolCreateTask   = "create-task"
-	ToolCompleteTask = "complete-task"
+	ToolListEvents    = "list-calendar-events"
+	ToolListTasks     = "list-tasks"
+	ToolListTaskLists = "list-task-lists"
+	ToolCreateEvent   = "create-calendar-event"
+	ToolUpdateEvent   = "update-calendar-event"
+	ToolDeleteEvent   = "delete-calendar-event"
+	ToolCreateTask    = "create-task"
+	ToolCompleteTask  = "complete-task"
+	ToolUpdateTask    = "update-task"
+	ToolDeleteTask    = "delete-task"
+	ToolReopenTask    = "reopen-task"
 
 	ScopeCalendarRead  = "https://www.googleapis.com/auth/calendar.events.readonly"
 	ScopeCalendarWrite = "https://www.googleapis.com/auth/calendar.events"
@@ -34,21 +40,42 @@ const eventsPath = "/calendar/v3/calendars/primary/events"
 const tasksPath = "/tasks/v1/lists/@default/tasks"
 
 type agendaArgs struct {
-	Label       string `json:"label"`
-	Cursor      string `json:"cursor,omitempty"`
-	PageSize    int    `json:"pageSize,omitempty"`
-	TimeMin     string `json:"timeMin,omitempty"`
-	TimeMax     string `json:"timeMax,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Description string `json:"description,omitempty"`
-	Start       string `json:"start,omitempty"`
-	End         string `json:"end,omitempty"`
-	Due         string `json:"due,omitempty"`
-	TaskID      string `json:"taskId,omitempty"`
+	Label         string   `json:"label"`
+	Cursor        string   `json:"cursor,omitempty"`
+	PageSize      int      `json:"pageSize,omitempty"`
+	TimeMin       string   `json:"timeMin,omitempty"`
+	TimeMax       string   `json:"timeMax,omitempty"`
+	Title         string   `json:"title,omitempty"`
+	Description   string   `json:"description,omitempty"`
+	Start         string   `json:"start,omitempty"`
+	End           string   `json:"end,omitempty"`
+	Due           string   `json:"due,omitempty"`
+	TaskID        string   `json:"taskId,omitempty"`
+	TaskListID    string   `json:"taskListId,omitempty"`
+	EventID       string   `json:"eventId,omitempty"`
+	Attendees     []string `json:"attendees,omitempty"`
+	SendUpdates   string   `json:"sendUpdates,omitempty"`
+	ShowHidden    bool     `json:"showHidden,omitempty"`
+	ShowCompleted bool     `json:"showCompleted,omitempty"`
 }
 
 func isAgendaWrite(tool string) bool {
-	return tool == ToolCreateEvent || tool == ToolCreateTask || tool == ToolCompleteTask
+	switch tool {
+	case ToolCreateEvent, ToolUpdateEvent, ToolDeleteEvent, ToolCreateTask, ToolCompleteTask, ToolUpdateTask, ToolDeleteTask, ToolReopenTask:
+		return true
+	}
+	return false
+}
+
+func isEventTool(tool string) bool {
+	return tool == ToolListEvents || tool == ToolCreateEvent || tool == ToolUpdateEvent || tool == ToolDeleteEvent
+}
+
+func taskPath(listID string) string {
+	if listID == "" {
+		return tasksPath
+	}
+	return "/tasks/v1/lists/" + argutil.IDPath(listID) + "/tasks"
 }
 
 func (c *call) agendaAccess(label, tool string, write bool) error {
@@ -59,7 +86,7 @@ func (c *call) agendaAccess(label, tool string, write bool) error {
 		return bad("calendar and tasks require the ALL connection scope")
 	}
 	readScope, writeScope := ScopeTasksRead, ScopeTasksWrite
-	if tool == ToolListEvents || tool == ToolCreateEvent {
+	if isEventTool(tool) {
 		readScope, writeScope = ScopeCalendarRead, ScopeCalendarWrite
 	}
 	if !c.granted(writeScope) && (write || !c.granted(readScope)) {
@@ -97,7 +124,12 @@ func (c *call) listAgenda(tool string, raw map[string]json.RawMessage) (any, err
 	if a.Cursor != "" {
 		q.Set("pageToken", a.Cursor)
 	}
-	api, path := c.r.Tasks, tasksPath
+	if a.TaskListID != "" {
+		if err := checkID("taskListId", a.TaskListID); err != nil {
+			return nil, err
+		}
+	}
+	api, path := c.r.Tasks, taskPath(a.TaskListID)
 	if tool == ToolListEvents {
 		start, err := parseTime("timeMin", a.TimeMin, false)
 		if err != nil {
@@ -119,8 +151,17 @@ func (c *call) listAgenda(tool string, raw map[string]json.RawMessage) (any, err
 		q.Set("singleEvents", "true")
 		q.Set("orderBy", "startTime")
 		api, path = c.r.Calendar, eventsPath
+	} else if tool == ToolListTaskLists {
+		path = "/tasks/v1/users/@me/lists"
 	} else if a.TimeMin != "" || a.TimeMax != "" {
 		return nil, bad("time filters are only for calendar events")
+	} else {
+		if a.ShowCompleted || a.ShowHidden {
+			q.Set("showCompleted", "true")
+		}
+		if a.ShowHidden {
+			q.Set("showHidden", "true")
+		}
 	}
 	var result struct {
 		Items         []json.RawMessage `json:"items"`
@@ -145,24 +186,60 @@ func (r *Runtime) prepareAgenda(ctx context.Context, env contract.Envelope) (*ag
 	if err := argutil.DecodeArgs(raw, &a); err != nil {
 		return nil, err
 	}
+	allowed := map[string][]string{
+		ToolCreateEvent:  {"label", "title", "description", "start", "end", "attendees", "sendUpdates"},
+		ToolUpdateEvent:  {"label", "eventId", "title", "description", "start", "end", "attendees", "sendUpdates"},
+		ToolDeleteEvent:  {"label", "eventId", "sendUpdates"},
+		ToolCreateTask:   {"label", "taskListId", "title", "description", "due"},
+		ToolUpdateTask:   {"label", "taskListId", "taskId", "title", "description", "due"},
+		ToolDeleteTask:   {"label", "taskListId", "taskId"},
+		ToolCompleteTask: {"label", "taskListId", "taskId"},
+		ToolReopenTask:   {"label", "taskListId", "taskId"},
+	}
+	for k := range raw {
+		found := false
+		for _, name := range allowed[tool] {
+			if k == name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, bad("field is not allowed for this tool")
+		}
+	}
 	if err := c.agendaAccess(a.Label, tool, true); err != nil {
 		return nil, err
 	}
-	if tool == ToolCompleteTask {
+	present := func(k string) bool { _, ok := raw[k]; return ok }
+	if a.TaskListID != "" {
+		if err := checkID("taskListId", a.TaskListID); err != nil {
+			return nil, err
+		}
+	}
+	if tool == ToolCompleteTask || tool == ToolUpdateTask || tool == ToolDeleteTask || tool == ToolReopenTask {
 		if err := checkID("taskId", a.TaskID); err != nil {
 			return nil, err
 		}
-	} else {
+	}
+	if tool == ToolUpdateEvent || tool == ToolDeleteEvent {
+		if err := checkID("eventId", a.EventID); err != nil {
+			return nil, err
+		}
+	}
+	if tool == ToolCreateEvent || tool == ToolCreateTask || ((tool == ToolUpdateEvent || tool == ToolUpdateTask) && present("title")) {
 		if err := argutil.CheckLine("title", a.Title, 200, true); err != nil {
 			return nil, err
 		}
 		if strings.Contains(a.Title, c.token) {
 			return nil, bad("title looks like a secret")
 		}
+	}
+	if tool == ToolCreateEvent || tool == ToolCreateTask || tool == ToolUpdateEvent || tool == ToolUpdateTask {
 		if len(a.Description) > 4000 || !argutil.Plain(a.Description) || strings.Contains(a.Description, c.token) {
 			return nil, bad("description is not valid text")
 		}
-		if tool == ToolCreateEvent {
+		if tool == ToolCreateEvent || (tool == ToolUpdateEvent && (present("start") || present("end"))) {
 			start, err := parseTime("start", a.Start, true)
 			if err != nil {
 				return nil, err
@@ -174,28 +251,66 @@ func (r *Runtime) prepareAgenda(ctx context.Context, env contract.Envelope) (*ag
 			if !start.Before(end) {
 				return nil, bad("start must be before end")
 			}
-		} else if _, err := parseTime("due", a.Due, false); err != nil {
+		} else if tool == ToolCreateTask || tool == ToolUpdateTask {
+			if _, err := parseTime("due", a.Due, false); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if isEventTool(tool) {
+		if a.SendUpdates != "" && a.SendUpdates != "all" && a.SendUpdates != "none" {
+			return nil, bad("sendUpdates must be all or none")
+		}
+		if err := checkRecipients(a.Attendees, nil, false); err != nil {
 			return nil, err
 		}
 	}
-	return &agendaSession{c: c, tool: tool, args: a}, nil
+	if tool == ToolUpdateEvent && !present("title") && !present("description") && !present("start") && !present("end") && !present("attendees") {
+		return nil, bad("no event changes were provided")
+	}
+	if tool == ToolUpdateTask && !present("title") && !present("description") && !present("due") {
+		return nil, bad("no task changes were provided")
+	}
+	for _, k := range []string{"title", "description", "start", "end", "due", "attendees"} {
+		if v, ok := raw[k]; ok && string(v) == "null" {
+			return nil, bad("null is not a valid field value")
+		}
+	}
+	return &agendaSession{c: c, tool: tool, args: a, raw: raw}, nil
 }
 
 type agendaSession struct {
 	c    *call
 	tool string
 	args agendaArgs
+	raw  map[string]json.RawMessage
 	etag string
 	task struct {
 		Title  string `json:"title"`
 		Status string `json:"status"`
 		Etag   string `json:"etag"`
 	}
+	event struct {
+		Summary   string `json:"summary"`
+		Etag      string `json:"etag"`
+		Attendees []struct {
+			Email string `json:"email"`
+		} `json:"attendees"`
+		AttendeesOmitted bool `json:"attendeesOmitted"`
+		Start            struct {
+			DateTime string `json:"dateTime"`
+			Date     string `json:"date"`
+		} `json:"start"`
+		End struct {
+			DateTime string `json:"dateTime"`
+			Date     string `json:"date"`
+		} `json:"end"`
+	}
 }
 
 func (s *agendaSession) Inspect() (uint64, error) {
-	if s.tool == ToolCompleteTask {
-		err := s.c.r.Tasks.GetJSON(s.c.ctx, s.c.token, tasksPath+"/"+argutil.IDPath(s.args.TaskID), nil, &s.task)
+	if s.tool == ToolCompleteTask || s.tool == ToolUpdateTask || s.tool == ToolDeleteTask || s.tool == ToolReopenTask {
+		err := s.c.r.Tasks.GetJSON(s.c.ctx, s.c.token, taskPath(s.args.TaskListID)+"/"+argutil.IDPath(s.args.TaskID), nil, &s.task)
 		if err != nil {
 			return 0, err
 		}
@@ -204,11 +319,27 @@ func (s *agendaSession) Inspect() (uint64, error) {
 		}
 		s.etag = s.task.Etag
 	}
+	if s.tool == ToolUpdateEvent || s.tool == ToolDeleteEvent {
+		if err := s.c.r.Calendar.GetJSON(s.c.ctx, s.c.token, eventsPath+"/"+argutil.IDPath(s.args.EventID), nil, &s.event); err != nil {
+			return 0, err
+		}
+		if s.event.Etag == "" {
+			return 0, bad("event has no revision and cannot be safely changed")
+		}
+		if s.event.AttendeesOmitted {
+			return 0, bad("event has an incomplete attendee list")
+		}
+		s.etag = s.event.Etag
+	}
 	data, err := json.Marshal(s.args)
 	if err != nil {
 		return 0, err
 	}
-	return argutil.Sum64(s.tool, string(data), s.task.Etag, s.task.Title, s.task.Status), nil
+	raw, err := json.Marshal(s.raw)
+	if err != nil {
+		return 0, err
+	}
+	return argutil.Sum64(s.tool, string(data), string(raw), s.etag, s.task.Title, s.task.Status), nil
 }
 
 func (*agendaSession) InspectFailed(bool, error) (map[string]any, bool) { return nil, false }
@@ -223,25 +354,96 @@ func (s *agendaSession) Send() (map[string]any, error) {
 	var out struct {
 		ID string `json:"id"`
 	}
+	attendees := make([]map[string]string, 0, len(s.args.Attendees))
+	for _, email := range s.args.Attendees {
+		attendees = append(attendees, map[string]string{"email": email})
+	}
+	query := url.Values{}
+	if isEventTool(s.tool) {
+		updates := s.args.SendUpdates
+		if updates == "" {
+			updates = "none"
+		}
+		query.Set("sendUpdates", updates)
+	}
 	switch s.tool {
 	case ToolCreateEvent:
 		body := map[string]any{"summary": s.args.Title, "description": s.args.Description,
 			"start": map[string]string{"dateTime": s.args.Start}, "end": map[string]string{"dateTime": s.args.End}}
-		err := s.c.r.Calendar.SendJSON(s.c.ctx, http.MethodPost, s.c.token, eventsPath, nil, body, &out)
+		if _, ok := s.raw["attendees"]; ok {
+			body["attendees"] = attendees
+		}
+		err := s.c.r.Calendar.SendJSON(s.c.ctx, http.MethodPost, s.c.token, eventsPath, query, body, &out)
 		return map[string]any{"eventId": out.ID}, err
 	case ToolCreateTask:
 		body := map[string]any{"title": s.args.Title, "notes": s.args.Description}
 		if s.args.Due != "" {
 			body["due"] = s.args.Due
 		}
-		err := s.c.r.Tasks.SendJSON(s.c.ctx, http.MethodPost, s.c.token, tasksPath, nil, body, &out)
+		err := s.c.r.Tasks.SendJSON(s.c.ctx, http.MethodPost, s.c.token, taskPath(s.args.TaskListID), nil, body, &out)
 		return map[string]any{"taskId": out.ID}, err
-	case ToolCompleteTask:
-		body := []byte(`{"status":"completed"}`)
-		_, err := s.c.r.Tasks.Do(s.c.ctx, s.c.token, googleapi.Request{Method: http.MethodPatch,
-			Path: tasksPath + "/" + argutil.IDPath(s.args.TaskID), Header: http.Header{"If-Match": {s.etag}},
-			Body: body, ContentType: "application/json"}, googleapi.MaxBody)
-		return map[string]any{"taskId": s.args.TaskID, "completed": true}, err
+	case ToolUpdateEvent, ToolDeleteEvent, ToolUpdateTask, ToolDeleteTask, ToolCompleteTask, ToolReopenTask:
+		body := map[string]any{}
+		put := func(key, target string, value any) {
+			if _, ok := s.raw[key]; ok {
+				body[target] = value
+			}
+		}
+		path, api := taskPath(s.args.TaskListID)+"/"+argutil.IDPath(s.args.TaskID), s.c.r.Tasks
+		method := http.MethodPatch
+		switch s.tool {
+		case ToolUpdateEvent:
+			path, api = eventsPath+"/"+argutil.IDPath(s.args.EventID), s.c.r.Calendar
+			put("title", "summary", s.args.Title)
+			put("description", "description", s.args.Description)
+			put("start", "start", map[string]string{"dateTime": s.args.Start})
+			put("end", "end", map[string]string{"dateTime": s.args.End})
+			put("attendees", "attendees", attendees)
+		case ToolDeleteEvent:
+			path, api, method = eventsPath+"/"+argutil.IDPath(s.args.EventID), s.c.r.Calendar, http.MethodDelete
+		case ToolUpdateTask:
+			put("title", "title", s.args.Title)
+			put("description", "notes", s.args.Description)
+			var due any = s.args.Due
+			if s.args.Due == "" {
+				due = nil
+			}
+			put("due", "due", due)
+		case ToolDeleteTask:
+			method = http.MethodDelete
+		case ToolCompleteTask:
+			body["status"] = "completed"
+		case ToolReopenTask:
+			body["status"] = "needsAction"
+			body["completed"] = nil
+		}
+		var raw []byte
+		var err error
+		if method != http.MethodDelete {
+			raw, err = json.Marshal(body)
+			if err != nil {
+				return nil, err
+			}
+		}
+		err = api.Send(s.c.ctx, s.c.token, googleapi.Request{Method: method, Path: path, Query: query,
+			Header: http.Header{"If-Match": {s.etag}}, Body: raw, ContentType: "application/json"}, nil)
+		if isEventTool(s.tool) {
+			result := map[string]any{"eventId": s.args.EventID}
+			if method == http.MethodDelete {
+				result["deleted"] = true
+			}
+			return result, err
+		}
+		result := map[string]any{"taskId": s.args.TaskID}
+		switch s.tool {
+		case ToolDeleteTask:
+			result["deleted"] = true
+		case ToolCompleteTask:
+			result["completed"] = true
+		case ToolReopenTask:
+			result["completed"] = false
+		}
+		return result, err
 	}
 	return nil, bad("unknown tool")
 }
@@ -255,13 +457,36 @@ func (r *Runtime) previewAgenda(ctx context.Context, env contract.Envelope) (con
 	if err != nil {
 		return contract.Preview{}, r.Translate(err)
 	}
-	sample := map[string]any{"action": s.tool, "title": s.args.Title, "start": s.args.Start, "end": s.args.End, "due": s.args.Due, "taskId": s.args.TaskID}
-	if s.tool == ToolCompleteTask {
+	sample := map[string]any{"action": s.tool, "title": s.args.Title, "start": s.args.Start, "end": s.args.End, "due": s.args.Due, "taskId": s.args.TaskID, "taskListId": s.args.TaskListID, "eventId": s.args.EventID}
+	if s.tool == ToolCompleteTask || s.tool == ToolUpdateTask || s.tool == ToolDeleteTask || s.tool == ToolReopenTask {
 		sample["title"], _ = argutil.Runes(s.task.Title, 200)
 		sample["status"] = s.task.Status
 	}
+	if s.tool == ToolUpdateEvent || s.tool == ToolDeleteEvent {
+		sample["title"], _ = argutil.Runes(s.event.Summary, 200)
+		sample["currentStart"] = s.event.Start.DateTime
+		if s.event.Start.DateTime == "" {
+			sample["currentStart"] = s.event.Start.Date
+		}
+		sample["currentEnd"] = s.event.End.DateTime
+		if s.event.End.DateTime == "" {
+			sample["currentEnd"] = s.event.End.Date
+		}
+		if len(s.event.Attendees) > MaxRecipients {
+			return contract.Preview{}, bad("event has too many attendees to preview")
+		}
+		emails := make([]string, 0, len(s.event.Attendees))
+		for _, attendee := range s.event.Attendees {
+			emails = append(emails, attendee.Email)
+		}
+		sample["currentAttendees"] = emails
+	}
+	summary := argutil.PlainJSON(map[string]any{"count": 1, "sample": sample})
+	if len(summary) > 3<<10 {
+		return contract.Preview{}, bad("the preview is too large")
+	}
 	return contract.Preview{OperationID: env.Request.OperationID, Revision: contract.Revision{Schema: 1, Data: rev},
-		ExpiresAt: r.Time().Add(24 * time.Hour), Summary: argutil.PlainJSON(map[string]any{"count": 1, "sample": sample})}, nil
+		ExpiresAt: r.Time().Add(24 * time.Hour), Summary: summary}, nil
 }
 
 func (r *Runtime) applyAgenda(ctx context.Context, env contract.Envelope, rev contract.Revision) (contract.Receipt, error) {

@@ -69,7 +69,12 @@
       "send-draft": "Invia un'e-mail",
       "create-calendar-event": "Crea evento nel calendario",
       "create-task": "Crea attività",
-      "complete-task": "Completa attività"
+      "complete-task": "Completa attività",
+      "update-calendar-event": "Modifica evento",
+      "delete-calendar-event": "Elimina evento",
+      "update-task": "Modifica attività",
+      "delete-task": "Elimina attività",
+      "reopen-task": "Riapri attività"
     },
     "to": "A",
     "cc": "Cc",
@@ -89,7 +94,17 @@
       "due": "Scadenza",
       "taskId": "ID attività",
       "description": "Descrizione",
-      "note": "Questa operazione modifica Google Calendar o Attività."
+      "note": "Questa operazione modifica Google Calendar o Attività.",
+      "newTitle": "Nuovo titolo",
+      "currentStart": "Inizio attuale",
+      "currentEnd": "Fine attuale",
+      "taskListId": "ID elenco attività",
+      "eventId": "ID evento",
+      "currentAttendees": "Partecipanti attuali",
+      "attendees": "Nuovi partecipanti",
+      "sendUpdates": "Notifiche Google ai partecipanti",
+      "sendAll": "Invia a tutti",
+      "sendNone": "Non inviare"
     }
   },
   "agendaNote": "Calendario e Attività richiedono ALL e autorizzazioni Google facoltative. ALL dà accesso a tutta la posta. Le etichette Gmail non limitano Calendario o Attività. La modalità di scrittura vale anche per questi servizi."

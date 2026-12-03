@@ -69,7 +69,12 @@
       "send-draft": "E-posta gönder",
       "create-calendar-event": "Takvim etkinliği oluştur",
       "create-task": "Görev oluştur",
-      "complete-task": "Görevi tamamla"
+      "complete-task": "Görevi tamamla",
+      "update-calendar-event": "Etkinliği değiştir",
+      "delete-calendar-event": "Etkinliği sil",
+      "update-task": "Görevi değiştir",
+      "delete-task": "Görevi sil",
+      "reopen-task": "Görevi yeniden aç"
     },
     "to": "Kime",
     "cc": "Cc",
@@ -89,7 +94,17 @@
       "due": "Son tarih",
       "taskId": "Görev kimliği",
       "description": "Açıklama",
-      "note": "Bu işlem Google Takvim veya Görevlerinizi değiştirir."
+      "note": "Bu işlem Google Takvim veya Görevlerinizi değiştirir.",
+      "newTitle": "Yeni başlık",
+      "currentStart": "Mevcut başlangıç",
+      "currentEnd": "Mevcut bitiş",
+      "taskListId": "Görev listesi kimliği",
+      "eventId": "Etkinlik kimliği",
+      "currentAttendees": "Mevcut katılımcılar",
+      "attendees": "Yeni katılımcılar",
+      "sendUpdates": "Google katılımcı bildirimleri",
+      "sendAll": "Herkese gönder",
+      "sendNone": "Gönderme"
     }
   },
   "agendaNote": "Takvim ve Görevler, ALL girdisini ve isteğe bağlı Google izinlerini gerektirir. ALL tüm posta kutusuna erişim verir. Gmail etiketleri Takvim veya Görevleri sınırlamaz. Yazma modu bunlara da uygulanır."

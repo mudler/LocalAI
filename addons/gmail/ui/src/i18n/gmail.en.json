@@ -70,7 +70,12 @@
       "send-draft": "Send an e-mail",
       "create-calendar-event": "Create calendar event",
       "create-task": "Create task",
-      "complete-task": "Complete task"
+      "complete-task": "Complete task",
+      "update-calendar-event": "Update calendar event",
+      "delete-calendar-event": "Delete calendar event",
+      "update-task": "Update task",
+      "delete-task": "Delete task",
+      "reopen-task": "Reopen task"
     },
     "agenda": {
       "title": "Title",
@@ -79,7 +84,17 @@
       "due": "Due date",
       "taskId": "Task ID",
       "description": "Description",
-      "note": "This changes your Google Calendar or Tasks."
+      "note": "This changes your Google Calendar or Tasks.",
+      "newTitle": "New title",
+      "currentStart": "Current start",
+      "currentEnd": "Current end",
+      "taskListId": "Task list ID",
+      "eventId": "Event ID",
+      "currentAttendees": "Current attendees",
+      "attendees": "Replacement attendees",
+      "sendUpdates": "Google attendee notifications",
+      "sendAll": "Send to all",
+      "sendNone": "Do not send"
     },
     "to": "To",
     "cc": "Cc",

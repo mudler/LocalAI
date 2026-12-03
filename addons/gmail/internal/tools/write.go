@@ -46,7 +46,7 @@ const (
 
 // WriteTools lists the write tools.
 func WriteTools() []string {
-	return []string{ToolCreateDraft, ToolSendDraft, ToolCreateEvent, ToolCreateTask, ToolCompleteTask}
+	return []string{ToolCreateDraft, ToolSendDraft, ToolCreateEvent, ToolUpdateEvent, ToolDeleteEvent, ToolCreateTask, ToolCompleteTask, ToolUpdateTask, ToolDeleteTask, ToolReopenTask}
 }
 
 func isMailWrite(tool string) bool { return tool == ToolCreateDraft || tool == ToolSendDraft }
