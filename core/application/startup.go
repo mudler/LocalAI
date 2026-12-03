@@ -769,7 +769,7 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 		}
 		settings.MergeNonNil(cached)
 		if settings.ApiKeys != nil {
-			options.ApiKeys = config.MergeAPIKeys(options.ApiKeys, *settings.ApiKeys)
+			options.SetAPIKeys(config.APIKeysFromRuntime, *settings.ApiKeys)
 		}
 	}
 	options.ApplyRuntimeSettingsAtStartup(&settings)

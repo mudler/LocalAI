@@ -32,7 +32,7 @@ func newConfigFileHandler(appConfig *config.ApplicationConfig) configFileHandler
 		handlers:  make(map[string]fileHandler),
 		appConfig: appConfig,
 	}
-	err := c.Register("api_keys.json", readApiKeysJson(*appConfig), true)
+	err := c.Register("api_keys.json", readApiKeysJson(), true)
 	if err != nil {
 		xlog.Error("unable to register config file handler", "error", err, "file", "api_keys.json")
 	}
@@ -133,25 +133,21 @@ func (c *configFileHandler) Stop() error {
 	return c.watcher.Close()
 }
 
-func readApiKeysJson(startupAppConfig config.ApplicationConfig) fileHandler {
+func readApiKeysJson() fileHandler {
 	handler := func(fileContent []byte, appConfig *config.ApplicationConfig) error {
-		xlog.Debug("processing api keys runtime update", "numKeys", len(startupAppConfig.ApiKeys))
-
+		var fileKeys []string
 		if len(fileContent) > 0 {
-			// Parse JSON content from the file
-			var fileKeys []string
-			err := json.Unmarshal(fileContent, &fileKeys)
-			if err != nil {
+			if err := json.Unmarshal(fileContent, &fileKeys); err != nil {
 				return err
 			}
-
 			xlog.Debug("discovered API keys from api keys dynamic config file", "numKeys", len(fileKeys))
-
-			appConfig.ApiKeys = append(startupAppConfig.ApiKeys, fileKeys...)
 		} else {
 			xlog.Debug("no API keys discovered from dynamic config file")
-			appConfig.ApiKeys = startupAppConfig.ApiKeys
 		}
+		// Only this file's keys change: the keys of the environment and of
+		// the runtime settings stay as they are now, not as they were when
+		// the watcher started.
+		appConfig.SetAPIKeys(config.APIKeysFromFile, fileKeys)
 		xlog.Debug("total api keys after processing", "numKeys", len(appConfig.ApiKeys))
 		return nil
 	}
@@ -213,7 +209,7 @@ func readRuntimeSettingsJson(startupAppConfig config.ApplicationConfig) fileHand
 		appConfig.ApplyRuntimeSettingsAtStartup(&settings)
 		gallery.ResetGalleryModelCacheIfChanged(prevGalleries, prevBackendGalleries, appConfig)
 		if settings.ApiKeys != nil {
-			appConfig.ApiKeys = config.MergeAPIKeys(startupAppConfig.ApiKeys, *settings.ApiKeys)
+			appConfig.SetAPIKeys(config.APIKeysFromRuntime, *settings.ApiKeys)
 		}
 		xlog.Debug("runtime settings applied from runtime_settings.json")
 		return nil

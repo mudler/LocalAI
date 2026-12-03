@@ -126,7 +126,7 @@ func settingsRevision(body []byte) (*int64, error) {
 }
 
 // stripEnvAPIKeys removes from the posted key list the keys that come from
-// the environment. The UI reads ApiKeys from GET /api/settings, which
+// the environment or api_keys.json. The UI reads ApiKeys from GET /api/settings, which
 // returns the merged env+runtime list, and sends the same list back on Save;
 // storing it would duplicate the env keys on every save (#9071) and would
 // copy them into the cluster settings of the database.
@@ -330,7 +330,7 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: msg})
 		}
 
-		stripEnvAPIKeys(&settings, startupConfig.ApiKeys)
+		stripEnvAPIKeys(&settings, appConfig.FixedAPIKeys(startupConfig.ApiKeys))
 
 		// In distributed mode the memory settings and the other cluster-wide
 		// settings (config.ClusterSettingKeys) are stored once for the

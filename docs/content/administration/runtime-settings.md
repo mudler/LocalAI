@@ -332,7 +332,8 @@ API keys can be managed through the runtime settings interface. Keys can be ente
 **Important Notes:**
 - API keys from environment variables are always included and cannot be removed via the UI
 - Runtime API keys are stored in `runtime_settings.json`
-- For backward compatibility, API keys can also be managed via `api_keys.json`
+- For backward compatibility, API keys can also be managed via `api_keys.json`. Like environment keys, they cannot be removed via the UI: a save leaves them out of `runtime_settings.json`. Remove them from `api_keys.json`
+- The keys in force are the environment keys, the keys of `api_keys.json` and the runtime keys. A change of one source changes only its own keys: editing `api_keys.json` keeps the runtime keys, and a key removed from one source does not come back when another file changes
 - Empty arrays will clear all runtime API keys (but preserve environment variable keys)
 
 ## Dynamic Configuration

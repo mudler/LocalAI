@@ -106,6 +106,9 @@ func WithAddons(c AddonConfig) AppOption {
 
 type ApplicationConfig struct {
 	chatSelection *chatSelectionState
+	// apiKeys keeps the API keys of each source apart, so that a change of
+	// one source never brings back or drops the keys of another.
+	apiKeys *apiKeySourcesState
 	// OfficialLibraries is the switch for the shipped default library sources
 	// of every kind. On by default; off keeps them listed but unread.
 	OfficialLibraries bool

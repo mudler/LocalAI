@@ -84,15 +84,10 @@ func (a *Application) ApplyLiveSettings(settings config.RuntimeSettings, base Li
 // (the services read the config when they start, later).
 func (a *Application) applyLiveSettings(settings config.RuntimeSettings, base LiveSettingsBaseline, services bool) (bool, error) {
 	cfg := a.ApplicationConfig()
-	startup := a.startupConfig
-	if startup == nil {
-		startup = cfg
-	}
-
 	watchdogChanged := cfg.ApplyRuntimeSettings(&settings)
 	restartRequired := base.preferDevelopmentBackends != cfg.PreferDevelopmentBackends
 	if settings.ApiKeys != nil {
-		cfg.ApiKeys = config.MergeAPIKeys(startup.ApiKeys, *settings.ApiKeys)
+		cfg.SetAPIKeys(config.APIKeysFromRuntime, *settings.ApiKeys)
 	}
 	gallery.ResetGalleryModelCacheIfChanged(base.galleries, base.backendGalleries, cfg)
 	if !services {
