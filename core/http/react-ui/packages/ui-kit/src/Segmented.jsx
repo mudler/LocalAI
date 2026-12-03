@@ -16,9 +16,13 @@ import { radioKeyTarget, radioTabStop } from './segmentedModel.js'
 //   labelledBy  radio mode: id of an element that names the group, used
 //               instead of label
 //   itemTestId  optional prefix: each button gets data-testid prefix + id
+//   fit         keep one row on a narrow screen: the first label wraps inside
+//               its own button, the others keep one line. For a long first
+//               choice beside short ones ("Automatic: on for this GPU", On,
+//               Off). Where the row fits, it looks the same as without.
 //
 // Each button carries its id in data-filter, so a spec can press it.
-export default function Segmented({ options, value, onChange, label, labelledBy, mode = 'filter', className = '', testId, itemTestId }) {
+export default function Segmented({ options, value, onChange, label, labelledBy, mode = 'filter', fit = false, className = '', testId, itemTestId }) {
   const items = useRef([])
   const radio = mode === 'radio'
   const tabStop = radio ? radioTabStop(options, value) : -1
@@ -34,7 +38,7 @@ export default function Segmented({ options, value, onChange, label, labelledBy,
 
   return (
     <div
-      className={`ui-seg ${className}`.trim()}
+      className={`ui-seg${fit ? ' ui-seg--fit' : ''} ${className}`.trim()}
       role={radio ? 'radiogroup' : 'group'}
       aria-label={radio && labelledBy ? undefined : label}
       aria-labelledby={radio ? labelledBy : undefined}

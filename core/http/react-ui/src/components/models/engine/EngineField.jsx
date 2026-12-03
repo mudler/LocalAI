@@ -170,6 +170,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
     control = (
       <Segmented
         mode="radio"
+        fit
         labelledBy={`${id}-label`}
         value={current}
         options={options.map(o => ({ ...o, disabled: readOnly || Boolean(environment) }))}

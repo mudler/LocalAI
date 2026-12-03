@@ -856,6 +856,12 @@
 .ui-seg__item[aria-pressed="true"], .ui-seg__item[aria-checked="true"] { background: var(--dk-card); color: var(--dk-text); box-shadow: var(--shadow-subtle); }
 .ui-seg__item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-seg__count { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; color: var(--dk-muted); }
+/* `fit`: one row at any width. The first button shrinks and wraps its label
+   inside itself; the others keep one line. min-height is the normal height,
+   so a row that fits looks the same as without `fit`. */
+.ui-seg--fit { flex-wrap: nowrap; max-width: 100%; }
+.ui-seg--fit > .ui-seg__item { flex: none; height: auto; min-height: calc(var(--ctl-h) - 4px); }
+.ui-seg--fit > .ui-seg__item:first-child { flex: 0 1 auto; min-width: 0; padding-block: var(--sp-1); white-space: normal; text-align: start; }
 
 /* ---- Slider: a range, a number box and a reset ---------------------------- */
 .ui-slider { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
