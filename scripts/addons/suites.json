@@ -1918,7 +1918,13 @@
           "a memory-off request carries memory-off",
           "a zero-retention request carries zero-retention",
           "does not send the field to an add-on of a lower feature level, whose reader would refuse it",
-          "replaces a level that the caller put in the request with the level of the call"
+          "replaces a level that the caller put in the request with the level of the call",
+          "punctuation",
+          "every printable mark",
+          "a second line",
+          "control and non-ASCII bytes",
+          "spaces around the line",
+          "a long sentence"
         ]
       },
       {
@@ -2312,7 +2318,8 @@
           "gives the owner the connection the frontend chose for the chat",
           "signs the mark so it cannot be added after the fact, and signs other requests as before",
           "reads a payload from an older sender as no chat turn",
-          "restores the mark in the context of the owner call, and only when the sender set it"
+          "restores the mark in the context of the owner call, and only when the sender set it",
+          "reaches a forwarding frontend whole"
         ]
       },
       {
@@ -3980,7 +3987,8 @@
           "gives the owner the connection the frontend chose for the chat",
           "signs the mark so it cannot be added after the fact, and signs other requests as before",
           "reads a payload from an older sender as no chat turn",
-          "restores the mark in the context of the owner call, and only when the sender set it"
+          "restores the mark in the context of the owner call, and only when the sender set it",
+          "reaches a forwarding frontend whole"
         ]
       },
       {
@@ -4642,7 +4650,13 @@
           "a memory-off request carries memory-off",
           "a zero-retention request carries zero-retention",
           "does not send the field to an add-on of a lower feature level, whose reader would refuse it",
-          "replaces a level that the caller put in the request with the level of the call"
+          "replaces a level that the caller put in the request with the level of the call",
+          "punctuation",
+          "every printable mark",
+          "a second line",
+          "control and non-ASCII bytes",
+          "spaces around the line",
+          "a long sentence"
         ]
       },
       {
