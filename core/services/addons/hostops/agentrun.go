@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -77,20 +78,64 @@ type AgentRunner interface {
 // agentRuns counts the starts of the delegations on this process.
 type agentRuns struct {
 	started map[string][]time.Time // delegation -> starts in the last hour
-	// starting counts the starts admitted that the record may not show yet.
-	starting map[string]int
+	// admitting holds one lock per delegation that has a start in progress:
+	// the count, the admission and the start of one delegation happen one
+	// at a time on this process.
+	admitting map[string]*admitLock
+}
+
+// admitLock is the lock of the starts of one delegation, with the number of
+// calls that hold or wait for it.
+type admitLock struct {
+	sync.Mutex
+	users int
+}
+
+// lockAdmission takes the lock of the starts of the delegation. The returned
+// func gives it back.
+func (h *DelegatedHost) lockAdmission(id string) func() {
+	h.mu.Lock()
+	l := h.runs.admitting[id]
+	if l == nil {
+		l = &admitLock{}
+		h.runs.admitting[id] = l
+	}
+	l.users++
+	h.mu.Unlock()
+	l.Lock()
+	return func() {
+		l.Unlock()
+		h.mu.Lock()
+		if l.users--; l.users == 0 {
+			delete(h.runs.admitting, id)
+		}
+		h.mu.Unlock()
+	}
 }
 
 // admitRun counts one start of the delegation, or refuses it. The runs at
 // once are counted from the record of the runs, so a run holds its place
-// until it has ended, whatever this process knows of it; the starts that
-// are on their way are added. The caller calls done when the start returned.
+// until it has ended, whatever this process knows of it. The count, the
+// admission and the start are one step per delegation: admitRun takes the
+// lock of the delegation's starts, and the caller calls done when the start
+// returned, so the next count sees the run. done is nil with an error.
 func (h *DelegatedHost) admitRun(ctx context.Context, owner, id string, now time.Time) (done func(), err error) {
+	unlock := h.lockAdmission(id)
 	going, err := h.Agents.Going(ctx, owner, id)
 	if err != nil {
+		unlock()
 		// Fail closed: a run that cannot be counted does not start.
 		return nil, &refusal{"the runs of this add-on cannot be counted now; try again later"}
 	}
+	if err := h.countStart(id, going, now); err != nil {
+		unlock()
+		return nil, err
+	}
+	return unlock, nil
+}
+
+// countStart admits one start against the limits, or refuses it.
+func (h *DelegatedHost) countStart(id string, going int, now time.Time) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kept := h.runs.started[id][:0]
@@ -101,20 +146,13 @@ func (h *DelegatedHost) admitRun(ctx context.Context, owner, id string, now time
 	}
 	h.runs.started[id] = kept
 	if len(kept) >= AgentRunsPerHour {
-		return nil, &refusal{fmt.Sprintf("at most %d agent runs an hour", AgentRunsPerHour)}
+		return &refusal{fmt.Sprintf("at most %d agent runs an hour", AgentRunsPerHour)}
 	}
-	if going+h.runs.starting[id] >= AgentRunsAtOnce {
-		return nil, &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", AgentRunsAtOnce)}
+	if going >= AgentRunsAtOnce {
+		return &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", AgentRunsAtOnce)}
 	}
 	h.runs.started[id] = append(kept, now)
-	h.runs.starting[id]++
-	return func() {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		if h.runs.starting[id]--; h.runs.starting[id] <= 0 {
-			delete(h.runs.starting, id)
-		}
-	}, nil
+	return nil
 }
 
 func (h *DelegatedHost) agentsOn() error {

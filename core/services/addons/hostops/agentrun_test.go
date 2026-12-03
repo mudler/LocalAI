@@ -26,6 +26,14 @@ type fakeRunner struct {
 	states   map[string]fakeState
 	startErr error
 	goingErr error
+	// hold, when set, keeps the next count waiting after it counted: the
+	// count is sent on entered and returned when release closes.
+	hold *countHold
+}
+
+type countHold struct {
+	entered chan struct{}
+	release chan struct{}
 }
 
 // fakeState is a run; failing makes a read of it fail while it runs.
@@ -62,8 +70,8 @@ func (r *fakeRunner) State(_ context.Context, owner, delegation, run string) (Ag
 
 func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.goingErr != nil {
+		r.mu.Unlock()
 		return 0, r.goingErr
 	}
 	n := 0
@@ -71,6 +79,13 @@ func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error)
 		if strings.HasSuffix(k, "|"+delegation) && (st.Running || st.failing) {
 			n++
 		}
+	}
+	hold := r.hold
+	r.hold = nil
+	r.mu.Unlock()
+	if hold != nil {
+		close(hold.entered)
+		<-hold.release
 	}
 	return n, nil
 }
@@ -214,6 +229,40 @@ var _ = Describe("agent.run and agent.result", func() {
 		code, out = f.call("notes", "bg-hour", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
 		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
 		Expect(out.Error.Message).To(ContainSubstring("an hour"))
+	})
+
+	It("counts and admits the starts of one delegation one at a time", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		code, _ := f.call("notes", "bg-first", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK))
+		// One place is left. A start counts, and waits before it is admitted.
+		hold := &countHold{entered: make(chan struct{}), release: make(chan struct{})}
+		fr.mu.Lock()
+		fr.hold = hold
+		fr.mu.Unlock()
+		codes := make(chan int, 2)
+		go func() {
+			defer GinkgoRecover()
+			c, _ := f.call("notes", "bg-slow", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+			codes <- c
+		}()
+		Eventually(hold.entered).Should(BeClosed())
+		// Another start of the same delegation meanwhile.
+		go func() {
+			defer GinkgoRecover()
+			c, _ := f.call("notes", "bg-fast", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+			codes <- c
+		}()
+		Consistently(codes, 300*time.Millisecond).ShouldNot(Receive(), "the second start waits for the first")
+		close(hold.release)
+		var got []int
+		for i := 0; i < 2; i++ {
+			var c int
+			Eventually(codes, 5*time.Second).Should(Receive(&c))
+			got = append(got, c)
+		}
+		Expect(got).To(ConsistOf(http.StatusOK, http.StatusConflict))
+		Expect(fr.starts).To(HaveLen(AgentRunsAtOnce))
 	})
 
 	It("keeps the place of a run whose state cannot be read, and of runs another process started", func() {
