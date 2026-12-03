@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: MIT
+package delegations_test
+
+import (
+	"context"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+func TestDelegations(t *testing.T) {
+	RegisterFailHandler(Fail)
+	RunSpecs(t, "Add-on delegations suite")
+}
+
+// registerStoreContract runs the same specs against every store.
+func registerStoreContract(open func() delegations.Store) {
+	var (
+		ctx context.Context
+		s   delegations.Store
+		now time.Time
+	)
+	BeforeEach(func() {
+		ctx = context.Background()
+		s = open()
+		now = time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	})
+
+	message := func(notification, addon, binding, chat string, words ...string) []delegations.Action {
+		var out []delegations.Action
+		for _, w := range words {
+			out = append(out, delegations.Action{Token: delegations.NewToken(), Notification: notification, AddonID: addon, Delegation: "dlg_x", UserID: "u1",
+				Binding: binding, Chat: chat, Action: w, Label: w, Word: w, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+		}
+		return out
+	}
+
+	It("keeps one delegation per person and add-on, and its ID across changes", func() {
+		_, ok, err := s.Get(ctx, "u1", "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeFalse())
+		d, err := s.Put(ctx, "u1", "notes", "b1", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.ID).To(MatchRegexp(`^dlg_[a-z2-7]{20}$`))
+		d2, err := s.Put(ctx, "u1", "notes", "b2", "qwen", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d2.ID).To(Equal(d.ID))
+		Expect(d2.Binding).To(Equal("b2"))
+		Expect(d2.Model).To(Equal("qwen"))
+		got, ok, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got.UserID).To(Equal("u1"))
+		Expect(got.AddonID).To(Equal("notes"))
+
+		other, err := s.Put(ctx, "u2", "notes", "b9", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(other.ID).NotTo(Equal(d.ID))
+	})
+
+	It("gives a new ID after the person clears the choice", func() {
+		d, _ := s.Put(ctx, "u1", "notes", "b1", "", now)
+		Expect(s.Delete(ctx, "u1", "notes")).To(Succeed())
+		_, ok, _ := s.ByID(ctx, d.ID)
+		Expect(ok).To(BeFalse())
+		again, _ := s.Put(ctx, "u1", "notes", "b1", "", now)
+		Expect(again.ID).NotTo(Equal(d.ID))
+		Expect(s.Delete(ctx, "u1", "missing")).To(Succeed())
+	})
+
+	It("consumes a message once, delivers the answer once, and keeps add-ons apart", func() {
+		m := message("n1", "notes", "b1", "c1", "yes", "no")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		Expect(s.AddActions(ctx, message("n2", "other", "b1", "c1", "go"))).To(Succeed())
+
+		won, err := s.Consume(ctx, m[1].Token, delegations.Sender{ID: "42", Name: "Ann"}, "button", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(won).To(BeTrue())
+		won, err = s.Consume(ctx, m[0].Token, delegations.Sender{ID: "43"}, "button", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(won).To(BeFalse(), "the second answer to the same message")
+
+		Expect(s.Deliver(ctx, "other", 10, now)).To(BeEmpty())
+		got, err := s.Deliver(ctx, "notes", 10, now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Action).To(Equal("no"))
+		Expect(got[0].SenderID).To(Equal("42"))
+		Expect(got[0].Via).To(Equal("button"))
+		Expect(s.Deliver(ctx, "notes", 10, now)).To(BeEmpty())
+	})
+
+	It("does not consume an expired action", func() {
+		m := message("n1", "notes", "b1", "c1", "yes")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		won, err := s.Consume(ctx, m[0].Token, delegations.Sender{ID: "1"}, "button", now.Add(2*time.Hour))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(won).To(BeFalse())
+		won, _ = s.Consume(ctx, "missing", delegations.Sender{ID: "1"}, "button", now)
+		Expect(won).To(BeFalse())
+	})
+
+	It("finds a reply word in the newest open message of that chat only", func() {
+		older := message("n1", "notes", "b1", "c1", "approve")
+		Expect(s.AddActions(ctx, older)).To(Succeed())
+		newer := message("n2", "notes", "b1", "c1", "approve")
+		newer[0].CreatedAt = now.Add(time.Minute)
+		Expect(s.AddActions(ctx, newer)).To(Succeed())
+		Expect(s.AddActions(ctx, message("n3", "notes", "b1", "c2", "deny"))).To(Succeed())
+
+		a, ok, err := s.LatestByWord(ctx, "b1", "c1", "approve", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(a.Notification).To(Equal("n2"))
+		_, ok, _ = s.LatestByWord(ctx, "b1", "c1", "deny", now)
+		Expect(ok).To(BeFalse(), "a word of another chat")
+		_, ok, _ = s.LatestByWord(ctx, "b2", "c1", "approve", now)
+		Expect(ok).To(BeFalse(), "a word of another binding")
+		_, ok, _ = s.LatestByWord(ctx, "b1", "c1", "approve", now.Add(2*time.Hour))
+		Expect(ok).To(BeFalse(), "an expired word")
+	})
+
+	It("lets only one of many concurrent answers win", func() {
+		m := message("n1", "notes", "b1", "c1", "a", "b", "c", "d")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		var wins atomic.Int32
+		var wg sync.WaitGroup
+		for i := 0; i < 16; i++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				defer GinkgoRecover()
+				won, err := s.Consume(ctx, m[i%4].Token, delegations.Sender{ID: "x"}, "button", now)
+				Expect(err).NotTo(HaveOccurred())
+				if won {
+					wins.Add(1)
+				}
+			}(i)
+		}
+		wg.Wait()
+		Expect(wins.Load()).To(Equal(int32(1)))
+	})
+
+	It("sweeps old actions and read answers", func() {
+		m := message("n1", "notes", "b1", "c1", "a")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		Expect(s.Sweep(ctx, now.Add(25*time.Hour+time.Hour))).To(Succeed())
+		_, ok, _ := s.ActionByToken(ctx, m[0].Token)
+		Expect(ok).To(BeFalse())
+	})
+}
+
+var _ = Describe("file store", func() {
+	registerStoreContract(func() delegations.Store {
+		s, err := delegations.NewFileStore(filepath.Join(GinkgoT().TempDir(), "d.json"))
+		Expect(err).NotTo(HaveOccurred())
+		return s
+	})
+
+	It("survives a restart", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "d.json")
+		s, _ := delegations.NewFileStore(path)
+		d, err := s.Put(context.Background(), "u1", "notes", "b1", "m", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		again, err := delegations.NewFileStore(path)
+		Expect(err).NotTo(HaveOccurred())
+		got, ok, _ := again.ByID(context.Background(), d.ID)
+		Expect(ok).To(BeTrue())
+		Expect(got.Model).To(Equal("m"))
+	})
+})

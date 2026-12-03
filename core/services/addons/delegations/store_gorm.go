@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MIT
+package delegations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/mudler/LocalAI/core/services/advisorylock"
+	"gorm.io/gorm"
+)
+
+// GormStore keeps the records in the account database, which every frontend
+// and the add-on owner of a deployment share.
+type GormStore struct{ db *gorm.DB }
+
+func NewGormStore(db *gorm.DB) (*GormStore, error) {
+	if err := advisorylock.WithLockCtx(context.Background(), db, advisorylock.KeySchemaMigrate, func() error {
+		return db.AutoMigrate(&Delegation{}, &Action{})
+	}); err != nil {
+		return nil, fmt.Errorf("migrating add-on delegation tables: %w", err)
+	}
+	return &GormStore{db: db}, nil
+}
+
+func first[T any](q *gorm.DB) (T, bool, error) {
+	var v T
+	err := q.Take(&v).Error
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return v, false, nil
+	case err != nil:
+		return v, false, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return v, true, nil
+}
+
+func (s *GormStore) Get(ctx context.Context, userID, addonID string) (Delegation, bool, error) {
+	return first[Delegation](s.db.WithContext(ctx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+}
+
+func (s *GormStore) ByID(ctx context.Context, id string) (Delegation, bool, error) {
+	return first[Delegation](s.db.WithContext(ctx).Where("id = ?", id))
+}
+
+func (s *GormStore) Put(ctx context.Context, userID, addonID, binding, model string, now time.Time) (Delegation, error) {
+	var out Delegation
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			d = Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
+		}
+		d.Binding, d.Model, d.UpdatedAt = binding, model, now.UTC()
+		if err := tx.Save(&d).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		out = d
+		return nil
+	})
+	return out, err
+}
+
+func (s *GormStore) Delete(ctx context.Context, userID, addonID string) error {
+	if err := s.db.WithContext(ctx).Where("user_id = ? AND addon_id = ?", userID, addonID).Delete(&Delegation{}).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
+
+func (s *GormStore) AddActions(ctx context.Context, actions []Action) error {
+	if len(actions) == 0 {
+		return nil
+	}
+	if err := s.db.WithContext(ctx).Create(&actions).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
+
+func (s *GormStore) ActionByToken(ctx context.Context, token string) (Action, bool, error) {
+	return first[Action](s.db.WithContext(ctx).Where("token = ?", token))
+}
+
+func (s *GormStore) LatestByWord(ctx context.Context, binding, chat, word string, now time.Time) (Action, bool, error) {
+	return first[Action](s.db.WithContext(ctx).
+		Where("binding = ? AND chat = ? AND word = ? AND consumed_at IS NULL AND expires_at > ?", binding, chat, word, now.UTC()).
+		Order("created_at DESC"))
+}
+
+func (s *GormStore) Consume(ctx context.Context, token string, who Sender, via string, now time.Time) (bool, error) {
+	won := false
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		a, ok, err := first[Action](tx.Where("token = ?", token))
+		if err != nil || !ok {
+			return err
+		}
+		at := now.UTC()
+		// One conditional update decides the race between two taps, also on
+		// two frontends.
+		res := tx.Model(&Action{}).Where("notification = ? AND consumed_at IS NULL AND expires_at > ?", a.Notification, at).Update("consumed_at", at)
+		if res.Error != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return nil
+		}
+		if err := tx.Model(&Action{}).Where("token = ?", token).Updates(map[string]any{
+			"via": via, "sender_id": who.ID, "sender_name": who.Name, "sender_username": who.Username,
+		}).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		won = true
+		return nil
+	})
+	return won, err
+}
+
+func (s *GormStore) Deliver(ctx context.Context, addonID string, limit int, now time.Time) ([]Action, error) {
+	var rows []Action
+	if err := s.db.WithContext(ctx).Where("addon_id = ? AND via <> '' AND delivered_at IS NULL", addonID).
+		Order("consumed_at ASC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	at := now.UTC()
+	out := rows[:0]
+	for _, r := range rows {
+		res := s.db.WithContext(ctx).Model(&Action{}).Where("token = ? AND delivered_at IS NULL", r.Token).Update("delivered_at", at)
+		if res.Error != nil {
+			return out, fmt.Errorf("%w: %w", ErrUnavailable, res.Error)
+		}
+		if res.RowsAffected == 1 {
+			r.DeliveredAt = &at
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (s *GormStore) Sweep(ctx context.Context, now time.Time) error {
+	cut := now.UTC().Add(-sweepAfter)
+	if err := s.db.WithContext(ctx).Where("expires_at < ? OR (delivered_at IS NOT NULL AND delivered_at < ?)", cut, cut).Delete(&Action{}).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
