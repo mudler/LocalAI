@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+//go:build linux
+
 package distribution_test
 
 import (
@@ -26,7 +28,8 @@ const outerNetnsEnv = "LOCALAI_DISTRIBUTION_OUTER_NETNS"
 // only a loopback interface. The servers, the registry and the proxy of the
 // suite all run in it, so "no network" is a machine with no route out, not
 // only a proxy that says no. A user namespace needs no privilege; where the
-// system forbids it the suite fails and says how to allow it.
+// system forbids it the suite fails and says how to allow it. These
+// namespaces exist only on Linux, so the suite builds only there.
 func TestMain(m *testing.M) {
 	if os.Getenv(outerNetnsEnv) == "" && !slices.ContainsFunc(os.Args, func(a string) bool { return strings.HasPrefix(a, "-ginkgo.dry-run") }) {
 		os.Exit(runIsolated())

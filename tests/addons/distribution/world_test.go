@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+//go:build linux
+
 package distribution_test
 
 import (
