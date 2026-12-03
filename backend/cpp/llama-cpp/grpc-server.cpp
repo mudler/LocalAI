@@ -89,7 +89,7 @@
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "fit_report.h"
-#if LOCALAI_HAS_FIT_REPORT
+#if LOCALAI_HAS_FIT_REPORT || LOCALAI_HAS_MODEL_DEVICES
 #include "src/llama-ext.h" // llama_model_n_devices, llama_model_get_device
 #endif
 #include "option_parse.h"
@@ -3412,6 +3412,7 @@ public:
             return nullptr;
         }
         std::vector<llama_grpc::report_device> devices;
+#if LOCALAI_HAS_MODEL_DEVICES
         const int n_dev = llama_model_n_devices(model);
         for (int i = 0; i < n_dev; i++) {
             ggml_backend_dev_t dev = llama_model_get_device(model, i);
@@ -3426,6 +3427,7 @@ public:
                 ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_IGPU,
             });
         }
+#endif
         nlohmann::json cuda_report = nullptr;
         for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
             ggml_backend_reg_t reg = ggml_backend_reg_get(i);
