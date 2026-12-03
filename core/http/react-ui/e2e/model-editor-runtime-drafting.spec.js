@@ -87,23 +87,21 @@ test.describe('Runtime tuning: drafting', () => {
     await expect(page.getByTestId('rt-raw-1')).toHaveCount(0)
   })
 
-  test('draws the adaptive draft length under every mode but Off, and writes it', async ({ page }) => {
+  test('draws the draft length under every mode but Off, and writes it', async ({ page }) => {
     const state = await open(page)
-    // Off: no toggle, and the flag is not among the folded options either.
-    await expect(field(page, 'options-spec_adaptive')).toHaveCount(0)
+    // Off: no choice, and the flags are not among the folded options either.
+    await expect(page.getByTestId('rt-draft-length')).toHaveCount(0)
     await page.getByTestId('rt-draft-more-toggle').click()
+    await expect(page.getByTestId('rt-draft-more')).not.toContainText('spec_mode')
     await expect(page.getByTestId('rt-draft-more')).not.toContainText('spec_adaptive')
-    await expect(page.getByTestId('rt-draft-more')).not.toContainText('Adaptive draft length')
 
     await mode(page, 'ngram').click()
-    const toggle = field(page, 'options-spec_adaptive-field')
-    await expect(toggle).toContainText('Adaptive draft length')
-    await expect(toggle).toContainText('code edits')
-    await expect(field(page, 'options-spec_adaptive-')).toHaveAttribute('aria-checked', 'true')
-    await field(page, 'options-spec_adaptive-true').click()
+    await expect(page.getByTestId('rt-draft-length-field')).toContainText('Draft length')
+    await expect(page.getByTestId('rt-draft-length-auto')).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('rt-draft-length-adaptive').click()
     await save(page).click()
     await expect.poll(() => state.patches.length).toBeGreaterThan(0)
-    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_type:ngram-mod', 'spec_adaptive:true'])
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_type:ngram-mod', 'spec_mode:adaptive'])
   })
 
   test('the drafting setups of the quick setup pick a mode with its settings', async ({ page }) => {
@@ -113,31 +111,31 @@ test.describe('Runtime tuning: drafting', () => {
     // No MTP head, no MTP setup.
     await expect(setup('draftMtp')).toHaveCount(0)
 
-    // Chat: the draft model mode waits for its file, with the adaptive length on.
+    // Chat: the draft model mode waits for its file, with the length automatic.
     await setup('draftChat').click()
     await expect(setup('draftChat')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-drafting-note')).toContainText('Pick the draft model')
     await expect(mode(page, 'model')).toHaveAttribute('aria-checked', 'true')
-    await expect(field(page, 'options-spec_adaptive-true')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-draft-length-auto')).toHaveAttribute('aria-checked', 'true')
     await page.getByTestId('rt-draft-model').click()
     await page.getByTestId('rt-draft-model-menu').getByRole('option', { name: 'qwen3-0.6b' }).click()
     await expect(setup('draftChat')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBeGreaterThan(0)
     expect(lastPatch(state).draft_model).toBe('Qwen3-0.6B-Q8_0.gguf')
-    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_adaptive:true'])
+    expect(lastPatch(state).options).toEqual(['keep_me:true'])
 
     // Code editing: n-grams with a fixed length, and no draft model.
     await setup('draftCode').click()
     await expect(mode(page, 'ngram')).toHaveAttribute('aria-checked', 'true')
-    await expect(field(page, 'options-spec_adaptive-false')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-draft-length-fixed')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBeGreaterThan(1)
     expect(lastPatch(state).draft_model).toBeNull()
-    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_adaptive:false', 'spec_type:ngram-mod'])
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_mode:fixed', 'spec_type:ngram-mod'])
 
     // An edit off the setup is Custom.
-    await field(page, 'options-spec_adaptive-true').click()
+    await page.getByTestId('rt-draft-length-adaptive').click()
     await expect(setup('draftCode')).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByTestId('rt-drafting-line')).toHaveText('Set the fields below yourself.')
   })
@@ -146,7 +144,7 @@ test.describe('Runtime tuning: drafting', () => {
     await open(page, 'qwen3-mtp')
     await expect(page.getByTestId('rt-drafting-draftMtp')).toHaveAttribute('aria-checked', 'true', { timeout: 10_000 })
     await page.getByTestId('rt-quick-details-toggle').click()
-    await expect(page.getByTestId('rt-drafting-best-draftChat')).toContainText('22% to 59% faster')
+    await expect(page.getByTestId('rt-drafting-best-draftChat')).toContainText('Chat and prose.')
   })
 
   test('picks a draft model of the same family, with its fit and memory', async ({ page }) => {
@@ -202,8 +200,9 @@ test.describe('Runtime tuning: drafting', () => {
     const state = await open(page, 'qwen3-mtp')
     await expect(mode(page, 'mtp')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-draft-auto')).toContainText('on by default')
-    // The window LocalAI applies to an MTP head, not the llama.cpp default.
-    await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default (6)')
+    // LocalAI sets no length for an MTP head: Automatic picks it in the backend, and the
+    // editor does not claim a number (or llama.cpp's default of 3) before the model loads.
+    await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default')
     await mode(page, 'off').click()
     await save(page).click()
     await expect.poll(() => state.patches.length).toBeGreaterThan(0)

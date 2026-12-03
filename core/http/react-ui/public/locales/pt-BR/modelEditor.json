@@ -179,7 +179,8 @@
       "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts mais rápidos na Apple",
       "options_localai_metal_fa_gqa": "Respostas mais rápidas em conversas longas na Apple",
       "options_localai_moe_stream": "Prompts rápidos para modelos grandes demais",
-      "options_spec_adaptive": "Tamanho de rascunho adaptativo"
+      "options_spec_adaptive": "Tamanho adaptativo (opção antiga)",
+      "options_spec_mode": "Tamanho do rascunho"
     },
     "choices": {
       "load_mode": {
@@ -404,19 +405,19 @@
         "line": "Sem rascunho."
       },
       "draftChat": {
-        "name": "Chat: modelo de rascunho, adaptativo",
+        "name": "Chat: modelo de rascunho",
         "short": "Chat",
-        "text": "Um modelo de rascunho pequeno propõe tokens, e o tamanho adaptativo escolhe quantos a cada passo.",
-        "bestFor": "Chat e prosa. Medido de 22% a 59% mais rápido que um tamanho fixo.",
-        "line": "Um modelo de rascunho com tamanho adaptativo, para chat e prosa.",
+        "text": "Um pequeno modelo de rascunho propõe tokens. O tamanho é automático: é medido durante o atendimento.",
+        "bestFor": "Chat e prosa.",
+        "line": "Um modelo de rascunho com tamanho automático, para chat e prosa.",
         "note": "Escolha o modelo de rascunho na seção Rascunho abaixo."
       },
       "draftCode": {
         "name": "Edição de código: n-gram",
         "short": "Código",
-        "text": "O rascunho n-gram propõe texto que já está no contexto. Sem modelo extra. O tamanho adaptativo fica desligado.",
+        "text": "O rascunho por n-gramas propõe texto que já está no contexto. Sem modelo extra. O tamanho do rascunho continua fixo.",
         "bestFor": "Edições de código e outra saída que repete a entrada.",
-        "line": "Rascunho n-gram com tamanho fixo, para edições de código."
+        "line": "Rascunho por n-gramas com tamanho fixo, para edição de código."
       },
       "draftMtp": {
         "name": "MTP",
@@ -526,10 +527,10 @@
             "label": "Limite de aceitação",
             "hint": "A cabeça interrompe o rascunho quando está menos segura que este valor, de 0 a 1."
           },
-                    "options_spec_vocab_trim": {
-                        "label": "Vocabulário do rascunho",
-                        "hint": "Quantos identificadores de token a cabeça MTP pontua para cada token proposto. Auto escolhe uma lista curta dos identificadores comuns e mantém a mais rápida entre a lista curta e o vocabulário completo. Off pontua todos os identificadores. O modelo ainda confere cada token proposto sobre o vocabulário completo, então a saída não muda."
-                    }
+          "options_spec_vocab_trim": {
+            "label": "Vocabulário do rascunho",
+            "hint": "Quantos identificadores de token a cabeça MTP pontua para cada token proposto. Auto escolhe uma lista curta dos identificadores comuns e mantém a mais rápida entre a lista curta e o vocabulário completo. Off pontua todos os identificadores. O modelo ainda confere cada token proposto sobre o vocabulário completo, então a saída não muda."
+          }
         }
       },
       "streams": {
@@ -569,10 +570,29 @@
         "none": "Sem estimativa para este modelo.",
         "unmatched": "Sem estimativa: conte com o tamanho do arquivo mais um cache KV do tamanho do contexto do modelo."
       },
-      "adaptive": {
-        "label": "Tamanho de rascunho adaptativo",
-        "default": "ativado com um modelo de rascunho, desativado nos outros casos",
-        "hint": "Escolhe a cada passo quantos tokens cada requisição rascunha, pela aceitação e pelo tempo de passo medidos, e pausa o rascunho enquanto ele não compensa. Ajuda um modelo de rascunho em chat e prosa. Pode ficar mais lento com rascunho n-gram em edições de código com 4 ou mais requisições em paralelo."
+      "length": {
+        "label": "Tamanho do rascunho",
+        "choices": {
+          "auto": "Automático",
+          "adaptive": "Adaptativo",
+          "fixed": "Fixo"
+        },
+        "docs": {
+          "auto": "Medido durante o atendimento: usa rascunhos quando isso é mais rápido para a carga atual e escolhe cada tamanho.",
+          "adaptive": "Sempre usa rascunhos e escolhe cada tamanho até o máximo de tokens.",
+          "fixed": "Sempre propõe o máximo de tokens, como o llama.cpp."
+        },
+        "auto": {
+          "upTo": "Automático: até {{count}} tokens",
+          "drafts": "Automático: o {{engine}} propõe até {{count}} tokens quando isso é mais rápido para a carga atual e, caso contrário, decodifica sem o gerador de rascunhos.",
+          "draftsNoCount": "Automático: o {{engine}} propõe rascunhos quando isso é mais rápido para a carga atual e, caso contrário, decodifica sem o gerador de rascunhos.",
+          "adaptive": "Automático: tamanho adaptativo",
+          "fixed": "Automático: tamanho fixo",
+          "off": "Automático: sem rascunhos",
+          "flag": "Uma flag passada ao motor decide isso."
+        },
+        "override": "Definido como {{mode}} para este modelo.",
+        "notLoaded": "Carregue o modelo para ver o que o Automático faz."
       }
     },
     "memory": {

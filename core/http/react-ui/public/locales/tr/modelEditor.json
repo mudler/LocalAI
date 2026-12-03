@@ -179,7 +179,8 @@
             "options_localai_metal_moe_fewrow": "Apple'da daha hızlı mixture-of-experts modelleri",
             "options_localai_metal_fa_gqa": "Apple'da uzun sohbetlerde daha hızlı yanıtlar",
             "options_localai_moe_stream": "Belleğe sığmayan modellerde hızlı istemler",
-            "options_spec_adaptive": "Uyarlanabilir taslak uzunluğu"
+            "options_spec_adaptive": "Uyarlanabilir uzunluk (eski seçenek)",
+            "options_spec_mode": "Taslak uzunluğu"
         },
         "choices": {
             "load_mode": {
@@ -430,10 +431,29 @@
                 "none": "Bu model için tahmin yok.",
                 "unmatched": "Tahmin yok: yaklaşık dosya boyutu artı modelin bağlamı kadar büyük bir KV önbelleği bekleyin."
             },
-            "adaptive": {
-                "label": "Uyarlanabilir taslak uzunluğu",
-                "default": "taslak modelle açık, diğer durumlarda kapalı",
-                "hint": "Her adımda her isteğin kaç token taslaklayacağını ölçülen kabul oranına ve adım süresine göre seçer, kazandırmadığı sürece taslağı durdurur. Sohbet ve düz metinde taslak modele yardımcı olur. Kod düzenlemelerinde n-gram taslakla 4 veya daha fazla paralel istekte daha yavaş olabilir."
+            "length": {
+                "label": "Taslak uzunluğu",
+                "choices": {
+                    "auto": "Otomatik",
+                    "adaptive": "Uyarlanabilir",
+                    "fixed": "Sabit"
+                },
+                "docs": {
+                    "auto": "Sunum sırasında ölçülür: mevcut yük için daha hızlıysa taslak üretir ve her taslağın uzunluğunu seçer.",
+                    "adaptive": "Her zaman taslak üretir ve her uzunluğu en fazla taslak token sayısına kadar seçer.",
+                    "fixed": "llama.cpp gibi her zaman en fazla taslak token sayısı kadar üretir."
+                },
+                "auto": {
+                    "upTo": "Otomatik: en fazla {{count}} token",
+                    "drafts": "Otomatik: {{engine}}, mevcut yük için daha hızlıysa en fazla {{count}} token taslak üretir, değilse taslak üretici olmadan çözer.",
+                    "draftsNoCount": "Otomatik: {{engine}}, mevcut yük için daha hızlıysa taslak üretir, değilse taslak üretici olmadan çözer.",
+                    "adaptive": "Otomatik: uyarlanabilir uzunluk",
+                    "fixed": "Otomatik: sabit uzunluk",
+                    "off": "Otomatik: taslak yok",
+                    "flag": "Bunu motora verilen bir bayrak belirliyor."
+                },
+                "override": "Bu model için {{mode}} olarak ayarlandı.",
+                "notLoaded": "Otomatik'in ne yaptığını görmek için modeli yükleyin."
             }
         },
         "quick": {
@@ -521,19 +541,19 @@
                 "line": "Taslak yok."
             },
             "draftChat": {
-                "name": "Sohbet: taslak model, uyarlanabilir",
+                "name": "Sohbet: taslak model",
                 "short": "Sohbet",
-                "text": "Küçük bir taslak model token önerir, uyarlanabilir taslak uzunluğu her adımda kaç tane olacağını seçer.",
-                "bestFor": "Sohbet ve düz metin. Sabit taslak uzunluğundan %22 ile %59 arası daha hızlı ölçüldü.",
-                "line": "Uyarlanabilir uzunluklu bir taslak model, sohbet ve düz metin için.",
+                "text": "Küçük bir taslak model token önerir. Taslak uzunluğu otomatiktir: sunum sırasında ölçülür.",
+                "bestFor": "Sohbet ve düz yazı.",
+                "line": "Sohbet ve düz yazı için otomatik uzunluklu taslak model.",
                 "note": "Taslak modeli aşağıdaki Taslak bölümünde seçin."
             },
             "draftCode": {
                 "name": "Kod düzenleme: n-gram",
                 "short": "Kod",
-                "text": "N-gram taslak, bağlamda zaten bulunan metni önerir. Ek model yok. Uyarlanabilir taslak uzunluğu kapalı kalır.",
+                "text": "N-gram taslağı, bağlamda zaten bulunan metni önerir. Ek model yoktur. Taslak uzunluğu sabit kalır.",
                 "bestFor": "Kod düzenlemeleri ve girdisini tekrarlayan diğer çıktılar.",
-                "line": "Sabit uzunluklu n-gram taslak, kod düzenlemeleri için."
+                "line": "Kod düzenleme için sabit uzunluklu n-gram taslağı."
             },
             "draftMtp": {
                 "name": "MTP",
@@ -647,13 +667,13 @@
         "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz.",
         "patches": {
             "environment": {
-              "off": "Sunucu ortamı Kapalı olarak sabitliyor ({{env}}). Model ayarının etkisi yok.",
-              "on": "Sunucu ortamı Açık olarak sabitliyor ({{env}}). Model ayarının etkisi yok."
+                "off": "Sunucu ortamı Kapalı olarak sabitliyor ({{env}}). Model ayarının etkisi yok.",
+                "on": "Sunucu ortamı Açık olarak sabitliyor ({{env}}). Model ayarının etkisi yok."
             },
             "backToAutomatic": "Otomatik'e dön",
             "override": {
-              "off": "Bu model için Kapalı yapıldı.",
-              "on": "Bu model için Açık yapıldı."
+                "off": "Bu model için Kapalı yapıldı.",
+                "on": "Bu model için Açık yapıldı."
             },
             "auto": {
               "plain": "Otomatik",
@@ -673,8 +693,8 @@
             "counts": "Yüklü model: {{on}} açık, {{off}} kapalı, {{unused}} kullanılmıyor.",
             "notLoaded": "Bu GPU için neyin geçerli olduğunu görmek için modeli yükleyin.",
             "memory": {
-              "separate": "{{name}}, ayrı GPU belleği",
-              "shared": "{{name}}, paylaşımlı bellek"
+                "separate": "{{name}}, ayrı GPU belleği",
+                "shared": "{{name}}, paylaşımlı bellek"
             },
             "detected": "Algılanan: {{devices}}",
             "unusedHere": "Burada kullanılmayanlar ({{count}})",

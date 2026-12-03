@@ -143,7 +143,8 @@
             "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle schneller auf Apple",
             "options_localai_metal_fa_gqa": "Schnellere Antworten in langen Chats auf Apple",
             "options_localai_moe_stream": "Schnellere Prompts bei zu großen Modellen",
-            "options_spec_adaptive": "Adaptive Entwurfslänge"
+            "options_spec_adaptive": "Adaptive Entwurfslänge (ältere Option)",
+            "options_spec_mode": "Entwurfslänge"
         },
         "choices": {
             "load_mode": {
@@ -368,17 +369,17 @@
                 "line": "Keine Entwürfe."
             },
             "draftChat": {
-                "name": "Chat: Entwurfsmodell, adaptiv",
+                "name": "Chat: Entwurfsmodell",
                 "short": "Chat",
-                "text": "Ein kleines Entwurfsmodell schlägt Tokens vor, und die adaptive Entwurfslänge wählt bei jedem Schritt, wie viele.",
-                "bestFor": "Chat und Fließtext. Gemessen 22 % bis 59 % schneller als eine feste Entwurfslänge.",
-                "line": "Ein Entwurfsmodell mit adaptiver Länge, für Chat und Fließtext.",
+                "text": "Ein kleines Entwurfsmodell schlägt Tokens vor. Die Entwurfslänge ist automatisch: Sie wird im laufenden Betrieb gemessen.",
+                "bestFor": "Chat und Fließtext.",
+                "line": "Ein Entwurfsmodell mit automatischer Länge, für Chat und Fließtext.",
                 "note": "Wähle das Entwurfsmodell unten im Abschnitt Entwürfe."
             },
             "draftCode": {
                 "name": "Code-Bearbeitung: N-Gramm",
                 "short": "Code",
-                "text": "N-Gramm-Entwürfe schlagen Text vor, der schon im Kontext steht. Kein zusätzliches Modell. Die adaptive Entwurfslänge bleibt aus.",
+                "text": "N-Gramm-Entwürfe schlagen Text vor, der schon im Kontext steht. Kein zusätzliches Modell. Die Entwurfslänge bleibt fest.",
                 "bestFor": "Code-Änderungen und andere Ausgaben, die ihre Eingabe wiederholen.",
                 "line": "N-Gramm-Entwürfe mit fester Länge, für Code-Änderungen."
             },
@@ -533,10 +534,29 @@
                 "none": "Keine Schätzung für dieses Modell.",
                 "unmatched": "Keine Schätzung: Rechne mit etwa der Dateigröße plus einem KV-Cache so groß wie der Kontext des Modells."
             },
-            "adaptive": {
-                "label": "Adaptive Entwurfslänge",
-                "default": "an mit einem Entwurfsmodell, sonst aus",
-                "hint": "Wählt bei jedem Schritt, wie viele Tokens jede Anfrage entwirft, nach der gemessenen Annahmerate und Schrittzeit, und pausiert Entwürfe, solange sie sich nicht lohnen. Hilft einem Entwurfsmodell bei Chat und Fließtext. Kann mit N-Gramm-Entwürfen bei Code-Änderungen ab 4 parallelen Anfragen langsamer sein."
+            "length": {
+                "label": "Entwurfslänge",
+                "choices": {
+                    "auto": "Automatisch",
+                    "adaptive": "Adaptiv",
+                    "fixed": "Fest"
+                },
+                "docs": {
+                    "auto": "Wird im laufenden Betrieb gemessen: Entwürfe, wenn das bei der aktuellen Last schneller ist, mit passender Länge je Entwurf.",
+                    "adaptive": "Entwirft immer und wählt jede Länge bis zur Höchstzahl der Entwurfs-Tokens.",
+                    "fixed": "Entwirft immer die Höchstzahl der Entwurfs-Tokens, wie llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Automatisch: bis zu {{count}} Tokens",
+                    "drafts": "Automatisch: {{engine}} entwirft bis zu {{count}} Tokens, wenn das bei der aktuellen Last schneller ist, und dekodiert sonst ohne den Drafter.",
+                    "draftsNoCount": "Automatisch: {{engine}} entwirft, wenn das bei der aktuellen Last schneller ist, und dekodiert sonst ohne den Drafter.",
+                    "adaptive": "Automatisch: adaptive Länge",
+                    "fixed": "Automatisch: feste Länge",
+                    "off": "Automatisch: keine Entwürfe",
+                    "flag": "Ein an die Engine übergebenes Flag legt das fest."
+                },
+                "override": "Für dieses Modell auf {{mode}} gesetzt.",
+                "notLoaded": "Laden Sie das Modell, um zu sehen, was Automatisch tut."
             }
         },
         "memory": {
@@ -611,13 +631,13 @@
         "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung.",
         "patches": {
             "environment": {
-              "off": "Durch die Serverumgebung fest auf Aus ({{env}}). Die Modelleinstellung hat keine Wirkung.",
-              "on": "Durch die Serverumgebung fest auf An ({{env}}). Die Modelleinstellung hat keine Wirkung."
+                "off": "Durch die Serverumgebung fest auf Aus ({{env}}). Die Modelleinstellung hat keine Wirkung.",
+                "on": "Durch die Serverumgebung fest auf An ({{env}}). Die Modelleinstellung hat keine Wirkung."
             },
             "backToAutomatic": "Zurück zu Automatisch",
             "override": {
-              "off": "Für dieses Modell auf Aus gesetzt.",
-              "on": "Für dieses Modell auf An gesetzt."
+                "off": "Für dieses Modell auf Aus gesetzt.",
+                "on": "Für dieses Modell auf An gesetzt."
             },
             "auto": {
               "plain": "Automatisch",
@@ -637,8 +657,8 @@
             "counts": "Geladenes Modell: {{on}} an, {{off}} aus, {{unused}} ungenutzt.",
             "notLoaded": "Laden Sie das Modell, um zu sehen, was für diese GPU gilt.",
             "memory": {
-              "separate": "{{name}}, eigener GPU-Speicher",
-              "shared": "{{name}}, gemeinsamer Speicher"
+                "separate": "{{name}}, eigener GPU-Speicher",
+                "shared": "{{name}}, gemeinsamer Speicher"
             },
             "detected": "Erkannt: {{devices}}",
             "unusedHere": "Hier nicht genutzt ({{count}})",

@@ -179,7 +179,8 @@
             "options_localai_metal_moe_fewrow": "Model mixture-of-experts lebih cepat di Apple",
             "options_localai_metal_fa_gqa": "Jawaban lebih cepat dalam obrolan panjang di Apple",
             "options_localai_moe_stream": "Prompt cepat untuk model yang tak muat di memori",
-            "options_spec_adaptive": "Panjang draf adaptif"
+            "options_spec_adaptive": "Panjang adaptif (opsi lama)",
+            "options_spec_mode": "Panjang draf"
         },
         "choices": {
             "load_mode": {
@@ -404,19 +405,19 @@
                 "line": "Tanpa draf."
             },
             "draftChat": {
-                "name": "Chat: model draf, adaptif",
+                "name": "Obrolan: model draf",
                 "short": "Chat",
-                "text": "Model draf kecil mengusulkan token, dan panjang draf adaptif memilih berapa banyak di setiap langkah.",
-                "bestFor": "Chat dan prosa. Terukur 22% sampai 59% lebih cepat daripada panjang draf tetap.",
-                "line": "Model draf dengan panjang draf adaptif, untuk chat dan prosa.",
+                "text": "Model draf kecil mengusulkan token. Panjang draf otomatis: diukur saat melayani.",
+                "bestFor": "Obrolan dan prosa.",
+                "line": "Model draf dengan panjang otomatis, untuk obrolan dan prosa.",
                 "note": "Pilih model draf di bagian Draf di bawah."
             },
             "draftCode": {
                 "name": "Menyunting kode: n-gram",
                 "short": "Kode",
-                "text": "Draf n-gram mengusulkan teks yang sudah ada di konteks. Tanpa model tambahan. Panjang draf adaptif tetap mati.",
+                "text": "Draf n-gram mengusulkan teks yang sudah ada di konteks. Tanpa model tambahan. Panjang draf tetap.",
                 "bestFor": "Suntingan kode dan keluaran lain yang mengulang masukannya.",
-                "line": "Draf n-gram dengan panjang tetap, untuk suntingan kode."
+                "line": "Draf n-gram dengan panjang tetap, untuk penyuntingan kode."
             },
             "draftMtp": {
                 "name": "MTP",
@@ -569,10 +570,29 @@
                 "none": "Tidak ada perkiraan untuk model ini.",
                 "unmatched": "Tidak ada perkiraan: perkirakan sekitar ukuran berkas ditambah cache KV sebesar konteks model."
             },
-            "adaptive": {
-                "label": "Panjang draf adaptif",
-                "default": "aktif dengan model draf, selain itu nonaktif",
-                "hint": "Memilih berapa token yang didraf setiap permintaan di tiap langkah, dari tingkat penerimaan dan waktu langkah yang diukur, dan menghentikan draf selama tidak menguntungkan. Membantu model draf untuk chat dan prosa. Bisa lebih lambat dengan draf n-gram pada suntingan kode dengan 4 permintaan paralel atau lebih."
+            "length": {
+                "label": "Panjang draf",
+                "choices": {
+                    "auto": "Otomatis",
+                    "adaptive": "Adaptif",
+                    "fixed": "Tetap"
+                },
+                "docs": {
+                    "auto": "Diukur saat melayani: membuat draf bila itu lebih cepat untuk beban saat ini, dan memilih panjang tiap draf.",
+                    "adaptive": "Selalu membuat draf, dan memilih panjang tiap draf hingga jumlah token draf maksimum.",
+                    "fixed": "Selalu membuat draf sebanyak token maksimum, seperti llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Otomatis: hingga {{count}} token",
+                    "drafts": "Otomatis: {{engine}} membuat draf hingga {{count}} token bila itu lebih cepat untuk beban saat ini, dan bila tidak mendekode tanpa drafter.",
+                    "draftsNoCount": "Otomatis: {{engine}} membuat draf bila itu lebih cepat untuk beban saat ini, dan bila tidak mendekode tanpa drafter.",
+                    "adaptive": "Otomatis: panjang adaptif",
+                    "fixed": "Otomatis: panjang tetap",
+                    "off": "Otomatis: tanpa draf",
+                    "flag": "Sebuah flag yang diteruskan ke mesin menentukan ini."
+                },
+                "override": "Diatur ke {{mode}} untuk model ini.",
+                "notLoaded": "Muat model untuk melihat apa yang dilakukan Otomatis."
             }
         },
         "memory": {
@@ -647,13 +667,13 @@
         "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh.",
         "patches": {
             "environment": {
-              "off": "Dikunci Nonaktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh.",
-              "on": "Dikunci Aktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh."
+                "off": "Dikunci Nonaktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh.",
+                "on": "Dikunci Aktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh."
             },
             "backToAutomatic": "Kembali ke Otomatis",
             "override": {
-              "off": "Disetel Nonaktif untuk model ini.",
-              "on": "Disetel Aktif untuk model ini."
+                "off": "Disetel Nonaktif untuk model ini.",
+                "on": "Disetel Aktif untuk model ini."
             },
             "auto": {
               "plain": "Otomatis",
@@ -673,8 +693,8 @@
             "counts": "Model termuat: {{on}} aktif, {{off}} nonaktif, {{unused}} tidak dipakai.",
             "notLoaded": "Muat model untuk melihat apa yang berlaku bagi GPU ini.",
             "memory": {
-              "separate": "{{name}}, memori GPU terpisah",
-              "shared": "{{name}}, memori bersama"
+                "separate": "{{name}}, memori GPU terpisah",
+                "shared": "{{name}}, memori bersama"
             },
             "detected": "Terdeteksi: {{devices}}",
             "unusedHere": "Tidak dipakai di sini ({{count}})",

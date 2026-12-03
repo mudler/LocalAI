@@ -225,6 +225,22 @@ var _ = Describe("SystemInformations engine defaults", func() {
 		Expect(sw).To(HaveKeyWithValue("set_by", "default"))
 	})
 
+	It("carries the draft mode of a model with a drafter", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetEngineDefaults([]byte(`{"devices":[],"switches":[],"drafting":{"mode":"auto","set_by":"default","types":["draft-mtp"],"n_max":6,"n_max_set_by":"auto"}}`))
+		got := defaults(nil, local)["local"]
+		Expect(got["drafting"]).To(Equal(map[string]any{
+			"mode": "auto", "set_by": "default", "types": []any{"draft-mtp"},
+			"n_max": float64(6), "n_max_set_by": "auto",
+		}))
+	})
+
+	It("leaves the draft mode out for a model without a drafter", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetEngineDefaults([]byte(report))
+		Expect(defaults(nil, local)["local"]).ToNot(HaveKey("drafting"))
+	})
+
 	It("reads the report of a worker's replica from the registry", func() {
 		local := model.NewModel("routed", "worker:50051", nil)
 		got := defaults(func(context.Context) ([]nodes.NodeModel, error) {

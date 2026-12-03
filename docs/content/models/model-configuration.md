@@ -594,7 +594,8 @@ These are set via the `options:` array in the model configuration (format: `key:
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |
 | `spec_p_split` | float | 0.1 | Split probability for tree-based branching |
 | `spec_vocab_trim` | `auto`, `off`, number or file | `auto` | For an MTP head: how many token ids it scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which is the largest weight a drafting step reads on a model with a vocabulary of about 250,000 tokens. `auto` scores a shortlist of the common ids (an eighth of the vocabulary) and keeps whichever of the shortlist and the full head is faster on the running server, so text the shortlist does not cover (another language) goes back to the full vocabulary. `off` scores every id. A number is the size of the shortlist, and a file name is a list of token ids (a JSON array, or one id per line). The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. |
-| `spec_adaptive` | bool | on with a draft model, off otherwise | Choose the draft length of each request at every step from the measured acceptance and step time, up to `spec_n_max`. Drafting stops while it does not pay and is tried again later. Works with every `spec_type`. When not set, it is on for a draft model (`draft-simple`, `draft-eagle3`) and off for the n-gram types, MTP, DFlash and DSpark. |
+| `spec_mode` | `auto`, `adaptive`, `fixed` or `off` | `auto` | How LocalAI uses the drafter. `auto`: it chooses among plain decoding, drafts of the limit and drafts of half the limit, whichever is fastest for the current load, from step times and acceptance measured while serving. If the model does not set `spec_n_max`, the backend picks that limit (draft model 16, MTP 6 with `spec_p_min` 0.75, DFlash family 16 but at most the block size minus 1; n-gram keeps its own limits). `adaptive`: always draft, and pick each draft length up to `spec_n_max`. `fixed`: always draft `spec_n_max` tokens, as upstream llama.cpp does. `off`: do not draft, even with a drafter set. |
+| `spec_adaptive` | bool | unset | Older form of `spec_mode`: `true` is `adaptive` and `false` is `fixed`. `spec_mode` wins when both are set. |
 
 **Draft-model options** (apply when `spec_type=draft`, i.e. a `draft_model` is configured)
 
@@ -684,14 +685,14 @@ Compatibility still depends on the installed backend version and the target/draf
 
 `draft-mtp` enables [Multi-Token Prediction](https://github.com/ggml-org/llama.cpp/pull/22673) (ggml-org/llama.cpp#22673). MTP uses a small prediction head trained into the target model: the head runs alongside the main forward pass and proposes the next few tokens, which the target then verifies in a single batched step. Upstream reports ~1.85x-2.1x token throughput at ~72-82% draft acceptance on Qwen3.6 27B / 35B A3B.
 
-**Auto-detection (default).** When a GGUF declares an MTP head (the upstream `<arch>.nextn_predict_layers` metadata key, set by `convert_hf_to_gguf.py` for Qwen3.5/3.6 family models and similar), LocalAI auto-enables MTP with the following defaults:
+**Auto-detection (default).** When a GGUF declares an MTP head (the upstream `<arch>.nextn_predict_layers` metadata key, set by `convert_hf_to_gguf.py` for Qwen3.5/3.6 family models and similar), LocalAI auto-enables MTP with this option:
 
 ```yaml
 options:
   - spec_type:draft-mtp
-  - spec_n_max:6
-  - spec_p_min:0.75
 ```
+
+LocalAI sets no draft length. With `spec_mode` left at `auto`, the backend drafts up to 6 tokens with `spec_p_min` 0.75, and only when drafting is faster than plain decoding for the current load. Set `spec_n_max` or `spec_p_min` to change these limits.
 
 Detection runs both at **import time** (the import page (`/app/import-model`) / `POST /models/import-uri` flow range-fetches the GGUF header and writes the options into the generated YAML before you save it) and at **load time** (every llama-cpp model start re-checks the local header and appends the options if `spec_type` isn't already set). To opt out, set an explicit `spec_type:` / `speculative_type:` in your YAML - auto-detection always preserves the user value, including `spec_type:none`.
 
@@ -705,8 +706,8 @@ Detection runs both at **import time** (the import page (`/app/import-model`) / 
 | Option | Recommended | Notes |
 |--------|------------|-------|
 | `spec_type` | `draft-mtp` | Activates MTP. Can be chained with other types (see below). |
-| `spec_n_max` / `draft_max` | `2`-`6` | Number of draft tokens per step. Upstream's PR suggests 2-3 for the tightest acceptance window; LocalAI's auto-default is 6 to favour throughput on models with high acceptance. |
-| `spec_p_min` | `0.75` | Pinned because upstream marks the current default with a "change to 0.0f" TODO; locking it here keeps acceptance thresholds stable across future llama.cpp bumps. |
+| `spec_n_max` / `draft_max` | `2`-`6` | Maximum number of draft tokens per step. Upstream's PR suggests 2-3 for the tightest acceptance window. When it is not set, the automatic mode uses 6. |
+| `spec_p_min` | `0.75` | Minimum drafter probability to continue a draft. When it is not set, the automatic mode uses 0.75. |
 | `mmproj_use_gpu` | `true` for vision | MTP does not require disabling the projector. Keep `mmproj` configured for image input; set this option to `false` to keep the projector on CPU when VRAM is tight. Remove `mmproj` only for text-only use when vision is not needed. |
 
 **Minimal config** (override-only, since auto-detection already covers this for MTP-capable GGUFs):

@@ -8,18 +8,12 @@ import (
 )
 
 // mtpSpecOptions lists the speculative-decoding option keys auto-applied when
-// an MTP head is detected on a llama-cpp GGUF. Defaults track the upstream
-// MTP PR (ggml-org/llama.cpp#22673):
-//
-//   - spec_type:draft-mtp      activates Multi-Token Prediction
-//   - spec_n_max:6             draft window
-//   - spec_p_min:0.75          pinned because upstream marked the 0.75 default
-//     with a "change to 0.0f" TODO; locking it here keeps acceptance
-//     thresholds stable across future bumps
+// an MTP head is detected on a llama-cpp GGUF. Only the drafter is set: the
+// backend's automatic draft mode (spec_mode, default auto) picks the draft
+// limit for MTP and decides while serving whether drafting pays at the
+// current load.
 var mtpSpecOptions = []string{
 	"spec_type:draft-mtp",
-	"spec_n_max:6",
-	"spec_p_min:0.75",
 }
 
 // MTPSpecOptions returns a copy of the option keys auto-applied when an MTP
@@ -98,5 +92,5 @@ func ApplyMTPDefaults(cfg *ModelConfig, layers uint32) {
 	}
 	cfg.Options = append(cfg.Options, mtpSpecOptions...)
 	xlog.Info("[mtp] embedded MTP head detected; enabling draft-mtp speculative decoding",
-		"name", cfg.Name, "nextn_layers", layers, "spec_n_max", 6, "spec_p_min", 0.75)
+		"name", cfg.Name, "nextn_layers", layers)
 }

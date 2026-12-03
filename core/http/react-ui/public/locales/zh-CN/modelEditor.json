@@ -179,7 +179,8 @@
       "options_localai_metal_moe_fewrow": "Apple 上更快的混合专家模型",
       "options_localai_metal_fa_gqa": "Apple 上长对话更快回答",
       "options_localai_moe_stream": "内存放不下的模型更快处理提示词",
-      "options_spec_adaptive": "自适应草稿长度"
+      "options_spec_adaptive": "自适应草稿长度（旧选项）",
+      "options_spec_mode": "草稿长度"
     },
     "choices": {
       "load_mode": {
@@ -404,19 +405,19 @@
         "line": "不使用草稿。"
       },
       "draftChat": {
-        "name": "聊天：草稿模型，自适应",
+        "name": "聊天：草稿模型",
         "short": "聊天",
-        "text": "一个小草稿模型提出 token，自适应草稿长度在每一步选择提出多少个。",
-        "bestFor": "聊天和散文。实测比固定草稿长度快 22% 到 59%。",
-        "line": "使用自适应长度的草稿模型，适合聊天和散文。",
+        "text": "小型草稿模型提出 token。草稿长度为自动：在服务过程中测量。",
+        "bestFor": "聊天和散文。",
+        "line": "带自动草稿长度的草稿模型，适合聊天和散文。",
         "note": "请在下方的草稿部分选择草稿模型。"
       },
       "draftCode": {
         "name": "代码编辑：n-gram",
         "short": "代码",
-        "text": "n-gram 草稿提出上下文中已有的文本。不需要额外模型。自适应草稿长度保持关闭。",
+        "text": "N-gram 起草提出上下文中已有的文本。无需额外模型。草稿长度保持固定。",
         "bestFor": "代码编辑及其他重复输入内容的输出。",
-        "line": "固定长度的 n-gram 草稿，适合代码编辑。"
+        "line": "固定草稿长度的 N-gram 起草，适合代码编辑。"
       },
       "draftMtp": {
         "name": "MTP",
@@ -526,10 +527,10 @@
             "label": "接受阈值",
             "hint": "预测头的把握低于此值时停止草稿，取值 0 到 1。"
           },
-                    "options_spec_vocab_trim": {
-                        "label": "草稿词表",
-                        "hint": "MTP 头为每个草稿 token 评分的 token ID 数量。Auto 会选取常用 ID 的短列表，并在短列表与完整词表中保留更快的一个。Off 对所有 ID 评分。模型仍会在完整词表上校验每个草稿 token，因此输出不会改变。"
-                    }
+          "options_spec_vocab_trim": {
+            "label": "草稿词表",
+            "hint": "MTP 头为每个草稿 token 评分的 token ID 数量。Auto 会选取常用 ID 的短列表，并在短列表与完整词表中保留更快的一个。Off 对所有 ID 评分。模型仍会在完整词表上校验每个草稿 token，因此输出不会改变。"
+          }
         }
       },
       "streams": {
@@ -569,10 +570,29 @@
         "none": "此模型没有估算。",
         "unmatched": "没有估算：大约为文件大小加上与模型上下文一样大的 KV 缓存。"
       },
-      "adaptive": {
-        "label": "自适应草稿长度",
-        "default": "使用草稿模型时开启，否则关闭",
-        "hint": "每一步根据实测的接受率和步骤耗时，为每个请求选择草稿的 token 数，在不划算时暂停草稿。对聊天和散文使用草稿模型有帮助。在 4 个及以上并行请求的代码编辑中配合 n-gram 草稿可能更慢。"
+      "length": {
+        "label": "草稿长度",
+        "choices": {
+          "auto": "自动",
+          "adaptive": "自适应",
+          "fixed": "固定"
+        },
+        "docs": {
+          "auto": "在服务过程中测量：当前负载下起草更快时才起草，并为每次草稿选择长度。",
+          "adaptive": "始终起草，并在最大草稿 token 数以内选择每次的长度。",
+          "fixed": "始终按最大草稿 token 数起草，与 llama.cpp 相同。"
+        },
+        "auto": {
+          "upTo": "自动：最多 {{count}} 个 token",
+          "drafts": "自动：当前负载下起草更快时，{{engine}} 最多起草 {{count}} 个 token；否则不使用起草器直接解码。",
+          "draftsNoCount": "自动：当前负载下起草更快时，{{engine}} 才起草；否则不使用起草器直接解码。",
+          "adaptive": "自动：自适应长度",
+          "fixed": "自动：固定长度",
+          "off": "自动：不起草",
+          "flag": "由传给引擎的参数决定。"
+        },
+        "override": "此模型已设为{{mode}}。",
+        "notLoaded": "加载模型后即可查看自动模式的行为。"
       }
     },
     "memory": {

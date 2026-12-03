@@ -182,9 +182,14 @@ var drafting = &es.Drafting{
 		Default: "4 in builds with paged serving",
 		Doc:     "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses.",
 	},
-	// Drawn as a toggle under every mode, not among the rarely used flags:
-	// it changes the speed of drafting more than any other flag.
-	AdaptiveKey: "spec_adaptive",
+	// Drawn under every mode, not among the rarely used flags: it changes
+	// the speed of drafting more than any other flag.
+	Length: &es.DraftLength{
+		Key: "spec_mode", Auto: "auto", Off: "off",
+		Aliases:   map[string]string{"automatic": "auto", "none": "off"},
+		LegacyKey: "spec_adaptive", LegacyTrue: "adaptive", LegacyFalse: "fixed",
+		MaxKey: "spec_n_max",
+	},
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",
@@ -209,9 +214,10 @@ var drafting = &es.Drafting{
 			Doc:   "The model's own multi-token prediction head proposes the next tokens. No second model to load.",
 			Types: []string{"draft-mtp"},
 			Needs: es.NeedsMTPHead, Auto: true,
-			// The values LocalAI applies to a model with an MTP head
-			// (core/config mtpSpecOptions); a test keeps them equal.
-			Set:    map[string]any{"spec_n_max": 6, "spec_p_min": 0.75},
+			// LocalAI applies only spec_type to a model with an MTP head
+			// (core/config mtpSpecOptions), so the mode writes no values
+			// and the backend's automatic mode picks the limit; a test
+			// keeps them equal.
 			Fields: []string{"spec_n_max", "spec_p_min", "spec_vocab_trim"},
 		},
 	},
@@ -236,12 +242,10 @@ var placementProfiles = []es.Preset{
 	},
 }
 
-// draftProfiles are the drafting setups of the quick setup. Measured on
-// NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model at 1, 4 and 8
-// streams: the adaptive draft length was 33%, 22% and 59% faster than a
-// fixed one with the draft model on prose; on code edits it was about even
-// with the draft model (6% slower at 4 streams) and with n-grams (12% and 8%
-// slower at 4 and 8 streams). So chat gets it and code editing does not.
+// draftProfiles are the drafting setups of the quick setup. Chat leaves the
+// draft mode on automatic, which measures while serving. Code editing keeps a
+// fixed length: on NVIDIA Thor the adaptive length was 12% and 8% slower than
+// a fixed one with n-gram drafting on code edits at 4 and 8 streams.
 var draftProfiles = []es.Preset{
 	{
 		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
@@ -249,16 +253,16 @@ var draftProfiles = []es.Preset{
 		BestFor:     "Many parallel requests, and speed comparisons.",
 	},
 	{
-		ID: "draftChat", Name: "Chat: draft model, adaptive", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",
-		Description: "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
-		BestFor:     "Chat and prose. Measured 22% to 59% faster than a fixed draft length.",
-		Settings:    map[string]any{"spec_adaptive": true},
+		ID: "draftChat", Name: "Chat: draft model", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",
+		Description: "A small draft model proposes tokens. The draft length is automatic: it is measured while serving.",
+		BestFor:     "Chat and prose.",
+		Settings:    map[string]any{"spec_mode": nil, "spec_adaptive": nil},
 	},
 	{
 		ID: "draftCode", Name: "Code editing: n-gram", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "ngram",
-		Description: "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+		Description: "N-gram drafting proposes text that is already in the context. No extra model. The draft length stays fixed.",
 		BestFor:     "Code edits and other output that repeats its input.",
-		Settings:    map[string]any{"spec_type": "ngram-mod", "spec_adaptive": false},
+		Settings:    map[string]any{"spec_type": "ngram-mod", "spec_mode": "fixed", "spec_adaptive": nil},
 	},
 	{
 		ID: "draftMtp", Name: "MTP", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "mtp",

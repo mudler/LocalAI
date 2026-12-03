@@ -1,7 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import {
   ALL_EXPERTS, CONFIGS, DISCRETE_DEFAULTS, GB10_DEFAULTS, INKLING_COMMAND, INKLING_OT, MIXED_COMMAND, MODEL, NVIDIA_DEFAULTS,
-  loadedModel, mockRuntime, sw, THOR_DEFAULTS,
+  loadedModel, mockRuntime, sw, THOR_DEFAULTS, MTP_DRAFTING,
 } from './engine-runtime-fixtures.js'
 
 // The Runtime tuning section of the model editor for the first engine,
@@ -454,6 +454,81 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await openSwitches(page)
     await page.getByTestId('rt-switches-unused-toggle').click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  })
+})
+
+test.describe('Runtime tuning: draft length', () => {
+  const mtp = (...options) => ({
+    [MODEL]: `name: moe-lab\nbackend: llama-cpp\nparameters:\n  model: moe.gguf\noptions:\n${['spec_type:draft-mtp', ...options].map(o => `  - ${o}\n`).join('')}`,
+  })
+  const choice = (page, id) => page.getByTestId(`rt-draft-length-${id}`)
+  const about = page => page.getByTestId('rt-draft-length-about')
+  const loaded = (drafting = MTP_DRAFTING) => loadedModel({ ...GB10_DEFAULTS, drafting })
+
+  test('Automatic shows how far the loaded model drafts', async ({ page }) => {
+    await open(page, MODEL, { configs: mtp(), loaded: loaded() })
+    await expect(choice(page, 'auto')).toHaveAttribute('aria-checked', 'true')
+    await expect(choice(page, 'auto')).toHaveText('Automatic: up to 6 tokens')
+    await expect(about(page)).toHaveText('Automatic: llama.cpp drafts up to 6 tokens when drafting is faster for the current load, and decodes without the drafter otherwise.')
+    await expect(page.getByTestId('rt-draft-length-override')).toHaveCount(0)
+    await expect(page.getByTestId('rt-draft-length-not-loaded')).toHaveCount(0)
+    // The longest draft is Automatic's to pick, not llama.cpp's default of 3.
+    await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default (6)')
+  })
+
+  test('before the model loads it asks for a load', async ({ page }) => {
+    await open(page, MODEL, { configs: mtp() })
+    await expect(choice(page, 'auto')).toHaveText('Automatic')
+    await expect(page.getByTestId('rt-draft-length-not-loaded')).toHaveText('Load the model to see what Automatic does.')
+    await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default')
+  })
+
+  test('a set spec_mode goes back to Automatic and leaves no spec_mode', async ({ page }) => {
+    const state = await open(page, MODEL, {
+      configs: mtp('spec_mode:fixed'),
+      loaded: loaded({ ...MTP_DRAFTING, mode: 'fixed', set_by: 'model' }),
+    })
+    await expect(choice(page, 'fixed')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-draft-length-override')).toContainText('Set to Fixed for this model.')
+    await page.getByTestId('rt-draft-length-automatic').click()
+    await expect(choice(page, 'auto')).toHaveAttribute('aria-checked', 'true')
+    // The report still tells of the old setting, so it is not repeated.
+    await expect(choice(page, 'auto')).toHaveText('Automatic')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options).toEqual(['spec_type:draft-mtp'])
+  })
+
+  test('an older spec_adaptive:true reads as Adaptive and is replaced on a change', async ({ page }) => {
+    const state = await open(page, MODEL, { configs: mtp('spec_adaptive:true') })
+    await expect(choice(page, 'adaptive')).toHaveAttribute('aria-checked', 'true')
+    await choice(page, 'fixed').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options).toEqual(['spec_type:draft-mtp', 'spec_mode:fixed'])
+  })
+
+  test('Off has no draft length and removes both options', async ({ page }) => {
+    const state = await open(page, MODEL, { configs: mtp('spec_mode:adaptive', 'spec_adaptive:true') })
+    await expect(choice(page, 'adaptive')).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('rt-draft-mode-off').click()
+    await expect(page.getByTestId('rt-draft-length')).toHaveCount(0)
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options ?? []).not.toEqual(expect.arrayContaining([expect.stringMatching(/^spec_(mode|adaptive)/)]))
+  })
+
+  test('spec_mode:off reads as the Off mode', async ({ page }) => {
+    await open(page, MODEL, { configs: mtp('spec_mode:off') })
+    await expect(page.getByTestId('rt-draft-mode-off')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-draft-length')).toHaveCount(0)
+  })
+
+  test('the choice fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, MODEL, { configs: mtp(), loaded: loaded() })
+    await expect(choice(page, 'auto')).toHaveText('Automatic: up to 6 tokens')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 })
 

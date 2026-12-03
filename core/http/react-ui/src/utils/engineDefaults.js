@@ -6,6 +6,8 @@
 //               (shared | separate), generation (may be empty)
 //   switches[]  option, state (on | off | not_used), set_by (default | model |
 //               environment), detail (depends on the option, see DETAILS)
+//   drafting    only with a drafter: mode (auto | adaptive | fixed | off),
+//               set_by (default | model | flag), types[], n_max
 //
 // A missing object (older backend, other engine, model not loaded) or a switch
 // missing from the list is unknown, and the editor shows the schema's words.
@@ -29,7 +31,20 @@ const DETAILS = {
   localai_drop_page_cache: (detail) => (detail === 'mmap' ? { reason: 'mmap' } : {}),
 }
 
-/** The report of one loaded model: { devices, switches: Map }, or null. */
+const DRAFT_MODES = ['auto', 'adaptive', 'fixed', 'off']
+const DRAFT_SOURCES = ['default', 'model', 'flag']
+
+function readDrafting(raw) {
+  if (!DRAFT_MODES.includes(raw?.mode) || !DRAFT_SOURCES.includes(raw.set_by)) return null
+  return {
+    mode: raw.mode,
+    setBy: raw.set_by,
+    types: Array.isArray(raw.types) ? raw.types.map(text).filter(Boolean) : [],
+    nMax: Number(raw.n_max) || 0,
+  }
+}
+
+/** The report of one loaded model: { devices, switches: Map, drafting }, or null. */
 export function readEngineDefaults(entry) {
   const raw = entry?.[DEFAULTS_FIELD]
   if (!raw || typeof raw !== 'object') return null
@@ -48,7 +63,8 @@ export function readEngineDefaults(entry) {
     const detail = DETAILS[option]?.(text(s.detail)) ?? {}
     switches.set(option, { state: s.state, setBy: s.set_by, types: detail.types ?? [], reason: detail.reason ?? '' })
   }
-  return devices.length || switches.size ? { devices, switches } : null
+  const drafting = readDrafting(raw.drafting)
+  return devices.length || switches.size || drafting ? { devices, switches, drafting } : null
 }
 
 /** The report of a model in the loaded_models list of GET /system, or null. */

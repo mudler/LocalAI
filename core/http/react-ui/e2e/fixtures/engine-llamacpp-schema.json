@@ -1222,13 +1222,30 @@
       "localai_only": true
     },
     {
+      "key": "spec_mode",
+      "target": "option",
+      "path": "options",
+      "option": "spec_mode",
+      "type": "enum",
+      "enum": [
+        "auto",
+        "adaptive",
+        "fixed",
+        "off"
+      ],
+      "default": "auto",
+      "doc": "How LocalAI uses the drafter. Auto (the default) is measured while serving: it keeps drafting or plain decoding, whichever is faster for the current load, and picks each draft length up to a limit. Adaptive always drafts and picks each draft length up to the most draft tokens. Fixed always drafts the most draft tokens, as llama.cpp does. Off does not draft, even with a drafter set.",
+      "group": "speculative",
+      "localai_only": true
+    },
+    {
       "key": "spec_adaptive",
       "target": "option",
       "path": "options",
       "option": "spec_adaptive",
       "type": "bool",
-      "default": "on with a draft model, off otherwise",
-      "doc": "Pick each request's draft length at every step from the measured acceptance and step time, up to the most draft tokens. Drafting stops while it does not pay. Helps a draft model on chat and prose; can be slower with n-gram drafting on code edits at 4 or more parallel requests. When not set, it is on for a draft model (draft-simple, draft-eagle3) and off for n-gram, MTP, DFlash and DSpark drafting.",
+      "default": "unset",
+      "doc": "Older form of spec_mode: true is adaptive and false is fixed. spec_mode wins when both are set.",
       "group": "speculative",
       "localai_only": true
     },
@@ -2372,22 +2389,24 @@
     },
     {
       "id": "draftChat",
-      "name": "Chat: draft model, adaptive",
-      "description": "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
+      "name": "Chat: draft model",
+      "description": "A small draft model proposes tokens. The draft length is automatic: it is measured while serving.",
       "settings": {
-        "spec_adaptive": true
+        "spec_adaptive": null,
+        "spec_mode": null
       },
       "profile": true,
       "set": "drafting",
       "draft_mode": "model",
-      "best_for": "Chat and prose. Measured 22% to 59% faster than a fixed draft length."
+      "best_for": "Chat and prose."
     },
     {
       "id": "draftCode",
       "name": "Code editing: n-gram",
-      "description": "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+      "description": "N-gram drafting proposes text that is already in the context. No extra model. The draft length stays fixed.",
       "settings": {
-        "spec_adaptive": false,
+        "spec_adaptive": null,
+        "spec_mode": "fixed",
         "spec_type": "ngram-mod"
       },
       "profile": true,
@@ -2534,7 +2553,19 @@
       "default": "4 in builds with paged serving",
       "doc": "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses."
     },
-    "adaptive_key": "spec_adaptive",
+    "length": {
+      "key": "spec_mode",
+      "auto": "auto",
+      "off": "off",
+      "aliases": {
+        "automatic": "auto",
+        "none": "off"
+      },
+      "legacy_key": "spec_adaptive",
+      "legacy_true": "adaptive",
+      "legacy_false": "fixed",
+      "max_key": "spec_n_max"
+    },
     "modes": [
       {
         "id": "off",
@@ -2580,10 +2611,6 @@
         ],
         "needs": "mtp_head",
         "auto": true,
-        "set": {
-          "spec_n_max": 6,
-          "spec_p_min": 0.75
-        },
         "fields": [
           "spec_n_max",
           "spec_p_min",

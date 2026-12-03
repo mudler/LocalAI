@@ -3,6 +3,7 @@ package enginesettings
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // CapabilityDrafting: the engine describes its speculative decoding as a few
@@ -35,11 +36,36 @@ type Drafting struct {
 	OffType string `json:"off_type,omitempty"`
 	// Streams is the load limit of drafting. Optional.
 	Streams *DraftStreams `json:"streams,omitempty"`
-	// AdaptiveKey is the flag key of a bool flag a client draws under every
-	// mode but Off, such as an adaptive draft length. Optional.
-	AdaptiveKey string `json:"adaptive_key,omitempty"`
+	// Length is the choice of how long drafts are, which a client draws
+	// under every mode but Off. Optional.
+	Length *DraftLength `json:"length,omitempty"`
 	// Modes are the choices, the first one being Off (no kind, no model).
 	Modes []DraftMode `json:"modes"`
+}
+
+// DraftLength is the draft length choice of the drafting capability. The
+// choices are the values of an enum flag, without Off.
+type DraftLength struct {
+	// Key is the flag key of the enum flag the choice writes.
+	Key string `json:"key"`
+	// Auto is the value that equals an unset flag. A client offers it as
+	// Automatic and writes nothing for it.
+	Auto string `json:"auto"`
+	// Off is the value that turns drafting off. A client reads a config that
+	// holds it as the Off mode.
+	Off string `json:"off"`
+	// Aliases are other spellings the backend reads, each mapped to a value.
+	Aliases map[string]string `json:"aliases,omitempty"`
+	// LegacyKey is the flag key of an older bool flag that Key replaces. Key
+	// wins over it. A client reads it as LegacyTrue or LegacyFalse, and
+	// removes it when the person changes the choice. Optional.
+	LegacyKey   string `json:"legacy_key,omitempty"`
+	LegacyTrue  string `json:"legacy_true,omitempty"`
+	LegacyFalse string `json:"legacy_false,omitempty"`
+	// MaxKey is the flag key of the longest draft. While the choice is Auto
+	// and the flag is unset, the backend picks the value, so a client does
+	// not show the flag's default for it. Optional.
+	MaxKey string `json:"max_key,omitempty"`
 }
 
 // DraftStreams is an option that pauses drafting under load. It is a plain
@@ -104,9 +130,31 @@ func (e *Engine) validateDrafting(groups map[Group]bool, keys map[string]bool) e
 			bad("engine %s: the drafting streams option %s is in the table but not LocalAI only", e.ID, s.Option)
 		}
 	}
-	if k := d.AdaptiveKey; k != "" {
-		if f := e.flag(k); f == nil || f.Type != TypeBool || f.Group != d.Group {
-			bad("engine %s: the drafting adaptive key %q must be a bool flag of the drafting group", e.ID, k)
+	if l := d.Length; l != nil {
+		f := e.flag(l.Key)
+		if f == nil || f.Type != TypeEnum || f.Group != d.Group {
+			bad("engine %s: the draft length key %q must be an enum flag of the drafting group", e.ID, l.Key)
+		} else {
+			values := []string{l.Auto, l.Off}
+			if l.LegacyKey != "" {
+				values = append(values, l.LegacyTrue, l.LegacyFalse)
+			}
+			for _, v := range l.Aliases {
+				values = append(values, v)
+			}
+			for _, v := range values {
+				if !slices.Contains(f.Enum, v) {
+					bad("engine %s: the draft length names %q, which is not a value of %s", e.ID, v, l.Key)
+				}
+			}
+		}
+		if k := l.MaxKey; k != "" && e.flag(k) == nil {
+			bad("engine %s: the draft length max key %q is unknown", e.ID, k)
+		}
+		if k := l.LegacyKey; k != "" {
+			if f := e.flag(k); f == nil || f.Type != TypeBool || f.Group != d.Group {
+				bad("engine %s: the draft length legacy key %q must be a bool flag of the drafting group", e.ID, k)
+			}
 		}
 	}
 	if len(d.Modes) == 0 || len(d.Modes[0].Types) > 0 || d.Modes[0].Model {

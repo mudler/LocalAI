@@ -486,11 +486,15 @@ var flags = []es.Flag{
 		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses.",
 	},
 	{
+		Key: "spec_mode", Target: es.TargetOption, Path: "options", Option: "spec_mode",
+		Type: es.TypeEnum, Enum: []string{"auto", "adaptive", "fixed", "off"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "How LocalAI uses the drafter. Auto (the default) is measured while serving: it keeps drafting or plain decoding, whichever is faster for the current load, and picks each draft length up to a limit. " +
+			"Adaptive always drafts and picks each draft length up to the most draft tokens. Fixed always drafts the most draft tokens, as llama.cpp does. Off does not draft, even with a drafter set.",
+	},
+	{
 		Key: "spec_adaptive", Target: es.TargetOption, Path: "options", Option: "spec_adaptive",
-		Type: es.TypeBool, Default: "on with a draft model, off otherwise", Group: GroupSpeculative, LocalAIOnly: true,
-		Doc: "Pick each request's draft length at every step from the measured acceptance and step time, up to the most draft tokens. Drafting stops while it does not pay. " +
-			"Helps a draft model on chat and prose; can be slower with n-gram drafting on code edits at 4 or more parallel requests. " +
-			"When not set, it is on for a draft model (draft-simple, draft-eagle3) and off for n-gram, MTP, DFlash and DSpark drafting.",
+		Type: es.TypeBool, Default: "unset", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "Older form of spec_mode: true is adaptive and false is fixed. spec_mode wins when both are set.",
 	},
 	{
 		Key: "spec_vocab_trim", Target: es.TargetOption, Path: "options", Option: "spec_vocab_trim",

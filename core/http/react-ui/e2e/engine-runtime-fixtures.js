@@ -98,6 +98,9 @@ export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
   switches: [sw('split_gate', 'on'), sw('small_k_inclusive', 'on'), sw('fast_sample', 'on')],
 }
+
+// The drafting member the report has only for a model with a drafter.
+export const MTP_DRAFTING = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto' }
 export const loadedModel = (defaults, extra = {}) => [{ id: MODEL, backend: 'llama-cpp', ...(defaults ? { engine_defaults: defaults } : {}), ...extra }]
 
 // A stand-in for the preview handler: the flags of the keys it gets, so a

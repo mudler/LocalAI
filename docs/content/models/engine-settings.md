@@ -36,7 +36,7 @@ drafting mode (`DraftMode`), which the editor writes through the `drafting`
 capability before the settings. A profile can give other values per memory kind (`Memory`: unified, discrete, system), with a floor on the memory size and `Tight` values for when the estimate does not fit. A `null` value in a preset unsets the key. A profile can also remove `options` entries that another part of LocalAI writes (`Clears`, names from `ReservedOptions`); it is current only while none of them is in the file. |
 | Memory | Optional. What each memory kind means, the kind to assume when the host is unknown, the share of memory an estimate may take, and advice for a control per kind (for example the load mode on unified memory). |
 | Estimate | Optional. Maps the fields of `POST /api/models/vram-estimate` (`context_size`, `gpu_layers`, `cache_type_k`, `cache_type_v`, `batch`, `ubatch`) to flag keys, so the editor can show what a setup costs in memory. |
-| Capabilities | Optional features. `command-line`: the engine reads a pasted command and writes the command of a config. `tensor-placement`: the engine builds and reads an `options` entry that keeps MoE expert tensors on the CPU. `drafting`: the engine describes its speculative decoding as a few modes, each with the drafting kinds it reads back, the fields it shows and the values it writes, plus an optional bool setting (`AdaptiveKey`) drawn under every mode except Off. |
+| Capabilities | Optional features. `command-line`: the engine reads a pasted command and writes the command of a config. `tensor-placement`: the engine builds and reads an `options` entry that keeps MoE expert tensors on the CPU. `drafting`: the engine describes its speculative decoding as a few modes, each with the drafting kinds it reads back, the fields it shows and the values it writes, plus an optional draft length choice (`Length`) drawn under every mode except Off: an enum setting, its value for automatic and for off, and an older bool setting that it replaces. |
 
 The editor draws the fields, groups, combined controls and presets from the
 schema of the engine. It shows the command preview and the paste box only for
@@ -331,13 +331,14 @@ tuning sets it up with one choice, so you do not need the llama.cpp flags.
 | **Off** (default) | Removes `spec_type`, `draft_model` and the drafting fields. For a model with an MTP head, it writes `spec_type:none`. | Normal chat. |
 | **N-gram** | `options: [spec_type:ngram-mod]` | Output that repeats its input, such as code edits or long quotes. It needs no extra model and no extra memory. On normal chat it gains little and can cost a few percent. |
 | **Draft model** | `draft_model: <file of the model you pick>`. llama.cpp reads the kind from the draft file. | A small model of the same family, for example a 0.6B or 1B model for a large model of the same series. It loads beside the model and uses its own memory. |
-| **MTP** | `options: [spec_type:draft-mtp, spec_n_max:6, spec_p_min:0.75]` | Only for a model whose file has a multi-token prediction head. LocalAI turns MTP on for such a model when the file sets no `spec_type`, and the section shows it as on by default. |
+| **MTP** | `options: [spec_type:draft-mtp]` | Only for a model whose file has a multi-token prediction head. LocalAI turns MTP on for such a model when the file sets no `spec_type`, and the section shows it as on by default. |
 
 Each mode shows only the fields that matter for it: the fewest and most draft
 tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 `spec_n_min` and `spec_n_max` for a draft model), the acceptance threshold
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
-never pauses). The other drafting options are under **More drafting options**.
+never pauses; on Automatic it defaults to 0, since Automatic already decides
+per number of streams). The other drafting options are under **More drafting options**.
 
 **Draft vocabulary** (`spec_vocab_trim`) shows under MTP. The head that drafts
 scores every token of the vocabulary for each drafted token, which on a model
@@ -351,17 +352,37 @@ every token; a size (16384 to 65536) fixes the shortlist. The model still
 checks every drafted token over the whole vocabulary, so the answers do not
 change; only the number of accepted drafts, and so the speed, can.
 
-**Adaptive draft length** (`spec_adaptive`) shows under every mode except
-Off. When it is not set, it is on for a draft model (`draft-simple`,
-`draft-eagle3`) and off for n-gram, MTP, DFlash and DSpark drafting: the
-choice shows as **Default (on with a draft model, off otherwise)**. When it is on, each step picks how many tokens each
-request drafts, from the measured acceptance and step time, up to the most
-draft tokens, and drafting stops while it does not pay. It helps a draft model
-on chat and prose: on NVIDIA Thor with Qwen3-8B and a Qwen3-0.6B draft model
-it was 33%, 22% and 59% faster than a fixed draft length at 1, 4 and 8
-parallel requests. It can be slower with n-gram drafting on code edits at 4 or
-more parallel requests (12% at 4 and 8% at 8 in the same test). **Off**
-removes it with the other drafting settings.
+**Draft length** (`spec_mode`) shows under every mode except Off. It has
+three choices:
+
+| Choice | What it writes | What llama.cpp does |
+|---|---|---|
+| **Automatic** (default) | Nothing. | It chooses among plain decoding, drafts of the limit and drafts of half the limit, and keeps the fastest for the current load. It measures the step time of each choice and the acceptance of the current requests while it serves. In plain decoding the drafter rests; an MTP, EAGLE3 or DFlash drafter reads 32 batches before it drafts again. |
+| **Adaptive** | `spec_mode:adaptive` | It always drafts, and picks each draft length up to the most draft tokens. |
+| **Fixed** | `spec_mode:fixed` | It always drafts the most draft tokens, as upstream llama.cpp does. |
+
+The speed of Automatic is measured while serving, so this page gives no
+numbers for it.
+
+When the model does not set `spec_n_max`, Automatic picks the limit: 16 for a
+draft model, 6 for MTP (with `spec_p_min` 0.75), and 16 for DFlash-family
+drafters, but never more than their block size minus 1. N-gram drafting keeps
+its own limits.
+
+After the model loads, the editor shows what llama.cpp reported, for example
+**Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.
+The report is the decision at load time. The choice between drafting and plain
+decoding changes with the load, and only the backend log shows it (lines that
+start with `spec_auto: chose`).
+
+When the file sets a choice, the editor offers **Back to Automatic**, which
+removes `spec_mode` and `spec_adaptive`. The older option `spec_adaptive` still
+works: `true` reads as Adaptive and `false` as Fixed. `spec_mode` wins when the
+file has both. A change in the editor writes `spec_mode` and removes
+`spec_adaptive`.
+
+`spec_mode:off` turns drafting off even when a drafter is set. The editor shows
+such a file as the **Off** mode.
 
 For **Draft model**, pick one of the installed models that llama.cpp runs.
 Models of the same family as this one come first. The section then shows:
@@ -389,8 +410,8 @@ suit one kind of use. The choice shows the setup the file holds, and
 | Setup | What it writes | Best for |
 |---|---|---|
 | **Off** | The Off mode. | Many parallel requests, and speed comparisons. |
-| **Chat: draft model, adaptive** | The Draft model mode and `spec_adaptive:true`. You pick the draft model in the Drafting section, which asks for it. | Chat and prose. Measured 22% to 59% faster than a fixed draft length. |
-| **Code editing: n-gram** | `spec_type:ngram-mod` and `spec_adaptive:false`. | Code edits and other output that repeats its input. |
+| **Chat: draft model** | The Draft model mode with the draft length on Automatic. You pick the draft model in the Drafting section, which asks for it. | Chat and prose. |
+| **Code editing: n-gram** | `spec_type:ngram-mod` and `spec_mode:fixed`. | Code edits and other output that repeats its input. |
 | **MTP** | The MTP mode with its values. Offered only for a model with an MTP head. | Models with an MTP head: no second model to load. |
 
 A setup removes the settings that the previous drafting setup wrote and the

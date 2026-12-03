@@ -28,6 +28,54 @@ export function draftKinds(value) {
   return String(value).split(',').map(normalizeKind).filter(Boolean)
 }
 
+/**
+ * The draft length a value map holds: { value, set }. value is one of the
+ * length choices, or its off value; set says the config asks for something
+ * other than automatic. The length setting wins over the legacy bool, and a
+ * spelling the backend does not read counts as unset, as it does there.
+ */
+export function readDraftLength(schema, values) {
+  const l = schema.drafting.length
+  if (!l) return { value: '', set: false }
+  const raw = readItem(values, l.item)
+  if (raw !== undefined && raw !== null) {
+    const word = String(raw).trim()
+    const value = l.aliases[word] ?? word
+    if (l.item.enum.includes(value)) return { value, set: value !== l.auto }
+  }
+  const old = l.legacy ? String(readItem(values, l.legacy) ?? '') : ''
+  if (old === 'true') return { value: l.legacyTrue, set: true }
+  if (old === 'false') return { value: l.legacyFalse, set: true }
+  return { value: l.auto, set: false }
+}
+
+/** Writes a draft length: automatic writes nothing, and the legacy bool goes. */
+export function writeDraftLength(schema, draft, value) {
+  const l = schema.drafting.length
+  if (!l) return
+  if (l.legacy) writeItem(draft, l.legacy, undefined)
+  writeItem(draft, l.item, value === l.auto ? undefined : value)
+}
+
+/**
+ * What the loaded model's drafting report says Automatic does, or null when it
+ * says nothing about it:
+ *   { kind: 'auto', count }        measured while serving, drafts up to count
+ *                                  tokens (null: the drafter has its own limit)
+ *   { kind: 'other', mode, flag }  nothing in the config, yet the backend does
+ *                                  not run automatic (flag: a passed flag)
+ */
+export function automaticDraft(report) {
+  if (!report) return null
+  if (report.mode === 'auto') {
+    const ownLimit = report.types.length > 0 && report.types.every(k => k.startsWith('ngram-'))
+    return { kind: 'auto', count: !ownLimit && report.nMax > 0 ? report.nMax : null }
+  }
+  // A report of the config's own setting is stale once the setting is gone.
+  if (report.setBy === 'model') return null
+  return { kind: 'other', mode: report.mode, flag: report.setBy === 'flag' }
+}
+
 /** Whether the model has what a mode needs. `facts` is { mtpLayers }. */
 export function modeAvailable(mode, facts) {
   if (!mode.needs) return true
@@ -50,6 +98,8 @@ export function readDraftMode(schema, values, facts) {
   const kinds = draftKinds(readItem(values, d.typeItem))
   const file = readItem(values, d.modelItem)
   const off = d.modes[0].id
+  // The length setting can turn drafting off whatever the drafter is.
+  if (d.length && readDraftLength(schema, values).value === d.length.off) return { mode: off, auto: false, kinds, file }
   if (file) {
     const m = d.modes.find(x => x.model)
     return { mode: m ? m.id : CUSTOM_MODE, auto: false, kinds, file }
@@ -75,7 +125,7 @@ const itemById = (schema, id) => schema.items.find(i => i.id === id)
  *
  *   off     no draft model, no kind (the off kind when the model would draft
  *           by itself), and none of the fields the modes draw or set, nor
- *           the streams limit or the adaptive setting.
+ *           the streams limit or the draft length.
  *   other   the mode's first kind, or no kind for a draft model (the backend
  *           reads it from the file; a draft-* kind already written stays),
  *           the draft model file for a mode that takes one, and the values
@@ -94,13 +144,17 @@ export function writeDraftMode(schema, draft, modeId, { facts, file } = {}) {
     writeItem(draft, d.typeItem, drafts && d.offType ? d.offType : undefined)
     const touched = new Set(d.modes.flatMap(m => [...m.fields, ...Object.keys(m.set)]))
     if (d.streams) touched.add(d.streams.item.id)
-    if (d.adaptive) touched.add(d.adaptive.id)
+    if (d.length) {
+      touched.add(d.length.item.id)
+      if (d.length.legacy) touched.add(d.length.legacy.id)
+    }
     for (const id of touched) {
       const item = itemById(schema, id)
       if (item) writeItem(draft, item, undefined)
     }
     return
   }
+  if (d.length && readDraftLength(schema, draft).value === d.length.off) writeDraftLength(schema, draft, d.length.auto)
   if (mode.model) {
     const keep = kinds.length > 0 && kinds.every(k => k.startsWith('draft-') && !d.modes.some(m => !m.model && m.types.includes(k)))
     if (!keep) writeItem(draft, d.typeItem, undefined)
@@ -137,7 +191,7 @@ export function applyDraftProfile(schema, draft, profile, { facts, pending } = {
   applyProfile(schema, draft, profile, { mode: shownDraftMode(schema, draft, facts, pending) })
   const file = readItem(draft, d.modelItem)
   writeDraftMode(schema, draft, profile.draftMode, { facts, file })
-  // The mode can unset a setting the profile lists (Off unsets the adaptive
+  // The mode can unset a setting the profile lists (Off unsets the draft
   // length), so the settings are written last.
   for (const [id, v] of Object.entries(profile.settings || {})) {
     const item = schema.items.find(i => i.id === id)

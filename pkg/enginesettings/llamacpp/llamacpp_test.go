@@ -815,28 +815,43 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(res.Warnings).To(ConsistOf(ContainSubstring(`"spec_max_streams" is read by LocalAI`)))
 		})
 
-		It("draws the adaptive draft length as a toggle of the section, on by default only with a draft model", func() {
-			d := engine.Schema().Drafting
-			Expect(d.AdaptiveKey).To(Equal("spec_adaptive"))
-			var f es.Flag
+		It("draws the draft length as a choice of the section, over spec_mode and the older spec_adaptive", func() {
+			l := engine.Schema().Drafting.Length
+			Expect(l.Key).To(Equal("spec_mode"))
+			Expect(l.Auto).To(Equal("auto"))
+			Expect(l.Off).To(Equal("off"))
+			Expect(l.MaxKey).To(Equal("spec_n_max"))
+			Expect([]string{l.LegacyKey, l.LegacyTrue, l.LegacyFalse}).To(Equal([]string{"spec_adaptive", "adaptive", "fixed"}))
+			flags := map[string]es.Flag{}
 			for _, x := range engine.Schema().Flags {
-				if x.Key == d.AdaptiveKey {
-					f = x
-				}
+				flags[x.Key] = x
 			}
-			Expect(f.Type).To(Equal(es.TypeBool))
-			Expect(f.Default).To(Equal("on with a draft model, off otherwise"))
-			Expect(f.LocalAIOnly).To(BeTrue())
-			Expect(f.Doc).To(ContainSubstring("n-gram"))
-			Expect(f.Doc).To(ContainSubstring("When not set, it is on for a draft model"))
+			mode := flags["spec_mode"]
+			Expect(mode.Type).To(Equal(es.TypeEnum))
+			Expect(mode.Enum).To(Equal([]string{"auto", "adaptive", "fixed", "off"}))
+			Expect(mode.Default).To(Equal("auto"))
+			Expect(mode.LocalAIOnly).To(BeTrue())
+			Expect(mode.Doc).To(ContainSubstring("measured while serving"))
+			Expect(flags["spec_adaptive"].Type).To(Equal(es.TypeBool))
+			Expect(flags["spec_adaptive"].Doc).To(ContainSubstring("spec_mode wins"))
 		})
 
-		It("refuses an adaptive key that is not a bool flag of the drafting group", func() {
-			e := lc.Engine()
-			d := *e.Drafting
-			d.AdaptiveKey = "spec_n_max"
-			e.Drafting = &d
-			Expect(e.Validate()).To(MatchError(ContainSubstring("adaptive key")))
+		It("refuses a draft length over the wrong flags or values", func() {
+			for want, change := range map[string]func(*es.DraftLength){
+				"enum flag":     func(l *es.DraftLength) { l.Key = "spec_n_max" },
+				"not a value":   func(l *es.DraftLength) { l.LegacyTrue = "always" },
+				"legacy key":    func(l *es.DraftLength) { l.LegacyKey = "spec_n_max" },
+				"max key":       func(l *es.DraftLength) { l.MaxKey = "nope" },
+				"\"sometimes\"": func(l *es.DraftLength) { l.Aliases = map[string]string{"x": "sometimes"} },
+			} {
+				e := lc.Engine()
+				d := *e.Drafting
+				l := *d.Length
+				change(&l)
+				d.Length = &l
+				e.Drafting = &d
+				Expect(e.Validate()).To(MatchError(ContainSubstring(want)))
+			}
 		})
 
 		Describe("the drafting profiles", func() {
@@ -864,11 +879,11 @@ var _ = Describe("the llama.cpp engine", func() {
 				Expect(modes).To(Equal([]string{"off", "model", "ngram", "mtp"}))
 			})
 
-			It("turn the adaptive draft length on for chat and off for code edits", func() {
+			It("leave the draft length automatic for chat and fix it for code edits", func() {
 				p := byID()
-				Expect(p["draftChat"].Settings).To(Equal(map[string]any{"spec_adaptive": true}))
+				Expect(p["draftChat"].Settings).To(Equal(map[string]any{"spec_mode": nil, "spec_adaptive": nil}))
 				Expect(p["draftChat"].Settings).ToNot(HaveKey("draft_model"))
-				Expect(p["draftCode"].Settings).To(Equal(map[string]any{"spec_type": "ngram-mod", "spec_adaptive": false}))
+				Expect(p["draftCode"].Settings).To(Equal(map[string]any{"spec_type": "ngram-mod", "spec_mode": "fixed", "spec_adaptive": nil}))
 				// MTP takes the values of its mode, Off clears what the modes write.
 				Expect(p["draftMtp"].Settings).To(BeEmpty())
 				Expect(p["draftOff"].Settings).To(BeEmpty())

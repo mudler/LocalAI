@@ -143,7 +143,8 @@
             "options_localai_metal_moe_fewrow": "Modèles mixture-of-experts plus rapides sur Apple",
             "options_localai_metal_fa_gqa": "Réponses plus rapides dans les longs chats sur Apple",
             "options_localai_moe_stream": "Prompts rapides pour les modèles trop grands",
-            "options_spec_adaptive": "Longueur de brouillon adaptative"
+            "options_spec_adaptive": "Longueur adaptative (ancienne option)",
+            "options_spec_mode": "Longueur du brouillon"
         },
         "choices": {
             "load_mode": {
@@ -368,19 +369,19 @@
                 "line": "Pas de brouillon."
             },
             "draftChat": {
-                "name": "Chat : modèle brouillon, adaptatif",
+                "name": "Chat : modèle brouillon",
                 "short": "Chat",
-                "text": "Un petit modèle brouillon propose des jetons, et la longueur adaptative choisit combien à chaque étape.",
-                "bestFor": "Chat et prose. Mesuré de 22 % à 59 % plus rapide qu'une longueur fixe.",
-                "line": "Un modèle brouillon avec la longueur adaptative, pour le chat et la prose.",
+                "text": "Un petit modèle brouillon propose des tokens. La longueur est automatique : elle est mesurée pendant le service.",
+                "bestFor": "Chat et prose.",
+                "line": "Un modèle brouillon avec longueur automatique, pour le chat et la prose.",
                 "note": "Choisissez le modèle brouillon dans la section Brouillon ci-dessous."
             },
             "draftCode": {
                 "name": "Édition de code : n-gramme",
                 "short": "Code",
-                "text": "Le brouillon n-gramme propose du texte déjà présent dans le contexte. Pas de modèle en plus. La longueur adaptative reste désactivée.",
+                "text": "Le brouillon par n-grammes propose du texte déjà présent dans le contexte. Aucun modèle en plus. La longueur reste fixe.",
                 "bestFor": "Modifications de code et autres sorties qui répètent leur entrée.",
-                "line": "Brouillon n-gramme à longueur fixe, pour les modifications de code."
+                "line": "Brouillon par n-grammes de longueur fixe, pour l'édition de code."
             },
             "draftMtp": {
                 "name": "MTP",
@@ -533,10 +534,29 @@
                 "none": "Pas d'estimation pour ce modèle.",
                 "unmatched": "Pas d'estimation : comptez environ la taille du fichier plus un cache KV aussi grand que le contexte du modèle."
             },
-            "adaptive": {
-                "label": "Longueur de brouillon adaptative",
-                "default": "activée avec un modèle brouillon, sinon désactivée",
-                "hint": "Choisit à chaque étape combien de jetons chaque requête propose, d'après l'acceptation et le temps d'étape mesurés, et suspend le brouillon tant qu'il ne paie pas. Aide un modèle brouillon sur le chat et la prose. Peut être plus lent avec le brouillon n-gramme sur des modifications de code à partir de 4 requêtes en parallèle."
+            "length": {
+                "label": "Longueur du brouillon",
+                "choices": {
+                    "auto": "Automatique",
+                    "adaptive": "Adaptative",
+                    "fixed": "Fixe"
+                },
+                "docs": {
+                    "auto": "Mesurée pendant le service : propose des brouillons quand c'est plus rapide pour la charge actuelle et choisit chaque longueur.",
+                    "adaptive": "Propose toujours des brouillons et choisit chaque longueur jusqu'au maximum de tokens.",
+                    "fixed": "Propose toujours le maximum de tokens, comme llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Automatique : jusqu'à {{count}} tokens",
+                    "drafts": "Automatique : {{engine}} propose jusqu'à {{count}} tokens quand c'est plus rapide pour la charge actuelle, et décode sinon sans le drafter.",
+                    "draftsNoCount": "Automatique : {{engine}} propose des brouillons quand c'est plus rapide pour la charge actuelle, et décode sinon sans le drafter.",
+                    "adaptive": "Automatique : longueur adaptative",
+                    "fixed": "Automatique : longueur fixe",
+                    "off": "Automatique : sans brouillons",
+                    "flag": "Un flag passé au moteur en décide."
+                },
+                "override": "Réglée sur {{mode}} pour ce modèle.",
+                "notLoaded": "Chargez le modèle pour voir ce que fait Automatique."
             }
         },
         "memory": {
@@ -611,13 +631,13 @@
         "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien.",
         "patches": {
             "environment": {
-              "off": "Fixé sur Désactivé par l’environnement du serveur ({{env}}). Le réglage du modèle n’a aucun effet.",
-              "on": "Fixé sur Activé par l’environnement du serveur ({{env}}). Le réglage du modèle n’a aucun effet."
+                "off": "Fixé sur Désactivé par l’environnement du serveur ({{env}}). Le réglage du modèle n’a aucun effet.",
+                "on": "Fixé sur Activé par l’environnement du serveur ({{env}}). Le réglage du modèle n’a aucun effet."
             },
             "backToAutomatic": "Revenir à Automatique",
             "override": {
-              "off": "Désactivé pour ce modèle.",
-              "on": "Activé pour ce modèle."
+                "off": "Désactivé pour ce modèle.",
+                "on": "Activé pour ce modèle."
             },
             "auto": {
               "plain": "Automatique",
@@ -637,8 +657,8 @@
             "counts": "Modèle chargé : {{on}} activés, {{off}} désactivés, {{unused}} sans effet.",
             "notLoaded": "Chargez le modèle pour voir ce qui s’applique à ce GPU.",
             "memory": {
-              "separate": "{{name}}, mémoire GPU dédiée",
-              "shared": "{{name}}, mémoire partagée"
+                "separate": "{{name}}, mémoire GPU dédiée",
+                "shared": "{{name}}, mémoire partagée"
             },
             "detected": "Détecté : {{devices}}",
             "unusedHere": "Non utilisés ici ({{count}})",

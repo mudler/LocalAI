@@ -179,7 +179,8 @@
             "options_localai_metal_moe_fewrow": "Faster mixture-of-experts models on Apple",
             "options_localai_metal_fa_gqa": "Faster replies in long chats on Apple",
             "options_localai_moe_stream": "Faster prompts for models too big for memory",
-            "options_spec_adaptive": "Adaptive draft length"
+            "options_spec_adaptive": "Adaptive draft length (older option)",
+            "options_spec_mode": "Draft length"
         },
         "choices": {
             "load_mode": {
@@ -404,17 +405,17 @@
                 "line": "No drafting."
             },
             "draftChat": {
-                "name": "Chat: draft model, adaptive",
+                "name": "Chat: draft model",
                 "short": "Chat",
-                "text": "A small draft model proposes tokens, and the adaptive draft length picks how many at each step.",
-                "bestFor": "Chat and prose. Measured 22% to 59% faster than a fixed draft length.",
-                "line": "A draft model with the adaptive draft length, for chat and prose.",
+                "text": "A small draft model proposes tokens. The draft length is automatic: it is measured while serving.",
+                "bestFor": "Chat and prose.",
+                "line": "A draft model with an automatic draft length, for chat and prose.",
                 "note": "Pick the draft model in the Drafting section below."
             },
             "draftCode": {
                 "name": "Code editing: n-gram",
                 "short": "Code",
-                "text": "N-gram drafting proposes text that is already in the context. No extra model. The adaptive draft length stays off.",
+                "text": "N-gram drafting proposes text that is already in the context. No extra model. The draft length stays fixed.",
                 "bestFor": "Code edits and other output that repeats its input.",
                 "line": "N-gram drafting with a fixed draft length, for code edits."
             },
@@ -569,10 +570,29 @@
                 "none": "No estimate for this model.",
                 "unmatched": "No estimate: expect about the file's size plus a KV cache as large as the model's context."
             },
-            "adaptive": {
-                "label": "Adaptive draft length",
-                "default": "on with a draft model, off otherwise",
-                "hint": "Picks how many tokens each request drafts at every step, from the measured acceptance and step time, and stops drafting while it does not pay. Helps a draft model on chat and prose. Can be slower with n-gram drafting on code edits at 4 or more parallel requests."
+            "length": {
+                "label": "Draft length",
+                "choices": {
+                    "auto": "Automatic",
+                    "adaptive": "Adaptive",
+                    "fixed": "Fixed"
+                },
+                "docs": {
+                    "auto": "Measured while serving: it drafts when that is faster for the current load, and picks each draft length.",
+                    "adaptive": "Always drafts, and picks each draft length up to the most draft tokens.",
+                    "fixed": "Always drafts the most draft tokens, as llama.cpp does."
+                },
+                "auto": {
+                    "upTo": "Automatic: up to {{count}} tokens",
+                    "drafts": "Automatic: {{engine}} drafts up to {{count}} tokens when drafting is faster for the current load, and decodes without the drafter otherwise.",
+                    "draftsNoCount": "Automatic: {{engine}} drafts when drafting is faster for the current load, and decodes without the drafter otherwise.",
+                    "adaptive": "Automatic: adaptive length",
+                    "fixed": "Automatic: fixed length",
+                    "off": "Automatic: no drafting",
+                    "flag": "A flag passed to the engine decides this."
+                },
+                "override": "Set to {{mode}} for this model.",
+                "notLoaded": "Load the model to see what Automatic does."
             }
         },
         "memory": {
@@ -647,13 +667,13 @@
         "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing.",
         "patches": {
             "environment": {
-              "off": "Fixed to Off by the server environment ({{env}}). The model setting has no effect.",
-              "on": "Fixed to On by the server environment ({{env}}). The model setting has no effect."
+                "off": "Fixed to Off by the server environment ({{env}}). The model setting has no effect.",
+                "on": "Fixed to On by the server environment ({{env}}). The model setting has no effect."
             },
             "backToAutomatic": "Back to Automatic",
             "override": {
-              "off": "Set to Off for this model.",
-              "on": "Set to On for this model."
+                "off": "Set to Off for this model.",
+                "on": "Set to On for this model."
             },
             "auto": {
               "plain": "Automatic",
@@ -673,8 +693,8 @@
             "counts": "Loaded model: {{on}} on, {{off}} off, {{unused}} not used.",
             "notLoaded": "Load the model to see what applies to this GPU.",
             "memory": {
-              "separate": "{{name}}, separate GPU memory",
-              "shared": "{{name}}, shared memory"
+                "separate": "{{name}}, separate GPU memory",
+                "shared": "{{name}}, shared memory"
             },
             "detected": "Detected: {{devices}}",
             "unusedHere": "Not used here ({{count}})",

@@ -143,7 +143,8 @@
             "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts más rápidos en Apple",
             "options_localai_metal_fa_gqa": "Respuestas más rápidas en chats largos en Apple",
             "options_localai_moe_stream": "Prompts rápidos con modelos que no caben en memoria",
-            "options_spec_adaptive": "Longitud de borrador adaptativa"
+            "options_spec_adaptive": "Longitud adaptativa (opción anterior)",
+            "options_spec_mode": "Longitud del borrador"
         },
         "choices": {
             "load_mode": {
@@ -368,19 +369,19 @@
                 "line": "Sin borrador."
             },
             "draftChat": {
-                "name": "Chat: modelo borrador, adaptativo",
+                "name": "Chat: modelo borrador",
                 "short": "Chat",
-                "text": "Un modelo borrador pequeño propone tokens, y la longitud adaptativa elige cuántos en cada paso.",
-                "bestFor": "Chat y prosa. Medido entre un 22 % y un 59 % más rápido que una longitud fija.",
-                "line": "Un modelo borrador con longitud adaptativa, para chat y prosa.",
+                "text": "Un pequeño modelo borrador propone tokens. La longitud es automática: se mide mientras sirve.",
+                "bestFor": "Chat y prosa.",
+                "line": "Un modelo borrador con longitud automática, para chat y prosa.",
                 "note": "Elige el modelo borrador en la sección Borrador de abajo."
             },
             "draftCode": {
                 "name": "Edición de código: n-gram",
                 "short": "Código",
-                "text": "El borrador n-gram propone texto que ya está en el contexto. Sin modelo extra. La longitud adaptativa queda desactivada.",
+                "text": "Los borradores por n-gramas proponen texto que ya está en el contexto. Sin modelo adicional. La longitud sigue fija.",
                 "bestFor": "Ediciones de código y otra salida que repite su entrada.",
-                "line": "Borrador n-gram con longitud fija, para ediciones de código."
+                "line": "Borradores por n-gramas con longitud fija, para editar código."
             },
             "draftMtp": {
                 "name": "MTP",
@@ -533,10 +534,29 @@
                 "none": "No hay estimación para este modelo.",
                 "unmatched": "Sin estimación: cuenta con el tamaño del archivo más una caché KV tan grande como el contexto del modelo."
             },
-            "adaptive": {
-                "label": "Longitud de borrador adaptativa",
-                "default": "activada con un modelo borrador, desactivada en otro caso",
-                "hint": "Elige en cada paso cuántos tokens propone cada solicitud, según la aceptación y el tiempo de paso medidos, y pausa el borrador mientras no compensa. Ayuda a un modelo borrador en chat y prosa. Puede ser más lento con borradores n-gram en ediciones de código con 4 o más solicitudes en paralelo."
+            "length": {
+                "label": "Longitud del borrador",
+                "choices": {
+                    "auto": "Automática",
+                    "adaptive": "Adaptativa",
+                    "fixed": "Fija"
+                },
+                "docs": {
+                    "auto": "Se mide mientras sirve: usa borradores cuando es más rápido con la carga actual y elige cada longitud.",
+                    "adaptive": "Siempre usa borradores y elige cada longitud hasta el máximo de tokens.",
+                    "fixed": "Siempre propone el máximo de tokens, como llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Automática: hasta {{count}} tokens",
+                    "drafts": "Automática: {{engine}} propone borradores de hasta {{count}} tokens cuando es más rápido con la carga actual, y si no decodifica sin el generador de borradores.",
+                    "draftsNoCount": "Automática: {{engine}} propone borradores cuando es más rápido con la carga actual, y si no decodifica sin el generador de borradores.",
+                    "adaptive": "Automática: longitud adaptativa",
+                    "fixed": "Automática: longitud fija",
+                    "off": "Automática: sin borradores",
+                    "flag": "Lo decide un flag pasado al motor."
+                },
+                "override": "Fijada en {{mode}} para este modelo.",
+                "notLoaded": "Carga el modelo para ver qué hace Automática."
             }
         },
         "memory": {
@@ -611,13 +631,13 @@
         "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada.",
         "patches": {
             "environment": {
-              "off": "El entorno del servidor lo fija en Desactivado ({{env}}). El ajuste del modelo no tiene efecto.",
-              "on": "El entorno del servidor lo fija en Activado ({{env}}). El ajuste del modelo no tiene efecto."
+                "off": "El entorno del servidor lo fija en Desactivado ({{env}}). El ajuste del modelo no tiene efecto.",
+                "on": "El entorno del servidor lo fija en Activado ({{env}}). El ajuste del modelo no tiene efecto."
             },
             "backToAutomatic": "Volver a Automático",
             "override": {
-              "off": "Desactivado para este modelo.",
-              "on": "Activado para este modelo."
+                "off": "Desactivado para este modelo.",
+                "on": "Activado para este modelo."
             },
             "auto": {
               "plain": "Automático",
@@ -637,8 +657,8 @@
             "counts": "Modelo cargado: {{on}} activados, {{off}} desactivados, {{unused}} sin uso.",
             "notLoaded": "Cargue el modelo para ver qué se aplica a esta GPU.",
             "memory": {
-              "separate": "{{name}}, memoria de GPU propia",
-              "shared": "{{name}}, memoria compartida"
+                "separate": "{{name}}, memoria de GPU propia",
+                "shared": "{{name}}, memoria compartida"
             },
             "detected": "Detectado: {{devices}}",
             "unusedHere": "No se usan aquí ({{count}})",

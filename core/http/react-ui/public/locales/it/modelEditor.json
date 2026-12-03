@@ -143,7 +143,8 @@
             "options_localai_metal_moe_fewrow": "Modelli mixture-of-experts più veloci su Apple",
             "options_localai_metal_fa_gqa": "Risposte più veloci nelle chat lunghe su Apple",
             "options_localai_moe_stream": "Prompt rapidi per modelli troppo grandi per la memoria",
-            "options_spec_adaptive": "Lunghezza della bozza adattiva"
+            "options_spec_adaptive": "Lunghezza adattiva (opzione precedente)",
+            "options_spec_mode": "Lunghezza delle bozze"
         },
         "choices": {
             "load_mode": {
@@ -368,17 +369,17 @@
                 "line": "Nessuna bozza."
             },
             "draftChat": {
-                "name": "Chat: modello bozza, adattiva",
+                "name": "Chat: modello bozza",
                 "short": "Chat",
-                "text": "Un piccolo modello bozza propone i token, e la lunghezza adattiva sceglie quanti a ogni passo.",
-                "bestFor": "Chat e prosa. Misurata dal 22% al 59% più veloce di una lunghezza fissa.",
-                "line": "Un modello bozza con lunghezza adattiva, per chat e prosa.",
+                "text": "Un piccolo modello bozza propone i token. La lunghezza delle bozze è automatica: è misurata mentre serve.",
+                "bestFor": "Chat e prosa.",
+                "line": "Un modello bozza con lunghezza automatica, per chat e prosa.",
                 "note": "Scegli il modello bozza nella sezione Bozze qui sotto."
             },
             "draftCode": {
                 "name": "Modifica del codice: n-gram",
                 "short": "Codice",
-                "text": "Le bozze n-gram propongono testo già presente nel contesto. Nessun modello in più. La lunghezza adattiva resta disattivata.",
+                "text": "Le bozze n-gram propongono testo già presente nel contesto. Nessun modello in più. La lunghezza delle bozze resta fissa.",
                 "bestFor": "Modifiche al codice e altro output che ripete il proprio input.",
                 "line": "Bozze n-gram con lunghezza fissa, per modifiche al codice."
             },
@@ -533,10 +534,29 @@
                 "none": "Nessuna stima per questo modello.",
                 "unmatched": "Nessuna stima: considera circa la dimensione del file più una cache KV grande quanto il contesto del modello."
             },
-            "adaptive": {
-                "label": "Lunghezza della bozza adattiva",
-                "default": "attiva con un modello bozza, altrimenti disattivata",
-                "hint": "Sceglie a ogni passo quanti token ogni richiesta propone, in base all'accettazione e al tempo di passo misurati, e sospende le bozze quando non convengono. Aiuta un modello bozza su chat e prosa. Può essere più lenta con le bozze n-gram sulle modifiche al codice con 4 o più richieste in parallelo."
+            "length": {
+                "label": "Lunghezza delle bozze",
+                "choices": {
+                    "auto": "Automatica",
+                    "adaptive": "Adattiva",
+                    "fixed": "Fissa"
+                },
+                "docs": {
+                    "auto": "Misurata mentre serve: fa bozze quando è più veloce con il carico attuale e sceglie la lunghezza di ogni bozza.",
+                    "adaptive": "Fa sempre bozze e sceglie ogni lunghezza fino al massimo di token di bozza.",
+                    "fixed": "Fa sempre bozze della lunghezza massima, come llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Automatica: fino a {{count}} token",
+                    "drafts": "Automatica: {{engine}} propone bozze fino a {{count}} token quando è più veloce con il carico attuale, altrimenti decodifica senza il drafter.",
+                    "draftsNoCount": "Automatica: {{engine}} propone bozze quando è più veloce con il carico attuale, altrimenti decodifica senza il drafter.",
+                    "adaptive": "Automatica: lunghezza adattiva",
+                    "fixed": "Automatica: lunghezza fissa",
+                    "off": "Automatica: nessuna bozza",
+                    "flag": "Lo decide un flag passato al motore."
+                },
+                "override": "Impostata su {{mode}} per questo modello.",
+                "notLoaded": "Carica il modello per vedere cosa fa Automatica."
             }
         },
         "memory": {
@@ -611,13 +631,13 @@
         "hardware": "Cambia solo {{hardware}}. Altrove questa impostazione non fa nulla.",
         "patches": {
             "environment": {
-              "off": "Fissato su Disattivo dall’ambiente del server ({{env}}). L’impostazione del modello non ha effetto.",
-              "on": "Fissato su Attivo dall’ambiente del server ({{env}}). L’impostazione del modello non ha effetto."
+                "off": "Fissato su Disattivo dall’ambiente del server ({{env}}). L’impostazione del modello non ha effetto.",
+                "on": "Fissato su Attivo dall’ambiente del server ({{env}}). L’impostazione del modello non ha effetto."
             },
             "backToAutomatic": "Torna ad Automatico",
             "override": {
-              "off": "Disattivato per questo modello.",
-              "on": "Attivato per questo modello."
+                "off": "Disattivato per questo modello.",
+                "on": "Attivato per questo modello."
             },
             "auto": {
               "plain": "Automatico",
@@ -637,8 +657,8 @@
             "counts": "Modello caricato: {{on}} attivi, {{off}} disattivati, {{unused}} non usati.",
             "notLoaded": "Carica il modello per vedere cosa vale per questa GPU.",
             "memory": {
-              "separate": "{{name}}, memoria GPU dedicata",
-              "shared": "{{name}}, memoria condivisa"
+                "separate": "{{name}}, memoria GPU dedicata",
+                "shared": "{{name}}, memoria condivisa"
             },
             "detected": "Rilevato: {{devices}}",
             "unusedHere": "Non usati qui ({{count}})",

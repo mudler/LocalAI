@@ -163,7 +163,7 @@ var _ = Describe("LlamaCPPImporter speculative drafters", func() {
 		},
 		Entry("dflash", "dflash-m-Q8_0.gguf", "draft-dflash"),
 		Entry("eagle3", "eagle3-m-Q8_0.gguf", "draft-eagle3"),
-		Entry("mtp", "mtp-m-Q8_0.gguf", "draft-mtp", "spec_n_max:6", "spec_p_min:0.75"),
+		Entry("mtp", "mtp-m-Q8_0.gguf", "draft-mtp"),
 	)
 
 	It("leaves a repository without a drafter unchanged", func() {

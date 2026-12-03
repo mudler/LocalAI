@@ -223,6 +223,30 @@ type EngineDefaults struct {
 	// switch that is missing is unknown (an older backend, or a llama.cpp
 	// tree without the patch report).
 	Switches []EngineSwitch `json:"switches"`
+	// Drafting is the speculative decoding decision of this load. Absent
+	// when the model has no drafter, or the backend does not report it.
+	Drafting *EngineDrafting `json:"drafting,omitempty"`
+}
+
+// EngineDrafting is the draft mode a load resolved to (model option
+// spec_mode). It is the decision at load time: in automatic mode the choice
+// between drafting and plain decoding follows the load, and only the backend
+// log shows it.
+type EngineDrafting struct {
+	// Mode is "auto" (the backend measures drafting against plain decoding
+	// while it serves and keeps the faster), "adaptive" (always draft, with
+	// an adaptive length), "fixed" (always draft NMax tokens) or "off".
+	Mode string `json:"mode"`
+	// SetBy is "default" (nothing set), "model" (spec_mode or the older
+	// spec_adaptive option) or "flag" (a flag passed through to llama.cpp).
+	SetBy string `json:"set_by"`
+	// Types are the drafting kinds of the load, for example "draft-mtp".
+	Types []string `json:"types"`
+	// NMax is the longest draft, in tokens.
+	NMax int `json:"n_max"`
+	// NMaxSetBy is "auto" (automatic mode chose NMax), "model" (spec_n_max)
+	// or "default" (llama.cpp's value).
+	NMaxSetBy string `json:"n_max_set_by"`
 }
 
 // EngineDevice is one device of an EngineDefaults report.

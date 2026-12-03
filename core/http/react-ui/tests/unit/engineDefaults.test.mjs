@@ -73,3 +73,10 @@ test('engine defaults: detail means what its option says, and anything else is i
   assert.deepEqual(one('localai_pdl_stage', 'not_used', 'mmap'), { kind: 'unused' })
   assert.deepEqual(one('localai_pdl_stage', 'on', 'q5_0'), { kind: 'auto', state: 'on', types: [] })
 })
+
+test('engine defaults: the draft mode of a model with a drafter', () => {
+  const drafting = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto' }
+  const report = readEngineDefaults({ engine_defaults: { devices: [], switches: [], drafting } })
+  assert.deepEqual(report.drafting, { mode: 'auto', setBy: 'default', types: ['draft-mtp'], nMax: 6 })
+  assert.equal(readEngineDefaults({ engine_defaults: { devices: [{ name: 'x' }], drafting: { mode: 'odd' } } }).drafting, null)
+})
