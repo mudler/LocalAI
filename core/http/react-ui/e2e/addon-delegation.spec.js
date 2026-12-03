@@ -11,17 +11,21 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', writes: [] }
-  const view = () => ({
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], writes: [] }
+  const tools = { ag1: ['crm_lookup', 'web_search'], ag2: ['write_file'] }
+  const view = (pick) => ({
     asks: delegable, delegation: state.delegation, binding: state.binding, model: state.model,
     bindings: [{ id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true, buttons: true },
       { id: 'b2', kind: 'slack', name: 'Work', enabled: true, notifyChat: false, buttons: true }],
+    agent: state.agent, agentTools: state.agentTools,
+    agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
+    toolChoices: tools[pick || state.agent] || [],
   })
-  await page.route('**/api/addons/notes/delegation', route => {
+  await page.route(/\/api\/addons\/notes\/delegation(\?.*)?$/, route => {
     const req = route.request()
-    if (req.method() === 'GET') return route.fulfill({ json: view() })
+    if (req.method() === 'GET') return route.fulfill({ json: view(new URL(req.url()).searchParams.get('agent')) })
     state.writes.push({ method: req.method(), confirm: req.headers()['x-localai-confirm'], body: req.postDataJSON?.() })
-    if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '' })
+    if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [] })
     else Object.assign(state, { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', ...req.postDataJSON() })
     return route.fulfill({ json: view() })
   })
@@ -42,7 +46,7 @@ test.describe('What a person delegates to an add-on', () => {
     await page.getByTestId('delegation-model').selectOption('qwen3-8b')
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
-    expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: 'b1', model: 'qwen3-8b' } })
+    expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: 'b1', model: 'qwen3-8b', agent: '', agentTools: [] } })
     await page.getByTestId('delegation-stop').click()
     await expect(page.getByTestId('delegation-stop')).toHaveCount(0)
     expect(state.writes[1].method).toBe('DELETE')
@@ -54,5 +58,23 @@ test.describe('What a person delegates to an add-on', () => {
     await setup(page, { delegable: ['model.chat'] })
     await expect(page.getByTestId('delegation-model')).toBeVisible()
     await expect(page.getByTestId('delegation-binding')).toHaveCount(0)
+  })
+
+  test('picks one of the person\'s agents and only some of its tools', async ({ page }) => {
+    const state = await setup(page, { delegable: ['agent.run', 'agent.result'] })
+    await expect(page.getByTestId('delegation-model')).toHaveCount(0)
+    await page.getByTestId('delegation-agent').selectOption('ag2')
+    await expect(page.getByTestId('delegation-tool-write_file')).toBeVisible()
+    await page.getByTestId('delegation-agent').selectOption('ag1')
+    await expect(page.getByTestId('delegation-tool-write_file')).toHaveCount(0)
+    await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
+    await page.getByTestId('delegation-tool-web_search').check()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'] } })
+    await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
+    await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
+    await page.getByTestId('delegation-stop').click()
+    await expect(page.getByTestId('delegation-agent')).toHaveValue('')
   })
 })
