@@ -4,6 +4,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
+
+	"github.com/libp2p/go-libp2p/core/crypto"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -16,6 +19,31 @@ var _ = Describe("Identity", func() {
 
 	BeforeEach(func() {
 		path = filepath.Join(GinkgoT().TempDir(), "p2p", "identity.key")
+	})
+
+	// Processes that share the folder (frontends on one data volume) may
+	// create the key at the same moment. All of them must run the key that
+	// stays on the disk, or one runs a peer ID that is gone after a restart.
+	It("gives every concurrent creator the key that stays on the disk", func() {
+		const n = 16
+		keys := make([]crypto.PrivKey, n)
+		var wg sync.WaitGroup
+		for i := range n {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer GinkgoRecover()
+				k, err := p2pnet.LoadOrCreateIdentity(path)
+				Expect(err).ToNot(HaveOccurred())
+				keys[i] = k
+			}()
+		}
+		wg.Wait()
+		onDisk, err := p2pnet.LoadOrCreateIdentity(path)
+		Expect(err).ToNot(HaveOccurred())
+		for i, k := range keys {
+			Expect(k.Equals(onDisk)).To(BeTrue(), "creator %d runs a key that is not on the disk", i)
+		}
 	})
 
 	It("creates a key with mode 0600 and loads the same key again", func() {
