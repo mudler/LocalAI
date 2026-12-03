@@ -238,6 +238,9 @@ func (r ChatRequest) Validate() error {
 		default:
 			return errors.New("messages: role must be system, user, assistant or tool")
 		}
+		if err := inlineMedia(m); err != nil {
+			return err
+		}
 	}
 	if len(r.Tools) > MaxChatTools {
 		return fmt.Errorf("tools: at most %d", MaxChatTools)
@@ -271,4 +274,35 @@ type ChatResult struct {
 	Message      json.RawMessage `json:"message" swaggertype:"object"`
 	FinishReason string          `json:"finish_reason"`
 	Usage        json.RawMessage `json:"usage,omitempty" swaggertype:"object"`
+}
+
+// inlineMedia checks that the media of a message are in the request: the chat
+// route downloads an http(s) URL of an image, an audio or a video, and an
+// add-on must not make the host fetch anything. A data: URL is the only form.
+func inlineMedia(m json.RawMessage) error {
+	var msg struct {
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(m, &msg) != nil {
+		return nil
+	}
+	var parts []map[string]json.RawMessage
+	if json.Unmarshal(msg.Content, &parts) != nil {
+		return nil // plain text, or a shape the route refuses on its own
+	}
+	for _, p := range parts {
+		for _, key := range []string{"image_url", "audio_url", "video_url"} {
+			raw, ok := p[key]
+			if !ok || string(raw) == "null" {
+				continue
+			}
+			var u struct {
+				URL string `json:"url"`
+			}
+			if json.Unmarshal(raw, &u) != nil || (u.URL != "" && !strings.HasPrefix(strings.ToLower(u.URL), "data:")) {
+				return fmt.Errorf("messages: %s must be a data: URL; the host fetches nothing for an add-on", key)
+			}
+		}
+	}
+	return nil
 }

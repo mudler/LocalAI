@@ -64,6 +64,24 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(ChatRequest{Messages: []json.RawMessage{msg}, Delegation: "x"}.Validate()).To(HaveOccurred())
 	})
 
+	It("takes media in a chat request only as data: URLs, so the host fetches nothing", func() {
+		part := func(p string) ChatRequest {
+			return ChatRequest{Messages: []json.RawMessage{json.RawMessage(`{"role":"user","content":[{"type":"text","text":"look"},` + p + `]}`)}}
+		}
+		Expect(part(`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}`).Validate()).To(Succeed())
+		Expect(part(`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}`).Validate()).To(Succeed())
+		for _, p := range []string{
+			`{"type":"image_url","image_url":{"url":"https://example.com/a.png"}}`,
+			`{"type":"image_url","image_url":{"url":"http://10.0.0.1/a.png"}}`,
+			`{"type":"image","image_url":{"url":"HTTPS://example.com/a.png"}}`,
+			`{"type":"audio_url","audio_url":{"url":"http://example.com/a.wav"}}`,
+			`{"type":"video_url","video_url":{"url":"file:///etc/passwd"}}`,
+			`{"type":"image_url","image_url":"https://example.com/a.png"}`,
+		} {
+			Expect(part(p).Validate()).To(MatchError(ContainSubstring("data:")), p)
+		}
+	})
+
 	It("knows the shape of a delegation ID", func() {
 		Expect(ValidDelegationID("dlg_abcdefghijklmnopqrst")).To(BeTrue())
 		Expect(ValidDelegationID("dlg_ABCDEFGHIJKLMNOPQRST")).To(BeFalse())
