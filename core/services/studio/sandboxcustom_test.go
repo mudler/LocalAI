@@ -410,6 +410,26 @@ var _ = Describe("custom sandbox profiles", func() {
 		Expect(list[3].State.Error).To(Equal("registry.internal:5000 refused the login"))
 	})
 
+	It("tells the model a fixed text when a custom image failed, even for an administrator", func() {
+		r := rig(true, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Tool: "sandbox_profile", Args: `{"action":"use","profile":"golang"}`},
+				{Tool: "sandbox_profile", Args: `{"action":"list"}`}, {Say: "ok"}}
+		})
+		r.fa.status = `{"profiles":[{"id":"golang","phase":"failed","rev":"` + contract.ImageRev(goImage) + `","error":"registry.internal:5000 refused the login"}]}`
+		id := create(r.svc, "root")
+		r.run("root", id)
+		results := r.h.ResultsFor("sandbox_profile")
+		Expect(results).To(HaveLen(2))
+		for _, res := range results {
+			Expect(res.Out).NotTo(ContainSubstring("registry.internal"))
+		}
+		Expect(results[0].Out).To(ContainSubstring("(its image could not be prepared)"))
+		// The picker of the administrator keeps the real error.
+		v, err := r.svc.SandboxProfiles(ctx, "root", id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v.FallbackReason).To(Equal("registry.internal:5000 refused the login"))
+	})
+
 	It("bounds the status read of the administrator's view", func() {
 		r := rig(true, nil)
 		_, _, _, err := r.svc.AdminSandboxProfiles(context.Background(), "root")

@@ -20,6 +20,7 @@ import (
 type customAddons struct {
 	routeAddons
 	prepared *[]string
+	backend  *string
 }
 
 func (customAddons) Tools(context.Context, string) ([]studio.AddonTool, error) {
@@ -31,8 +32,8 @@ func (customAddons) Tools(context.Context, string) ([]studio.AddonTool, error) {
 	}, nil
 }
 
-func (customAddons) CallProvider(context.Context, string, string, json.RawMessage) (string, error) {
-	return `{"setting":"auto","active":"gvisor"}`, nil
+func (c customAddons) CallProvider(context.Context, string, string, json.RawMessage) (string, error) {
+	return `{"setting":"auto","active":"` + *c.backend + `"}`, nil
 }
 
 func (c customAddons) PrepareProfile(_ context.Context, _, _, _, profile string) error {
@@ -44,13 +45,14 @@ var _ = Describe("Chats Sandbox profile preparation", func() {
 	var (
 		s        *studioServer
 		prepared []string
+		backend  string
 	)
 	const path = "/api/chats/admin/sandbox-profiles/"
 	BeforeEach(func() {
-		prepared = nil
+		prepared, backend = nil, "gvisor"
 		s = newStudioServerWith(newTestFiles(), func(d *studio.Deps) {
 			d.IsAdmin = func(_ context.Context, user string) bool { return user == "root" }
-			d.AddonTools = customAddons{prepared: &prepared}
+			d.AddonTools = customAddons{prepared: &prepared, backend: &backend}
 			d.SandboxCustomProfiles = func(context.Context) ([]sandboxpolicy.CustomProfile, error) {
 				return []sandboxpolicy.CustomProfile{{ID: "golang", Title: "Go", Description: "Go.", Tools: []string{"go"},
 					Image: "registry.example/go@sha256:" + strings.Repeat("a", 64)}}, nil
@@ -77,6 +79,15 @@ var _ = Describe("Chats Sandbox profile preparation", func() {
 			Expect(rec.Body.String()).To(ContainSubstring("sandbox_profile_unknown"))
 		}
 		Expect(prepared).To(BeEmpty())
+	})
+
+	It("explains a refusal without speaking of a chat", func() {
+		backend = "host"
+		rec := s.do("root", http.MethodPost, path+"golang/prepare", nil)
+		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
+		Expect(rec.Body.String()).To(ContainSubstring("no_sandbox_profiles"))
+		Expect(rec.Body.String()).To(ContainSubstring("no sandbox here can prepare custom profiles"))
+		Expect(rec.Body.String()).NotTo(ContainSubstring("chat"))
 	})
 
 	It("marks the custom profiles in the administrator's view", func() {

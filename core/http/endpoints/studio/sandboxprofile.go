@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -131,6 +132,10 @@ func (h *Handlers) AdminSandboxProfiles(c echo.Context) error {
 // @Router /api/chats/admin/sandbox-profiles/{profile}/prepare [post]
 func (h *Handlers) PrepareSandboxProfile(c echo.Context) error {
 	if err := h.svc.PrepareSandboxProfile(c.Request().Context(), userID(c), c.Param("profile")); err != nil {
+		// The shared text of this error speaks of a chat, and there is none here.
+		if errors.Is(err, studiosvc.ErrNoSandboxProfiles) {
+			return fail(c, http.StatusConflict, "no_sandbox_profiles", "no sandbox here can prepare custom profiles")
+		}
 		return failFor(c, err)
 	}
 	return c.NoContent(http.StatusAccepted)
