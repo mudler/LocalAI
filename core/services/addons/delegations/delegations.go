@@ -28,12 +28,17 @@ import (
 // may each be empty. ID is random; it changes when the person clears the
 // choice and makes it again, so an add-on that kept the old ID loses it.
 type Delegation struct {
-	ID        string    `gorm:"primaryKey;size:32" json:"id"`
-	UserID    string    `gorm:"size:64;uniqueIndex:idx_addon_delegation_owner" json:"userId"`
-	AddonID   string    `gorm:"size:64;uniqueIndex:idx_addon_delegation_owner" json:"addonId"`
-	Binding   string    `gorm:"size:64" json:"binding"`
-	Model     string    `gorm:"size:255" json:"model"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID      string `gorm:"primaryKey;size:32" json:"id"`
+	UserID  string `gorm:"size:64;uniqueIndex:idx_addon_delegation_owner" json:"userId"`
+	AddonID string `gorm:"size:64;uniqueIndex:idx_addon_delegation_owner" json:"addonId"`
+	Binding string `gorm:"size:64" json:"binding"`
+	Model   string `gorm:"size:255" json:"model"`
+	// Agent is the ID of the person's saved agent that agent.run starts, and
+	// AgentTools the names of its tools that such a run may call. A tool
+	// that is not listed is off, also one the agent gains later.
+	Agent      string    `gorm:"size:64" json:"agent"`
+	AgentTools []string  `gorm:"serializer:json;type:text" json:"agentTools"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 func (Delegation) TableName() string { return "addon_delegations" }
@@ -88,6 +93,10 @@ type Store interface {
 	// Put sets the binding and the model of the person's delegation for the
 	// add-on, and keeps its ID when one exists.
 	Put(ctx context.Context, userID, addonID, binding, model string, now time.Time) (Delegation, error)
+	// SetAgent sets the agent of the person's delegation for the add-on and
+	// the tools its runs may call, creates the delegation when none exists,
+	// and keeps its ID, binding and model. An empty agent clears both.
+	SetAgent(ctx context.Context, userID, addonID, agent string, tools []string, now time.Time) (Delegation, error)
 	// Delete removes it. Deleting nothing is not an error.
 	Delete(ctx context.Context, userID, addonID string) error
 	// AddActions stores the actions of one message.
@@ -163,4 +172,13 @@ func NewCode() string {
 		b[i] = codeAlphabet[int(b[i])%len(codeAlphabet)]
 	}
 	return string(b)
+}
+
+// agentTools is the stored list of allowed tools: sorted, without repeats,
+// and empty without an agent.
+func agentTools(agent string, tools []string) []string {
+	if agent == "" {
+		return []string{}
+	}
+	return uniq(append([]string{}, tools...))
 }

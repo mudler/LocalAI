@@ -65,6 +65,27 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(other.ID).NotTo(Equal(d.ID))
 	})
 
+	It("keeps the agent and its allowed tools beside the binding and the model", func() {
+		d, err := s.SetAgent(ctx, "u1", "notes", "agent-1", []string{"web_search", "read_file", "web_search"}, now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Agent).To(Equal("agent-1"))
+		Expect(d.AgentTools).To(Equal([]string{"read_file", "web_search"}))
+		d2, err := s.Put(ctx, "u1", "notes", "b1", "m", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d2.ID).To(Equal(d.ID))
+		got, ok, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got.Agent).To(Equal("agent-1"))
+		Expect(got.AgentTools).To(Equal([]string{"read_file", "web_search"}))
+		Expect(got.Binding).To(Equal("b1"))
+		cleared, err := s.SetAgent(ctx, "u1", "notes", "", []string{"web_search"}, now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cleared.Agent).To(BeEmpty())
+		Expect(cleared.AgentTools).To(BeEmpty())
+		Expect(cleared.Binding).To(Equal("b1"))
+	})
+
 	It("gives a new ID after the person clears the choice", func() {
 		d, _ := s.Put(ctx, "u1", "notes", "b1", "", now)
 		Expect(s.Delete(ctx, "u1", "notes")).To(Succeed())

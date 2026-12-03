@@ -124,6 +124,24 @@ func (s *FileStore) Put(_ context.Context, userID, addonID, binding, model strin
 	return out, err
 }
 
+func (s *FileStore) SetAgent(_ context.Context, userID, addonID, agent string, tools []string, now time.Time) (Delegation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out Delegation
+	err := s.change(func(st *fileState) (bool, error) {
+		i := slices.IndexFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
+		if i < 0 {
+			st.Delegations = append(st.Delegations, Delegation{ID: NewID(), UserID: userID, AddonID: addonID})
+			i = len(st.Delegations) - 1
+		}
+		d := &st.Delegations[i]
+		d.Agent, d.AgentTools, d.UpdatedAt = agent, agentTools(agent, tools), now.UTC()
+		out = *d
+		return true, nil
+	})
+	return out, err
+}
+
 func (s *FileStore) Delete(_ context.Context, userID, addonID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
