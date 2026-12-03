@@ -32,6 +32,10 @@ type ExecutionCall struct {
 	// and gets it as $WORK. Empty: the chat has no work folder yet, and the
 	// shell starts in the home folder.
 	WorkDir string `json:"workDir,omitempty"`
+	// Custom describes the profiles an administrator added, for a provider
+	// that declares customProfiles. It is a pointer so that ExecutionCall
+	// stays comparable.
+	Custom *CustomProfiles `json:"custom,omitempty"`
 }
 
 type executionCallKey struct{}

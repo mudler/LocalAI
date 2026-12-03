@@ -165,7 +165,12 @@ func (r VersionRange) isHostAPI() bool {
 // idempotent), capabilities.subscribes with the events.deliver op, the
 // idempotency key of a call (see ActionsFeatureLevel), and the setup items of
 // an event of type resource or with a path.
-const HostFeatureLevel uint64 = 21
+// Level 22: capabilities.toolDefinitions[].execution.customProfiles (the
+// provider runs profiles an administrator added).
+const HostFeatureLevel uint64 = 22
+
+// CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
+const CustomProfilesFeatureLevel uint64 = 22
 
 // SetupPageFeatureLevel is the feature level of capabilities.ui.setup.
 const SetupPageFeatureLevel uint64 = 18
@@ -207,6 +212,11 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	for _, d := range m.Capabilities.ToolDefinitions {
+		if d.Execution != nil && d.Execution.CustomProfiles {
+			return CustomProfilesFeatureLevel
+		}
+	}
 	if len(m.Capabilities.Subscribes) > 0 || slices.ContainsFunc(m.Capabilities.ToolDefinitions, ToolDefinition.usesActionDeclarations) || m.usesSetupActions() {
 		return ActionsFeatureLevel
 	}

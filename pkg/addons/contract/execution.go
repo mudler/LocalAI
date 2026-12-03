@@ -45,6 +45,10 @@ type ExecutionDescriptor struct {
 	// are profiles, the host builds the note for the model from the profile
 	// of the chat and Note is not used.
 	Profiles []ExecutionProfile `json:"profiles,omitempty"`
+	// CustomProfiles says the provider can run profiles an administrator
+	// added, each with its own image (see CustomProfiles in ExecutionCall).
+	// It needs Profiles.
+	CustomProfiles bool `json:"customProfiles,omitempty"`
 }
 
 // FallbackProfile is the ID of the profile a provider runs commands in when
@@ -137,8 +141,12 @@ func (e *ExecutionDescriptor) ProfileByID(id string) (ExecutionProfile, bool) {
 	return ExecutionProfile{}, false
 }
 
-func (p ExecutionProfile) validate(tool string) error {
-	bad := func(what string) error { return fmt.Errorf("tool %s: profile %q: %s", tool, p.ID, what) }
+// ValidateExecutionProfile checks one profile as ParseManifest checks those a
+// manifest declares, for a profile that does not come from a manifest.
+func ValidateExecutionProfile(p ExecutionProfile) error { return p.validate() }
+
+func (p ExecutionProfile) validate() error {
+	bad := func(what string) error { return fmt.Errorf("profile %q: %s", p.ID, what) }
 	switch {
 	case !ValidProfileID(p.ID):
 		return bad("invalid ID")
@@ -173,6 +181,9 @@ func (p ExecutionProfile) validate(tool string) error {
 
 func (e *ExecutionDescriptor) validateProfiles(tool string) error {
 	if len(e.Profiles) == 0 {
+		if e.CustomProfiles {
+			return fmt.Errorf("tool %s: customProfiles needs profiles", tool)
+		}
 		return nil
 	}
 	if len(e.Profiles) > MaxExecutionProfiles {
@@ -187,8 +198,8 @@ func (e *ExecutionDescriptor) validateProfiles(tool string) error {
 			return fmt.Errorf("tool %s: repeated profile %q", tool, p.ID)
 		}
 		seen[p.ID] = true
-		if err := p.validate(tool); err != nil {
-			return err
+		if err := p.validate(); err != nil {
+			return fmt.Errorf("tool %s: %w", tool, err)
 		}
 	}
 	return nil

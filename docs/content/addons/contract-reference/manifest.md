@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 21.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 22.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -114,6 +114,11 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 20 adds `data` (see [Cache folders](#cache-folders)).
 - Level 21 adds `effects`, `output` and `idempotent` on a tool definition, `capabilities.subscribes` and the
   `events.deliver` op. See [What a tool does, and subscriptions]({{% relref "/addons/contract-reference/host-operations#what-a-tool-does-and-subscriptions-feature-level-21" %}}).
+- Level 22 adds `execution.customProfiles` on the tool definition that replaces `bash`. It
+  says that the add-on can run [sandbox profiles]({{% relref "/addons/catalogue/work/sandbox-settings#sandbox-profiles" %}})
+  that an administrator adds, each with its own image. It needs a non-empty
+  `execution.profiles`. For such a profile, the host puts the image and the limits in the
+  `custom` field of the options of a call. The model cannot set that field.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with

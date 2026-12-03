@@ -983,7 +983,20 @@
           "keeps examples compact so a manifest matches its own echo",
           "accepts the event types of other add-ons",
           "refuses its own events, a repeat, a bad type, no service, no grant and a low level",
-          "checks a delivery against the manifest it goes to"
+          "checks a delivery against the manifest it goes to",
+          "a tag",
+          "with a path",
+          "with a port",
+          "a short digest",
+          "a local layout",
+          "an overlay",
+          "no name",
+          "a trailing newline",
+          "gives each image a short revision",
+          "checks one profile on its own",
+          "needs feature level 22 for customProfiles",
+          "is refused by a level 21 host",
+          "refuses customProfiles without profiles"
         ]
       },
       {

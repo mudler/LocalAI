@@ -28010,6 +28010,10 @@
                     "description": "Class is ExecutionClassCommands.",
                     "type": "string"
                 },
+                "customProfiles": {
+                    "description": "CustomProfiles says the provider can run profiles an administrator\nadded, each with its own image (see CustomProfiles in ExecutionCall).\nIt needs Profiles.",
+                    "type": "boolean"
+                },
                 "note": {
                     "description": "Note is one plain sentence for the model when the provider reports\nisolated execution, such as the programs its environment has.",
                     "type": "string"

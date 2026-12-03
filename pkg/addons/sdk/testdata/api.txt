@@ -499,6 +499,7 @@ contract: field ExecutionDescriptor.Title string "json:\"title,omitempty\""
 contract: field ExecutionDescriptor.Note string "json:\"note,omitempty\""
 contract: field ExecutionDescriptor.Skills *contract.ExecutionSkills "json:\"skills,omitempty\""
 contract: field ExecutionDescriptor.Profiles []contract.ExecutionProfile "json:\"profiles,omitempty\""
+contract: field ExecutionDescriptor.CustomProfiles bool "json:\"customProfiles,omitempty\""
 contract: method (*ExecutionDescriptor) ProfileByID(id string) (contract.ExecutionProfile, bool)
 contract: type ExecutionJobs struct
 contract: field ExecutionJobs.Tool string "json:\"tool\""
