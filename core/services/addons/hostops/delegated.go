@@ -75,10 +75,17 @@ type DelegatedHost struct {
 	// ChatOff set, refuses model.chat with ChatOff.
 	Chat    func(ctx context.Context, owner string, body []byte) ([]byte, error)
 	ChatOff string
-	Now     func() time.Time
+	// Agents runs the delegated agents. Nil, or AgentsOff set, refuses
+	// agent.run and agent.result with AgentsOff.
+	Agents    AgentRunner
+	AgentsOff string
+	// Done, when closed, stops the watch of the runs that are going.
+	Done <-chan struct{}
+	Now  func() time.Time
 
 	mu   sync.Mutex
 	sent map[string][]time.Time
+	runs agentRuns
 }
 
 func (h *DelegatedHost) now() time.Time {
@@ -153,17 +160,20 @@ func (h *DelegatedHost) owner(ctx context.Context, d delegations.Delegation, fea
 	return nil
 }
 
-// RegisterDelegated registers the four delegated operations over h.
+// RegisterDelegated registers the delegated operations over h.
 func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 	if h == nil || h.Store == nil || h.Binding == nil || h.Post == nil {
 		return errors.New("the delegated operations need a store, bindings and a sender")
 	}
 	h.sent = map[string][]time.Time{}
+	h.runs = agentRuns{started: map[string][]time.Time{}, running: map[string]map[string]string{}}
 	for _, s := range []Spec{
 		{Op: contract.DelegationGetOp, Scope: ScopeDelegated, Handler: h.get},
 		{Op: contract.ConnectorNotifyOp, Scope: ScopeDelegated, Handler: h.notify},
 		{Op: contract.ConnectorActionsOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxActionsWait+10) * time.Second, Handler: h.actions},
 		{Op: contract.ModelChatOp, Scope: ScopeDelegated, Timeout: chatTimeout, Handler: h.chat},
+		{Op: contract.AgentRunOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxAgentWait+10) * time.Second, Handler: h.agentRun},
+		{Op: contract.AgentResultOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxAgentWait+10) * time.Second, Handler: h.agentResult},
 	} {
 		if err := b.Register(s); err != nil {
 			return err
@@ -200,6 +210,11 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	if d.Binding != "" {
 		if b, err := h.binding(ctx, d); err == nil {
 			view.Binding = &contract.DelegationBinding{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons}
+		}
+	}
+	if d.Agent != "" && h.Agents != nil {
+		if name, ok := h.Agents.AgentName(ctx, d.UserID, d.Agent); ok {
+			view.Agent = &contract.DelegationAgent{Name: name, Tools: len(d.AgentTools)}
 		}
 	}
 	return json.Marshal(view)

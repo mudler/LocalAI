@@ -335,14 +335,19 @@ func (r AgentRunRequest) Validate() error {
 	return nil
 }
 
-// AgentResultRequest is the argument object of AgentResultOp.
+// AgentResultRequest is the argument object of AgentResultOp. Delegation
+// is required in a background call, as for the other operations.
 type AgentResultRequest struct {
+	Delegation  string `json:"delegation,omitempty"`
 	Run         string `json:"run"`
 	WaitSeconds int    `json:"waitSeconds,omitempty"`
 }
 
 // Validate checks an agent result request.
 func (r AgentResultRequest) Validate() error {
+	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
+		return errors.New("delegation")
+	}
 	if r.Run == "" || len(r.Run) > 64 || !notifyActionID.MatchString(r.Run) {
 		return errors.New("run must be the ID that agent.run returned")
 	}

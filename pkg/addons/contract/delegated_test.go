@@ -110,6 +110,7 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(AgentResultRequest{}.Validate()).To(HaveOccurred())
 		Expect(AgentResultRequest{Run: "../x"}.Validate()).To(HaveOccurred())
 		Expect(AgentResultRequest{Run: "a", WaitSeconds: -1}.Validate()).To(HaveOccurred())
+		Expect(AgentResultRequest{Run: "a", Delegation: "x"}.Validate()).To(HaveOccurred())
 	})
 
 	It("knows the shape of a delegation ID", func() {
