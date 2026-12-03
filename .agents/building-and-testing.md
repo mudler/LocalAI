@@ -61,9 +61,10 @@ Rules (both gates):
 ### Office PDF regression tests
 
 The Office text-input tests inspect actual PDF glyphs with Poppler’s
-`pdftotext`. Install `poppler-utils` on Ubuntu/Debian or `poppler` with
-Homebrew before running `go test ./addons/office/...` or the main Go suites.
-Missing PDF inspection tools are test failures, not skipped checks.
+`pdftotext`. Install `poppler-utils` on Ubuntu/Debian, `poppler-tools` on
+openSUSE, or `poppler` with Homebrew before running
+`go test ./addons/office/...` or the main Go suites. Missing PDF inspection
+tools are test failures, not skipped checks.
 
 ### Lightweight CI workflow checks
 
