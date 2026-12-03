@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "gmail",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "executable": "gmail",
   "os": "linux",
   "arch": "amd64",
@@ -32,6 +32,7 @@
       "list-calendar-events",
       "list-tasks",
       "list-task-lists",
+      "create-task-list",
       "create-draft",
       "send-draft",
       "create-calendar-event",
@@ -96,7 +97,7 @@
       },
       {
         "name": "create-calendar-event",
-        "description": "Create a primary calendar event, optionally with attendees. Subject to write mode. Set sendUpdates to all only if the user requests Google invitations.",
+        "description": "Create a timed or all-day primary calendar event, optionally with location and attendees. For all-day events use YYYY-MM-DD start and exclusive end dates. Subject to write mode. Set sendUpdates to all only if the user requests Google invitations.",
         "kind": "write",
         "inputSchema": {
           "type": "object",
@@ -104,12 +105,27 @@
             "label": {"type": "string", "description": "The connection entry ALL.", "maxLength": 128},
             "title": {"type": "string", "maxLength": 200},
             "description": {"type": "string", "maxLength": 4000},
-            "start": {"type": "string", "description": "RFC3339 time with timezone.", "maxLength": 40},
-            "end": {"type": "string", "description": "RFC3339 time with timezone.", "maxLength": 40},
+            "start": {"type": "string", "description": "RFC3339 time with timezone, or YYYY-MM-DD for all-day.", "maxLength": 40},
+            "end": {"type": "string", "description": "RFC3339 time with timezone, or exclusive YYYY-MM-DD end for all-day; same type as start.", "maxLength": 40},
+            "location": {"type": "string", "description": "Optional event location.", "maxLength": 1024},
             "attendees": {"type": "array", "items": {"type": "string", "maxLength": 254}, "maxItems": 20},
             "sendUpdates": {"type": "string", "enum": ["all", "none"], "description": "Google attendee emails: all or none. Defaults to none."}
           },
           "required": ["label", "title", "start", "end"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "create-task-list",
+        "description": "Create a Google Tasks list, subject to the connection's write mode. Requires ALL and tasks write access.",
+        "kind": "write",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "label": {"type": "string", "description": "The connection entry ALL.", "maxLength": 128},
+            "title": {"type": "string", "description": "Name of the new list.", "maxLength": 200}
+          },
+          "required": ["label", "title"],
           "additionalProperties": false
         }
       },
@@ -156,8 +172,9 @@
                 "eventId": {"type": "string", "maxLength": 256},
                 "title": {"type": "string", "maxLength": 200},
                 "description": {"type": "string", "maxLength": 4000},
-                "start": {"type": "string", "description": "RFC3339; provide with end.", "maxLength": 40},
-                "end": {"type": "string", "description": "RFC3339; provide with start.", "maxLength": 40},
+                "start": {"type": "string", "description": "RFC3339 time or YYYY-MM-DD all-day date; provide with end.", "maxLength": 40},
+                "end": {"type": "string", "description": "RFC3339 time or exclusive YYYY-MM-DD all-day date; same type as start.", "maxLength": 40},
+                "location": {"type": "string", "description": "Replacement location; empty clears it.", "maxLength": 1024},
                 "attendees": {"type": "array", "description": "Replacement list of attendee email addresses.", "items": {"type": "string", "maxLength": 254}, "maxItems": 20},
                 "sendUpdates": {"type": "string", "enum": ["all", "none"], "description": "Google attendee emails. Defaults to none."}
               },
@@ -581,6 +598,11 @@
         {
           "kind": "approval-card",
           "tool": "create-task",
+          "component": "ProposalCard"
+        },
+        {
+          "kind": "approval-card",
+          "tool": "create-task-list",
           "component": "ProposalCard"
         },
         {

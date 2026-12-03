@@ -154,18 +154,24 @@ The client is made in the same way as for [Google Drive](#create-the-google-clie
 | `gmail.readonly` | all read tools (required) | It reads mail and labels and changes nothing. |
 | `gmail.compose` | `create-draft`, `send-draft` (optional, you tick **Also allow**) | The least scope that creates a draft and sends one. `gmail.send` alone cannot reach drafts. |
 | `calendar.events.readonly` or `calendar.events` | List primary calendar events | Optional; the latter also allows creating, updating and deleting events. |
-| `tasks.readonly` or `tasks` | List task lists and tasks | Optional; the latter also allows creating, updating, completing, reopening and deleting tasks. |
+| `tasks.readonly` or `tasks` | List task lists and tasks | Optional; the latter also allows creating lists and creating, updating, completing, reopening and deleting tasks. |
 
 Each short scope in the table has the prefix `https://www.googleapis.com/auth/`. Add the scopes you need to the Google consent screen and select them under **Also allow** when connecting or reconnecting. Gmail label restrictions do not apply to Calendar or Tasks: those tools require the connection entry `ALL`, which also grants access to the whole mailbox. The connection's write mode applies to all writes. In particular the add-on does not use `gmail.modify` or the full `https://mail.google.com/` scope, so it cannot change labels, move mail to the trash or delete it.
 
-Calendar operations use the primary calendar. A supplied `attendees` list
+Calendar operations use the primary calendar. Events can have a location and
+either RFC3339 timestamps with offsets or all-day `YYYY-MM-DD` dates. All-day
+end dates are exclusive: for an event on March 1 through March 3, use start
+`2026-03-01` and end `2026-03-04`. Timed and all-day events can span multiple
+days. Updating a location with an empty string clears it; omitting it preserves
+it. A supplied `attendees` list
 replaces all attendees when updating an event; an empty list removes them.
 The add-on requests attendee emails only when `sendUpdates` is explicitly
 `all`; the default request is `none`. The preview refuses an incomplete attendee list, more
 than 20 attendees, or a preview too large to show. Event and task updates
 and deletions check the item revision again before writing. Task tools accept
 an optional `taskListId` returned by `list-task-lists`; omitting it keeps the
-default list. Google Tasks keeps only the date of a due time. These tools do
+default list. `create-task-list` returns the new list ID after a successful
+write. Google Tasks keeps only the date of a due time. These tools do
 not schedule Telegram reminders or automatically watch external changes.
 
 For a private server without HTTPS, use a tunnel rather than exposing the OAuth callback over the LAN: register `http://localhost:8080/api/chats/connectors/oauth/callback` in the Google web application client and, from the browser's machine, run `ssh -L 8080:127.0.0.1:8080 user@server`. Open `http://localhost:8080` in that browser and complete the login there. The LocalAI server must listen on its loopback port 8080; set `LOCALAI_BASE_URL=http://localhost:8080` if needed. The tunnel protects browser traffic, while Google OAuth and API calls still require outbound HTTPS from the server. Do not send session cookies or OAuth codes over unencrypted LAN HTTP.
@@ -189,9 +195,10 @@ Every tool takes the argument `label`, the entry of the list that the call works
 | Tool | Kind | What it does |
 |---|---|---|
 | `list-calendar-events` | read | Lists primary calendar events, optionally between RFC3339 times. |
-| `create-calendar-event` | write | Creates a timed primary-calendar event, optionally with attendees. |
+| `create-calendar-event` | write | Creates a timed or all-day primary-calendar event, optionally with location and attendees. |
 | `update-calendar-event`, `delete-calendar-event` | write | Update or delete a primary-calendar event, refusing a stale preview. |
 | `list-task-lists` | read | Lists task lists and their IDs. |
+| `create-task-list` | write | Creates a task list and returns its ID. |
 | `list-tasks` | read | Lists tasks in a selected list, or the default. Optional flags include hidden completed tasks. |
 | `create-task`, `update-task`, `delete-task` | write | Create, update or delete a task in the selected or default list. |
 | `complete-task`, `reopen-task` | write | Complete or reopen a task, refusing a stale preview. |
