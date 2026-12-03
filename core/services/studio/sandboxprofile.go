@@ -82,7 +82,18 @@ type SandboxProfileView struct {
 // profileCatalog is the commands add-on with profiles that serves a user.
 type profileCatalog struct {
 	Addon string
-	Exec  *contract.ExecutionDescriptor
+	// Exec has the profiles on offer: those the add-on declared, then the
+	// custom ones.
+	Exec     *contract.ExecutionDescriptor
+	declared *contract.ExecutionDescriptor
+	custom   []sandboxpolicy.CustomProfile
+	// customErr says the custom profiles could not be read: none is offered.
+	customErr error
+}
+
+func (s *Service) catalogOf(ctx context.Context, d AddonTool) profileCatalog {
+	exec, list, err := s.sandboxExecution(ctx, d.Execution)
+	return profileCatalog{Addon: d.AddonID, Exec: exec, declared: d.Execution, custom: list, customErr: err}
 }
 
 func (c profileCatalog) title(id string) string {
@@ -108,7 +119,7 @@ func (s *Service) profileCatalogOf(ctx context.Context, user string) (profileCat
 	}
 	for _, d := range defs {
 		if d.AddonID == addon && d.Shadows == commandTool && d.Execution != nil && len(d.Execution.Profiles) > 0 {
-			return profileCatalog{Addon: addon, Exec: d.Execution}, true
+			return s.catalogOf(ctx, d), true
 		}
 	}
 	return profileCatalog{}, false
@@ -196,13 +207,15 @@ func profileExecution(e *contract.ExecutionDescriptor, id string) *contract.Exec
 // The profile is chosen again at each call, so a switch applies to the next one.
 func (s *Service) withSandboxProfile(ctx context.Context, a workspace.Actor, rec session.ChatRecord, d AddonTool, t session.Tool) session.Tool {
 	id := contract.FallbackProfile
+	cat := s.catalogOf(ctx, d)
 	// Without the policy the open default would let in a profile an
-	// administrator closed, so a call that cannot read it runs base.
-	if pol, err := s.sandboxPolicy(ctx); err == nil {
-		id, _ = s.resolveProfile(ctx, rec, profileCatalog{Addon: d.AddonID, Exec: d.Execution}, pol)
+	// administrator closed, so a call that cannot read it runs base. The same
+	// holds for the custom profiles: the chosen one may be among them.
+	if pol, err := s.sandboxPolicy(ctx); err == nil && cat.customErr == nil {
+		id, _ = s.resolveProfile(ctx, rec, cat, pol)
 	}
-	if p, ok := d.Execution.ProfileByID(id); ok {
-		t.Execution = profileExecution(d.Execution, id)
+	if p, ok := cat.Exec.ProfileByID(id); ok {
+		t.Execution = profileExecution(cat.Exec, id)
 		t.Description += " " + sandbox.ProfileToolsSentence(p)
 	}
 	inner := t.Run
@@ -235,11 +248,16 @@ func (s *Service) withWorkDir(a workspace.Actor, t session.Tool) session.Tool {
 func (s *Service) callOptions(ctx context.Context, user, chat string, d AddonTool) contract.ExecutionCall {
 	rec, err := s.getChatEffective(ctx, user, chat)
 	pol, perr := s.sandboxPolicy(ctx)
-	if err != nil || perr != nil {
+	cat := s.catalogOf(ctx, d)
+	if err != nil || perr != nil || cat.customErr != nil {
+		// Custom stays nil: the add-on then keeps the definitions it has.
 		return contract.ExecutionCall{Profile: contract.FallbackProfile}
 	}
-	id, _ := s.resolveProfile(ctx, rec, profileCatalog{Addon: d.AddonID, Exec: d.Execution}, pol)
-	return contract.ExecutionCall{Profile: id, Pin: pol.Pinned(id), MemoryMiB: pol.MemoryMiB, DiskMiB: pol.DiskMiB}
+	id, _ := s.resolveProfile(ctx, rec, cat, pol)
+	// A custom profile has no previous image to pin.
+	_, custom := customOf(cat.declared, cat.custom, id)
+	return contract.ExecutionCall{Profile: id, Pin: !custom && pol.Pinned(id), MemoryMiB: pol.MemoryMiB, DiskMiB: pol.DiskMiB,
+		Custom: customCall(cat.declared, cat.Exec, cat.custom, id)}
 }
 
 // addonImageStatus is what the add-on's status tool says about the images and
@@ -251,6 +269,8 @@ type addonImageStatus struct {
 		Percent     int    `json:"percent"`
 		Error       string `json:"error"`
 		HasPrevious bool   `json:"hasPrevious"`
+		// Rev names the image of a custom profile the state is about.
+		Rev string `json:"rev"`
 	} `json:"profiles"`
 	Chat *struct {
 		Profile    string `json:"profile"`
@@ -289,8 +309,19 @@ func infoOf(cat profileCatalog, pol sandboxpolicy.Policy, user, role string, st 
 		}
 		in := SandboxProfileInfo{ID: p.ID, Title: p.Title, Description: p.Description, Tools: tools,
 			CPUs: p.CPUs, MemoryMiB: p.MemoryMiB, DiskMiB: p.DiskMiB, Allowed: pol.Allows(p.ID, user, role)}
+		def, custom := customOf(cat.declared, cat.custom, p.ID)
+		if custom {
+			// Until the add-on reports this very image, it is not on the host.
+			in.State.Phase = "idle"
+		}
 		for _, s := range st.Profiles {
-			if s.ID == p.ID {
+			switch {
+			case s.ID != p.ID:
+			case custom:
+				if s.Rev == contract.ImageRev(def.Image) {
+					in.State = ProfileImageState{Phase: s.Phase, Percent: s.Percent, Error: withoutImage(s.Error, def.Image)}
+				}
+			default:
 				in.State = ProfileImageState{Phase: s.Phase, Percent: s.Percent, Error: s.Error}
 				in.HasPrevious = s.HasPrevious
 			}
@@ -357,12 +388,18 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 		return ErrSubAgentReadOnly
 	}
 	var prepareAddon string
+	var cat profileCatalog
 	if profile != "" {
-		cat, ok := s.profileCatalogOf(ctx, p)
+		var ok bool
+		cat, ok = s.profileCatalogOf(ctx, p)
 		if !ok {
 			return ErrNoSandboxProfiles
 		}
 		if _, known := cat.Exec.ProfileByID(profile); !known {
+			// It may be a custom one that cannot be read now.
+			if cat.customErr != nil {
+				return cat.customErr
+			}
 			return ErrSandboxProfileUnknown
 		}
 		pol, err := s.sandboxPolicy(ctx)
@@ -374,7 +411,7 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 		}
 		// Prepare only the current release. When pinned, Resolve owns the
 		// choice of the previous digest; do not rotate the cache under it.
-		if !pol.Pinned(profile) {
+		if _, custom := customOf(cat.declared, cat.custom, profile); custom || !pol.Pinned(profile) {
 			prepareAddon = cat.Addon
 		}
 	}
@@ -390,7 +427,12 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 		if cmds, err := s.commandsFor(ctx, p, rec); err == nil && cmds.State == CommandsAvailable && cmds.Provider == prepareAddon && cmds.Isolation == "isolated" {
 			// Best effort: older add-ons prepare on first use. The owner only
 			// acknowledges scheduling; it never waits for the image here.
-			_ = preparer.PrepareProfile(ctx, p, conv, prepareAddon, profile)
+			pctx := ctx
+			// Only an add-on that declares custom profiles takes them.
+			if cat.customErr == nil && cat.declared.CustomProfiles {
+				pctx = contract.WithExecutionCall(ctx, contract.ExecutionCall{Custom: customCall(cat.declared, cat.Exec, cat.custom, profile)})
+			}
+			_ = preparer.PrepareProfile(pctx, p, conv, prepareAddon, profile)
 		}
 	}
 	s.publishEgress(p, conv, "")

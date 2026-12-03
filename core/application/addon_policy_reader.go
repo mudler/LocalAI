@@ -68,6 +68,24 @@ func (a *Application) studioSandboxPolicy(ctx context.Context) (sandboxpolicy.Po
 	return snapshot.Policy.SandboxPolicy(), nil
 }
 
+// studioSandboxCustomProfiles are the sandbox profiles the administrator
+// added, read from the owner at each use. Without add-ons there are none. When
+// the owner cannot be read the error goes up: no list must not read as an empty
+// one, which would delete the images of the add-on.
+func (a *Application) studioSandboxCustomProfiles(ctx context.Context) ([]sandboxpolicy.CustomProfile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !a.applicationConfig.Addons.Enabled {
+		return nil, nil
+	}
+	snapshot, err := a.readAddonHostPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return snapshot.Policy.SandboxCustomProfiles, nil
+}
+
 // studioToolPins never substitutes frontend pins when the owner is unavailable.
 func (a *Application) studioToolPins(ctx context.Context) (map[string]string, error) {
 	if err := ctx.Err(); err != nil {

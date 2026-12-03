@@ -113,7 +113,7 @@ The guest image, `runsc` and the KVM programs are not part of the add-on's sourc
 
 ### Sandbox profiles
 
-A profile is an environment a sandbox can run in: a name, what it is for, the limits of one sandbox (CPUs, memory, disk) and the programs it has. The Sandbox add-on declares its profiles in its manifest, in the `execution.profiles` list of the `bash` tool. An administrator cannot add an image: only the add-on lists profiles, and each has an image the release built and pinned by digest. The release ships these:
+A profile is an environment a sandbox can run in: a name, what it is for, the limits of one sandbox (CPUs, memory, disk) and the programs it has. The Sandbox add-on declares its profiles in its manifest, in the `execution.profiles` list of the `bash` tool. Each profile it declares has an image the release built and pinned by digest. An administrator can add more with images of their own (see [Custom profiles](#custom-profiles)); users and models cannot. The release ships these:
 
 <!-- sandbox-profiles:start -->
 | Profile | For | Programs | CPUs | Memory | Disk |
@@ -146,7 +146,17 @@ Switching the profile restarts the sandbox at the next command. The user's files
 | `memory_mib`, `disk_mib` | The most memory and disk one sandbox may have, whatever the profile asks. `0` is no cap. |
 | `pin_previous` | The profiles that run their previous image. See below. |
 
-**Custom profiles (owner setting).** The owner host setting `sandbox_custom_profiles` holds the profiles an administrator adds, each with its own image. This release stores and checks the list; it does not offer these profiles in a chat or run their images yet. The setting is a list, and a change replaces the whole list; `[]` removes it. Every key of an entry is required:
+**Images.** When the Sandbox add-on starts, it prepares the default image in the background. Selecting an optional profile starts its download without running a command. Opening the picker does not start a download. If a command needs an image that is not ready yet, it shares the download. The picker and the waiting tool call show progress (for example, "Preparing the Media image, 40%"). Ordinary chat does not wait. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
+
+If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.
+
+**API.** `GET` and `PUT /api/chats/{id}/sandbox-profile` read and set the profile of a chat, `GET /api/chats/sandbox-profiles` lists the profiles for a saved agent, and `GET /api/chats/admin/sandbox-profiles` is the administrator's view with the state of the images.
+
+#### Custom profiles
+
+An administrator can add up to 5 profiles of their own, each with an image that has the toolchain their users need. A custom profile appears after the shipped ones in the chat picker, the profile of a saved agent, the `sandbox_profile` tool and the note for the model, and the policy above applies to it the same way: access, `memory_mib` and `disk_mib`. With no access entry every user may use it. `pin_previous` does nothing for a custom profile, which has no previous image: to go back, put the old digest in `image`.
+
+The list is the owner host setting `sandbox_custom_profiles`. A change replaces the whole list, and `[]` removes it. Every key of an entry is required:
 
 | Key | Meaning and limit |
 |---|---|
@@ -158,15 +168,46 @@ Switching the profile restarts the sandbox at the next command. The user's files
 | `disk_mib` | `0` (the provider's default) or 64 to 1048576. |
 | `tools` | At most 24 tool names that the image adds to those of `base`, each at most 40 characters, not repeated. It can be empty. |
 
-There can be at most 5 custom profiles. The list is shared state: it is part of the owner's host policy, so every frontend reads the same list from the owner, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`.
+The picker, the note for the model and the results of `sandbox_profile` do not show the image reference. In the error text of a failed image it reads "the image".
+
+**Requirements of the image.**
+
+- It is built `FROM` the base guest image of a Sandbox release. Other images are not supported.
+- It is for `linux` and the CPU architecture of the machine that runs the add-on.
+- It keeps the user `agent` (uid 1000) with the home `/home/agent`, and `bash`.
+- It is in a registry that allows an anonymous pull. LocalAI uses no registry login, and a refused pull says so.
+- On the gVisor backend, the unpacked files of the image can be at most 16 GiB.
+- The programs you name in `tools` are not checked. The model is told they are there.
+
+The `host` backend runs no images, so it runs no custom profiles: a command that asks for one runs in `base` and says so.
+
+**Build one.** The base image of a release has the tag of the release, for example `quay.io/go-skynet/sandbox-guest:v<version>`. Read its digest with:
+
+```bash
+docker buildx imagetools inspect quay.io/go-skynet/sandbox-guest:v<version> --format '{{.Manifest.Digest}}'
+```
+
+This example adds Go. We have not built it against a published guest image, so check the result before you rely on it:
+
+```dockerfile
+# Use the digest of the base guest image of your release.
+FROM quay.io/go-skynet/sandbox-guest@sha256:<digest>
+# The image sends apt to the proxy of a running sandbox, which a build does
+# not have: DIRECT turns the proxy off for these two commands.
+RUN apt-get -o Acquire::http::Proxy=DIRECT -o Acquire::https::Proxy=DIRECT update \
+ && apt-get -o Acquire::http::Proxy=DIRECT -o Acquire::https::Proxy=DIRECT install -y --no-install-recommends golang \
+ && rm -rf /var/lib/apt/lists/*
+```
+
+Other tools that download during a build may read the proxy variables of the image (`HTTP_PROXY`, `HTTPS_PROXY` and their lower case forms): unset them in that `RUN`. Do not change them with `ENV`, because a running sandbox needs them. Push the image and put its reference by digest in `image`.
+
+**Preparation and upgrades.** Choosing the profile in a chat starts the download, and so does the first command that needs it. Every machine that runs the add-on keeps its own cache and pulls for itself; the add-on does not pull custom profiles in the background after an upgrade. When a custom image is prepared, the guest agent, the kernel and `/usr/local/lib/localai` (the document skill helpers) are taken from the base image of the installed release, so an upgrade prepares the image again. Your packages, Python libraries and proxy settings stay as you built them.
+
+**Failure and removal.** If the image cannot be prepared, commands run in `base` and say so; an older prepared copy is not run. A chat or an agent that names a removed profile gets the profile it would get for an unknown one. The add-on learns of a removed or changed profile at the next command or preparation that reaches it, and then deletes the old image once no sandbox runs it.
+
+**Shared state.** The list is part of the owner's host policy: every frontend reads it from the owner each time it needs it, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`. When a frontend cannot read the list, it offers no custom profile and commands run in `base`.
 
 A LocalAI older than the release that added this key cannot read the host settings document once the key is set. Setting the list to `[]` does not undo this: the document also keeps the earlier states of the policy, for the replay of repeated writes. If you may need to downgrade, copy the host settings document before you first set this key. Restoring that copy also reverts every other owner setting changed since the copy.
-
-**Images.** When the Sandbox add-on starts, it prepares the default image in the background. Selecting an optional profile starts its download without running a command. Opening the picker does not start a download. If a command needs an image that is not ready yet, it shares the download. The picker and the waiting tool call show progress (for example, "Preparing the Media image, 40%"). Ordinary chat does not wait. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
-
-If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.
-
-**API.** `GET` and `PUT /api/chats/{id}/sandbox-profile` read and set the profile of a chat, `GET /api/chats/sandbox-profiles` lists the profiles for a saved agent, and `GET /api/chats/admin/sandbox-profiles` is the administrator's view with the state of the images.
 
 ### Network access
 

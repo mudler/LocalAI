@@ -287,6 +287,10 @@ cannot be picked.
 The model has one tool for this in the **Run commands** group, `sandbox_profile`:
 the action `list` gives the profiles, their programs and whether you may use
 each one, and the action `use` switches. It follows the rules of the row.
+Profiles that an administrator added with their own images are listed after the
+shipped ones and follow the same rules (see [Custom profiles]({{% relref
+"/addons/catalogue/work/sandbox-settings#custom-profiles" %}})).
+
 A saved agent has a `sandbox_profile` field, for its unattended runs and as the
 starting profile of its chats.
 

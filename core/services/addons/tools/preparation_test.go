@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
 func TestSearchIndexPreparationUsesOnlyDeclaredAction(t *testing.T) {
@@ -48,5 +50,53 @@ func TestSearchIndexPreparationUsesOnlyDeclaredAction(t *testing.T) {
 	app.ToolDefinitions[0].Preparation = nil // a legacy provider: a matching tool name alone grants nothing
 	if err := a.PrepareResource(ctx, member, chat, app.ID, "search-index", "products"); !errors.Is(err, tools.ErrUnknownTool) || len(f.acts) != 1 {
 		t.Fatalf("undeclared preparation was not refused: %v", err)
+	}
+}
+
+func TestImagePreparationTakesTheCustomKeyOfTheCall(t *testing.T) {
+	def := contract.ToolDefinition{
+		Name: "prepare-profile", Kind: contract.ToolKindAction, UIOnly: true, Description: "Prepare an image.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"key":{"type":"string","maxLength":32}},"required":["key"],"additionalProperties":false}`),
+		Preparation: &contract.ResourcePreparation{Kind: sandboxpolicy.ImageResources, Keys: []string{"base"}},
+	}
+	other := def
+	other.Name = "build-index"
+	other.Preparation = &contract.ResourcePreparation{Kind: "search-index", Keys: []string{"products"}}
+	app := apps.App{ID: "runner", Generation: 1, Enabled: true, State: "running", Tools: []string{def.Name, other.Name}, ToolDefinitions: []contract.ToolDefinition{def, other}}
+	f := &bindingFake{actFake: &actFake{fake: &fake{list: apps.List{Apps: []apps.App{app}}}}}
+	a := tools.NewChatToolAdapter(f)
+	chat := tools.NewChatCall("bob", "conv1")
+	custom := &contract.CustomProfiles{Live: []string{"golang"}, Selected: &contract.ImageProfile{ID: "golang", Image: "r.example/go@sha256:" + strings.Repeat("a", 64)}}
+	ctx := contract.WithExecutionCall(context.Background(), contract.ExecutionCall{Custom: custom})
+
+	for name, err := range map[string]error{
+		"without the context": a.PrepareResource(context.Background(), member, chat, app.ID, sandboxpolicy.ImageResources, "golang"),
+		"another key":         a.PrepareResource(ctx, member, chat, app.ID, sandboxpolicy.ImageResources, "rust"),
+		"another kind":        a.PrepareResource(ctx, member, chat, app.ID, "search-index", "golang"),
+	} {
+		if !errors.Is(err, tools.ErrInvalidArguments) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if len(f.acts) != 0 {
+		t.Fatal("a refused preparation reached the add-on")
+	}
+	if err := a.PrepareResource(ctx, member, chat, app.ID, sandboxpolicy.ImageResources, "golang"); err != nil {
+		t.Fatal(err)
+	}
+	empty := contract.WithExecutionCall(context.Background(), contract.ExecutionCall{Custom: &contract.CustomProfiles{Live: []string{}}})
+	if err := a.PrepareResource(empty, member, chat, app.ID, sandboxpolicy.ImageResources, "base"); err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Key       string                  `json:"key"`
+		Execution *contract.ExecutionCall `json:"execution"`
+	}
+	if err := json.Unmarshal(f.acts[0].Request.Arguments, &body); err != nil || body.Key != "golang" || body.Execution == nil || body.Execution.Custom.Selected.ID != "golang" {
+		t.Fatalf("wrong request: %s (%v)", f.acts[0].Request.Arguments, err)
+	}
+	// An empty live list must stay on the wire: it tells the add-on to drop all.
+	if got := string(f.acts[1].Request.Arguments); !strings.Contains(got, `"custom":{"live":[]}`) {
+		t.Fatalf("the empty list was lost: %s", got)
 	}
 }

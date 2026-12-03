@@ -174,6 +174,8 @@ func (a *Application) initStudioService() {
 		Files:             a.StudioFiles(),
 		Media:             media.New(a.studioProvider, media.UserLookup(a.studioUsers()), a.studioHelperModel).WithVisionChooser(a.studioVisionModel).WithClient(a.studioMediaClient),
 		Web:               a.studioWeb,
+
+		SandboxCustomProfiles: a.studioSandboxCustomProfiles,
 	}
 	if a.studioMCPConns != nil {
 		deps.MCPConnectors = a.studioMCPConns

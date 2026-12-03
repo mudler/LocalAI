@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -222,6 +223,29 @@ var _ = Describe("execution binding owner resolver", func() {
 		Expect(a.addonHostSettings.Close()).To(Succeed())
 		_, err = a.studioConnectorFilesCeiling(ctx)
 		Expect(err).To(HaveOccurred(), "an owner that is down does not read as the default")
+	})
+
+	It("reads the custom sandbox profiles from the owner policy at each call", func() {
+		got, err := a.studioSandboxCustomProfiles(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		snap, err := a.addonHostSettings.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		image := "registry.example/go@sha256:" + strings.Repeat("a", 64)
+		_, err = a.addonHostSettings.Update(ctx, hostsettings.Patch{SandboxCustomProfiles: []byte(`[{"id":"golang","title":"Go","description":"Go.","image":"` + image + `","cpus":0,"memory_mib":0,"disk_mib":0,"tools":["go"]}]`)}, snap.Revision, "custom-profiles")
+		Expect(err).NotTo(HaveOccurred())
+		got, err = a.studioSandboxCustomProfiles(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Image).To(Equal(image))
+		a.applicationConfig.Addons.Enabled = false
+		got, err = a.studioSandboxCustomProfiles(ctx)
+		a.applicationConfig.Addons.Enabled = true
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		Expect(a.addonHostSettings.Close()).To(Succeed())
+		_, err = a.studioSandboxCustomProfiles(ctx)
+		Expect(err).To(HaveOccurred(), "an owner that is down does not read as no profiles")
 	})
 
 	It("resolves local-owner SQLite using current chat and agent reads", func() {

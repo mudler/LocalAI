@@ -2811,7 +2811,8 @@
           "unrelated operations",
           "bare workspace",
           "similar prefix",
-          "reads the host ceiling of connector files from the owner policy"
+          "reads the host ceiling of connector files from the owner policy",
+          "reads the custom sandbox profiles from the owner policy at each call"
         ],
         "focus": "execution binding owner resolver|workspace operation declarations"
       },

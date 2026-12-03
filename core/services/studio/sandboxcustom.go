@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+package studio
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
+)
+
+// Custom profiles are the ones an administrator added, each with its own image.
+// The list is shared state of the owner, so it is read again each time and
+// never kept here. Only the add-on is told an image reference: nothing a person
+// or a model reads may carry one.
+
+// sandboxExecution returns the descriptor with the custom profiles after the
+// declared ones, and the list it used. A provider that does not declare custom
+// profiles gets its own descriptor and no read. On a read error the declared
+// descriptor comes back with the error.
+func (s *Service) sandboxExecution(ctx context.Context, e *contract.ExecutionDescriptor) (*contract.ExecutionDescriptor, []sandboxpolicy.CustomProfile, error) {
+	if e == nil || !e.CustomProfiles || s.d.SandboxCustomProfiles == nil {
+		return e, nil, nil
+	}
+	list, err := s.d.SandboxCustomProfiles(ctx)
+	if err != nil {
+		return e, nil, err
+	}
+	return sandboxpolicy.Merge(e, list), list, nil
+}
+
+// customOf returns the definition of id when it is a custom profile. A profile
+// the provider ships wins over a custom one with its ID.
+func customOf(declared *contract.ExecutionDescriptor, list []sandboxpolicy.CustomProfile, id string) (sandboxpolicy.CustomProfile, bool) {
+	if _, shipped := declared.ProfileByID(id); !shipped {
+		for _, c := range list {
+			if c.ID == id {
+				return c, true
+			}
+		}
+	}
+	return sandboxpolicy.CustomProfile{}, false
+}
+
+// customCall is what a call of profile id tells the add-on about the custom
+// profiles. Nil says nothing, which an add-on without them needs. list must have
+// been read: the add-on drops every definition that Live does not name.
+func customCall(declared, merged *contract.ExecutionDescriptor, list []sandboxpolicy.CustomProfile, id string) *contract.CustomProfiles {
+	if declared == nil || !declared.CustomProfiles {
+		return nil
+	}
+	// Never nil: an empty list tells the add-on that none is left.
+	out := &contract.CustomProfiles{Live: make([]string, 0, len(list))}
+	for _, c := range list {
+		out.Live = append(out.Live, c.ID)
+	}
+	def, ok := customOf(declared, list, id)
+	p, offered := merged.ProfileByID(id)
+	if !ok || !offered {
+		return out
+	}
+	tools := make([]string, len(p.Tools))
+	for i, t := range p.Tools {
+		tools[i] = t.Name
+	}
+	out.Selected = &contract.ImageProfile{ID: def.ID, Title: def.Title, Image: def.Image,
+		CPUs: def.CPUs, MemoryMiB: def.MemoryMiB, DiskMiB: def.DiskMiB, Tools: tools}
+	return out
+}
+
+// A word with a digest in it: a reference, or a registry URL of one of its
+// layers.
+var digestWord = regexp.MustCompile(`\S*sha256:[0-9a-f]{64}\S*`)
+
+// withoutImage takes the references out of an error of the add-on about image.
+// The add-on gives administrators the real error, and the host shows it in
+// pages and tool results that must not name an image.
+func withoutImage(text, image string) string {
+	const hidden = "the image"
+	text = strings.ReplaceAll(text, image, hidden)
+	// A name without a slash could be an ordinary word of the message.
+	if name, _, _ := strings.Cut(image, "@"); strings.Contains(name, "/") {
+		text = strings.ReplaceAll(text, name, hidden)
+	}
+	return digestWord.ReplaceAllString(text, hidden)
+}

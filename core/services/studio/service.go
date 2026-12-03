@@ -264,6 +264,10 @@ type Deps struct {
 	// each, the memory and disk quota and the pins to the previous image. Nil:
 	// the open default, everyone may use every profile.
 	SandboxPolicy func(context.Context) (sandboxpolicy.Policy, error)
+	// SandboxCustomProfiles are the sandbox profiles an administrator added
+	// (the owner's host setting sandbox_custom_profiles), read at each use.
+	// Nil: none.
+	SandboxCustomProfiles func(context.Context) ([]sandboxpolicy.CustomProfile, error)
 	// ToolPins names, for a built-in tool that several add-ons replace, the
 	// add-on an administrator chose to serve it (runtime setting
 	// chats_tool_providers). Nil: no pins.

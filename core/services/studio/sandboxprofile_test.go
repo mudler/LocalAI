@@ -90,6 +90,11 @@ type profileRig struct {
 }
 
 func newProfileRig(script func(workspace.Actor, string) []studiotest.ToolStep) *profileRig {
+	return newProfileRigWith(script, nil)
+}
+
+// newProfileRigWith is newProfileRig with a last word on the dependencies.
+func newProfileRigWith(script func(workspace.Actor, string) []studiotest.ToolStep, more func(*profileRig, *studio.Deps)) *profileRig {
 	r := &profileRig{fa: newProfileAddons(alice, "bob", "root"), pol: &sandboxpolicy.Policy{}, admn: map[string]bool{"root": true}}
 	f := newFiles()
 	r.f = f
@@ -113,6 +118,9 @@ func newProfileRig(script func(workspace.Actor, string) []studiotest.ToolStep) *
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			return *r.pol, nil
+		}
+		if more != nil {
+			more(r, d)
 		}
 	})
 	return r
