@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
 	. "github.com/mudler/LocalAI/core/http/endpoints/localai"
+	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
@@ -29,10 +30,11 @@ import (
 // two frontends started in distributed mode as the server starts them.
 // Set LOCALAI_TEST_POSTGRES_URL and LOCALAI_TEST_NATS_URL to run them.
 var _ = Describe("Cluster-wide settings on PostgreSQL and NATS", Ordered, func() {
-	var dsn, natsURL string
+	var dsn, natsURL, pgURL string
 
 	BeforeAll(func() {
 		pg := os.Getenv("LOCALAI_TEST_POSTGRES_URL")
+		pgURL = pg
 		natsURL = os.Getenv("LOCALAI_TEST_NATS_URL")
 		if pg == "" || natsURL == "" {
 			Skip("LOCALAI_TEST_POSTGRES_URL and LOCALAI_TEST_NATS_URL are not both set")
@@ -172,5 +174,50 @@ var _ = Describe("Cluster-wide settings on PostgreSQL and NATS", Ordered, func()
 		rb, eb := status(b)
 		Expect(ra != rb).To(BeTrue(), "exactly one frontend runs P2P")
 		Expect(ea + eb).To(ContainSubstring("another frontend already runs this peer identity"))
+	})
+
+	// The lock of a peer identity lives on a database session. When the
+	// session ends, the frontend that ran the identity must stop its host,
+	// and one frontend (it or the other) runs the identity again.
+	It("stops P2P when the session of its identity lock ends, and one frontend takes over", func() {
+		a := start("replica-g", "", `{}`)
+		b := start("replica-h", "", `{}`)
+		Expect(post(a, `{"p2p_mode": "connect", "p2p_public_dht": false}`).Code).To(Equal(http.StatusOK))
+
+		status := func(f *frontend) (bool, string, string) {
+			s, _ := f.app.P2P().Status(context.Background())
+			return s.Running, s.Error, s.PeerID
+		}
+		var runner *frontend
+		Eventually(func() bool {
+			ra, _, _ := status(a)
+			rb, _, _ := status(b)
+			if ra != rb {
+				runner = map[bool]*frontend{true: a, false: b}[ra]
+			}
+			return ra != rb
+		}, 20*time.Second, 100*time.Millisecond).Should(BeTrue())
+		_, _, peer := status(runner)
+
+		// End the database session that holds the lock, as a database
+		// restart or a network cut would.
+		admin, err := gorm.Open(postgres.Open(pgURL), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		Expect(err).ToNot(HaveOccurred())
+		key := advisorylock.KeyFromString("p2p-identity:" + peer)
+		var ended int64
+		Expect(admin.Raw(`SELECT count(pg_terminate_backend(pid)) FROM pg_locks
+			WHERE locktype = 'advisory' AND classid = ? AND objid = ? AND objsubid = 1`,
+			uint32(uint64(key)>>32), uint32(uint64(key))).Scan(&ended).Error).To(Succeed())
+		Expect(ended).To(Equal(int64(1)), "the lock session was not found")
+
+		Eventually(func() string {
+			_, e, _ := status(runner)
+			return e
+		}, 40*time.Second, 100*time.Millisecond).Should(ContainSubstring("lost the lock"))
+		Eventually(func() bool {
+			ra, _, _ := status(a)
+			rb, _, _ := status(b)
+			return ra != rb
+		}, 90*time.Second, 200*time.Millisecond).Should(BeTrue(), "no frontend runs the identity again")
 	})
 })

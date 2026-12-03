@@ -346,4 +346,3 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(sb.Running).To(BeFalse(), "the mode turned off on A left P2P running on B")
 	})
 })
-
