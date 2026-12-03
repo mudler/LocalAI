@@ -134,36 +134,65 @@ func (r *record) pend(ref string) {
 	}
 }
 
-// sweep deletes the pending references that nothing needs, and saves the
-// record. With neither ForgetOld nor a cache, nothing can delete them.
+// cacheKey names the cache entry of ref. The cache is keyed by digest, so two
+// repository names with one digest share an entry. It needs no network.
+func cacheKey(ref string) string {
+	digest, _, err := ociimage.Resolve(context.Background(), ref)
+	if err != nil {
+		return ref // not a reference the cache can hold under another name
+	}
+	return digest
+}
+
+func cacheKeys(refs map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for ref, ok := range refs {
+		if ok {
+			out[cacheKey(ref)] = true
+		}
+	}
+	return out
+}
+
+// sweep deletes the cache entries of the pending references that nothing
+// needs, and saves the record. With neither ForgetOld nor a cache, nothing can
+// delete them.
 func (d *Delivery) sweep(ctx context.Context, cache sandbox.ImageCache) {
 	d.mu.Lock()
 	inUse := map[string]bool{}
 	if d.o.InUse != nil {
-		inUse = d.o.InUse()
+		inUse = cacheKeys(d.o.InUse())
 	}
-	// held references are recorded as the image of a profile. wanted ones are
+	// held entries are recorded as the image of a profile. wanted ones are
 	// what a custom definition runs, also before its first use: two profiles
 	// may share an image.
-	held, wanted := map[string]bool{}, map[string]bool{}
+	held, wanted, pulling := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for id, r := range d.rec {
 		held[r.Current], held[r.Previous] = true, true
 		if r.Custom != nil {
 			wanted[d.currentLocked(id, r)] = true
 		}
 	}
+	for ref, pl := range d.pulls {
+		pulling[ref] = !isDone(pl)
+	}
+	delete(held, "")
+	delete(wanted, "")
+	held, wanted, pulling = cacheKeys(held), cacheKeys(wanted), cacheKeys(pulling)
 	canForget := d.o.ForgetOld != nil || cache != nil
-	var drop []string
+	drop := map[string]string{} // cache key to the reference to delete
 	for id, r := range d.rec {
 		var keep []string
 		for _, old := range r.Pending {
-			pl := d.pulls[old]
+			key := cacheKey(old)
 			switch {
-			case held[old]: // its holder marks it again when it lets go
-			case !canForget || wanted[old] || inUse[old] || (pl != nil && !isDone(pl)):
+			case held[key]: // its holder marks it again when it lets go
+			case drop[key] != "": // the same entry
+			case !canForget || wanted[key] || inUse[key] || pulling[key] || d.claims[key] > 0 || d.forgetting[key] != nil:
 				keep = append(keep, old)
-			case !slices.Contains(drop, old):
-				drop = append(drop, old)
+			default:
+				drop[key] = old
+				d.forgetting[key] = make(chan struct{})
 			}
 		}
 		r.Pending = keep
@@ -174,11 +203,15 @@ func (d *Delivery) sweep(ctx context.Context, cache sandbox.ImageCache) {
 	}
 	d.saveLocked()
 	d.mu.Unlock()
-	for _, old := range drop {
+	for key, old := range drop {
 		if d.o.ForgetOld != nil {
 			d.o.ForgetOld(ctx, old)
 		} else if err := cache.ForgetImage(ctx, old); err != nil {
 			xlog.Warn("sandbox: cannot delete an old image", "image", old, "error", err)
 		}
+		d.mu.Lock()
+		close(d.forgetting[key])
+		delete(d.forgetting, key)
+		d.mu.Unlock()
 	}
 }

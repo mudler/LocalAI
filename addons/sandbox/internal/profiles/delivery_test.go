@@ -2,7 +2,9 @@ package profiles_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -61,7 +63,10 @@ func (f *fakeCache) ForgetImage(_ context.Context, ref string) error {
 	return nil
 }
 
-func ref(n string) string { return "reg.example/" + n + "@sha256:" + strings.Repeat(n[:1], 64) }
+// ref is an image of its own: the cache is keyed by digest, not by name.
+func ref(n string) string {
+	return fmt.Sprintf("reg.example/%s@sha256:%x", n, sha256.Sum256([]byte(n)))
+}
 
 func newDelivery(t *testing.T, c *fakeCache, images profiles.Images, mod func(*profiles.Options)) *profiles.Delivery {
 	t.Helper()

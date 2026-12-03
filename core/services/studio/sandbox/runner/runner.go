@@ -132,6 +132,9 @@ type Choice struct {
 	CPUs         int
 	Memory, Disk int64
 	Notice       string
+	// Release, when set, is called when the manager is done making the call's
+	// sandbox: by then ImagesInUse counts the image, or nothing runs it.
+	Release func()
 }
 
 // Manager runs the tool calls in their sandboxes.
@@ -470,6 +473,10 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 		c, err := m.o.Profile(ctx, r)
 		if err != nil {
 			return err
+		}
+		// Deferred to the end of ready, when e.image is set.
+		if c.Release != nil {
+			defer c.Release()
 		}
 		ch = &c
 		e.notice = c.Notice

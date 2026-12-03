@@ -3,6 +3,7 @@ package profiles_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,22 @@ import (
 func custom(id, image string) contract.ImageProfile {
 	return contract.ImageProfile{ID: id, Title: "Title " + id, Image: ref(image),
 		CPUs: 4, MemoryMiB: 8192, DiskMiB: 30720, Tools: []string{"python3", "terraform"}}
+}
+
+// ran is a call that is over: it resolved, made its sandbox and let go.
+func ran(t *testing.T, d *profiles.Delivery, id string) profiles.Choice {
+	t.Helper()
+	c := mustResolve(t, d, id)
+	if c.Release != nil {
+		c.Release()
+	}
+	return c
+}
+
+// sameDigest is the image of digest under another repository name.
+func sameDigest(name, digest string) string {
+	_, sum, _ := strings.Cut(ref(digest), "@")
+	return "reg.example/" + name + "@" + sum
 }
 
 // selected is what the host sends with a call for p, when live exist.
@@ -72,6 +89,9 @@ func TestCustomProfileRunsTheOverlayOfBaseAndImage(t *testing.T) {
 
 	got, err := d.Resolve(context.Background(), "tools", false, profiles.Caps{MemoryMiB: 1024, DiskMiB: 999999})
 	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(got.Release).ToNot(BeNil())
+	got.Release()
+	got.Release = nil
 	g.Expect(got).To(Equal(profiles.Choice{ID: "tools", Image: overlay("base1", "custom1"), CPUs: 4, Memory: 1024 << 20, Disk: 30720 << 20}))
 	g.Expect(d.Current("tools")).To(Equal(overlay("base1", "custom1")))
 	g.Expect(d.Current("media")).To(BeEmpty())
@@ -104,11 +124,11 @@ func TestAnUpgradePreparesTheCustomImageAgain(t *testing.T) {
 	set := selected(custom("tools", "custom1"))
 	d := h.release(t, "base1")
 	d.Sync(context.Background(), set)
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 
 	d = h.release(t, "base2")
 	d.Sync(context.Background(), set)
-	g.Expect(mustResolve(t, d, "tools").Image).To(Equal(overlay("base2", "custom1")))
+	g.Expect(ran(t, d, "tools").Image).To(Equal(overlay("base2", "custom1")))
 	g.Expect(h.c.pulls[overlay("base2", "custom1")]).To(Equal(1))
 	g.Expect(h.c.forgot).To(ContainElement(overlay("base1", "custom1")))
 
@@ -116,7 +136,7 @@ func TestAnUpgradePreparesTheCustomImageAgain(t *testing.T) {
 	h.c.failing[overlay("base3", "custom1")] = errors.New("registry unreachable")
 	// Without a Sync the old composite is still cached; it must not run.
 	d = h.release(t, "base3")
-	got := mustResolve(t, d, "tools")
+	got := ran(t, d, "tools")
 	g.Expect(got.ID).To(Equal("base"))
 	g.Expect(got.Image).To(Equal(ref("base3")))
 	g.Expect(got.Fallback).To(BeTrue())
@@ -128,11 +148,11 @@ func TestRemovedAndChangedCustomImagesAreDeletedOnceUnused(t *testing.T) {
 	d := h.release(t, "base1")
 	old, next := overlay("base1", "custom1"), overlay("base1", "custom2")
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 
 	h.inUse[old] = true
 	d.Sync(context.Background(), selected(custom("tools", "custom2")))
-	g.Expect(mustResolve(t, d, "tools").Image).To(Equal(next))
+	g.Expect(ran(t, d, "tools").Image).To(Equal(next))
 	g.Expect(h.c.forgot).To(BeEmpty())
 	delete(h.inUse, old)
 	d.Sync(context.Background(), &contract.CustomProfiles{Live: []string{"tools"}})
@@ -176,15 +196,15 @@ func TestASharedImageSurvivesTheRemovalOfOneProfile(t *testing.T) {
 	d := h.release(t, "base1")
 	shared := overlay("base1", "custom1")
 	d.Sync(context.Background(), selected(custom("one", "custom1"), "two"))
-	mustResolve(t, d, "one")
+	ran(t, d, "one")
 	d.Sync(context.Background(), selected(custom("two", "custom1"), "one"))
 
 	// two is defined but has not run yet.
 	d.Sync(context.Background(), &contract.CustomProfiles{Live: []string{"two"}})
 	g.Expect(h.c.forgot).To(BeEmpty())
-	mustResolve(t, d, "two")
+	ran(t, d, "two")
 	d.Sync(context.Background(), selected(custom("one", "custom1"), "two"))
-	mustResolve(t, d, "one")
+	ran(t, d, "one")
 	d.Sync(context.Background(), &contract.CustomProfiles{Live: []string{"one"}})
 	g.Expect(h.c.forgot).To(BeEmpty())
 	g.Expect(h.c.cached[shared]).To(BeTrue())
@@ -198,7 +218,7 @@ func TestNilSetDeletesNothing(t *testing.T) {
 	h := newHost()
 	d := h.release(t, "base1")
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 	d.Sync(context.Background(), nil)
 	g.Expect(h.c.forgot).To(BeEmpty())
 	g.Expect(d.Current("tools")).To(Equal(overlay("base1", "custom1")))
@@ -210,9 +230,9 @@ func TestPinIsIgnoredForCustom(t *testing.T) {
 	d := h.release(t, "base1")
 	h.inUse[overlay("base1", "custom1")] = true // still cached after the change
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 	d.Sync(context.Background(), selected(custom("tools", "custom2")))
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 
 	got, err := d.Resolve(context.Background(), "tools", true, profiles.Caps{})
 	g.Expect(err).ToNot(HaveOccurred())
@@ -229,14 +249,14 @@ func TestRetryPullsAgainInsideTheBackoff(t *testing.T) {
 	h.c.failing[image] = errors.New("refused")
 	d := h.release(t, "base1")
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
-	mustResolve(t, d, "tools")
+	ran(t, d, "tools")
 	delete(h.c.failing, image)
-	g.Expect(mustResolve(t, d, "tools").Fallback).To(BeTrue())
+	g.Expect(ran(t, d, "tools").Fallback).To(BeTrue())
 	g.Expect(h.c.pulls[image]).To(Equal(1))
 
 	d.Retry("nope")
 	d.Retry("tools")
-	g.Expect(mustResolve(t, d, "tools").Image).To(Equal(image))
+	g.Expect(ran(t, d, "tools").Image).To(Equal(image))
 	g.Expect(h.c.pulls[image]).To(Equal(2))
 }
 
@@ -249,7 +269,7 @@ func TestFailureNoticeHidesTheImageReference(t *testing.T) {
 	d := h.release(t, "base1")
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
 
-	got := mustResolve(t, d, "tools")
+	got := ran(t, d, "tools")
 	g.Expect(got.Notice).To(ContainSubstring("(its image could not be prepared; an administrator can see why in the Sandbox settings)"))
 	g.Expect(got.Notice).ToNot(ContainSubstring("reg.example"))
 	st := stateOf(d, "tools")
@@ -283,9 +303,152 @@ func TestCustomOnABackendWithoutImagesFallsBack(t *testing.T) {
 		Cache: func() (sandbox.ImageCache, error) { return nil, errors.New("host backend") }})
 	g.Expect(err).ToNot(HaveOccurred())
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
-	got := mustResolve(t, d, "tools")
+	got := ran(t, d, "tools")
 	g.Expect(got.ID).To(Equal("base"))
 	g.Expect(got.Fallback).To(BeTrue())
 	g.Expect(got.Notice).To(ContainSubstring("tools"))
 	g.Expect(stateOf(d, "tools").Phase).To(Equal(profiles.PhaseAbsent))
+}
+
+// pulling starts a call for id and returns once its image is being pulled.
+func pulling(g *WithT, h *customHost, d *profiles.Delivery, ctx context.Context, id, image string) <-chan profiles.Choice {
+	out := make(chan profiles.Choice, 1)
+	go func() {
+		c, _ := d.Resolve(ctx, id, false, profiles.Caps{})
+		out <- c
+	}()
+	g.Eventually(func() int { h.c.mu.Lock(); defer h.c.mu.Unlock(); return h.c.pulls[image] }).Should(Equal(1))
+	return out
+}
+
+func TestACallKeepsItsImageUntilItReleasesIt(t *testing.T) {
+	for name, set := range map[string]*contract.CustomProfiles{
+		"removed": {},
+		"changed": selected(custom("tools", "custom2")),
+	} {
+		g := NewWithT(t)
+		h := &customHost{c: newCache(), inUse: map[string]bool{}}
+		image := overlay("base1", "custom1")
+		gate := make(chan struct{})
+		h.c.gate[image] = gate
+		d := h.release(t, "base1")
+		d.Sync(context.Background(), selected(custom("tools", "custom1")))
+		call := pulling(g, h, d, context.Background(), "tools", image)
+		d.Sync(context.Background(), set)
+		close(gate)
+
+		var got profiles.Choice
+		g.Eventually(call).Should(Receive(&got), name)
+		g.Expect(got.Image).To(Equal(image), name)
+		// A call from elsewhere sweeps while the sandbox is being made.
+		d.Sync(context.Background(), &contract.CustomProfiles{Live: set.Live})
+		g.Expect(h.c.forgot).To(BeEmpty(), name)
+		g.Expect(h.c.cached[image]).To(BeTrue(), name)
+
+		g.Expect(got.Release).ToNot(BeNil(), name)
+		got.Release()
+		got.Release() // once is enough, twice does no harm
+		d.Sync(context.Background(), &contract.CustomProfiles{Live: set.Live})
+		g.Expect(h.c.forgot).To(Equal([]string{image}), name)
+	}
+}
+
+func TestOneDigestUnderTwoNamesIsOneImage(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	d := h.release(t, "base1")
+	one, two := custom("one", "custom1"), custom("two", "custom1")
+	two.Image = sameDigest("mirror", "custom1")
+	first := ociimage.OverlayRef(ref("base1"), one.Image)
+	second := ociimage.OverlayRef(ref("base1"), two.Image)
+
+	// A rename: one goes and two, under another repository name, takes over.
+	d.Sync(context.Background(), selected(one))
+	ran(t, d, "one")
+	d.Sync(context.Background(), selected(two))
+	g.Expect(h.c.forgot).To(BeEmpty())
+	ran(t, d, "two")
+	g.Expect(h.c.forgot).To(BeEmpty())
+
+	// Both, and the removal of one.
+	d.Sync(context.Background(), selected(one, "two"))
+	ran(t, d, "one")
+	d.Sync(context.Background(), &contract.CustomProfiles{Live: []string{"two"}})
+	g.Expect(h.c.forgot).To(BeEmpty())
+
+	// A sandbox that still runs the other name holds the entry.
+	h.inUse[first] = true
+	d.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(h.c.forgot).To(BeEmpty())
+	delete(h.inUse, first)
+	d.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(h.c.forgot).To(HaveLen(1), "one entry, one deletion")
+	g.Expect(h.c.forgot[0]).To(BeElementOf(first, second))
+}
+
+func TestAnImageThatIsBeingDeletedIsWaitedFor(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	old := overlay("base1", "custom1")
+	deleting, finish := make(chan struct{}), make(chan struct{})
+	d := newDelivery(t, h.c, profiles.Images{"base": ref("base1")}, func(o *profiles.Options) {
+		o.ForgetOld = func(ctx context.Context, image string) {
+			close(deleting)
+			<-finish
+			_ = h.c.ForgetImage(ctx, image)
+		}
+	})
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	ran(t, d, "tools")
+	synced := make(chan struct{})
+	go func() { defer close(synced); d.Sync(context.Background(), selected(custom("tools", "custom2"))) }()
+	g.Eventually(deleting).Should(BeClosed())
+
+	// The administrator puts the old image back while it is being deleted.
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	call := make(chan profiles.Choice, 1)
+	go func() {
+		c, _ := d.Resolve(context.Background(), "tools", false, profiles.Caps{})
+		call <- c
+	}()
+	g.Consistently(call, 100*time.Millisecond).ShouldNot(Receive())
+	close(finish)
+
+	var got profiles.Choice
+	g.Eventually(call).Should(Receive(&got))
+	g.Eventually(synced).Should(BeClosed())
+	g.Expect(got.Image).To(Equal(old))
+	g.Expect(h.c.cached[old]).To(BeTrue())
+	g.Expect(h.c.pulls[old]).To(Equal(2))
+}
+
+func TestTheNoticeSaysWhyWithoutNamingTheImage(t *testing.T) {
+	const failed = "its image could not be prepared; an administrator can see why in the Sandbox settings"
+	g := NewWithT(t)
+	h := newHost()
+	image := overlay("base1", "custom1")
+	h.c.cached[ref("base1")] = true
+	gate := make(chan struct{})
+	h.c.gate[image] = gate
+	defer close(gate)
+	d := newDelivery(t, h.c, profiles.Images{"base": ref("base1")}, func(o *profiles.Options) { o.WaitBudget = 30 * time.Millisecond })
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	check := func(notice, reason string) {
+		g.Expect(notice).To(ContainSubstring("(" + reason + ")"))
+		g.Expect(notice).ToNot(ContainSubstring(failed))
+		g.Expect(notice).ToNot(ContainSubstring("reg.example"))
+	}
+	check(ran(t, d, "tools").Notice, "it is still being prepared")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got, err := d.Resolve(ctx, "tools", false, profiles.Caps{})
+	g.Expect(err).ToNot(HaveOccurred())
+	check(got.Notice, "it is still being prepared")
+
+	host, err := profiles.New(profiles.Options{DataDir: t.TempDir(), Declared: profiles.Declared(),
+		Cache: func() (sandbox.ImageCache, error) { return nil, errors.New("host backend") }})
+	g.Expect(err).ToNot(HaveOccurred())
+	host.Sync(context.Background(), selected(custom("tools", "custom1")))
+	check(mustResolve(t, host, "tools").Notice, "this backend runs no custom profiles")
 }

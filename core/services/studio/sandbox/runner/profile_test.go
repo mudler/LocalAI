@@ -68,6 +68,18 @@ var _ = Describe("the profile of a call", func() {
 		DeferCleanup(func() { _ = m.Close(context.Background()) })
 	})
 
+	It("releases the choice once the sandbox is counted as using its image", func() {
+		var counted []bool
+		c := choices["media"]
+		c.Release = func() { counted = append(counted, m.ImagesInUse()[c.Image]) }
+		choices["media"] = c
+		_, err := run("media")
+		Expect(err).NotTo(HaveOccurred())
+		_, err = run("media") // the sandbox is reused: the claim ends too
+		Expect(err).NotTo(HaveOccurred())
+		Expect(counted).To(Equal([]bool{true, true}))
+	})
+
 	It("makes the sandbox with the image and the limits of the profile", func() {
 		_, err := run("media")
 		Expect(err).NotTo(HaveOccurred())

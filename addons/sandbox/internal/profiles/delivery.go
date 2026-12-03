@@ -47,6 +47,9 @@ type Choice struct {
 	Pinned   bool  // the image is the previous one, by the administrator's pin
 	Fallback bool
 	Notice   string
+	// Release, when set, ends the caller's claim on Image. Until then no sweep
+	// deletes it. Call it once the sandbox that runs it is counted by InUse.
+	Release func()
 }
 
 // Caps are limits the host sets for every sandbox, in MiB. Zero is no cap.
@@ -113,6 +116,10 @@ type Delivery struct {
 	mu    sync.Mutex
 	rec   map[string]record
 	pulls map[string]*pull // by image reference
+	// By cache key: claims counts the calls that may still boot an image, and
+	// forgetting holds the deletions that run now, closed when they end.
+	claims     map[string]int
+	forgetting map[string]chan struct{}
 }
 
 // New reads the record in DataDir.
@@ -129,7 +136,8 @@ func New(o Options) (*Delivery, error) {
 	if o.Cache == nil {
 		return nil, errors.New("profiles: a cache is required")
 	}
-	d := &Delivery{o: o, path: filepath.Join(o.DataDir, "profiles-cache.json"), rec: map[string]record{}, pulls: map[string]*pull{}}
+	d := &Delivery{o: o, path: filepath.Join(o.DataDir, "profiles-cache.json"), rec: map[string]record{}, pulls: map[string]*pull{},
+		claims: map[string]int{}, forgetting: map[string]chan struct{}{}}
 	raw, err := os.ReadFile(d.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -190,7 +198,15 @@ func (d *Delivery) Resolve(ctx context.Context, id string, pin bool, caps Caps) 
 	reason := err.Error()
 	xlog.Warn("sandbox: profile not usable, running base", "profile", id, "reason", reason)
 	if _, ok := d.declared(id); !ok && !errors.Is(err, errNoProfile) {
-		reason = customReason // the log above has the real one
+		// The log above has the real error, which may name the image.
+		switch {
+		case errors.Is(err, errNoCache):
+			reason = errNoCache.Error()
+		case errors.Is(err, errStillPreparing), errors.Is(err, ctx.Err()):
+			reason = errStillPreparing.Error() // the pull goes on without this call
+		default:
+			reason = customReason
+		}
 	}
 	b, berr := d.resolve(ctx, Base, false, caps)
 	if berr != nil {
@@ -201,58 +217,95 @@ func (d *Delivery) Resolve(ctx context.Context, id string, pin bool, caps Caps) 
 	return b, nil
 }
 
-// errNoCache says the active backend keeps no images.
-var errNoCache = errors.New("this backend runs no profiles")
+var (
+	// errNoCache says the active backend keeps no images.
+	errNoCache        = errors.New("this backend runs no custom profiles")
+	errStillPreparing = errors.New("it is still being prepared")
+)
 
 func (d *Delivery) resolve(ctx context.Context, id string, pin bool, caps Caps) (Choice, error) {
+	cache, cerr := d.o.Cache()
+	hasCache := cerr == nil && cache != nil
+	var (
+		p                contract.ExecutionProfile
+		declared, pinned bool
+		ref, key         string
+	)
+	// One critical section reads the definition and claims its image, so that
+	// no sweep comes between. It starts over after waiting for a deletion.
 	d.mu.Lock()
-	p, declared := d.declared(id)
-	r := d.rec[id]
-	if !declared && r.Custom != nil {
-		p = customProfile(*r.Custom)
-	}
-	image := d.currentLocked(id, r)
-	d.mu.Unlock()
-	if !declared && r.Custom == nil {
-		return Choice{}, errNoProfile
-	}
-	cpus, mem, disk := limits(p, caps)
-	cache, err := d.o.Cache()
-	if err != nil || cache == nil {
+	for {
+		p, declared = d.declared(id)
+		r := d.rec[id]
 		if !declared {
-			return Choice{}, errNoCache
+			if r.Custom == nil {
+				d.mu.Unlock()
+				return Choice{}, errNoProfile
+			}
+			p = customProfile(*r.Custom)
 		}
-		// The host backend has no images: the call runs on the host as it
-		// always did, and the profile only names the limits it would have.
-		return Choice{ID: id, CPUs: cpus, Memory: mem, Disk: disk}, nil
-	}
-	if image == "" {
-		if !declared {
-			return Choice{}, errNoBaseImage
+		if !hasCache {
+			d.mu.Unlock()
+			if !declared {
+				return Choice{}, errNoCache
+			}
+			// The host backend has no images: the call runs on the host as it
+			// always did, and the profile only names the limits it would have.
+			cpus, mem, disk := limits(p, caps)
+			return Choice{ID: id, CPUs: cpus, Memory: mem, Disk: disk}, nil
 		}
-		return Choice{}, errors.New("this release has no image for it")
+		ref, pinned = d.currentLocked(id, r), false
+		if ref == "" {
+			d.mu.Unlock()
+			if !declared {
+				return Choice{}, errNoBaseImage
+			}
+			return Choice{}, errors.New("this release has no image for it")
+		}
+		if declared && pin && r.Previous != "" {
+			ref, pinned = r.Previous, true
+		}
+		key = cacheKey(ref)
+		// A pull starts only under a claim, so waiting here also keeps pulls
+		// away from an entry that is being deleted.
+		if deleted := d.forgetting[key]; deleted != nil {
+			d.mu.Unlock()
+			select {
+			case <-deleted:
+			case <-ctx.Done():
+				return Choice{}, ctx.Err()
+			}
+			d.mu.Lock()
+			continue
+		}
+		d.claims[key]++
+		// A custom profile can be removed or changed while its image is pulled,
+		// and the caller may stop waiting. The reference is marked now, so that
+		// a sweep finds it then; while the definition wants it, it is kept.
+		if !declared && r.Current != ref {
+			r.pend(ref)
+			d.rec[id] = r
+			d.saveLocked()
+		}
+		d.mu.Unlock()
+		break
 	}
-	ref, pinned := image, false
-	d.mu.Lock()
-	if prev := d.rec[id].Previous; declared && pin && prev != "" {
-		ref, pinned = prev, true
-	}
-	// A custom profile can be removed or changed while its image is pulled, and
-	// the caller may stop waiting. The reference is marked now, so that a sweep
-	// finds it then; while the definition wants it, it is kept.
-	if r := d.rec[id]; !declared && r.Custom != nil && r.Current != ref {
-		r.pend(ref)
-		d.rec[id] = r
-		d.saveLocked()
-	}
-	d.mu.Unlock()
+	release := sync.OnceFunc(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.claims[key]--; d.claims[key] == 0 {
+			delete(d.claims, key)
+		}
+	})
 	if err := d.ensure(ctx, cache, p.Title, ref); err != nil {
+		release()
 		return Choice{}, err
 	}
 	if !pinned {
 		d.noteCurrent(ctx, cache, id, ref)
 	}
-	return Choice{ID: id, Image: ref, CPUs: cpus, Memory: mem, Disk: disk, Pinned: pinned}, nil
+	cpus, mem, disk := limits(p, caps)
+	return Choice{ID: id, Image: ref, CPUs: cpus, Memory: mem, Disk: disk, Pinned: pinned, Release: release}, nil
 }
 
 // ensure makes ref ready in the cache, pulling it when needed. Callers of the
@@ -302,7 +355,7 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, title, 
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-budget.C:
-			return fmt.Errorf("it is still being prepared after %d minutes", int(d.o.WaitBudget.Minutes()))
+			return fmt.Errorf("%w after %d minutes", errStillPreparing, int(d.o.WaitBudget.Minutes()))
 		case <-tick:
 			report()
 		}
@@ -375,8 +428,13 @@ func (d *Delivery) noteCurrent(ctx context.Context, cache sandbox.ImageCache, id
 // Prepare warms one profile without creating a sandbox or falling back to base.
 // Call from a background worker; a command arriving meanwhile joins the pull.
 func (d *Delivery) Prepare(ctx context.Context, id string) {
-	if _, err := d.resolve(ctx, id, false, Caps{}); err != nil {
+	c, err := d.resolve(ctx, id, false, Caps{})
+	if err != nil {
 		xlog.Warn("sandbox: could not prepare the image ahead of use", "profile", id, "error", err)
+		return
+	}
+	if c.Release != nil {
+		c.Release() // no sandbox follows
 	}
 }
 
