@@ -40,10 +40,13 @@ for p in "$HERE"/patches/*.patch; do
     patch -s -d llama.cpp -p1 < "$p"
 done
 
-# The MoE streaming patches include these headers from src/ and common/;
-# prepare.sh copies them for the real build, so do the same here.
-cp "$HERE/moe_stream_io.h" llama.cpp/src/
-cp "$HERE/moe_stream_policy.h" llama.cpp/common/
+# The patches include LocalAI headers from src/, common/ and tools/server/.
+# prepare.sh copies them there for the real build; run its copy lines, so
+# that this script has no second list to keep in step.
+sed -n -E 's#^cp -r ([a-z_]+\.h) (llama\.cpp/(src|common|tools/server)/)$#\1 \2#p' "$HERE/prepare.sh" |
+    while read -r header dir; do
+        cp "$HERE/$header" "$dir"
+    done
 
 # llama.cpp as a subproject, plus the check linked to llama-common
 cat > CMakeLists.txt <<EOF
