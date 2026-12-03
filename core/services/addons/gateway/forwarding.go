@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -58,7 +59,18 @@ type ForwardedRequest struct {
 	// it into the call's context so a proposal that waits for a person is
 	// not confirmed on behalf of a model. Omitted when false, so other
 	// requests sign as before and an older sender reads as no chat turn.
-	ChatTurn  bool   `json:"chatTurn,omitempty"`
+	ChatTurn bool `json:"chatTurn,omitempty"`
+	// Chain is where the call stands in a chain of reactions (see
+	// contract.EventChain), such as a step of an automation that an event
+	// started. It is covered by the signature, and the owner records it next
+	// to the envelope, so the events the add-on emits carry it. Omitted for a
+	// call that no event caused, so such a request signs as before.
+	Chain *contract.EventChain `json:"chain,omitempty"`
+	// Privacy is the privacy level of the frontend's request, by name. It is
+	// covered by the signature, and the owner restores it, so the add-on is
+	// told and its callbacks are handled at that level. Omitted for a normal
+	// request, so such a request signs as before.
+	Privacy   string `json:"privacy,omitempty"`
 	Signature []byte `json:"signature"`
 }
 
@@ -107,6 +119,12 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 		return denied()
 	}
 	if message.Connection != "" && (message.Chat == nil || len(message.Connection) > 256) {
+		return denied()
+	}
+	if message.Chain != nil && (!message.Chain.Caused() || !message.Chain.Valid()) {
+		return denied()
+	}
+	if _, err := privacy.ParseLevel(message.Privacy); err != nil {
 		return denied()
 	}
 	a := message.Actor

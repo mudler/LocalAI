@@ -1,0 +1,61 @@
+.au-wizard { display: flex; flex-direction: column; gap: var(--sp-6); max-width: 760px; }
+.au-sentence { margin: 0; color: var(--dk-muted); }
+.au-section { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.au-section__h { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font: 600 var(--fs-section)/var(--lh-section) var(--font-sans); color: var(--dk-text); }
+.au-section__n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-full); border: 1px solid var(--dk-edge); font-style: normal; font-size: var(--fs-meta); color: var(--dk-muted); }
+.au-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-2); border: 0; margin: 0; padding: 0; }
+.au-kind { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--radius-md); cursor: pointer; min-width: 0; }
+.au-kind[data-on] { border-color: var(--dk-accent); background: color-mix(in srgb, var(--dk-accent) 8%, transparent); }
+.au-kind[data-off] { cursor: default; color: var(--dk-muted); }
+.au-kind:focus-within { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+.au-kind input { position: absolute; opacity: 0; pointer-events: none; }
+.au-kind small { display: block; color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+.au-wizard fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.au-wizard summary { cursor: pointer; margin-bottom: var(--sp-3); }
+.au-conditions { display: flex; flex-direction: column; gap: var(--sp-3); container-type: inline-size; }
+.au-condition { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: var(--sp-2); align-items: center; }
+.au-condition__note { grid-column: 1 / -1; margin: 0; }
+.au-field { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto auto; gap: var(--sp-2); align-items: center; }
+.au-data-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.au-data-list li { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; overflow-wrap: anywhere; }
+.au-data-list span { color: var(--dk-muted); font-size: var(--fs-meta); }
+.au-code { margin: 0; padding: var(--sp-3); overflow: auto; border: 1px solid var(--dk-edge); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--fs-meta); max-width: 100%; }
+.au-steps { margin: 0; padding-left: var(--sp-5); }
+.au-copy { display: flex; gap: var(--sp-2); }
+.au-copy .dk-input { flex: 1; min-width: 0; }
+.au-shape { flex: none; }
+.au-shape line { stroke: var(--dk-muted); }
+.au-shape__start { fill: var(--dk-muted); }
+.au-shape__agent { fill: var(--dk-accent); }
+.au-shape__note { fill: var(--dk-warn-text); }
+
+/* A condition row follows the width of its own list, not of the window: a
+   side panel is narrow at any window size. Field and remove on one line;
+   on the next the operator as wide as its words, and the value with the
+   rest. One column when even that is too narrow. */
+@container (max-width: 560px) {
+  .au-condition { grid-template-columns: fit-content(50%) minmax(0, 1fr) auto; }
+  .au-condition__path { grid-column: 1 / 3; grid-row: 1; }
+  .au-condition > button { grid-column: 3; grid-row: 1; }
+  .au-condition > .dk-select-wrap { grid-column: 1; grid-row: 2; }
+  .au-condition > .dk-input:not(.au-condition__path) { grid-column: 2 / 4; grid-row: 2; }
+}
+@container (max-width: 320px) {
+  .au-condition { grid-template-columns: minmax(0, 1fr) auto; }
+  .au-condition > .au-condition__path { grid-column: 1; grid-row: 1; }
+  .au-condition > .dk-select-wrap, .au-condition > .dk-input:not(.au-condition__path) { grid-column: 1; grid-row: auto; }
+  .au-condition > button { grid-column: 2; grid-row: 1; }
+}
+
+@media (max-width: 640px) {
+  .au-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .au-field > :not(button) { grid-column: 1; }
+  .au-field > button { grid-column: 2; grid-row: 1; }
+}
+.au-kinds--compact { grid-template-columns: minmax(0, 1fr); }
+.au-sender > summary { font-size: var(--fs-small); color: var(--dk-muted); }
+.au-groups { display: flex; flex-direction: column; gap: var(--sp-4); }
+.au-group { border: 1px solid var(--dk-edge); border-radius: var(--radius-md); padding: var(--sp-3) var(--sp-4) var(--sp-4); margin: 0; min-width: 0; }
+.au-group__h { padding: 0 var(--sp-1); font-weight: 600; color: var(--dk-text); }
+.au-group__hint { margin: 0 0 var(--sp-3); }
+.au-onoff { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-meta); color: var(--dk-muted); min-width: 52px; }

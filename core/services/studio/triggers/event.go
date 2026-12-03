@@ -7,13 +7,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 // cutMarker ends a payload text that was cut.
@@ -25,12 +26,25 @@ type Event struct {
 	Type      string
 	DedupeKey string
 	Payload   []byte
+	// ContentType and Hook are set by the hook: the media type of the body,
+	// and that the event is a call to it.
+	ContentType string
+	Hook        bool
 	// Actor is who caused the event, as the host set it. The hook of an event
 	// trigger leaves it zero.
 	Actor Actor
 	// Thing is what an add-on event is about, read with the add-on's
 	// declaration; nil for an event of the hook.
 	Thing *Thing
+	// Trace and Hops say where the event stands in a chain of reactions
+	// (add-ons and automations that react to one another), as the host
+	// recorded it; empty and 0 for an event that no reaction caused.
+	Trace string
+	Hops  int
+	// Input, when the host set it, is kept as the payload of the run in
+	// place of the cut text of Payload: the start object of a workflow, which
+	// the host bounds. Matching still reads Payload.
+	Input string
 }
 
 // MatchesEvent tells whether the event starts this trigger. Source and
@@ -38,7 +52,7 @@ type Event struct {
 // field=value in Matches must equal the text of that JSON path in the payload.
 // A payload that is not JSON matches only a trigger with no Matches.
 func (t Trigger) MatchesEvent(ev Event) bool {
-	if !strings.EqualFold(t.Source, ev.Source) {
+	if !strings.EqualFold(t.Source, ev.Source) && !(ev.Hook && strings.EqualFold(t.Source, SourceWebhook)) {
 		return false
 	}
 	if t.EventType != "" && !strings.EqualFold(t.EventType, ev.Type) {
@@ -47,18 +61,17 @@ func (t Trigger) MatchesEvent(ev Event) bool {
 	if t.Watch != nil && len(t.Watch.Types) > 0 && !slices.ContainsFunc(t.Watch.Types, func(ty string) bool { return strings.EqualFold(ty, ev.Type) }) {
 		return false
 	}
+	// A watch tests its conditions only for an item it has no reminder for,
+	// so a change or a removal still keeps the reminders it holds in step.
+	if t.Watch == nil && !t.ConditionsHold(ev) {
+		return false
+	}
 	if len(t.Matches) == 0 {
 		return true
 	}
-	// UseNumber keeps a number as written: a large id loses no digits and
-	// 1.0 is not 1.
-	var doc any
-	dec := json.NewDecoder(bytes.NewReader(ev.Payload))
-	dec.UseNumber()
-	if err := dec.Decode(&doc); err != nil {
-		return false
-	}
-	if _, err := dec.Token(); err != io.EOF {
+	// Numbers keep their text: a large id loses no digits and 1.0 is not 1.
+	doc, err := fields.Decode(ev.Payload)
+	if err != nil {
 		return false
 	}
 	for _, m := range t.Matches {
@@ -78,47 +91,11 @@ func (t Trigger) MatchesEvent(ev Event) bool {
 // its decimal index. It returns the scalar as text, or false when the path is
 // missing or ends at an object, an array or null.
 func lookupPath(doc any, path string) (string, bool) {
-	cur, ok := walkPath(doc, strings.Split(path, "."))
+	cur, ok := fields.Follow(doc, strings.Split(path, "."))
 	if !ok {
 		return "", false
 	}
-	switch v := cur.(type) {
-	case string:
-		return v, true
-	case bool:
-		return strconv.FormatBool(v), true
-	case json.Number:
-		return v.String(), true
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64), true
-	}
-	return "", false
-}
-
-// walkPath follows the segments of a dot path through a decoded payload: a
-// segment is the key of an object or the index of an array. It gives the
-// value at the end, and false for a path that is not there.
-func walkPath(doc any, segs []string) (any, bool) {
-	cur := doc
-	for _, seg := range segs {
-		switch v := cur.(type) {
-		case map[string]any:
-			next, ok := v[seg]
-			if !ok {
-				return nil, false
-			}
-			cur = next
-		case []any:
-			i, err := strconv.Atoi(seg)
-			if err != nil || i < 0 || i >= len(v) {
-				return nil, false
-			}
-			cur = v[i]
-		default:
-			return nil, false
-		}
-	}
-	return cur, true
+	return fields.ScalarText(cur)
 }
 
 // DropPath takes the value at a dot path out of a decoded payload, in place:
@@ -126,7 +103,7 @@ func walkPath(doc any, segs []string) (any, bool) {
 // so the others keep their places. A path that is not there changes nothing.
 func DropPath(doc any, path string) {
 	segs := strings.Split(path, ".")
-	parent, ok := walkPath(doc, segs[:len(segs)-1])
+	parent, ok := fields.Follow(doc, segs[:len(segs)-1])
 	if !ok {
 		return
 	}
@@ -302,18 +279,7 @@ func joinMerged(events []mergedEvent, dropped, budget int) string {
 
 // DecodePayload reads a JSON payload for LookupPath. Numbers keep their
 // text, so a large id loses no digits.
-func DecodePayload(raw []byte) (any, error) {
-	var doc any
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&doc); err != nil {
-		return nil, err
-	}
-	if _, err := dec.Token(); err != io.EOF {
-		return nil, fmt.Errorf("trailing data after the payload")
-	}
-	return doc, nil
-}
+func DecodePayload(raw []byte) (any, error) { return fields.Decode(raw) }
 
 // LookupPath follows a dot path through a decoded payload and gives the
 // scalar there as text; false for a missing path or one that ends at an
@@ -324,7 +290,7 @@ func LookupPath(doc any, path string) (string, bool) { return lookupPath(doc, pa
 // payload, at most max of them; an entry that is not such a time is passed
 // over.
 func LookupTimes(doc any, path string, max int) []time.Time {
-	cur, ok := walkPath(doc, strings.Split(path, "."))
+	cur, ok := fields.Follow(doc, strings.Split(path, "."))
 	if !ok {
 		return nil
 	}

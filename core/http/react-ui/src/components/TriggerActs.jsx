@@ -4,13 +4,12 @@ import { actNamed, actRows, actsAfter, actsStatus, actsStatusOf, actCatalog } fr
 import { Callout } from './ui'
 import './trigger-acts.css'
 
-// What the runs of a trigger may do with nobody present. Three views of the
+// What the runs of a trigger may do with nobody present. Two views of the
 // same rules (utils/triggerActs.js):
 //   ActsEditor   the checklist of the trigger form, drawn like the grants of an
 //                agent: a plain-words line on each, sensitive ones marked
 //   ActsSummary  the read only view of a trigger the server returned (details
 //                page, proposal card)
-//   ReadOnlyTag  a short mark for a list row
 // A run that holds no act only reads and reports. The server enforces this at
 // each tool call; the interface only shows it.
 
@@ -102,13 +101,4 @@ export function ActsSummary({ trigger, compact = false }) {
       )}
     </div>
   )
-}
-
-/** A mark for a list row: nothing for a run that can act, "Read only" for one that cannot. */
-// eslint-disable-next-line no-unused-vars -- used in JSX; this config has no eslint-plugin-react
-export function ReadOnlyTag({ trigger }) {
-  const { t } = useTranslation('chats')
-  const status = actsStatusOf(trigger)
-  if (!status.readOnly) return <span data-testid="trigger-acts-tag" data-read-only="false">{t('triggerActs.listCan', { count: status.held.length })}</span>
-  return <span data-testid="trigger-acts-tag" data-read-only="true" title={t(`triggerActs.why.${status.why || 'no_acts'}`)}>{t('triggerActs.readOnly')}</span>
 }

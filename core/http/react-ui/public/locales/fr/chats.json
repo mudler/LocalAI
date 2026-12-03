@@ -886,6 +886,12 @@
         "dropped": "Le rappel de « {{title}} » a été supprimé avec sa veille.",
         "lastKnown": "Rappel du prochain « {{title}} » mis : {{when}}. C'est la dernière date connue ; une modification de l'élément met les suivantes.",
         "seriesEnded": "Aucune date suivante de « {{title}} » n'est connue, il n'a donc pas de rappel. Une modification de l'élément met le prochain."
+      },
+      "approval": {
+        "title": "{{workflow}} vous attend",
+        "step": "{{step}} : approuvez-la ou refusez-la avant qu’elle s’exécute.",
+        "agentCall": "{{step}} : l’agent veut faire un appel qui envoie ou supprime.",
+        "message": "{{step}} : {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Ouvrir Mises à jour",
     "updatesPending_one": "{{count}} mise à jour disponible",
     "updatesPending_other": "{{count}} mises à jour disponibles",
-    "updatesNone": "Tout est à jour"
+    "updatesNone": "Tout est à jour",
+    "approvals": {
+      "title": "En attente de votre réponse",
+      "stepTitle": "{{workflow}} : {{step}}",
+      "callTitle": "{{workflow}} veut utiliser {{tool}}",
+      "ofOwner": "Partagé par {{name}}",
+      "until": "Se ferme {{when}}",
+      "readOnly": "Vous voyez cette demande, mais seules les personnes qui peuvent modifier le projet peuvent y répondre.",
+      "approve": "Approuver",
+      "approveEdited": "Approuver avec les modifications",
+      "reject": "Refuser",
+      "edit": "Modifier d'abord",
+      "badJson": "{{field}} n'est pas écrit correctement. Vérifiez les crochets et les guillemets.",
+      "offTitle": "Les approbations sont désactivées sur ce serveur.",
+      "offBody": "Un administrateur les a désactivées : les automatisations envoient et suppriment sans demander à personne.",
+      "receipt": {
+        "approved": "Approuvé. L'automatisation continue.",
+        "rejected": "Refusé. L'étape ne s'exécute pas.",
+        "closed": "Quelqu'un a déjà répondu, ou la demande est fermée."
+      }
+    }
   },
   "change": {
     "loading": "Lecture de la modification du déclencheur...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Choisir un module",
     "types": "Changements à suivre",
     "typesHelp": "Ne cochez rien pour suivre chaque changement.",
+    "typeOneHelp": "Choisissez un changement. Une automatisation en prend un seul.",
+    "typeAny": "Tous les changements",
     "offset": "Me rappeler",
     "none": "Pas de rappel par défaut",
     "atTime": "À l'heure",
@@ -1894,5 +1922,8 @@
       "held_one": "1 modification attend votre confirmation",
       "held_other": "{{count}} modifications attendent votre confirmation"
     }
+  },
+  "confirmDelete": {
+    "workflow": "Le workflow, ses exécutions et son départ sont supprimés."
   }
 }

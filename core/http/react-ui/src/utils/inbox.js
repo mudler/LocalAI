@@ -291,6 +291,8 @@ export function textOf(n, t, locale) {
     }
   } else if (typeof n.code === 'string' && n.code.startsWith('watch.')) {
     out = watchText(t, n, p, locale)
+  } else if (typeof n.code === 'string' && n.code.startsWith('approval.')) {
+    out = approvalText(t, n, p)
   }
   return out || stored
 }
@@ -315,6 +317,21 @@ function watchText(t, n, p, locale) {
     if (!when) return null
   }
   return { title: n.title || '', body: t(`inbox.codes.watch.${code}`, { title, when }) }
+}
+
+// The codes of the request of an automation, after "approval.".
+const APPROVAL_CODES = ['step', 'agentCall', 'message']
+
+// The Inbox row of a step that waits for a person, from the names the owner
+// gave (the automation, the step and its message). A row without them keeps
+// the stored English line.
+function approvalText(t, n, p) {
+  const code = n.code.slice('approval.'.length)
+  const workflow = typeof p.workflow === 'string' ? p.workflow : ''
+  const step = typeof p.step === 'string' ? p.step : ''
+  if (!APPROVAL_CODES.includes(code) || !workflow || !step) return null
+  if (code === 'message' && typeof p.message !== 'string') return null
+  return { title: t('inbox.codes.approval.title', { workflow }), body: t(`inbox.codes.approval.${code}`, { step, message: p.message }) }
 }
 
 // The body of a failure is the reason as the server wrote it ("took longer

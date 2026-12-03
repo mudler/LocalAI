@@ -369,7 +369,9 @@
     "triggersDenied": "I trigger non sono disponibili per il tuo account",
     "triggersDeniedBody": "Un amministratore può attivarli per te.",
     "triggersNoneNoAgents": "Un trigger esegue un agente del progetto e questo progetto non ne ha ancora.",
-    "goAgents": "Vai ad Agenti"
+    "goAgents": "Vai ad Agenti",
+    "workflowsTitle": "Automazioni con passi",
+    "workflowsLead": "Le automazioni che appartengono a questo progetto. I suoi membri possono rispondere alle loro approvazioni."
   },
   "share": {
     "dialogIntro": "Chiunque riceva l'accesso vede l'intero progetto: file, memoria e impostazioni. Chi può modificare può cambiarne i file, la memoria e le impostazioni.",

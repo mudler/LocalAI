@@ -26,6 +26,7 @@
 
 /* The question on deleting an agent that has notes. */
 .am-del { display: grid; gap: var(--sp-3); text-align: left; }
+.am-del__list { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
 .am-del__ask { margin: 0; }
 .am-del__opts { display: grid; gap: var(--sp-2); border: 0; margin: 0; padding: 0; min-width: 0; }
 .am-del__note { margin: 0; font-size: var(--text-xs); color: var(--dk-muted); }

@@ -393,3 +393,22 @@ test('inbox: the lines of a watch are worded from their code, in the language of
     }
   }
 })
+
+test('inbox: the request of an automation is worded from its code, in the language of the person', async () => {
+  const row = (code, params) => note({ code: `approval.${code}`, title: 'stored title', body: 'stored English line', params })
+  const en = await translator('en')
+  const p = { workflow: 'Weekly note', step: 'Post the note' }
+  assert.deepEqual(textOf(row('step', p), en), { title: 'Weekly note waits for you', body: 'Post the note: approve or reject it before it runs.' })
+  assert.equal(textOf(row('agentCall', p), en).body, 'Post the note: the agent wants to make a call that sends or deletes.')
+  assert.equal(textOf(row('message', { ...p, message: 'Check the text' }), en).body, 'Post the note: Check the text')
+  assert.equal(textOf(row('step', { step: 'x' }), en).body, 'stored English line', 'a row without its names keeps the stored line')
+  const it = await translator('it')
+  assert.equal(textOf(row('step', p), it).title, 'Weekly note ti aspetta')
+  for (const lng of LOCALES) {
+    const t = await translator(lng)
+    for (const code of ['step', 'agentCall', 'message']) {
+      const out = textOf(row(code, { ...p, message: 'm' }), t)
+      for (const text of [out.title, out.body]) assert.ok(text && !/\{\{|inbox\.codes/.test(text), `${lng} ${code}: ${text}`)
+    }
+  }
+})

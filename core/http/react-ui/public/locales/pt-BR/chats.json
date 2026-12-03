@@ -886,6 +886,12 @@
         "dropped": "O lembrete de \"{{title}}\" foi removido com a vigia.",
         "lastKnown": "Lembrete do próximo \"{{title}}\" definido: {{when}}. É a última data conhecida; uma alteração do item define as seguintes.",
         "seriesEnded": "Nenhuma data posterior de \"{{title}}\" é conhecida, então ele está sem lembrete. Uma alteração do item define o próximo."
+      },
+      "approval": {
+        "title": "{{workflow}} espera por você",
+        "step": "{{step}}: aprove ou rejeite antes que seja executada.",
+        "agentCall": "{{step}}: o agente quer fazer uma chamada que envia ou exclui.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Abrir Atualizações",
     "updatesPending_one": "{{count}} atualização disponível",
     "updatesPending_other": "{{count}} atualizações disponíveis",
-    "updatesNone": "Tudo está atualizado"
+    "updatesNone": "Tudo está atualizado",
+    "approvals": {
+      "title": "Aguardando você",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} quer usar {{tool}}",
+      "ofOwner": "Compartilhado por {{name}}",
+      "until": "Fecha {{when}}",
+      "readOnly": "Você pode ver esta solicitação, mas só quem pode editar o projeto pode respondê-la.",
+      "approve": "Aprovar",
+      "approveEdited": "Aprovar com alterações",
+      "reject": "Rejeitar",
+      "edit": "Alterar antes",
+      "badJson": "{{field}} não está escrito corretamente. Confira os colchetes e as aspas.",
+      "offTitle": "As aprovações estão desativadas neste servidor.",
+      "offBody": "Um administrador as desativou: as automações enviam e excluem sem perguntar a ninguém.",
+      "receipt": {
+        "approved": "Aprovado. A automação continua.",
+        "rejected": "Rejeitado. A etapa não é executada.",
+        "closed": "Alguém já respondeu, ou a solicitação foi fechada."
+      }
+    }
   },
   "change": {
     "loading": "Lendo a alteração do gatilho...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Escolha um complemento",
     "types": "Mudanças a seguir",
     "typesHelp": "Deixe tudo desmarcado para seguir toda mudança.",
+    "typeOneHelp": "Escolha uma mudança. Uma automação aceita uma de cada vez.",
+    "typeAny": "Todas as mudanças",
     "offset": "Me lembre",
     "none": "Sem lembrete padrão",
     "atTime": "Na hora",
@@ -1894,5 +1922,8 @@
       "held_one": "1 alteração aguarda sua confirmação",
       "held_other": "{{count}} alterações aguardam sua confirmação"
     }
+  },
+  "confirmDelete": {
+    "workflow": "O fluxo, suas execuções e seu início são excluídos."
   }
 }

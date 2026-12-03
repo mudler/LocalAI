@@ -159,6 +159,10 @@ type ToolDefinition struct {
 	// call that waits for a confirmation; the model never sees them.
 	Title         string   `json:"-"`
 	SummaryFields []string `json:"-"`
+	// Effects are what the tool declares it does (see
+	// contract.ToolDefinition.Effects). The chat consumer reads them to
+	// decide whether a call of an unattended run waits for a person.
+	Effects []string `json:"-"`
 	// ChatFiles is true for a write tool that saves files into the folder of
 	// the chat that called it (see contract.ToolDefinition.ChatFiles). The
 	// chat consumer lists those files on the call's card. It is not part of
@@ -411,6 +415,9 @@ type ToolResult struct {
 	// Upstream is the status that the service behind the add-on answered, for
 	// the code upstream_refused. Message says in a sentence what to change.
 	Upstream int `json:"upstream,omitempty"`
+	// Payload is the whole payload of the receipt of a ResultApplied, for a
+	// host caller that reads the result itself. A model never gets it.
+	Payload json.RawMessage `json:"-"`
 }
 
 // ProposalNote is what the model is told after a proposal.
@@ -856,7 +863,7 @@ func definition(a apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
 	}
 	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
 		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped,
-		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
+		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, Effects: slices.Clone(d.Effects), ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
 	// Checked again for the same reason as the schema: a manifest that names a
 	// tool outside the list, or a shadow of the wrong kind or schema, never
 	// shadows it.
@@ -1052,6 +1059,31 @@ func (t *ToolAdapter) ExecuteChat(ctx context.Context, actor contract.Actor, cal
 		return ToolResult{}, ErrInvalidArguments
 	}
 	return t.execute(hostops.WithBinding(ctx, b), actor, call.conversation, name, arguments)
+}
+
+// IsAction says whether name is an action tool of an add-on the actor can
+// see. An action works for one conversation, so a caller that is no chat has
+// to name one with ExecuteChat.
+func (t *ToolAdapter) IsAction(ctx context.Context, actor contract.Actor, name string) (bool, error) {
+	addonID, tool, ok := ParseToolName(name)
+	if !ok {
+		return false, ErrUnknownTool
+	}
+	list, err := t.visible(ctx, actor)
+	if err != nil {
+		return false, err
+	}
+	for _, a := range list {
+		if a.ID != addonID {
+			continue
+		}
+		for _, d := range a.ToolDefinitions {
+			if d.Name == tool {
+				return d.Kind == contract.ToolKindAction, nil
+			}
+		}
+	}
+	return false, ErrUnknownTool
 }
 
 // ExecuteIn runs one tool call of a conversation. The conversation ID comes
@@ -1272,7 +1304,7 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 		ref.Result = done.Receipt.Result.Payload
 	}
 	note := applyUndoNote(&ref, receiptPayload(done))
-	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}
+	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note, Payload: receiptPayload(done)}
 	if done.ChatOutputs {
 		result.Applied.ChatOutputs = true
 		result.Applied.Result = receiptPayload(done)

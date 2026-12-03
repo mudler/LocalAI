@@ -886,6 +886,12 @@
         "dropped": "Il promemoria per \"{{title}}\" è stato rimosso con la sua sorveglianza.",
         "lastKnown": "Promemoria per il prossimo \"{{title}}\" impostato: {{when}}. È l'ultima data nota; una modifica dell'elemento imposta le successive.",
         "seriesEnded": "Non si conosce una data successiva di \"{{title}}\", quindi ora non ha promemoria. Una modifica dell'elemento imposta il prossimo."
+      },
+      "approval": {
+        "title": "{{workflow}} ti aspetta",
+        "step": "{{step}}: approvalo o rifiutalo prima che venga eseguito.",
+        "agentCall": "{{step}}: l’agente vuole fare una chiamata che invia o elimina.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Apri Aggiornamenti",
     "updatesPending_one": "{{count}} aggiornamento disponibile",
     "updatesPending_other": "{{count}} aggiornamenti disponibili",
-    "updatesNone": "Tutto è aggiornato"
+    "updatesNone": "Tutto è aggiornato",
+    "approvals": {
+      "title": "In attesa di te",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} vuole usare {{tool}}",
+      "ofOwner": "Condiviso da {{name}}",
+      "until": "Si chiude {{when}}",
+      "readOnly": "Puoi vedere questa richiesta, ma può rispondere solo chi può modificare il progetto.",
+      "approve": "Approva",
+      "approveEdited": "Approva con le modifiche",
+      "reject": "Rifiuta",
+      "edit": "Modifica prima",
+      "badJson": "{{field}} non è scritto correttamente. Controlla parentesi e virgolette.",
+      "offTitle": "Le approvazioni sono disattivate su questo server.",
+      "offBody": "Un amministratore le ha disattivate: le automazioni inviano ed eliminano senza chiedere a nessuno.",
+      "receipt": {
+        "approved": "Approvato. L'automazione continua.",
+        "rejected": "Rifiutato. Il passaggio non viene eseguito.",
+        "closed": "Qualcuno ha già risposto, oppure la richiesta è chiusa."
+      }
+    }
   },
   "change": {
     "loading": "Lettura della modifica del trigger...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Scegli un componente aggiuntivo",
     "types": "Modifiche da seguire",
     "typesHelp": "Lascia tutto vuoto per seguire ogni modifica.",
+    "typeOneHelp": "Scegli una modifica. Un'automazione ne accetta una alla volta.",
+    "typeAny": "Ogni modifica",
     "offset": "Avvisami",
     "none": "Nessun promemoria predefinito",
     "atTime": "All'ora esatta",
@@ -1894,5 +1922,8 @@
       "held_one": "1 modifica attende la tua conferma",
       "held_other": "{{count}} modifiche attendono la tua conferma"
     }
+  },
+  "confirmDelete": {
+    "workflow": "Il flusso, le sue esecuzioni e il suo avvio vengono eliminati."
   }
 }

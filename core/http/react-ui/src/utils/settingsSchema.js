@@ -362,6 +362,11 @@ export const FIELDS = [
   { key: 'chats_trigger_max_daily_cap', group: 'tools', was: 'chats', kind: 'int', label: 'Highest daily limit of a trigger',
     desc: 'The most runs a day that one trigger may be set to (1 to 1000). A trigger set higher runs at this limit.',
     placeholder: '1000', default: 1000, min: 1, max: 1000, apply: 'live' },
+  // The approvals of the automations (core/config/runtime_settings_registry.go;
+  // read before each step of a run, so live).
+  { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',
+    desc: 'Let every automation send and delete without asking a person first. The steps that would ask run at once, each automation that would have asked says so, and each skipped approval is written to the log of its run. Off by default: keep it off unless nobody else uses this server.',
+    default: false, fallback: false, apply: 'live' },
   { key: 'chats_egress_audit_days', group: 'tools', was: 'chats', kind: 'int', label: 'Command audit retention',
     desc: 'How many days the audit of the network requests of isolated commands and the audit of the commands run on this machine keep a line, from 1 to 365.',
     default: 30, fallback: 30, emptyIsDefault: true, min: 1, max: 365, unit: 'days', apply: 'live' },

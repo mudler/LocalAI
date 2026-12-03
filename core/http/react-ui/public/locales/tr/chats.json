@@ -145,7 +145,8 @@
     "pending": "Siliniyor",
     "mcp": "Bağlayıcı, kaydedilmiş token'ı, üstbilgileri ve ortamıyla birlikte silinir. Onu adıyla kullanan kayıtlı bir ajan artık onu kullanamaz.",
     "task": "Görev silinir. İşleri, saklama süresi dolana kadar kalır.",
-    "connector": "Bağlayıcı durur ve ayarları silinir."
+    "connector": "Bağlayıcı durur ve ayarları silinir.",
+    "workflow": "İş akışı, çalışmaları ve başlangıcı silinir."
   },
   "memoryNotice": "Sohbetler yalnızca bellekte tutulur. Sunucu yeniden başladığında kaybolur.",
   "attach": {
@@ -480,6 +481,12 @@
         "dropped": "\"{{title}}\" hatırlatıcısı izlemesiyle birlikte kaldırıldı.",
         "lastKnown": "Sonraki \"{{title}}\" için hatırlatıcı ayarlandı: {{when}}. Bilinen son zaman bu; öğede bir değişiklik olursa sonrakiler ayarlanır.",
         "seriesEnded": "\"{{title}}\" için sonraki bir zaman bilinmiyor, bu yüzden şu an hatırlatıcı yok. Öğede bir değişiklik olursa sonraki ayarlanır."
+      },
+      "approval": {
+        "title": "{{workflow}} sizi bekliyor",
+        "step": "{{step}}: çalışmadan önce onaylayın ya da reddedin.",
+        "agentCall": "{{step}}: ajan gönderen ya da silen bir çağrı yapmak istiyor.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -524,7 +531,27 @@
     "openUpdates": "Güncellemeleri aç",
     "updatesPending_one": "{{count}} güncelleme var",
     "updatesPending_other": "{{count}} güncelleme var",
-    "updatesNone": "Her şey güncel"
+    "updatesNone": "Her şey güncel",
+    "approvals": {
+      "title": "Sizi bekliyor",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}}, {{tool}} aracını kullanmak istiyor",
+      "ofOwner": "{{name}} paylaştı",
+      "until": "{{when}} kapanır",
+      "readOnly": "Bu isteği görebilirsiniz, ancak yalnızca projeyi düzenleyebilen kişiler yanıtlayabilir.",
+      "approve": "Onayla",
+      "approveEdited": "Değişikliklerle onayla",
+      "reject": "Reddet",
+      "edit": "Önce değiştir",
+      "badJson": "{{field}} doğru yazılmamış. Parantezleri ve tırnakları kontrol edin.",
+      "offTitle": "Bu sunucuda onaylar kapalı.",
+      "offBody": "Bir yönetici onayları kapattı: otomasyonlar kimseye sormadan gönderir ve siler.",
+      "receipt": {
+        "approved": "Onaylandı. Otomasyon devam ediyor.",
+        "rejected": "Reddedildi. Adım çalışmaz.",
+        "closed": "Biri zaten yanıtladı veya istek kapandı."
+      }
+    }
   },
   "connectorsPage": {
     "title": "Bağlantılar",
@@ -2088,6 +2115,8 @@
     "sourcePick": "Bir eklenti seç",
     "types": "Alınacak değişiklikler",
     "typesHelp": "Her değişikliği almak için hepsinin işaretini kaldır.",
+    "typeOneHelp": "Bir değişiklik seçin. Bir otomasyon aynı anda yalnızca birini alır.",
+    "typeAny": "Her değişiklik",
     "offset": "Bana hatırlat",
     "none": "Varsayılan hatırlatıcı yok",
     "atTime": "Tam zamanında",

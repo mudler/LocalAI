@@ -250,8 +250,13 @@ func affected(ctx context.Context, tx *sql.Tx, tbl *catalogTable, c RowChange) (
 
 // snapshot reads the given columns of the first rows of ids for a preview.
 func snapshot(ctx context.Context, tx *sql.Tx, tbl *catalogTable, ids []int64, cols []catalogColumn) ([]map[string]any, error) {
-	if len(ids) > sampleRowsLimit {
-		ids = ids[:sampleRowsLimit]
+	return snapshotN(ctx, tx, tbl, ids, cols, sampleRowsLimit)
+}
+
+// snapshotN is snapshot of at most limit rows.
+func snapshotN(ctx context.Context, tx *sql.Tx, tbl *catalogTable, ids []int64, cols []catalogColumn, limit int) ([]map[string]any, error) {
+	if len(ids) > limit {
+		ids = ids[:limit]
 	}
 	sel := "row_id"
 	for _, c := range cols {

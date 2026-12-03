@@ -659,8 +659,8 @@ func (h *Handlers) ListProjectConnections(c echo.Context) error {
 }
 
 // ListProjectTriggers lists the triggers of a project.
-// @Summary List the triggers of a project.
-// @Description Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.
+// @Summary List the triggers and workflows of a project.
+// @Description Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). workflows are your automations with steps that belong to the project (project_id), as id, name, trigger_id and enabled. While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.
 // @Tags chats
 // @Param id path string true "the project's id"
 // @Param user_id query string false "an administrator only: act on the projects of this user id instead of your own"
@@ -685,10 +685,17 @@ func (h *Handlers) ListProjectTriggers(c echo.Context) error {
 	if err != nil {
 		return failProject(c, err)
 	}
-	out := schema.ChatsProjectTriggerList{Triggers: make([]schema.ChatsProjectTrigger, 0, len(rows))}
+	wfs, err := h.svc.ProjectWorkflows(c.Request().Context(), user, c.Param("id"))
+	if err != nil {
+		return failProject(c, err)
+	}
+	out := schema.ChatsProjectTriggerList{Triggers: make([]schema.ChatsProjectTrigger, 0, len(rows)), Workflows: make([]schema.ChatsProjectWorkflow, 0, len(wfs))}
 	for _, t := range rows {
 		out.Triggers = append(out.Triggers, schema.ChatsProjectTrigger{ID: t.ID, Name: t.Name, Kind: t.Kind, AgentID: t.AgentID, AgentName: t.AgentName,
 			Schedule: t.Schedule, Folder: t.Folder, Enabled: t.Enabled, Proposed: t.Proposed, Next: t.Next})
+	}
+	for _, w := range wfs {
+		out.Workflows = append(out.Workflows, schema.ChatsProjectWorkflow{ID: w.ID, Name: w.Name, TriggerID: w.TriggerID, Enabled: w.Enabled})
 	}
 	return c.JSON(http.StatusOK, out)
 }

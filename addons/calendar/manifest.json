@@ -21,7 +21,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 15,
+  "featureLevel": 19,
   "capabilities": {
     "actions": true,
     "ownerData": true,
@@ -573,7 +573,282 @@
           "zh-CN": "添加了日程",
           "ko": "일정이 추가됨",
           "id": "Acara ditambahkan"
-        }
+        },
+        "icon": "calendar",
+        "fieldsVersion": 1,
+        "fields": [
+          {
+            "path": "event.id",
+            "type": "text",
+            "label": {
+              "en": "Event",
+              "it": "Evento",
+              "de": "Termin",
+              "es": "Evento",
+              "fr": "Événement",
+              "pt-BR": "Evento",
+              "zh-CN": "日程",
+              "ko": "일정",
+              "id": "Acara"
+            },
+            "description": {
+              "en": "The ID of the event in the calendar.",
+              "it": "L'ID dell'evento nel calendario.",
+              "de": "Die ID des Termins im Kalender.",
+              "es": "El ID del evento en el calendario.",
+              "fr": "L'ID de l'événement dans l'agenda.",
+              "pt-BR": "O ID do evento no calendário.",
+              "zh-CN": "日历中日程的 ID。",
+              "ko": "캘린더에 있는 일정의 ID입니다.",
+              "id": "ID acara di kalender."
+            },
+            "example": "e1"
+          },
+          {
+            "path": "event.title",
+            "type": "text",
+            "label": {
+              "en": "Title",
+              "it": "Titolo",
+              "de": "Titel",
+              "es": "Título",
+              "fr": "Titre",
+              "pt-BR": "Título",
+              "zh-CN": "标题",
+              "ko": "제목",
+              "id": "Judul"
+            },
+            "description": {
+              "en": "What the event is.",
+              "it": "Che cosa è l'evento.",
+              "de": "Worum es bei dem Termin geht.",
+              "es": "De qué trata el evento.",
+              "fr": "Ce qu'est l'événement.",
+              "pt-BR": "Do que se trata o evento.",
+              "zh-CN": "日程的内容。",
+              "ko": "일정의 내용입니다.",
+              "id": "Isi acara."
+            },
+            "example": "Call with Sam"
+          },
+          {
+            "path": "event.next",
+            "type": "time",
+            "label": {
+              "en": "Next start",
+              "it": "Prossimo inizio",
+              "de": "Nächster Beginn",
+              "es": "Próximo inicio",
+              "fr": "Prochain début",
+              "pt-BR": "Próximo início",
+              "zh-CN": "下次开始",
+              "ko": "다음 시작",
+              "id": "Mulai berikutnya"
+            },
+            "description": {
+              "en": "The start of the next occurrence that has not begun. Absent when none is left.",
+              "it": "L'inizio della prossima occorrenza non ancora iniziata. Manca quando non ne restano.",
+              "de": "Der Beginn des nächsten Vorkommens, das noch nicht begonnen hat. Fehlt, wenn keines bleibt.",
+              "es": "El inicio de la próxima repetición que no ha empezado. Falta cuando no queda ninguna.",
+              "fr": "Le début de la prochaine occurrence pas encore commencée. Absent quand il n'en reste aucune.",
+              "pt-BR": "O início da próxima ocorrência que ainda não começou. Ausente quando não resta nenhuma.",
+              "zh-CN": "尚未开始的下一次日程的开始时间。没有剩余时不提供。",
+              "ko": "아직 시작하지 않은 다음 회차의 시작 시간입니다. 남은 회차가 없으면 없습니다.",
+              "id": "Awal kejadian berikutnya yang belum dimulai. Tidak ada jika tidak tersisa."
+            },
+            "example": "2026-12-04T10:00:00+01:00"
+          },
+          {
+            "path": "event.start",
+            "type": "text",
+            "label": {
+              "en": "Start",
+              "it": "Inizio",
+              "de": "Beginn",
+              "es": "Inicio",
+              "fr": "Début",
+              "pt-BR": "Início",
+              "zh-CN": "开始",
+              "ko": "시작",
+              "id": "Mulai"
+            },
+            "description": {
+              "en": "The start in the zone of the event: a date for an event that lasts all day, a date and time otherwise.",
+              "it": "L'inizio nel fuso dell'evento: una data per un evento di tutto il giorno, altrimenti data e ora.",
+              "de": "Der Beginn in der Zeitzone des Termins: ein Datum bei ganztägigen Terminen, sonst Datum und Uhrzeit.",
+              "es": "El inicio en la zona del evento: una fecha si dura todo el día, si no fecha y hora.",
+              "fr": "Le début dans le fuseau de l'événement : une date pour un événement d'une journée entière, sinon une date et une heure.",
+              "pt-BR": "O início no fuso do evento: uma data para um evento de dia inteiro, senão data e hora.",
+              "zh-CN": "日程时区中的开始：全天日程为日期，否则为日期和时间。",
+              "ko": "일정 시간대 기준 시작입니다. 종일 일정은 날짜, 그 외에는 날짜와 시간입니다.",
+              "id": "Awal dalam zona acara: tanggal untuk acara sepanjang hari, selain itu tanggal dan jam."
+            },
+            "example": "2026-12-04T10:00"
+          },
+          {
+            "path": "event.end",
+            "type": "text",
+            "label": {
+              "en": "End",
+              "it": "Fine",
+              "de": "Ende",
+              "es": "Fin",
+              "fr": "Fin",
+              "pt-BR": "Fim",
+              "zh-CN": "结束",
+              "ko": "종료",
+              "id": "Selesai"
+            },
+            "description": {
+              "en": "The end in the zone of the event: the last day for an event that lasts all day.",
+              "it": "La fine nel fuso dell'evento: l'ultimo giorno per un evento di tutto il giorno.",
+              "de": "Das Ende in der Zeitzone des Termins: der letzte Tag bei ganztägigen Terminen.",
+              "es": "El fin en la zona del evento: el último día si dura todo el día.",
+              "fr": "La fin dans le fuseau de l'événement : le dernier jour pour un événement d'une journée entière.",
+              "pt-BR": "O fim no fuso do evento: o último dia para um evento de dia inteiro.",
+              "zh-CN": "日程时区中的结束：全天日程为最后一天。",
+              "ko": "일정 시간대 기준 종료입니다. 종일 일정은 마지막 날입니다.",
+              "id": "Akhir dalam zona acara: hari terakhir untuk acara sepanjang hari."
+            },
+            "example": "2026-12-04T10:30"
+          },
+          {
+            "path": "event.allDay",
+            "type": "yesno",
+            "label": {
+              "en": "All day",
+              "it": "Tutto il giorno",
+              "de": "Ganztägig",
+              "es": "Todo el día",
+              "fr": "Toute la journée",
+              "pt-BR": "Dia inteiro",
+              "zh-CN": "全天",
+              "ko": "종일",
+              "id": "Sepanjang hari"
+            },
+            "description": {
+              "en": "Whether the event lasts all day.",
+              "it": "Se l'evento dura tutto il giorno.",
+              "de": "Ob der Termin den ganzen Tag dauert.",
+              "es": "Si el evento dura todo el día.",
+              "fr": "Si l'événement dure toute la journée.",
+              "pt-BR": "Se o evento dura o dia inteiro.",
+              "zh-CN": "日程是否为全天。",
+              "ko": "일정이 종일인지 여부입니다.",
+              "id": "Apakah acara berlangsung sepanjang hari."
+            },
+            "example": false
+          },
+          {
+            "path": "event.zone",
+            "type": "text",
+            "label": {
+              "en": "Time zone",
+              "it": "Fuso orario",
+              "de": "Zeitzone",
+              "es": "Zona horaria",
+              "fr": "Fuseau horaire",
+              "pt-BR": "Fuso horário",
+              "zh-CN": "时区",
+              "ko": "시간대",
+              "id": "Zona waktu"
+            },
+            "description": {
+              "en": "The time zone of the event, such as Europe/Rome.",
+              "it": "Il fuso orario dell'evento, come Europe/Rome.",
+              "de": "Die Zeitzone des Termins, etwa Europe/Rome.",
+              "es": "La zona horaria del evento, como Europe/Rome.",
+              "fr": "Le fuseau horaire de l'événement, par exemple Europe/Rome.",
+              "pt-BR": "O fuso horário do evento, como Europe/Rome.",
+              "zh-CN": "日程的时区，例如 Europe/Rome。",
+              "ko": "일정의 시간대입니다(예: Europe/Rome).",
+              "id": "Zona waktu acara, misalnya Europe/Rome."
+            },
+            "example": "Europe/Rome"
+          },
+          {
+            "path": "event.place",
+            "type": "text",
+            "label": {
+              "en": "Place",
+              "it": "Luogo",
+              "de": "Ort",
+              "es": "Lugar",
+              "fr": "Lieu",
+              "pt-BR": "Local",
+              "zh-CN": "地点",
+              "ko": "장소",
+              "id": "Tempat"
+            },
+            "description": {
+              "en": "Where the event is, or its link.",
+              "it": "Dove si svolge l'evento, o il suo link.",
+              "de": "Wo der Termin stattfindet, oder sein Link.",
+              "es": "Dónde es el evento, o su enlace.",
+              "fr": "Où a lieu l'événement, ou son lien.",
+              "pt-BR": "Onde é o evento, ou o seu link.",
+              "zh-CN": "日程的地点或链接。",
+              "ko": "일정 장소 또는 링크입니다.",
+              "id": "Lokasi acara, atau tautannya."
+            },
+            "example": "Room 2"
+          },
+          {
+            "path": "event.attendees",
+            "type": "text",
+            "label": {
+              "en": "Attendees",
+              "it": "Partecipanti",
+              "de": "Teilnehmende",
+              "es": "Asistentes",
+              "fr": "Participants",
+              "pt-BR": "Participantes",
+              "zh-CN": "参与者",
+              "ko": "참석자",
+              "id": "Peserta"
+            },
+            "description": {
+              "en": "Who else takes part, as the owner wrote it.",
+              "it": "Chi altro partecipa, come l'ha scritto il proprietario.",
+              "de": "Wer sonst teilnimmt, wie der Besitzer es schrieb.",
+              "es": "Quién más participa, tal como lo escribió el propietario.",
+              "fr": "Qui d'autre participe, tel que le propriétaire l'a écrit.",
+              "pt-BR": "Quem mais participa, como o dono escreveu.",
+              "zh-CN": "其他参与者，按所有者填写的内容。",
+              "ko": "소유자가 적은 다른 참석자입니다.",
+              "id": "Siapa lagi yang ikut, seperti ditulis pemilik."
+            },
+            "example": "Sam, Ada"
+          },
+          {
+            "path": "event.notes",
+            "type": "text",
+            "label": {
+              "en": "Notes",
+              "it": "Note",
+              "de": "Notizen",
+              "es": "Notas",
+              "fr": "Notes",
+              "pt-BR": "Notas",
+              "zh-CN": "备注",
+              "ko": "메모",
+              "id": "Catatan"
+            },
+            "description": {
+              "en": "The notes of the event.",
+              "it": "Le note dell'evento.",
+              "de": "Die Notizen des Termins.",
+              "es": "Las notas del evento.",
+              "fr": "Les notes de l'événement.",
+              "pt-BR": "As notas do evento.",
+              "zh-CN": "日程的备注。",
+              "ko": "일정의 메모입니다.",
+              "id": "Catatan acara."
+            },
+            "example": "Bring the slides"
+          }
+        ],
+        "hint": "For a call or meeting with other people, consider a prep task with a lead time. Read whatever helps (mail, files, notes, memory, the calendar's own tools)."
       },
       {
         "type": "calendar.event.updated",
@@ -601,7 +876,282 @@
           "zh-CN": "日程有变动",
           "ko": "일정이 변경됨",
           "id": "Acara berubah"
-        }
+        },
+        "icon": "calendar",
+        "fieldsVersion": 1,
+        "fields": [
+          {
+            "path": "event.id",
+            "type": "text",
+            "label": {
+              "en": "Event",
+              "it": "Evento",
+              "de": "Termin",
+              "es": "Evento",
+              "fr": "Événement",
+              "pt-BR": "Evento",
+              "zh-CN": "日程",
+              "ko": "일정",
+              "id": "Acara"
+            },
+            "description": {
+              "en": "The ID of the event in the calendar.",
+              "it": "L'ID dell'evento nel calendario.",
+              "de": "Die ID des Termins im Kalender.",
+              "es": "El ID del evento en el calendario.",
+              "fr": "L'ID de l'événement dans l'agenda.",
+              "pt-BR": "O ID do evento no calendário.",
+              "zh-CN": "日历中日程的 ID。",
+              "ko": "캘린더에 있는 일정의 ID입니다.",
+              "id": "ID acara di kalender."
+            },
+            "example": "e1"
+          },
+          {
+            "path": "event.title",
+            "type": "text",
+            "label": {
+              "en": "Title",
+              "it": "Titolo",
+              "de": "Titel",
+              "es": "Título",
+              "fr": "Titre",
+              "pt-BR": "Título",
+              "zh-CN": "标题",
+              "ko": "제목",
+              "id": "Judul"
+            },
+            "description": {
+              "en": "What the event is.",
+              "it": "Che cosa è l'evento.",
+              "de": "Worum es bei dem Termin geht.",
+              "es": "De qué trata el evento.",
+              "fr": "Ce qu'est l'événement.",
+              "pt-BR": "Do que se trata o evento.",
+              "zh-CN": "日程的内容。",
+              "ko": "일정의 내용입니다.",
+              "id": "Isi acara."
+            },
+            "example": "Call with Sam"
+          },
+          {
+            "path": "event.next",
+            "type": "time",
+            "label": {
+              "en": "Next start",
+              "it": "Prossimo inizio",
+              "de": "Nächster Beginn",
+              "es": "Próximo inicio",
+              "fr": "Prochain début",
+              "pt-BR": "Próximo início",
+              "zh-CN": "下次开始",
+              "ko": "다음 시작",
+              "id": "Mulai berikutnya"
+            },
+            "description": {
+              "en": "The start of the next occurrence that has not begun. Absent when none is left.",
+              "it": "L'inizio della prossima occorrenza non ancora iniziata. Manca quando non ne restano.",
+              "de": "Der Beginn des nächsten Vorkommens, das noch nicht begonnen hat. Fehlt, wenn keines bleibt.",
+              "es": "El inicio de la próxima repetición que no ha empezado. Falta cuando no queda ninguna.",
+              "fr": "Le début de la prochaine occurrence pas encore commencée. Absent quand il n'en reste aucune.",
+              "pt-BR": "O início da próxima ocorrência que ainda não começou. Ausente quando não resta nenhuma.",
+              "zh-CN": "尚未开始的下一次日程的开始时间。没有剩余时不提供。",
+              "ko": "아직 시작하지 않은 다음 회차의 시작 시간입니다. 남은 회차가 없으면 없습니다.",
+              "id": "Awal kejadian berikutnya yang belum dimulai. Tidak ada jika tidak tersisa."
+            },
+            "example": "2026-12-04T10:00:00+01:00"
+          },
+          {
+            "path": "event.start",
+            "type": "text",
+            "label": {
+              "en": "Start",
+              "it": "Inizio",
+              "de": "Beginn",
+              "es": "Inicio",
+              "fr": "Début",
+              "pt-BR": "Início",
+              "zh-CN": "开始",
+              "ko": "시작",
+              "id": "Mulai"
+            },
+            "description": {
+              "en": "The start in the zone of the event: a date for an event that lasts all day, a date and time otherwise.",
+              "it": "L'inizio nel fuso dell'evento: una data per un evento di tutto il giorno, altrimenti data e ora.",
+              "de": "Der Beginn in der Zeitzone des Termins: ein Datum bei ganztägigen Terminen, sonst Datum und Uhrzeit.",
+              "es": "El inicio en la zona del evento: una fecha si dura todo el día, si no fecha y hora.",
+              "fr": "Le début dans le fuseau de l'événement : une date pour un événement d'une journée entière, sinon une date et une heure.",
+              "pt-BR": "O início no fuso do evento: uma data para um evento de dia inteiro, senão data e hora.",
+              "zh-CN": "日程时区中的开始：全天日程为日期，否则为日期和时间。",
+              "ko": "일정 시간대 기준 시작입니다. 종일 일정은 날짜, 그 외에는 날짜와 시간입니다.",
+              "id": "Awal dalam zona acara: tanggal untuk acara sepanjang hari, selain itu tanggal dan jam."
+            },
+            "example": "2026-12-04T10:00"
+          },
+          {
+            "path": "event.end",
+            "type": "text",
+            "label": {
+              "en": "End",
+              "it": "Fine",
+              "de": "Ende",
+              "es": "Fin",
+              "fr": "Fin",
+              "pt-BR": "Fim",
+              "zh-CN": "结束",
+              "ko": "종료",
+              "id": "Selesai"
+            },
+            "description": {
+              "en": "The end in the zone of the event: the last day for an event that lasts all day.",
+              "it": "La fine nel fuso dell'evento: l'ultimo giorno per un evento di tutto il giorno.",
+              "de": "Das Ende in der Zeitzone des Termins: der letzte Tag bei ganztägigen Terminen.",
+              "es": "El fin en la zona del evento: el último día si dura todo el día.",
+              "fr": "La fin dans le fuseau de l'événement : le dernier jour pour un événement d'une journée entière.",
+              "pt-BR": "O fim no fuso do evento: o último dia para um evento de dia inteiro.",
+              "zh-CN": "日程时区中的结束：全天日程为最后一天。",
+              "ko": "일정 시간대 기준 종료입니다. 종일 일정은 마지막 날입니다.",
+              "id": "Akhir dalam zona acara: hari terakhir untuk acara sepanjang hari."
+            },
+            "example": "2026-12-04T10:30"
+          },
+          {
+            "path": "event.allDay",
+            "type": "yesno",
+            "label": {
+              "en": "All day",
+              "it": "Tutto il giorno",
+              "de": "Ganztägig",
+              "es": "Todo el día",
+              "fr": "Toute la journée",
+              "pt-BR": "Dia inteiro",
+              "zh-CN": "全天",
+              "ko": "종일",
+              "id": "Sepanjang hari"
+            },
+            "description": {
+              "en": "Whether the event lasts all day.",
+              "it": "Se l'evento dura tutto il giorno.",
+              "de": "Ob der Termin den ganzen Tag dauert.",
+              "es": "Si el evento dura todo el día.",
+              "fr": "Si l'événement dure toute la journée.",
+              "pt-BR": "Se o evento dura o dia inteiro.",
+              "zh-CN": "日程是否为全天。",
+              "ko": "일정이 종일인지 여부입니다.",
+              "id": "Apakah acara berlangsung sepanjang hari."
+            },
+            "example": false
+          },
+          {
+            "path": "event.zone",
+            "type": "text",
+            "label": {
+              "en": "Time zone",
+              "it": "Fuso orario",
+              "de": "Zeitzone",
+              "es": "Zona horaria",
+              "fr": "Fuseau horaire",
+              "pt-BR": "Fuso horário",
+              "zh-CN": "时区",
+              "ko": "시간대",
+              "id": "Zona waktu"
+            },
+            "description": {
+              "en": "The time zone of the event, such as Europe/Rome.",
+              "it": "Il fuso orario dell'evento, come Europe/Rome.",
+              "de": "Die Zeitzone des Termins, etwa Europe/Rome.",
+              "es": "La zona horaria del evento, como Europe/Rome.",
+              "fr": "Le fuseau horaire de l'événement, par exemple Europe/Rome.",
+              "pt-BR": "O fuso horário do evento, como Europe/Rome.",
+              "zh-CN": "日程的时区，例如 Europe/Rome。",
+              "ko": "일정의 시간대입니다(예: Europe/Rome).",
+              "id": "Zona waktu acara, misalnya Europe/Rome."
+            },
+            "example": "Europe/Rome"
+          },
+          {
+            "path": "event.place",
+            "type": "text",
+            "label": {
+              "en": "Place",
+              "it": "Luogo",
+              "de": "Ort",
+              "es": "Lugar",
+              "fr": "Lieu",
+              "pt-BR": "Local",
+              "zh-CN": "地点",
+              "ko": "장소",
+              "id": "Tempat"
+            },
+            "description": {
+              "en": "Where the event is, or its link.",
+              "it": "Dove si svolge l'evento, o il suo link.",
+              "de": "Wo der Termin stattfindet, oder sein Link.",
+              "es": "Dónde es el evento, o su enlace.",
+              "fr": "Où a lieu l'événement, ou son lien.",
+              "pt-BR": "Onde é o evento, ou o seu link.",
+              "zh-CN": "日程的地点或链接。",
+              "ko": "일정 장소 또는 링크입니다.",
+              "id": "Lokasi acara, atau tautannya."
+            },
+            "example": "Room 2"
+          },
+          {
+            "path": "event.attendees",
+            "type": "text",
+            "label": {
+              "en": "Attendees",
+              "it": "Partecipanti",
+              "de": "Teilnehmende",
+              "es": "Asistentes",
+              "fr": "Participants",
+              "pt-BR": "Participantes",
+              "zh-CN": "参与者",
+              "ko": "참석자",
+              "id": "Peserta"
+            },
+            "description": {
+              "en": "Who else takes part, as the owner wrote it.",
+              "it": "Chi altro partecipa, come l'ha scritto il proprietario.",
+              "de": "Wer sonst teilnimmt, wie der Besitzer es schrieb.",
+              "es": "Quién más participa, tal como lo escribió el propietario.",
+              "fr": "Qui d'autre participe, tel que le propriétaire l'a écrit.",
+              "pt-BR": "Quem mais participa, como o dono escreveu.",
+              "zh-CN": "其他参与者，按所有者填写的内容。",
+              "ko": "소유자가 적은 다른 참석자입니다.",
+              "id": "Siapa lagi yang ikut, seperti ditulis pemilik."
+            },
+            "example": "Sam, Ada"
+          },
+          {
+            "path": "event.notes",
+            "type": "text",
+            "label": {
+              "en": "Notes",
+              "it": "Note",
+              "de": "Notizen",
+              "es": "Notas",
+              "fr": "Notes",
+              "pt-BR": "Notas",
+              "zh-CN": "备注",
+              "ko": "메모",
+              "id": "Catatan"
+            },
+            "description": {
+              "en": "The notes of the event.",
+              "it": "Le note dell'evento.",
+              "de": "Die Notizen des Termins.",
+              "es": "Las notas del evento.",
+              "fr": "Les notes de l'événement.",
+              "pt-BR": "As notas do evento.",
+              "zh-CN": "日程的备注。",
+              "ko": "일정의 메모입니다.",
+              "id": "Catatan acara."
+            },
+            "example": "Bring the slides"
+          }
+        ],
+        "hint": "For a call or meeting with other people, consider a prep task with a lead time. Read whatever helps (mail, files, notes, memory, the calendar's own tools)."
       },
       {
         "type": "calendar.event.deleted",
@@ -618,7 +1168,281 @@
           "zh-CN": "删除了日程",
           "ko": "일정이 삭제됨",
           "id": "Acara dihapus"
-        }
+        },
+        "icon": "calendar",
+        "fieldsVersion": 1,
+        "fields": [
+          {
+            "path": "event.id",
+            "type": "text",
+            "label": {
+              "en": "Event",
+              "it": "Evento",
+              "de": "Termin",
+              "es": "Evento",
+              "fr": "Événement",
+              "pt-BR": "Evento",
+              "zh-CN": "日程",
+              "ko": "일정",
+              "id": "Acara"
+            },
+            "description": {
+              "en": "The ID of the event in the calendar.",
+              "it": "L'ID dell'evento nel calendario.",
+              "de": "Die ID des Termins im Kalender.",
+              "es": "El ID del evento en el calendario.",
+              "fr": "L'ID de l'événement dans l'agenda.",
+              "pt-BR": "O ID do evento no calendário.",
+              "zh-CN": "日历中日程的 ID。",
+              "ko": "캘린더에 있는 일정의 ID입니다.",
+              "id": "ID acara di kalender."
+            },
+            "example": "e1"
+          },
+          {
+            "path": "event.title",
+            "type": "text",
+            "label": {
+              "en": "Title",
+              "it": "Titolo",
+              "de": "Titel",
+              "es": "Título",
+              "fr": "Titre",
+              "pt-BR": "Título",
+              "zh-CN": "标题",
+              "ko": "제목",
+              "id": "Judul"
+            },
+            "description": {
+              "en": "What the event is.",
+              "it": "Che cosa è l'evento.",
+              "de": "Worum es bei dem Termin geht.",
+              "es": "De qué trata el evento.",
+              "fr": "Ce qu'est l'événement.",
+              "pt-BR": "Do que se trata o evento.",
+              "zh-CN": "日程的内容。",
+              "ko": "일정의 내용입니다.",
+              "id": "Isi acara."
+            },
+            "example": "Call with Sam"
+          },
+          {
+            "path": "event.next",
+            "type": "time",
+            "label": {
+              "en": "Next start",
+              "it": "Prossimo inizio",
+              "de": "Nächster Beginn",
+              "es": "Próximo inicio",
+              "fr": "Prochain début",
+              "pt-BR": "Próximo início",
+              "zh-CN": "下次开始",
+              "ko": "다음 시작",
+              "id": "Mulai berikutnya"
+            },
+            "description": {
+              "en": "The start of the next occurrence that has not begun. Absent when none is left.",
+              "it": "L'inizio della prossima occorrenza non ancora iniziata. Manca quando non ne restano.",
+              "de": "Der Beginn des nächsten Vorkommens, das noch nicht begonnen hat. Fehlt, wenn keines bleibt.",
+              "es": "El inicio de la próxima repetición que no ha empezado. Falta cuando no queda ninguna.",
+              "fr": "Le début de la prochaine occurrence pas encore commencée. Absent quand il n'en reste aucune.",
+              "pt-BR": "O início da próxima ocorrência que ainda não começou. Ausente quando não resta nenhuma.",
+              "zh-CN": "尚未开始的下一次日程的开始时间。没有剩余时不提供。",
+              "ko": "아직 시작하지 않은 다음 회차의 시작 시간입니다. 남은 회차가 없으면 없습니다.",
+              "id": "Awal kejadian berikutnya yang belum dimulai. Tidak ada jika tidak tersisa."
+            },
+            "example": "2026-12-04T10:00:00+01:00"
+          },
+          {
+            "path": "event.start",
+            "type": "text",
+            "label": {
+              "en": "Start",
+              "it": "Inizio",
+              "de": "Beginn",
+              "es": "Inicio",
+              "fr": "Début",
+              "pt-BR": "Início",
+              "zh-CN": "开始",
+              "ko": "시작",
+              "id": "Mulai"
+            },
+            "description": {
+              "en": "The start in the zone of the event: a date for an event that lasts all day, a date and time otherwise.",
+              "it": "L'inizio nel fuso dell'evento: una data per un evento di tutto il giorno, altrimenti data e ora.",
+              "de": "Der Beginn in der Zeitzone des Termins: ein Datum bei ganztägigen Terminen, sonst Datum und Uhrzeit.",
+              "es": "El inicio en la zona del evento: una fecha si dura todo el día, si no fecha y hora.",
+              "fr": "Le début dans le fuseau de l'événement : une date pour un événement d'une journée entière, sinon une date et une heure.",
+              "pt-BR": "O início no fuso do evento: uma data para um evento de dia inteiro, senão data e hora.",
+              "zh-CN": "日程时区中的开始：全天日程为日期，否则为日期和时间。",
+              "ko": "일정 시간대 기준 시작입니다. 종일 일정은 날짜, 그 외에는 날짜와 시간입니다.",
+              "id": "Awal dalam zona acara: tanggal untuk acara sepanjang hari, selain itu tanggal dan jam."
+            },
+            "example": "2026-12-04T10:00"
+          },
+          {
+            "path": "event.end",
+            "type": "text",
+            "label": {
+              "en": "End",
+              "it": "Fine",
+              "de": "Ende",
+              "es": "Fin",
+              "fr": "Fin",
+              "pt-BR": "Fim",
+              "zh-CN": "结束",
+              "ko": "종료",
+              "id": "Selesai"
+            },
+            "description": {
+              "en": "The end in the zone of the event: the last day for an event that lasts all day.",
+              "it": "La fine nel fuso dell'evento: l'ultimo giorno per un evento di tutto il giorno.",
+              "de": "Das Ende in der Zeitzone des Termins: der letzte Tag bei ganztägigen Terminen.",
+              "es": "El fin en la zona del evento: el último día si dura todo el día.",
+              "fr": "La fin dans le fuseau de l'événement : le dernier jour pour un événement d'une journée entière.",
+              "pt-BR": "O fim no fuso do evento: o último dia para um evento de dia inteiro.",
+              "zh-CN": "日程时区中的结束：全天日程为最后一天。",
+              "ko": "일정 시간대 기준 종료입니다. 종일 일정은 마지막 날입니다.",
+              "id": "Akhir dalam zona acara: hari terakhir untuk acara sepanjang hari."
+            },
+            "example": "2026-12-04T10:30"
+          },
+          {
+            "path": "event.allDay",
+            "type": "yesno",
+            "label": {
+              "en": "All day",
+              "it": "Tutto il giorno",
+              "de": "Ganztägig",
+              "es": "Todo el día",
+              "fr": "Toute la journée",
+              "pt-BR": "Dia inteiro",
+              "zh-CN": "全天",
+              "ko": "종일",
+              "id": "Sepanjang hari"
+            },
+            "description": {
+              "en": "Whether the event lasts all day.",
+              "it": "Se l'evento dura tutto il giorno.",
+              "de": "Ob der Termin den ganzen Tag dauert.",
+              "es": "Si el evento dura todo el día.",
+              "fr": "Si l'événement dure toute la journée.",
+              "pt-BR": "Se o evento dura o dia inteiro.",
+              "zh-CN": "日程是否为全天。",
+              "ko": "일정이 종일인지 여부입니다.",
+              "id": "Apakah acara berlangsung sepanjang hari."
+            },
+            "example": false
+          },
+          {
+            "path": "event.zone",
+            "type": "text",
+            "label": {
+              "en": "Time zone",
+              "it": "Fuso orario",
+              "de": "Zeitzone",
+              "es": "Zona horaria",
+              "fr": "Fuseau horaire",
+              "pt-BR": "Fuso horário",
+              "zh-CN": "时区",
+              "ko": "시간대",
+              "id": "Zona waktu"
+            },
+            "description": {
+              "en": "The time zone of the event, such as Europe/Rome.",
+              "it": "Il fuso orario dell'evento, come Europe/Rome.",
+              "de": "Die Zeitzone des Termins, etwa Europe/Rome.",
+              "es": "La zona horaria del evento, como Europe/Rome.",
+              "fr": "Le fuseau horaire de l'événement, par exemple Europe/Rome.",
+              "pt-BR": "O fuso horário do evento, como Europe/Rome.",
+              "zh-CN": "日程的时区，例如 Europe/Rome。",
+              "ko": "일정의 시간대입니다(예: Europe/Rome).",
+              "id": "Zona waktu acara, misalnya Europe/Rome."
+            },
+            "example": "Europe/Rome"
+          },
+          {
+            "path": "event.place",
+            "type": "text",
+            "label": {
+              "en": "Place",
+              "it": "Luogo",
+              "de": "Ort",
+              "es": "Lugar",
+              "fr": "Lieu",
+              "pt-BR": "Local",
+              "zh-CN": "地点",
+              "ko": "장소",
+              "id": "Tempat"
+            },
+            "description": {
+              "en": "Where the event is, or its link.",
+              "it": "Dove si svolge l'evento, o il suo link.",
+              "de": "Wo der Termin stattfindet, oder sein Link.",
+              "es": "Dónde es el evento, o su enlace.",
+              "fr": "Où a lieu l'événement, ou son lien.",
+              "pt-BR": "Onde é o evento, ou o seu link.",
+              "zh-CN": "日程的地点或链接。",
+              "ko": "일정 장소 또는 링크입니다.",
+              "id": "Lokasi acara, atau tautannya."
+            },
+            "example": "Room 2"
+          },
+          {
+            "path": "event.attendees",
+            "type": "text",
+            "label": {
+              "en": "Attendees",
+              "it": "Partecipanti",
+              "de": "Teilnehmende",
+              "es": "Asistentes",
+              "fr": "Participants",
+              "pt-BR": "Participantes",
+              "zh-CN": "参与者",
+              "ko": "참석자",
+              "id": "Peserta"
+            },
+            "description": {
+              "en": "Who else takes part, as the owner wrote it.",
+              "it": "Chi altro partecipa, come l'ha scritto il proprietario.",
+              "de": "Wer sonst teilnimmt, wie der Besitzer es schrieb.",
+              "es": "Quién más participa, tal como lo escribió el propietario.",
+              "fr": "Qui d'autre participe, tel que le propriétaire l'a écrit.",
+              "pt-BR": "Quem mais participa, como o dono escreveu.",
+              "zh-CN": "其他参与者，按所有者填写的内容。",
+              "ko": "소유자가 적은 다른 참석자입니다.",
+              "id": "Siapa lagi yang ikut, seperti ditulis pemilik."
+            },
+            "example": "Sam, Ada"
+          },
+          {
+            "path": "event.notes",
+            "type": "text",
+            "label": {
+              "en": "Notes",
+              "it": "Note",
+              "de": "Notizen",
+              "es": "Notas",
+              "fr": "Notes",
+              "pt-BR": "Notas",
+              "zh-CN": "备注",
+              "ko": "메모",
+              "id": "Catatan"
+            },
+            "description": {
+              "en": "The notes of the event.",
+              "it": "Le note dell'evento.",
+              "de": "Die Notizen des Termins.",
+              "es": "Las notas del evento.",
+              "fr": "Les notes de l'événement.",
+              "pt-BR": "As notas do evento.",
+              "zh-CN": "日程的备注。",
+              "ko": "일정의 메모입니다.",
+              "id": "Catatan acara."
+            },
+            "example": "Bring the slides"
+          }
+        ]
       }
     ],
     "skillDefinitions": [

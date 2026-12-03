@@ -211,7 +211,8 @@
       "Connections": "Bağlantılar",
       "Effective": "Geçerli görünüm",
       "Uses": "Neleri kullanabilir",
-      "Plugins": "Plugin'ler"
+      "Plugins": "Plugin'ler",
+      "Ports": "Alır ve verir"
     },
     "grantsNoticeTitle": "Bazı mesajlaşma özellikleri kapanacak.",
     "grantsNotice": "Bu ajanın izin listesi yoktu, bu yüzden mesajlaşma bağlantılarında şunları açık tuttu: {{grants}}. Burada işaretleyene kadar çalışmayı bırakırlar.",
@@ -282,7 +283,8 @@
       "memory": "Hafıza ve bilgi",
       "advanced": "Gelişmiş",
       "connections": "Bağlantılar",
-      "effective": "Geçerli görünüm"
+      "effective": "Geçerli görünüm",
+      "automation": "Otomasyonlarda"
     },
     "lead": {
       "identity": "Ajanın kim olduğu ve nasıl davrandığı.",
@@ -290,7 +292,8 @@
       "memory": "Ajanın neleri hatırladığı ve nelere bakabileceği.",
       "advanced": "Ek sunucular ve dışa aktarma.",
       "connections": "Bu ajanın hangi bağlantıları kullanabileceği.",
-      "effective": "Bu ajanın şu anda neler yapabileceği."
+      "effective": "Bu ajanın şu anda neler yapabileceği.",
+      "automation": "Ajan bir otomasyonun adımı olduğunda ne alır ve ne verir."
     },
     "header": {
       "unnamed": "Adsız ajan",
@@ -726,11 +729,11 @@
       "skipped": "Atlandı"
     },
     "empty": {
-      "title": "Henüz tetikleyici yok",
-      "text": "Tetikleyici, senin için kendiliğinden bir sohbet başlatır: belirli bir zamanda ya da bir klasöre dosya geldiğinde. Her çalıştırma, açabileceğin sıradan bir sohbettir.",
-      "step1": "Sohbetin ne yapacağını yaz.",
-      "step2": "Çalıştıracak bir ajan ya da model seç.",
-      "step3": "Ne zaman çalışacağını seç ya da Şimdi çalıştır'a bas."
+      "title": "Henüz otomasyon yok",
+      "text": "Bir otomasyon, bir eklenti bir olay bildirdiğinde, bir hizmet webhook adresini çağırdığında veya belirlenen saat geldiğinde kendiliğinden çalışır. Sonra adımlarını çalıştırır: bir ajan, bir eklenti eylemi, bir Filtre, bir mesaj. Her çalışmayı açabilirsiniz.",
+      "step1": "Onu neyin başlatacağını seçin: bir olay, bir webhook çağrısı veya bir saat.",
+      "step2": "Çalıştıracağı adımları ekleyin: örneğin bir ajan, bir Filtre veya bir mesaj.",
+      "step3": "Kaydedin. Bundan sonra kendiliğinden çalışır."
     },
     "task": {
       "back": "Tetikleyiciler",
@@ -1078,7 +1081,11 @@
     "delete": "Sil",
     "deleted": "\"{{name}}\" silindi",
     "loadFailed": "Liste okunamadı: {{message}}",
-    "actionFailed": "Bu işe yaramadı: {{message}}"
+    "actionFailed": "Bu işe yaramadı: {{message}}",
+    "workflows": "İş akışları ({{count}})",
+    "noneWorkflows": "İş akışı yok.",
+    "steps_one": "{{count}} adım",
+    "steps_other": "{{count}} adım"
   },
   "views": {
     "label": "Ajanlar alanı",
@@ -1400,5 +1407,693 @@
     "disable_other": "Yeni klasörlerin dışındaki bir klasörü izleyen {{count}} dosya tetikleyicisini kapat ({{names}}).",
     "done": "{{name}} yeni projesine taşındı.",
     "doneOut": "{{name}} artık bir projeye ait değil."
+  },
+  "automations": {
+    "title": "Otomasyonlar",
+    "subtitle": "Bir şey olduğunda ajanlarınız ilgilenir, kontrol sizde kalır.",
+    "new": "Yeni otomasyon",
+    "save": "Otomasyonu kaydet",
+    "saved": "Kaydedildi.",
+    "catalogFailed": "Otomasyonun kullanabilecekleri okunamadı",
+    "what": "Ne değişiyor",
+    "advanced": "Diğer ayarlar",
+    "gap": "Çalışmalar arasında en az saniye",
+    "prompt": "Ne yapmalı?",
+    "note": "Not (isteğe bağlı)",
+    "remindPrompt": "Bu öğeyi bana hatırlat.",
+    "autoName": "{{when}}: {{what}}",
+    "sentence": "{{when}}: {{what}}.",
+    "sentenceIf": "{{when}} ve koşullar sağlanırsa: {{what}}.",
+    "when": {
+      "something": "bir şey değiştiğinde",
+      "changes": "{{source}} değiştiğinde",
+      "webhook": "bir çağrı geldiğinde",
+      "schedule": "zamanı geldiğinde",
+      "file": "{{folder}} klasörüne dosya geldiğinde"
+    },
+    "doing": {
+      "agent": "{{agent}} ajanına sor",
+      "ask": "bir ajana sor",
+      "remind": "bana hatırlat ({{offset}})",
+      "flow": "adımlarını çalıştır"
+    },
+    "step": {
+      "when": "Ne zaman olur",
+      "data": "Aldığı veriler",
+      "only": "Yalnızca şu durumda…",
+      "what": "Ne yapılacak",
+      "takes": "Aldığı",
+      "takesNone": "Bu adım alan almaz.",
+      "gives": "Verdiği",
+      "fixed": "Adımda ayarlanır.",
+      "from": "{{step}} › {{field}} kaynağından",
+      "unlink": "{{field}} bağlantısını kes",
+      "useField": "{{field}} için bir alan kullan",
+      "useFieldShort": "Şuradan bir alan kullan…",
+      "mismatch": "{{from}} alıyor, {{to}} bekliyor. Alanı kontrol edin.",
+      "after": "{{step}} adımından sonra çalışır",
+      "unthen": "{{step}} adımından sonra çalıştırma",
+      "goesTo": "Gittiği adımlar: {{steps}}",
+      "before": "Çalışmadan önce",
+      "timeLimit": "Bu adımı şu süreden sonra durdur",
+      "retries": "Başarısız olursa",
+      "test": "Bu adımı test et",
+      "testHint": "Yalnızca bu adımı son çalıştırmasının verileriyle veya alanlarının örnekleriyle çalıştırır. Bir şeyi değiştirecek adım yalnızca ne yapacağını söyler.",
+      "testSkip": "İzlenmeyen yollar: {{paths}}",
+      "remove": "Adımı kaldır",
+      "name": "Adımın adı (isteğe bağlı)",
+      "nameHint": "Grafikte ve çalıştırmalarda gösterilir. Çalıştırdığı şeyin adını kullanmak için boş bırakın.",
+      "retryNone": "Yeniden deneme",
+      "retryTimes_one": "Bir kez yeniden dene",
+      "retryTimes_other": "En fazla {{count}} kez yeniden dene",
+      "otherPathPick": "Başka bir alan…",
+      "otherPath": "{{step}} alanı",
+      "otherPathEg": "result.sender.address",
+      "otherPathUse": "Kullan",
+      "otherPathCancel": "İptal",
+      "otherPathHint": "Alanın yolunu noktalarla yazın, örneğin result.sender.address. Bir listenin öğelerinin alanı bu değerlerin listesini verir. Adım değeri çalışırken denetler; bir deneme çalıştırması adımın ne verdiğini gösterir."
+    },
+    "kind": {
+      "changes": {
+        "title": "Bir şey değişir",
+        "text": "Değişiklikleri bildiren bir eklenti"
+      },
+      "webhook": {
+        "title": "Bir çağrı gelir",
+        "text": "Bir hizmet adresinizi çağırır"
+      },
+      "schedule": {
+        "title": "Bir zaman",
+        "text": "Belirli zamanlarda"
+      },
+      "file": {
+        "title": "Bir dosya gelir",
+        "text": "Seçtiğiniz klasörde"
+      }
+    },
+    "caller": {
+      "label": "Bunu kim çağıracak?",
+      "repohook": {
+        "title": "GitHub",
+        "text": "GitHub imzalı depo web kancası"
+      },
+      "bearer": {
+        "title": "Bir betik veya başka hizmet",
+        "text": "Sırrı bearer belirteci olarak gönderir"
+      },
+      "signed": {
+        "title": "Zaman damgasıyla imzalayan bir sistem",
+        "text": "Zaman ve gövdenin HMAC’i"
+      }
+    },
+    "secret": {
+      "label": "İmza sırrı",
+      "generate": "Benim için üret",
+      "own": "Hizmetin sırrını kullan",
+      "min": "En az {{count}} karakter.",
+      "once": "Kaydettikten sonra bir kez gösterilir."
+    },
+    "addressLater": "Adresi kaydettikten sonra alırsınız.",
+    "reach": {
+      "localTitle": "Bu bir ev ağı adresine benziyor.",
+      "local": "İnternetteki bir hizmet bunu çağıramaz. Sunucuya genel bir adres verin (tünel veya HTTPS’li ters vekil) ya da çağrıları aynı ağdan gönderin.",
+      "public": "Gönderen bu sunucuya erişebilmeli. İnternetteki bir hizmet yalnızca ev ağınızdaki LocalAI’yi çağıramaz: tünel veya ters vekil gibi genel bir adres gerekir."
+    },
+    "setup": {
+      "title": "Çağıranı ayarlayın",
+      "repo1": "Depoda: Settings, Webhooks, Add webhook.",
+      "repo2": "Payload URL: bu otomasyonun adresi.",
+      "repo3": "Content type: application/json.",
+      "repo4": "Secret: imza sırrı.",
+      "repo5": "Olayları seçin, Active açık kalsın ve kaydedin.",
+      "repoNote": "GitHub her çağrıyı X-Hub-Signature-256 ile imzalar.",
+      "example": "Örnek çağrı",
+      "addressLater": "(adres, kaydettikten sonra)",
+      "yourSecret": "(sırrınız)",
+      "clock": "Zaman damgası sunucu saatinden en çok 5 dakika sapmalı."
+    },
+    "data": {
+      "from": "Alanların kaynağı",
+      "paste": "Örnek yapıştır",
+      "test": "Test isteği",
+      "hand": "Elle",
+      "sample": "Örnek",
+      "sampleHint": "Gönderenin yollayacağını yapıştırın. Alanlar oradan okunur.",
+      "read": "Alanları oku",
+      "testLater": "Kaydettikten sonra, çağrılacak adres olunca kullanılabilir.",
+      "none": "Henüz alan yok.",
+      "path": "Alan yolu",
+      "type": "Tür",
+      "required": "Zorunlu",
+      "add": "Alan ekle",
+      "remove": "{{path}} alanını kaldır",
+      "example": "örn. {{value}}",
+      "pickFirst": "Önce ne olduğunu seçin; verisi burada görünür.",
+      "error": {
+        "json": "Örnek henüz okunamıyor.",
+        "object": "En az bir alanlı bir nesne kullanın."
+      }
+    },
+    "types": {
+      "text": "metin",
+      "number": "sayı",
+      "time": "zaman",
+      "yesno": "evet/hayır",
+      "list": "liste",
+      "record": "kayıt",
+      "any": "Herhangi"
+    },
+    "only": {
+      "add": "Koşul ekle",
+      "field": "Alan",
+      "operator": "İşleç",
+      "value": "Değer",
+      "pattern": "Desen",
+      "remove": "Koşulu kaldır",
+      "ignoreCase": "Büyük/küçük harfi yok say",
+      "isNot": "“değil” alanın var olmasını da gerektirir.",
+      "help": "Çalışıp çalışmayacağını belirler. Boşsa her seferinde.",
+      "none": "Zamanlama ve dosyalar her seferinde çalışır."
+    },
+    "ops": {
+      "is": "eşittir",
+      "is_not": "eşit değil",
+      "contains": "içerir",
+      "starts_with": "ile başlar",
+      "matches": "desene uyar",
+      "eq": "=",
+      "ne": "≠",
+      "gt": ">",
+      "ge": "≥",
+      "lt": "<",
+      "le": "≤",
+      "is_yes": "evet",
+      "is_no": "hayır",
+      "before": "önce",
+      "after": "sonra",
+      "within_last": "son süre içinde",
+      "within_next": "gelecek süre içinde",
+      "empty": "boş",
+      "exists": "var",
+      "not_exists": "yok"
+    },
+    "verdict": {
+      "empty": "Bir desen yazın.",
+      "invalid": "Geçerli bir desen değil.",
+      "unsupported": "Lookaround ve geri başvurular desteklenmez (RE2).",
+      "noSample": "Geçerli. Denenecek örnek yok.",
+      "matches": "Örneğe uyuyor.",
+      "noMatch": "Örneğe uymuyor."
+    },
+    "do": {
+      "ask": {
+        "title": "Bir ajana sor",
+        "text": "Çalışır ve raporlar"
+      },
+      "remind": {
+        "title": "Bana hatırlat",
+        "text": "Öğeden önce bir not",
+        "unavailable": "Zamanı olan öğeler için"
+      },
+      "flow": {
+        "title": "Birkaç adım çalıştır",
+        "text": "Grafik olarak kurun: ajanlar, eklenti araçları, yollar ve mesajlar."
+      }
+    },
+    "problem": {
+      "source": "Neyin değiştiğini seçin.",
+      "oneType": "Bir değişiklik seçin.",
+      "secret": "Sır en az {{count}} karakter olmalı.",
+      "prompt": "Ne yapması gerektiğini yazın.",
+      "pickType": "Bir olay seçin: bu eklenti her seferinde yalnızca biri için denetlenir.",
+      "setup": "{{name}} seçin."
+    },
+    "plan": {
+      "reads": "Çalışmanın okuduğu",
+      "writes": "Yazdığı dosya",
+      "widget": "Bunu gösteren Ana Sayfa aracı"
+    },
+    "created": {
+      "on": "Açık. Çağrılacağı yer burada.",
+      "off": "Kaydedildi, kapalı. Adres burada.",
+      "address": "Adres",
+      "shownOnce": "Bir kez gösterilir. Şimdi saklayın.",
+      "offNote": "Kapalı olduğu için çağrılar reddedilir. Açın.",
+      "wait": "Test isteğini bekle",
+      "waiting": "Bu adrese istek bekleniyor. Saklanır, çalıştırma başlatmaz.",
+      "stop": "Durdur",
+      "received": "Test isteği alındı. Alanları:",
+      "keep": "Bu alanları sakla",
+      "kept": "Alanlar saklandı"
+    },
+    "list": {
+      "filter": "Duruma göre süz",
+      "noneWithStatus": "Bu durumda otomasyon yok.",
+      "shape": "Bir başlangıç, sonra {{what}}",
+      "on": "Açık",
+      "off": "Kapalı",
+      "acts": "Kendi başına bir şeyleri değiştirebilir",
+      "steps": "Birkaç adım",
+      "stepCount_one": "{{count}} adım",
+      "stepCount_other": "{{count}} adım",
+      "byHand": "Siz başlattığınızda çalışır.",
+      "byHandShort": "Elle",
+      "problems_one": "{{count}} sorun",
+      "problems_other": "{{count}} sorun",
+      "edit": "Düzenle",
+      "runs": "Çalıştırmalar",
+      "hasProblems": "{{name}} için sorunlar var. Gidermek için açın.",
+      "approvalsOff": "Sormadan çalışır"
+    },
+    "does": {
+      "ask": "bir ajan",
+      "remind": "bir hatırlatma",
+      "flow": "birkaç adım"
+    },
+    "status": {
+      "all": "Tümü",
+      "on": "Açık",
+      "paused": "Duraklatıldı",
+      "needs_attention": "İlgi gerekiyor"
+    },
+    "untitled": "Adsız otomasyon",
+    "flow": {
+      "prompt": "Bu otomasyonun adımlarını çalıştırır.",
+      "note": "Kaydettikten sonra düzenleyici başlangıç ve ilk adımla açılır. Diğer adımları orada ekleyin. Siz açana kadar kapalı kalır.",
+      "agent": "İlk adım: bir ajan (isteğe bağlı)",
+      "instructions": "İlk ajan ne yapmalı? (isteğe bağlı)"
+    },
+    "groups": {
+      "limits": "Ne sıklıkla çalışabilir",
+      "limitsHint": "Çok sık başlayan bir otomasyonu durdurur.",
+      "cap": "Günde en fazla bu kadar çalıştırma",
+      "runLimit": "Her çalıştırmayı şu süreden sonra durdur",
+      "limitsMore": "Varsayılanı kullanmak için kutuyu boş bırakın.",
+      "acts": "Kendi başına ne yapabilir",
+      "actsHint": "Bunlar olmadan yalnızca okuyup yanıtlayabilir. Yalnızca gerekeni verin.",
+      "answer": "Yanıt nereye gider",
+      "answerHint": "Gelen kutunuz veya onayladığınız bir kanal.",
+      "files": "Dosyalar ve Ana sayfa widget'ı",
+      "filesHint": "İsteğe bağlı: ne okur, nereye yazar ve Ana sayfanız ne gösterir.",
+      "readsPlaceholder": "/Notes/inbox.md",
+      "writesPlaceholder": "/Reports/daily.md",
+      "widgetPlaceholder": "/Reports/daily.md"
+    },
+    "kinds": {
+      "start": "Başlangıç",
+      "agent": "Ajan",
+      "addon": "Eklenti",
+      "paths": "Yollar",
+      "send": "Mesaj gönder",
+      "inbox": "Gelen kutusu'na gönder",
+      "remind": "Bana hatırlat",
+      "unknown": "Adım",
+      "filter": "Filtre"
+    },
+    "add": {
+      "agent": "Ajanlarınızdan biri veriler üzerinde çalışır",
+      "addon": "Bir eklentinin aracı bir şey okur veya değiştirir",
+      "paths": "Koşullara göre bir yöne veya diğerine gider",
+      "send": "Onayladığınız bir kanala mesaj",
+      "inbox": "Gelen kutunuzda bir satır",
+      "filter": "Yalnızca koşullar sağlanınca devam et ya da bir listenin eşleşen öğelerini tut"
+    },
+    "agent": {
+      "which": "Hangi ajan",
+      "pick": "Bir ajan seçin",
+      "instructions": "Ek talimatlar (isteğe bağlı)",
+      "promptHint": "Ajan bunu her çalıştırmanın verileriyle alır.",
+      "placeholderHint": "Metne bir alan koymak için {name} yazın. Her biri bu adımın aldığı bir alan olur.",
+      "send": "Kendisi mesaj gönderebilir",
+      "sendTo": "Şuralara gönderebilir: {{channels}}.",
+      "sendNone": "Henüz onaylı bir kanalınız yok. Bir sohbet uygulamasının bağlantısında bir tane onaylayın.",
+      "outsideTitle": "Bu ajana dışarıdan metin ulaşıyor",
+      "outside": "E-posta, webhook çağrıları veya kullandığı eklentiler gibi başkalarının yazdığı içerikleri okur. Bunlardaki metin ajanın ne göndereceğini yönlendirebilir. Mesaj gönder adımı daha güvenlidir.",
+      "addonsTitle": "Eklentileri üzerinden neler yapabilir",
+      "addonAct": "{{addon}} üzerinden işlem yap",
+      "addonsHint": "Bu olmadan ajan yalnızca okur. Bununla, gönderebilecek veya silebilecek her çağrı onay bekler."
+    },
+    "addon": {
+      "tool": "Araç",
+      "pick": "Bir araç seçin",
+      "none": "Yüklü hiçbir eklentide otomasyonun kullanabileceği bir araç yok.",
+      "reads": "Bu araç yalnızca okur.",
+      "changes": "Bu araç bir şeyleri değiştirebilir, gönderebilir veya silebilir. Otomasyonun bunun için izne ihtiyacı var.",
+      "args": "Argümanlar",
+      "argsHint": "Adımda sabitlemek için bir değer yazın. Önceki bir adımın alanıyla doldurmak için metne {ad} koyun, örneğin “Merhaba {name}”. Önceki bir adımın alanını bağlamak için boş bırakın.",
+      "fromStep": "Önceki bir adımdan",
+      "fromStepEg": "Önceki bir adımdan, örn. {{value}}",
+      "yes": "Evet",
+      "no": "Hayır",
+      "badJson": "Bu değerin parantezlerini ve tırnaklarını kontrol edin.",
+      "badNumber": "Bir sayı yazın."
+    },
+    "paths": {
+      "label": "Yol {{n}}",
+      "labelName": "{{n}}. yolun adı",
+      "remove": "{{n}}. yolu kaldır",
+      "match": "Hangi koşullar sağlanmalı",
+      "all": "Tümü",
+      "any": "Herhangi biri",
+      "add": "Yol ekle",
+      "else": "Diğer her şey: başka yol eşleşmediğinde izlenen yol",
+      "elseShort": "Diğer her şey",
+      "every": "Eşleşen her yolu izle",
+      "everyHint": "Varsayılan olarak çalıştırma yalnızca eşleşen ilk yolu izler.",
+      "help": "Her yol, gelen veriyi ona bağladığınız adımlara aktarır."
+    },
+    "send": {
+      "to": "Gönderilecek yer",
+      "pick": "Bir kanal seçin",
+      "gone": "{{channel}} (artık onaylı değil)",
+      "approved": "Yalnızca onayladığınız kanallar listelenir.",
+      "noChannels": "Henüz onaylı bir kanalınız yok. Bir sohbet uygulamasının bağlantısında bir tane onaylayın.",
+      "text": "Mesaj",
+      "textPlaceholder": "{name} adlı kişiden yeni rezervasyon"
+    },
+    "inbox": {
+      "title": "Başlık",
+      "titlePlaceholder": "Yeni rezervasyon: {kind}",
+      "message": "Mesaj (isteğe bağlı)"
+    },
+    "each": {
+      "on": "Her öğe için bir kez çalıştır",
+      "list": "Liste",
+      "pick": "Bir liste seçin",
+      "cap": "En fazla",
+      "parallel": "Aynı anda",
+      "onFail": "Bir öğe başarısız olursa",
+      "stop": "Çalıştırmayı durdur",
+      "continue": "Diğer öğelerle devam et"
+    },
+    "graph": {
+      "label": "Otomasyonun adımları",
+      "add": "Adım ekle",
+      "tidy": "Düzenle ve hizala",
+      "then": "Sonra: bundan sonra başka bir adım çalıştırmak için sürükleyin",
+      "unlinked": "Bağlı değil",
+      "each": "Her {{field}} için",
+      "problems_one": "{{count}} sorun",
+      "problems_other": "{{count}} sorun",
+      "refused": {
+        "start": "Başlangıç hiçbir şey almaz. Onu sonraki adıma bağlayın.",
+        "self": "Bir adım kendisini izleyemez.",
+        "loop": "Bu bir döngü oluşturur. Çalıştırma önceki bir adıma asla dönmez.",
+        "same": "Bu adımlar zaten bu şekilde bağlı.",
+        "missing": "O adım artık yok."
+      },
+      "zoomIn": "Yakınlaştır",
+      "zoomOut": "Uzaklaştır",
+      "fit": "Adımları görünüme sığdır",
+      "approval_asks": "Önce size sorar",
+      "approval_skipped": "Kimseye sorulmaz"
+    },
+    "problems": {
+      "heading": "Sorunlar",
+      "none": "Sorun yok.",
+      "title_one": "{{count}} sorun",
+      "title_other": "{{count}} sorun"
+    },
+    "problemCodes": {
+      "local_unconnected": "önceki bir adıma bağlı değil.",
+      "local_no_agent": "ajanı yok.",
+      "local_agent_gone": "artık var olmayan bir ajanı kullanıyor.",
+      "local_no_tool": "aracı yok.",
+      "local_input_unlinked": "{{field}} için bir değer gerekiyor.",
+      "local_no_prompt": "talimat gerekiyor: ne yapmalı?",
+      "local_secret": "Kendi gizli anahtarınız en az 16 karakter olmalı.",
+      "local_folder": "Ajan bu klasörü kullanamaz.",
+      "graph_loop": "Adımlar döngü oluşturuyor.",
+      "step_bad_config": "geçersiz bir ayarı var.",
+      "link_type": "{{field}} alanında başka türde bir alan alıyor.",
+      "link_no_input": "{{field}} için bir değer gerekiyor.",
+      "link_unknown_field": "önceki adımın vermediği bir alanı okuyor.",
+      "link_unknown_input": "kabul etmediği bir alan alıyor.",
+      "link_input_twice": "{{field}} alanını iki adımdan alıyor.",
+      "each_no_field": "her öğe için çalışıyor ama listesi yok.",
+      "each_unlinked": "bağlı olmayan bir listenin her öğesi için çalışıyor.",
+      "start_unknown": "Başlangıç artık yok.",
+      "start_unavailable": "Başlangıcın eklentisi kullanılamıyor.",
+      "paths_none": "yolu yok.",
+      "paths_no_condition": "koşulsuz bir yolu var.",
+      "paths_bad_condition": "geçersiz bir koşulu var.",
+      "send_no_connection": "gönderilecek kanalı yok.",
+      "inbox_no_title": "başlık gerekiyor.",
+      "local_one_type": "Bir değişiklik seçin.",
+      "local_pick_type": "Başlangıç için bir olay seçin.",
+      "local_setup": "Başlangıç için {{field}} seçin.",
+      "step_bad_retry": "“{{step}}” sunucunun izin verdiğinden daha sık yeniden deneniyor. Daha az deneme seçin.",
+      "filter_no_condition": "hiç koşulu yok.",
+      "filter_bad_condition": "geçersiz bir koşulu var.",
+      "filter_bad_items": "listesini geçersiz bir yolla belirtiyor.",
+      "filter_too_many": "20’den fazla koşulu var."
+    },
+    "about": {
+      "description": "Açıklama (isteğe bağlı)",
+      "permissions": "Kendi başına ne yapabilir",
+      "noActs": "Hiçbir şey: yalnızca okur ve yanıtlar.",
+      "actSend": "Onayladığınız kanallara mesaj göndermek",
+      "actAddon": "{{addon}} ile bir şeyleri değiştirmek",
+      "actsHint": "Bunlar adımlarından gelir. Otomasyonu açarken verirsiniz.",
+      "runs": "Çalıştırmalar",
+      "keep": "Her çalıştırmanın ayrıntılarını sakla",
+      "keep0": "Saklama",
+      "keep86400": "24 saat boyunca",
+      "keep604800": "Bir hafta",
+      "keep2592000": "30 gün",
+      "keepHint": "Ayrıntılar, her adımın aldığı ve verdiğidir. Çalıştırma listesi kalır.",
+      "timeout": "Çalıştırmayı şu süreden sonra durdur",
+      "parallel": "Aynı anda çalışan adımlar",
+      "timeoutHint": "O sırada hâlâ süren çalıştırma durdurulur ve başarısız sayılır.",
+      "parallelDefault": "Varsayılan ({{value}})",
+      "parallelHint": "Farklı yollardaki adımlar ve her öğe için bir kez çalışan bir adımın öğeleri, bu sayıya kadar yan yana çalışır.",
+      "project": "Proje",
+      "noProject": "Proje yok",
+      "projectHint": "Proje sayfası otomasyonu listeler ve bir adım çalışmadan önce projenin üyelerine sorabilir.",
+      "approvalsOff_one": "Bu sunucuda onaylar kapalı: 1 adım kimseye sormadan çalışır.",
+      "approvalsOff_other": "Bu sunucuda onaylar kapalı: {{count}} adım kimseye sormadan çalışır."
+    },
+    "form": {
+      "editInGraph": "Grafikte düzenle",
+      "moreSteps": "Grafikte daha fazla adım ekle"
+    },
+    "editor": {
+      "tabs": "Düzenleme veya çalıştırmalar",
+      "edit": "Düzenle",
+      "runs": "Çalıştırmalar",
+      "views": "Görünüm",
+      "graph": "Grafik",
+      "form": "Form",
+      "more": "Diğer işlemler",
+      "about": "Bu otomasyon hakkında",
+      "delete": "Sil",
+      "deleteTitle": "Bu otomasyon silinsin mi?",
+      "deleteBody": "\"{{name}}\" ve çalıştırmaları silinecek. Bu geri alınamaz.",
+      "deleted": "Otomasyon silindi.",
+      "testRun": "Test çalıştırması",
+      "save": "Kaydet",
+      "saved": "Kaydedildi.",
+      "started": "Başlatıldı. Çalıştırması Çalıştırmalar bölümünde görünür.",
+      "on": "Açık",
+      "off": "Kapalı",
+      "draft": "Taslak",
+      "turnOn": "Aç",
+      "turnOff": "Kapat",
+      "watch": "İzle",
+      "reminders": "Hatırlatmalar",
+      "byHand": "Bu iş akışının başlangıcı yok: yalnızca Test çalıştırması ile başlattığınızda çalışır.",
+      "byHandTitle": "Elle",
+      "becomesWorkflow": "Kaydettiğinizde bu otomasyonun birkaç adımı olur. Siz açana kadar kapalı kalır.",
+      "becomesWorkflowOn": "Kaydettiğinizde bu otomasyon birden çok adıma sahip olur ve açık kalır. Bir adımda sorun varsa siz düzeltene kadar hiçbir şey değişmez.",
+      "skipping": "Adımlar kapalı, bu yüzden her başlangıç atlanıyor. Otomasyonu açın veya sorunlarını giderin.",
+      "hasProblems": "Önce sorunları giderin.",
+      "conflict": "Siz açtıktan sonra biri bu otomasyonu değiştirdi. Yeni sürümü görmek için sayfayı yenileyin.",
+      "loadFailed": "Bu otomasyon açılamadı",
+      "missingTitle": "Otomasyon bulunamadı",
+      "missing": "Silinmiş olabilir. Otomasyon listesine dönün.",
+      "export": "Dışa aktar",
+      "exported": "Dışa aktarıldı. Gizli anahtarlar, örnek veriler ve çalışma geçmişi dosyada yoktur. Paylaşmadan önce okuyun.",
+      "fixFirst": "Bu otomasyon açık. Önce adımlarının sorunlarını düzeltin: o zamana kadar eskisi gibi çalışmaya devam eder."
+    },
+    "runs": {
+      "list": "Çalıştırmalar",
+      "failed": "Çalıştırmalar okunamadı",
+      "noneTitle": "Henüz çalıştırma yok",
+      "none": "Şimdi denemek için Test çalıştırması'na basın.",
+      "byHand": "Siz başlattınız",
+      "byStart": "Başlangıcı tarafından başlatıldı",
+      "view": "Çalıştırmayı şöyle göster",
+      "graph": "Grafik",
+      "table": "Tablo",
+      "stop": "Durdur",
+      "again": "Yeniden çalıştır",
+      "waiting": "Bu çalıştırma sizi bekliyor. Gelen kutunuzdan yanıtlayın.",
+      "waitingStep": "Sizi bekliyor.",
+      "step": "Adım",
+      "what": "Ne oldu",
+      "statusCol": "Durum",
+      "when": "Ne zaman",
+      "items_one": "{{count}} öğe",
+      "items_other": "{{count}} öğe",
+      "skipped": "İzlenmeyen yollar: {{paths}}",
+      "notReached": "Çalıştırma bu adıma ulaşmadı.",
+      "stepFailed": "Bu adım başarısız oldu",
+      "openChat": "Ajanın sohbetini aç",
+      "input": "Aldığı",
+      "output": "Verdiği",
+      "noDetails": "Bu çalıştırmanın ayrıntıları saklanmıyor.",
+      "what_done": "Tamamlandı.",
+      "what_running": "Çalışıyor…",
+      "what_queued": "Başlamayı bekliyor.",
+      "what_waiting": "Sizi bekliyor.",
+      "what_skipped": "Atlandı.",
+      "what_stopped": "Durduruldu.",
+      "status": {
+        "queued": "Sırada",
+        "running": "Çalışıyor",
+        "waiting": "Sizi bekliyor",
+        "done": "Tamamlandı",
+        "failed": "Başarısız",
+        "skipped": "Atlandı",
+        "stopped": "Durduruldu"
+      }
+    },
+    "sender": {
+      "title": "Göndereni adlandırın (isteğe bağlı)",
+      "hint": "Bu adrese gelen çağrılar için isteğe bağlı etiketler. Basit bir webhook için boş bırakın.",
+      "name": "Gönderen adı",
+      "type": "Olay türü"
+    },
+    "approvalsOff": {
+      "title": "Bu sunucuda onaylar kapalı.",
+      "body": "Bir yönetici onayları kapattı: otomasyonlar önce kimseye sormadan gönderir ve siler. Bu şekilde çalışan her adım, çalıştırmasının kaydında yer alır."
+    },
+    "duration": {
+      "default": "Varsayılan ({{value}})",
+      "seconds_one": "{{count}} saniye",
+      "seconds_other": "{{count}} saniye",
+      "minutes_one": "{{count}} dakika",
+      "minutes_other": "{{count}} dakika",
+      "hours_one": "{{count}} saat",
+      "hours_other": "{{count}} saat"
+    },
+    "eventSetup": {
+      "optional": "(isteğe bağlı)",
+      "loading": "Liste okunuyor…",
+      "pick": "Seçin…",
+      "connectionFirst": "Önce bir bağlantı seçin.",
+      "noConnection": "Bunun için henüz bir bağlantınız yok.",
+      "addConnection": "Bağlantı ekle",
+      "describeFailed": "Seçenekler okunamadı: {{message}}",
+      "retry": "Yeniden dene"
+    },
+    "import": {
+      "openDialog": "İçe aktar",
+      "title": "Bir otomasyonu içe aktar",
+      "file": "Ya da bir dosya seçin",
+      "paste": "Dosya içeriğini yapıştırın",
+      "unreadable": "Bu bir otomasyon dosyası değil.",
+      "note": "Kapalı olarak gelir. Gizli anahtarlar, izinler ve bağlantılar dosyada yoktur; yeniden verin.",
+      "run": "İçe aktar",
+      "done": "İçe aktarıldı. Kapalı durumda.",
+      "open": "Aç",
+      "close": "Kapat",
+      "missingAgents": "Bu sunucuda olmayan ajanlar: {{names}}. Açmadan önce başkalarını seçin.",
+      "missingAddons": "Kurulu olmayan eklentiler: {{names}}.",
+      "webhook": "Webhook yeni bir adres ve gizli anahtar alır.",
+      "summary_one": "{{name}}: {{count}} adım",
+      "summary_other": "{{name}}: {{count}} adım",
+      "problems_one": "Açabilmeniz için {{count}} konunun ele alınması gerekiyor.",
+      "problems_other": "Açabilmeniz için {{count}} konunun ele alınması gerekiyor."
+    },
+    "ask": {
+      "on": "Çalıştırmadan önce sor",
+      "stepCan": "Bu adım gönderebilir veya silebilir.",
+      "agentCan": "Bu ajan eklentileri üzerinden gönderebilir veya silebilir.",
+      "who": "Kime sorulsun",
+      "whoOwner": "Siz",
+      "whoProject": "Projedeki herhangi biri",
+      "whoOwnerHint": "Yalnızca siz yanıtlayabilirsiniz.",
+      "whoProjectHint": "Siz ve projede yazabilen herkes. İlk yanıt yeterlidir.",
+      "noProject": "Bir projenin kişilerine sormak için Bu otomasyon hakkında bölümünde projeyi seçin.",
+      "wait": "Bekle",
+      "wait3600": "1 saat",
+      "wait14400": "4 saat",
+      "wait86400": "1 gün",
+      "wait259200": "3 gün",
+      "late": "Kimse yanıtlamazsa",
+      "lateSkip": "Çalıştırma",
+      "lateStop": "Çalıştırmayı durdur ve bana bildir",
+      "message": "Mesaj",
+      "messageHint": "Onaylamadan önce neyi kontrol etmeli",
+      "canEdit": "Onaylamadan önce düzenlenebilir",
+      "onReject": "Reddedilirse gerekçemi ilet (bir “reddedilirse” çıktısı)",
+      "rejectedPort": "reddedilirse",
+      "waits": "İstek Gelen Kutunuzda bekler. Adım çalışmadan önce ne yapacağını görürsünüz.",
+      "agentWaits": "Gönderen veya silen her çağrı, ajanın yapmak istediğiyle birlikte Gelen Kutunuzda bekler. Reddetmek adımı bitirir.",
+      "skipped": "Bu sunucuda onaylar kapalı: bu adım kimseye sormadan çalışır.",
+      "off": "Kapalı: adım kimseye sormadan çalışır. Bu adımın her çalışmasını önce onaylamak için açın.",
+      "outsideTitle": "Dışarıdan gelen metin gönderen veya silen bir adıma ulaşabilir",
+      "outside": "Bu adım gönderebilir veya silebilir ve başkalarının yazdıklarını okuyabilir; örneğin e-posta, webhook çağrıları veya eklenti verileri. Önce sormadan çalışır. Önüne bir Filtre adımı ekleyin veya onayını açın."
+    },
+    "filter": {
+      "mode": "Neyi süzer",
+      "modeRun": "Çalıştırma",
+      "modeItems": "Bir listenin öğeleri",
+      "list": "Liste",
+      "listHint": "Listenin yolu, örneğin result.messages. Koşullar her öğeyi öğenin içindeki yollarla dener; metin ya da sayı listesi için value kullanın.",
+      "helpRun": "Koşullar sağlanırsa çalıştırma sürer ve geleni aktarır. Sağlanmazsa sonraki adımlar atlanır.",
+      "helpItems": "Adım eşleşen öğeleri ve sayısını verir. Hiçbiri eşleşmezse sonraki adımlar atlanır."
+    },
+    "start": {
+      "remindersKept": "İzlemenin kurduğu hatırlatıcılar eskisi gibi çalışmaya devam eder.",
+      "insteadOfChat": "Yeni bir öğe, modelle sohbet yerine bu adımları çalıştırır.",
+      "moved": "Yalnızca saat değiştiğinde de çalıştır",
+      "movedHint": "Bir öğe yalnızca başka bir saate taşındığında izleme, model çalıştırmadan hatırlatıcıyı taşır. Bu açıkken adımlar da çalışır."
+    },
+    "templates": {
+      "title": "Ya da bir şablonla başlayın",
+      "use": "Bunu kullan",
+      "morning": {
+        "name": "Sabah planı",
+        "text": "Her hafta içi 08:00'de bir ajan günün planını yazar.",
+        "prompt": "Bugün neler olduğuna bak ve en önemlisi önce olmak üzere kısa bir gün planı yaz."
+      },
+      "files": {
+        "name": "Yeni dosyaları düzenle",
+        "text": "Bir klasöre dosya geldiğinde bir ajan onu okur ve ne olduğunu söyler.",
+        "prompt": "Yeni dosyayı oku. Ne olduğunu ve onunla ne yapmam gerektiğini iki satırda söyle."
+      },
+      "intake": {
+        "name": "Bir formdan gelen istekler",
+        "text": "Bir web adresine çağrı gelir; adımlar onu kontrol eder, bir ajan işler ve Gelen Kutunuza bir satır düşer.",
+        "prompt": "İsteği oku ve kontrol edebileceğim kısa bir yanıt yaz."
+      }
+    }
+  },
+  "ports": {
+    "takes": "Alır",
+    "gives": "Verir",
+    "takesHint": "Her alan, önceki bir adımın alanıyla doldurulan bir adım girdisidir. Hiç yoksa adım talimatlarındaki {name} yer tutucularını alır.",
+    "givesHint": "Ajan her alanla yanıt verir ve sonraki adımlar bunları kullanabilir. Hiç yoksa tek bir metin verir: answer.",
+    "name": "Ad",
+    "namePh": "konu",
+    "type": "Tür",
+    "items": "Öğelerin türü",
+    "label": "Etiket",
+    "labelPh": "Ne içerdiği (isteğe bağlı)",
+    "remove": "{{name}} kaldır",
+    "add": "Alan ekle",
+    "summary": "Alır {{takes}}, verir {{gives}}",
+    "summaryNone": "Yer tutucuları ve tek bir yanıt"
+  },
+  "usedBy": {
+    "title": "Kullanan otomasyonlar",
+    "none": "Hiçbir otomasyonda bu ajanın adımı yok.",
+    "step": "Bu otomasyonun bir adımı",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "deleteAsk_one": "Bu otomasyon ajanı kullanıyor. İçinde başka bir ajan seçene kadar sonraki çalıştırması başarısız olur:",
+    "deleteAsk_other": "Bu {{count}} otomasyon ajanı kullanıyor. İçlerinde başka bir ajan seçene kadar sonraki çalıştırmaları başarısız olur:",
+    "deleteAnyway": "Yine de sil"
   }
 }

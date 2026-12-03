@@ -207,7 +207,7 @@ func (i *Inference) Projects(ctx context.Context, req ProjectsRequest) (*Project
 		if err := json.Unmarshal(data, &out); err != nil {
 			return nil, fmt.Errorf("read the %s: %w", req.Action, err)
 		}
-		return &ProjectsResult{Connections: out.Connections, Triggers: out.Triggers, Loops: out.Loops}, nil
+		return &ProjectsResult{Connections: out.Connections, Triggers: out.Triggers, Workflows: out.Workflows, Loops: out.Loops}, nil
 	case ActionGet:
 		return i.projectCall(ctx, spec, http.MethodGet, "/api/chats/projects/"+id, nil)
 	case ActionCreate:

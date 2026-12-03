@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 var _ = Describe("agent validation", func() {
@@ -53,6 +54,9 @@ var _ = Describe("agent validation", func() {
 			"folder, no mode":    {Name: "a", FolderID: 7},
 			"bad folder mode":    {Name: "a", FolderID: 7, FolderMode: "admin"},
 			"long project id":    {Name: "a", ProjectID: strings.Repeat("p", agents.MaxProjectIDRunes+1)},
+			"bad output type":    {Name: "a", Outputs: []fields.Field{{Path: "x", Type: "blob"}}},
+			"dotted input":       {Name: "a", Inputs: []fields.Field{{Path: "a.b", Type: fields.Text}}},
+			"output twice":       {Name: "a", Outputs: []fields.Field{{Path: "x", Type: fields.Text}, {Path: "x", Type: fields.Text}}},
 		} {
 			Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid), name)
 		}

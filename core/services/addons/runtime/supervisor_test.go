@@ -81,10 +81,19 @@ func fixture(mode string, capabilities contract.Capabilities) packages.PackageRe
 	Expect(os.WriteFile(filepath.Join(dir, "receipt.json"), b, 0400)).To(Succeed())
 	return p
 }
+
+// shutdownBudget is the shutdown timeout of the specs. A stop has two of
+// them: the grace period of the add-on, then the kill, the wait for the
+// process, the cleanup of its process tree and the ledger write. With 100 ms
+// that second part ran out under the load of a full test run and Stop or
+// Close failed with a context deadline at random, in a different spec each
+// time. The specs that check the timing measure it against this value.
+const shutdownBudget = 500 * time.Millisecond
+
 func supervisor() *Supervisor {
 	l := contract.DefaultLimits()
 	l.ReadTimeout = 300 * time.Millisecond
-	l.ShutdownTimeout = 100 * time.Millisecond
+	l.ShutdownTimeout = shutdownBudget
 	l.BackoffInitial = 20 * time.Millisecond
 	l.BackoffMax = 40 * time.Millisecond
 	l.BackoffAttempts = 2
@@ -385,7 +394,7 @@ var _ = Describe("Process state observation", func() {
 	slowBackoff := func() *Supervisor {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		l.BackoffInitial = 1500 * time.Millisecond
 		l.BackoffMax = 2 * time.Second
 		l.BackoffAttempts = 3
@@ -633,7 +642,7 @@ var _ = Describe("Addon data directory", func() {
 	supervisorWith := func(dataRoot string) *Supervisor {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		s, e := NewSupervisor(Config{StateRoot: realTempDir(), DataRoot: dataRoot, Limits: l, ReadyTimeout: 2 * time.Second, StableHealth: time.Second})
 		Expect(e).NotTo(HaveOccurred())
 		specMode(s)
@@ -708,7 +717,7 @@ var _ = Describe("Addon data directory", func() {
 	hostOpsSupervisorWith = func(auth hostops.Authority) (*Supervisor, *hostops.InFlight) {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		in := hostops.NewInFlight()
 		b := hostops.New(in, func(string, string) bool { return true }, l)
 		Expect(b.Register(hostops.Spec{Op: "finetune.get", Scope: "read", Feature: "fine_tuning", Handler: func(context.Context, hostops.Call) (json.RawMessage, error) {

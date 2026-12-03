@@ -43,6 +43,11 @@ var ErrConflict = fmt.Errorf("addon refused the request as a conflict: %w", ErrR
 // first request byte may have been written is never an ErrNotSent.
 var ErrNotSent = fmt.Errorf("addon request was not sent: %w", ErrRuntime)
 
+// ErrUndeliverable is the ErrNotSent of a delivery that no later attempt can
+// send: the add-on is of a feature level that does not take deliveries, or the
+// event is not valid for it.
+var ErrUndeliverable = fmt.Errorf("the add-on cannot take this event: %w", ErrNotSent)
+
 // ErrRefused is the add-on's own refusal (HTTP 400 or 422) of a request it
 // judged invalid. It is deterministic: the add-on changed nothing and the same
 // request is refused again, so it is neither an outage nor an unknown outcome.

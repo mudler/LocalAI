@@ -209,6 +209,8 @@ type RunCMD struct {
 	DisableTriggers          bool          `env:"LOCALAI_DISABLE_TRIGGERS" default:"false" help:"Turn off the trigger runner and the triggers API (the rest of the chats stays on)" group:"chats"`
 	DisableConnectors        bool          `env:"LOCALAI_DISABLE_CONNECTORS" default:"false" help:"Turn off the connector bots (Telegram, Slack) and the connectors API (the rest of the chats stays on)" group:"chats"`
 	SkipBindingCapsMigration bool          `env:"LOCALAI_SKIP_BINDING_CAPS_MIGRATION" default:"false" help:"Do not give the usual permissions, once, to connector bindings saved before permissions were enforced (they stay with none until the owner chooses); also skip the one-time add of loops.wait to existing bindings" group:"chats"`
+	AutomationsPollInterval  time.Duration `env:"LOCALAI_AUTOMATIONS_POLL_INTERVAL" default:"60s" help:"The shortest time between two checks of one source of a watched add-on event, such as a mail folder. Values under one minute are raised to one minute" group:"chats"`
+	AutomationsSkipApprovals bool          `env:"LOCALAI_AUTOMATIONS_SKIP_APPROVALS" default:"false" help:"Turn off the approvals of the automations: the steps whose approval is on run at once, and each skipped approval is written to the log of its run. Approvals are opt-in per step. Off by default" group:"chats"`
 	DisableConnectorTalkback bool          `env:"LOCALAI_DISABLE_CONNECTOR_TALKBACK" default:"false" help:"Turn off the tool with which an agent writes to a chat of its connection, and the reports of triggers to a channel (the rest of the connectors stays on)" group:"chats"`
 	AgentJobRetentionDays    int           `env:"LOCALAI_AGENT_JOB_RETENTION_DAYS,AGENT_JOB_RETENTION_DAYS" default:"30" help:"Days to keep finished agent jobs" group:"chats"`
 	TriggerRunKeep           int           `env:"LOCALAI_TRIGGER_RUN_KEEP" default:"200" help:"Finished runs kept for each trigger, beyond those of the last two days (-1 keeps all)" group:"chats"`
@@ -813,6 +815,12 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if r.DisableConnectorTalkback {
 		opts = append(opts, config.DisableConnectorTalkback)
+	}
+	if r.AutomationsPollInterval > 0 {
+		opts = append(opts, config.WithAutomationsPollInterval(r.AutomationsPollInterval))
+	}
+	if r.AutomationsSkipApprovals {
+		opts = append(opts, config.WithAutomationsSkipApprovals(true))
 	}
 	if r.SkipBindingCapsMigration {
 		opts = append(opts, config.SkipBindingCapsMigration)

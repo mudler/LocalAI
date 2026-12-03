@@ -72,7 +72,7 @@ var _ = Describe("Host operation request admission", func() {
 				seen[name] = true
 			}
 		}
-		Expect(supported).To(ConsistOf(registered), "startup admission must match the case-sensitive runtime registry")
+		Expect(supported).To(ConsistOf(append(registered, GrantOnlyOperations()...)), "startup admission must match the case-sensitive runtime registry")
 	})
 	It("lists the client job operations as supported, so a manifest that requests them is admitted", func() {
 		ops := []string{"client.jobs.start", "client.jobs.get", "client.jobs.cancel"}

@@ -41,6 +41,10 @@ Reads and writes both run immediately, as the signed-in user, with no confirmati
 
 In a messaging chat, the owner and the senders paired with the bot can read and change the book. Every other sender the bot lets in can read it but not change it (the `tools.write` rule, see [Add-ons that keep the owner's own data]({{% relref "/addons/contract-reference/owner-forwarding#add-ons-that-keep-the-owners-own-data" %}})). The book is private to its user: a tool call can never name another user's book.
 
+## Events for automations
+
+The book reports each change: `contacts.contact.created` (a contact is added), `contacts.contact.updated` (changed) and `contacts.contact.deleted`. An automation can start from them and filter on their fields. Each one carries, under `contact`: the ID, the name, the organisation, the emails and phones (each with a label and a value), the birthday, the address and the notes. A removal carries only the ID and the name. The add-on asks for the host operation `events.emit` at install; without it, nothing is reported.
+
 ## Limits
 
 A name has at most 200 characters, an organisation 200, a label 40, a phone number 40, an email address 254, an address 500 and notes 4000. One user keeps at most 2000 contacts.

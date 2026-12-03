@@ -14,7 +14,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
+	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -281,5 +283,63 @@ var _ = Describe("the resources a person can give an agent", func() {
 		Expect(err).To(MatchError(studio.ErrNotScoped))
 		_, err = newSvc(&resourceHost{}).AgentResourceChoices(ctx, alice, "tables")
 		Expect(err).To(MatchError(studio.ErrNotScoped))
+	})
+})
+
+// A start of an event whose setup takes a resource lists the person's own
+// resources, and refuses any other one before the add-on is asked.
+var _ = Describe("a resource in the setup of an event", func() {
+	ctx := context.Background()
+	decl := contract.EventDeclaration{Type: "tables.row.created", Lifecycle: contract.EventCreated, Key: "row.key", FieldsVersion: 1,
+		Label: contract.Localized{Text: "A row is added"}, Detect: contract.DetectEmit,
+		Fields: []contract.EventField{{Path: "row.key", Type: contract.FieldText, Label: contract.Localized{Text: "Key"}},
+			{Path: "database.id", Type: contract.FieldText, Label: contract.Localized{Text: "Database"}}},
+		Setup: []contract.EventSetup{
+			{Name: "database", Type: contract.SetupResource, Label: contract.Localized{Text: "Database"}, Path: "database.id"},
+			{Name: "table", Type: contract.SetupChoice, From: contract.SetupFromDescribe, Optional: true, Label: contract.Localized{Text: "Table"}},
+		}}
+	var (
+		r     *trigRig
+		asked []contract.EventsRequest
+	)
+	BeforeEach(func() {
+		asked = nil
+		sh := newShared()
+		sh.deps = func(d *studio.Deps) {
+			d.AddonTools = chooserHost{resourceHost: &resourceHost{scoped: true}, items: []studio.ResourceChoice{{ID: "db-a", Name: "Sales", Role: "owner"}}}
+		}
+		r = sh.rig(saySummary, studio.TriggerOptions{
+			Catalog: func(context.Context) ([]studio.CatalogSource, error) {
+				return []studio.CatalogSource{{ID: "tables", Events: []contract.EventDeclaration{decl}}}, nil
+			},
+			Describe: func(_ context.Context, _ string, req contract.EventsRequest) (contract.EventsResponse, error) {
+				asked = append(asked, req)
+				return contract.EventsResponse{Choices: map[string][]contract.EventChoice{"table": {}}}, nil
+			},
+		})
+	})
+
+	It("lists the person's resources as the values of the setup item", func() {
+		cat, err := r.host.AutomationCatalog(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cat.Sources).To(HaveLen(1))
+		Expect(cat.Sources[0].Events[0].Setup[0].Choices).To(Equal([]contract.EventChoice{{ID: "db-a", Label: contract.Localized{Text: "Sales"}}}))
+	})
+
+	It("refuses a start and a describe with a resource that is not the person's", func() {
+		in := studio.TriggerInput{Kind: triggers.KindEvent, Name: "Rows", Prompt: "p", Model: "m", Source: "tables", EventType: decl.Type,
+			Setup: map[string]string{"database": "db-other"}}
+		_, err := r.host.CreateTrigger(ctx, alice, in)
+		Expect(err).To(MatchError(ContainSubstring("not one of yours")))
+		_, err = r.host.DescribeEvent(ctx, alice, "tables", decl.Type, map[string]string{"database": "db-other"}, "en")
+		Expect(err).To(MatchError(ContainSubstring("not one of yours")))
+		Expect(asked).To(BeEmpty())
+
+		in.Setup = map[string]string{"database": "db-a"}
+		_, err = r.host.CreateTrigger(ctx, alice, in)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = r.host.DescribeEvent(ctx, alice, "tables", decl.Type, map[string]string{"database": "db-a"}, "en")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(asked).To(HaveLen(1))
 	})
 })

@@ -73,7 +73,8 @@ const AgentPage = page(null, () => import('./pages/AgentPage'))
 const Skills = page('skills', () => import('./pages/Skills'))
 const SkillEdit = page(null, () => import('./pages/SkillEdit'))
 const AgentJobs = page('triggers', () => import('./pages/AgentJobs'))
-const AgentTaskDetails = page(null, () => import('./pages/AgentTaskDetails'))
+const AutomationNew = page('automation-new', () => import('./pages/AutomationNew'))
+const AutomationEditor = page('automation-editor', () => import('./pages/AutomationEditor'))
 const AgentTasks = page('agent-tasks', () => import('./pages/AgentTasks'))
 const ChatsAdmin = page('chats-admin', () => import('./pages/ChatsAdmin'))
 const ChatConnectors = page('chats', () => import('./pages/ChatConnectors'))
@@ -189,6 +190,17 @@ function AgentRedirect() {
   return <Navigate to={`/app/agents/${encodeURIComponent(id)}`} replace />
 }
 
+// The old trigger pages open the editor of the automation.
+function NewTriggerRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/app/automations/new${search}`} replace />
+}
+
+function TriggerRedirect() {
+  const { id } = useParams()
+  return <Navigate to={`/app/automations/${encodeURIComponent(id)}`} replace />
+}
+
 function BrowseRedirect() {
   const { '*': splat } = useParams()
   return <Navigate to={`/app/${splat || ''}`} replace />
@@ -281,10 +293,14 @@ const appChildren = [
   { path: 'skills', element: <Feature feature="chats"><Skills /></Feature> },
   { path: 'skills/new', element: <Feature feature="chats"><SkillEdit /></Feature> },
   { path: 'skills/edit/:layer/:name', element: <Feature feature="chats"><SkillEdit /></Feature> },
-  { path: 'triggers', element: <Feature feature="triggers"><AgentJobs /></Feature> },
-  { path: 'triggers/new', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
-  { path: 'triggers/:id/edit', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
-  { path: 'triggers/:id', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
+  { path: 'automations', element: <Feature feature="triggers"><AgentJobs /></Feature> },
+  { path: 'automations/new', element: <Feature feature="triggers"><AutomationNew /></Feature> },
+  { path: 'triggers', element: <Navigate to="/app/automations" replace /> },
+  { path: 'automations/workflows/:wid', element: <Feature feature="triggers"><AutomationEditor /></Feature> },
+  { path: 'automations/:id', element: <Feature feature="triggers"><AutomationEditor /></Feature> },
+  { path: 'triggers/new', element: <NewTriggerRedirect /> },
+  { path: 'triggers/:id/edit', element: <TriggerRedirect /> },
+  { path: 'triggers/:id', element: <TriggerRedirect /> },
   { path: 'agent-tasks', element: <Feature feature="mcp_jobs"><ServerSwitch name="agent_jobs" to="/app/agents"><AgentTasks /></ServerSwitch></Feature> },
   { path: 'account', element: <Account /> },
   // The Add-ons drawer. A viewer without the addons feature still reaches it

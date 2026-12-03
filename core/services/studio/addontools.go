@@ -48,6 +48,10 @@ type AddonTool struct {
 	// enabled for the chat (see Connectors.ConnectionsOf); until then a chat
 	// does not offer it.
 	Credentialed bool
+	// Effects are what the tool declares it does (contract.EffectSends and
+	// the others). A tool that acts and declares none counts as one that may
+	// send or delete.
+	Effects []string
 	// OwnerData is true for a tool of an add-on that keeps the owner's own
 	// data. Its write tools are held to tools.write, which the owner and the
 	// paired senders of a messaging chat have without a tick.

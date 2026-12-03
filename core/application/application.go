@@ -82,6 +82,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/textindex"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	wfstore "github.com/mudler/LocalAI/core/services/studio/workflows/store"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/core/services/voicerecognition"
@@ -162,6 +163,10 @@ type Application struct {
 	addonSetup   *setupstate.Manager
 	addonManager *addons.Manager
 	addonHostOps *addonruntime.HostOps
+	// addonDeliveries bounds the deliveries of events to each subscriber.
+	addonDeliveries deliveryLimiter
+	// addonDeliveryRuns are the deliveries that run.
+	addonDeliveryRuns deliveryRuns
 	// hostAuthority answers what each add-on may call; see addonAuthority.
 	hostAuthority      hostops.Authority
 	addonAuthorityOnce sync.Once
@@ -239,6 +244,9 @@ type Application struct {
 	studioJobs            *studio.Jobs
 	studioJobsStop        context.CancelFunc
 	studioTriggersStop    context.CancelFunc
+	studioWorkflowStore   wfstore.Store
+	studioWorkflows       *studio.Workflows
+	studioWorkflowsStop   context.CancelFunc
 	studioLoopStore       loops.Store
 	studioLoops           *studio.Loops
 	studioLoopsStop       context.CancelFunc
@@ -834,6 +842,8 @@ func (a *Application) Shutdown() error {
 		// A chat worker stops taking starts first: a start that arrived now
 		// would meet a closing service. Its running turns end as interrupted.
 		a.stopChatWorker()
+		// No event is delivered to an add-on from here on.
+		a.addonDeliveryRuns.stop()
 		if a.studioMCPConns != nil {
 			a.studioMCPConns.Close()
 		}
@@ -868,6 +878,12 @@ func (a *Application) Shutdown() error {
 		}
 		if a.studioTriggers != nil {
 			a.studioTriggers.Close()
+		}
+		if a.studioWorkflowsStop != nil {
+			a.studioWorkflowsStop()
+		}
+		if a.studioWorkflows != nil {
+			a.studioWorkflows.Close()
 		}
 		if a.studioLoopsStop != nil {
 			a.studioLoopsStop()

@@ -1,0 +1,63 @@
+/* The requests of automations that wait for a person, at the top of the
+   notifications of the Inbox (ApprovalsWaiting.jsx). One row per request,
+   with its answer under the text. Tokens only. */
+
+.nx-asks { border-bottom: 1px solid var(--color-border-subtle); }
+.nx-asks__off { margin: var(--sp-2) var(--sp-4); }
+
+.nx-ask {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--dk-warn-wash);
+}
+.nx-ask + .nx-ask { border-top: 1px solid var(--color-border-subtle); }
+.nx-ask__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nx-ask .nx-item__title { color: var(--dk-text); font-weight: var(--font-weight-semibold); }
+.nx-ask .nx-item__body { color: var(--color-text-primary); overflow-wrap: anywhere; }
+.nx-ask .nx-item__meta { flex-wrap: wrap; }
+.nx-ask .nx-item__meta > span + span::before { content: "\00B7"; margin-right: 6px; }
+
+.nx-ask__inputs {
+  display: grid;
+  gap: 2px;
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--dk-inset);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+.nx-ask__input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2); }
+/* An approver must be able to read all of what they approve: a key wraps,
+   and a long value scrolls in its box instead of being cut. */
+.nx-ask__input dt { color: var(--dk-muted); overflow-wrap: anywhere; }
+.nx-ask__input dd {
+  max-height: 12lh;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  overscroll-behavior: contain;
+}
+.nx-ask__input dd:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.nx-ask__form { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
+.nx-ask__field { display: grid; gap: var(--sp-1); }
+.nx-ask__area { min-height: 0; font-size: var(--fs-meta); }
+
+.nx-ask__note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
+  color: var(--dk-muted);
+  font-size: var(--fs-meta);
+}
+.nx-ask__note .lai-icon { flex: none; width: 14px; height: 14px; }
+.nx-ask__note--error { color: var(--dk-error-text); }
+
+.nx-ask__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }

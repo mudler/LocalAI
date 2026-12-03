@@ -20,8 +20,11 @@ const MinRelease = "20261012.0"
 
 // Options configures a Backend.
 type Options struct {
-	StateDir     string        // one folder per sandbox
-	CacheDir     string        // unpacked images, by digest
+	StateDir string // one folder per sandbox
+	CacheDir string // saved images, by digest: what a backup keeps
+	// UnpackDir holds the trees unpacked from CacheDir. It can be deleted at
+	// any time while no sandbox runs. Empty means CacheDir + "-unpacked".
+	UnpackDir    string
 	Runsc        string        // path to runsc; its gvisor-bin/ folder is next to it
 	DefaultImage string        // OCI reference with digest
 	ReadyTimeout time.Duration // default 10 s

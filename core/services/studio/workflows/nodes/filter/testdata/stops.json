@@ -1,0 +1,9 @@
+{
+  "name": "the run stops here when a condition does not hold",
+  "config": {
+    "when": [{"path": "message.from.address", "type": "text", "op": "is", "value": "ann@example.com"}]
+  },
+  "in": {"message": {"from": {"address": "sam@example.com"}}},
+  "out": {},
+  "skip": ["passed"]
+}

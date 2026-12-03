@@ -279,6 +279,7 @@ func (h *host) library() *cluster.Library {
 	Expect(e).NotTo(HaveOccurred())
 	var m struct {
 		Capabilities map[string]any `json:"capabilities"`
+		FeatureLevel uint64         `json:"featureLevel"`
 	}
 	Expect(json.Unmarshal(raw, &m)).To(Succeed())
 	// These specs run the tools, not the page: the package carries no UI
@@ -289,7 +290,7 @@ func (h *host) library() *cluster.Library {
 	Expect(e).NotTo(HaveOccurred())
 	skill, e := os.ReadFile("../../../addons/tables/skills/tables-readonly/SKILL.md")
 	Expect(e).NotTo(HaveOccurred())
-	Expect(lib.Add(cluster.Package{ID: "tables", Version: "0.1.0", Capabilities: m.Capabilities, Executable: "bin/tables", Binary: exe,
+	Expect(lib.Add(cluster.Package{ID: "tables", Version: "0.1.0", Capabilities: m.Capabilities, FeatureLevel: m.FeatureLevel, Executable: "bin/tables", Binary: exe,
 		Files: map[string]string{"skills/tables-readonly/SKILL.md": string(skill)},
 	}, GinkgoT().TempDir())).To(Succeed())
 	return lib

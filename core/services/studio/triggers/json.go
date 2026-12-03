@@ -27,11 +27,12 @@ type jsonStore struct {
 }
 
 type jsonData struct {
-	Triggers map[string]Trigger   `json:"triggers"`
-	Runs     []Run                `json:"runs"` // in claim order
-	Cursor   int64                `json:"cursor"`
-	HasCur   bool                 `json:"has_cursor"`
-	LastDue  map[string]time.Time `json:"last_due"`
+	Triggers map[string]Trigger     `json:"triggers"`
+	Runs     []Run                  `json:"runs"` // in claim order
+	Cursor   int64                  `json:"cursor"`
+	HasCur   bool                   `json:"has_cursor"`
+	LastDue  map[string]time.Time   `json:"last_due"`
+	Events   map[string]EventCursor `json:"events,omitempty"`
 }
 
 // NewJSON returns a Store. With an empty dir it keeps everything in memory.
@@ -270,7 +271,7 @@ func (s *jsonStore) SetRunStatus(_ context.Context, r Run) error {
 	return ErrNotFound
 }
 
-func (s *jsonStore) AppendRunPayload(_ context.Context, runID, payload string, keep int) error {
+func (s *jsonStore) AppendRunPayload(_ context.Context, runID, payload string, keep int, trace string, hops int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, x := range s.d.Runs {
@@ -282,6 +283,31 @@ func (s *jsonStore) AppendRunPayload(_ context.Context, runID, payload string, k
 		}
 		prev := x
 		x.Payload = MergePayload(x.Payload, payload, keep)
+		if hops > x.Hops {
+			x.Trace, x.Hops = trace, hops
+		}
+		s.d.Runs[i] = x
+		if err := s.save(); err != nil {
+			s.d.Runs[i] = prev
+			return err
+		}
+		return nil
+	}
+	return ErrNotFound
+}
+
+func (s *jsonStore) ClearRunPayload(_ context.Context, runID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, x := range s.d.Runs {
+		if x.ID != runID {
+			continue
+		}
+		if x.Payload == "" {
+			return nil
+		}
+		prev := x
+		x.Payload = ""
 		s.d.Runs[i] = x
 		if err := s.save(); err != nil {
 			s.d.Runs[i] = prev
@@ -453,6 +479,50 @@ func (s *jsonStore) SetLastDue(_ context.Context, id string, t time.Time) error 
 	return nil
 }
 
+func (s *jsonStore) EventCursors(_ context.Context) ([]EventCursor, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := slices.Collect(maps.Values(s.d.Events))
+	sortCursors(out)
+	return out, nil
+}
+
+func (s *jsonStore) PutEventCursor(_ context.Context, c EventCursor) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c.Polled, c.Next, c.FailingSince = utc(c.Polled), utc(c.Next), utc(c.FailingSince)
+	return s.setCursor(c.Key, &c)
+}
+
+func (s *jsonStore) DeleteEventCursor(_ context.Context, key string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.setCursor(key, nil)
+}
+
+// setCursor writes or removes one cursor and puts it back when the file
+// cannot be written. The caller holds mu.
+func (s *jsonStore) setCursor(key string, c *EventCursor) error {
+	prev, had := s.d.Events[key]
+	if s.d.Events == nil {
+		s.d.Events = map[string]EventCursor{}
+	}
+	if c == nil {
+		delete(s.d.Events, key)
+	} else {
+		s.d.Events[key] = *c
+	}
+	if err := s.save(); err != nil {
+		if had {
+			s.d.Events[key] = prev
+		} else {
+			delete(s.d.Events, key)
+		}
+		return err
+	}
+	return nil
+}
+
 func (s *jsonStore) ReminderByKey(_ context.Context, parentID, key string) (Trigger, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -482,6 +552,12 @@ func (s *jsonStore) Reminders(_ context.Context, parentID string) ([]Trigger, er
 func copyTrigger(t Trigger) Trigger {
 	t = normTrigger(t)
 	t.Matches, t.Acts = slices.Clone(t.Matches), slices.Clone(t.Acts)
+	t.Conditions, t.Fields = slices.Clone(t.Conditions), slices.Clone(t.Fields)
+	t.Setup = maps.Clone(t.Setup)
+	if t.Capture != nil {
+		c := *t.Capture
+		t.Capture = &c
+	}
 	if t.Watch != nil {
 		t.Watch.Types = slices.Clone(t.Watch.Types)
 	}

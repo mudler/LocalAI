@@ -159,7 +159,8 @@ test('the first account is created as before, then the setup page opens', async 
   await passwords.first().fill('a long enough passphrase 42')
   await passwords.nth(1).fill('a long enough passphrase 42')
   await page.locator('form button[type="submit"]').click()
-  await expect(bar(page)).toBeVisible()
+  // The submit loads the app again, and that load counts against this wait.
+  await expect(bar(page)).toBeVisible({ timeout: 15_000 })
   expect(at(page)).toBe(PATH)
 })
 

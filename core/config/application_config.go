@@ -454,6 +454,16 @@ type ApplicationConfig struct {
 	// SkipBindingCapsMigration keeps the one-time grant of the usual
 	// permissions to old connector bindings from running.
 	SkipBindingCapsMigration bool
+	// AutomationsSkipApprovals turns off the approvals of the automations
+	// (they are opt-in per step): a step whose approval is on runs at once, and the skip is written to the events of its run. Off by
+	// default. Runtime-toggleable via /api/settings
+	// (automations_skip_approvals) and read before each step, so a change
+	// applies to the next step.
+	AutomationsSkipApprovals bool
+	// AutomationsPollInterval is the operator's shortest time between two
+	// polls of one source of a watched add-on event; the host never polls more
+	// often than once a minute.
+	AutomationsPollInterval time.Duration
 	// AgentJobRetentionDays is how long finished agent jobs are kept. Zero
 	// means DefaultAgentJobRetentionDays.
 	AgentJobRetentionDays int
@@ -1056,6 +1066,18 @@ func WithAutoUpgradeBackends(v bool) AppOption {
 
 func WithAddonPreinstall(p AddonPreinstall) AppOption {
 	return func(o *ApplicationConfig) { o.AddonPreinstall = p }
+}
+
+// WithAutomationsPollInterval sets AutomationsPollInterval
+// (LOCALAI_AUTOMATIONS_POLL_INTERVAL).
+func WithAutomationsPollInterval(d time.Duration) AppOption {
+	return func(o *ApplicationConfig) { o.AutomationsPollInterval = d }
+}
+
+// WithAutomationsSkipApprovals sets AutomationsSkipApprovals
+// (LOCALAI_AUTOMATIONS_SKIP_APPROVALS).
+func WithAutomationsSkipApprovals(v bool) AppOption {
+	return func(o *ApplicationConfig) { o.AutomationsSkipApprovals = v }
 }
 
 func WithAutoUpgradeAddons(v bool) AppOption {

@@ -63,9 +63,12 @@ func New(o Options) (*Backend, error) {
 	if o.StageLimit < 0 {
 		return nil, errors.New("gvisor: StageLimit is negative")
 	}
+	if o.UnpackDir == "" {
+		o.UnpackDir = o.CacheDir + "-unpacked"
+	}
 	// Every check that can return ErrUnsupported runs before New creates a
 	// folder, so a refused host is left untouched.
-	for _, d := range []*string{&o.StateDir, &o.CacheDir} {
+	for _, d := range []*string{&o.StateDir, &o.CacheDir, &o.UnpackDir} {
 		abs, err := filepath.Abs(*d)
 		if err != nil {
 			return nil, err
@@ -121,7 +124,7 @@ func New(o Options) (*Backend, error) {
 	if err := b.checkUserNamespace(ctx); err != nil {
 		return nil, err
 	}
-	for _, d := range []string{o.StateDir, o.CacheDir} {
+	for _, d := range []string{o.StateDir, o.CacheDir, o.UnpackDir} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err
 		}

@@ -156,7 +156,16 @@ func (r VersionRange) isHostAPI() bool {
 // credentials.set may write).
 // Level 18: capabilities.ui.setup (the page an administrator is sent to until
 // the add-on says its setup is done).
-const HostFeatureLevel uint64 = 18
+// Level 19: typed events (see EventFeatureLevel): the lifecycle "occurred" and
+// the icon, hint, fieldsVersion, fields, dynamicFields, setup, detect and
+// minIntervalSeconds of capabilities.events[].
+// Level 20: data (data.cache: folders of the data directory that a backup
+// leaves out, see DataFeatureLevel).
+// Level 21: what a tool does (toolDefinitions[].effects, output and
+// idempotent), capabilities.subscribes with the events.deliver op, the
+// idempotency key of a call (see ActionsFeatureLevel), and the setup items of
+// an event of type resource or with a path.
+const HostFeatureLevel uint64 = 21
 
 // SetupPageFeatureLevel is the feature level of capabilities.ui.setup.
 const SetupPageFeatureLevel uint64 = 18
@@ -198,16 +207,23 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if len(m.Capabilities.Subscribes) > 0 || slices.ContainsFunc(m.Capabilities.ToolDefinitions, ToolDefinition.usesActionDeclarations) || m.usesSetupActions() {
+		return ActionsFeatureLevel
+	}
+	if m.Data != nil {
+		return DataFeatureLevel
+	}
+	if m.usesTypedEvents() {
+		return EventFeatureLevel
+	}
 	if u := m.Capabilities.UI; u != nil && u.Setup != "" {
 		return SetupPageFeatureLevel
 	}
 	if len(m.Capabilities.CredentialHosts) > 0 {
 		return CredentialHostsFeatureLevel
 	}
-	for _, d := range m.Capabilities.ToolDefinitions {
-		if d.ChatFiles {
-			return 16
-		}
+	if slices.ContainsFunc(m.Capabilities.ToolDefinitions, func(d ToolDefinition) bool { return d.ChatFiles }) {
+		return 16
 	}
 	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
 		return 14
@@ -335,6 +351,9 @@ type Manifest struct {
 	// and description of the add-on are translated by the language maps of
 	// ui.title and ui.description.
 	I18n map[string]Translation `json:"i18n,omitempty"`
+	// Data describes the data directory: the cache folders a backup leaves
+	// out (see datapaths.go). Feature level 13.
+	Data *DataSettings `json:"data,omitempty"`
 }
 type Capabilities struct {
 	Service bool     `json:"service,omitempty"`
@@ -409,6 +428,11 @@ type Capabilities struct {
 	// names. An administrator's approval of the operation covers these hosts
 	// only. Feature level 17.
 	CredentialHosts []string `json:"credentialHosts,omitempty"`
+
+	// Subscribes lists the event types of other add-ons that this add-on
+	// reacts to (see eventsubscribe.go). The host delivers them with the op
+	// events.deliver of the /events route. Feature level 21.
+	Subscribes []EventSubscription `json:"subscribes,omitempty"`
 }
 
 // ResourceTools maps the host's UI-only resource management operations to
@@ -648,6 +672,12 @@ func ParseManifest(data []byte) (Manifest, error) {
 		}
 		m.Capabilities.ToolDefinitions[i].InputSchema = c
 	}
+	// The examples of event fields are raw JSON too, echoed the same way.
+	for i := range m.Capabilities.Events {
+		if err := compactEventExamples(m.Capabilities.Events[i].Fields); err != nil {
+			return m, err
+		}
+	}
 	// Parsing validates intrinsic constraints without imposing this machine's platform.
 	h := HostCompatibility{Host: m.Host.Min, API: m.API.Min, Protocol: m.Protocol.Min, DataFormat: m.DataFormat.Min, FeatureLevel: m.RequiredFeatureLevel(), OS: m.OS, Arch: m.Arch}
 	if m.Capabilities.UI != nil {
@@ -691,6 +721,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if need := m.RequiredFeatureLevel(); need > h.EffectiveFeatureLevel() {
 		return &FeatureLevelRefusal{Need: need, Host: h.EffectiveFeatureLevel()}
 	}
+	if e := m.Data.validate(); e != nil {
+		return e
+	}
 	c := m.Capabilities
 	if (!c.Service && len(c.Tools) == 0 && c.UI == nil && c.Connector == nil) || !uniqueIDs(c.Tools) {
 		return fmt.Errorf("invalid capabilities")
@@ -720,6 +753,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 		return e
 	}
 	if e := validateEvents(m.ID, c); e != nil {
+		return e
+	}
+	if e := validateSubscriptions(m.ID, c, m); e != nil {
 		return e
 	}
 	if e := validateUserSettings(c.UserSettings); e != nil {
@@ -941,4 +977,15 @@ func walkJSON(d *json.Decoder, depth int) error {
 	}
 	_, err = d.Token()
 	return err
+}
+
+// usesSetupActions reports whether a setup item of an event uses a field of
+// ActionsFeatureLevel.
+func (m Manifest) usesSetupActions() bool {
+	for _, d := range m.Capabilities.Events {
+		if slices.ContainsFunc(d.Setup, EventSetup.usesActions) {
+			return true
+		}
+	}
+	return false
 }

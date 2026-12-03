@@ -211,7 +211,8 @@
       "Connections": "Connections",
       "Effective": "Effective view",
       "Uses": "What it can use",
-      "Plugins": "Plugins"
+      "Plugins": "Plugins",
+      "Ports": "Takes and gives"
     },
     "grantsNoticeTitle": "Some messaging features will turn off.",
     "grantsNotice": "This agent had no permission list, so it kept these on its messaging connections: {{grants}}. They stop working until you tick them here.",
@@ -282,7 +283,8 @@
       "memory": "Memory and knowledge",
       "advanced": "Advanced",
       "connections": "Connections",
-      "effective": "Effective view"
+      "effective": "Effective view",
+      "automation": "In automations"
     },
     "lead": {
       "identity": "Who the agent is and how it behaves.",
@@ -290,7 +292,8 @@
       "memory": "What the agent remembers and what it can look up.",
       "advanced": "Extra servers and export.",
       "connections": "Which connections this agent may use.",
-      "effective": "What this agent can do right now."
+      "effective": "What this agent can do right now.",
+      "automation": "What the agent takes and gives when it is a step of an automation."
     },
     "header": {
       "unnamed": "Unnamed agent",
@@ -726,11 +729,11 @@
       "skipped": "Skipped"
     },
     "empty": {
-      "title": "No triggers yet",
-      "text": "A trigger starts a chat for you by itself: at a time, or when a file arrives in a folder. Each run is an ordinary chat that you can open.",
-      "step1": "Write what the chat should do.",
-      "step2": "Pick an agent, or a model, to run it.",
-      "step3": "Choose when it runs, or press Run now."
+      "title": "No automations yet",
+      "text": "An automation runs by itself when an add-on reports an event, a service calls its webhook address, or a set time comes. Then it runs its steps: an agent, an add-on action, a Filter, a message. You can open every run.",
+      "step1": "Choose what starts it: an event, a webhook call or a time.",
+      "step2": "Add the steps it runs, such as an agent, a Filter or a message.",
+      "step3": "Save it. From then on it runs by itself."
     },
     "task": {
       "back": "Triggers",
@@ -1078,7 +1081,11 @@
     "delete": "Delete",
     "deleted": "\"{{name}}\" deleted",
     "loadFailed": "Could not read the list: {{message}}",
-    "actionFailed": "That did not work: {{message}}"
+    "actionFailed": "That did not work: {{message}}",
+    "workflows": "Workflows ({{count}})",
+    "noneWorkflows": "No workflows.",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps"
   },
   "views": {
     "label": "Agents area",
@@ -1400,5 +1407,693 @@
     "disable_other": "Switch off {{count}} file triggers that watch a folder outside the new folders ({{names}}).",
     "done": "{{name}} moved to its new project.",
     "doneOut": "{{name}} no longer belongs to a project."
+  },
+  "automations": {
+    "title": "Automations",
+    "subtitle": "When something happens, your agents handle it, and you stay in control.",
+    "new": "New automation",
+    "save": "Save automation",
+    "saved": "Saved.",
+    "catalogFailed": "Could not read what an automation can use",
+    "what": "What changes",
+    "advanced": "More settings",
+    "gap": "At least this many seconds between runs",
+    "prompt": "What should it do?",
+    "note": "Note (optional)",
+    "remindPrompt": "Remind me about this item.",
+    "autoName": "{{what}} when {{when}}",
+    "sentence": "When {{when}}, {{what}}.",
+    "sentenceIf": "When {{when}}, only if the conditions hold, {{what}}.",
+    "when": {
+      "something": "something changes",
+      "changes": "{{source}} changes",
+      "webhook": "a call arrives",
+      "schedule": "the time comes",
+      "file": "a file arrives in {{folder}}"
+    },
+    "doing": {
+      "agent": "ask {{agent}}",
+      "ask": "ask an agent",
+      "remind": "remind me ({{offset}})",
+      "flow": "run its steps"
+    },
+    "step": {
+      "when": "When it happens",
+      "data": "Data it receives",
+      "only": "Only when…",
+      "what": "What to do",
+      "takes": "Takes",
+      "takesNone": "This step takes no fields.",
+      "gives": "Gives",
+      "fixed": "Set in the step.",
+      "from": "from {{step}} › {{field}}",
+      "unlink": "Disconnect {{field}}",
+      "useField": "Use a field for {{field}}",
+      "useFieldShort": "Use a field from…",
+      "mismatch": "Gets {{from}}, takes {{to}}. Check the field.",
+      "after": "Runs after {{step}}",
+      "unthen": "Do not run after {{step}}",
+      "goesTo": "Goes to {{steps}}",
+      "before": "Before it runs",
+      "timeLimit": "Stop this step after",
+      "retries": "If it fails",
+      "test": "Test this step",
+      "testHint": "Runs only this step with the data of its last run, or the examples of its fields. A step that would change something only says what it would do.",
+      "testSkip": "Paths not taken: {{paths}}",
+      "remove": "Remove step",
+      "name": "Step name (optional)",
+      "nameHint": "Shown on the graph and in the runs. Leave it empty to use the name of what it runs.",
+      "retryNone": "Do not try again",
+      "retryTimes_one": "Try again once",
+      "retryTimes_other": "Try again up to {{count}} times",
+      "otherPathPick": "Another field…",
+      "otherPath": "Field of {{step}}",
+      "otherPathEg": "result.sender.address",
+      "otherPathUse": "Use",
+      "otherPathCancel": "Cancel",
+      "otherPathHint": "Write the path of the field with dots, such as result.sender.address. A field of the items of a list gives the list of those values. The step checks the value when it runs; a test run shows what a step gives."
+    },
+    "kind": {
+      "changes": {
+        "title": "Something changes",
+        "text": "An add-on that reports changes"
+      },
+      "webhook": {
+        "title": "A call arrives",
+        "text": "A service calls your address"
+      },
+      "schedule": {
+        "title": "A time",
+        "text": "At set times"
+      },
+      "file": {
+        "title": "A file arrives",
+        "text": "In a folder you choose"
+      }
+    },
+    "caller": {
+      "label": "Who will call this?",
+      "repohook": {
+        "title": "GitHub",
+        "text": "A repository webhook, signed by GitHub"
+      },
+      "bearer": {
+        "title": "A script or other service",
+        "text": "Sends the secret as a bearer token"
+      },
+      "signed": {
+        "title": "Something that signs with a timestamp",
+        "text": "HMAC of time and body"
+      }
+    },
+    "secret": {
+      "label": "Signing secret",
+      "generate": "Generate one for me",
+      "own": "Use a secret from the service",
+      "min": "At least {{count}} characters.",
+      "once": "Shown once, after saving."
+    },
+    "addressLater": "You get the address after saving.",
+    "reach": {
+      "localTitle": "This looks like a home-network address.",
+      "local": "A service on the public internet cannot call it. Give this server a public address (a tunnel or a reverse proxy with HTTPS), or send the calls from the same network.",
+      "public": "The sender must be able to reach this server. A service on the public internet cannot call a LocalAI that is only on your home network: that needs a public address, such as a tunnel or a reverse proxy."
+    },
+    "setup": {
+      "title": "Set up the caller",
+      "repo1": "In the repository: Settings, Webhooks, Add webhook.",
+      "repo2": "Payload URL: the address of this automation.",
+      "repo3": "Content type: application/json.",
+      "repo4": "Secret: the signing secret.",
+      "repo5": "Choose the events, keep Active on, and save.",
+      "repoNote": "GitHub signs each call with X-Hub-Signature-256.",
+      "example": "Example call",
+      "addressLater": "(address, after saving)",
+      "yourSecret": "(your secret)",
+      "clock": "The timestamp must be within 5 minutes of the server’s clock."
+    },
+    "data": {
+      "from": "Where the fields come from",
+      "paste": "Paste a sample",
+      "test": "Test request",
+      "hand": "By hand",
+      "sample": "Sample",
+      "sampleHint": "Paste what the sender will post. Fields are read from it.",
+      "read": "Read fields",
+      "testLater": "Available after saving, when there is an address to call.",
+      "none": "No fields yet.",
+      "path": "Field path",
+      "type": "Type",
+      "required": "Required",
+      "add": "Add field",
+      "remove": "Remove field {{path}}",
+      "example": "e.g. {{value}}",
+      "pickFirst": "Choose what happens first, and its data appears here.",
+      "error": {
+        "json": "This sample cannot be read yet.",
+        "object": "Use an object with at least one field."
+      }
+    },
+    "types": {
+      "text": "text",
+      "number": "number",
+      "time": "time",
+      "yesno": "yes/no",
+      "list": "list",
+      "record": "record",
+      "any": "Any"
+    },
+    "only": {
+      "add": "Add condition",
+      "field": "Field",
+      "operator": "Operator",
+      "value": "Value",
+      "pattern": "Pattern",
+      "remove": "Remove condition",
+      "ignoreCase": "Ignore case",
+      "isNot": "“is not” also needs the field to be there.",
+      "help": "Decides whether it runs at all. Empty: every time.",
+      "none": "Schedules and files run every time."
+    },
+    "ops": {
+      "is": "is",
+      "is_not": "is not",
+      "contains": "contains",
+      "starts_with": "starts with",
+      "matches": "matches pattern",
+      "eq": "=",
+      "ne": "≠",
+      "gt": ">",
+      "ge": "≥",
+      "lt": "<",
+      "le": "≤",
+      "is_yes": "is yes",
+      "is_no": "is no",
+      "before": "before",
+      "after": "after",
+      "within_last": "within the last",
+      "within_next": "within the next",
+      "empty": "is empty",
+      "exists": "exists",
+      "not_exists": "does not exist"
+    },
+    "verdict": {
+      "empty": "Write a pattern.",
+      "invalid": "Not a valid pattern.",
+      "unsupported": "Lookaround and back references are not supported (RE2).",
+      "noSample": "Valid. There is no sample to test.",
+      "matches": "Matches the sample.",
+      "noMatch": "Does not match the sample."
+    },
+    "do": {
+      "ask": {
+        "title": "Ask an agent",
+        "text": "It works and reports back"
+      },
+      "remind": {
+        "title": "Remind me",
+        "text": "A note before the item",
+        "unavailable": "For changes of items with a time"
+      },
+      "flow": {
+        "title": "Run several steps",
+        "text": "Build it as a graph: agents, add-on tools, paths and messages."
+      }
+    },
+    "problem": {
+      "source": "Choose what changes.",
+      "oneType": "Choose one change.",
+      "secret": "The secret needs at least {{count}} characters.",
+      "prompt": "Say what it should do.",
+      "pickType": "Choose one event: this add-on is checked for one at a time.",
+      "setup": "Choose {{name}}."
+    },
+    "plan": {
+      "reads": "What a run reads",
+      "writes": "File it writes",
+      "widget": "Home widget that shows it"
+    },
+    "created": {
+      "on": "It is on. Here is where to call it.",
+      "off": "Saved, not on. Here is where to call it.",
+      "address": "Address",
+      "shownOnce": "Shown once. Store it now.",
+      "offNote": "It is off, so calls are refused. Turn it on to receive a call.",
+      "wait": "Wait for a test request",
+      "waiting": "Waiting for a request at this address. It is kept and starts no run.",
+      "stop": "Stop",
+      "received": "Test request received. Its fields:",
+      "keep": "Keep these fields",
+      "kept": "Fields kept"
+    },
+    "list": {
+      "filter": "Filter by status",
+      "noneWithStatus": "No automation has this status.",
+      "shape": "A start, then {{what}}",
+      "on": "On",
+      "off": "Off",
+      "acts": "Can change things on its own",
+      "steps": "Several steps",
+      "stepCount_one": "{{count}} step",
+      "stepCount_other": "{{count}} steps",
+      "byHand": "Runs when you start it.",
+      "byHandShort": "By hand",
+      "problems_one": "{{count}} problem",
+      "problems_other": "{{count}} problems",
+      "edit": "Edit",
+      "runs": "Runs",
+      "hasProblems": "{{name}} has problems. Open it to fix them.",
+      "approvalsOff": "Runs without asking"
+    },
+    "does": {
+      "ask": "an agent",
+      "remind": "a reminder",
+      "flow": "several steps"
+    },
+    "status": {
+      "all": "All",
+      "on": "On",
+      "paused": "Paused",
+      "needs_attention": "Needs attention"
+    },
+    "untitled": "Untitled automation",
+    "flow": {
+      "prompt": "Runs the steps of this automation.",
+      "note": "After you save, the editor opens with the start and the first step. Add more steps there. It stays off until you turn it on.",
+      "agent": "First step: an agent (optional)",
+      "instructions": "What should the first agent do? (optional)"
+    },
+    "groups": {
+      "limits": "How often it may run",
+      "limitsHint": "Stops an automation that starts too often.",
+      "cap": "At most this many runs a day",
+      "runLimit": "Stop each run after",
+      "limitsMore": "Leave a box empty to use the default.",
+      "acts": "What it may do on its own",
+      "actsHint": "Without these, it can only read and answer. Give only what it needs.",
+      "answer": "Where the answer goes",
+      "answerHint": "Your Inbox, or a channel you approved.",
+      "files": "Files and Home widget",
+      "filesHint": "Optional: what it reads, where it writes, and what your Home shows.",
+      "readsPlaceholder": "/Notes/inbox.md",
+      "writesPlaceholder": "/Reports/daily.md",
+      "widgetPlaceholder": "/Reports/daily.md"
+    },
+    "kinds": {
+      "start": "Start",
+      "agent": "Agent",
+      "addon": "Add-on",
+      "paths": "Paths",
+      "send": "Send message",
+      "inbox": "Send to Inbox",
+      "remind": "Remind me",
+      "unknown": "Step",
+      "filter": "Filter"
+    },
+    "add": {
+      "agent": "One of your agents works on the data",
+      "addon": "A tool of an add-on reads or changes something",
+      "paths": "Go one way or another, by conditions",
+      "send": "A message to a channel you approved",
+      "inbox": "A row in your Inbox",
+      "filter": "Go on only when conditions hold, or keep the matching items of a list"
+    },
+    "agent": {
+      "which": "Which agent",
+      "pick": "Choose an agent",
+      "instructions": "More instructions (optional)",
+      "promptHint": "The agent gets this with the data of each run.",
+      "placeholderHint": "Write {name} to put a field in the text. Each one becomes a field this step takes.",
+      "send": "Can send messages itself",
+      "sendTo": "It may send to: {{channels}}.",
+      "sendNone": "You have no approved channel yet. Approve one in the connection of a chat app.",
+      "outsideTitle": "Text from outside reaches this agent",
+      "outside": "It reads content that other people write, such as mail, webhook calls or the add-ons it uses. Text in them could steer what the agent sends. A Send message step is safer.",
+      "addonsTitle": "What it may do through its add-ons",
+      "addonAct": "Act through {{addon}}",
+      "addonsHint": "Without it the agent only reads. With it, each call that may send or delete waits for an approval."
+    },
+    "addon": {
+      "tool": "Tool",
+      "pick": "Choose a tool",
+      "none": "No installed add-on has a tool an automation can use.",
+      "reads": "This tool only reads.",
+      "changes": "This tool can change, send or delete things. The automation needs permission for it.",
+      "args": "Arguments",
+      "argsHint": "Type a value to set it in the step. Put {name} in a text to fill it from a field of an earlier step, for example “Hello {name}”. Leave it empty to connect a field of an earlier step to it.",
+      "fromStep": "From an earlier step",
+      "fromStepEg": "From an earlier step, e.g. {{value}}",
+      "yes": "Yes",
+      "no": "No",
+      "badJson": "Check the brackets and the quotes of this value.",
+      "badNumber": "Write a number."
+    },
+    "paths": {
+      "label": "Path {{n}}",
+      "labelName": "Name of path {{n}}",
+      "remove": "Remove path {{n}}",
+      "match": "Which conditions must hold",
+      "all": "All",
+      "any": "Any",
+      "add": "Add path",
+      "else": "Anything else: a path when no other matches",
+      "elseShort": "Anything else",
+      "every": "Follow every path that matches",
+      "everyHint": "By default the run follows only the first path that matches.",
+      "help": "Each path passes what came in to the steps you join to it."
+    },
+    "send": {
+      "to": "Send to",
+      "pick": "Choose a channel",
+      "gone": "{{channel}} (no longer approved)",
+      "approved": "Only channels you approved are listed.",
+      "noChannels": "You have no approved channel yet. Approve one in the connection of a chat app.",
+      "text": "Message",
+      "textPlaceholder": "New booking from {name}"
+    },
+    "inbox": {
+      "title": "Title",
+      "titlePlaceholder": "New booking: {kind}",
+      "message": "Message (optional)"
+    },
+    "each": {
+      "on": "Run once for each item",
+      "list": "List",
+      "pick": "Choose a list",
+      "cap": "At most",
+      "parallel": "At a time",
+      "onFail": "If one item fails",
+      "stop": "Stop the run",
+      "continue": "Go on with the other items"
+    },
+    "graph": {
+      "label": "Steps of the automation",
+      "add": "Add step",
+      "tidy": "Tidy up",
+      "then": "Then: drag to run another step after this one",
+      "unlinked": "Not connected",
+      "each": "For each {{field}}",
+      "problems_one": "{{count}} problem",
+      "problems_other": "{{count}} problems",
+      "refused": {
+        "start": "The start takes nothing. Connect it to the step that comes after it.",
+        "self": "A step cannot follow itself.",
+        "loop": "That would make a loop. A run never goes back to an earlier step.",
+        "same": "These steps are already connected that way.",
+        "missing": "That step is gone."
+      },
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit the steps in view",
+      "approval_asks": "Asks you first",
+      "approval_skipped": "Nobody is asked"
+    },
+    "problems": {
+      "heading": "Problems",
+      "none": "No problems.",
+      "title_one": "{{count}} problem",
+      "title_other": "{{count}} problems"
+    },
+    "problemCodes": {
+      "local_unconnected": "is not connected to an earlier step.",
+      "local_no_agent": "has no agent.",
+      "local_agent_gone": "uses an agent that no longer exists.",
+      "local_no_tool": "has no tool.",
+      "local_input_unlinked": "needs a value for {{field}}.",
+      "local_no_prompt": "needs instructions: what should it do?",
+      "local_secret": "Your own secret must be at least 16 characters.",
+      "local_folder": "The folder is not one the agent may use.",
+      "graph_loop": "The steps make a loop.",
+      "step_bad_config": "has a setting that is not valid.",
+      "link_type": "gets a field of another type in {{field}}.",
+      "link_no_input": "needs a value for {{field}}.",
+      "link_unknown_field": "reads a field the step before it does not give.",
+      "link_unknown_input": "gets a field it does not take.",
+      "link_input_twice": "gets {{field}} from two steps.",
+      "each_no_field": "runs for each item but has no list.",
+      "each_unlinked": "runs for each item of a list that is not connected.",
+      "start_unknown": "The start is gone.",
+      "start_unavailable": "The add-on of the start is not available.",
+      "paths_none": "has no path.",
+      "paths_no_condition": "has a path with no condition.",
+      "paths_bad_condition": "has a condition that is not valid.",
+      "send_no_connection": "has no channel to send to.",
+      "inbox_no_title": "needs a title.",
+      "local_one_type": "Choose one change.",
+      "local_pick_type": "Choose one event for the start.",
+      "local_setup": "Choose {{field}} for the start.",
+      "step_bad_retry": "“{{step}}” is tried again more often than the server allows. Choose fewer tries.",
+      "filter_no_condition": "has no condition.",
+      "filter_bad_condition": "has a condition that is not valid.",
+      "filter_bad_items": "names its list with a path that is not valid.",
+      "filter_too_many": "has more than 20 conditions."
+    },
+    "about": {
+      "description": "Description (optional)",
+      "permissions": "What it may do on its own",
+      "noActs": "Nothing: it only reads and answers.",
+      "actSend": "Send messages to channels you approved",
+      "actAddon": "Change things with {{addon}}",
+      "actsHint": "These follow from its steps. You give them when you turn it on.",
+      "runs": "Runs",
+      "keep": "Keep the details of each run",
+      "keep0": "Do not keep",
+      "keep86400": "For 24 hours",
+      "keep604800": "For a week",
+      "keep2592000": "For 30 days",
+      "keepHint": "The details are what each step got and gave. The list of runs stays.",
+      "timeout": "Stop a run after",
+      "parallel": "Steps at the same time",
+      "timeoutHint": "A run that is still going then stops, and counts as failed.",
+      "parallelDefault": "Default ({{value}})",
+      "parallelHint": "Steps on different paths, and the items of a step that runs once for each item, run side by side up to this number.",
+      "project": "Project",
+      "noProject": "No project",
+      "projectHint": "The project page lists the automation, and a step can ask the members of the project before it runs.",
+      "approvalsOff_one": "Approvals are off on this server: 1 step runs without asking anyone.",
+      "approvalsOff_other": "Approvals are off on this server: {{count}} steps run without asking anyone."
+    },
+    "form": {
+      "editInGraph": "Edit in graph",
+      "moreSteps": "Add more steps in the graph"
+    },
+    "editor": {
+      "tabs": "Edit or runs",
+      "edit": "Edit",
+      "runs": "Runs",
+      "views": "View",
+      "graph": "Graph",
+      "form": "Form",
+      "more": "More actions",
+      "about": "About this automation",
+      "delete": "Delete",
+      "deleteTitle": "Delete this automation?",
+      "deleteBody": "\"{{name}}\" and its runs will be deleted. This cannot be undone.",
+      "deleted": "Automation deleted.",
+      "testRun": "Test run",
+      "save": "Save",
+      "saved": "Saved.",
+      "started": "Started. Its run appears in Runs.",
+      "on": "On",
+      "off": "Off",
+      "draft": "Draft",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "watch": "Watch",
+      "reminders": "Reminders",
+      "byHand": "This workflow has no start: it runs only when you start it with Test run.",
+      "byHandTitle": "By hand",
+      "becomesWorkflow": "When you save, this automation gets several steps. It stays off until you turn it on.",
+      "becomesWorkflowOn": "When you save, this automation gets several steps and stays on. If a step has a problem, nothing changes until you fix it.",
+      "skipping": "The steps are off, so each start is skipped. Turn the automation on, or fix its problems.",
+      "hasProblems": "Fix the problems first.",
+      "conflict": "Someone changed this automation since you opened it. Reload the page to see the new version.",
+      "loadFailed": "Could not open this automation",
+      "missingTitle": "Automation not found",
+      "missing": "It may have been deleted. Go back to the list of automations.",
+      "export": "Export",
+      "exported": "Exported. Secrets, sample data and run history are not in the file. Read it before you share it.",
+      "fixFirst": "This automation is on. Fix the problems of its steps first: until then it keeps working as it was."
+    },
+    "runs": {
+      "list": "Runs",
+      "failed": "Could not read the runs",
+      "noneTitle": "No runs yet",
+      "none": "Press Test run to try it now.",
+      "byHand": "Started by you",
+      "byStart": "Started by its start",
+      "view": "Show the run as",
+      "graph": "Graph",
+      "table": "Table",
+      "stop": "Stop",
+      "again": "Run again",
+      "waiting": "This run is waiting for you. Answer it in your Inbox.",
+      "waitingStep": "Waiting for you.",
+      "step": "Step",
+      "what": "What happened",
+      "statusCol": "Status",
+      "when": "When",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "skipped": "Paths not taken: {{paths}}",
+      "notReached": "The run did not reach this step.",
+      "stepFailed": "This step failed",
+      "openChat": "Open the agent's chat",
+      "input": "Got",
+      "output": "Gave",
+      "noDetails": "The details of this run are not kept.",
+      "what_done": "Done.",
+      "what_running": "Running…",
+      "what_queued": "Waiting to start.",
+      "what_waiting": "Waiting for you.",
+      "what_skipped": "Skipped.",
+      "what_stopped": "Stopped.",
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "waiting": "Waiting for you",
+        "done": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "stopped": "Stopped"
+      }
+    },
+    "sender": {
+      "title": "Name the sender (optional)",
+      "hint": "Optional labels for the calls to this address. Leave them empty for a plain webhook.",
+      "name": "Sender name",
+      "type": "Event type"
+    },
+    "approvalsOff": {
+      "title": "Approvals are off on this server.",
+      "body": "An administrator turned off the approvals: automations send and delete without asking anyone first. Each step that runs this way is in the log of its run."
+    },
+    "duration": {
+      "default": "Default ({{value}})",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours"
+    },
+    "eventSetup": {
+      "optional": "(optional)",
+      "loading": "Reading the list…",
+      "pick": "Choose…",
+      "connectionFirst": "Choose a connection first.",
+      "noConnection": "You have no connection for this yet.",
+      "addConnection": "Add a connection",
+      "describeFailed": "Could not read the choices: {{message}}",
+      "retry": "Try again"
+    },
+    "import": {
+      "openDialog": "Import",
+      "title": "Import an automation",
+      "file": "Or choose a file",
+      "paste": "Paste the file contents",
+      "unreadable": "This is not an automation file.",
+      "note": "It arrives turned off. Secrets, permissions and connections are not in the file; give them again.",
+      "run": "Import",
+      "done": "Imported. It is turned off.",
+      "open": "Open it",
+      "close": "Close",
+      "missingAgents": "Agents not on this server: {{names}}. Choose others before you turn it on.",
+      "missingAddons": "Add-ons not installed: {{names}}.",
+      "webhook": "A webhook gets a new address and secret.",
+      "summary_one": "{{name}}: {{count}} step",
+      "summary_other": "{{name}}: {{count}} steps",
+      "problems_one": "{{count}} thing needs attention before you can turn it on.",
+      "problems_other": "{{count}} things need attention before you can turn it on."
+    },
+    "ask": {
+      "on": "Ask before it runs",
+      "stepCan": "This step can send or delete.",
+      "agentCan": "This agent can send or delete through its add-ons.",
+      "who": "Ask",
+      "whoOwner": "You",
+      "whoProject": "Anyone in the project",
+      "whoOwnerHint": "Only you can answer.",
+      "whoProjectHint": "You and everyone who can write in the project. The first answer is enough.",
+      "noProject": "To ask the people of a project, choose the project in About this automation.",
+      "wait": "Wait",
+      "wait3600": "1 hour",
+      "wait14400": "4 hours",
+      "wait86400": "1 day",
+      "wait259200": "3 days",
+      "late": "If nobody answers",
+      "lateSkip": "Don’t run it",
+      "lateStop": "Stop the run and tell me",
+      "message": "Message",
+      "messageHint": "What to check before you approve",
+      "canEdit": "Can edit before approving",
+      "onReject": "If rejected, send my reason on (an “if rejected” output)",
+      "rejectedPort": "if rejected",
+      "waits": "The request waits in your Inbox. You see what the step will do before it runs.",
+      "agentWaits": "Each call that sends or deletes waits in your Inbox, with what the agent wants to do. A rejection ends the step.",
+      "skipped": "Approvals are off on this server: this step runs without asking anyone.",
+      "off": "Off: the step runs without asking anyone. Turn it on to approve each run of this step first.",
+      "outsideTitle": "Outside text can reach a step that sends or deletes",
+      "outside": "This step can send or delete, and it may read what other people write, such as mail, webhook calls or add-on data. It runs without asking first. Add a Filter step before it, or turn on its approval."
+    },
+    "filter": {
+      "mode": "What it filters",
+      "modeRun": "The run",
+      "modeItems": "Items of a list",
+      "list": "List",
+      "listHint": "The path of the list, such as result.messages. The conditions then test each item, with paths inside the item; use value for a list of texts or numbers.",
+      "helpRun": "When the conditions hold, the run goes on and passes what came in. When they do not, the steps after this one are skipped.",
+      "helpItems": "The step gives the matching items and their count. When no item matches, the steps after this one are skipped."
+    },
+    "start": {
+      "remindersKept": "The reminders that the watch set keep working as before.",
+      "insteadOfChat": "A new item runs these steps instead of a chat with the model.",
+      "moved": "Also run when only the time moves",
+      "movedHint": "When an item only moves to another time, the watch moves its reminder with no model run. With this on, the steps also run."
+    },
+    "templates": {
+      "title": "Or start from a template",
+      "use": "Use this",
+      "morning": {
+        "name": "Morning plan",
+        "text": "Each weekday at 08:00, an agent writes your plan for the day.",
+        "prompt": "Look at what I have today and write a short plan for my day, most important first."
+      },
+      "files": {
+        "name": "Sort new files",
+        "text": "When a file arrives in a folder, an agent reads it and tells you what it is.",
+        "prompt": "Read the new file. Tell me in two lines what it is and what I should do with it."
+      },
+      "intake": {
+        "name": "Requests from a form",
+        "text": "A call arrives at a web address; steps check it, an agent handles it, and you get a line in your Inbox.",
+        "prompt": "Read the request and write a short answer that I can check."
+      }
+    }
+  },
+  "ports": {
+    "takes": "Takes",
+    "gives": "Gives",
+    "takesHint": "Each field is an input of the step, which a field of an earlier step fills. Without any, the step takes the {name} placeholders of its instructions.",
+    "givesHint": "The agent answers with each field, and the next steps can use them. Without any, it gives one text, answer.",
+    "name": "Name",
+    "namePh": "topic",
+    "type": "Type",
+    "items": "Type of the items",
+    "label": "Label",
+    "labelPh": "What it holds (optional)",
+    "remove": "Remove {{name}}",
+    "add": "Add field",
+    "summary": "Takes {{takes}}, gives {{gives}}",
+    "summaryNone": "Its placeholders, and one answer"
+  },
+  "usedBy": {
+    "title": "Used by automations",
+    "none": "No automation has a step of this agent.",
+    "step": "A step of this automation",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteAsk_one": "This automation uses the agent. Its next run fails until you choose another agent in it:",
+    "deleteAsk_other": "These {{count}} automations use the agent. Their next runs fail until you choose another agent in them:",
+    "deleteAnyway": "Delete anyway"
   }
 }

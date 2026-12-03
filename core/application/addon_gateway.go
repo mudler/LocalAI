@@ -960,6 +960,21 @@ type studioAddons struct {
 	startFailure func(addonID string) string
 }
 
+// mayUse says whether user may use the add-on: an account that may use
+// add-ons and holds the features the add-on's host operations need.
+func (s *studioAddons) mayUse(ctx context.Context, db *gorm.DB, user, addonID string) bool {
+	actor, err := s.actor(user)
+	if err != nil {
+		return false
+	}
+	if actor.Mode == auth.AddonModeNamedUser && db != nil {
+		if ok, err := auth.NewAddonUsers(db).Eligible(ctx, user); err != nil || !ok {
+			return false
+		}
+	}
+	return !addonsWithoutFeature(s.hostOps, []string{addonID}, s.has, actor)[addonID]
+}
+
 // hostOpFeatures maps the prefix of a host operation to the feature the host
 // requires for it (see hostops). An add-on that may call such an operation
 // does nothing for a person without the feature, so its tools are not offered.
@@ -1154,7 +1169,7 @@ func (s *studioAddons) ToolsScoped(ctx context.Context, user string, excluded fu
 			continue
 		}
 		out = append(out, studio.AddonTool{Name: d.Name, AddonID: d.AddonID, Description: d.Description, Schema: raw, Action: d.Kind != contract.ToolKindRead,
-			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, Deferred: d.Deferred, ChatFiles: d.ChatFiles})
+			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, Deferred: d.Deferred, Effects: d.Effects, ChatFiles: d.ChatFiles})
 	}
 	out = filterByFeature(out, s.hostOps, s.has, actor)
 	if !report.Truncated() {

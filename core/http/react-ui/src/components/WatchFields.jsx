@@ -1,52 +1,20 @@
+/* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useTranslation } from 'react-i18next'
 import { Callout } from './ui'
 import { OFFSET_CHOICES, offsetWords } from '../utils/watch'
 
-// The Watch section of the trigger form: which add-on to watch, which of its
-// changes, and the reminder rule. It takes the place of the schedule section
-// for a watch. Only add-ons that report their changes are offered; with none,
-// the section says how to get one.
-export default function WatchFields({ watch, zone, sources, onChange, problem }) {
+// The reminder rule of a watch and the time zone it uses. With no add-on that
+// reports its changes, the rule is replaced by a word on how to get one.
+export default function WatchFields({ watch, zone, sources, onChange, onZone }) {
   const { t } = useTranslation('chats')
   const set = (field, value) => onChange({ ...watch, [field]: value })
-  if (sources && sources.length === 0) {
-    return (
-      <Callout tone="info" title={t('watch.emptyTitle')} testId="watch-empty">
-        {t('watch.emptyBody')}
-      </Callout>
-    )
-  }
-  const source = (sources || []).find((s) => s.id === watch.source)
   const offsetLabel = (m) => offsetWords(t, m)
-  const toggleType = (type) => {
-    const has = watch.types.includes(type)
-    set('types', has ? watch.types.filter((x) => x !== type) : [...watch.types, type])
-  }
-  return (
+  const rule = sources && sources.length === 0 ? (
+    <Callout tone="info" title={t('watch.emptyTitle')} testId="watch-empty">
+      {t('watch.emptyBody')}
+    </Callout>
+  ) : (
     <div className="aj-form" data-testid="watch-fields">
-      <div className="dk-field">
-        <label className="dk-label" htmlFor="aj-watch-source">{t('watch.source')}</label>
-        <span className="dk-select-wrap">
-          <select id="aj-watch-source" className="dk-select" value={watch.source} onChange={(e) => onChange({ ...watch, source: e.target.value, types: [] })} aria-describedby="aj-watch-source-h">
-            <option value="">{t('watch.sourcePick')}</option>
-            {(sources || []).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-          </select>
-        </span>
-        <p className="dk-hint" id="aj-watch-source-h">{t('watch.sourceHelp')}</p>
-        {problem === 'source' && <p className="dk-field-error" role="alert">{t('watch.problemSource')}</p>}
-      </div>
-      {source && source.events.length > 0 && (
-        <fieldset className="dk-field">
-          <legend className="dk-label">{t('watch.types')}</legend>
-          {source.events.map((ev) => (
-            <label key={ev.type} className="aj-check">
-              <input type="checkbox" className="dk-check" checked={watch.types.includes(ev.type)} onChange={() => toggleType(ev.type)} />
-              {ev.label}
-            </label>
-          ))}
-          <p className="dk-hint">{t('watch.typesHelp')}</p>
-        </fieldset>
-      )}
       <div className="dk-field">
         <label className="dk-label" htmlFor="aj-watch-offset">{t('watch.offset')}</label>
         <span className="dk-select-wrap">
@@ -77,7 +45,6 @@ export default function WatchFields({ watch, zone, sources, onChange, problem })
           <input id="aj-watch-qto" type="time" className="dk-input" value={watch.quietTo} onChange={(e) => set('quietTo', e.target.value)} />
         </div>
         <p className="dk-hint">{t('watch.quietHelp')} {zone}</p>
-        {problem === 'quiet' && <p className="dk-field-error" role="alert">{t('watch.problemQuiet')}</p>}
       </fieldset>
       <div className="dk-field">
         <label className="dk-label" htmlFor="aj-watch-tasks">{t('watch.tasks')}</label>
@@ -85,5 +52,14 @@ export default function WatchFields({ watch, zone, sources, onChange, problem })
         <p className="dk-hint" id="aj-watch-tasks-h">{t('watch.tasksHelp')}</p>
       </div>
     </div>
+  )
+  return (
+    <>
+      {rule}
+      <div className="dk-field">
+        <label className="dk-label" htmlFor="au-zone">{t('triggersPage.zone')}</label>
+        <input id="au-zone" className="dk-input" value={zone} onChange={(e) => onZone(e.target.value)} />
+      </div>
+    </>
   )
 }

@@ -876,6 +876,9 @@ func (r *Runner) fire(ctx context.Context, triggerID string, ev Event, start, wa
 	}
 	key := EventPrefix + ev.DedupeKey
 	payload := TrimPayload(ev.Payload, MaxPayloadBytes)
+	if ev.Input != "" {
+		payload = ev.Input
+	}
 	queued, err := r.o.Store.QueuedRuns(ctx)
 	if err != nil {
 		return Run{}, err
@@ -891,7 +894,8 @@ func (r *Runner) fire(ctx context.Context, triggerID string, ev Event, start, wa
 		}
 		// Append first: when the run has started meanwhile, the event goes to
 		// a new run below and its key is still free.
-		err := r.o.Store.AppendRunPayload(ctx, q.ID, payload, KeepMergedPayloads)
+		// The run takes the longest chain of reactions among its events.
+		err := r.o.Store.AppendRunPayload(ctx, q.ID, payload, KeepMergedPayloads, ev.Trace, ev.Hops)
 		if errors.Is(err, ErrNotFound) {
 			break
 		}
@@ -904,7 +908,7 @@ func (r *Runner) fire(ctx context.Context, triggerID string, ev Event, start, wa
 		}
 		return r.o.Store.GetRun(ctx, q.ID)
 	}
-	run := Run{ID: newID(), TriggerID: t.ID, DueKey: key, Due: now.UTC(), Payload: payload}
+	run := Run{ID: newID(), TriggerID: t.ID, DueKey: key, Due: now.UTC(), Payload: payload, Trace: ev.Trace, Hops: ev.Hops}
 	if err := r.admit(ctx, t, &run, now, false, false); err != nil {
 		return Run{}, err
 	}

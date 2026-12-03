@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -59,7 +60,7 @@ var _ = Describe("feature level in the library index", func() {
 			Expect(e.Requires.FeatureLevel).To(BeZero())
 		}
 		for _, e := range render("tables", same, "--feature-level-in-index") {
-			Expect(e.Requires.FeatureLevel).To(Equal(uint64(14)), "the glyph is a level 14 field")
+			Expect(e.Requires.FeatureLevel).To(Equal(contract.ActionsFeatureLevel), "the setup of the row events is a level 21 field")
 		}
 	})
 	It("writes the level the manifest needs when asked to", func() {

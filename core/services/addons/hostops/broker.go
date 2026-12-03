@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/modelsprobe"
 	"github.com/mudler/xlog"
 	"io"
@@ -68,6 +69,12 @@ type Call struct {
 	// has not committed. Nothing may then be changed. For credentials.,
 	// Credential holds what it will be allowed.
 	Uncommitted bool
+	// Chain is where the live request stands in a chain of reactions, from
+	// the host's record of it; the zero chain for a request no event caused.
+	Chain contract.EventChain
+	// Privacy is the privacy level of the call that the live request serves,
+	// from the same record. The HTTP context of a callback carries none.
+	Privacy privacy.Level
 	// ChatFiles is set when the call runs under the apply of a write tool
 	// that declares chatFiles, below the scope of the operation (see
 	// Spec.ChatFiles). ChatID then names the chat of that apply.
@@ -389,7 +396,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			return
 		}
 		got := b.inflight.find(addonID, req.OperationID)
-		env, binding, leased, live, chatFiles := got.env, got.binding, got.leased, got.ok, got.chatFiles
+		env, binding, leased, live := got.env, got.binding, got.leased, got.ok
 		// Only an ID the host holds nothing under is a background call. A
 		// request that expired, or that two actors share, is still a request.
 		var credential CredentialScope
@@ -409,10 +416,14 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			refuse(w, http.StatusForbidden, contract.HostScope, "not allowed for a background job")
 			return
 		}
+		if got.delivery && !DeliveryOps[req.Op] {
+			refuse(w, http.StatusForbidden, contract.HostScope, "not allowed while handling a delivered event")
+			return
+		}
 		// The apply of a write tool that declares chatFiles reaches the
 		// operations registered for it, and only for the chat it was made
 		// for. Every other request keeps the plain scope rule.
-		chatFiles = chatFiles && spec.ChatFiles && spec.Scope == "act" && env.Authority.Scope == "apply" && binding.Valid()
+		chatFiles := got.chatFiles && spec.ChatFiles && spec.Scope == "act" && env.Authority.Scope == "apply" && binding.Valid()
 		if !scopeAllows(env.Authority.Scope, spec.Scope) && !chatFiles {
 			refuse(w, http.StatusForbidden, contract.HostScope, "scope too low")
 			return
@@ -455,7 +466,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 		defer cancel()
 		call := Call{AddonID: addonID, OperationID: req.OperationID, ResourceID: env.Request.ResourceID, Scope: env.Authority.Scope,
-			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, ChatFiles: chatFiles}
+			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, Chain: got.chain, Privacy: got.privacy, ChatFiles: chatFiles}
 		result, err := b.run(ctx, spec, call)
 		answer(w, result, err)
 	})

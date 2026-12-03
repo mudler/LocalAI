@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/services/studio/internal/dberr"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 type triggerRow struct {
@@ -57,6 +58,13 @@ type triggerRow struct {
 	// watch. Unsized like Matches: the task defaults and the types of a valid
 	// rule, with JSON escaping, can exceed any small size.
 	Watch string
+	// Conditions, Fields and Capture are the JSON of the same fields of
+	// Trigger, empty when there are none.
+	Conditions string
+	DataFields string
+	Capture    string
+	// Setup is the JSON of Trigger.Setup, empty when there is none.
+	Setup string
 	// Reminder is the JSON of Trigger.Reminder. ParentID and ThingKey repeat
 	// its watch and key as columns: the unique index on them keeps one
 	// reminder per thing per watch across frontends. Both are NULL on any
@@ -89,6 +97,9 @@ type runRow struct {
 	Tokens    int
 	// Payload is the text of the event of an event run.
 	Payload string
+	// Trace and Hops place an event run in a chain of reactions.
+	Trace string `gorm:"size:200"`
+	Hops  int
 }
 
 func (runRow) TableName() string { return "studio_trigger_runs" }
@@ -108,7 +119,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("triggers: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&triggerRow{}, &runRow{}, &stateRow{}); err != nil {
+	if err := db.AutoMigrate(&triggerRow{}, &runRow{}, &stateRow{}, &eventCursorRow{}); err != nil {
 		return nil, fmt.Errorf("triggers: migrate: %w", err)
 	}
 	return &gormStore{db: db}, nil
@@ -126,7 +137,17 @@ func (r triggerRow) trigger() Trigger {
 		MinGap: time.Duration(r.MinGapNs), Reads: r.Reads, Writes: r.Writes, Widget: r.Widget, EstTokens: r.EstTokens,
 		Outcome: r.Outcome, OutcomeAt: utc(r.OutcomeAt), Touched: r.Touched, Change: changeOf(r.Change), Route: routeOf(r.Route), Acts: actsOf(r.Acts),
 		Source: r.Source, EventType: r.EventType, Matches: matchesOf(r.Matches), Secret: r.Secret,
+		Conditions: jsonOf[[]fields.Condition](r.Conditions), Fields: jsonOf[[]DataField](r.DataFields), Capture: jsonOf[*Capture](r.Capture), Setup: jsonOf[map[string]string](r.Setup),
 		Watch: watchOf(r.Watch), Reminder: reminderOf(r.Reminder, r.ReminderRev)}
+}
+
+// jsonOf reads a JSON column; an empty or broken value reads as none.
+func jsonOf[T any](raw string) T {
+	var v, none T
+	if raw == "" || json.Unmarshal([]byte(raw), &v) != nil {
+		return none
+	}
+	return v
 }
 
 func watchOf(raw string) *WatchRule {
@@ -220,6 +241,18 @@ func (s *gormStore) PutTrigger(ctx context.Context, t Trigger) error {
 		MinGapNs: int64(t.MinGap), Reads: t.Reads, Writes: t.Writes, Widget: t.Widget, EstTokens: t.EstTokens,
 		Outcome: t.Outcome, OutcomeAt: utc(t.OutcomeAt), Touched: t.Touched, Change: changeText(t.Change), Route: routeText(t.Route), Acts: strings.Join(t.Acts, ","),
 		Source: t.Source, EventType: t.EventType, Matches: matchesText(t.Matches), Secret: t.Secret}
+	if len(t.Conditions) > 0 {
+		row.Conditions = jsonText(t.Conditions)
+	}
+	if len(t.Fields) > 0 {
+		row.DataFields = jsonText(t.Fields)
+	}
+	if len(t.Setup) > 0 {
+		row.Setup = jsonText(t.Setup)
+	}
+	if t.Capture != nil {
+		row.Capture = jsonText(t.Capture)
+	}
 	if t.Watch != nil {
 		row.Watch = jsonText(t.Watch)
 	}
@@ -347,7 +380,7 @@ func (s *gormStore) EnabledTriggers(ctx context.Context) ([]Trigger, error) {
 
 func (r runRow) run() Run {
 	return Run{ID: r.ID, TriggerID: r.TriggerID, DueKey: r.DueKey, Due: utc(r.Due), Status: Status(r.Status),
-		Reason: r.Reason, ChatID: r.ChatID, File: r.File, Started: utc(r.Started), Ended: utc(r.Ended), Tokens: r.Tokens, Payload: r.Payload}
+		Reason: r.Reason, ChatID: r.ChatID, File: r.File, Started: utc(r.Started), Ended: utc(r.Ended), Tokens: r.Tokens, Payload: r.Payload, Trace: r.Trace, Hops: r.Hops}
 }
 
 // Claim inserts the run. The unique index on (trigger, due key) refuses a
@@ -369,7 +402,7 @@ func (s *gormStore) Claim(ctx context.Context, r Run) (bool, error) {
 		return false, fmt.Errorf("triggers: run %s already exists", r.ID)
 	}
 	row := runRow{ID: r.ID, TriggerID: r.TriggerID, DueKey: r.DueKey, Due: utc(r.Due), Status: string(r.Status),
-		Reason: r.Reason, ChatID: r.ChatID, File: r.File, Started: utc(r.Started), Ended: utc(r.Ended), Tokens: r.Tokens, Payload: r.Payload}
+		Reason: r.Reason, ChatID: r.ChatID, File: r.File, Started: utc(r.Started), Ended: utc(r.Ended), Tokens: r.Tokens, Payload: r.Payload, Trace: r.Trace, Hops: r.Hops}
 	err := s.db.WithContext(ctx).Create(&row).Error
 	if err == nil {
 		return true, nil
@@ -408,7 +441,24 @@ func (s *gormStore) SetRunStatus(ctx context.Context, r Run) error {
 	return nil
 }
 
-func (s *gormStore) AppendRunPayload(ctx context.Context, runID, payload string, keep int) error {
+func (s *gormStore) ClearRunPayload(ctx context.Context, runID string) error {
+	res := s.db.WithContext(ctx).Model(&runRow{}).Where("id = ?", runID).Update("payload", "")
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		var n int64
+		if err := s.db.WithContext(ctx).Model(&runRow{}).Where("id = ?", runID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+	}
+	return nil
+}
+
+func (s *gormStore) AppendRunPayload(ctx context.Context, runID, payload string, keep int, trace string, hops int) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row runRow
 		err := tx.Where("id = ? AND status = ?", runID, string(StatusQueued)).Take(&row).Error
@@ -418,8 +468,12 @@ func (s *gormStore) AppendRunPayload(ctx context.Context, runID, payload string,
 		if err != nil {
 			return err
 		}
+		set := map[string]any{"payload": MergePayload(row.Payload, payload, keep)}
+		if hops > row.Hops {
+			set["trace"], set["hops"] = trace, hops
+		}
 		res := tx.Model(&runRow{}).Where("id = ? AND status = ? AND payload = ?", runID, string(StatusQueued), row.Payload).
-			Update("payload", MergePayload(row.Payload, payload, keep))
+			Updates(set)
 		if res.Error != nil {
 			return res.Error
 		}

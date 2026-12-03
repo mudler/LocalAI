@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -158,8 +159,15 @@ func (c *Client) admitIn(p pool) (func(), error) {
 // request, replacing any value a caller put there. An add-on that declares a
 // feature level below contract.PrivacyFeatureLevel gets no field: its SDK
 // refuses a request with a field it does not know.
+//
+// It also sets the idempotency key that ctx carries, under the same rule for
+// contract.ActionsFeatureLevel.
 func (c *Client) withPrivacy(ctx context.Context, e *contract.Envelope) {
 	e.Request.Privacy = ""
+	e.Request.IdempotencyKey = ""
+	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
+		e.Request.IdempotencyKey = k
+	}
 	if c.featureLevel < contract.PrivacyFeatureLevel {
 		return
 	}
@@ -296,8 +304,9 @@ func (c *Client) health(ctx context.Context, r Registration) error {
 
 // begin records the envelope of a call for the host operation channel, with
 // the chat the call was made for when ctx carries one (hostops.WithBinding)
-// whether an add-on page made it (hostops.WithPageCall) and whether it is
-// the apply of a chat's write tool (hostops.WithChatFiles). The record stays
+// whether an add-on page made it (hostops.WithPageCall), whether it is
+// the apply of a chat's write tool (hostops.WithChatFiles), the chain of
+// reactions it stands at and its privacy level. The record stays
 // in the host's record: the envelope sent to the add-on is
 // the same with or without it. The returned function ends the record.
 func (c *Client) begin(ctx context.Context, env *contract.Envelope) func() {
@@ -396,6 +405,92 @@ func (c *Client) Connector(ctx context.Context, v contract.ConnectorRequest) (co
 	}
 	e := c.callIn(p, ctx, "/connector", nil, v, &r, v.CallTimeout())
 	return r, e
+}
+
+var _ contract.EventsRuntime = (*Client)(nil)
+
+// Events calls the /events route of an add-on that declares an event to
+// describe or to watch. Like Connector, the call is the host's own and
+// carries no envelope. The answer is checked against the declaration.
+func (c *Client) Events(ctx context.Context, v contract.EventsRequest) (contract.EventsResponse, error) {
+	var r contract.EventsResponse
+	if v.Op == contract.EventsDeliverOp {
+		return c.deliver(ctx, v)
+	}
+	d, ok := c.registration.Capabilities.FindEvent(v.Type)
+	if !ok {
+		return r, ErrNotSent
+	}
+	if err := v.Validate(d); err != nil {
+		return r, ErrNotSent
+	}
+	if e := c.callIn(poolCall, ctx, "/events", nil, v, &r, contract.EventsTimeout); e != nil {
+		return r, e
+	}
+	if err := r.Validate(v, d); err != nil {
+		return contract.EventsResponse{}, fmt.Errorf("%w: the answer to %s: %v", ErrRuntime, v.Op, err)
+	}
+	return r, nil
+}
+
+// deliver hands an event of another add-on to this one, which subscribes to
+// its type. Only an add-on of contract.ActionsFeatureLevel or higher gets it:
+// an older SDK does not know the op.
+func (c *Client) deliver(ctx context.Context, v contract.EventsRequest) (contract.EventsResponse, error) {
+	var r contract.EventsResponse
+	self := contract.Manifest{ID: c.registration.AddonID, Capabilities: c.registration.Capabilities}
+	if c.featureLevel < contract.ActionsFeatureLevel || v.Event == nil {
+		return r, ErrUndeliverable
+	}
+	// Each attempt gets an operation of its own, made here: the add-on may
+	// report what it did under it (hostops.DeliveryOps), and what it reports
+	// is one hop further in the chain of the delivered event. A caller's
+	// value is never kept.
+	ev := *v.Event
+	ev.OperationID = ""
+	v.Event = &ev
+	if v.ValidateDelivery(self) != nil {
+		return r, ErrUndeliverable
+	}
+	end, e := c.beginDelivery(ctx, &ev)
+	if e != nil {
+		return r, e
+	}
+	defer end()
+	if e := c.callIn(poolCall, ctx, "/events", nil, v, &r, contract.DeliverTimeout); e != nil {
+		return r, e
+	}
+	if err := r.Validate(v, contract.EventDeclaration{}); err != nil {
+		return contract.EventsResponse{}, fmt.Errorf("%w: the answer to %s: %v", ErrRuntime, v.Op, err)
+	}
+	return r, nil
+}
+
+// beginDelivery records the hand-over of ev for the host operation channel
+// and sets ev.OperationID. Without the actor of the emit (hostops.
+// WithDeliveryActor) the delivery has no operation: the add-on can report
+// nothing while it handles it.
+func (c *Client) beginDelivery(ctx context.Context, ev *contract.DeliveredEvent) (func(), error) {
+	actor, ok := hostops.DeliveryActorOf(ctx)
+	if c.inflight == nil || !ok || actor.UserID != ev.Owner {
+		return func() {}, nil
+	}
+	var nonce [12]byte
+	if _, e := rand.Read(nonce[:]); e != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRuntime, e)
+	}
+	op := "deliver-" + hex.EncodeToString(nonce[:])
+	env := contract.Envelope{
+		Request:   contract.Request{AddonID: c.registration.AddonID, Generation: c.registration.Generation, OperationID: op, Action: "read"},
+		Authority: contract.Authority{Actor: actor, Scope: "read", ExpiresAt: time.Now().Add(contract.DeliverTimeout + 5*time.Second)},
+	}
+	chain := contract.EventChain{Trace: ev.Trace, Hops: ev.Hops}.Next()
+	end, e := c.inflight.BeginDelivery(env, c.registration.Incarnation, chain, privacy.FromContext(ctx))
+	if e != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRuntime, e)
+	}
+	ev.OperationID = op
+	return end, nil
 }
 
 var (

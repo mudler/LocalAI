@@ -165,16 +165,18 @@ var _ = Describe("Tool consumer matrix", func() {
 			return strings.Contains(text, `"github.com/mudler/LocalAI/core/services/addons/tools"`) && !strings.HasPrefix(path, "core/services/addons/tools/")
 		})
 		Expect(importers).To(ConsistOf(
-			"core/application/addon_gateway.go",      // builds the provider from the owner gateway
-			"core/application/execution_binding.go",  // validates the selected qualified identity
-			"core/services/studio/actgate.go",        // records a call the unattended-run policy stopped
-			"core/services/studio/addonholds.go",     // asks for a held write in a messaging chat
-			"core/services/studio/addonoutcome.go",   // logs how a call ended
-			"core/services/studio/addontools.go",     // formats unavailable stand-in identities
-			"core/services/studio/capabilities.go",   // parses stand-in identities without dispatch
-			"core/services/studio/service.go",        // binds display-only progress to the invoking tool
-			"core/http/endpoints/mcp/addon_tools.go", // the one executor of the namespace
-			"core/http/endpoints/mcp/tools.go",       // refuses the namespace in MCP sessions
+			"core/application/addon_gateway.go",         // builds the provider from the owner gateway
+			"core/application/execution_binding.go",     // validates the selected qualified identity
+			"core/application/studio_workflow_addon.go", // runs the add-on step of a workflow as its owner
+			"core/services/studio/actgate.go",           // records a call the unattended-run policy stopped
+			"core/services/studio/addonholds.go",        // asks for a held write in a messaging chat
+			"core/services/studio/addonoutcome.go",      // logs how a call ended
+			"core/services/studio/addontools.go",        // formats unavailable stand-in identities
+			"core/services/studio/capabilities.go",      // parses stand-in identities without dispatch
+			"core/services/studio/service.go",           // binds display-only progress to the invoking tool
+			"core/services/studio/workflowcalls.go",     // records a call of an agent step that waits for approval
+			"core/http/endpoints/mcp/addon_tools.go",    // the one executor of the namespace
+			"core/http/endpoints/mcp/tools.go",          // refuses the namespace in MCP sessions
 		))
 	})
 

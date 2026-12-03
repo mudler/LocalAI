@@ -118,7 +118,7 @@ func hookAuthorized(secret string, h http.Header, body []byte, now time.Time) (h
 // hookEvent builds the event of a call that authenticated.
 func hookEvent(c echo.Context, scheme hookScheme, body []byte, now time.Time) triggers.Event {
 	h := c.Request().Header
-	ev := triggers.Event{Payload: body}
+	ev := triggers.Event{Payload: body, Hook: true, ContentType: h.Get("Content-Type")}
 	gh := h.Get("X-GitHub-Event")
 	switch {
 	case gh != "":
@@ -216,7 +216,18 @@ func (h *Handlers) TriggerHook(c echo.Context) error {
 		c.Response().Header().Set("Retry-After", "60")
 		return c.JSON(http.StatusTooManyRequests, map[string]string{"error": "too many events"})
 	}
-	run, err := host.PublishRun(ctx, t.ID, hookEvent(c, scheme, body, now))
+	ev := hookEvent(c, scheme, body, now)
+	if t.Capture.Waiting(now) {
+		taken, err := host.TakeCapture(ctx, t.ID, ev)
+		if err != nil {
+			xlog.Error("trigger test request failed", "trigger", t.ID, "error", err)
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "unavailable"})
+		}
+		if taken {
+			return c.JSON(http.StatusAccepted, map[string]string{"run": ""})
+		}
+	}
+	run, err := host.PublishRun(ctx, t.ID, ev)
 	switch {
 	case err == nil:
 		return c.JSON(http.StatusAccepted, map[string]string{"run": run.ID})

@@ -1,0 +1,8 @@
+{
+  "name": "the run goes on when the conditions hold",
+  "config": {
+    "when": [{"path": "message.from.address", "type": "text", "op": "matches", "value": "@example\\.com$"}]
+  },
+  "in": {"message": {"subject": "Hi", "from": {"name": "Sam", "address": "sam@example.com"}}},
+  "out": {"passed": {"message": {"subject": "Hi", "from": {"name": "Sam", "address": "sam@example.com"}}}}
+}

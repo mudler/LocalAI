@@ -98,7 +98,8 @@
       "Connections": "Koneksi",
       "Effective": "Tampilan efektif",
       "Uses": "Yang dapat digunakan",
-      "Plugins": "Plugin"
+      "Plugins": "Plugin",
+      "Ports": "Menerima dan memberi"
     },
     "name": "Name",
     "description": "Description",
@@ -175,7 +176,8 @@
       "memory": "Memori dan pengetahuan",
       "advanced": "Lanjutan",
       "connections": "Koneksi",
-      "effective": "Tampilan efektif"
+      "effective": "Tampilan efektif",
+      "automation": "Dalam otomatisasi"
     },
     "lead": {
       "identity": "Siapa agen ini dan bagaimana ia bersikap.",
@@ -183,7 +185,8 @@
       "memory": "Apa yang diingat agen dan apa yang bisa dicarinya.",
       "advanced": "Server tambahan dan ekspor.",
       "connections": "Koneksi mana yang boleh dipakai agen ini.",
-      "effective": "Apa yang bisa dilakukan agen ini sekarang."
+      "effective": "Apa yang bisa dilakukan agen ini sekarang.",
+      "automation": "Apa yang diterima dan diberikan agen saat menjadi langkah otomatisasi."
     },
     "header": {
       "unnamed": "Agen tanpa nama",
@@ -530,11 +533,11 @@
       "skipped": "Skipped"
     },
     "empty": {
-      "title": "No triggers yet",
-      "text": "A trigger starts a chat for you by itself: at a time, or when a file arrives in a folder. Each run is an ordinary chat that you can open.",
-      "step1": "Write what the chat should do.",
-      "step2": "Pick an agent, or a model, to run it.",
-      "step3": "Choose when it runs, or press Run now."
+      "title": "Belum ada otomatisasi",
+      "text": "Otomatisasi berjalan sendiri saat add-on melaporkan peristiwa, layanan memanggil alamat webhook-nya, atau waktu yang ditentukan tiba. Lalu ia menjalankan langkahnya: agen, aksi add-on, Filter, pesan. Setiap jalannya bisa dibuka.",
+      "step1": "Pilih pemicunya: peristiwa, panggilan webhook, atau waktu.",
+      "step2": "Tambahkan langkah yang dijalankan, seperti agen, Filter, atau pesan.",
+      "step3": "Simpan. Sejak itu ia berjalan sendiri."
     },
     "task": {
       "back": "Triggers",
@@ -1171,5 +1174,699 @@
     "disable_other": "Matikan {{count}} pemicu berkas yang memantau folder di luar folder baru ({{names}}).",
     "done": "{{name}} dipindahkan ke proyek barunya.",
     "doneOut": "{{name}} tidak lagi termasuk dalam proyek."
+  },
+  "automations": {
+    "title": "Otomatisasi",
+    "subtitle": "Saat sesuatu terjadi, agen Anda menanganinya dan Anda tetap memegang kendali.",
+    "new": "Otomatisasi baru",
+    "save": "Simpan otomatisasi",
+    "saved": "Tersimpan.",
+    "catalogFailed": "Tidak dapat membaca apa yang bisa dipakai otomatisasi",
+    "what": "Apa yang berubah",
+    "advanced": "Pengaturan lainnya",
+    "gap": "Jeda minimum antarjalan (detik)",
+    "prompt": "Apa yang harus dilakukan?",
+    "note": "Catatan (opsional)",
+    "remindPrompt": "Ingatkan saya tentang item ini.",
+    "autoName": "{{what}} saat {{when}}",
+    "sentence": "Saat {{when}}, {{what}}.",
+    "sentenceIf": "Saat {{when}}, hanya jika syarat terpenuhi, {{what}}.",
+    "when": {
+      "something": "sesuatu berubah",
+      "changes": "{{source}} berubah",
+      "webhook": "panggilan masuk",
+      "schedule": "waktunya tiba",
+      "file": "berkas masuk ke {{folder}}"
+    },
+    "doing": {
+      "agent": "minta {{agent}}",
+      "ask": "minta agen",
+      "remind": "ingatkan saya ({{offset}})",
+      "flow": "jalankan langkah-langkahnya"
+    },
+    "step": {
+      "when": "Kapan terjadi",
+      "data": "Data yang diterima",
+      "only": "Hanya jika…",
+      "what": "Apa yang dilakukan",
+      "takes": "Menerima",
+      "takesNone": "Langkah ini tidak menerima kolom.",
+      "gives": "Menghasilkan",
+      "fixed": "Ditetapkan di langkah.",
+      "from": "dari {{step}} › {{field}}",
+      "unlink": "Putuskan {{field}}",
+      "useField": "Pakai kolom untuk {{field}}",
+      "useFieldShort": "Pakai kolom dari…",
+      "mismatch": "Mendapat {{from}}, menerima {{to}}. Periksa kolom.",
+      "after": "Berjalan setelah {{step}}",
+      "unthen": "Jangan jalankan setelah {{step}}",
+      "goesTo": "Menuju {{steps}}",
+      "before": "Sebelum berjalan",
+      "timeLimit": "Hentikan langkah ini setelah",
+      "retries": "Jika gagal",
+      "test": "Uji langkah ini",
+      "testHint": "Menjalankan hanya langkah ini dengan data jalan terakhirnya, atau contoh kolomnya. Langkah yang akan mengubah sesuatu hanya menyebutkan apa yang akan dilakukan.",
+      "testSkip": "Jalur yang tidak diambil: {{paths}}",
+      "remove": "Hapus langkah",
+      "name": "Nama langkah (opsional)",
+      "nameHint": "Ditampilkan di grafik dan di setiap jalan. Biarkan kosong untuk memakai nama dari yang dijalankannya.",
+      "retryNone": "Jangan coba lagi",
+      "retryTimes_one": "Coba lagi sekali",
+      "retryTimes_other": "Coba lagi hingga {{count}} kali",
+      "otherPathPick": "Bidang lain…",
+      "otherPath": "Bidang dari {{step}}",
+      "otherPathEg": "result.sender.address",
+      "otherPathUse": "Gunakan",
+      "otherPathCancel": "Batal",
+      "otherPathHint": "Tulis jalur bidang dengan titik, misalnya result.sender.address. Bidang dari item sebuah daftar memberi daftar nilai-nilai itu. Langkah memeriksa nilainya saat berjalan; uji coba menunjukkan apa yang diberikan langkah."
+    },
+    "kind": {
+      "changes": {
+        "title": "Sesuatu berubah",
+        "text": "Add-on yang melaporkan perubahan"
+      },
+      "webhook": {
+        "title": "Panggilan masuk",
+        "text": "Layanan memanggil alamat Anda"
+      },
+      "schedule": {
+        "title": "Waktu tertentu",
+        "text": "Pada jadwal tertentu"
+      },
+      "file": {
+        "title": "Berkas masuk",
+        "text": "Di folder pilihan Anda"
+      }
+    },
+    "caller": {
+      "label": "Siapa yang akan memanggil?",
+      "repohook": {
+        "title": "GitHub",
+        "text": "Webhook repositori yang ditandatangani GitHub"
+      },
+      "bearer": {
+        "title": "Skrip atau layanan lain",
+        "text": "Mengirim rahasia sebagai token bearer"
+      },
+      "signed": {
+        "title": "Sesuatu yang menandatangani dengan stempel waktu",
+        "text": "HMAC dari waktu dan isi"
+      }
+    },
+    "secret": {
+      "label": "Rahasia penanda tangan",
+      "generate": "Buatkan untuk saya",
+      "own": "Pakai rahasia dari layanan",
+      "min": "Minimal {{count}} karakter.",
+      "once": "Ditampilkan sekali setelah disimpan."
+    },
+    "addressLater": "Alamat didapat setelah disimpan.",
+    "reach": {
+      "localTitle": "Ini tampaknya alamat jaringan rumah.",
+      "local": "Layanan di internet publik tidak bisa memanggilnya. Beri server alamat publik (tunnel atau reverse proxy dengan HTTPS), atau panggil dari jaringan yang sama.",
+      "public": "Pengirim harus bisa menjangkau server ini. Layanan internet tidak bisa memanggil LocalAI yang hanya ada di jaringan rumah: perlu alamat publik, seperti tunnel atau reverse proxy."
+    },
+    "setup": {
+      "title": "Siapkan pemanggil",
+      "repo1": "Di repositori: Settings, Webhooks, Add webhook.",
+      "repo2": "Payload URL: alamat otomatisasi ini.",
+      "repo3": "Content type: application/json.",
+      "repo4": "Secret: rahasia penanda tangan.",
+      "repo5": "Pilih event, biarkan Active menyala, lalu simpan.",
+      "repoNote": "GitHub menandatangani tiap panggilan dengan X-Hub-Signature-256.",
+      "example": "Contoh panggilan",
+      "addressLater": "(alamat, setelah disimpan)",
+      "yourSecret": "(rahasia Anda)",
+      "clock": "Stempel waktu harus selisih maksimal 5 menit dari jam server."
+    },
+    "data": {
+      "from": "Asal kolom",
+      "paste": "Tempel contoh",
+      "test": "Permintaan uji",
+      "hand": "Manual",
+      "sample": "Contoh",
+      "sampleHint": "Tempel yang akan dikirim pengirim. Kolom dibaca darinya.",
+      "read": "Baca kolom",
+      "testLater": "Tersedia setelah disimpan, saat alamat sudah ada.",
+      "none": "Belum ada kolom.",
+      "path": "Jalur kolom",
+      "type": "Tipe",
+      "required": "Wajib",
+      "add": "Tambah kolom",
+      "remove": "Hapus kolom {{path}}",
+      "example": "mis. {{value}}",
+      "pickFirst": "Pilih dulu apa yang terjadi, datanya muncul di sini.",
+      "error": {
+        "json": "Contoh belum bisa dibaca.",
+        "object": "Pakai objek dengan minimal satu kolom."
+      }
+    },
+    "types": {
+      "text": "teks",
+      "number": "angka",
+      "time": "waktu",
+      "yesno": "ya/tidak",
+      "list": "daftar",
+      "record": "rekaman",
+      "any": "Apa saja"
+    },
+    "only": {
+      "add": "Tambah syarat",
+      "field": "Kolom",
+      "operator": "Operator",
+      "value": "Nilai",
+      "pattern": "Pola",
+      "remove": "Hapus syarat",
+      "ignoreCase": "Abaikan huruf besar",
+      "isNot": "“bukan” juga mensyaratkan kolomnya ada.",
+      "help": "Menentukan apakah berjalan. Kosong: selalu.",
+      "none": "Jadwal dan berkas selalu dijalankan."
+    },
+    "ops": {
+      "is": "adalah",
+      "is_not": "bukan",
+      "contains": "memuat",
+      "starts_with": "diawali",
+      "matches": "cocok pola",
+      "eq": "=",
+      "ne": "≠",
+      "gt": ">",
+      "ge": "≥",
+      "lt": "<",
+      "le": "≤",
+      "is_yes": "ya",
+      "is_no": "tidak",
+      "before": "sebelum",
+      "after": "sesudah",
+      "within_last": "dalam terakhir",
+      "within_next": "dalam berikutnya",
+      "empty": "kosong",
+      "exists": "ada",
+      "not_exists": "tidak ada"
+    },
+    "verdict": {
+      "empty": "Tulis pola.",
+      "invalid": "Pola tidak valid.",
+      "unsupported": "Lookaround dan referensi balik tidak didukung (RE2).",
+      "noSample": "Valid. Tidak ada contoh untuk diuji.",
+      "matches": "Cocok dengan contoh.",
+      "noMatch": "Tidak cocok dengan contoh."
+    },
+    "do": {
+      "ask": {
+        "title": "Minta agen",
+        "text": "Bekerja lalu melapor"
+      },
+      "remind": {
+        "title": "Ingatkan saya",
+        "text": "Catatan sebelum item",
+        "unavailable": "Untuk item yang berwaktu"
+      },
+      "flow": {
+        "title": "Jalankan beberapa langkah",
+        "text": "Susun sebagai grafik: agen, alat add-on, jalur, dan pesan."
+      }
+    },
+    "problem": {
+      "source": "Pilih apa yang berubah.",
+      "oneType": "Pilih satu perubahan.",
+      "secret": "Rahasia minimal {{count}} karakter.",
+      "prompt": "Tulis apa yang harus dilakukan.",
+      "pickType": "Pilih satu peristiwa: add-on ini diperiksa satu per satu.",
+      "setup": "Pilih {{name}}."
+    },
+    "plan": {
+      "reads": "Yang dibaca saat jalan",
+      "writes": "Berkas yang ditulis",
+      "widget": "Widget Beranda yang menampilkannya"
+    },
+    "created": {
+      "on": "Sudah aktif. Panggil di sini.",
+      "off": "Tersimpan, belum aktif. Ini alamatnya.",
+      "address": "Alamat",
+      "shownOnce": "Hanya ditampilkan sekali. Simpan sekarang.",
+      "offNote": "Nonaktif, panggilan ditolak. Aktifkan untuk menerima.",
+      "wait": "Tunggu permintaan uji",
+      "waiting": "Menunggu permintaan ke alamat ini. Disimpan dan tidak menjalankan apa pun.",
+      "stop": "Berhenti",
+      "received": "Permintaan uji diterima. Kolomnya:",
+      "keep": "Simpan kolom ini",
+      "kept": "Kolom disimpan"
+    },
+    "list": {
+      "filter": "Saring menurut status",
+      "noneWithStatus": "Tidak ada otomatisasi berstatus ini.",
+      "shape": "Pemicu, lalu {{what}}",
+      "on": "Aktif",
+      "off": "Nonaktif",
+      "acts": "Dapat mengubah sesuatu sendiri",
+      "steps": "Beberapa langkah",
+      "stepCount_one": "{{count}} langkah",
+      "stepCount_other": "{{count}} langkah",
+      "byHand": "Berjalan saat Anda memulainya.",
+      "byHandShort": "Manual",
+      "problems_one": "{{count}} masalah",
+      "problems_other": "{{count}} masalah",
+      "edit": "Edit",
+      "runs": "Jalan",
+      "hasProblems": "{{name}} memiliki masalah. Buka untuk memperbaikinya.",
+      "approvalsOff": "Berjalan tanpa bertanya"
+    },
+    "does": {
+      "ask": "agen",
+      "remind": "pengingat",
+      "flow": "beberapa langkah"
+    },
+    "status": {
+      "all": "Semua",
+      "on": "Aktif",
+      "paused": "Dijeda",
+      "needs_attention": "Perlu perhatian"
+    },
+    "untitled": "Otomatisasi tanpa judul",
+    "flow": {
+      "prompt": "Menjalankan langkah-langkah otomatisasi ini.",
+      "note": "Setelah disimpan, editor terbuka dengan awal dan langkah pertama. Tambahkan langkah lain di sana. Tetap nonaktif sampai Anda mengaktifkannya.",
+      "agent": "Langkah pertama: agen (opsional)",
+      "instructions": "Apa yang harus dilakukan agen pertama? (opsional)"
+    },
+    "groups": {
+      "limits": "Seberapa sering boleh berjalan",
+      "limitsHint": "Menghentikan otomatisasi yang terlalu sering dimulai.",
+      "cap": "Maksimal jalan per hari",
+      "runLimit": "Hentikan setiap jalan setelah",
+      "limitsMore": "Biarkan kotak kosong untuk memakai bawaan.",
+      "acts": "Yang boleh dilakukan sendiri",
+      "actsHint": "Tanpa ini, hanya bisa membaca dan menjawab. Beri hanya yang diperlukan.",
+      "answer": "Ke mana jawaban dikirim",
+      "answerHint": "Kotak masuk Anda, atau kanal yang sudah Anda setujui.",
+      "files": "Berkas dan widget Beranda",
+      "filesHint": "Opsional: yang dibaca, tempat menulis, dan yang ditampilkan Beranda Anda.",
+      "readsPlaceholder": "/Notes/inbox.md",
+      "writesPlaceholder": "/Reports/daily.md",
+      "widgetPlaceholder": "/Reports/daily.md"
+    },
+    "kinds": {
+      "start": "Awal",
+      "agent": "Agen",
+      "addon": "Add-on",
+      "paths": "Jalur",
+      "send": "Kirim pesan",
+      "inbox": "Kirim ke Kotak masuk",
+      "remind": "Ingatkan saya",
+      "unknown": "Langkah",
+      "filter": "Filter"
+    },
+    "add": {
+      "agent": "Salah satu agen Anda mengolah data",
+      "addon": "Alat dari add-on membaca atau mengubah sesuatu",
+      "paths": "Pilih satu arah atau lainnya, menurut syarat",
+      "send": "Pesan ke kanal yang sudah Anda setujui",
+      "inbox": "Satu baris di Kotak masuk Anda",
+      "filter": "Lanjut hanya jika syarat terpenuhi, atau simpan item daftar yang cocok"
+    },
+    "agent": {
+      "which": "Agen yang mana",
+      "pick": "Pilih agen",
+      "instructions": "Instruksi tambahan (opsional)",
+      "promptHint": "Agen menerimanya bersama data setiap jalan.",
+      "placeholderHint": "Tulis {name} untuk memasukkan kolom ke teks. Masing-masing menjadi kolom yang diterima langkah ini.",
+      "send": "Dapat mengirim pesan sendiri",
+      "sendTo": "Boleh mengirim ke: {{channels}}.",
+      "sendNone": "Anda belum memiliki kanal yang disetujui. Setujui satu di koneksi aplikasi obrolan.",
+      "outsideTitle": "Teks dari luar sampai ke agen ini",
+      "outside": "Agen ini membaca konten yang ditulis orang lain, seperti email, panggilan webhook, atau add-on yang dipakainya. Teks di dalamnya bisa mengarahkan apa yang dikirim agen. Langkah Kirim pesan lebih aman.",
+      "addonsTitle": "Apa yang boleh dilakukan lewat add-on-nya",
+      "addonAct": "Bertindak lewat {{addon}}",
+      "addonsHint": "Tanpa ini agen hanya membaca. Dengan ini, setiap panggilan yang dapat mengirim atau menghapus menunggu persetujuan."
+    },
+    "addon": {
+      "tool": "Alat",
+      "pick": "Pilih alat",
+      "none": "Tidak ada add-on terpasang yang memiliki alat untuk otomatisasi.",
+      "reads": "Alat ini hanya membaca.",
+      "changes": "Alat ini dapat mengubah, mengirim, atau menghapus. Otomatisasi memerlukan izin.",
+      "args": "Argumen",
+      "argsHint": "Ketik nilai untuk menetapkannya di langkah. Tulis {nama} dalam teks untuk mengisinya dari bidang langkah sebelumnya, misalnya “Halo {name}”. Biarkan kosong untuk menghubungkan bidang dari langkah sebelumnya.",
+      "fromStep": "Dari langkah sebelumnya",
+      "fromStepEg": "Dari langkah sebelumnya, mis. {{value}}",
+      "yes": "Ya",
+      "no": "Tidak",
+      "badJson": "Periksa tanda kurung dan tanda kutip nilai ini.",
+      "badNumber": "Tulis angka."
+    },
+    "paths": {
+      "label": "Jalur {{n}}",
+      "labelName": "Nama jalur {{n}}",
+      "remove": "Hapus jalur {{n}}",
+      "match": "Syarat mana yang harus terpenuhi",
+      "all": "Semua",
+      "any": "Salah satu",
+      "add": "Tambah jalur",
+      "else": "Selain itu: jalur saat tidak ada yang lain cocok",
+      "elseShort": "Selain itu",
+      "every": "Ikuti setiap jalur yang cocok",
+      "everyHint": "Secara bawaan, jalan hanya mengikuti jalur cocok pertama.",
+      "help": "Setiap jalur meneruskan yang masuk ke langkah yang Anda sambungkan."
+    },
+    "send": {
+      "to": "Kirim ke",
+      "pick": "Pilih kanal",
+      "gone": "{{channel}} (tidak lagi disetujui)",
+      "approved": "Hanya kanal yang Anda setujui yang tercantum.",
+      "noChannels": "Anda belum memiliki kanal yang disetujui. Setujui satu di koneksi aplikasi obrolan.",
+      "text": "Pesan",
+      "textPlaceholder": "Pemesanan baru dari {name}"
+    },
+    "inbox": {
+      "title": "Judul",
+      "titlePlaceholder": "Pemesanan baru: {kind}",
+      "message": "Pesan (opsional)"
+    },
+    "each": {
+      "on": "Jalankan sekali untuk tiap item",
+      "list": "Daftar",
+      "pick": "Pilih daftar",
+      "cap": "Maksimal",
+      "parallel": "Sekaligus",
+      "onFail": "Jika satu item gagal",
+      "stop": "Hentikan jalan",
+      "continue": "Lanjutkan dengan item lain"
+    },
+    "graph": {
+      "label": "Langkah otomatisasi",
+      "add": "Tambah langkah",
+      "tidy": "Rapikan",
+      "then": "Lalu: seret untuk menjalankan langkah lain setelah ini",
+      "unlinked": "Tidak tersambung",
+      "each": "Untuk tiap {{field}}",
+      "problems_one": "{{count}} masalah",
+      "problems_other": "{{count}} masalah",
+      "refused": {
+        "start": "Awal tidak menerima apa pun. Sambungkan ke langkah setelahnya.",
+        "self": "Langkah tidak bisa mengikuti dirinya sendiri.",
+        "loop": "Itu akan membuat putaran. Jalan tidak pernah kembali ke langkah sebelumnya.",
+        "same": "Langkah ini sudah tersambung seperti itu.",
+        "missing": "Langkah itu sudah tidak ada."
+      },
+      "zoomIn": "Perbesar",
+      "zoomOut": "Perkecil",
+      "fit": "Paskan langkah ke tampilan",
+      "approval_asks": "Bertanya dulu",
+      "approval_skipped": "Tidak ada yang ditanya"
+    },
+    "problems": {
+      "heading": "Masalah",
+      "none": "Tidak ada masalah.",
+      "title_one": "{{count}} masalah",
+      "title_other": "{{count}} masalah"
+    },
+    "problemCodes": {
+      "local_unconnected": "tidak tersambung ke langkah sebelumnya.",
+      "local_no_agent": "tidak memiliki agen.",
+      "local_agent_gone": "memakai agen yang sudah tidak ada.",
+      "local_no_tool": "tidak memiliki alat.",
+      "local_input_unlinked": "memerlukan nilai untuk {{field}}.",
+      "local_no_prompt": "memerlukan instruksi: apa yang harus dilakukan?",
+      "local_secret": "Rahasia Anda sendiri minimal 16 karakter.",
+      "local_folder": "Folder itu tidak boleh dipakai agen.",
+      "graph_loop": "Langkah-langkah membentuk putaran.",
+      "step_bad_config": "memiliki pengaturan yang tidak valid.",
+      "link_type": "mendapat kolom bertipe lain di {{field}}.",
+      "link_no_input": "memerlukan nilai untuk {{field}}.",
+      "link_unknown_field": "membaca kolom yang tidak diberikan langkah sebelumnya.",
+      "link_unknown_input": "mendapat kolom yang tidak diterimanya.",
+      "link_input_twice": "mendapat {{field}} dari dua langkah.",
+      "each_no_field": "berjalan untuk tiap item tetapi tidak memiliki daftar.",
+      "each_unlinked": "berjalan untuk tiap item dari daftar yang tidak tersambung.",
+      "start_unknown": "Awal sudah tidak ada.",
+      "start_unavailable": "Add-on untuk awal tidak tersedia.",
+      "paths_none": "tidak memiliki jalur.",
+      "paths_no_condition": "memiliki jalur tanpa syarat.",
+      "paths_bad_condition": "memiliki syarat yang tidak valid.",
+      "send_no_connection": "tidak memiliki kanal tujuan.",
+      "inbox_no_title": "memerlukan judul.",
+      "local_one_type": "Pilih satu perubahan.",
+      "local_pick_type": "Pilih satu peristiwa untuk awal.",
+      "local_setup": "Pilih {{field}} untuk awal.",
+      "step_bad_retry": "“{{step}}” dicoba ulang lebih sering daripada yang diizinkan server. Pilih lebih sedikit percobaan.",
+      "filter_no_condition": "tidak punya syarat.",
+      "filter_bad_condition": "punya syarat yang tidak valid.",
+      "filter_bad_items": "menyebut daftarnya dengan jalur yang tidak valid.",
+      "filter_too_many": "punya lebih dari 20 syarat."
+    },
+    "about": {
+      "description": "Deskripsi (opsional)",
+      "permissions": "Yang boleh dilakukan sendiri",
+      "noActs": "Tidak ada: hanya membaca dan menjawab.",
+      "actSend": "Mengirim pesan ke kanal yang Anda setujui",
+      "actAddon": "Mengubah sesuatu dengan {{addon}}",
+      "actsHint": "Ini mengikuti langkah-langkahnya. Anda memberikannya saat mengaktifkan.",
+      "runs": "Jalan",
+      "keep": "Simpan detail setiap jalan",
+      "keep0": "Jangan simpan",
+      "keep86400": "Selama 24 jam",
+      "keep604800": "Selama seminggu",
+      "keep2592000": "Selama 30 hari",
+      "keepHint": "Detail adalah apa yang diterima dan dihasilkan tiap langkah. Daftar jalan tetap ada.",
+      "timeout": "Hentikan jalan setelah",
+      "parallel": "Langkah pada saat bersamaan",
+      "timeoutHint": "Jalan yang masih berlangsung saat itu akan dihentikan dan dihitung gagal.",
+      "parallelDefault": "Bawaan ({{value}})",
+      "parallelHint": "Langkah di jalur berbeda, dan item dari langkah yang berjalan sekali untuk tiap item, berjalan berdampingan hingga sebanyak ini.",
+      "project": "Proyek",
+      "noProject": "Tanpa proyek",
+      "projectHint": "Halaman proyek mencantumkan otomatisasi ini, dan langkah dapat bertanya kepada anggota proyek sebelum berjalan.",
+      "approvalsOff_one": "Persetujuan dimatikan di server ini: 1 langkah berjalan tanpa bertanya kepada siapa pun.",
+      "approvalsOff_other": "Persetujuan dimatikan di server ini: {{count}} langkah berjalan tanpa bertanya kepada siapa pun."
+    },
+    "form": {
+      "editInGraph": "Edit di grafik",
+      "moreSteps": "Tambah langkah lain di grafik"
+    },
+    "editor": {
+      "tabs": "Edit atau jalan",
+      "edit": "Edit",
+      "runs": "Jalan",
+      "views": "Tampilan",
+      "graph": "Grafik",
+      "form": "Formulir",
+      "more": "Tindakan lainnya",
+      "about": "Tentang otomatisasi ini",
+      "delete": "Hapus",
+      "deleteTitle": "Hapus otomatisasi ini?",
+      "deleteBody": "\"{{name}}\" dan semua jalannya akan dihapus. Tidak bisa dibatalkan.",
+      "deleted": "Otomatisasi dihapus.",
+      "testRun": "Jalan uji",
+      "save": "Simpan",
+      "saved": "Tersimpan.",
+      "started": "Dimulai. Jalannya muncul di Jalan.",
+      "on": "Aktif",
+      "off": "Nonaktif",
+      "draft": "Draf",
+      "turnOn": "Aktifkan",
+      "turnOff": "Nonaktifkan",
+      "watch": "Pantau",
+      "reminders": "Pengingat",
+      "byHand": "Alur kerja ini tidak memiliki awal: hanya berjalan saat Anda memulainya dengan Jalan uji.",
+      "byHandTitle": "Manual",
+      "becomesWorkflow": "Saat disimpan, otomatisasi ini memiliki beberapa langkah. Tetap nonaktif sampai Anda mengaktifkannya.",
+      "becomesWorkflowOn": "Saat disimpan, otomatisasi ini mendapat beberapa langkah dan tetap menyala. Jika ada langkah yang bermasalah, tidak ada yang berubah sampai Anda memperbaikinya.",
+      "skipping": "Langkah-langkah nonaktif, jadi setiap awal dilewati. Aktifkan otomatisasi atau perbaiki masalahnya.",
+      "hasProblems": "Perbaiki masalahnya dulu.",
+      "conflict": "Seseorang mengubah otomatisasi ini sejak Anda membukanya. Muat ulang halaman untuk melihat versi baru.",
+      "loadFailed": "Tidak dapat membuka otomatisasi ini",
+      "missingTitle": "Otomatisasi tidak ditemukan",
+      "missing": "Mungkin sudah dihapus. Kembali ke daftar otomatisasi.",
+      "export": "Ekspor",
+      "exported": "Diekspor. Rahasia, data contoh, dan riwayat tidak ada dalam berkas. Baca sebelum membagikannya.",
+      "fixFirst": "Otomatisasi ini menyala. Perbaiki dulu masalah pada langkahnya: sampai saat itu otomatisasi tetap berjalan seperti sebelumnya."
+    },
+    "runs": {
+      "list": "Jalan",
+      "failed": "Tidak dapat membaca daftar jalan",
+      "noneTitle": "Belum ada jalan",
+      "none": "Tekan Jalan uji untuk mencobanya sekarang.",
+      "byHand": "Dimulai oleh Anda",
+      "byStart": "Dimulai oleh awalnya",
+      "view": "Tampilkan jalan sebagai",
+      "graph": "Grafik",
+      "table": "Tabel",
+      "stop": "Hentikan",
+      "again": "Jalankan lagi",
+      "waiting": "Jalan ini menunggu Anda. Jawab di Kotak masuk Anda.",
+      "waitingStep": "Menunggu Anda.",
+      "step": "Langkah",
+      "what": "Yang terjadi",
+      "statusCol": "Status",
+      "when": "Kapan",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} item",
+      "skipped": "Jalur yang tidak diambil: {{paths}}",
+      "notReached": "Jalan tidak sampai ke langkah ini.",
+      "stepFailed": "Langkah ini gagal",
+      "openChat": "Buka obrolan agen",
+      "input": "Diterima",
+      "output": "Dihasilkan",
+      "noDetails": "Detail jalan ini tidak disimpan.",
+      "what_done": "Selesai.",
+      "what_running": "Berjalan…",
+      "what_queued": "Menunggu mulai.",
+      "what_waiting": "Menunggu Anda.",
+      "what_skipped": "Dilewati.",
+      "what_stopped": "Dihentikan.",
+      "status": {
+        "queued": "Dalam antrean",
+        "running": "Berjalan",
+        "waiting": "Menunggu Anda",
+        "done": "Selesai",
+        "failed": "Gagal",
+        "skipped": "Dilewati",
+        "stopped": "Dihentikan"
+      }
+    },
+    "sender": {
+      "title": "Beri nama pengirim (opsional)",
+      "hint": "Label opsional untuk panggilan ke alamat ini. Biarkan kosong untuk webhook biasa.",
+      "name": "Nama pengirim",
+      "type": "Jenis peristiwa"
+    },
+    "approvalsOff": {
+      "title": "Persetujuan dimatikan di server ini.",
+      "body": "Administrator mematikan persetujuan: otomasi mengirim dan menghapus tanpa bertanya dulu kepada siapa pun. Setiap langkah yang berjalan seperti ini tercatat di log run-nya."
+    },
+    "duration": {
+      "default": "Bawaan ({{value}})",
+      "seconds_one": "{{count}} detik",
+      "seconds_other": "{{count}} detik",
+      "minutes_one": "{{count}} menit",
+      "minutes_other": "{{count}} menit",
+      "hours_one": "{{count}} jam",
+      "hours_other": "{{count}} jam"
+    },
+    "eventSetup": {
+      "optional": "(opsional)",
+      "loading": "Membaca daftar…",
+      "pick": "Pilih…",
+      "connectionFirst": "Pilih koneksi terlebih dahulu.",
+      "noConnection": "Anda belum punya koneksi untuk ini.",
+      "addConnection": "Tambah koneksi",
+      "describeFailed": "Pilihan tidak dapat dibaca: {{message}}",
+      "retry": "Coba lagi"
+    },
+    "import": {
+      "openDialog": "Impor",
+      "title": "Impor otomatisasi",
+      "file": "Atau pilih berkas",
+      "paste": "Tempel isi berkas",
+      "unreadable": "Ini bukan berkas otomatisasi.",
+      "note": "Otomatisasi masuk dalam keadaan mati. Rahasia, izin, dan koneksi tidak ada dalam berkas; berikan lagi.",
+      "run": "Impor",
+      "done": "Diimpor. Keadaannya mati.",
+      "open": "Buka",
+      "close": "Tutup",
+      "missingAgents": "Agen yang tidak ada di server ini: {{names}}. Pilih yang lain sebelum menyalakannya.",
+      "missingAddons": "Add-on belum terpasang: {{names}}.",
+      "webhook": "Webhook mendapat alamat dan rahasia baru.",
+      "summary_one": "{{name}}: {{count}} langkah",
+      "summary_other": "{{name}}: {{count}} langkah",
+      "problems_one": "{{count}} hal perlu diperiksa sebelum bisa dinyalakan.",
+      "problems_other": "{{count}} hal perlu diperiksa sebelum bisa dinyalakan."
+    },
+    "ask": {
+      "on": "Tanya sebelum dijalankan",
+      "stepCan": "Langkah ini dapat mengirim atau menghapus.",
+      "agentCan": "Agen ini dapat mengirim atau menghapus lewat add-on-nya.",
+      "who": "Tanya ke",
+      "whoOwner": "Anda",
+      "whoProject": "Siapa pun di proyek",
+      "whoOwnerHint": "Hanya Anda yang dapat menjawab.",
+      "whoProjectHint": "Anda dan semua orang yang dapat menulis di proyek. Jawaban pertama sudah cukup.",
+      "noProject": "Untuk bertanya ke orang-orang di proyek, pilih proyeknya di Tentang otomatisasi ini.",
+      "wait": "Tunggu",
+      "wait3600": "1 jam",
+      "wait14400": "4 jam",
+      "wait86400": "1 hari",
+      "wait259200": "3 hari",
+      "late": "Jika tidak ada yang menjawab",
+      "lateSkip": "Jangan jalankan",
+      "lateStop": "Hentikan proses dan beri tahu saya",
+      "message": "Pesan",
+      "messageHint": "Apa yang perlu diperiksa sebelum menyetujui",
+      "canEdit": "Bisa diedit sebelum disetujui",
+      "onReject": "Jika ditolak, teruskan alasan saya (keluaran “jika ditolak”)",
+      "rejectedPort": "jika ditolak",
+      "waits": "Permintaan menunggu di Kotak Masuk Anda. Anda melihat apa yang akan dilakukan langkah ini sebelum berjalan.",
+      "agentWaits": "Setiap panggilan yang mengirim atau menghapus menunggu di Kotak Masuk Anda, beserta apa yang ingin dilakukan agen. Penolakan mengakhiri langkah ini.",
+      "skipped": "Persetujuan dimatikan di server ini: langkah ini berjalan tanpa bertanya kepada siapa pun.",
+      "off": "Mati: langkah berjalan tanpa bertanya kepada siapa pun. Nyalakan untuk menyetujui setiap jalannya langkah ini terlebih dahulu.",
+      "outsideTitle": "Teks dari luar bisa sampai ke langkah yang mengirim atau menghapus",
+      "outside": "Langkah ini dapat mengirim atau menghapus, dan dapat membaca apa yang ditulis orang lain, seperti email, panggilan webhook, atau data add-on. Langkah ini berjalan tanpa bertanya dulu. Tambahkan langkah Filter sebelumnya, atau nyalakan persetujuannya."
+    },
+    "filter": {
+      "mode": "Yang disaring",
+      "modeRun": "Eksekusi",
+      "modeItems": "Item sebuah daftar",
+      "list": "Daftar",
+      "listHint": "Jalur daftar, misalnya result.messages. Syarat lalu menguji tiap item, dengan jalur di dalam item; gunakan value untuk daftar teks atau angka.",
+      "helpRun": "Jika syarat terpenuhi, eksekusi berlanjut dan meneruskan yang masuk. Jika tidak, langkah sesudahnya dilewati.",
+      "helpItems": "Langkah memberi item yang cocok dan jumlahnya. Jika tidak ada yang cocok, langkah sesudahnya dilewati."
+    },
+    "start": {
+      "remindersKept": "Pengingat yang dipasang oleh pemantauan tetap berjalan seperti sebelumnya.",
+      "insteadOfChat": "Item baru menjalankan langkah-langkah ini, bukan obrolan dengan model.",
+      "moved": "Jalankan juga saat hanya waktunya berubah",
+      "movedHint": "Saat item hanya pindah ke waktu lain, pemantauan memindahkan pengingatnya tanpa menjalankan model. Jika ini aktif, langkah-langkahnya juga berjalan."
+    },
+    "templates": {
+      "title": "Atau mulai dari templat",
+      "use": "Gunakan",
+      "morning": {
+        "name": "Rencana pagi",
+        "text": "Setiap hari kerja pukul 08:00, agen menulis rencana harian Anda.",
+        "prompt": "Lihat apa yang saya punya hari ini dan tulis rencana singkat untuk hari saya, yang terpenting lebih dulu."
+      },
+      "files": {
+        "name": "Rapikan berkas baru",
+        "text": "Saat berkas masuk ke folder, agen membacanya dan memberi tahu Anda isinya.",
+        "prompt": "Baca berkas baru itu. Jelaskan dalam dua baris apa isinya dan apa yang harus saya lakukan."
+      },
+      "intake": {
+        "name": "Permintaan dari formulir",
+        "text": "Panggilan masuk ke alamat web; langkah-langkah memeriksanya, agen menanganinya, dan Anda mendapat satu baris di Kotak Masuk.",
+        "prompt": "Baca permintaannya dan tulis jawaban singkat yang bisa saya periksa."
+      }
+    }
+  },
+  "admin": {
+    "workflows": "Alur kerja ({{count}})",
+    "noneWorkflows": "Tidak ada alur kerja.",
+    "steps_one": "{{count}} langkah",
+    "steps_other": "{{count}} langkah"
+  },
+  "ports": {
+    "takes": "Menerima",
+    "gives": "Memberi",
+    "takesHint": "Setiap bidang adalah input langkah, diisi oleh bidang dari langkah sebelumnya. Tanpa bidang, langkah memakai placeholder {name} dari instruksinya.",
+    "givesHint": "Agen menjawab dengan setiap bidang, dan langkah berikutnya bisa memakainya. Tanpa bidang, agen memberi satu teks, answer.",
+    "name": "Nama",
+    "namePh": "topik",
+    "type": "Jenis",
+    "items": "Jenis item",
+    "label": "Label",
+    "labelPh": "Isinya (opsional)",
+    "remove": "Hapus {{name}}",
+    "add": "Tambah bidang",
+    "summary": "Menerima {{takes}}, memberi {{gives}}",
+    "summaryNone": "Placeholder-nya dan satu jawaban"
+  },
+  "usedBy": {
+    "title": "Dipakai oleh otomatisasi",
+    "none": "Tidak ada otomatisasi dengan langkah agen ini.",
+    "step": "Satu langkah otomatisasi ini",
+    "deleteTitle": "Hapus {{name}}?",
+    "deleteAsk_one": "Otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
+    "deleteAsk_other": "{{count}} otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
+    "deleteAnyway": "Tetap hapus"
   }
 }

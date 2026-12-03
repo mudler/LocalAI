@@ -324,7 +324,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -374,7 +376,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -424,7 +428,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -474,7 +480,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -524,7 +532,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "discord"
   name: Discord
   description: "Bind a Discord bot to one of your saved agents, so people can talk to it from Discord."
@@ -1735,7 +1745,9 @@
     - "read-attachment"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1781,7 +1793,9 @@
     - "read-attachment"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1827,7 +1841,9 @@
     - "read-attachment"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1873,7 +1889,9 @@
     - "read-attachment"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1919,7 +1937,9 @@
     - "read-attachment"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "home-assistant"
   name: Home Assistant
   description: "Let your chats and agents read your smart home and, if you allow it, switch lights and other things, with limits you set."
@@ -2806,7 +2826,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2853,7 +2875,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2900,7 +2924,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2947,7 +2973,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2994,7 +3022,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "office"
   name: Simple Office
   description: "Lightweight basic Word, Excel, PowerPoint and PDF file work from your chats, without requiring Sandbox."
@@ -4890,7 +4920,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -4945,7 +4977,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -5000,7 +5034,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -5055,7 +5091,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -5110,7 +5148,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "talk"
   name: Talk
   description: "Have a spoken conversation with a model: your voice goes in, the answer is spoken back."

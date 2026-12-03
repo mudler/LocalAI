@@ -918,7 +918,72 @@
           "names one of the pages and needs feature level 18",
           "needs the set operation, canonical names and feature level 17",
           "requires featureLevel 16 for chatFiles on a write tool, and a level 15 host refuses it",
-          "keeps chatFiles out of a host that does not know it: an unknown key is refused"
+          "keeps chatFiles out of a host that does not know it: an unknown key is refused",
+          "checks a request against the declaration",
+          "checks a poll answer: a cursor, no backlog on the first poll, the cap, dedupe keys and typed payloads",
+          "checks a describe answer: new fields and values only for describe choices",
+          "every field",
+          "a date alone",
+          "missing and null fields",
+          "an empty object",
+          "text as a number",
+          "a number as text",
+          "yes/no as text",
+          "a time that is not one",
+          "a record as a list",
+          "a nested field of another type",
+          "a list item of another type",
+          "a record in a list with a bad field",
+          "a list as a record",
+          "not an object",
+          "not JSON",
+          "requires the key of an event about a thing, and checks only the key without fields",
+          "accepts relative folders of the data directory and needs feature level 20",
+          "parses the field from the manifest file, and accepts an empty list",
+          "refuses a path that is absolute, climbs out, is not clean or is not portable",
+          "refuses duplicate and nested folders and too many folders",
+          "accepts the effects that fit the kind",
+          "refuses effects that do not fit, repeat or are unknown",
+          "checks the output fields like the fields of an event",
+          "fails closed: a tool that acts and says nothing may send or delete, and may read outside content",
+          "needs feature level 21",
+          "carries the idempotency key of a call in the context and checks it in the envelope",
+          "builds a payload from the examples that validates",
+          "accepts a typed declaration at feature level 19 and refuses it below",
+          "keeps a level-12 declaration valid and derives its fields",
+          "lets an occurred event leave out the key and the title, and no watch can take it",
+          "an unknown field type",
+          "a list without items",
+          "a list of lists",
+          "items on a text",
+          "fields on a number",
+          "a path twice",
+          "a bad path",
+          "a field without a label",
+          "an example of another type",
+          "an example that is not a time",
+          "an example that is not JSON",
+          "a nested example of another type",
+          "fields without a version",
+          "an unknown detection",
+          "an interval on an emitted event",
+          "an interval over a day",
+          "a bad icon",
+          "a hint with markup",
+          "a choice with no values",
+          "a choice with values and describe",
+          "a connection on an add-on without connections",
+          "a setup name twice",
+          "a bad setup name",
+          "records nested too deep",
+          "accepts a connection setup on an add-on that holds connections",
+          "accepts a resource setup on an add-on with resources, and refuses values or a path on a connection",
+          "needs feature level 21 for a setup path",
+          "matches a payload against the setup choices that name a path",
+          "keeps examples compact so a manifest matches its own echo",
+          "accepts the event types of other add-ons",
+          "refuses its own events, a repeat, a bad type, no service, no grant and a low level",
+          "checks a delivery against the manifest it goes to"
         ]
       },
       {
@@ -1864,7 +1929,10 @@
       "upgrades unattended when the privileged operation stays off",
       "tells an administrator and nobody else",
       "says nothing without a holder, or where nothing keeps the state",
-      "reads the setup page of the installed manifest"
+      "reads the setup page of the installed manifest",
+      "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
+      "catches an ID, a declared event type and the shape of a new event type, and nothing else",
+      "treats tests and fixtures as out of scope"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2055,7 +2123,14 @@
           "a second line",
           "control and non-ASCII bytes",
           "spaces around the line",
-          "a long sentence"
+          "a long sentence",
+          "accepts an empty list of cache folders that receipt.json leaves out",
+          "sends a subscribed type to an add-on of feature level 21 only",
+          "never sends a type the add-on does not subscribe to, or its own event",
+          "gives each attempt an operation of the host, where what the add-on reports is one hop further",
+          "records the chain of reactions of an ordinary call",
+          "sends the key of the call to an add-on of feature level 21, and to no older one",
+          "replaces a key that the caller put in the request"
         ]
       },
       {
@@ -2466,7 +2541,8 @@
           "previews a replacement of another key as needing approval",
           "stamps the installed key on an edit and drops the hosts of another",
           "reaches a forwarding frontend whole",
-          "answers 404 not_found for an uploaded file that is gone, not an unavailable owner"
+          "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
+          "restores the level of the frontend's request in the owner call"
         ]
       },
       {
@@ -4171,7 +4247,8 @@
           "refuses a library package that holds a privileged operation",
           "records who confirmed it in the audit",
           "reaches a forwarding frontend whole",
-          "answers 404 not_found for an uploaded file that is gone, not an unavailable owner"
+          "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
+          "restores the level of the frontend's request in the owner call"
         ]
       },
       {
@@ -4729,7 +4806,10 @@
           "follows install, disable and uninstall",
           "tells an administrator and nobody else",
           "says nothing without a holder, or where nothing keeps the state",
-          "reads the setup page of the installed manifest"
+          "reads the setup page of the installed manifest",
+          "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
+          "catches an ID, a declared event type and the shape of a new event type, and nothing else",
+          "treats tests and fixtures as out of scope"
         ]
       },
       {
@@ -4891,7 +4971,14 @@
           "a second line",
           "control and non-ASCII bytes",
           "spaces around the line",
-          "a long sentence"
+          "a long sentence",
+          "accepts an empty list of cache folders that receipt.json leaves out",
+          "sends a subscribed type to an add-on of feature level 21 only",
+          "never sends a type the add-on does not subscribe to, or its own event",
+          "gives each attempt an operation of the host, where what the add-on reports is one hop further",
+          "records the chain of reactions of an ordinary call",
+          "sends the key of the call to an add-on of feature level 21, and to no older one",
+          "replaces a key that the caller put in the request"
         ]
       },
       {
@@ -6277,7 +6364,31 @@
       "go: rejects a stale undo with a typed code and the words of what changed",
       "go: rejects an unknown change as not_found and a repeated one as already_undone",
       "go: refuses the undo under any other action or scope, and with no actor",
-      "go: does not preview the undo: it is applied against the revision the host just read"
+      "go: does not preview the undo: it is applied against the revision the host just read",
+      "go: reports each added, changed and deleted row under the call that made the change",
+      "go: reports nothing for a rejected change, and keeps the change when the report fails",
+      "go: reports at most the first rows of a large change",
+      "go: describes the tables of the chosen database and the columns of the chosen table",
+      "go: reports the rows that an undone insert removed",
+      "go: reports the rows that an undone delete put back, with their values",
+      "go: declares fields with examples",
+      "go: declares fields with examples",
+      "go: declares fields with examples",
+      "go: labels every shipped language",
+      "go: labels every shipped language",
+      "go: labels every shipped language",
+      "go: its sample validates",
+      "go: its sample validates",
+      "go: its sample validates",
+      "go: emits payloads that match the declaration",
+      "go: emits payloads that match the declaration",
+      "go: emits payloads that match the declaration",
+      "go: has the /events route it needs",
+      "go: has the /events route it needs",
+      "go: has the /events route it needs",
+      "go: describes within the contract",
+      "go: describes within the contract",
+      "go: describes within the contract"
     ]
   },
   "recovery": {
@@ -6298,6 +6409,8 @@
       "unit: recovery: a restore needs a stopped add-on, the typed ID and, from another mode, an account",
       "unit: recovery: a purge needs a scope and an add-on that is not running",
       "unit: recovery: the client sends the operation as the confirmation header and types the refusals",
+      "unit: a required add-on that is on can be restored while it runs",
+      "unit: a required add-on is purged of its data only, and only while that data needs recovery",
       "go: a leading hole",
       "go: a middle hole",
       "go: a trailing hole",
@@ -6376,6 +6489,13 @@
       "go: undoes an upgrade whose package does not start and runs the old generation on its own data",
       "go: hands retained data only to the same trusted source on a reinstall",
       "go: documents every route and every emitted field in the Swagger spec, the instructions and the feature registry",
+      "go: backs up its guest images and restores them",
+      "go: leaves the declared cache folders out of a backup, keeps everything else and verifies",
+      "go: does not count the cache folders in the storage estimate",
+      "go: puts back the data and empty cache folders when an upgrade rolls back",
+      "go: gives empty cache folders back on an administrator's restore",
+      "go: does not follow a cache folder that is a symbolic link, and gives back a real empty folder",
+      "go: refuses a backup whose recorded cache folder climbs out of the data",
       "recovery: an administrator backs up from the manage sheet and the backup is listed as verified",
       "recovery: a person and a key cannot back up, restore or purge, and only the owner session of an administrator can",
       "recovery: the restore dialog warns, asks for the typed ID and a restore does not give back a revoked share",
@@ -7373,7 +7493,11 @@
       "refuses an operation that is both System and runs under a chat's write tool",
       "keeps the chat-files mark of a call that the runtime client records",
       "makes an entry mixed when a page call and a chat-files call share the ID",
-      "refuses the apply of a chat's write tool, with or without a page mark"
+      "refuses the apply of a chat's write tool, with or without a page mark",
+      "gives an event emitted in a call the chain of reactions the host recorded for it",
+      "lets an add-on that handles a delivered event report under it, one hop further, and do nothing else",
+      "does not take a request whose operation ID another chain shares",
+      "is the one the host recorded for the live call"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

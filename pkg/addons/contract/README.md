@@ -86,3 +86,10 @@ FLAG_UPSCALE FLAG_MOTION FLAG_FORECAST
 ```
 
 Every path lies under `Memory/`, ends in `.md` and holds no parent segment. An agent path holds `{agent}` once, a channel path holds `{channel}` once and a project path holds `{project}` once; the host fills them from the chat, never from the model. `cap` lowers the 2 KiB index cap; it cannot raise it. The add-on declares and the host reads: the add-on gains no access to the files.
+
+## Typed events
+
+`capabilities.events[]` at feature level 19 (`eventfields.go`) adds the lifecycle `occurred`, typed `fields` (`text number yesno time list record`, with a label, a description and an example), `fieldsVersion`, `dynamicFields`, `setup`, `detect` (`emit` or `watch`), `minIntervalSeconds`, an `icon` and a `hint`.
+`ValidateEventPayload` checks an emitted or polled payload against the declared fields; `EffectiveFields` derives fields for a declaration without them.
+The add-on route `/events` (`eventsroute.go`) serves `events.describe` and `events.poll` to the host. The SDK side is `pkg/addons/sdk/events`, and `pkg/addons/eventconformance` is the test an add-on with events runs.
+See [the add-on guide](../../../docs/content/addons/contract-reference/host-operations.md#typed-events-feature-level-19).

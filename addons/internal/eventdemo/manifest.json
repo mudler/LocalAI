@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "event-demo",
+  "version": "0.1.0",
+  "executable": "event-demo",
+  "os": "linux",
+  "arch": "amd64",
+  "host": {"min": 1, "max": 1},
+  "api": {"min": 2, "max": 2},
+  "protocol": {"min": 1, "max": 1},
+  "dataFormat": {"min": 1, "max": 1},
+  "featureLevel": 21,
+  "capabilities": {
+    "actions": true,
+    "tools": ["task-add"],
+    "toolDefinitions": [
+      {
+        "name": "task-add",
+        "description": "Add a task to the demo list. It reports the new task as an event.",
+        "kind": "action",
+        "effects": ["changes"],
+        "idempotent": true,
+        "output": [
+          {"path": "task.id", "type": "text", "label": {"en": "Task", "it": "Compito"}, "example": "t1"},
+          {"path": "task.title", "type": "text", "label": {"en": "Title", "it": "Titolo"}, "example": "Water the plants"}
+        ],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {"type": "string", "description": "What the task is.", "maxLength": 200},
+            "points": {"type": "integer", "description": "How large the task is.", "minimum": 0, "maximum": 100}
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "hostOperations": {"optional": ["events.emit"]},
+    "events": [
+      {
+        "type": "event-demo.task.created",
+        "lifecycle": "created",
+        "key": "task.id",
+        "title": "task.title",
+        "anchor": {"time": "task.due"},
+        "label": {"en": "A task is added", "it": "Si aggiunge un compito"},
+        "icon": "list",
+        "hint": "A task with many points may need a plan before it starts.",
+        "fieldsVersion": 1,
+        "fields": [
+          {"path": "task.id", "type": "text", "label": {"en": "ID", "it": "ID"},
+           "description": {"en": "The ID of the task.", "it": "L'ID del compito."}, "example": "t1"},
+          {"path": "task.title", "type": "text", "label": {"en": "Title", "it": "Titolo"},
+           "description": {"en": "What the task is.", "it": "Che cosa è il compito."}, "example": "Write the report"},
+          {"path": "task.points", "type": "number", "label": {"en": "Points", "it": "Punti"},
+           "description": {"en": "How large the task is.", "it": "Quanto è grande il compito."}, "example": 3},
+          {"path": "task.done", "type": "yesno", "label": {"en": "Done", "it": "Fatto"},
+           "description": {"en": "Whether the task is done.", "it": "Se il compito è fatto."}, "example": false},
+          {"path": "task.due", "type": "time", "label": {"en": "Due", "it": "Scadenza"},
+           "description": {"en": "When the task is due.", "it": "Quando scade il compito."}, "example": "2026-12-03T09:00:00Z"},
+          {"path": "task.tags", "type": "list", "items": "text", "label": {"en": "Tags", "it": "Etichette"},
+           "description": {"en": "The tags of the task.", "it": "Le etichette del compito."}, "example": ["work"]},
+          {"path": "task.people", "type": "list", "items": "record", "label": {"en": "People", "it": "Persone"},
+           "description": {"en": "Who works on the task.", "it": "Chi lavora al compito."},
+           "example": [{"name": "Sam", "email": "sam@example.com"}],
+           "fields": [
+             {"path": "name", "type": "text", "label": {"en": "Name", "it": "Nome"}},
+             {"path": "email", "type": "text", "label": {"en": "Email", "it": "Email"}}
+           ]}
+        ]
+      },
+      {
+        "type": "event-demo.ping.received",
+        "lifecycle": "occurred",
+        "label": {"en": "A ping arrives", "it": "Arriva un ping"},
+        "icon": "bell",
+        "fieldsVersion": 1,
+        "fields": [
+          {"path": "ping.id", "type": "text", "label": {"en": "ID", "it": "ID"},
+           "description": {"en": "The ID of the ping.", "it": "L'ID del ping."}, "example": "p1"},
+          {"path": "ping.text", "type": "text", "label": {"en": "Text", "it": "Testo"},
+           "description": {"en": "What the ping says.", "it": "Che cosa dice il ping."}, "example": "Hello"},
+          {"path": "ping.at", "type": "time", "label": {"en": "Time", "it": "Ora"},
+           "description": {"en": "When the ping was sent.", "it": "Quando è stato inviato il ping."}, "example": "2026-12-02T10:00:00Z"},
+          {"path": "ping.urgent", "type": "yesno", "label": {"en": "Urgent", "it": "Urgente"},
+           "description": {"en": "Whether the ping is urgent.", "it": "Se il ping è urgente."}, "example": true},
+          {"path": "ping.size", "type": "number", "label": {"en": "Size", "it": "Dimensione"},
+           "description": {"en": "The length of the text.", "it": "La lunghezza del testo."}, "example": 5}
+        ],
+        "dynamicFields": true,
+        "setup": [
+          {"name": "channel", "type": "choice", "label": {"en": "Channel", "it": "Canale"}, "from": "describe"},
+          {"name": "importance", "type": "choice", "label": {"en": "Importance", "it": "Importanza"}, "optional": true,
+           "choices": [{"id": "any", "label": {"en": "Any", "it": "Qualsiasi"}}, {"id": "urgent", "label": {"en": "Urgent only", "it": "Solo urgenti"}}]}
+        ],
+        "detect": "watch",
+        "minIntervalSeconds": 60
+      }
+    ]
+  }
+}

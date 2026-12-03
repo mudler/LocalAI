@@ -2,7 +2,9 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ConfirmDialog from '../ConfirmDialog'
-import { chatChangesApi, chatMemoryApi } from '../../utils/api'
+import { Link } from 'react-router-dom'
+import { chatAgentsApi, chatChangesApi, chatMemoryApi } from '../../utils/api'
+import { automationHref } from './agentAutomations'
 import { downloadFrom } from '../../utils/chatThread'
 import { agentNoteCount } from '../../utils/memoryFiles'
 import { deleteAgentWithUndo } from './agentUndo'
@@ -44,20 +46,46 @@ function NotesDialog({ pending, onConfirm, onCancel }) {
   )
 }
 
-// Deleting an agent. An agent with no notes of its own is deleted as before,
+// The dialog of an agent that automations use: they would fail their next
+// run, so the delete waits for a clear yes.
+function InUseDialog({ pending, onConfirm, onCancel }) {
+  const { t } = useTranslation('agents')
+  return (
+    <ConfirmDialog
+      open
+      danger
+      title={t('usedBy.deleteTitle', { name: pending.agent.name })}
+      confirmLabel={t('usedBy.deleteAnyway')}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      message={(
+        <div data-testid="agent-delete-in-use">
+          <p>{t('usedBy.deleteAsk', { count: pending.used.length })}</p>
+          <ul className="am-del__list">
+            {pending.used.map((a) => <li key={`${a.kind}:${a.id}`}><Link to={automationHref(a)} onClick={onCancel}>{a.name}</Link></li>)}
+          </ul>
+        </div>
+      )}
+    />
+  )
+}
+
+// Deleting an agent. An agent that automations use asks first, with the
+// list. An agent with no notes of its own is deleted as before,
 // with the Undo window and no question. An agent with notes asks first what
 // to do with them. Export downloads the notes as a zip file before the delete;
 // delete moves them to the Trash; keep leaves them on the Memory page under
 // Deleted agents. `ask(agent, after)` starts it; `dialog` goes in the page.
 export function useAgentDelete({ addToast, t, onDeleted }) {
   const [pending, setPending] = useState(null)
+  const [inUse, setInUse] = useState(null)
 
-  const run = useCallback((agent, memory, after) => {
-    deleteAgentWithUndo(agent, { addToast, t, onDeleted, memory })
+  const run = useCallback((agent, memory, after, force) => {
+    deleteAgentWithUndo(agent, { addToast, t, onDeleted, memory, force })
     after?.()
   }, [addToast, t, onDeleted])
 
-  const ask = useCallback(async (agent, after) => {
+  const askNotes = useCallback(async (agent, after, force) => {
     let count = 0
     try {
       count = agentNoteCount((await chatChangesApi.contextFiles())?.groups, agent.id)
@@ -65,19 +93,41 @@ export function useAgentDelete({ addToast, t, onDeleted }) {
       // Notes that cannot be counted are not a reason to block the delete: the
       // default keeps them.
     }
-    if (count === 0) { run(agent, undefined, after); return }
-    setPending({ agent, count, after })
+    if (count === 0) { run(agent, undefined, after, force); return }
+    setPending({ agent, count, after, force })
   }, [run])
 
-  const dialog = pending && (
+  const ask = useCallback(async (agent, after) => {
+    let used = []
+    try {
+      used = (await chatAgentsApi.automations(agent.id))?.automations || []
+    } catch {
+      // A list that cannot be read does not block the delete: the server
+      // refuses it while automations use the agent, and the toast says so.
+    }
+    if (used.length) { setInUse({ agent, used, after }); return }
+    askNotes(agent, after, false)
+  }, [askNotes])
+
+  const dialog = inUse ? (
+    <InUseDialog
+      pending={inUse}
+      onCancel={() => setInUse(null)}
+      onConfirm={() => {
+        const { agent, after } = inUse
+        setInUse(null)
+        askNotes(agent, after, true)
+      }}
+    />
+  ) : pending && (
     <NotesDialog
       pending={pending}
       onCancel={() => setPending(null)}
       onConfirm={(choice) => {
-        const { agent, after } = pending
+        const { agent, after, force } = pending
         setPending(null)
         if (choice === 'export') downloadFrom(chatMemoryApi.exportUrl('agent', agent.id))
-        run(agent, choice === 'keep' ? 'keep' : 'delete', after)
+        run(agent, choice === 'keep' ? 'keep' : 'delete', after, force)
       }}
     />
   )

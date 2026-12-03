@@ -189,6 +189,19 @@ shows the host's file card: name, size, expiry and the download button. In
 chat, an export tool call is answered with the same card. The chat stores only
 the artifact identifier; after expiry the card says the file expired.
 
+## Events for automations
+
+Each row change that commits is reported: `tables.row.created` (a row is
+added), `tables.row.updated` (changed) and `tables.row.deleted`. An undo of a
+row change is reported as what it does: an undone insert removes rows. Each one
+carries the database and the table (ID and name), and the row: its number, a
+key, a title (its first text value) and, except for a removal, its values by
+column name. A start chooses one of the person's databases and, if it wants,
+one table; it then gets only the rows of that choice. The columns of the chosen
+table are fields an automation can filter on. One change reports at most its
+first 50 rows. The add-on asks for the host operation `events.emit` at
+install; without it, nothing is reported.
+
 ## Limits
 
 - One name per database, no uniqueness rule across databases.

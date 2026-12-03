@@ -45,6 +45,12 @@ var officialRequests = map[string]contract.HostOperations{
 	// The calendar reports its changes to the owner's watches; without the
 	// grant it works as before and reports nothing.
 	"calendar": {Optional: []string{"events.emit"}},
+	"contacts": {Optional: []string{"events.emit"}},
+	"tables":   {Optional: []string{"events.emit"}},
+	// The host polls their watched events under the same grant, so they ask
+	// for it although they call nothing.
+	"mail":  {Optional: []string{"events.emit"}},
+	"gmail": {Optional: []string{"events.emit"}},
 }
 
 // connectorRoot holds the file transfer code that the connector add-ons share. It
@@ -91,6 +97,10 @@ var _ = Describe("official typed package contracts", func() {
 					}
 					ast.Inspect(f, func(n ast.Node) bool {
 						if sel, ok := n.(*ast.SelectorExpr); ok {
+							// The emitter of the SDK calls events.emit.
+							if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "events" && sel.Sel.Name == "NewEmitter" {
+								used = append(used, contract.EventsEmitOp)
+							}
 							if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "contract" {
 								if value, ok := connectorConstants[sel.Sel.Name]; ok {
 									used = append(used, value)
@@ -110,6 +120,9 @@ var _ = Describe("official typed package contracts", func() {
 					})
 					return nil
 				})).To(Succeed())
+			}
+			if slices.ContainsFunc(m.Capabilities.Events, func(e contract.EventDeclaration) bool { return e.Detect == contract.DetectWatch }) {
+				used = append(used, contract.EventsEmitOp)
 			}
 			declared := append(slices.Clone(want.Required), want.Optional...)
 			slices.Sort(used)

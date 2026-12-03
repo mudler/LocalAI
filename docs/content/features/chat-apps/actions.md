@@ -112,7 +112,7 @@ still wait). Nothing runs before the owner confirms.
   confirmation repeats them. The model cannot change them after the confirmation.
   A read only proposal says what the person can do next: ask the agent to let the run
   act (when the binding allows it, see [Runs may act](#runs-may-act)), or change it later
-  on the Triggers page.
+  on the Automations page.
 - **Limits.** A binding can make 3 proposals an hour, and an owner can have 10 waiting.
 - **One-off timers.** For "in 10 minutes" or "at 18:00", the agent proposes a trigger
   that runs once: `when` is `{"in": "10 minutes"}` or `{"at": "18:00"}` (this one needs a

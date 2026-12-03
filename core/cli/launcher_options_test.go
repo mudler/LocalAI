@@ -74,6 +74,7 @@ var launcherRuntimeFlags = map[string]string{
 	"auto-upgrade-backends":                "auto_upgrade_backends",
 	"autoload-backend-galleries":           "autoload_backend_galleries",
 	"autoload-galleries":                   "autoload_galleries",
+	"automations-skip-approvals":           "automations_skip_approvals",
 	"backend-galleries":                    "backend_galleries",
 	"chats-host-exec":                      "chats_host_exec",
 	"collections-chunk-overlap":            "collections_chunk_overlap",

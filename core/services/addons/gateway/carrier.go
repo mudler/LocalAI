@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -300,6 +301,15 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		// restricts what the owner confirms, so it is restored for every call.
 		if m.ChatTurn {
 			r = r.WithContext(WithChatTurn(r.Context()))
+		}
+		// The chain of reactions is signed too. Verify refused one that is
+		// not valid.
+		if m.Chain != nil {
+			r = r.WithContext(contract.WithEventChain(r.Context(), *m.Chain))
+		}
+		// So is the privacy level; Verify refused an unknown one.
+		if level, err := privacy.ParseLevel(m.Privacy); err == nil {
+			r = r.WithContext(privacy.WithLevel(r.Context(), level))
 		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
@@ -847,6 +857,12 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 	// Only a host access call carries the mark, whatever the context holds.
 	m.HumanSurface = wire.HostGrants != nil && HumanSurfaceOf(ctx)
 	m.ChatTurn = IsChatTurn(ctx)
+	if chain := contract.EventChainFrom(ctx); chain.Caused() {
+		m.Chain = &chain
+	}
+	if level := privacy.FromContext(ctx); level.Incognito() {
+		m.Privacy = level.String()
+	}
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)
 	req, e := http.NewRequestWithContext(ctx, "POST", c.config.OwnerAddress+"/addons/forward", bytes.NewReader(b))

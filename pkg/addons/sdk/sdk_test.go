@@ -18,7 +18,7 @@ import (
 	"testing"
 )
 
-var sdkPackages = []string{"protocol", "hostclient", "idle", "atomicfile", "argutil", "progress"}
+var sdkPackages = []string{"protocol", "hostclient", "idle", "atomicfile", "argutil", "progress", "events"}
 
 const (
 	modulePath  = "github.com/mudler/LocalAI/"

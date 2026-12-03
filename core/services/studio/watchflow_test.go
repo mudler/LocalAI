@@ -481,3 +481,42 @@ func errText(err error) string {
 	}
 	return err.Error()
 }
+
+var _ = Describe("a watch and typed events", func() {
+	ctx := context.Background()
+
+	It("refuses a watch of an event that only occurs", func() {
+		src := func(context.Context) ([]studio.WatchSource, error) {
+			return []studio.WatchSource{{ID: "notes", Title: contract.Localized{Text: "Notes"},
+				Events: []contract.EventDeclaration{notesDecl("created"), receivedDecl()}}}, nil
+		}
+		r := newShared().rig(saySummary, studio.TriggerOptions{Sources: src})
+		_, err := r.host.CreateTrigger(ctx, alice, studio.TriggerInput{Name: "W", Prompt: "p", Kind: triggers.KindEvent, Source: "notes",
+			Model: "m", Enabled: true, Watch: &triggers.WatchRule{Types: []string{"notes.message.received"}}})
+		Expect(err).To(MatchError(studio.ErrBadTrigger))
+		Expect(err.Error()).To(ContainSubstring("start an automation from it"))
+	})
+
+	It("tells the model the add-on's own hint for its items, and no host advice about them", func() {
+		hinted := func(context.Context) ([]studio.WatchSource, error) {
+			var ds []contract.EventDeclaration
+			for _, l := range []string{"created", "updated", "deleted"} {
+				d := notesDecl(l)
+				d.Hint = "A note shared with others may need a review task."
+				ds = append(ds, d)
+			}
+			return []studio.WatchSource{{ID: "notes", Title: contract.Localized{Text: "Notes"}, Events: ds}}, nil
+		}
+		f := &flowScript{}
+		r := newShared().rig(f.script, studio.TriggerOptions{Sources: hinted})
+		w, err := r.host.CreateTrigger(ctx, alice, studio.TriggerInput{Name: "My notes", Prompt: "Keep me on top of my notes.",
+			Kind: triggers.KindEvent, Source: "notes", TZ: "UTC", Model: "m", Enabled: true, Watch: &triggers.WatchRule{Offset: -15 * time.Minute}})
+		Expect(err).NotTo(HaveOccurred())
+		fr := &flowRig{trigRig: r, f: f, watch: w}
+		fr.emit("created", "1", r.sh.clock.Now().Add(26*time.Hour), "", "")
+		fr.modelRun()
+		Expect(f.seen).NotTo(BeEmpty())
+		Expect(f.seen[0]).To(ContainSubstring("A note shared with others may need a review task."))
+		Expect(f.seen[0]).NotTo(ContainSubstring("meeting"))
+	})
+})

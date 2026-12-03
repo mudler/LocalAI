@@ -349,6 +349,7 @@ export const S = {
       sharedcache: 'People can learn from timing that someone else sent the same text.',
       hostexec: 'Commands run with your files and network. There is no sandbox.',
       blanket: 'Every add-on gets what it asks for, from any source.',
+      noapproval: 'Automations send and delete without asking anyone first.',
     },
   },
   // ---- the server settings, by flag -----------------------------------------
@@ -467,6 +468,7 @@ export const S = {
     'chats-host-exec': { label: 'Commands on this computer', help: 'Who may let chats run commands here, without a sandbox.', defaultText: 'automatic', options: { '': 'Automatic', off: 'Never', ask: 'Ask', on: 'Always' } },
     'disable-chats': { label: 'Chats', help: 'Includes saved agents, triggers and agent jobs.' },
     'disable-triggers': { label: 'Triggers', help: 'Start agents from a schedule or an event.' },
+    'automations-skip-approvals': { label: 'Automations run without approval', help: 'Steps that would ask a person before they send or delete run at once. Each skipped approval is written to the log of the run.' },
     'disable-mcp': { label: 'Tool servers (MCP)', help: '' },
     'disable-connectors': { label: 'Telegram and Slack bots', help: 'Telegram and Slack bots. The bots themselves are set up in the web app.' },
     'disable-connector-talkback': { label: 'Agents may write back to connected chats', help: 'Let an agent write to a chat of its connection. The bots themselves are set up in the web app.' },
@@ -477,6 +479,7 @@ export const S = {
     'chats-model-load-wait': { label: 'Wait for a model to load', help: '' },
     'mcp-ci-job-timeout': { label: 'Longest agent job', help: '' },
     'agent-job-retention-days': { label: 'Keep finished jobs', help: '', unit: 'days' },
+    'automations-poll-interval': { label: 'Check watched sources at most every', help: 'Such as a mail folder. At least one minute.', defaultText: '1m' },
     'trigger-run-keep': { label: 'Runs kept per trigger', help: '-1 keeps all.' },
     'trigger-run-retention-days': { label: 'Keep trigger history', help: '-1 keeps it forever.', unit: 'days' },
     'disable-shared-pages': { label: 'Pages of shared folders', help: '' },

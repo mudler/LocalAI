@@ -484,6 +484,32 @@ func laterWords(kind, table, column, newName string, n int) string {
 	return "changed the database"
 }
 
+// undoneRows adds to the receipt of an undo what it did to the rows, in the
+// words of the receipt of a row change: the kind, the table and the row IDs.
+// An undo of anything else adds nothing.
+func undoneRows(ctx context.Context, tx *sql.Tx, inv inverse, body map[string]any) error {
+	kind, ids := "", inv.IDs
+	switch inv.Op {
+	case invDeleteRows:
+		kind = KindRowDelete
+	case invRestoreValues:
+		kind = KindRowUpdate
+	case invReinsertRows:
+		kind = KindRowInsert
+	default:
+		return nil
+	}
+	for _, r := range inv.Rows {
+		ids = append(ids, r.ID)
+	}
+	var table string
+	if err := tx.QueryRowContext(ctx, "SELECT name FROM tables_catalog_tables WHERE table_id=?", inv.Table).Scan(&table); err != nil {
+		return err
+	}
+	body["rows"], body["table"], body["ids"] = kind, table, ids
+	return nil
+}
+
 // ChangeInfo is what the add-on says about one change set.
 type ChangeInfo struct {
 	contract.ChangeInfo
@@ -703,7 +729,11 @@ func (s *Store) UndoChange(ctx context.Context, resourceID, changeID, operationI
 	if _, err = tx.ExecContext(ctx, "UPDATE tables_changes SET undone_by=?, undone_schema=?, undone_data=? WHERE operation_id=?", operationID, us, ud, changeID); err != nil {
 		return contract.Receipt{}, capacityError(err)
 	}
-	payload, _ := json.Marshal(map[string]any{"resourceId": resourceID, "kind": "undo", "change": changeID, "undone": c.Kind, "summary": c.Summary})
+	body := map[string]any{"resourceId": resourceID, "kind": "undo", "change": changeID, "undone": c.Kind, "summary": c.Summary}
+	if err = undoneRows(ctx, tx, inv, body); err != nil {
+		return contract.Receipt{}, err
+	}
+	payload, _ := json.Marshal(body)
 	if c.Kind == kindDatabaseRename {
 		// A rename never moved the revision, so the receipt of its undo is
 		// written at the revision it has.

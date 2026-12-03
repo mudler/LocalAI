@@ -211,7 +211,8 @@
       "Connections": "连接",
       "Effective": "生效视图",
       "Uses": "可使用的内容",
-      "Plugins": "插件"
+      "Plugins": "插件",
+      "Ports": "接收与给出"
     },
     "grantsNoticeTitle": "部分消息功能将被关闭。",
     "grantsNotice": "此智能体原本没有权限列表，因此在消息连接中保留了这些权限：{{grants}}。在此勾选之前，这些功能将不可用。",
@@ -282,7 +283,8 @@
       "memory": "记忆与知识",
       "advanced": "高级",
       "connections": "连接",
-      "effective": "生效视图"
+      "effective": "生效视图",
+      "automation": "在自动化中"
     },
     "lead": {
       "identity": "智能体是谁,以及它如何行事。",
@@ -290,7 +292,8 @@
       "memory": "智能体记住什么,以及可以查找什么。",
       "advanced": "额外的服务器和导出。",
       "connections": "此代理可以使用哪些连接。",
-      "effective": "这个智能体现在能做什么。"
+      "effective": "这个智能体现在能做什么。",
+      "automation": "智能体作为自动化中的一个步骤时接收和给出的内容。"
     },
     "header": {
       "unnamed": "未命名的智能体",
@@ -726,11 +729,11 @@
       "skipped": "已跳过"
     },
     "empty": {
-      "title": "尚无触发器",
-      "text": "触发器会在指定时间或文件到达文件夹时自动为你发起聊天。每次运行都是可以打开查看的普通聊天。",
-      "step1": "编写聊天要执行的任务。",
-      "step2": "选择执行任务的智能体或模型。",
-      "step3": "选择运行时间，或点击「立即运行」。"
+      "title": "还没有自动化",
+      "text": "当插件报告事件、服务调用其 Webhook 地址或到达设定时间时，自动化会自行运行。然后它执行各个步骤：智能体、插件操作、筛选、消息。每次运行都可以打开查看。",
+      "step1": "选择启动方式：事件、Webhook 调用或时间。",
+      "step2": "添加要运行的步骤，例如智能体、筛选或消息。",
+      "step3": "保存。之后它会自行运行。"
     },
     "task": {
       "back": "触发器",
@@ -1078,7 +1081,11 @@
     "delete": "删除",
     "deleted": "已删除「{{name}}」",
     "loadFailed": "无法读取列表：{{message}}",
-    "actionFailed": "操作失败：{{message}}"
+    "actionFailed": "操作失败：{{message}}",
+    "workflows": "工作流（{{count}}）",
+    "noneWorkflows": "没有工作流。",
+    "steps_one": "{{count}} 个步骤",
+    "steps_other": "{{count}} 个步骤"
   },
   "views": {
     "label": "智能体区域",
@@ -1400,5 +1407,693 @@
     "disable_other": "关闭 {{count}} 个监视新文件夹之外文件夹的文件触发器（{{names}}）。",
     "done": "{{name}} 已移动到新项目。",
     "doneOut": "{{name}} 不再属于任何项目。"
+  },
+  "automations": {
+    "title": "自动化",
+    "subtitle": "发生事情时由你的智能体处理，控制权仍在你手中。",
+    "new": "新建自动化",
+    "save": "保存自动化",
+    "saved": "已保存。",
+    "catalogFailed": "无法读取自动化可用的内容",
+    "what": "什么发生变化",
+    "advanced": "更多设置",
+    "gap": "两次运行间的最少秒数",
+    "prompt": "它应该做什么？",
+    "note": "备注（可选）",
+    "remindPrompt": "提醒我这个条目。",
+    "autoName": "{{when}}时{{what}}",
+    "sentence": "当{{when}}时，{{what}}。",
+    "sentenceIf": "当{{when}}时，仅在条件满足时{{what}}。",
+    "when": {
+      "something": "有内容变化",
+      "changes": "{{source}}发生变化",
+      "webhook": "收到调用",
+      "schedule": "到达设定时间",
+      "file": "{{folder}} 中出现文件"
+    },
+    "doing": {
+      "agent": "让{{agent}}处理",
+      "ask": "让智能体处理",
+      "remind": "提醒我（{{offset}}）",
+      "flow": "运行其步骤"
+    },
+    "step": {
+      "when": "何时发生",
+      "data": "接收的数据",
+      "only": "仅当…",
+      "what": "要做什么",
+      "takes": "接收",
+      "takesNone": "此步骤不接收任何字段。",
+      "gives": "输出",
+      "fixed": "在步骤中设定。",
+      "from": "来自 {{step}} › {{field}}",
+      "unlink": "断开 {{field}}",
+      "useField": "为 {{field}} 使用字段",
+      "useFieldShort": "使用字段，来源…",
+      "mismatch": "得到 {{from}}，需要 {{to}}。请检查该字段。",
+      "after": "在 {{step}} 之后运行",
+      "unthen": "不在 {{step}} 之后运行",
+      "goesTo": "流向 {{steps}}",
+      "before": "运行之前",
+      "timeLimit": "超过以下时间后停止此步骤",
+      "retries": "如果失败",
+      "test": "测试此步骤",
+      "testHint": "仅用上次运行的数据或字段示例运行此步骤。会更改内容的步骤只说明它将做什么。",
+      "testSkip": "未走的路径：{{paths}}",
+      "remove": "移除步骤",
+      "name": "步骤名称（可选）",
+      "nameHint": "显示在图和运行记录中。留空则使用其所运行内容的名称。",
+      "retryNone": "不再重试",
+      "retryTimes_one": "重试一次",
+      "retryTimes_other": "最多重试 {{count}} 次",
+      "otherPathPick": "其他字段…",
+      "otherPath": "{{step}} 的字段",
+      "otherPathEg": "result.sender.address",
+      "otherPathUse": "使用",
+      "otherPathCancel": "取消",
+      "otherPathHint": "用点号写出字段路径，例如 result.sender.address。列表项的字段会得到这些值组成的列表。步骤在运行时检查该值；试运行可以显示步骤给出的内容。"
+    },
+    "kind": {
+      "changes": {
+        "title": "内容变化",
+        "text": "会报告变化的插件"
+      },
+      "webhook": {
+        "title": "收到调用",
+        "text": "某服务调用你的地址"
+      },
+      "schedule": {
+        "title": "定时",
+        "text": "在设定的时间"
+      },
+      "file": {
+        "title": "文件到达",
+        "text": "在你选择的文件夹中"
+      }
+    },
+    "caller": {
+      "label": "谁会调用？",
+      "repohook": {
+        "title": "GitHub",
+        "text": "由 GitHub 签名的仓库 webhook"
+      },
+      "bearer": {
+        "title": "脚本或其他服务",
+        "text": "以 bearer 令牌发送密钥"
+      },
+      "signed": {
+        "title": "带时间戳签名的系统",
+        "text": "时间与正文的 HMAC"
+      }
+    },
+    "secret": {
+      "label": "签名密钥",
+      "generate": "替我生成",
+      "own": "使用服务提供的密钥",
+      "min": "至少 {{count}} 个字符。",
+      "once": "保存后只显示一次。"
+    },
+    "addressLater": "保存后获得地址。",
+    "reach": {
+      "localTitle": "这看起来是家庭网络地址。",
+      "local": "公网服务无法调用它。请为服务器提供公网地址（隧道或带 HTTPS 的反向代理），或从同一网络发送调用。",
+      "public": "发送方必须能访问此服务器。公网服务无法调用仅在家庭网络中的 LocalAI：需要公网地址，例如隧道或反向代理。"
+    },
+    "setup": {
+      "title": "设置调用方",
+      "repo1": "在仓库中：Settings、Webhooks、Add webhook。",
+      "repo2": "Payload URL：此自动化的地址。",
+      "repo3": "Content type：application/json。",
+      "repo4": "Secret：签名密钥。",
+      "repo5": "选择事件，保持 Active 开启并保存。",
+      "repoNote": "GitHub 用 X-Hub-Signature-256 为每次调用签名。",
+      "example": "调用示例",
+      "addressLater": "(保存后的地址)",
+      "yourSecret": "(你的密钥)",
+      "clock": "时间戳与服务器时钟相差须在 5 分钟内。"
+    },
+    "data": {
+      "from": "字段来源",
+      "paste": "粘贴示例",
+      "test": "测试请求",
+      "hand": "手动",
+      "sample": "示例",
+      "sampleHint": "粘贴发送方将提交的内容，从中读取字段。",
+      "read": "读取字段",
+      "testLater": "保存后有了可调用的地址时可用。",
+      "none": "还没有字段。",
+      "path": "字段路径",
+      "type": "类型",
+      "required": "必填",
+      "add": "添加字段",
+      "remove": "移除字段 {{path}}",
+      "example": "例如 {{value}}",
+      "pickFirst": "先选择发生什么，数据会显示在这里。",
+      "error": {
+        "json": "示例还无法读取。",
+        "object": "请使用至少含一个字段的对象。"
+      }
+    },
+    "types": {
+      "text": "文本",
+      "number": "数字",
+      "time": "时间",
+      "yesno": "是/否",
+      "list": "列表",
+      "record": "记录",
+      "any": "任意"
+    },
+    "only": {
+      "add": "添加条件",
+      "field": "字段",
+      "operator": "运算符",
+      "value": "值",
+      "pattern": "模式",
+      "remove": "移除条件",
+      "ignoreCase": "忽略大小写",
+      "isNot": "“不是”同样要求字段存在。",
+      "help": "决定是否运行。留空则每次都运行。",
+      "none": "定时和文件每次都运行。"
+    },
+    "ops": {
+      "is": "是",
+      "is_not": "不是",
+      "contains": "包含",
+      "starts_with": "开头是",
+      "matches": "匹配模式",
+      "eq": "=",
+      "ne": "≠",
+      "gt": ">",
+      "ge": "≥",
+      "lt": "<",
+      "le": "≤",
+      "is_yes": "为是",
+      "is_no": "为否",
+      "before": "早于",
+      "after": "晚于",
+      "within_last": "在过去…内",
+      "within_next": "在未来…内",
+      "empty": "为空",
+      "exists": "存在",
+      "not_exists": "不存在"
+    },
+    "verdict": {
+      "empty": "请输入模式。",
+      "invalid": "模式无效。",
+      "unsupported": "不支持环视和反向引用（RE2）。",
+      "noSample": "有效。没有可测试的示例。",
+      "matches": "匹配示例。",
+      "noMatch": "不匹配示例。"
+    },
+    "do": {
+      "ask": {
+        "title": "让智能体处理",
+        "text": "完成后向你汇报"
+      },
+      "remind": {
+        "title": "提醒我",
+        "text": "在条目之前提醒",
+        "unavailable": "仅适用于带时间的条目"
+      },
+      "flow": {
+        "title": "运行多个步骤",
+        "text": "以图的形式搭建：智能体、插件工具、路径和消息。"
+      }
+    },
+    "problem": {
+      "source": "请选择变化来源。",
+      "oneType": "请选择一种变动。",
+      "secret": "密钥至少需要 {{count}} 个字符。",
+      "prompt": "请说明它应做什么。",
+      "pickType": "请选择一个事件：此扩展一次只检查一个事件。",
+      "setup": "请选择{{name}}。"
+    },
+    "plan": {
+      "reads": "运行读取的内容",
+      "writes": "写入的文件",
+      "widget": "展示它的主页小组件"
+    },
+    "created": {
+      "on": "已开启。调用地址如下。",
+      "off": "已保存但未开启。地址如下。",
+      "address": "地址",
+      "shownOnce": "仅显示一次，请立即保存。",
+      "offNote": "已关闭，调用会被拒绝。开启后才能接收。",
+      "wait": "等待测试请求",
+      "waiting": "正在等待此地址的请求。它会被保留且不启动运行。",
+      "stop": "停止",
+      "received": "已收到测试请求。其字段：",
+      "keep": "保留这些字段",
+      "kept": "字段已保留"
+    },
+    "list": {
+      "filter": "按状态筛选",
+      "noneWithStatus": "没有处于该状态的自动化。",
+      "shape": "起点，然后{{what}}",
+      "on": "开启",
+      "off": "关闭",
+      "acts": "可以自行更改内容",
+      "steps": "多个步骤",
+      "stepCount_one": "{{count}} 个步骤",
+      "stepCount_other": "{{count}} 个步骤",
+      "byHand": "在你启动时运行。",
+      "byHandShort": "手动",
+      "problems_one": "{{count}} 个问题",
+      "problems_other": "{{count}} 个问题",
+      "edit": "编辑",
+      "runs": "运行",
+      "hasProblems": "{{name}} 存在问题。打开以修复。",
+      "approvalsOff": "不询问即运行"
+    },
+    "does": {
+      "ask": "智能体",
+      "remind": "提醒",
+      "flow": "多个步骤"
+    },
+    "status": {
+      "all": "全部",
+      "on": "已开启",
+      "paused": "已暂停",
+      "needs_attention": "需要处理"
+    },
+    "untitled": "未命名的自动化",
+    "flow": {
+      "prompt": "运行此自动化的步骤。",
+      "note": "保存后会打开编辑器，其中有起点和第一步。在那里添加更多步骤。开启之前它保持关闭。",
+      "agent": "第一步：智能体（可选）",
+      "instructions": "第一个智能体应该做什么？（可选）"
+    },
+    "groups": {
+      "limits": "运行频率",
+      "limitsHint": "阻止启动过于频繁的自动化。",
+      "cap": "每天最多运行次数",
+      "runLimit": "每次运行超过此时间后停止",
+      "limitsMore": "留空则使用默认值。",
+      "acts": "它可以自行做什么",
+      "actsHint": "没有这些权限时，它只能读取和回答。只授予所需权限。",
+      "answer": "回答发送到哪里",
+      "answerHint": "你的收件箱，或你批准过的频道。",
+      "files": "文件和主页小组件",
+      "filesHint": "可选：它读取什么、写到哪里，以及主页显示什么。",
+      "readsPlaceholder": "/Notes/inbox.md",
+      "writesPlaceholder": "/Reports/daily.md",
+      "widgetPlaceholder": "/Reports/daily.md"
+    },
+    "kinds": {
+      "start": "起点",
+      "agent": "智能体",
+      "addon": "插件",
+      "paths": "路径",
+      "send": "发送消息",
+      "inbox": "发送到收件箱",
+      "remind": "提醒我",
+      "unknown": "步骤",
+      "filter": "筛选"
+    },
+    "add": {
+      "agent": "由你的一个智能体处理数据",
+      "addon": "插件的工具读取或更改内容",
+      "paths": "根据条件走不同的路径",
+      "send": "发送到你批准过的频道的消息",
+      "inbox": "收件箱中的一行",
+      "filter": "仅在条件成立时继续，或保留列表中匹配的项"
+    },
+    "agent": {
+      "which": "哪个智能体",
+      "pick": "选择智能体",
+      "instructions": "更多指令（可选）",
+      "promptHint": "智能体会连同每次运行的数据一起收到。",
+      "placeholderHint": "写 {name} 可在文本中插入字段。每一个都会成为此步骤接收的字段。",
+      "send": "可以自行发送消息",
+      "sendTo": "它可以发送到：{{channels}}。",
+      "sendNone": "你还没有已批准的频道。请在聊天应用的连接中批准一个。",
+      "outsideTitle": "外部文本会到达此智能体",
+      "outside": "它会读取他人撰写的内容，例如邮件、Webhook 调用或它使用的插件。其中的文本可能左右智能体发送的内容。使用“发送消息”步骤更安全。",
+      "addonsTitle": "可以通过其插件做什么",
+      "addonAct": "通过 {{addon}} 执行操作",
+      "addonsHint": "没有此权限时，代理只能读取。有了它，每个可能发送或删除的调用都要等待批准。"
+    },
+    "addon": {
+      "tool": "工具",
+      "pick": "选择工具",
+      "none": "已安装的插件中没有自动化可用的工具。",
+      "reads": "此工具只读取。",
+      "changes": "此工具可以更改、发送或删除内容。自动化需要相应权限。",
+      "args": "参数",
+      "argsHint": "输入一个值即可在步骤中固定它。在文本中写 {name} 可用前面步骤的字段填充，例如“你好 {name}”。留空则可连接前面步骤的字段。",
+      "fromStep": "来自前面的步骤",
+      "fromStepEg": "来自前面的步骤，例如 {{value}}",
+      "yes": "是",
+      "no": "否",
+      "badJson": "请检查此值的括号和引号。",
+      "badNumber": "请输入数字。"
+    },
+    "paths": {
+      "label": "路径 {{n}}",
+      "labelName": "路径 {{n}} 的名称",
+      "remove": "移除路径 {{n}}",
+      "match": "必须满足哪些条件",
+      "all": "全部",
+      "any": "任一",
+      "add": "添加路径",
+      "else": "其他情况：没有其他路径匹配时走的路径",
+      "elseShort": "其他情况",
+      "every": "走所有匹配的路径",
+      "everyHint": "默认情况下，运行只走第一个匹配的路径。",
+      "help": "每条路径把传入内容交给你连接到它的步骤。"
+    },
+    "send": {
+      "to": "发送到",
+      "pick": "选择频道",
+      "gone": "{{channel}}（已不再批准）",
+      "approved": "仅列出你批准过的频道。",
+      "noChannels": "你还没有已批准的频道。请在聊天应用的连接中批准一个。",
+      "text": "消息",
+      "textPlaceholder": "来自 {name} 的新预订"
+    },
+    "inbox": {
+      "title": "标题",
+      "titlePlaceholder": "新预订：{kind}",
+      "message": "消息（可选）"
+    },
+    "each": {
+      "on": "每个条目运行一次",
+      "list": "列表",
+      "pick": "选择列表",
+      "cap": "最多",
+      "parallel": "同时处理",
+      "onFail": "如果某个条目失败",
+      "stop": "停止运行",
+      "continue": "继续处理其他条目"
+    },
+    "graph": {
+      "label": "自动化的步骤",
+      "add": "添加步骤",
+      "tidy": "整理布局",
+      "then": "然后：拖动以在此步骤后运行另一个步骤",
+      "unlinked": "未连接",
+      "each": "对每个 {{field}}",
+      "problems_one": "{{count}} 个问题",
+      "problems_other": "{{count}} 个问题",
+      "refused": {
+        "start": "起点不接收任何内容。请把它连接到后面的步骤。",
+        "self": "步骤不能接在自己后面。",
+        "loop": "这样会形成循环。运行不会返回到之前的步骤。",
+        "same": "这些步骤已经这样连接。",
+        "missing": "该步骤已不存在。"
+      },
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "fit": "将步骤适应到视图",
+      "approval_asks": "先询问你",
+      "approval_skipped": "不询问任何人"
+    },
+    "problems": {
+      "heading": "问题",
+      "none": "没有问题。",
+      "title_one": "{{count}} 个问题",
+      "title_other": "{{count}} 个问题"
+    },
+    "problemCodes": {
+      "local_unconnected": "未连接到之前的步骤。",
+      "local_no_agent": "没有智能体。",
+      "local_agent_gone": "使用了已不存在的智能体。",
+      "local_no_tool": "没有工具。",
+      "local_input_unlinked": "需要 {{field}} 的值。",
+      "local_no_prompt": "需要指令：它应该做什么？",
+      "local_secret": "自定义密钥至少需要 16 个字符。",
+      "local_folder": "智能体不能使用该文件夹。",
+      "graph_loop": "步骤形成了循环。",
+      "step_bad_config": "有无效的设置。",
+      "link_type": "在 {{field}} 中得到了其他类型的字段。",
+      "link_no_input": "需要 {{field}} 的值。",
+      "link_unknown_field": "读取了上一步未输出的字段。",
+      "link_unknown_input": "得到了它不接收的字段。",
+      "link_input_twice": "从两个步骤得到 {{field}}。",
+      "each_no_field": "按条目运行，但没有列表。",
+      "each_unlinked": "按条目运行，但列表未连接。",
+      "start_unknown": "起点已不存在。",
+      "start_unavailable": "起点的插件不可用。",
+      "paths_none": "没有路径。",
+      "paths_no_condition": "有一条路径没有条件。",
+      "paths_bad_condition": "有无效的条件。",
+      "send_no_connection": "没有可发送的频道。",
+      "inbox_no_title": "需要标题。",
+      "local_one_type": "请选择一种变动。",
+      "local_pick_type": "请为起点选择一个事件。",
+      "local_setup": "请为起点选择{{field}}。",
+      "step_bad_retry": "“{{step}}”的重试次数超过了服务器允许的上限。请减少重试次数。",
+      "filter_no_condition": "没有条件。",
+      "filter_bad_condition": "有一个无效的条件。",
+      "filter_bad_items": "列表路径无效。",
+      "filter_too_many": "条件超过 20 个。"
+    },
+    "about": {
+      "description": "描述（可选）",
+      "permissions": "它可以自行做什么",
+      "noActs": "无：它只读取和回答。",
+      "actSend": "向你批准过的频道发送消息",
+      "actAddon": "使用 {{addon}} 更改内容",
+      "actsHint": "这些由步骤决定。开启时由你授予。",
+      "runs": "运行",
+      "keep": "保留每次运行的详情",
+      "keep0": "不保留",
+      "keep86400": "保留 24 小时",
+      "keep604800": "保留一周",
+      "keep2592000": "保留 30 天",
+      "keepHint": "详情是每个步骤接收和输出的内容。运行列表会保留。",
+      "timeout": "超过以下时间后停止运行",
+      "parallel": "同时运行的步骤数",
+      "timeoutHint": "届时仍在进行的运行会停止，并计为失败。",
+      "parallelDefault": "默认（{{value}}）",
+      "parallelHint": "不同路径上的步骤，以及对每个项目各运行一次的步骤中的项目，最多按此数量并行运行。",
+      "project": "项目",
+      "noProject": "无项目",
+      "projectHint": "项目页面会列出此自动化，步骤在运行前可以询问项目成员。",
+      "approvalsOff_one": "此服务器已关闭审批：1 个步骤会在不询问任何人的情况下运行。",
+      "approvalsOff_other": "此服务器已关闭审批：{{count}} 个步骤会在不询问任何人的情况下运行。"
+    },
+    "form": {
+      "editInGraph": "在图中编辑",
+      "moreSteps": "在图中添加更多步骤"
+    },
+    "editor": {
+      "tabs": "编辑或运行记录",
+      "edit": "编辑",
+      "runs": "运行",
+      "views": "视图",
+      "graph": "图",
+      "form": "表单",
+      "more": "更多操作",
+      "about": "关于此自动化",
+      "delete": "删除",
+      "deleteTitle": "删除此自动化？",
+      "deleteBody": "“{{name}}”及其运行记录将被删除。此操作无法撤销。",
+      "deleted": "自动化已删除。",
+      "testRun": "测试运行",
+      "save": "保存",
+      "saved": "已保存。",
+      "started": "已启动。本次运行显示在“运行”中。",
+      "on": "开启",
+      "off": "关闭",
+      "draft": "草稿",
+      "turnOn": "开启",
+      "turnOff": "关闭",
+      "watch": "关注",
+      "reminders": "提醒",
+      "byHand": "此工作流没有起点：只有用“测试运行”启动时才会运行。",
+      "byHandTitle": "手动",
+      "becomesWorkflow": "保存后，此自动化将包含多个步骤。开启之前它保持关闭。",
+      "becomesWorkflowOn": "保存后，此自动化将包含多个步骤并保持开启。如果某个步骤有问题，在你修复之前不会有任何改变。",
+      "skipping": "步骤已关闭，因此每次启动都会跳过。请开启自动化或修复其问题。",
+      "hasProblems": "请先修复问题。",
+      "conflict": "在你打开之后有人更改了此自动化。请重新加载页面查看新版本。",
+      "loadFailed": "无法打开此自动化",
+      "missingTitle": "未找到自动化",
+      "missing": "它可能已被删除。请返回自动化列表。",
+      "export": "导出",
+      "exported": "已导出。文件中不含密钥、示例数据和运行历史。分享前请先检查。",
+      "fixFirst": "此自动化已开启。请先修复其步骤的问题：在此之前它会照旧运行。"
+    },
+    "runs": {
+      "list": "运行",
+      "failed": "无法读取运行记录",
+      "noneTitle": "还没有运行记录",
+      "none": "按“测试运行”立即试一试。",
+      "byHand": "由你启动",
+      "byStart": "由其起点启动",
+      "view": "运行显示方式",
+      "graph": "图",
+      "table": "表格",
+      "stop": "停止",
+      "again": "再次运行",
+      "waiting": "本次运行正在等你。请在收件箱中回复。",
+      "waitingStep": "正在等你。",
+      "step": "步骤",
+      "what": "发生了什么",
+      "statusCol": "状态",
+      "when": "时间",
+      "items_one": "{{count}} 个条目",
+      "items_other": "{{count}} 个条目",
+      "skipped": "未走的路径：{{paths}}",
+      "notReached": "本次运行未到达此步骤。",
+      "stepFailed": "此步骤失败",
+      "openChat": "打开智能体的对话",
+      "input": "接收内容",
+      "output": "输出内容",
+      "noDetails": "本次运行的详情未保留。",
+      "what_done": "已完成。",
+      "what_running": "运行中…",
+      "what_queued": "等待开始。",
+      "what_waiting": "正在等你。",
+      "what_skipped": "已跳过。",
+      "what_stopped": "已停止。",
+      "status": {
+        "queued": "排队中",
+        "running": "运行中",
+        "waiting": "等待你处理",
+        "done": "已完成",
+        "failed": "失败",
+        "skipped": "已跳过",
+        "stopped": "已停止"
+      }
+    },
+    "sender": {
+      "title": "命名发送方（可选）",
+      "hint": "此地址收到的调用的可选标签。普通 webhook 请留空。",
+      "name": "发送方名称",
+      "type": "事件类型"
+    },
+    "approvalsOff": {
+      "title": "此服务器已关闭审批。",
+      "body": "管理员已关闭审批：自动化会在不事先询问任何人的情况下发送和删除。以这种方式运行的每个步骤都会记录在其运行日志中。"
+    },
+    "duration": {
+      "default": "默认（{{value}}）",
+      "seconds_one": "{{count}} 秒",
+      "seconds_other": "{{count}} 秒",
+      "minutes_one": "{{count}} 分钟",
+      "minutes_other": "{{count}} 分钟",
+      "hours_one": "{{count}} 小时",
+      "hours_other": "{{count}} 小时"
+    },
+    "eventSetup": {
+      "optional": "（可选）",
+      "loading": "正在读取列表…",
+      "pick": "请选择…",
+      "connectionFirst": "请先选择一个连接。",
+      "noConnection": "你还没有用于此项的连接。",
+      "addConnection": "添加连接",
+      "describeFailed": "无法读取可选项：{{message}}",
+      "retry": "重试"
+    },
+    "import": {
+      "openDialog": "导入",
+      "title": "导入自动化",
+      "file": "或选择文件",
+      "paste": "粘贴文件内容",
+      "unreadable": "这不是自动化文件。",
+      "note": "导入后处于关闭状态。文件中不含密钥、权限和连接，需要重新设置。",
+      "run": "导入",
+      "done": "已导入，目前处于关闭状态。",
+      "open": "打开",
+      "close": "关闭",
+      "missingAgents": "此服务器上缺少智能体：{{names}}。开启前请选择其他智能体。",
+      "missingAddons": "未安装的扩展：{{names}}。",
+      "webhook": "Webhook 会获得新的地址和密钥。",
+      "summary_one": "{{name}}：{{count}} 个步骤",
+      "summary_other": "{{name}}：{{count}} 个步骤",
+      "problems_one": "开启前还有 {{count}} 项需要处理。",
+      "problems_other": "开启前还有 {{count}} 项需要处理。"
+    },
+    "ask": {
+      "on": "运行前先询问",
+      "stepCan": "此步骤可以发送或删除内容。",
+      "agentCan": "此智能体可以通过其插件发送或删除。",
+      "who": "询问对象",
+      "whoOwner": "你",
+      "whoProject": "项目中的任何人",
+      "whoOwnerHint": "只有你可以回答。",
+      "whoProjectHint": "你以及所有可以在项目中写入的人。第一个回答即生效。",
+      "noProject": "要询问项目中的人，请在“关于此自动化”中选择项目。",
+      "wait": "等待",
+      "wait3600": "1 小时",
+      "wait14400": "4 小时",
+      "wait86400": "1 天",
+      "wait259200": "3 天",
+      "late": "如果无人回答",
+      "lateSkip": "不运行此步骤",
+      "lateStop": "停止运行并通知我",
+      "message": "消息",
+      "messageHint": "批准前需要检查的内容",
+      "canEdit": "批准前可编辑",
+      "onReject": "如果被拒绝，传递我的理由（“被拒绝时”输出）",
+      "rejectedPort": "被拒绝时",
+      "waits": "请求会在你的收件箱中等待。你会在步骤运行前看到它将做什么。",
+      "agentWaits": "每个发送或删除的调用都会连同代理想做的事在你的收件箱中等待。拒绝会结束此步骤。",
+      "skipped": "此服务器已关闭审批：此步骤会在不询问任何人的情况下运行。",
+      "off": "关闭：此步骤运行时不询问任何人。开启后，此步骤每次运行前都需先批准。",
+      "outsideTitle": "外部文本可能到达会发送或删除的步骤",
+      "outside": "此步骤可以发送或删除，并且可能读取他人写入的内容，例如邮件、Webhook 调用或插件数据。它运行前不会先询问。请在它之前添加一个筛选步骤，或开启它的审批。"
+    },
+    "filter": {
+      "mode": "筛选对象",
+      "modeRun": "本次运行",
+      "modeItems": "列表中的项",
+      "list": "列表",
+      "listHint": "列表的路径，例如 result.messages。条件会用项内的路径逐项检查；文本或数字列表请使用 value。",
+      "helpRun": "条件成立时，运行继续并传递收到的数据；不成立时，跳过后面的步骤。",
+      "helpItems": "此步骤给出匹配的项及其数量。没有匹配项时，跳过后面的步骤。"
+    },
+    "start": {
+      "remindersKept": "监视设置的提醒会像以前一样继续工作。",
+      "insteadOfChat": "新项目会运行这些步骤，而不是与模型聊天。",
+      "moved": "仅时间变化时也运行",
+      "movedHint": "当项目只是换了时间时，监视会在不运行模型的情况下移动提醒。开启后，这些步骤也会运行。"
+    },
+    "templates": {
+      "title": "或从模板开始",
+      "use": "使用",
+      "morning": {
+        "name": "晨间计划",
+        "text": "每个工作日 08:00，智能体为你写下当天计划。",
+        "prompt": "看看我今天有什么安排，写一份简短的当日计划，最重要的放在前面。"
+      },
+      "files": {
+        "name": "整理新文件",
+        "text": "当文件进入文件夹时，智能体会读取并告诉你它是什么。",
+        "prompt": "读取新文件。用两行告诉我它是什么，以及我该如何处理。"
+      },
+      "intake": {
+        "name": "来自表单的请求",
+        "text": "有调用到达某个网址；步骤检查它，智能体处理它，你的收件箱会收到一行消息。",
+        "prompt": "阅读请求，写一个我可以检查的简短回复。"
+      }
+    }
+  },
+  "ports": {
+    "takes": "接收",
+    "gives": "给出",
+    "takesHint": "每个字段都是该步骤的一个输入，由前面步骤的字段填充。若没有字段，步骤会使用其说明中的 {name} 占位符。",
+    "givesHint": "智能体会用每个字段作答，后续步骤可以使用它们。若没有字段，则给出一段文本 answer。",
+    "name": "名称",
+    "namePh": "topic",
+    "type": "类型",
+    "items": "项的类型",
+    "label": "标签",
+    "labelPh": "包含的内容（可选）",
+    "remove": "移除 {{name}}",
+    "add": "添加字段",
+    "summary": "接收 {{takes}}，给出 {{gives}}",
+    "summaryNone": "其占位符和一个回答"
+  },
+  "usedBy": {
+    "title": "使用它的自动化",
+    "none": "没有自动化包含此智能体的步骤。",
+    "step": "此自动化中的一个步骤",
+    "deleteTitle": "删除 {{name}}？",
+    "deleteAsk_one": "此自动化使用了该智能体。在你为它选择其他智能体之前，它的下一次运行会失败：",
+    "deleteAsk_other": "这 {{count}} 个自动化使用了该智能体。在你为它们选择其他智能体之前，它们的下一次运行会失败：",
+    "deleteAnyway": "仍然删除"
   }
 }

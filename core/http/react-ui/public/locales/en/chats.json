@@ -145,7 +145,8 @@
     "pending": "Deleting",
     "mcp": "The connector is deleted with its saved token, headers and environment. A saved agent that names it can no longer use it.",
     "task": "The task is deleted. Its jobs stay until their retention passes.",
-    "connector": "The connector stops and its settings are deleted."
+    "connector": "The connector stops and its settings are deleted.",
+    "workflow": "The workflow, its runs and its start are deleted."
   },
   "memoryNotice": "Chats are kept in memory only. They are lost when the server restarts.",
   "attach": {
@@ -480,6 +481,12 @@
         "dropped": "The reminder for \"{{title}}\" was removed with its watch.",
         "lastKnown": "Set the reminder for the next \"{{title}}\": {{when}}. It is the last time known; a change of the item sets the ones after it.",
         "seriesEnded": "No later time of \"{{title}}\" is known, so it has no reminder now. A change of the item sets the next one."
+      },
+      "approval": {
+        "title": "{{workflow}} waits for you",
+        "step": "{{step}}: approve or reject it before it runs.",
+        "agentCall": "{{step}}: the agent wants to make a call that sends or deletes.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -524,7 +531,27 @@
     "openUpdates": "Open Updates",
     "updatesPending_one": "{{count}} update available",
     "updatesPending_other": "{{count}} updates available",
-    "updatesNone": "Everything is up to date"
+    "updatesNone": "Everything is up to date",
+    "approvals": {
+      "title": "Waiting for you",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} wants to use {{tool}}",
+      "ofOwner": "Shared by {{name}}",
+      "until": "Closes {{when}}",
+      "readOnly": "You can see this request, but only people who can edit the project can answer it.",
+      "approve": "Approve",
+      "approveEdited": "Approve with changes",
+      "reject": "Reject",
+      "edit": "Change first",
+      "badJson": "{{field}} is not written correctly. Check its brackets and quotes.",
+      "offTitle": "Approvals are off on this server.",
+      "offBody": "An administrator turned them off: automations send and delete without asking anyone.",
+      "receipt": {
+        "approved": "Approved. The automation goes on.",
+        "rejected": "Rejected. The step does not run.",
+        "closed": "Someone already answered, or the request closed."
+      }
+    }
   },
   "connectorsPage": {
     "title": "Connections",
@@ -2088,6 +2115,8 @@
     "sourcePick": "Choose an add-on",
     "types": "Changes to take",
     "typesHelp": "Leave all unticked to take every change.",
+    "typeOneHelp": "Choose one change. An automation takes one at a time.",
+    "typeAny": "Every change",
     "offset": "Remind me",
     "none": "No default reminder",
     "atTime": "At the time",

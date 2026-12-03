@@ -45,11 +45,38 @@ func (h *Triggers) checkWatchSource(ctx context.Context, t triggers.Trigger) err
 		return bad("no installed add-on called %q reports changes", t.Source)
 	}
 	for _, ty := range t.Watch.Types {
-		if !slices.ContainsFunc(srcs[i].Events, func(d contract.EventDeclaration) bool { return d.Type == ty }) {
+		j := slices.IndexFunc(srcs[i].Events, func(d contract.EventDeclaration) bool { return d.Type == ty })
+		if j < 0 {
 			return bad("%s does not report %q", t.Source, ty)
+		}
+		if !srcs[i].Events[j].Watchable() {
+			return bad("%q is not about an item with reminders: start an automation from it instead", ty)
 		}
 	}
 	return nil
+}
+
+// eventHints are the hints of the event types a watch takes, as its source
+// declares them now, without repeats. A source the host cannot list gives
+// none: the hint is advice, never a condition of the run.
+func (h *Triggers) eventHints(ctx context.Context, w triggers.Trigger) []string {
+	srcs, err := h.WatchSources(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range srcs {
+		if !strings.EqualFold(s.ID, w.Source) {
+			continue
+		}
+		for _, d := range s.Events {
+			takes := w.Watch == nil || len(w.Watch.Types) == 0 || slices.ContainsFunc(w.Watch.Types, func(ty string) bool { return strings.EqualFold(ty, d.Type) })
+			if takes && d.Hint != "" && !slices.Contains(out, d.Hint) {
+				out = append(out, d.Hint)
+			}
+		}
+	}
+	return out
 }
 
 // ReminderView is a reminder as the watch page shows it.
