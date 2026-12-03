@@ -35,6 +35,11 @@ var addonHostSettingsKeys = [...]string{
 	"chats_tool_providers", "auto_upgrade_addons",
 }
 
+// settingsPersisted runs as soon as a save has written the settings file, the
+// point from which the config watcher may apply it. Specs replace it to run the
+// watcher's step there; it does nothing otherwise.
+var settingsPersisted = func(*config.ApplicationConfig) {}
+
 // GetSettingsEndpoint returns current settings with precedence (env > file > defaults)
 func GetSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
@@ -388,20 +393,27 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 		// Save is unchanged.
 		toPersist := persisted
 		toPersist.MergeNonNil(settings)
+
+		// Snapshot what the side effects below compare against before the
+		// file is written. The config watcher applies the new file to
+		// appConfig on its own goroutine, so a later snapshot can already
+		// hold the new values and hide the change.
+		prevGalleries, prevBackendGalleries := appConfig.Galleries, appConfig.BackendGalleries
+		prevDevelopmentPreference := appConfig.PreferDevelopmentBackends
+		prevP2P := appConfig.P2P
+
 		if err := appConfig.WritePersistedSettings(toPersist); err != nil {
 			return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
 				Success: false,
 				Error:   "Failed to write settings file: " + err.Error(),
 			})
 		}
+		settingsPersisted(appConfig)
 
 		// Apply settings using centralized method
-		prevGalleries, prevBackendGalleries := appConfig.Galleries, appConfig.BackendGalleries
 		// The legacy ApplyRuntimeSettings result drives live watchdog
 		// reconfiguration, not a server restart. Resolver preference changes
 		// take effect only at startup and must not cycle that unrelated service.
-		prevDevelopmentPreference := appConfig.PreferDevelopmentBackends
-		prevP2P := appConfig.P2P
 		watchdogChanged := appConfig.ApplyRuntimeSettings(&settings)
 		restartRequired := prevDevelopmentPreference != appConfig.PreferDevelopmentBackends
 		gallery.ResetGalleryModelCacheIfChanged(prevGalleries, prevBackendGalleries, appConfig)
