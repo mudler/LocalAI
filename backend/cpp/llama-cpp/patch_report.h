@@ -30,6 +30,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -251,6 +252,23 @@ inline nlohmann::json build_engine_defaults(const std::vector<report_device> & d
     }
 
     return nlohmann::json{ { "devices", out_devices }, { "switches", out_switches } };
+}
+
+// prefill_budget_switch is the entry of the switches list for the prefill
+// budget of a load, so the model editor can say what its default resolved
+// to: "on" when a budget (adaptive or fixed) runs, "off" when prompts are read
+// in whole batches. detail is "auto" for the adaptive budget or the fixed
+// number of tokens. set_by is "model" when the model set prefill_budget.
+inline nlohmann::json prefill_budget_switch(int32_t budget, bool set_by_model) {
+    nlohmann::json sw = {
+        { "option", "prefill_budget" },
+        { "state", budget != 0 ? "on" : "off" },
+        { "set_by", set_by_model ? "model" : "default" },
+    };
+    if (budget != 0) {
+        sw["detail"] = budget < 0 ? std::string("auto") : std::to_string(budget);
+    }
+    return sw;
 }
 
 } // namespace llama_grpc

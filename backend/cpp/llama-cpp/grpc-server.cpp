@@ -751,6 +751,10 @@ static llama_grpc::switch_origin patch_switch_origin;
 // params_parse for engine_defaults_report. Null without a drafter.
 static nlohmann::json draft_mode_report;
 
+// The prefill budget entry of engine_defaults_report, filled by params_parse;
+// null when this build has no paged serving hooks.
+static nlohmann::json prefill_budget_report;
+
 // Set by params_parse when the model asks for paged_kv:true together with an
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
@@ -2347,6 +2351,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // after the passthrough flags, on the final kv_unified, context_shift and
     // cont_batching.
     paged_load_error.clear();
+    prefill_budget_report = nullptr;
 #if LOCALAI_HAS_SERVING_POLICY
     {
         const auto paged = serving_policy::resolve_paged(paged_kv, params.kv_unified, params.ctx_shift, !cont_batching_off);
@@ -2357,6 +2362,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         params.paged_serving     = paged.on;
         params.paged_preempt     = paged.on && paged_preempt.value_or(true);
         params.prefill_budget    = serving_policy::resolve_prefill_budget(prefill_budget, paged.on);
+        prefill_budget_report    = llama_grpc::prefill_budget_switch(params.prefill_budget, prefill_budget.has_value());
         params.prefill_long      = prefill_long.value_or(serving_policy::default_prefill_long);
         SRV_INF("paged serving: %s, prefill budget=%d (-1 = adaptive, 0 = off), prefill_long=%d\n",
                 paged.on ? "on" : "off", params.prefill_budget, params.prefill_long);
@@ -3551,6 +3557,9 @@ public:
             [](const char * name) -> const char * { return std::getenv(name); }, load_mode);
         if (!draft_mode_report.is_null() && out.is_object()) {
             out["drafting"] = draft_mode_report;
+        }
+        if (!prefill_budget_report.is_null()) {
+            out["switches"].push_back(prefill_budget_report);
         }
         return out;
     }

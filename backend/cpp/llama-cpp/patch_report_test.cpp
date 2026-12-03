@@ -175,6 +175,22 @@ int main() {
         EXPECT(state_of(r, "localai_graph_arenas") == "on");
     }
 
+    // The prefill budget entry: what the default resolved to, and who set it.
+    {
+        const auto off = llama_grpc::prefill_budget_switch(0, false);
+        EXPECT(off.value("option", std::string()) == "prefill_budget");
+        EXPECT(off.value("state", std::string()) == "off");
+        EXPECT(off.value("set_by", std::string()) == "default");
+        EXPECT(!off.contains("detail"));
+        const auto adaptive = llama_grpc::prefill_budget_switch(-1, false);
+        EXPECT(adaptive.value("state", std::string()) == "on");
+        EXPECT(adaptive.value("detail", std::string()) == "auto");
+        const auto fixed = llama_grpc::prefill_budget_switch(512, true);
+        EXPECT(fixed.value("state", std::string()) == "on");
+        EXPECT(fixed.value("set_by", std::string()) == "model");
+        EXPECT(fixed.value("detail", std::string()) == "512");
+    }
+
     if (failures > 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
