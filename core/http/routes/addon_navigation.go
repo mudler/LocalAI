@@ -3,6 +3,7 @@ package routes
 
 import (
 	"context"
+	"errors"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
@@ -11,6 +12,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/pins"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"gorm.io/gorm"
 )
 
@@ -116,6 +119,30 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			return auth.IsModelAllowed(db, &u, model)
 		},
+	}
+	if svc := a.StudioService(); svc != nil {
+		// Only the owner's own agents, and only while the owner may run them.
+		deps.Agents = func(ctx context.Context, owner string) ([]endpoints.DelegationAgentOption, error) {
+			if !svc.AddonRunsAllowed(ctx, owner) {
+				return []endpoints.DelegationAgentOption{}, nil
+			}
+			list, err := svc.Agents(ctx, owner)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]endpoints.DelegationAgentOption, 0, len(list))
+			for _, ag := range list {
+				out = append(out, endpoints.DelegationAgentOption{ID: ag.ID, Name: ag.Name})
+			}
+			return out, nil
+		}
+		deps.AgentTools = func(ctx context.Context, owner, agent string) ([]string, error) {
+			tools, err := svc.AddonRunTools(ctx, owner, agent)
+			if errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner) {
+				return nil, endpoints.ErrNoAgent
+			}
+			return tools, err
+		}
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
 	return nil

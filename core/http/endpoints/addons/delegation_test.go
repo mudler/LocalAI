@@ -45,6 +45,8 @@ var _ = Describe("the delegation routes", func() {
 					return nil, true, nil
 				case "chatonly":
 					return []string{contract.ModelChatOp}, true, nil
+				case "runner":
+					return []string{contract.AgentRunOp, contract.AgentResultOp}, true, nil
 				}
 				return nil, false, nil
 			},
@@ -57,6 +59,23 @@ var _ = Describe("the delegation routes", func() {
 				return []DelegationBindingOption{{ID: "mine", Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true}}, nil
 			},
 			ModelAllowed: func(_ context.Context, _, m string) bool { return m == "m1" },
+			Agents: func(_ context.Context, o string) ([]DelegationAgentOption, error) {
+				if o != owner {
+					return nil, nil
+				}
+				return []DelegationAgentOption{{ID: "ag1", Name: "Researcher"}, {ID: "ag2", Name: "Writer"}}, nil
+			},
+			AgentTools: func(_ context.Context, o, ag string) ([]string, error) {
+				switch {
+				case o != owner:
+					return nil, ErrNoAgent
+				case ag == "ag1":
+					return []string{"crm_lookup", "web_search"}, nil
+				case ag == "ag2":
+					return []string{"write_file"}, nil
+				}
+				return nil, ErrNoAgent
+			},
 		}
 		build()
 	})
@@ -118,6 +137,67 @@ var _ = Describe("the delegation routes", func() {
 		Entry("an extra field", "notes", `{"binding":"mine","owner":"bob"}`),
 		Entry("not JSON", "notes", `mine`),
 	)
+
+	It("lets the caller choose one of their own agents and some of its tools", func() {
+		code, out, body := req(http.MethodGet, "runner", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Agents).To(HaveLen(2))
+		Expect(out.ToolChoices).To(BeEmpty())
+		r := httptest.NewRequest(http.MethodGet, "/api/addons/runner/delegation?agent=ag1", nil)
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, r)
+		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.ToolChoices).To(Equal([]string{"crm_lookup", "web_search"}))
+
+		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Agent).To(Equal("ag1"))
+		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
+		Expect(out.ToolChoices).To(Equal([]string{"crm_lookup", "web_search"}))
+		Expect(contract.ValidDelegationID(out.Delegation)).To(BeTrue())
+
+		// An agent that was deleted shows as gone.
+		deps.Agents = func(context.Context, string) ([]DelegationAgentOption, error) {
+			return []DelegationAgentOption{{ID: "ag2", Name: "Writer"}}, nil
+		}
+		build()
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.AgentGone).To(BeTrue())
+
+		code, out, _ = req(http.MethodPut, "runner", `{}`)
+		Expect(code).To(Equal(200))
+		Expect(out.Delegation).To(BeEmpty(), "taking the agent back takes back the delegation")
+	})
+
+	DescribeTable("refuses an agent or a tool that is not the caller's to give, and stores nothing",
+		func(id, body string) {
+			code, _, b := req(http.MethodPut, id, body)
+			Expect(code).To(Equal(400), b)
+			_, found, _ := store.Get(context.Background(), owner, id)
+			Expect(found).To(BeFalse())
+		},
+		Entry("an agent that is not the caller's", "runner", `{"agent":"theirs"}`),
+		Entry("a tool the agent does not have", "runner", `{"agent":"ag2","agentTools":["crm_lookup"]}`),
+		Entry("tools with no agent", "runner", `{"agentTools":["web_search"]}`),
+		Entry("an agent to an add-on that does not ask for agent.run", "notes", `{"agent":"ag1"}`),
+	)
+
+	It("refuses an agent where the caller may not use saved agents", func() {
+		deps.Agents, deps.AgentTools = nil, nil
+		build()
+		code, out, _ := req(http.MethodGet, "runner", "")
+		Expect(code).To(Equal(200))
+		Expect(out.Agents).To(BeEmpty())
+		code, _, _ = req(http.MethodPut, "runner", `{"agent":"ag1"}`)
+		Expect(code).To(Equal(400))
+	})
+
+	It("takes an agent only from the person's own browser session", func() {
+		code, _, body := req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"]}`, func(r *http.Request) { r.Header.Set("Authorization", "Bearer sk-x") })
+		Expect(code).To(Equal(403), body)
+		_, found, _ := store.Get(context.Background(), owner, "runner")
+		Expect(found).To(BeFalse())
+	})
 
 	It("answers 404 for an add-on that asks for nothing or is not there", func() {
 		for _, id := range []string{"quiet", "nothing", "Bad..Name"} {

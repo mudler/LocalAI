@@ -116,6 +116,12 @@ func (s *Service) addonRunOwnerOK(ctx context.Context, owner string) error {
 	return nil
 }
 
+// AddonRunsAllowed says whether the owner may have agent runs started for
+// them: the saved agents are on and the owner holds the agents feature.
+func (s *Service) AddonRunsAllowed(ctx context.Context, owner string) bool {
+	return s.d.Agents != nil && s.addonRunOwnerOK(ctx, owner) == nil
+}
+
 // StartAddonRun starts a run of the owner's saved agent for an add-on and
 // returns its ID (the ID of the run's chat). The agent must be the owner's
 // own: a shared agent or a deleted one is ErrAddonRunAgentGone.
