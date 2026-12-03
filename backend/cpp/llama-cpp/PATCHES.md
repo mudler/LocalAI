@@ -332,6 +332,14 @@ Measured and not carried (do not add them back without new numbers):
   prompt time). A device-resident store would need a new state API in the KV and
   recurrent memory code and a second path in the disk tier (0006, 0007) for under
   0.1%. Not carried.
+- ggml-org/llama.cpp#31802 (open draft, head b2b08877), fused quantized-KV
+  flash attention: measured, not carried. On GB10 with a unified KV cache and
+  q8_0 K and V, prompt processing at one stream was 5% to 19% slower from 32K
+  to 128K context, and decode was unchanged. f16 was unaffected in prompt
+  processing. Gains appeared only in single cells with q4_0 (prompt +7% at 4
+  streams) and q8_0 without a unified cache (decode +5% at 4 streams). The
+  `FLASH_ATTN_EXT` tests passed and sequential output was identical. Measure
+  again if the pull request changes substantially.
 
 Rules for each bump:
 
