@@ -16,7 +16,6 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
-	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 )
 
@@ -195,10 +194,6 @@ func ReadEnv(dir string) ([]string, error) {
 	var env []string
 	return env, json.Unmarshal(b, &env)
 }
-
-// Extract returns the flattened layers of img as one tar stream. The caller
-// closes it.
-func Extract(img v1.Image) io.ReadCloser { return mutate.Extract(img) }
 
 // WriteSync writes b to p and flushes it to disk before it returns.
 func WriteSync(p string, b []byte) error {
