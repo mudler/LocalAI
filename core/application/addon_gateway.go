@@ -942,6 +942,16 @@ func (l lateStudioAddons) CallProvider(ctx context.Context, user, name string, a
 	return b.CallProvider(ctx, user, name, args)
 }
 
+func (l lateStudioAddons) ImageErrorStatus(ctx context.Context, user, addon string) (string, error) {
+	b, ok := l.a.StudioAddonTools().(studio.AddonImageErrorReader)
+	if !ok {
+		return "", gateway.ErrUnavailable
+	}
+	return b.ImageErrorStatus(ctx, user, addon)
+}
+
+var _ studio.AddonImageErrorReader = lateStudioAddons{}
+
 type studioAddons struct {
 	// gw answers the held writes that a messaging chat confirms or drops.
 	gw      *gateway.Gateway
@@ -1480,6 +1490,20 @@ func (s *studioAddons) CallProvider(ctx context.Context, user, name string, args
 		return "", err
 	}
 	return studioAddonText(ctx, res), nil
+}
+
+// ImageErrorStatus reads the status of a commands provider with the errors of
+// its custom images (see studio.AddonImageErrorReader).
+func (s *studioAddons) ImageErrorStatus(ctx context.Context, user, addon string) (string, error) {
+	actor, err := s.actor(user)
+	if err != nil {
+		return "", err
+	}
+	res, err := s.adapter.ReadImageErrors(ctx, actor, addon)
+	if err != nil {
+		return "", err
+	}
+	return res.JSON(), nil
 }
 
 // studioAddonText is what the model reads for a result. A change the chat made

@@ -349,7 +349,7 @@ var _ = Describe("Sandbox tools", func() {
 	})
 
 	// The pull error of a custom profile names its image.
-	It("shows the error of a custom profile image to an administrator only", func() {
+	It("shows the error of a custom profile image only to an administrator who asks with the host flag", func() {
 		const secret = "the image pull failed: reg.example/tools@sha256:0000 not found"
 		set := &fakeProfileSettings{
 			fakeSettings: fakeSettings{st: backends.Status{Active: "kvm"}},
@@ -360,15 +360,32 @@ var _ = Describe("Sandbox tools", func() {
 			},
 		}
 		rt := tools.New(&fakeRunner{}, set, fakeAdmin{"opadmin": true})
-		errorsOf := func(op string) []any {
+		errorsOf := func(op string, args ...any) []any {
+			in := map[string]any{}
+			if len(args) == 2 {
+				in[args[0].(string)] = args[1]
+			}
 			var out []any
-			for _, p := range read(rt, "status", "alice", map[string]any{}, op)["profiles"].([]any) {
+			for _, p := range read(rt, "status", "alice", in, op)["profiles"].([]any) {
 				out = append(out, p.(map[string]any)["error"])
 			}
 			return out
 		}
-		Expect(errorsOf("opuser")).To(Equal([]any{"release pull failed", "its image could not be prepared", nil}))
-		Expect(errorsOf("opadmin")).To(Equal([]any{"release pull failed", secret, nil}))
+		hidden := []any{"release pull failed", "its image could not be prepared", nil}
+		Expect(errorsOf("opuser")).To(Equal(hidden))
+		Expect(errorsOf("opuser", "hostImageErrors", true)).To(Equal(hidden))
+		// A model in an administrator's chat sends no flag.
+		Expect(errorsOf("opadmin")).To(Equal(hidden))
+		Expect(errorsOf("opadmin", "conversation", "")).To(Equal(hidden))
+		// Only the exact key and value: other spellings are not what the host sends.
+		Expect(errorsOf("opadmin", "HostImageErrors", true)).To(Equal(hidden))
+		Expect(errorsOf("opadmin", "hostImageErrors", "true")).To(Equal(hidden))
+		Expect(errorsOf("opadmin", "hostImageErrors", true)).To(Equal([]any{"release pull failed", secret, nil}))
+		// The adapter refuses an argument a schema does not declare, which is
+		// what keeps a model from sending it.
+		for _, d := range definitions() {
+			Expect(string(d.InputSchema)).NotTo(ContainSubstring("hostImageErrors"), d.Name)
+		}
 		Expect(set.states[1].Error).To(Equal(secret), "the states of the add-on were changed")
 	})
 
@@ -451,3 +468,12 @@ var _ = Describe("Sandbox tools", func() {
 		Expect(rt.Close(context.Background())).To(Succeed())
 	})
 })
+
+// definitions are the tools of the shipped manifest.
+func definitions() []contract.ToolDefinition {
+	raw, err := os.ReadFile("../../manifest.json")
+	Expect(err).NotTo(HaveOccurred())
+	m, err := contract.ParseManifest(raw)
+	Expect(err).NotTo(HaveOccurred())
+	return m.Capabilities.ToolDefinitions
+}

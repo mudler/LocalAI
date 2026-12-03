@@ -313,6 +313,30 @@ func (s *Service) imageStatus(ctx context.Context, user, conv, addon string) add
 	if err != nil {
 		return out
 	}
+	return parseImageStatus(text)
+}
+
+// AddonImageErrorReader is implemented by a broker that can read the status of
+// a commands provider with the errors of its custom images. Only the
+// administrator's view uses it: those errors can name a registry.
+type AddonImageErrorReader interface {
+	ImageErrorStatus(ctx context.Context, user, addon string) (string, error)
+}
+
+// adminImageStatus is imageStatus without a chat, with the errors of the custom
+// images where the broker and the add-on can give them. An older one leaves
+// them hidden.
+func (s *Service) adminImageStatus(ctx context.Context, user string, cat profileCatalog) addonImageStatus {
+	if reader, ok := s.d.AddonTools.(AddonImageErrorReader); ok && cat.declared.CustomProfiles {
+		if text, err := reader.ImageErrorStatus(ctx, user, cat.Addon); err == nil {
+			return parseImageStatus(text)
+		}
+	}
+	return s.imageStatus(ctx, user, "", cat.Addon)
+}
+
+func parseImageStatus(text string) addonImageStatus {
+	var out addonImageStatus
 	// The broker wraps the payload of a read tool in a result object.
 	var wrap struct {
 		Result json.RawMessage `json:"result"`
@@ -514,7 +538,7 @@ func (s *Service) AdminSandboxProfiles(ctx context.Context, user string) (addon 
 	// An add-on that hangs must not hang the settings page.
 	read, cancel := context.WithTimeout(ctx, adminStatusWait)
 	defer cancel()
-	st := s.imageStatus(read, p, "", cat.Addon)
+	st := s.adminImageStatus(read, p, cat)
 	return cat.Addon, infoOf(cat, pol, p, sandboxpolicy.RoleAdmin, st), cat.declared.CustomProfiles, nil
 }
 

@@ -14,10 +14,12 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // AddonError is the error object of every failure response of the addon endpoints.
@@ -338,6 +340,22 @@ func resultError(c echo.Context, e error) error {
 	return failure(c, 403, "Addon request denied")
 }
 
+// hostOnly reports a request that carries an argument only the host may send.
+// These routes pass a caller's arguments to a read as they are, so they must
+// refuse it. The case is folded, as a lenient decoder of an add-on would.
+func hostOnly(r contract.Request) bool {
+	var in map[string]json.RawMessage
+	if json.Unmarshal(r.Arguments, &in) != nil {
+		return false
+	}
+	for k := range in {
+		if strings.EqualFold(k, sandboxpolicy.ImageErrorsArg) {
+			return true
+		}
+	}
+	return false
+}
+
 // Dispatch forwards typed operations to the explicitly configured owner.
 // @Summary Submit a typed addon lifecycle operation or read an addon resource
 // @Description Authenticates the named caller, checks the addons feature, requires administration for every action except read, and forwards the typed request to the designated addon owner. A mutation is never retried: after an outcome_unknown response keep the operationId and poll operation-status instead of submitting a new mutation. Lifecycle actions are install, upgrade, enable, disable and uninstall (arguments sourceId and version; enable and disable take the generation that was listed). The management reads, all administrator-only and never mutations, are catalog-search (arguments text, kind, sourceId, offset, limit up to 100; kind is addon by default, or backend, or all), catalog-details (addonId plus arguments sourceId and version), catalog-sources and addons-installed. The library changes are catalog-source-save (arguments are one source: id, name, url, enabled, policy, authReference; removed true deletes it and never touches installed addons) and catalog-source-refresh (argument sourceId). A library names a credential only by a reference the owner configured, never a secret. Unknown argument fields are denied. The update actions are update-status and update-check (no arguments; the check fetches the library again and applies nothing) and update-upgrade (arguments expectedDigest and candidateDigest, the pinned upgrade); each answers with a payload {error: {type, message, status}} or {data}, the same from every frontend. The browser pages use the dedicated routes under /api/addons/{id}/update and /api/addons/{id}/upgrade, which accept only an administrator's own browser session.
@@ -363,6 +381,9 @@ func Dispatch(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 			return failure(c, 400, "Invalid addon request")
 		}
 		noteRequest(c, r)
+		if hostOnly(r) {
+			return failure(c, 400, "Invalid addon request")
+		}
 		// Recovery and update mutations have their own routes, which accept
 		// only the administrator's own browser session. The generic dispatch
 		// also takes API keys, so it must not carry them.
@@ -420,6 +441,9 @@ func Relay(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 		}
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
+		}
+		if hostOnly(r.Request) {
+			return failure(c, 400, "Invalid addon relay")
 		}
 		e = g.Relay(pageContext(c, s, a), a, r, c.Response())
 		if e != nil {

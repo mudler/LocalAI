@@ -305,7 +305,9 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		}
 		if pi, ok := r.settings.(ProfileInfo); ok {
 			states := r.profileStates(ctx, pi)
-			if !admin {
+			// A model can call status, in an administrator's chat too, so
+			// being an administrator is not enough: the host must ask.
+			if !admin || !asksImageErrors(env.Request.Arguments) {
 				states = hideImageErrors(states)
 			}
 			out["profiles"] = states
@@ -340,8 +342,14 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 	return contract.Result{}, protocol.ErrBadRequest
 }
 
+// asksImageErrors reports the host's flag, by its exact key and value.
+func asksImageErrors(arguments json.RawMessage) bool {
+	var in map[string]json.RawMessage
+	return json.Unmarshal(arguments, &in) == nil && string(in[sandboxpolicy.ImageErrorsArg]) == "true"
+}
+
 // hideImageErrors replaces the errors of custom profiles: a pull error holds
-// the image reference, which only an administrator may see.
+// the image reference, which only the settings of an administrator may show.
 func hideImageErrors(states []profiles.State) []profiles.State {
 	out := slices.Clone(states)
 	for i, s := range out {

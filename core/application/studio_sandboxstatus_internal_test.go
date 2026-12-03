@@ -85,6 +85,71 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 		Expect(list[len(list)-1].State.Phase).To(Equal("ready"))
 	})
 
+	// The pull error of a custom image is for the settings alone. The Sandbox
+	// gives it only to a status read with an argument that no schema declares.
+	Describe("the flag that asks for the image errors", func() {
+		name := addontools.ToolName("sandbox", "status")
+		flagOf := func(r contract.Request) any {
+			var in map[string]any
+			Expect(json.Unmarshal(r.Arguments, &in)).To(Succeed())
+			return in["hostImageErrors"]
+		}
+
+		It("is sent by the host for the administrator's view and by no other view", func() {
+			owner.payload = json.RawMessage(`{"ok":true,"setting":"auto","active":"gvisor"}`)
+			_, _, _, err := svc.SandboxProfileChoices(ctx, "ann")
+			Expect(err).NotTo(HaveOccurred())
+			for _, r := range owner.dispatched {
+				Expect(flagOf(r)).To(BeNil())
+			}
+			owner.dispatched = nil
+			_, _, _, err = svc.AdminSandboxProfiles(ctx, "ann")
+			Expect(err).NotTo(HaveOccurred())
+			last := owner.dispatched[len(owner.dispatched)-1]
+			Expect(last.Action).To(Equal("read"))
+			Expect(last.Arguments).To(MatchJSON(`{"tool":"status","hostImageErrors":true}`))
+		})
+
+		It("is refused on every path that takes the arguments of a model", func() {
+			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			actor, err := broker.actor("ann")
+			Expect(err).NotTo(HaveOccurred())
+			// The tools of /v1 chat completions and MCP.
+			openai := addontools.NewToolAdapter(owner)
+			for _, args := range []json.RawMessage{json.RawMessage(`{"hostImageErrors":true}`), json.RawMessage(`{"HostImageErrors":true}`)} {
+				_, err = broker.Call(ctx, "ann", "chat1", name, args)
+				Expect(err).To(HaveOccurred())
+				_, err = broker.CallProvider(ctx, "ann", name, args)
+				Expect(err).To(HaveOccurred())
+				_, err = openai.ExecuteIn(ctx, actor, "", name, args)
+				Expect(err).To(HaveOccurred())
+				_, err = openai.ExecuteIn(ctx, actor, "chat1", name, args)
+				Expect(err).To(HaveOccurred())
+			}
+			Expect(owner.dispatched).To(BeEmpty())
+			// The same paths do reach the add-on without it.
+			_, err = openai.ExecuteIn(ctx, actor, "", name, json.RawMessage(`{}`))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(owner.dispatched).To(HaveLen(1))
+		})
+
+		It("is read only from a commands provider that takes custom profiles", func() {
+			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			_, err := broker.ImageErrorStatus(ctx, "ann", "other")
+			Expect(err).To(HaveOccurred())
+			for i := range owner.app.ToolDefinitions {
+				if e := owner.app.ToolDefinitions[i].Execution; e != nil {
+					old := *e
+					old.CustomProfiles = false
+					owner.app.ToolDefinitions[i].Execution = &old
+				}
+			}
+			_, err = broker.ImageErrorStatus(ctx, "ann", "sandbox")
+			Expect(err).To(HaveOccurred())
+			Expect(owner.dispatched).To(BeEmpty())
+		})
+	})
+
 	// No chat is open on the settings page, so the preparation names a constant
 	// scope. This goes through the real adapter, which checks that scope.
 	It("prepares a custom profile from the settings", func() {
