@@ -210,7 +210,7 @@ var _ = Describe("custom sandbox profiles", func() {
 		r := rig(true, nil)
 		state := func() studio.ProfileImageState {
 			GinkgoHelper()
-			_, list, err := r.svc.AdminSandboxProfiles(ctx, "root")
+			_, list, _, err := r.svc.AdminSandboxProfiles(ctx, "root")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(list).To(HaveLen(4))
 			return list[3].State
@@ -255,7 +255,7 @@ var _ = Describe("custom sandbox profiles", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ids(list)).To(Equal([]string{"base", "media", "heavy"}))
 			Expect(def).To(Equal("base"))
-			_, list, err = r.svc.AdminSandboxProfiles(ctx, "root")
+			_, list, _, err = r.svc.AdminSandboxProfiles(ctx, "root")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ids(list)).To(Equal([]string{"base", "media", "heavy"}))
 			id := create(r.svc, alice)
@@ -332,4 +332,91 @@ var _ = Describe("custom sandbox profiles", func() {
 		Expect(skill[0].Out).To(ContainSubstring("this chat runs base."))
 	})
 
+	Describe("preparing from the settings", func() {
+		It("sends the definition with a constant scope", func() {
+			r := rig(true, nil)
+			Expect(r.svc.PrepareSandboxProfile(ctx, "root", "golang")).To(Succeed())
+			Expect(r.fa.prepared).To(Equal([][4]string{{"root", "sandbox-settings", "sandbox", "golang"}}))
+			Expect(calls).To(HaveLen(1))
+			Expect(calls[0].Custom.Selected.Image).To(Equal(goImage))
+			Expect(calls[0].Custom.Live).To(Equal([]string{"golang"}))
+		})
+
+		It("refuses a shipped and an unknown profile", func() {
+			r := rig(true, nil)
+			for _, id := range []string{"heavy", "nope", ""} {
+				Expect(r.svc.PrepareSandboxProfile(ctx, "root", id)).To(MatchError(studio.ErrSandboxProfileUnknown), id)
+			}
+			Expect(r.fa.prepared).To(BeEmpty())
+		})
+
+		It("refuses an add-on that does not declare custom profiles", func() {
+			r := rig(false, nil)
+			Expect(r.svc.PrepareSandboxProfile(ctx, "root", "golang")).To(MatchError(studio.ErrNoSandboxProfiles))
+			Expect(r.fa.prepared).To(BeEmpty())
+		})
+
+		It("refuses a backend that runs no custom image", func() {
+			r := rig(true, nil)
+			r.fa.mode = "host"
+			Expect(r.svc.PrepareSandboxProfile(ctx, "root", "golang")).To(MatchError(studio.ErrNoSandboxProfiles))
+			Expect(r.fa.prepared).To(BeEmpty())
+		})
+
+		It("returns the read error of the list", func() {
+			r := rig(true, nil)
+			down := errors.New("owner down")
+			owner.set(down)
+			Expect(r.svc.PrepareSandboxProfile(ctx, "root", "golang")).To(MatchError(down))
+			Expect(r.fa.prepared).To(BeEmpty())
+		})
+	})
+
+	It("marks the custom profile in the administrator's view", func() {
+		r := rig(true, nil)
+		_, list, supported, err := r.svc.AdminSandboxProfiles(ctx, "root")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(supported).To(BeTrue())
+		Expect(list[3].Custom).To(BeTrue())
+		Expect(list[2].Custom).To(BeFalse())
+		_, _, supported, err = rig(false, nil).svc.AdminSandboxProfiles(ctx, "root")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(supported).To(BeFalse())
+	})
+
+	It("keeps the error of a custom image from a user who is no administrator", func() {
+		r := rig(true, nil)
+		r.fa.status = `{"profiles":[{"id":"heavy","phase":"failed","error":"registry unreachable"},{"id":"golang","phase":"failed","rev":"` + contract.ImageRev(goImage) + `","error":"registry.internal:5000 refused the login"}]}`
+		const generic = "its image could not be prepared"
+		view := func(user string) studio.SandboxProfileView {
+			GinkgoHelper()
+			id := create(r.svc, user)
+			Expect(r.svc.SetSandboxProfile(ctx, user, id, "golang")).To(Succeed())
+			v, err := r.svc.SandboxProfiles(ctx, user, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v.Profile).To(Equal("golang"))
+			return v
+		}
+		v := view(alice)
+		Expect(v.FallbackReason).To(Equal(generic))
+		Expect(v.Profiles[3].State.Error).To(Equal(generic))
+		// A shipped image is public, so its error stays.
+		Expect(v.Profiles[2].State.Error).To(Equal("registry unreachable"))
+		v = view("root")
+		Expect(v.FallbackReason).To(Equal("registry.internal:5000 refused the login"))
+		Expect(v.Profiles[3].State.Error).To(Equal("registry.internal:5000 refused the login"))
+		_, list, _, err := r.svc.AdminSandboxProfiles(ctx, "root")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list[3].State.Error).To(Equal("registry.internal:5000 refused the login"))
+	})
+
+	It("bounds the status read of the administrator's view", func() {
+		r := rig(true, nil)
+		_, _, _, err := r.svc.AdminSandboxProfiles(context.Background(), "root")
+		Expect(err).NotTo(HaveOccurred())
+		r.fa.mu.Lock()
+		defer r.fa.mu.Unlock()
+		Expect(r.fa.probes).To(Equal(1))
+		Expect(r.fa.bounded).To(BeTrue())
+	})
 })

@@ -27,17 +27,19 @@ type profileAddons struct {
 	opts     []contract.ExecutionCall
 	status   string
 	prepared [][4]string
-	probes   int // status reads without a chat
+	probes   int  // status reads without a chat
+	bounded  bool // the last of them had a deadline
 }
 
 // CallProvider is the call without a chat.
-func (p *profileAddons) CallProvider(_ context.Context, _, name string, _ json.RawMessage) (string, error) {
+func (p *profileAddons) CallProvider(ctx context.Context, _, name string, _ json.RawMessage) (string, error) {
 	if !strings.HasSuffix(name, "__status") {
 		return "", errors.New("not a status read")
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.probes++
+	_, p.bounded = ctx.Deadline()
 	return p.status, nil
 }
 
@@ -327,7 +329,7 @@ var _ = Describe("sandbox profiles", func() {
 		Expect(addon).To(Equal("sandbox"))
 		Expect(def).To(Equal("media"))
 		Expect(list).To(HaveLen(3))
-		addon, list, err = r.svc.AdminSandboxProfiles(context.Background(), "root")
+		addon, list, _, err = r.svc.AdminSandboxProfiles(context.Background(), "root")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(addon).To(Equal("sandbox"))
 		Expect(list[1].MemoryMiB).To(Equal(4096))

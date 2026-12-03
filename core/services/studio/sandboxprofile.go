@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
@@ -58,6 +59,8 @@ type SandboxProfileInfo struct {
 	Allowed     bool
 	State       ProfileImageState
 	HasPrevious bool
+	// Custom says an administrator added the profile, with its own image.
+	Custom bool
 }
 
 // SandboxProfileView is the sandbox profile of one chat, as its picker shows it.
@@ -333,6 +336,7 @@ func infoOf(cat profileCatalog, pol sandboxpolicy.Policy, user, role string, st 
 			CPUs: p.CPUs, MemoryMiB: p.MemoryMiB, DiskMiB: p.DiskMiB, Allowed: pol.Allows(p.ID, user, role)}
 		def, custom := customOf(cat.declared, cat.custom, p.ID)
 		if custom {
+			in.Custom = true
 			// Until the add-on reports this very image, it is not on the host.
 			in.State.Phase = "idle"
 		}
@@ -384,6 +388,13 @@ func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (Sandb
 	role := s.profileRole(ctx, p)
 	v := SandboxProfileView{Applies: true, Addon: cat.Addon, Profile: id, Source: source, Default: effectiveDefault(cat, pol),
 		Selected: s.chatForProfile(ctx, rec).Egress.Profile, Profiles: infoOf(cat, pol, p, role, st)}
+	if role != sandboxpolicy.RoleAdmin {
+		for i := range v.Profiles {
+			if in := &v.Profiles[i]; in.Custom && (in.State.Phase == "failed" || in.State.Error != "") {
+				in.State.Error = customImageFailed
+			}
+		}
+	}
 	if i := slices.IndexFunc(v.Profiles, func(i SandboxProfileInfo) bool { return i.ID == id }); i >= 0 {
 		switch ph := v.Profiles[i].State; ph.Phase {
 		case "failed", "absent":
@@ -489,19 +500,27 @@ func (s *Service) SandboxProfileChoices(ctx context.Context, user string) (addon
 
 // AdminSandboxProfiles is the administrator's view: the profiles with their
 // limits and the state of their images, to set the policy against.
-func (s *Service) AdminSandboxProfiles(ctx context.Context, user string) (addon string, profiles []SandboxProfileInfo, err error) {
+// customSupported says the add-on takes profiles with the administrator's images.
+func (s *Service) AdminSandboxProfiles(ctx context.Context, user string) (addon string, profiles []SandboxProfileInfo, customSupported bool, err error) {
 	p := principal(user)
 	cat, ok := s.profileCatalogOf(ctx, p)
 	if !ok {
-		return "", nil, nil
+		return "", nil, false, nil
 	}
 	pol, err := s.sandboxPolicy(ctx)
 	if err != nil {
-		return "", nil, err
+		return "", nil, false, err
 	}
-	st := s.imageStatus(ctx, p, "", cat.Addon)
-	return cat.Addon, infoOf(cat, pol, p, sandboxpolicy.RoleAdmin, st), nil
+	// An add-on that hangs must not hang the settings page.
+	read, cancel := context.WithTimeout(ctx, adminStatusWait)
+	defer cancel()
+	st := s.imageStatus(read, p, "", cat.Addon)
+	return cat.Addon, infoOf(cat, pol, p, sandboxpolicy.RoleAdmin, st), cat.declared.CustomProfiles, nil
 }
+
+// adminStatusWait bounds the image states of AdminSandboxProfiles. Past it they
+// show as unknown.
+const adminStatusWait = 10 * time.Second
 
 // sandboxHint returns the hint of load_skill for a chat: a skill that wants a
 // sandbox profile other than the one the chat runs says so, and the model may

@@ -135,6 +135,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/admin/egress/events", h.AdminEgressEvents, adminMw)
 	// The sandbox profiles and their images, for the policy page.
 	e.GET(base+"/admin/sandbox-profiles", h.AdminSandboxProfiles, adminMw)
+	e.POST(base+"/admin/sandbox-profiles/:profile/prepare", h.PrepareSandboxProfile, adminMw)
 	e.GET(base+"/admin/shared-folders/:id", h.AdminGetSharedFolder, adminMw)
 	e.PATCH(base+"/admin/shared-folders/:id", h.AdminRenameSharedFolder, adminMw)
 	e.DELETE(base+"/admin/shared-folders/:id", h.AdminDeleteSharedFolder, adminMw)

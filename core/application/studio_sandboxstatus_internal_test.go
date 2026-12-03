@@ -11,6 +11,8 @@ import (
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/toolargs"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -77,9 +79,52 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 
 	It("gives the administrator's view the state of the images", func() {
 		owner.payload = json.RawMessage(`{"ok":true,"setting":"auto","active":"gvisor","profiles":[{"id":"golang","phase":"ready","rev":"` + contract.ImageRev(image) + `"}]}`)
-		_, list, err := svc.AdminSandboxProfiles(ctx, "ann")
+		_, list, _, err := svc.AdminSandboxProfiles(ctx, "ann")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(list).NotTo(BeEmpty())
 		Expect(list[len(list)-1].State.Phase).To(Equal("ready"))
 	})
+
+	// No chat is open on the settings page, so the preparation names a constant
+	// scope. This goes through the real adapter, which checks that scope.
+	It("prepares a custom profile from the settings", func() {
+		acting := &actingOwner{searchOwner: owner}
+		owner.payload = json.RawMessage(`{"ok":true,"setting":"auto","active":"gvisor"}`)
+		st, err := store.NewJSON(GinkgoT().TempDir())
+		Expect(err).NotTo(HaveOccurred())
+		real, err := studio.New(studio.Deps{Builtins: builtins.NewRegistry(), Store: st, Provider: provider.New(), StateDir: GinkgoT().TempDir(),
+			AddonTools: &studioAddons{adapter: addontools.NewChatToolAdapter(acting), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }},
+			SandboxCustomProfiles: func(context.Context) ([]sandboxpolicy.CustomProfile, error) {
+				return []sandboxpolicy.CustomProfile{{ID: "golang", Title: "Go", Description: "Go.", Image: image, Tools: []string{"go"}}}, nil
+			}})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { Expect(real.Close(ctx)).To(Succeed()) })
+
+		Expect(real.PrepareSandboxProfile(ctx, "ann", "golang")).To(Succeed())
+		Expect(acting.acted).To(HaveLen(1))
+		Expect(acting.bound).To(Equal(hostops.Binding{Principal: "ann", ChatID: "sandbox-settings"}))
+		Expect(acting.acted[0].ResourceID).To(Equal(toolargs.ActionResourceID("sandbox-settings")))
+		var sent struct {
+			Tool      string                 `json:"tool"`
+			Key       string                 `json:"key"`
+			Execution contract.ExecutionCall `json:"execution"`
+		}
+		Expect(json.Unmarshal(acting.acted[0].Arguments, &sent)).To(Succeed())
+		Expect(sent.Tool).To(Equal("prepare-profile"))
+		Expect(sent.Key).To(Equal("golang"))
+		Expect(sent.Execution.Custom.Selected.Image).To(Equal(image))
+	})
 })
+
+// actingOwner is searchOwner that also takes action calls.
+type actingOwner struct {
+	*searchOwner
+	acted []contract.Request
+	bound hostops.Binding
+}
+
+func (o *actingOwner) Act(ctx context.Context, _ contract.Actor, r contract.Request) (contract.Result, error) {
+	o.acted = append(o.acted, r)
+	o.bound, _ = hostops.BindingOf(ctx)
+	return contract.Result{Payload: json.RawMessage(`{"ok":true}`)}, nil
+}

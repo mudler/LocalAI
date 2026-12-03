@@ -150,7 +150,7 @@ Switching the profile restarts the sandbox at the next command. The user's files
 
 If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.
 
-**API.** `GET` and `PUT /api/chats/{id}/sandbox-profile` read and set the profile of a chat, `GET /api/chats/sandbox-profiles` lists the profiles for a saved agent, and `GET /api/chats/admin/sandbox-profiles` is the administrator's view with the state of the images.
+**API.** `GET` and `PUT /api/chats/{id}/sandbox-profile` read and set the profile of a chat, `GET /api/chats/sandbox-profiles` lists the profiles for a saved agent, and `GET /api/chats/admin/sandbox-profiles` is the administrator's view with the state of the images. There `custom` marks a custom profile and `custom_supported` says that the add-on takes them. `POST /api/chats/admin/sandbox-profiles/{profile}/prepare` (administrators) prepares the image of a custom profile now: it answers 202 and the view shows how it went. It takes a profile ID only. A shipped or unknown ID is 400; 409 means that the add-on takes no custom profiles, or that its backend cannot run one. Users who are not administrators read only `its image could not be prepared` for a custom image that failed.
 
 #### Custom profiles
 

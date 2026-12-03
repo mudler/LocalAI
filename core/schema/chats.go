@@ -3681,6 +3681,8 @@ type ChatsSandboxProfile struct {
 	Allowed     bool                     `json:"allowed"`
 	State       ChatsSandboxProfileState `json:"state"`
 	HasPrevious bool                     `json:"has_previous,omitempty"`
+	// Custom is true for a profile an administrator added with its own image.
+	Custom bool `json:"custom,omitempty"`
 }
 
 // ChatsSandboxProfileView is the sandbox profile of a chat.
@@ -3725,6 +3727,9 @@ type ChatsSandboxProfilesAdmin struct {
 	Addon    string                `json:"addon,omitempty"`
 	Roles    []string              `json:"roles"`
 	Profiles []ChatsSandboxProfile `json:"profiles"`
+	// CustomSupported is true when the add-on takes custom profiles. They are
+	// the owner host setting sandbox_custom_profiles.
+	CustomSupported bool `json:"custom_supported"`
 }
 
 // ChatsIncognito is the incognito setting of the server as the chat page reads

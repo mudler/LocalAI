@@ -5169,7 +5169,7 @@
         },
         "/api/chats/admin/sandbox-profiles": {
             "get": {
-                "description": "The profiles of the Sandbox add-on with their limits, tools and the state of their images (has_previous says an older image is kept, so a profile can be pinned to it), and the roles a policy can name. The policy is the owner host setting sandbox_profiles (default, access by role and user, memory_mib and disk_mib quota, pin_previous); change it with the add-on host settings.",
+                "description": "The profiles of the Sandbox add-on with their limits, tools and the state of their images (has_previous says an older image is kept, so a profile can be pinned to it), and the roles a policy can name. The policy is the owner host setting sandbox_profiles (default, access by role and user, memory_mib and disk_mib quota, pin_previous); change it with the add-on host settings. custom marks a profile an administrator added with its own image, and custom_supported says the add-on takes such profiles; they are the owner host setting sandbox_custom_profiles. The error of a failed custom image is shown here, without the image reference.",
                 "tags": [
                     "chats"
                 ],
@@ -5179,6 +5179,47 @@
                         "description": "The profiles",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsSandboxProfilesAdmin"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/admin/sandbox-profiles/{profile}/prepare": {
+            "post": {
+                "description": "Asks the Sandbox add-on to pull and prepare the image of a custom profile now, so that the first chat does not wait. The work goes on after the answer: GET /api/chats/admin/sandbox-profiles shows its state. The route takes a profile ID only, never an image reference. A shipped or unknown profile is 400 sandbox_profile_unknown. 409 no_sandbox_profiles means that no add-on runs your commands, that it takes no custom profiles, or that its backend cannot run a custom image.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Prepare the image of a custom sandbox profile (administrators).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID of a custom profile",
+                        "name": "profile",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "The preparation is scheduled"
+                    },
+                    "400": {
+                        "description": "Not a custom profile",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrators only",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "No sandbox that takes custom profiles",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -44505,6 +44546,10 @@
                     "description": "CPUs, MemoryMiB and DiskMiB are the limits of one sandbox of the\nprofile, before the administrator's quota.",
                     "type": "integer"
                 },
+                "custom": {
+                    "description": "Custom is true for a profile an administrator added with its own image.",
+                    "type": "boolean"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -44638,6 +44683,10 @@
             "properties": {
                 "addon": {
                     "type": "string"
+                },
+                "custom_supported": {
+                    "description": "CustomSupported is true when the add-on takes custom profiles. They are\nthe owner host setting sandbox_custom_profiles.",
+                    "type": "boolean"
                 },
                 "profiles": {
                     "type": "array",

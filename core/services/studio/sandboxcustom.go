@@ -137,3 +137,41 @@ func withoutImage(text, image string) string {
 	}
 	return digestWord.ReplaceAllString(text, hidden)
 }
+
+// customImageFailed is all that a person who is no administrator reads about
+// the image of a custom profile: the real error can name a registry.
+const customImageFailed = "its image could not be prepared"
+
+// sandboxSettingsScope stands for the chat in a preparation asked for from the
+// settings, where there is none. It only scopes the action: no chat has this ID.
+const sandboxSettingsScope = "sandbox-settings"
+
+// PrepareSandboxProfile asks the add-on to prepare the image of a custom
+// profile now, so the first chat that uses it does not wait. It only schedules
+// the work: the administrator's view shows how it went. The caller must have
+// checked that user is an administrator.
+func (s *Service) PrepareSandboxProfile(ctx context.Context, user, profile string) error {
+	p := principal(user)
+	ctx, done := s.executionScope(ctx, p, "")
+	defer done()
+	cat, ok := s.profileCatalogOf(ctx, p)
+	if !ok || !cat.declared.CustomProfiles {
+		return ErrNoSandboxProfiles
+	}
+	if cat.customErr != nil {
+		return cat.customErr
+	}
+	if _, custom := customOf(cat.declared, cat.custom, profile); !custom {
+		return ErrSandboxProfileUnknown
+	}
+	// A backend that runs no custom image has it in the list but not on offer.
+	if _, offered := cat.Exec.ProfileByID(profile); !offered {
+		return ErrNoSandboxProfiles
+	}
+	preparer, ok := s.d.AddonTools.(AddonProfilePreparer)
+	if !ok {
+		return ErrNoSandboxProfiles
+	}
+	ctx = contract.WithExecutionCall(ctx, contract.ExecutionCall{Custom: customCall(cat.declared, cat.Exec, cat.custom, profile)})
+	return preparer.PrepareProfile(ctx, p, sandboxSettingsScope, cat.Addon, profile)
+}

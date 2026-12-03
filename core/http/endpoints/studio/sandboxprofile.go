@@ -28,7 +28,7 @@ func profilesJSON(in []studiosvc.SandboxProfileInfo) []schema.ChatsSandboxProfil
 			tools = []string{}
 		}
 		out = append(out, schema.ChatsSandboxProfile{ID: p.ID, Title: p.Title, Description: p.Description, Tools: tools,
-			CPUs: p.CPUs, MemoryMiB: p.MemoryMiB, DiskMiB: p.DiskMiB, Allowed: p.Allowed, HasPrevious: p.HasPrevious,
+			CPUs: p.CPUs, MemoryMiB: p.MemoryMiB, DiskMiB: p.DiskMiB, Allowed: p.Allowed, HasPrevious: p.HasPrevious, Custom: p.Custom,
 			State: schema.ChatsSandboxProfileState{Phase: stateOf(p.State.Phase), Percent: p.State.Percent, Error: p.State.Error}})
 	}
 	return out
@@ -107,14 +107,31 @@ func (h *Handlers) SandboxProfileChoices(c echo.Context) error {
 
 // AdminSandboxProfiles is the administrator's view of the profiles.
 // @Summary Read the sandbox profiles (administrators).
-// @Description The profiles of the Sandbox add-on with their limits, tools and the state of their images (has_previous says an older image is kept, so a profile can be pinned to it), and the roles a policy can name. The policy is the owner host setting sandbox_profiles (default, access by role and user, memory_mib and disk_mib quota, pin_previous); change it with the add-on host settings.
+// @Description The profiles of the Sandbox add-on with their limits, tools and the state of their images (has_previous says an older image is kept, so a profile can be pinned to it), and the roles a policy can name. The policy is the owner host setting sandbox_profiles (default, access by role and user, memory_mib and disk_mib quota, pin_previous); change it with the add-on host settings. custom marks a profile an administrator added with its own image, and custom_supported says the add-on takes such profiles; they are the owner host setting sandbox_custom_profiles. The error of a failed custom image is shown here, without the image reference.
 // @Tags chats
 // @Success 200 {object} schema.ChatsSandboxProfilesAdmin "The profiles"
 // @Router /api/chats/admin/sandbox-profiles [get]
 func (h *Handlers) AdminSandboxProfiles(c echo.Context) error {
-	addon, list, err := h.svc.AdminSandboxProfiles(c.Request().Context(), userID(c))
+	addon, list, custom, err := h.svc.AdminSandboxProfiles(c.Request().Context(), userID(c))
 	if err != nil {
 		return failFor(c, err)
 	}
-	return c.JSON(http.StatusOK, schema.ChatsSandboxProfilesAdmin{Addon: addon, Roles: []string{sandboxpolicy.RoleAdmin, sandboxpolicy.RoleUser}, Profiles: profilesJSON(list)})
+	return c.JSON(http.StatusOK, schema.ChatsSandboxProfilesAdmin{Addon: addon, Roles: []string{sandboxpolicy.RoleAdmin, sandboxpolicy.RoleUser}, Profiles: profilesJSON(list), CustomSupported: custom})
+}
+
+// PrepareSandboxProfile prepares the image of a custom profile now.
+// @Summary Prepare the image of a custom sandbox profile (administrators).
+// @Description Asks the Sandbox add-on to pull and prepare the image of a custom profile now, so that the first chat does not wait. The work goes on after the answer: GET /api/chats/admin/sandbox-profiles shows its state. The route takes a profile ID only, never an image reference. A shipped or unknown profile is 400 sandbox_profile_unknown. 409 no_sandbox_profiles means that no add-on runs your commands, that it takes no custom profiles, or that its backend cannot run a custom image.
+// @Tags chats
+// @Param profile path string true "ID of a custom profile"
+// @Success 202 "The preparation is scheduled"
+// @Failure 400 {object} schema.ErrorResponse "Not a custom profile"
+// @Failure 403 {object} schema.ErrorResponse "Administrators only"
+// @Failure 409 {object} schema.ErrorResponse "No sandbox that takes custom profiles"
+// @Router /api/chats/admin/sandbox-profiles/{profile}/prepare [post]
+func (h *Handlers) PrepareSandboxProfile(c echo.Context) error {
+	if err := h.svc.PrepareSandboxProfile(c.Request().Context(), userID(c), c.Param("profile")); err != nil {
+		return failFor(c, err)
+	}
+	return c.NoContent(http.StatusAccepted)
 }
