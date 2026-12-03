@@ -201,6 +201,31 @@ func (s *Service) applyEntry(e Entry) {
 	}
 }
 
+// Reapply puts the stored document of key (MemoryKey or RuntimeKey) into
+// effect again, through Apply or ApplyRuntime: the empty document when none
+// is stored. It runs in order with the documents that arrive over the bus,
+// so a newer document is never followed by an older one.
+func (s *Service) Reapply(key string) {
+	apply := s.opts.Apply
+	if key == RuntimeKey {
+		apply = s.opts.ApplyRuntime
+	}
+	if apply == nil {
+		return
+	}
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	var rs config.RuntimeSettings
+	if e := s.current[key]; e.Revision > 0 {
+		var err error
+		if rs, err = decode(e); err != nil {
+			xlog.Warn("clustersettings: ignoring an unreadable settings document", "document", key, "revision", e.Revision, "error", err)
+			return
+		}
+	}
+	apply(rs)
+}
+
 // Memory returns the memory settings in force and their revision (0 when
 // none is stored).
 func (s *Service) Memory() (config.RuntimeSettings, int64) { return s.document(MemoryKey) }

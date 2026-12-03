@@ -335,6 +335,10 @@ type Application struct {
 	// attempt offers them again. clusterRuntimeMu orders the applies.
 	clusterRuntimeReady atomic.Bool
 	clusterRuntimeMu    sync.Mutex
+	// clusterStartHook runs in tests at a stage of StartClusterSettings
+	// ("memory", "runtime"), just before the stored document is applied, to
+	// deliver a newer document at that moment.
+	clusterStartHook func(stage string)
 	// seedRuntime replaces the seed of the cluster runtime document in
 	// tests; nil seeds the store.
 	seedRuntime          func(ctx context.Context, svc *clustersettings.Service, env, file config.RuntimeSettings) (bool, error)

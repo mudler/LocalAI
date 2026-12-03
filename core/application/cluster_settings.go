@@ -121,8 +121,11 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		xlog.Info("Stored this frontend's memory settings from the environment in the cluster settings")
 	}
 	if _, rev := svc.Memory(); rev == 0 {
+		a.runClusterStartHook("memory")
 		// No document yet: run the defaults, as every other frontend does.
-		a.applyClusterMemoryDocument(config.RuntimeSettings{})
+		// Reapply runs in order with the bus, so a document that arrived
+		// meanwhile is applied instead of the defaults.
+		svc.Reapply(clustersettings.MemoryKey)
 	}
 	if err := a.seedClusterRuntimeSettings(ctx, svc, firstJoin); err != nil {
 		// Nothing of the cluster document was applied or cached yet: the
@@ -133,9 +136,11 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 	}
 	// Apply the document now (with no document yet, the env values and
 	// defaults, as every other frontend runs, not this frontend's file).
+	// Reapply runs in order with the bus: a document that arrives from now
+	// on is applied after this one, never before it.
 	a.clusterRuntimeReady.Store(true)
-	doc, _ := svc.Runtime()
-	a.applyClusterRuntimeDocument(doc)
+	a.runClusterStartHook("runtime")
+	svc.Reapply(clustersettings.RuntimeKey)
 	if ctx.Err() != nil {
 		// The frontend stopped while this attempt ran.
 		_ = svc.Close()
@@ -146,6 +151,12 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		a.distributed.Registry.SetMemoryPolicy(a.ClusterMemoryPolicy)
 	}
 	return nil
+}
+
+func (a *Application) runClusterStartHook(stage string) {
+	if a.clusterStartHook != nil {
+		a.clusterStartHook(stage)
+	}
 }
 
 // ClusterMemoryPolicy is the memory policy the workers of the cluster run

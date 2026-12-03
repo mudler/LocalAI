@@ -259,3 +259,85 @@ var _ = Describe("Cluster settings seed", func() {
 		Expect(app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-revoked"))
 	})
 })
+
+// A document that arrives over the bus while a frontend attaches must not be
+// overwritten by the older document the start read: the resync would not
+// repair it, since the service already holds the newer revision.
+var _ = Describe("Cluster settings start with a concurrent update", func() {
+	var (
+		ctx   context.Context
+		bus   *testutil.FakeBus
+		store *clustersettings.DBStore
+	)
+
+	BeforeEach(func() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(context.Background())
+		DeferCleanup(cancel)
+		bus = testutil.NewFakeBus()
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		store, err = clustersettings.NewDBStore(db)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	newApp := func() *Application {
+		dir := GinkgoT().TempDir()
+		st, err := system.GetSystemState(
+			system.WithModelPath(filepath.Join(dir, "models")),
+			system.WithBackendPath(filepath.Join(dir, "backends")),
+		)
+		Expect(err).ToNot(HaveOccurred())
+		// The reclaimer threshold as local-ai run sets it, so the env of
+		// these frontends seeds no memory setting.
+		app, err := New(config.WithContext(ctx), config.WithSystemState(st), config.WithDynamicConfigDir(dir),
+			config.WithMemoryReclaimer(false, 0.95))
+		Expect(err).ToNot(HaveOccurred())
+		app.ApplicationConfig().Distributed.Enabled = true
+		DeferCleanup(func() {
+			if cs := app.ClusterSettings(); cs != nil {
+				_ = cs.Close()
+			}
+		})
+		return app
+	}
+
+	It("keeps a runtime document that arrives while it starts", func() {
+		other := newApp()
+		Expect(other.StartClusterSettings(ctx, bus, store)).To(Succeed())
+		_, _, err := other.ClusterSettings().UpdateRuntime(ctx, config.RuntimeSettings{ChatsHostExec: new("ask")}, nil, "admin")
+		Expect(err).ToNot(HaveOccurred())
+
+		app := newApp()
+		app.clusterStartHook = func(stage string) {
+			if stage == "runtime" {
+				_, _, err := other.ClusterSettings().UpdateRuntime(ctx, config.RuntimeSettings{ChatsHostExec: new("off")}, nil, "admin")
+				Expect(err).ToNot(HaveOccurred())
+			}
+		}
+		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
+
+		Expect(app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("off"))
+		cached, err := app.ApplicationConfig().ReadClusterSettingsCache()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(*cached.ChatsHostExec).To(Equal("off"))
+	})
+
+	It("keeps a memory document that arrives while it starts", func() {
+		other := newApp()
+		app := newApp()
+		Expect(other.StartClusterSettings(ctx, bus, store)).To(Succeed())
+		var hooked bool
+		app.clusterStartHook = func(stage string) {
+			if stage == "memory" {
+				hooked = true
+				_, _, err := other.ClusterSettings().UpdateMemory(ctx, config.RuntimeSettings{MaxActiveBackends: new(3)}, nil, "admin")
+				Expect(err).ToNot(HaveOccurred())
+			}
+		}
+		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
+
+		Expect(hooked).To(BeTrue(), "the start found a memory document already")
+		Expect(app.ApplicationConfig().GetEffectiveMaxActiveBackends()).To(Equal(3))
+	})
+})
