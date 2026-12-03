@@ -175,7 +175,7 @@ func (h *Handlers) Fork(c echo.Context) error {
 // searchRoles and searchOrigins are what the search filters accept.
 var (
 	searchRoles   = []string{session.RoleUser, session.RoleAssistant}
-	searchOrigins = []string{chatsearch.OriginPerson, chatsearch.OriginAutomated, session.OriginTrigger, session.OriginConnector, session.OriginJob, session.OriginPage}
+	searchOrigins = []string{chatsearch.OriginPerson, chatsearch.OriginAutomated, session.OriginTrigger, session.OriginConnector, session.OriginJob, session.OriginPage, session.OriginWorkflow}
 )
 
 // searchTime reads a date (YYYY-MM-DD, UTC) or a time (RFC 3339). A date given

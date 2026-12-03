@@ -514,6 +514,27 @@
     "runtimeKey": "autoload_galleries"
   },
   {
+    "flag": "automations-poll-interval",
+    "env": [
+      "LOCALAI_AUTOMATIONS_POLL_INTERVAL"
+    ],
+    "type": "duration",
+    "default": "60s",
+    "group": "chats",
+    "help": "The shortest time between two checks of one source of a watched add-on event, such as a mail folder. Values under one minute are raised to one minute"
+  },
+  {
+    "flag": "automations-skip-approvals",
+    "env": [
+      "LOCALAI_AUTOMATIONS_SKIP_APPROVALS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "chats",
+    "help": "Turn off the approvals of the automations: the steps whose approval is on run at once, and each skipped approval is written to the log of its run. Approvals are opt-in per step. Off by default",
+    "runtimeKey": "automations_skip_approvals"
+  },
+  {
     "flag": "backend-dev-suffix",
     "env": [
       "LOCALAI_BACKEND_DEV_SUFFIX",

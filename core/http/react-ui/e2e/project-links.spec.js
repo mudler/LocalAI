@@ -173,6 +173,19 @@ test.describe('Project connections', () => {
 })
 
 test.describe('Project automations', () => {
+  test('lists the automations with steps that belong to the project, each opening its editor', async ({ page }) => {
+    await installProjectLinks(page)
+    await page.goto('/app/projects/p1?tab=automations')
+    const rows = page.getByTestId('project-workflow')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.filter({ hasText: 'Launch checklist' }).getByTestId('project-workflow-open')).toHaveAttribute('href', '/app/automations/t6')
+    await expect(rows.filter({ hasText: 'Copy audit' }).getByTestId('project-workflow-open')).toHaveAttribute('href', '/app/automations/workflows/w8')
+    await expect(rows.filter({ hasText: 'Copy audit' })).toHaveAttribute('data-state', 'off')
+    await page.goto('/app/projects/p3?tab=automations')
+    await expect(page.getByTestId('project-trigger')).toHaveCount(2)
+    await expect(page.getByTestId('project-workflows')).toHaveCount(0)
+  })
+
   test('lists the triggers and the loops', async ({ page }) => {
     await installProjectLinks(page)
     await page.goto('/app/projects/p1?tab=automations')

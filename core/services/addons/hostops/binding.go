@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 package hostops
 
-import "context"
+import (
+	"context"
+
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
 
 // maxBindingField bounds each field of a binding, as the forwarded request
 // bounds the actor's.
@@ -58,6 +62,21 @@ func BindingOf(ctx context.Context) (Binding, bool) {
 		return Binding{}, false
 	}
 	return b, true
+}
+
+type deliveryActorKey struct{}
+
+// WithDeliveryActor returns a context that carries the actor of the call that
+// emitted an event, for the delivery of that event to a subscriber
+// (InFlight.BeginDelivery). Only host code sets it.
+func WithDeliveryActor(ctx context.Context, a contract.Actor) context.Context {
+	return context.WithValue(ctx, deliveryActorKey{}, a)
+}
+
+// DeliveryActorOf returns the actor that WithDeliveryActor put in ctx.
+func DeliveryActorOf(ctx context.Context) (contract.Actor, bool) {
+	a, ok := ctx.Value(deliveryActorKey{}).(contract.Actor)
+	return a, ok && a.UserID != "" && a.CredentialID != ""
 }
 
 type chatFilesKey struct{}

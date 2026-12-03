@@ -207,6 +207,12 @@ Neither tool can be repeated safely, so the add-on writes a note before it sends
 
 A call ends after 30 seconds. A request or a result is at most 1 MiB, and a result that the model reads at most 128 KiB. A page has at most 50 entries; a search reads the headers of each result with one request, six at a time. When Gmail limits the rate of calls or fails, the agent is told how long to wait (the `Retry-After` of Google, or 30 seconds for a limit and 5 seconds for a failure). When Google refuses the access token, LocalAI renews it once; when that fails the connection asks you to reconnect.
 
+### New messages
+
+An [automation]({{% relref "/features/chats-and-agents/chats-automations" %}}) can start when a Gmail message arrives. Choose the connection and one label, or all mail. LocalAI offers only the labels that the connection allows. It needs the `gmail.readonly` scope and the add-on grant to report changes (`events.emit`). It changes nothing in the mailbox. Drafts, spam, trash and the mail you send to other people do not start it.
+
+You can filter on sender, recipients, subject, date, snippet, labels and attachments. The automation gets these values and the message ID, never the body. If LocalAI does not check for some days, Google drops the history: the Inbox says that messages may be missing, and the checks go on from now.
+
 ## Jellyfin
 
 The Jellyfin add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) and your chats look into a [Jellyfin](https://jellyfin.org) media server: search the library by title, browse a library, read the details of a film, a show or an album, see what was added lately, what a user can resume and which episode is next, see which players are active and what they play, and read the server version. If you allow it, they can also remote control a player (play an item, pause, resume, stop, seek, set the volume), mark an item watched or not watched, set a favourite and add items to a playlist. It cannot delete anything, scan or edit the library, or manage users. It needs Jellyfin 10.9 or later.
@@ -279,6 +285,12 @@ The saved servers, the username and the password are one sealed record. LocalAI 
 ### Limits
 
 A call takes at most 30 seconds. A result is at most 128 KiB; a message body is cut at 48 KiB and an attachment at 96 KiB a page, and the result says how much is left and the offset to ask for next. A mail has at most 20 recipients and a 64 KiB body. The conversation of a message is found by its Message-ID, References and In-Reply-To headers in the same folder, so mail in Sent is not part of it. Attachments of binary types return only the name, type and size. Mail is sent as plain text only, with no attachments.
+
+### New messages
+
+An [automation]({{% relref "/features/chats-and-agents/chats-automations" %}}) can start when a message arrives. Choose the connection and one folder that it allows. It needs the add-on grant to report changes (`events.emit`). The folder is opened read-only, so the message stays unread.
+
+You can filter on sender, recipients, subject, date, snippet, folder and attachments. The automation gets these values and the message ID, never the body. If the server numbers the folder again, the Inbox says that messages may be missing, and the checks go on from now.
 
 ## Connections that log in with OAuth
 

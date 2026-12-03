@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -50,7 +51,7 @@ func (f *chatFilesFixture) apply(user string, b Binding, op, scope string, files
 	e := env("sandbox", op, scope, time.Now().Add(time.Minute))
 	e.Authority.Actor.UserID = user
 	if files {
-		DeferCleanup(f.inflight.BeginRuntimeChatFiles(e, b, ""))
+		DeferCleanup(f.inflight.BeginRuntimeChatFiles(e, b, "", contract.EventChain{}, privacy.Normal))
 		return
 	}
 	DeferCleanup(f.inflight.BeginRuntime(e, b, b.Valid(), ""))
@@ -245,7 +246,7 @@ var _ = Describe("workspace.import from the apply of a chat's write tool", Label
 	It("never marks a leased or a mixed entry", func() {
 		in := NewInFlight()
 		e := env("sandbox", "op1", "apply", time.Now().Add(time.Minute))
-		end := in.BeginRuntimeChatFiles(e, alicePlain, "inc")
+		end := in.BeginRuntimeChatFiles(e, alicePlain, "inc", contract.EventChain{}, privacy.Normal)
 		got := in.find("sandbox", "op1")
 		Expect(got.ok && got.chatFiles).To(BeTrue())
 		Expect(in.Lease("sandbox", "op1", "inc", "job", time.Now().Add(time.Minute))).To(Succeed())
@@ -255,7 +256,7 @@ var _ = Describe("workspace.import from the apply of a chat's write tool", Label
 		Expect(got.chatFiles).To(BeFalse(), "a job lease saves no file")
 
 		e2 := env("sandbox", "op2", "apply", time.Now().Add(time.Minute))
-		DeferCleanup(in.BeginRuntimeChatFiles(e2, alicePlain, "inc"))
+		DeferCleanup(in.BeginRuntimeChatFiles(e2, alicePlain, "inc", contract.EventChain{}, privacy.Normal))
 		DeferCleanup(in.BeginRuntime(e2, alicePlain, true, "inc"))
 		Expect(in.find("sandbox", "op2").ok).To(BeFalse(), "two requests that disagree on the mark are not live")
 	})

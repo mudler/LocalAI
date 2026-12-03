@@ -286,7 +286,7 @@ func (s *Service) armedGrant(ctx context.Context, rec session.ChatRecord) []stri
 // sender.
 func modelLoopOrigin(origin string) bool {
 	switch origin {
-	case "", session.OriginTrigger, session.OriginJob, session.OriginPage:
+	case "", session.OriginTrigger, session.OriginJob, session.OriginPage, session.OriginWorkflow:
 		return true
 	}
 	return false

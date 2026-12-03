@@ -474,7 +474,7 @@ type ModelList struct {
 // ProjectsToolInput is the input of the projects tool. One flat object: the
 // action says which fields count, and the handler checks them.
 type ProjectsToolInput struct {
-	Action  string `json:"action"                jsonschema:"Needs: get, agents, connections, triggers, loops, chats, memory, archive, restore, delete, update: project; create: name; set_chat_project, pull, unpull: chat_id, project; write_memory: project, file, content; shared_get: project (a ref from shared)."`
+	Action  string `json:"action"                jsonschema:"Needs: get, agents, connections, triggers (with workflows), loops, chats, memory, archive, restore, delete, update: project; create: name; set_chat_project, pull, unpull: chat_id, project; write_memory: project, file, content; shared_get: project (a ref from shared)."`
 	Project string `json:"project,omitempty"     jsonschema:"Project id; a ref for shared_get."`
 	Name    string `json:"name,omitempty"`
 	// Description is a pointer so that update can clear it: "" is sent, absent is left alone.
@@ -605,6 +605,16 @@ type ProjectTriggerInfo struct {
 	Next      string `json:"next,omitempty"`
 }
 
+// ProjectWorkflowInfo is an automation with steps that belongs to a project:
+// its members may answer its approvals. TriggerID is the trigger that starts
+// it, empty for one started by hand.
+type ProjectWorkflowInfo struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	TriggerID string `json:"trigger_id,omitempty"`
+	Enabled   bool   `json:"enabled,omitempty"`
+}
+
 // ProjectLoopInfo is a loop in a chat of a project agent; Prompt is cut short.
 type ProjectLoopInfo struct {
 	ID        string `json:"id"`
@@ -645,6 +655,7 @@ type ProjectsResult struct {
 	Agents      []ProjectAgentInfo      `json:"agents,omitempty"`
 	Connections []ProjectConnectionInfo `json:"connections,omitempty"`
 	Triggers    []ProjectTriggerInfo    `json:"triggers,omitempty"`
+	Workflows   []ProjectWorkflowInfo   `json:"workflows,omitempty"`
 	Loops       []ProjectLoopInfo       `json:"loops,omitempty"`
 	Shared      []SharedProjectInfo     `json:"shared,omitempty"`
 	SharedOne   *SharedProjectInfo      `json:"shared_project,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/proposals"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/wellknown"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
@@ -63,6 +65,10 @@ type TriggerInput struct {
 	// file, and about how many tokens one run uses. All optional.
 	Reads, Writes, Widget string
 	EstTokens             int
+	// Clear names the fields of the plan and the gap that an update empties
+	// (ClearReads, ClearWrites, ClearWidget, ClearMinGap). Without it, a field
+	// that the update leaves empty keeps the trigger's value.
+	Clear []string
 	// Route is the connector place a proposal came from and where its runs
 	// report. A person's form leaves it empty and an edit keeps the old one.
 	Route triggers.Route
@@ -76,9 +82,19 @@ type TriggerInput struct {
 	// person sets them: a model's proposal never carries acts.
 	Acts []string
 	// Source, EventType and Matches are for an event trigger (see
-	// triggers.Trigger). The secret is not an input: the host makes it.
+	// triggers.Trigger).
 	Source, EventType string
 	Matches           []string
+	// Conditions are the typed "Only when…" tests and Fields the data a
+	// webhook sends. Nil on an update keeps what the trigger has.
+	Conditions []fields.Condition
+	Fields     []triggers.DataField
+	// Setup are the choices of a start of an add-on event, by setup name. Nil
+	// on an update keeps what the trigger has.
+	Setup map[string]string
+	// Secret is a secret pasted from the sender, for a new event trigger;
+	// empty lets the host make one. An update ignores it.
+	Secret string
 	// Watch makes an event trigger a watch: its reminder rule. Nil on an
 	// update keeps the rule the watch has.
 	Watch *triggers.WatchRule
@@ -95,27 +111,48 @@ func newEventSecret() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// The names of TriggerInput.Clear.
+const (
+	ClearReads  = "reads"
+	ClearWrites = "writes"
+	ClearWidget = "widget"
+	ClearMinGap = "min_gap_seconds"
+)
+
 // keepPlan fills the fields of the plan and the gap that in leaves empty from
 // old: the forms that edit a trigger do not show them, and a save from a form
-// must not drop what the model described.
+// must not drop what the model described. A field that in.Clear names stays
+// empty.
 func keepPlan(old triggers.Trigger, in TriggerInput) TriggerInput {
-	if in.Reads == "" {
+	keep := func(name string) bool { return !slices.Contains(in.Clear, name) }
+	if in.Reads == "" && keep(ClearReads) {
 		in.Reads = old.Reads
 	}
-	if in.Writes == "" {
+	if in.Writes == "" && keep(ClearWrites) {
 		in.Writes = old.Writes
 	}
-	if in.Widget == "" {
+	if in.Widget == "" && keep(ClearWidget) {
 		in.Widget = old.Widget
 	}
 	if in.EstTokens == 0 {
 		in.EstTokens = old.EstTokens
 	}
-	if in.MinGap == 0 {
+	if in.MinGap == 0 && keep(ClearMinGap) {
 		in.MinGap = old.MinGap
 	}
 	if in.Acts == nil {
 		in.Acts = old.Acts
+	}
+	if in.Kind == triggers.KindEvent && old.Kind == triggers.KindEvent {
+		if in.Conditions == nil {
+			in.Conditions = old.Conditions
+		}
+		if in.Fields == nil {
+			in.Fields = old.Fields
+		}
+		if in.Setup == nil && in.Source == old.Source && in.EventType == old.EventType {
+			in.Setup = old.Setup
+		}
 	}
 	return in
 }
@@ -240,7 +277,14 @@ func (h *Triggers) build(ctx context.Context, owner string, in TriggerInput) (tr
 	t := triggers.Trigger{Owner: owner, Name: strings.TrimSpace(in.Name), Prompt: in.Prompt, Enabled: in.Enabled, Kind: in.Kind,
 		TZ: in.TZ, Quiet: in.Quiet, DailyCap: in.DailyCap, RunLimit: in.RunLimit, AgentID: in.AgentID, Model: in.Model, SourceChatID: in.SourceChatID,
 		MinGap: in.MinGap, Reads: strings.TrimSpace(in.Reads), Widget: in.Widget, EstTokens: in.EstTokens, Route: in.Route,
-		Source: strings.TrimSpace(in.Source), EventType: strings.TrimSpace(in.EventType), Matches: in.Matches}
+		Source: strings.TrimSpace(in.Source), EventType: strings.TrimSpace(in.EventType), Matches: in.Matches,
+		Conditions: in.Conditions, Fields: in.Fields}
+	if len(in.Setup) > 0 {
+		t.Setup = maps.Clone(in.Setup)
+	}
+	if err := h.checkSetup(ctx, t); err != nil {
+		return t, err
+	}
 	if in.Watch != nil {
 		w := *in.Watch
 		w.Types = slices.Clone(w.Types)
@@ -381,7 +425,9 @@ func (h *Triggers) CreateTrigger(ctx context.Context, user string, in TriggerInp
 	}
 	t.ID = newID()
 	if t.Kind == triggers.KindEvent {
-		t.Secret = newEventSecret()
+		if t.Secret, err = eventSecret(in.Secret); err != nil {
+			return triggers.Trigger{}, err
+		}
 	}
 	t = triggers.Arm(nil, t, h.o.Clock())
 	if err := h.o.Store.PutTrigger(ctx, t); err != nil {
@@ -444,9 +490,23 @@ func (h *Triggers) UpdateTrigger(ctx context.Context, user, id string, in Trigge
 	return t, nil
 }
 
-// RotateSecret makes a new secret for an event trigger of the user and returns
-// it. The old secret stops working at once: the hook reads the stored one.
-func (h *Triggers) RotateSecret(ctx context.Context, user, id string) (string, error) {
+// eventSecret is the secret of an event trigger: the one the owner pasted,
+// checked, or a new one.
+func eventSecret(pasted string) (string, error) {
+	if pasted == "" {
+		return newEventSecret(), nil
+	}
+	if len(pasted) < triggers.MinEventSecret || len(pasted) > triggers.MaxEventSecret ||
+		strings.ContainsFunc(pasted, func(r rune) bool { return r < 0x20 || r > 0x7e }) {
+		return "", bad("a secret is %d to %d printable ASCII characters", triggers.MinEventSecret, triggers.MaxEventSecret)
+	}
+	return pasted, nil
+}
+
+// RotateSecret gives an event trigger of the user a new secret, the pasted one
+// or a made one when pasted is empty, and returns it. The old secret stops
+// working at once: the hook reads the stored one.
+func (h *Triggers) RotateSecret(ctx context.Context, user, id, pasted string) (string, error) {
 	h.wmu.Lock()
 	defer h.wmu.Unlock()
 	t, err := h.owned(ctx, user, id)
@@ -456,7 +516,9 @@ func (h *Triggers) RotateSecret(ctx context.Context, user, id string) (string, e
 	if t.Kind != triggers.KindEvent {
 		return "", bad("only an event trigger has a secret")
 	}
-	t.Secret = newEventSecret()
+	if t.Secret, err = eventSecret(pasted); err != nil {
+		return "", err
+	}
 	if err := h.o.Store.PutTrigger(ctx, t); err != nil {
 		return "", err
 	}
@@ -843,6 +905,30 @@ func (h *Triggers) TriggerRuns(ctx context.Context, user, id string, limit int) 
 // DeleteTrigger removes a trigger of the user: it is switched off, its queued
 // runs are dropped, its running run is stopped, and its chats stay.
 func (h *Triggers) DeleteTrigger(ctx context.Context, user, id string) error {
+	if w := h.svc.workflows; w != nil {
+		t, err := h.owned(ctx, user, id)
+		if err != nil {
+			return err
+		}
+		// The workflow that this trigger starts goes first: without its
+		// start it would stay on, and no list shows it. A failure leaves
+		// the trigger, so the person can delete it again.
+		wf, ok, err := w.WorkflowOfTrigger(ctx, t.Owner, id)
+		if err != nil {
+			return err
+		}
+		if ok {
+			if err := w.DeleteWorkflow(ctx, t.Owner, wf.ID); err != nil && !errors.Is(err, ErrWorkflowNotFound) {
+				return err
+			}
+		}
+	}
+	return h.deleteTrigger(ctx, user, id)
+}
+
+// deleteTrigger removes a trigger and leaves the workflow bound to it: for
+// the host's own clean-up and for a change that a person can undo.
+func (h *Triggers) deleteTrigger(ctx context.Context, user, id string) error {
 	h.wmu.Lock()
 	t, err := h.owned(ctx, user, id)
 	if err != nil {

@@ -431,7 +431,7 @@ widget, adds the widget, and proposes a schedule trigger with
 `propose_trigger`. Nothing runs until you confirm the trigger on its card. Each
 run is one chat turn on your model, so it uses your models and counts toward
 your usage; keep at least an hour between runs. Pause, resume or delete the
-trigger on the Triggers page (see [triggers]({{% relref "/features/chats-and-agents/chats-agents" %}})). A
+trigger on the Automations page (see [triggers]({{% relref "/features/chats-and-agents/chats-agents" %}})). A
 failed run keeps the last good data, marked as stale.
 
 ## Sharing pages

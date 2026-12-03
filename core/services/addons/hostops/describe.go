@@ -62,6 +62,7 @@ var descriptions = map[string]description{
 	"setup.complete":         {"Finish the setup page", "Stop sending administrators from the home page to this add-on's setup page.", RiskChangesData},
 	"setup.reopen":           {"Ask for setup again", "Send administrators from the home page to this add-on's setup page until it is done.", RiskChangesData},
 	"events.emit":            {"Report changes", "Tell your watches when something in the add-on is added, changed or removed.", RiskRead},
+	"events.subscribe":       {"React to events", "Receive the events of other add-ons that it subscribes to, with the data of each event.", RiskRead},
 	"client.list":            {"List paired clients", "List the names of the paired clients that may use this add-on.", RiskRead},
 }
 

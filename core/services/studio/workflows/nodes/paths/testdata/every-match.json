@@ -1,0 +1,17 @@
+{
+  "name": "every match takes each path that holds",
+  "config": {
+    "paths": [
+      {"id": "big", "when": [{"path": "size", "op": "ge", "value": "1000"}]},
+      {"id": "small", "when": [{"path": "size", "op": "lt", "value": "10"}]},
+      {"id": "named", "any": true, "when": [
+        {"path": "name", "op": "not_exists"},
+        {"path": "name", "op": "starts_with", "value": "rep", "ignore_case": true}
+      ]}
+    ],
+    "every": true
+  },
+  "in": {"size": 4096, "name": "Report.pdf"},
+  "out": {"big": {"size": 4096, "name": "Report.pdf"}, "named": {"size": 4096, "name": "Report.pdf"}},
+  "skip": ["small"]
+}

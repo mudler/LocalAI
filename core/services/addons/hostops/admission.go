@@ -86,5 +86,11 @@ func requestsWith(req *contract.HostOperations, registered []string, allows func
 // must not mistake that startup ordering for unsupported operations. The broker
 // still requires a registered handler and revalidates every request's authority.
 func SupportedOperations() []string {
-	return strings.Fields(`finetune.start finetune.get finetune.list finetune.checkpoints finetune.dataset finetune.export finetune.progress finetune.stop quantize.start quantize.get quantize.list quantize.import quantize.progress quantize.stop workspace.materialize workspace.commit workspace.export workspace.import workspace.changes workspace.admin egress.check egress.audit connector.inbound connector.file.put connector.file.get client.jobs.start client.jobs.get client.jobs.cancel client.list client.workspace.list client.workspace.read client.workspace.write events.emit credentials.set credentials.delete credentials.status system.info models.recommend models.install models.status backends.list backends.install backends.upgrade backends.status settings.updates.get settings.updates.set branding.set branding.clear setup.complete setup.reopen`)
+	return strings.Fields(`finetune.start finetune.get finetune.list finetune.checkpoints finetune.dataset finetune.export finetune.progress finetune.stop quantize.start quantize.get quantize.list quantize.import quantize.progress quantize.stop workspace.materialize workspace.commit workspace.export workspace.import workspace.changes workspace.admin egress.check egress.audit connector.inbound connector.file.put connector.file.get client.jobs.start client.jobs.get client.jobs.cancel client.list client.workspace.list client.workspace.read client.workspace.write events.emit credentials.set credentials.delete credentials.status system.info models.recommend models.install models.status backends.list backends.install backends.upgrade backends.status settings.updates.get settings.updates.set branding.set branding.clear setup.complete setup.reopen events.subscribe`)
 }
+
+// GrantOnlyOperations are names of SupportedOperations that the host checks
+// as an install grant but that an add-on never calls, so no handler is
+// registered for them: contract.EventsSubscribeOp lets the host deliver
+// events to the add-on.
+func GrantOnlyOperations() []string { return []string{contract.EventsSubscribeOp} }

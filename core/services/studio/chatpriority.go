@@ -17,7 +17,7 @@ func chatPriority(rec session.ChatRecord) priority.Class {
 	switch rec.Origin {
 	case "", session.OriginConnector:
 		return priority.Interactive
-	case session.OriginTrigger, session.OriginJob, session.OriginPage:
+	case session.OriginTrigger, session.OriginJob, session.OriginPage, session.OriginWorkflow:
 		return priority.Batch
 	}
 	return priority.Default

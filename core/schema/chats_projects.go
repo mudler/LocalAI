@@ -108,6 +108,18 @@ type ChatsProjectTrigger struct {
 // ChatsProjectTriggerList is the response of the project triggers endpoint.
 type ChatsProjectTriggerList struct {
 	Triggers []ChatsProjectTrigger `json:"triggers"`
+	// Workflows are the automations with steps that belong to the project:
+	// its members may answer their approvals.
+	Workflows []ChatsProjectWorkflow `json:"workflows"`
+}
+
+// ChatsProjectWorkflow is a workflow of a project, as a brief row. trigger_id
+// is the trigger that starts it, empty for one started by hand.
+type ChatsProjectWorkflow struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	TriggerID string `json:"trigger_id,omitempty"`
+	Enabled   bool   `json:"enabled"`
 }
 
 // ChatsProjectLoop is a loop in a chat of an agent of a project, as a brief

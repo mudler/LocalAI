@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -43,7 +44,21 @@ type live struct {
 	// lease keeps the entry live after its request ended, for the background
 	// job the request started (see Lease). Nil for an ordinary request.
 	lease *jobLease
+	// chain is where the request stands in a chain of reactions: the events
+	// emitted under it carry it. delivery marks the hand-over of an event to
+	// a subscriber (BeginDelivery), which allows DeliveryOps only.
+	chain    contract.EventChain
+	delivery bool
+	// level is the privacy level of the call that the request serves. The
+	// add-on's callbacks arrive with their own HTTP context, so the host
+	// keeps the level here.
+	level privacy.Level
 }
+
+// DeliveryOps are the host operations an add-on may call while it handles a
+// delivered event: it may report what it did, and nothing else, since no
+// person asked it to act.
+var DeliveryOps = map[string]bool{contract.EventsEmitOp: true}
 
 // jobLease is the job a leased entry stands for and when the lease ends.
 type jobLease struct {
@@ -81,18 +96,22 @@ func key(addonID, operationID string) string { return addonID + "/" + operationI
 // function removes it; it is safe to call more than once. Two requests with
 // the same operation ID share one entry until both end.
 func (f *InFlight) Begin(env contract.Envelope) (end func()) {
-	return f.begin(env, Binding{}, false, "", callMark{})
+	return f.begin(env, Binding{}, false, "", callMark{}, contract.EventChain{}, false, privacy.Normal)
 }
 
 // BeginCall records the envelope of a call the host sends to an incarnation,
 // with what ctx says of it: the chat (WithBinding), the add-on page
-// (WithPageCall) and the apply of a chat's write tool (WithChatFiles). The
-// chat-files mark is kept only for an apply request made for a valid chat, as
-// BeginRuntimeChatFiles keeps it.
+// (WithPageCall), the apply of a chat's write tool (WithChatFiles), the chain
+// of reactions the call stands at (contract.WithEventChain) and its privacy
+// level. The chat-files mark is kept only for an apply request made for a
+// valid chat, as BeginRuntimeChatFiles keeps it. The chain and the level stay
+// in the host's record because the add-on's callbacks have a context of their
+// own: the events the add-on emits under the call carry the chain, so a loop
+// of automations and add-ons ends at its cap.
 func (f *InFlight) BeginCall(ctx context.Context, env contract.Envelope, incarnation string) (end func()) {
 	b, bound := BindingOf(ctx)
 	m := callMark{page: PageCallOf(ctx), chatFiles: bound && ChatFilesOf(ctx) && chatFilesApply(env, b)}
-	return f.begin(env, b, bound, incarnation, m)
+	return f.begin(env, b, bound, incarnation, m, contract.EventChainFrom(ctx), false, privacy.FromContext(ctx))
 }
 
 func chatFilesApply(env contract.Envelope, b Binding) bool {
@@ -102,19 +121,23 @@ func chatFilesApply(env contract.Envelope, b Binding) bool {
 // BeginBound records the envelope of a request made for the chat b. The
 // binding stays on the host: the envelope the add-on receives is unchanged.
 func (f *InFlight) BeginBound(env contract.Envelope, b Binding) (end func()) {
-	return f.begin(env, b, true, "", callMark{})
+	return f.begin(env, b, true, "", callMark{}, contract.EventChain{}, false, privacy.Normal)
 }
 
-func (f *InFlight) begin(env contract.Envelope, b Binding, bound bool, incarnation string, m callMark) (end func()) {
+func (f *InFlight) begin(env contract.Envelope, b Binding, bound bool, incarnation string, m callMark, chain contract.EventChain, delivery bool, level privacy.Level) (end func()) {
 	k := key(env.Request.AddonID, env.Request.OperationID)
 	f.mu.Lock()
 	if e := f.entries[k]; e != nil {
 		e.n++
-		if e.observation != nil || e.mark != m || e.bound != bound || e.binding != b || e.incarnation != incarnation || e.env.Request.Generation != env.Request.Generation || e.env.Authority.Actor != env.Authority.Actor || e.env.Authority.Scope != env.Authority.Scope || e.env.Request.ResourceID != env.Request.ResourceID {
+		// The stricter level of the two holds for both.
+		e.level = max(e.level, level)
+		// Two requests that share an operation ID but not the chain would
+		// let the add-on pick the shorter one, so neither is live.
+		if e.observation != nil || e.mark != m || e.bound != bound || e.binding != b || e.incarnation != incarnation || e.env.Request.Generation != env.Request.Generation || e.env.Authority.Actor != env.Authority.Actor || e.env.Authority.Scope != env.Authority.Scope || e.env.Request.ResourceID != env.Request.ResourceID || e.chain != chain || e.delivery != delivery {
 			e.mixed = true
 		}
 	} else {
-		f.entries[k] = &live{env: env, binding: b, bound: bound, incarnation: incarnation, mark: m, n: 1}
+		f.entries[k] = &live{env: env, binding: b, bound: bound, incarnation: incarnation, mark: m, n: 1, chain: chain, delivery: delivery, level: level}
 	}
 	f.mu.Unlock()
 	var once sync.Once
@@ -154,6 +177,34 @@ func (f *InFlight) LookupLive(addonID, operationID string) (env contract.Envelop
 	return got.env, got.binding, got.leased, got.ok
 }
 
+// Live is what the host knows of a live request (LookupChain).
+type Live struct {
+	Env     contract.Envelope
+	Binding Binding
+	// Leased: only a job lease keeps the request live (LookupLive).
+	Leased bool
+	// ChatFiles: the request is the apply of a write tool that declares
+	// chatFiles, for the chat of Binding. A leased entry never is: its
+	// request has ended.
+	ChatFiles bool
+	// Chain is where the request stands in a chain of reactions, and
+	// Delivery whether it hands an event to a subscriber.
+	Chain    contract.EventChain
+	Delivery bool
+	// Privacy is the privacy level of the call.
+	Privacy privacy.Level
+}
+
+// LookupChain is LookupLive with the chain of the request, read under one
+// lock so that the chain is the one of the live entry.
+func (f *InFlight) LookupChain(addonID, operationID string) (Live, bool) {
+	got := f.find(addonID, operationID)
+	if !got.ok {
+		return Live{}, false
+	}
+	return Live{Env: got.env, Binding: got.binding, Leased: got.leased, ChatFiles: got.chatFiles, Chain: got.chain, Delivery: got.delivery, Privacy: got.privacy}, true
+}
+
 // found is what find returns.
 type found struct {
 	env     contract.Envelope
@@ -168,6 +219,10 @@ type found struct {
 	// that declares chatFiles, for a chat. A leased entry never is: its
 	// request has ended.
 	chatFiles bool
+	// chain, delivery and privacy: as Live, for a live request.
+	chain    contract.EventChain
+	delivery bool
+	privacy  privacy.Level
 }
 
 // find is LookupLive that also says whether the host holds anything under the
@@ -189,6 +244,7 @@ func (f *InFlight) find(addonID, operationID string) found {
 			return r
 		}
 		r.env, r.binding, r.ok = e.env, e.binding, true
+		r.chain, r.delivery, r.privacy = e.chain, e.delivery, e.level
 		r.chatFiles = e.mark.chatFiles && e.bound && e.binding.Valid()
 		return r
 	}
@@ -196,6 +252,7 @@ func (f *InFlight) find(addonID, operationID string) found {
 		return r
 	}
 	r.env, r.binding, r.leased, r.ok = e.env, e.binding, true, true
+	r.chain, r.delivery, r.privacy = e.chain, e.delivery, e.level
 	return r
 }
 
@@ -238,7 +295,7 @@ func (f *InFlight) leaseLocked(addonID, operationID, incarnation, job string, un
 	n := f.liveLeasesLocked(addonID, now) + f.reserved[addonID]
 	e := f.entries[key(addonID, operationID)]
 	switch {
-	case e == nil || e.n <= 0 || e.mixed || e.observation != nil:
+	case e == nil || e.n <= 0 || e.mixed || e.observation != nil || e.delivery:
 		return errors.New("no request runs under this operation")
 	case e.incarnation != incarnation:
 		return errors.New("another incarnation")
@@ -337,14 +394,51 @@ type observation struct {
 
 // BeginRuntime binds a live envelope to the authenticated runtime incarnation.
 func (f *InFlight) BeginRuntime(env contract.Envelope, b Binding, bound bool, incarnation string) func() {
-	return f.begin(env, b, bound, incarnation, callMark{})
+	return f.begin(env, b, bound, incarnation, callMark{}, contract.EventChain{}, false, privacy.Normal)
 }
 
-// BeginRuntimeChatFiles is BeginRuntime for the apply of a write tool that
-// declares chatFiles, made for the chat b. Only an apply request made for a
-// chat is marked; any other request is recorded as BeginRuntime records it.
-func (f *InFlight) BeginRuntimeChatFiles(env contract.Envelope, b Binding, incarnation string) func() {
-	return f.begin(env, b, true, incarnation, callMark{chatFiles: chatFilesApply(env, b)})
+// BeginRuntimeChain is BeginRuntime for a request that stands at chain c of
+// reactions and at privacy level: the events the add-on emits under it carry
+// c and are handled at level.
+func (f *InFlight) BeginRuntimeChain(env contract.Envelope, b Binding, bound bool, incarnation string, c contract.EventChain, level privacy.Level) func() {
+	return f.begin(env, b, bound, incarnation, callMark{}, c, false, level)
+}
+
+// BeginRuntimeChatFiles is BeginRuntimeChain for the apply of a write tool
+// that declares chatFiles, made for the chat b. Only an apply request made for
+// a chat is marked; any other request is recorded as BeginRuntimeChain records
+// it.
+func (f *InFlight) BeginRuntimeChatFiles(env contract.Envelope, b Binding, incarnation string, c contract.EventChain, level privacy.Level) func() {
+	return f.begin(env, b, true, incarnation, callMark{chatFiles: chatFilesApply(env, b)}, c, false, level)
+}
+
+// BeginDelivery records the hand-over of an event to a subscriber, under an
+// operation ID that the host made for it. While it runs the add-on may call
+// DeliveryOps under that ID, and the events it emits carry chain c (one hop
+// further than the delivered event) and privacy level. It cannot be leased.
+func (f *InFlight) BeginDelivery(env contract.Envelope, incarnation string, c contract.EventChain, level privacy.Level) (func(), error) {
+	if !c.Caused() || !c.Valid() || incarnation == "" || env.Request.OperationID == "" {
+		return nil, errors.New("a delivery needs a chain, an incarnation and an operation")
+	}
+	k := key(env.Request.AddonID, env.Request.OperationID)
+	f.mu.Lock()
+	if f.entries[k] != nil || f.observations[k] != nil {
+		f.mu.Unlock()
+		return nil, errors.New("operation already used")
+	}
+	e := &live{env: env, incarnation: incarnation, n: 1, chain: c, delivery: true, level: level}
+	f.entries[k] = e
+	f.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if f.entries[k] == e {
+				delete(f.entries, k)
+			}
+		})
+	}, nil
 }
 
 // BeginObservation reserves a unique operation for a host-owned observation.

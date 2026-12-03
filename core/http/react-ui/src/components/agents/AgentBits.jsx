@@ -38,7 +38,7 @@ export function AgentViews() {
   const { features } = useHubAuth()
   const views = [
     { to: '/app/agents', label: t('views.agents'), end: true },
-    hasFeature('triggers') && features.triggers !== false && { to: '/app/triggers', label: t('actions.triggers') },
+    hasFeature('triggers') && features.triggers !== false && { to: '/app/automations', label: t('automations.title') },
     hasFeature('mcp_jobs') && features.agent_jobs !== false && { to: '/app/agent-tasks', label: t('actions.tasks') },
   ].filter(Boolean)
   if (views.length < 2) return null

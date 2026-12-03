@@ -56,8 +56,10 @@ test.describe('Removed pages', () => {
     ['/app/chats?model=some-model', /\/app\?model=some-model$/],
     ['/app/chats/agents', /\/app\/agents$/],
     ['/app/chats/skills', /\/app\/skills$/],
-    ['/app/chats/triggers', /\/app\/triggers$/],
-    ['/app/agent-jobs', /\/app\/triggers$/],
+    // The triggers became automations: the old addresses open the list.
+    ['/app/chats/triggers', /\/app\/automations$/],
+    ['/app/agent-jobs', /\/app\/automations$/],
+    ['/app/triggers', /\/app\/automations$/],
   ]
   for (const [from, to] of MAP) {
     test(`${from} opens its current page`, async ({ page }) => {

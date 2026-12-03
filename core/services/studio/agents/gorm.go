@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/internal/dberr"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 // agentRow is the table of saved agents. The lists are JSON text so one schema
@@ -69,8 +70,12 @@ type agentRow struct {
 	Resources string
 	// ShareRef is the sharing record of the agent, empty until it is shared.
 	ShareRef string `gorm:"size:64;index"`
-	Created  time.Time
-	Updated  time.Time
+	// Inputs and Outputs came later: JSON lists of fields, empty for the
+	// agents made before, which take nothing and give "answer".
+	Inputs  string
+	Outputs string
+	Created time.Time
+	Updated time.Time
 }
 
 func (agentRow) TableName() string { return "studio_agents" }
@@ -149,6 +154,17 @@ func resourcesJSON(m resourcesets.Sets) string {
 	return string(raw)
 }
 
+func fieldsJSON(fs []fields.Field) string {
+	if len(fs) == 0 {
+		return ""
+	}
+	raw, err := json.Marshal(fs)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+
 func listFromJSON(s string) ([]string, error) {
 	if s == "" {
 		return nil, nil
@@ -176,6 +192,16 @@ func (r agentRow) agent(folders []folderRow) (Agent, error) {
 	if r.Resources != "" {
 		if err = json.Unmarshal([]byte(r.Resources), &a.Resources); err != nil {
 			return a, err
+		}
+	}
+	for _, f := range []struct {
+		dst *[]fields.Field
+		src string
+	}{{&a.Inputs, r.Inputs}, {&a.Outputs, r.Outputs}} {
+		if f.src != "" {
+			if err = json.Unmarshal([]byte(f.src), f.dst); err != nil {
+				return a, err
+			}
 		}
 	}
 	for _, f := range []struct {
@@ -255,6 +281,7 @@ func (s *gormStore) Put(ctx context.Context, a Agent) error {
 			Collections: listJSON(a.Collections), Skills: listJSON(a.Skills), Plugins: listJSON(a.Plugins), Network: a.Network, SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID,
 			FolderID: a.FolderID, FolderMode: a.FolderMode, BuiltinsOff: listJSON(a.BuiltinsOff), BuiltinsOn: listJSON(a.BuiltinsOn), Builtins: listJSON(a.Builtins),
 			Connections: connectionsJSON(a.Connections), Resources: resourcesJSON(a.Resources),
+			Inputs: fieldsJSON(a.Inputs), Outputs: fieldsJSON(a.Outputs),
 			Created: a.Created, Updated: a.Updated}
 		if !a.MovedAt.IsZero() {
 			row.MovedAtNano = a.MovedAt.UnixNano()

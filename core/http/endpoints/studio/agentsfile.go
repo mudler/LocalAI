@@ -73,6 +73,12 @@ func (h *Handlers) ExportAgent(c echo.Context) error {
 	w := schema.ChatsAgentWrite{Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 		MCPServers: a.MCPServers, Addons: a.Addons, Collections: a.Collections, Skills: a.Skills, Plugins: a.Plugins, Network: a.Network, SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave,
 		BuiltinsOff: a.BuiltinsOff, BuiltinsOn: a.BuiltinsOn, Builtins: a.Builtins}
+	if len(a.Inputs) > 0 {
+		w.Takes = portsOut(a.Inputs)
+	}
+	if len(a.Outputs) > 0 {
+		w.Gives = portsOut(a.Outputs)
+	}
 	if a.ProjectID != "" {
 		return h.exportProjectAgent(c, owner, a, w)
 	}
@@ -228,7 +234,8 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	}
 	a := agents.Agent{Name: def.Name, Description: def.Description, Instructions: def.Instructions, Model: def.Model,
 		MCPServers: def.MCPServers, Addons: def.Addons, Collections: def.Collections, Skills: def.Skills, Plugins: def.Plugins, Network: def.Network, SandboxProfile: def.SandboxProfile, Memory: def.Memory, MemorySave: def.MemorySave,
-		BuiltinsOff: def.BuiltinsOff, BuiltinsOn: def.BuiltinsOn, Builtins: def.Builtins}
+		BuiltinsOff: def.BuiltinsOff, BuiltinsOn: def.BuiltinsOn, Builtins: def.Builtins,
+		Inputs: portsIn(def.Takes), Outputs: portsIn(def.Gives)}
 	var rowsIn []studiosvc.AgentFolderWrite
 	switch {
 	case def.Folders != nil:

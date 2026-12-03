@@ -1,0 +1,6 @@
+{
+  "name": "an agent that gives its answer",
+  "config": {"agent": "writer", "instructions": "Write a note about {topic}."},
+  "in": {"topic": "the weather"},
+  "waits": true
+}

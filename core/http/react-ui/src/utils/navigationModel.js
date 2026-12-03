@@ -18,7 +18,7 @@ export const primaryDestinations = Object.freeze([
   // Saved agents, with what runs them by itself: triggers.
   {
     id: 'agents', path: '/app/agents', icon: 'robot', labelKey: 'items.agents', feature: 'agents',
-    match: ['/app/triggers', '/app/agent-tasks'],
+    match: ['/app/automations', '/app/triggers', '/app/agent-tasks'],
   },
   // Everything the user connects: accounts (Gmail, Drive, GitHub, ...),
   // messaging bots and MCP servers. One item, three tabs; the tabs are two

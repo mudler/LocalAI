@@ -1,0 +1,6 @@
+{
+  "name": "a tool that writes",
+  "config": {"addon": "notes", "tool": "create"},
+  "in": {"title": "Minutes", "body": "Text"},
+  "out": {"result": {"value": "created"}}
+}

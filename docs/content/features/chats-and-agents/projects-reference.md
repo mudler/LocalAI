@@ -540,7 +540,10 @@ needs `chats` only, because a loop is part of a chat.
   `/Projects/acme/files/inbox`; an event trigger has neither, and its sender, type and matches are
   not in this list), the agent, whether it is on, and `next`, the
   next run of an enabled schedule trigger. The list shows your
-  triggers of the agents of the project; `proposed` is always false for now.
+  triggers of the agents of the project; `proposed` is always false for now. The answer also
+  has `workflows`: your automations with steps whose `project_id` is the
+  project, as id, name, `trigger_id` and `enabled`. The `projects` tool of
+  the assistant gives them with its `triggers` action.
 - `GET /api/chats/projects/{id}/loops` lists your loops in chats that use an
   agent of the project: the chat, the state and the prompt, cut to 200
   characters. A loop that has ended is history and is not listed.
@@ -568,8 +571,10 @@ The project page has a **Connections** tab and an **Automations** tab.
   because a project agent must answer the messages. An archived project cannot
   add connections: **Connect** is off until you restore it.
 - **Automations** lists the triggers (schedule, folder or **Event** for an event trigger, the agent, the next
-  run) and the loops of the project. Each trigger opens its own page and each
-  loop opens its chat. **New trigger** opens the trigger form with the first
+  run), the automations with steps that belong to the project, and the loops of
+  the project. Each trigger and automation opens its own page and each
+  loop opens its chat. To put an automation with steps in a project, choose the
+  project under **Project** in its editor, with no step selected. **New trigger** opens the trigger form with the first
   agent of the project that can work already chosen, and, for a file trigger,
   the `files` folder of the project as the folder. It is off while the project
   is archived and when the project has no agent. If your account has no
@@ -577,7 +582,7 @@ The project page has a **Connections** tab and an **Automations** tab.
   active shows **Paused** and resumes after you restore the project. One that
   you had switched off stays **Off**. The tab offers **Restore project**.
 
-On the **Triggers** page and on the page of a trigger, a trigger of a project
+On the **Automations** page and on the page of a trigger, a trigger of a project
 agent shows the project as a chip that opens the project, the agent list of
 the trigger form marks the agents of projects, and a project filter narrows the
 list of triggers and its history. In the form, the folder of a file trigger of a

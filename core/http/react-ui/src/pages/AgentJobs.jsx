@@ -4,7 +4,10 @@ import { keepIfSame } from '../utils/sameData'
 import { usePolling } from '../hooks/usePolling'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { chatTriggersApi } from '../utils/api'
+import { automationsApi, chatTriggersApi, workflowsApi } from '../utils/api'
+import { approvalsSkipped, editorPath, workflowEditorPath } from '../utils/automationGraph'
+import { TEMPLATES } from '../utils/automationTemplates'
+import { deleteAutomation, isOn, setOn } from '../utils/automationState'
 import { useAgentProjects } from '../hooks/useAgentProjects'
 import { ProjectChip } from '../components/projects/ProjectChip'
 import { filterByProject, projectOfTrigger, projectsWithTriggers } from '../utils/triggerProjects'
@@ -19,18 +22,21 @@ import { JobMark, JobStrip } from '../components/agents/JobBits'
 import { jobSentence } from '../utils/agentJobText'
 import { AgentViews, StatusMark } from '../components/agents/AgentBits'
 import { ClockTime, OutputBlock, RelTime, RunItem } from '../components/agents/RunBits'
-import { ReadOnlyTag } from '../components/TriggerActs'
-// eslint-disable-next-line no-unused-vars -- used in JSX; this config has no eslint-plugin-react
 import ReportsTo from '../components/agents/ReportsTo'
+import ImportDialog from '../components/automations/ImportDialog'
+import ShapePreview from '../components/automations/ShapePreview'
 import { EventSentence } from '../components/chat/EventHook'
 import { useAddonIcons } from '../hooks/useAddonIcons'
 import Icon from '../components/Icon'
-import { Button, EmptyState, LoadError, Page, PageHeader, Segmented, SkeletonRows, Switch } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, Segmented, SkeletonRows, StatusChip, Switch, Tag } from '../components/ui'
 import './agents.css'
 import './agent-jobs.css'
+import './automations.css'
 
 const STATUS_ORDER = ['done', 'failed', 'running', 'queued', 'skipped']
 const PAGE = 30
+const apis = { workflows: workflowsApi, triggers: chatTriggersApi }
+
 
 // One sentence about the week, built from the jobs the server returned.
 function WeekSentence({ jobs, tasks }) {
@@ -63,6 +69,13 @@ export default function AgentJobs() {
   const [tasks, setTasks] = useState([])
   const [jobs, setJobs] = useState([])
   const [proposals, setProposals] = useState([])
+  // How each trigger starts, what it does and its status, by id.
+  const [automations, setAutomations] = useState({})
+  // The workflows: by the trigger that starts them, and the ones that run by hand only.
+  const [workflows, setWorkflows] = useState([])
+  const [stateFilter, setStateFilter] = useState('all')
+  // An administrator turned off the approvals of the automations on this server.
+  const [approvalsOff, setApprovalsOff] = useState(false)
   const { agents, projects } = useAgentProjects()
   const icons = useAddonIcons()
   const [loading, setLoading] = useState(true)
@@ -74,12 +87,20 @@ export default function AgentJobs() {
   const [expanded, setExpanded] = useState(() => new Set())
   const [limit, setLimit] = useState(PAGE)
   const [toDelete, setToDelete] = useState(null)
+  const [importing, setImporting] = useState(false)
 
   const fetchData = useCallback(async () => {
     try {
       const [list, props] = await Promise.all([chatTriggersApi.list(), chatTriggersApi.proposals().catch(() => ({ triggers: [] }))])
       const triggers = list.triggers || []
       setTasks(prev => keepIfSame(prev, triggers))
+      // Best effort: a list without it still shows every trigger.
+      const autoList = await automationsApi.list().catch(() => ({}))
+      const auto = autoList.automations || []
+      setApprovalsOff(Boolean(autoList.approvals_off))
+      setAutomations(prev => keepIfSame(prev, Object.fromEntries(auto.map(a => [a.id, { start: a.start, does: a.does, status: a.status }]))))
+      const wfs = await workflowsApi.list().then(r => r.workflows || []).catch(() => [])
+      setWorkflows(prev => keepIfSame(prev, wfs))
       setProposals(prev => keepIfSame(prev, props.triggers || []))
       setOff('')
       // The runs of every trigger make the history: the server keeps them per trigger.
@@ -121,21 +142,39 @@ export default function AgentJobs() {
     }
   }
 
+  const flowOf = useMemo(() => new Map(workflows.filter(w => w.trigger_id).map(w => [w.trigger_id, w])), [workflows])
+  const byHand = useMemo(() => workflows.filter(w => !w.trigger_id), [workflows])
+  const onOf = (task) => isOn(task, flowOf.get(task.id))
+
   const toggleEnabled = async (task) => {
-    const enabled = !task.enabled
+    const enabled = !onOf(task)
+    const wf = flowOf.get(task.id)
     setTasks(prev => prev.map(x => (x.id === task.id ? { ...x, enabled } : x)))
+    if (wf) setWorkflows(prev => prev.map(w => (w.id === wf.id ? { ...w, enabled } : w)))
     try {
-      await (enabled ? chatTriggersApi.enable(task.id) : chatTriggersApi.disable(task.id))
+      await setOn(task, wf, enabled, apis)
       addToast(t(enabled ? 'jobs.tasks.turnedOn' : 'jobs.tasks.turnedOff', { name: task.name }), 'success')
     } catch (err) {
-      setTasks(prev => prev.map(x => (x.id === task.id ? { ...x, enabled: !enabled } : x)))
-      addToast(t('jobs.tasks.toggleFailed', { message: err.message }), 'error')
+      setTasks(prev => prev.map(x => (x.id === task.id ? { ...x, enabled: task.enabled } : x)))
+      if (wf) setWorkflows(prev => prev.map(w => (w.id === wf.id ? { ...w, enabled: wf.enabled } : w)))
+      addToast(t(err?.body?.problems?.length ? 'automations.list.hasProblems' : 'jobs.tasks.toggleFailed', { message: err.message, name: task.name }), 'error')
+    }
+  }
+
+  const toggleFlow = async (wf) => {
+    const enabled = !wf.enabled
+    setWorkflows(prev => prev.map(w => (w.id === wf.id ? { ...w, enabled } : w)))
+    try {
+      await setOn(null, wf, enabled, apis)
+    } catch (err) {
+      setWorkflows(prev => prev.map(w => (w.id === wf.id ? { ...w, enabled: wf.enabled } : w)))
+      addToast(t(err?.body?.problems?.length ? 'automations.list.hasProblems' : 'jobs.tasks.toggleFailed', { message: err.message, name: wf.name }), 'error')
     }
   }
 
   const remove = async (task) => {
     setToDelete(null)
-    await act(() => chatTriggersApi.remove(task.id), t('jobs.tasks.deleted'))
+    await act(() => deleteAutomation(task, flowOf.get(task.id), apis), t('jobs.tasks.deleted'))
   }
 
   const toggleRow = (id) => setExpanded(prev => {
@@ -148,6 +187,8 @@ export default function AgentJobs() {
   // The project filter narrows the triggers and, with them, the history.
   const projectOptions = useMemo(() => projectsWithTriggers(tasks, agents, projects), [tasks, agents, projects])
   const shownTasks = useMemo(() => filterByProject(tasks, agents, projectFilter), [tasks, agents, projectFilter])
+  const stateOf = (task) => (onOf(task) ? (automations[task.id]?.status === 'needs_attention' ? 'needs_attention' : 'on') : 'paused')
+  const listed = stateFilter === 'all' ? shownTasks : shownTasks.filter(x => stateOf(x) === stateFilter)
   const shownIds = useMemo(() => new Set(shownTasks.map(x => x.id)), [shownTasks])
   // A filter that names a project with no trigger now (the last one was deleted) must not hide everything.
   const projectFiltered = projectFilter !== 'all'
@@ -165,12 +206,12 @@ export default function AgentJobs() {
   const header = (
     <>
       <PageHeader
-        title={t('jobs.title')}
-        supporting={t('jobs.subtitle')}
-        actions={!off && !emptyTasks && (
+        title={t('automations.title')}
+        supporting={t('automations.subtitle')}
+        actions={!off && (
           <>
-            <Button variant="secondary" icon="clock" onClick={() => navigate('/app/triggers/new?watch=1')} data-testid="new-watch">{t('chats:watch.new')}</Button>
-            <Button variant="primary" icon="plus" onClick={() => navigate('/app/triggers/new')}>{t('jobs.newTask')}</Button>
+            <Button icon="upload" onClick={() => setImporting(true)} data-testid="import-automation">{t('automations.import.openDialog')}</Button>
+            {!emptyTasks && <Button variant="primary" icon="plus" onClick={() => navigate('/app/automations/new')} data-testid="new-automation">{t('automations.new')}</Button>}
           </>
         )}
       />
@@ -198,6 +239,11 @@ export default function AgentJobs() {
       ) : (
         <>
           {error && <LoadError title={t('load.triggersStale')} error={error} onRetry={fetchData} />}
+          {approvalsOff && (
+            <Callout tone="warn" testId="automations-approvals-off" title={t('automations.approvalsOff.title')}>
+              {t('automations.approvalsOff.body')}
+            </Callout>
+          )}
           {proposals.length > 0 && (
             <section className="aj-sec" aria-labelledby="aj-prop-h" data-testid="proposals">
               <div className="aj-sec__head"><h2 className="ag-label" id="aj-prop-h">{t('chats:triggersPage.proposals')}</h2></div>
@@ -226,8 +272,24 @@ export default function AgentJobs() {
               title={t('jobs.empty.title')}
               body={t('jobs.empty.text')}
               steps={[t('jobs.empty.step1'), t('jobs.empty.step2'), t('jobs.empty.step3')]}
-              actions={<Button variant="primary" icon="plus" onClick={() => navigate('/app/triggers/new')}>{t('jobs.createTask')}</Button>}
-            />
+              actions={<Button variant="primary" icon="plus" onClick={() => navigate('/app/automations/new')}>{t('automations.new')}</Button>}
+            >
+              <div className="aj-templates" data-testid="au-templates">
+                <h3 className="aj-templates__title">{t('automations.templates.title')}</h3>
+                <ul className="aj-templates__list">
+                  {TEMPLATES.map((tpl) => (
+                    <li key={tpl.id} className="aj-template" data-testid={`au-template-${tpl.id}`}>
+                      <span className="ag-tile" aria-hidden="true"><Icon name={tpl.icon} /></span>
+                      <span className="aj-template__main">
+                        <span className="aj-template__name">{t(`automations.templates.${tpl.id}.name`)}</span>
+                        <span className="ag-muted">{t(`automations.templates.${tpl.id}.text`)}</span>
+                      </span>
+                      <Button size="sm" to={`/app/automations/new?template=${tpl.id}`}>{t('automations.templates.use')}</Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </EmptyState>
           ) : (
             <>
               <section className="aj-sec" aria-labelledby="aj-tasks-h">
@@ -247,6 +309,16 @@ export default function AgentJobs() {
                       </span>
                     </div>
                   )}
+                  {shownTasks.length > 0 && <div className="aj-toolbar">
+                    <Segmented
+                      label={t('automations.list.filter')}
+                      value={`state-${stateFilter}`}
+                      onChange={(id) => setStateFilter(id.slice('state-'.length))}
+                      itemTestId="au-filter-"
+                      options={['all', 'on', 'paused', 'needs_attention'].map(id => ({ id: `state-${id}`, label: t(`automations.status.${id}`), count: id === 'all' ? shownTasks.length : shownTasks.filter(x => stateOf(x) === id).length }))}
+                    />
+                  </div>}
+                  {shownTasks.length > 0 && listed.length === 0 && <p className="ag-note">{t('automations.list.noneWithStatus')}</p>}
                   {shownTasks.length === 0 && (
                     <EmptyState
                       testId="jobs-project-empty"
@@ -257,20 +329,27 @@ export default function AgentJobs() {
                     />
                   )}
                   <ul className="ag-list aj-tasks" data-testid="jobs-tasks" aria-label={t('jobs.tasks.caption')}>
-                    {shownTasks.map(task => (
+                    {listed.map(task => (
                       <TriggerRow
                         key={task.id}
                         task={task}
+                        does={flowOf.get(task.id) ? 'flow' : automations[task.id]?.does || (task.watch ? 'remind' : 'ask')}
+                        on={onOf(task)}
+                        state={stateOf(task)}
                         project={projectOfTrigger(task, agents, projects)}
+                        skipped={approvalsSkipped(flowOf.get(task.id))}
                         jobs={jobsOf(jobs, task.id)}
                         agent={agentName(task.agent_id)}
                         icons={icons}
                         onToggle={() => toggleEnabled(task)}
                         onRun={() => act(() => chatTriggersApi.run(task.id), t('jobs.tasks.started', { name: task.name || task.id }))}
-                        onOpen={() => navigate(`/app/triggers/${encodeURIComponent(task.id)}`)}
-                        onEdit={() => navigate(`/app/triggers/${encodeURIComponent(task.id)}/edit`)}
+                        onOpen={() => navigate(`${editorPath(task.id)}?tab=runs`)}
+                        onEdit={() => navigate(editorPath(task.id))}
                         onDelete={() => setToDelete(task)}
                       />
+                    ))}
+                    {stateFilter === 'all' && !projectFiltered && byHand.map(wf => (
+                      <WorkflowRow key={wf.id} wf={wf} onToggle={() => toggleFlow(wf)} />
                     ))}
                   </ul>
                   </>
@@ -330,7 +409,7 @@ export default function AgentJobs() {
                                 error={job.status === 'failed'}
                                 data={{ 'data-job': job.id, 'data-status': job.status }}
                                 status={<JobMark status={job.status} />}
-                                title={<Link to={`/app/triggers/${encodeURIComponent(job.task_id)}`}>{name}</Link>}
+                                title={<Link to={editorPath(job.task_id)}>{name}</Link>}
                                 line={jobSentence(job, t)}
                                 when={<ClockTime iso={job.started_at || job.created_at} />}
                                 took={took != null ? formatDuration(took) : ''}
@@ -358,6 +437,10 @@ export default function AgentJobs() {
       )}
 
       <ChatDeleteConfirm item={toDelete} kind="trigger" onConfirm={remove} onCancel={() => setToDelete(null)} />
+      {importing && (
+        <ImportDialog onClose={() => { setImporting(false); fetchData() }}
+          onImported={(made) => navigate(made.trigger_id ? editorPath(made.trigger_id) : workflowEditorPath(made.workflow_id))} />
+      )}
     </Page>
   )
 }
@@ -385,31 +468,38 @@ function JobDetail({ job, t, task, icons }) {
   )
 }
 
-// One trigger: a tile for its kind, its name, the agent or model that runs
-// it and when it runs in words, how its last runs went, and on/off, Run now
-// and a menu. The words of the schedule are the server's ("Every weekday at
+// One automation: a tile for its kind, its name, what starts it and what it
+// does in words, how its last runs went, and on/off with its word beside it,
+// Run now and a menu. A chip shows only what needs a look: the last run
+// failed. The words of the schedule are the server's ("Every weekday at
 // 08:00").
-function TriggerRow({ task, project, jobs, agent, icons, onToggle, onRun, onOpen, onEdit, onDelete }) {
+function TriggerRow({ task, does, on, state, project, skipped, jobs, agent, icons, onToggle, onRun, onOpen, onEdit, onDelete }) {
   const { t } = useTranslation('agents')
   const last = jobs[0]
-  const off = !task.enabled
   const label = task.name || task.id
   const file = task.kind === 'file'
+  const acts = (task.acts || []).length > 0
   return (
-    <li className="ag-row aj-task" data-row data-task={label} data-off={off || undefined}>
-      <span className="ag-tile" aria-hidden="true"><Icon name={file ? 'folder' : task.kind === 'event' ? 'bolt' : 'clock'} /></span>
+    <li className="ag-row aj-task" data-row data-task={label} data-off={!on || undefined}>
+      <span className="ag-tile" aria-hidden="true"><Icon name={does === 'flow' ? 'nodes' : file ? 'folder' : task.kind === 'event' ? 'bolt' : 'clock'} /></span>
       <div className="ag-row__main">
-        <Link className="ag-row__name" to={`/app/triggers/${encodeURIComponent(task.id)}`}>{label}</Link>
+        <Link className="ag-row__name" to={editorPath(task.id)}>{label}</Link>
         <span className="aj-task__desc aj-task__when">{task.kind === 'event' ? <EventSentence trigger={task} /> : (task.summary || t('jobs.tasks.noSchedule'))}</span>
         <span className="ag-meta">
-          {agent
-            ? <Link to={`/app/agents/${encodeURIComponent(task.agent_id)}`}><Icon name="robot" />{agent}</Link>
-            : <span className="ag-mono"><Icon name="cube" />{task.model || t('jobs.tasks.noAgent')}</span>}
-          {!off && Date.parse(task.next_run || '') > Date.now() && <span><Icon name="calendar" />{t('jobs.tasks.next')} <RelTime iso={task.next_run} /></span>}
-          {off && <span>{t('jobs.task.disabled')}</span>}
+          <ShapePreview does={does} />
+          {state === 'needs_attention' && last?.status !== 'failed' && (
+            <StatusChip tone="error" label={t('automations.status.needs_attention')} testId="au-status" />
+          )}
+          {does === 'flow'
+            ? <span><Icon name="nodes" />{t('automations.list.steps')}</span>
+            : agent
+              ? <Link to={`/app/agents/${encodeURIComponent(task.agent_id)}`}><Icon name="robot" />{agent}</Link>
+              : <span className="ag-mono"><Icon name="cube" />{task.model || t('jobs.tasks.noAgent')}</span>}
+          {on && Date.parse(task.next_run || '') > Date.now() && <span><Icon name="calendar" />{t('jobs.tasks.next')} <RelTime iso={task.next_run} /></span>}
           {project && <ProjectChip project={project} testId="trigger-project" />}
-          <ReadOnlyTag trigger={task} />
-          <ReportsTo trigger={task} icons={icons} compact />
+          {acts && <Tag tone="warn" icon="shield" testId="au-acts">{t('automations.list.acts')}</Tag>}
+          {skipped > 0 && <Tag tone="warn" icon="shield" testId="au-approvals-skipped">{t('automations.list.approvalsOff')}</Tag>}
+          {does !== 'flow' && <ReportsTo trigger={task} icons={icons} compact />}
         </span>
       </div>
       <div className="ag-row__record">
@@ -426,18 +516,50 @@ function TriggerRow({ task, project, jobs, agent, icons, onToggle, onRun, onOpen
         ) : <span className="ag-muted">{t('jobs.tasks.neverRun')}</span>}
       </div>
       <div className="ag-row__end">
-        <Switch checked={!off} onChange={onToggle} label={t('jobs.tasks.toggleLabel', { name: label })} />
+        <span className="au-onoff" data-testid="au-onoff">
+          <Switch checked={on} onChange={onToggle} label={t('jobs.tasks.toggleLabel', { name: label })} />
+          <span aria-hidden="true">{t(on ? 'automations.list.on' : 'automations.list.off')}</span>
+        </span>
         <Button size="sm" icon="play" className="aj-task__run" onClick={onRun} aria-label={t('jobs.tasks.runNow')}><span className="aj-acts__word">{t('jobs.tasks.runNow')}</span></Button>
         <ActionMenu
           ariaLabel={t('jobs.tasks.moreFor', { name: label })}
           items={[
             { key: 'run', icon: 'play', label: t('jobs.tasks.runNow'), onClick: onRun },
-            { key: 'open', icon: 'eye', label: t('jobs.tasks.open'), onClick: onOpen },
-            { key: 'edit', icon: 'edit', label: t('jobs.tasks.edit'), onClick: onEdit },
+            { key: 'edit', icon: 'edit', label: t('automations.list.edit'), onClick: onEdit },
+            { key: 'open', icon: 'history', label: t('automations.list.runs'), onClick: onOpen },
             { divider: true },
             { key: 'delete', icon: 'trash', label: t('jobs.tasks.delete'), danger: true, onClick: onDelete },
           ]}
         />
+      </div>
+    </li>
+  )
+}
+
+// A workflow with no trigger: it runs only when someone starts it.
+function WorkflowRow({ wf, onToggle }) {
+  const { t } = useTranslation('agents')
+  const to = workflowEditorPath(wf.id)
+  return (
+    <li className="ag-row aj-task" data-row data-task={wf.name} data-off={!wf.enabled || undefined} data-testid="au-workflow-row">
+      <span className="ag-tile" aria-hidden="true"><Icon name="nodes" /></span>
+      <div className="ag-row__main">
+        <Link className="ag-row__name" to={to}>{wf.name || wf.id}</Link>
+        <span className="aj-task__desc aj-task__when">{wf.description || t('automations.list.byHand')}</span>
+        <span className="ag-meta">
+          <ShapePreview does="flow" />
+          <span><Icon name="nodes" />{t('automations.list.stepCount', { count: (wf.steps || []).filter(s => s.kind !== 'start').length })}</span>
+          {(wf.problems || []).length > 0 && <StatusChip tone="warn" label={t('automations.list.problems', { count: wf.problems.length })} />}
+          {approvalsSkipped(wf) > 0 && <Tag tone="warn" icon="shield" testId="au-approvals-skipped">{t('automations.list.approvalsOff')}</Tag>}
+        </span>
+      </div>
+      <div className="ag-row__record"><span className="ag-muted">{t('automations.list.byHandShort')}</span></div>
+      <div className="ag-row__end">
+        <span className="au-onoff">
+          <Switch checked={!!wf.enabled} onChange={onToggle} label={t('jobs.tasks.toggleLabel', { name: wf.name })} />
+          <span aria-hidden="true">{t(wf.enabled ? 'automations.list.on' : 'automations.list.off')}</span>
+        </span>
+        <Button size="sm" icon="edit" to={to}>{t('automations.list.edit')}</Button>
       </div>
     </li>
   )

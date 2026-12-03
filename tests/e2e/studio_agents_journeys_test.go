@@ -409,8 +409,12 @@ var _ = Describe("Chats triggers", Label("Chats"), func() {
 		Expect(code).To(Equal(http.StatusCreated), string(out))
 		trg := agDecode(out)["id"].(string)
 		DeferCleanup(func() { chatsDo(http.MethodDelete, chatsBase()+"/triggers/"+trg, nil) })
-		code, _ = chatsDo(http.MethodDelete, chatsBase()+"/agents/"+agent, nil)
-		Expect(code).To(Equal(http.StatusNoContent))
+		// The trigger uses the agent, so a plain delete is refused; the
+		// person confirms with force and the trigger's next run fails.
+		code, out = chatsDo(http.MethodDelete, chatsBase()+"/agents/"+agent, nil)
+		Expect(code).To(Equal(http.StatusConflict), string(out))
+		code, out = chatsDo(http.MethodDelete, chatsBase()+"/agents/"+agent+"?force=true", nil)
+		Expect(code).To(Equal(http.StatusNoContent), string(out))
 
 		code, out = chatsDo(http.MethodPost, chatsBase()+"/triggers/"+trg+"/run", nil)
 		Expect(code).To(Equal(http.StatusAccepted), string(out))

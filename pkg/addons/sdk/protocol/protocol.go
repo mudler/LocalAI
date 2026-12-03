@@ -304,6 +304,20 @@ func Handler(startup Startup, rt contract.Runtime) http.Handler {
 				out, err := cr.Connector(ctx, v)
 				reply(out, err)
 			}
+		case "/events":
+			// Only a runtime that watches or describes events has the
+			// route. Like /connector it is the host's own call, with no
+			// user behind it and no envelope.
+			er, ok := rt.(contract.EventsRuntime)
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			var v contract.EventsRequest
+			if read(&v) {
+				out, err := er.Events(ctx, v)
+				reply(out, err)
+			}
 		case "/preview":
 			var v contract.Envelope
 			if read(&v) && valid(v, "preview") {

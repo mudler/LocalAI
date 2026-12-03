@@ -3,10 +3,13 @@ package hostops
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/mudler/LocalAI/core/privacy"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -93,6 +96,52 @@ var _ = Describe("events.emit", func() {
 		host.err = fmt.Errorf("%w: the add-on does not declare this event", ErrBadRequest)
 		code, _ := f.call("secret", "op1", "events.emit", `{"type":"notes.item.gone","payload":{"id":"7"}}`)
 		Expect(code).To(Equal(http.StatusBadRequest))
+	})
+
+	It("gives an event emitted in a call the chain of reactions the host recorded for it", func() {
+		e := env("notes", "op1", "read", time.Now().Add(time.Minute))
+		e.Authority.Actor = owner
+		chain := contract.EventChain{Trace: "ev-first", Hops: 3}
+		DeferCleanup(f.inflight.BeginRuntimeChain(e, Binding{}, false, "inc", chain, privacy.Normal))
+		code, out := f.call("secret", "op1", "events.emit", `{"type":"notes.item.created","payload":{"id":"7"}}`)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		Expect(host.calls).To(HaveLen(1))
+		Expect(host.calls[0].Chain).To(Equal(chain))
+		Expect(host.calls[0].Mode).To(Equal("named-user"))
+	})
+
+	It("lets an add-on that handles a delivered event report under it, one hop further, and do nothing else", func() {
+		Expect(f.b.Register(Spec{Op: "notes.other", Scope: "read", Feature: "chats", Handler: func(context.Context, Call) (json.RawMessage, error) {
+			return json.RawMessage(`{}`), nil
+		}})).To(Succeed())
+		f.h = f.b.Handler("notes", "secret", []string{"events.", "notes."})
+		e := env("notes", "deliver-1", "read", time.Now().Add(time.Minute))
+		e.Authority.Actor = owner
+		end, err := f.inflight.BeginDelivery(e, "inc", contract.EventChain{Trace: "ev-first", Hops: 2}, privacy.Normal)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(end)
+		code, out := f.call("secret", "deliver-1", "events.emit", `{"type":"notes.item.created","payload":{"id":"7"}}`)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		Expect(host.calls[0].Chain).To(Equal(contract.EventChain{Trace: "ev-first", Hops: 2}))
+		code, _ = f.call("secret", "deliver-1", "notes.other", `{}`)
+		Expect(code).To(Equal(http.StatusForbidden))
+		// The operation is the host's: it cannot be taken twice, or leased.
+		_, err = f.inflight.BeginDelivery(e, "inc", contract.EventChain{Trace: "ev-first", Hops: 1}, privacy.Normal)
+		Expect(err).To(HaveOccurred())
+		Expect(f.inflight.Lease("notes", "deliver-1", "inc", "job", time.Now().Add(time.Minute))).NotTo(Succeed())
+		end()
+		code, _ = f.call("secret", "deliver-1", "events.emit", `{"type":"notes.item.created","payload":{"id":"7"}}`)
+		Expect(code).To(Equal(http.StatusForbidden), "the delivery ended")
+	})
+
+	It("does not take a request whose operation ID another chain shares", func() {
+		e := env("notes", "op1", "read", time.Now().Add(time.Minute))
+		e.Authority.Actor = owner
+		DeferCleanup(f.inflight.BeginRuntimeChain(e, Binding{}, false, "inc", contract.EventChain{Trace: "ev-first", Hops: 5}, privacy.Normal))
+		DeferCleanup(f.inflight.BeginRuntimeChain(e, Binding{}, false, "inc", contract.EventChain{}, privacy.Normal))
+		code, _ := f.call("secret", "op1", "events.emit", `{"type":"notes.item.created","payload":{"id":"7"}}`)
+		Expect(code).To(Equal(http.StatusForbidden))
+		Expect(host.calls).To(BeEmpty())
 	})
 
 	It("needs a live call", func() {

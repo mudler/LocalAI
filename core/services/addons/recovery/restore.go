@@ -301,6 +301,12 @@ func (r *Recovery) stageBackup(ctx context.Context, addonID, backupDir string, m
 	if err := copyTree(ctx, filepath.Join(backupDir, "data"), partial); err != nil {
 		return err
 	}
+	// The backup left the cache folders out. They come back empty, never
+	// with what the current data holds: a failed candidate may have left a
+	// half-written file there. The add-on fills them again.
+	if err := makeCacheDirs(partial, m.Cache); err != nil {
+		return err
+	}
 	for _, e := range m.Files {
 		rel, found := strings.CutPrefix(e.Path, "data/")
 		if !found {

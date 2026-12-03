@@ -63,6 +63,33 @@ type EventDeclaration struct {
 	// Label is the short translated name of the event for the watch form,
 	// such as "An event is added".
 	Label Localized `json:"label"`
+
+	// The fields below need EventFeatureLevel.
+
+	// Icon is the name of an icon of the host's kit that stands for the
+	// event, such as "mail".
+	Icon string `json:"icon,omitempty"`
+	// Hint is one sentence, in English, for the model that handles the
+	// event, such as what a good task for one item is. The host adds it to
+	// the prompt of a run the event starts.
+	Hint string `json:"hint,omitempty"`
+	// FieldsVersion counts the changes of Fields: inside one version fields
+	// are only added. A removal, a rename or a type change raises it.
+	FieldsVersion int `json:"fieldsVersion,omitempty"`
+	// Fields are the typed values of the payload. The host refuses a payload
+	// whose declared fields do not have their declared types.
+	Fields []EventField `json:"fields,omitempty"`
+	// DynamicFields says that more fields are defined by the person in the
+	// add-on (the columns of a table, say): the host asks the add-on for them
+	// with the /events route op EventsDescribeOp.
+	DynamicFields bool `json:"dynamicFields,omitempty"`
+	// Setup are the choices a start of the event needs.
+	Setup []EventSetup `json:"setup,omitempty"`
+	// Detect is DetectEmit (the default) or DetectWatch.
+	Detect string `json:"detect,omitempty"`
+	// MinIntervalSeconds is the shortest time between two polls of a
+	// watched event. The host never polls more often than its own floor.
+	MinIntervalSeconds int `json:"minIntervalSeconds,omitempty"`
 }
 
 // EventAnchor points at the time of a thing. Time is the path to an RFC 3339
@@ -113,7 +140,7 @@ func ValidEventPath(p string) bool {
 
 // ValidEventLifecycle reports whether l is a lifecycle the host knows.
 func ValidEventLifecycle(l string) bool {
-	return l == EventCreated || l == EventUpdated || l == EventDeleted
+	return l == EventCreated || l == EventUpdated || l == EventDeleted || l == EventOccurred
 }
 
 // FindEvent returns the declaration of an event type, and false when the add-on
@@ -148,12 +175,14 @@ func validateEvents(id string, c Capabilities) error {
 		}
 		seen[d.Type] = true
 		if !ValidEventLifecycle(d.Lifecycle) {
-			return bad("the lifecycle must be %s, %s or %s", EventCreated, EventUpdated, EventDeleted)
+			return bad("the lifecycle must be %s, %s, %s or %s", EventCreated, EventUpdated, EventDeleted, EventOccurred)
 		}
-		if !ValidEventPath(d.Key) {
+		// An event about a thing names it; an event that only occurs may.
+		occurred := d.Lifecycle == EventOccurred
+		if (!occurred || d.Key != "") && !ValidEventPath(d.Key) {
 			return bad("key must be a dot path into the payload")
 		}
-		if !ValidEventPath(d.Title) {
+		if (!occurred || d.Title != "") && !ValidEventPath(d.Title) {
 			return bad("title must be a dot path into the payload")
 		}
 		if a := d.Anchor; a != nil {
@@ -183,6 +212,9 @@ func validateEvents(id string, c Capabilities) error {
 		}
 		if (d.Label.Text == "" && d.Label.ByLanguage == nil) || !d.Label.valid(MaxEventLabelChars) {
 			return bad("label must be short plain text")
+		}
+		if err := validateTypedEvent(d, c); err != nil {
+			return bad("%v", err)
 		}
 	}
 	return nil

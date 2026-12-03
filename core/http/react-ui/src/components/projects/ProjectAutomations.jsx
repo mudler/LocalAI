@@ -8,6 +8,7 @@ import { loopState, nextRunLabel, triggerState } from '../../utils/projectLinks'
 import { useProjectPoll } from '../../hooks/useProjectPoll'
 import { useAuth } from '../../context/AuthContext'
 import { firstProjectAgent } from '../../utils/triggerProjects'
+import { automationHref } from '../agents/agentAutomations'
 import './projectlinks.css'
 
 const CHIPS = {
@@ -28,7 +29,7 @@ const readAutomations = async (id) => {
     // Only to start a new trigger with an agent; without the agents permission the form is left to choose.
     chatProjectsApi.agents(id).catch(() => null),
   ])
-  return { triggers: tr ? tr.triggers || [] : null, loops: lo.loops || [], agents: ag ? ag.agents || [] : null }
+  return { triggers: tr ? tr.triggers || [] : null, workflows: tr ? tr.workflows || [] : [], loops: lo.loops || [], agents: ag ? ag.agents || [] : null }
 }
 
 // The Automations tab: the triggers of the project's agents and the loops in
@@ -68,7 +69,7 @@ export default function ProjectAutomations({ project, archived, onRestore }) {
     <Button
       variant="primary"
       icon="plus"
-      to={`/app/triggers/new?project=${encodeURIComponent(project.id)}`}
+      to={`/app/automations/new?project=${encodeURIComponent(project.id)}`}
       disabled={archived || noAgents || (data.agents !== null && !starter)}
       data-testid="project-trigger-new"
     >
@@ -141,6 +142,31 @@ export default function ProjectAutomations({ project, archived, onRestore }) {
           </ul>
         )}
       </section>
+      {canTriggers && data.workflows.length > 0 && (
+        <section className="pj-section" data-testid="project-workflows">
+          <h2 className="pj-h2">{t('automations.workflowsTitle')}</h2>
+          <p className="pj-note">{t('automations.workflowsLead')}</p>
+          <ul className="pj-list">
+            {data.workflows.map((w) => {
+              const state = !w.enabled ? 'off' : archived ? 'paused-archived' : 'active'
+              return (
+                <li key={w.id} className={`pjl-row${state === 'active' ? '' : ' pjl-row--paused'}`} data-testid="project-workflow" data-state={state}>
+                  <BuiltinIcon name="git-branch" size={40} />
+                  <div className="pjl-main">
+                    <span className="pjl-head">
+                      <span className="pjl-name">{w.name}</span>
+                      {chip(state, 'project-workflow-state')}
+                    </span>
+                  </div>
+                  <div className="pjl-end">
+                    <Button size="sm" iconEnd="arrow-right" to={automationHref(w)} data-testid="project-workflow-open">{t('connections.open')}</Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <section className="pj-section" data-testid="project-loops">
         <h2 className="pj-h2">{t('automations.loopsTitle')}</h2>
         <p className="pj-note">{t('automations.loopsLead')}</p>

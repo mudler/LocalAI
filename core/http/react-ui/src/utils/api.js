@@ -696,7 +696,9 @@ export const chatAgentsApi = {
   create: (body) => postJSON('/api/chats/agents', body),
   update: (id, body) => fetchJSON(`/api/chats/agents/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
   // memory says what to do with the agent's own notes: keep (the default) or delete.
-  remove: (id, memory) => fetchJSON(`/api/chats/agents/${enc2(id)}${q({ memory })}`, { method: 'DELETE' }),
+  // force deletes an agent that automations use (automations lists them).
+  remove: (id, memory, force) => fetchJSON(`/api/chats/agents/${enc2(id)}${q({ memory, force: force ? 'true' : undefined })}`, { method: 'DELETE' }),
+  automations: (id) => fetchJSON(`/api/chats/agents/${enc2(id)}/automations`),
   // Moves the agent to another project, or out of its project (project_id ''):
   // the only way to change the project of a saved agent. With dry_run true the
   // answer is the report of what the move touches and nothing is written.
@@ -731,6 +733,10 @@ export const chatAdminApi = {
   triggerRuns: (id) => fetchJSON(`/api/chats/admin/triggers/${enc2(id)}/runs`),
   disableTrigger: (id) => postJSON(`/api/chats/admin/triggers/${enc2(id)}/disable`, {}),
   deleteTrigger: (id) => fetchJSON(`/api/chats/admin/triggers/${enc2(id)}`, { method: 'DELETE' }),
+  workflows: () => fetchJSON('/api/chats/admin/workflows'),
+  workflowRuns: (id) => fetchJSON(`/api/chats/admin/workflows/${enc2(id)}/runs`),
+  disableWorkflow: (id) => postJSON(`/api/chats/admin/workflows/${enc2(id)}/disable`, {}),
+  deleteWorkflow: (id) => fetchJSON(`/api/chats/admin/workflows/${enc2(id)}`, { method: 'DELETE' }),
   connectors: () => fetchJSON('/api/chats/admin/connectors'),
   disableConnector: (id) => postJSON(`/api/chats/admin/connectors/${enc2(id)}/disable`, {}),
   deleteConnector: (id) => fetchJSON(`/api/chats/admin/connectors/${enc2(id)}`, { method: 'DELETE' }),
@@ -782,6 +788,49 @@ export const chatOAuthClientsApi = {
 }
 
 // Triggers: work that starts by itself, as the user, in a new chat.
+// The one list of what starts by itself, and what an automation is built from.
+export const automationsApi = {
+  list: () => fetchJSON('/api/chats/automations'),
+  catalog: (lang) => fetchJSON(`/api/chats/automations/catalog${q({ lang })}`),
+  exportTrigger: (id) => fetchJSON(`/api/chats/triggers/${enc2(id)}/export`),
+  exportWorkflow: (id) => fetchJSON(`/api/chats/workflows/${enc2(id)}/export`),
+  importFile: (file, setup) => postJSON('/api/chats/automations/import', { file, setup }),
+  // The values of the setup choices and the user-defined fields of one event.
+  describe: (body, lang) => postJSON(`/api/chats/automations/catalog/describe${q({ lang })}`, body),
+  sample: (id) => fetchJSON(`/api/chats/triggers/${enc2(id)}/sample`),
+  waitSample: (id) => postJSON(`/api/chats/triggers/${enc2(id)}/sample`, {}),
+  forgetSample: (id) => fetchJSON(`/api/chats/triggers/${enc2(id)}/sample`, { method: 'DELETE' }),
+}
+
+// Workflows: automations with steps. A save keeps the problems with the
+// workflow; turning one on that has problems, or a graph that cannot be
+// stored, is 400 with { problems }. A replace sends the version read: an
+// older one is 409.
+//   list()                 -> { workflows: [Workflow] }
+//   get(id)                -> Workflow (with problems)
+//   create(body)/update(id, body) -> { workflow }
+//   run(id, input)         -> Run (queued); works while the workflow is off
+//   testStep(id, step, inputs) -> { outputs, skip }
+//   runs(id, limit)        -> { runs: [Run] }, newest first
+//   run detail: getRun(rid) -> { run, steps: [StepRun] }
+//   eventsUrl(rid)         -> the server-sent events of a run (event "event", id = seq)
+export const workflowsApi = {
+  list: () => fetchJSON('/api/chats/workflows'),
+  create: (body) => postJSON('/api/chats/workflows', body),
+  // The workflow as a save would see it, stored nowhere: { problems, steps: [{ approval, risky }] }.
+  check: (body) => postJSON('/api/chats/workflows/check', body),
+  update: (id, body) => fetchJSON(`/api/chats/workflows/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  remove: (id) => fetchJSON(`/api/chats/workflows/${enc2(id)}`, { method: 'DELETE' }),
+  enable: (id) => postJSON(`/api/chats/workflows/${enc2(id)}/enable`, {}),
+  disable: (id) => postJSON(`/api/chats/workflows/${enc2(id)}/disable`, {}),
+  run: (id, input) => postJSON(`/api/chats/workflows/${enc2(id)}/run`, input ? { input } : {}),
+  testStep: (id, step, inputs) => postJSON(`/api/chats/workflows/${enc2(id)}/steps/${enc2(step)}/test`, { inputs: inputs || {} }),
+  runs: (id, limit = 50) => fetchJSON(`/api/chats/workflows/${enc2(id)}/runs${q({ limit })}`),
+  getRun: (rid) => fetchJSON(`/api/chats/workflows/runs/${enc2(rid)}`),
+  stopRun: (rid) => postJSON(`/api/chats/workflows/runs/${enc2(rid)}/stop`, {}),
+  eventsUrl: (rid) => apiUrl(`/api/chats/workflows/runs/${enc2(rid)}/events`),
+}
+
 export const chatTriggersApi = {
   list: () => fetchJSON('/api/chats/triggers'),
   create: (body) => postJSON('/api/chats/triggers', body),
@@ -832,6 +881,14 @@ export const chatChangesApi = {
   dismiss: (id) => postJSON(`/api/chats/changes/${enc2(id)}/dismiss`, {}),
   undo: (id) => postJSON(`/api/chats/changes/${enc2(id)}/undo`, {}),
   contextFiles: () => fetchJSON('/api/chats/context-files'),
+}
+
+// The requests of automations that wait for a person: list them, approve
+// (with edited inputs when the step allows it) or reject. The first answer counts.
+export const chatApprovalsApi = {
+  list: () => fetchJSON('/api/chats/approvals'),
+  approve: (id, edited) => postJSON(`/api/chats/approvals/${enc2(id)}/approve`, edited === undefined ? {} : { edited }),
+  reject: (id) => postJSON(`/api/chats/approvals/${enc2(id)}/reject`, {}),
 }
 
 // Your memory choices: the On or Off switch for all chats, and how a note is

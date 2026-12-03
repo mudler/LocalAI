@@ -158,11 +158,27 @@ export function agentPayload(form, opts) {
   // agent. Sent once the agent has the field or the person changed it ({}
   // clears); a write without it keeps the stored list.
   if (form.resources && typeof form.resources === 'object') body.resources = resourcesPayload(form.resources)
+  // What the agent takes and gives as a step of a workflow. Sent once the
+  // form has the list (an empty one clears it); a write without it keeps
+  // the stored ones.
+  for (const k of ['takes', 'gives']) if (Array.isArray(form[k])) body[k] = portsPayload(form[k])
   if (opts && 'initialFolders' in opts) {
     const folders = foldersPayload(opts.initialFolders, form.folders)
     if (folders) body.folders = folders
   }
   return body
+}
+
+// The ports of an agent as the server takes them: named rows only, the name
+// trimmed, items only on a list, no empty label.
+export function portsPayload(rows) {
+  return rows.filter((r) => (r.path || '').trim()).map((r) => {
+    const p = { path: r.path.trim(), type: r.type || 'text' }
+    if (p.type === 'list' && r.items) p.items = r.items
+    if ((r.label || '').trim()) p.label = r.label.trim()
+    if ((r.description || '').trim()) p.description = r.description.trim()
+    return p
+  })
 }
 
 // A short line for the list: what the agent grants.

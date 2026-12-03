@@ -369,7 +369,9 @@
     "triggersDenied": "Pemicu tidak tersedia untuk akun Anda",
     "triggersDeniedBody": "Administrator dapat mengaktifkannya untuk Anda.",
     "triggersNoneNoAgents": "Pemicu menjalankan agen proyek, dan proyek ini belum punya.",
-    "goAgents": "Buka Agen"
+    "goAgents": "Buka Agen",
+    "workflowsTitle": "Otomatisasi dengan langkah",
+    "workflowsLead": "Otomatisasi milik proyek ini. Anggotanya dapat menjawab persetujuannya."
   },
   "share": {
     "dialogIntro": "Siapa pun yang Anda beri akses melihat seluruh proyek: berkas, memori, dan pengaturan. Orang dengan akses ubah dapat mengubah berkas, memori, dan pengaturannya.",

@@ -71,6 +71,8 @@ import AgentEffective from '../components/agents/AgentEffective'
 // eslint-disable-next-line no-unused-vars
 import AgentTryIt from '../components/agents/AgentTryIt'
 // eslint-disable-next-line no-unused-vars
+import AgentPorts from '../components/agents/AgentPorts'
+// eslint-disable-next-line no-unused-vars
 import ActionMenu from '../components/ActionMenu'
 // eslint-disable-next-line no-unused-vars
 import SideSheet from '../components/SideSheet'
@@ -82,6 +84,7 @@ const GROUPS = [
   { id: 'capabilities', icon: 'plug', parts: ['Uses', 'Skills', 'Plugins', 'Files'] },
   { id: 'memory', icon: 'memory', parts: ['Notes', 'MemorySettings'] },
   { id: 'effective', icon: 'eye', parts: ['Effective'], bare: true },
+  { id: 'automation', icon: 'git-branch', parts: ['Ports'], collapsible: true },
   { id: 'advanced', icon: 'server', parts: ['export'], collapsible: true },
 ]
 const secDomId = (gid) => `aed-sec-${gid}`
@@ -428,6 +431,12 @@ function AgentEditor() {
     }
     else if (s.id === 'MemorySettings') { keys = ['collections']; summary = countOf(form.collections.length, 'create.countCollections'); state = form.collections.length ? 'ready' : 'empty' }
     else if (s.id === 'Plugins') { const n = (form.plugins || []).length; keys = ['plugins']; summary = countOf(n, 'create.countPlugins'); state = n ? 'ready' : 'empty' }
+    else if (s.id === 'Ports') {
+      keys = ['takes', 'gives']
+      const n = (form.takes || []).filter((r) => r.path).length + (form.gives || []).filter((r) => r.path).length
+      summary = n ? t('ports.summary', { takes: (form.takes || []).filter((r) => r.path).length, gives: (form.gives || []).filter((r) => r.path).length }) : t('ports.summaryNone')
+      state = 'ready'
+    }
     else if (s.id === 'Skills') { keys = ['skills']; summary = countOf(form.skills.length, 'create.countSkills'); state = form.skills.length ? 'ready' : 'empty' }
     else if (s.id === 'Uses') {
       keys = ['builtins_off', 'builtins_on', 'builtins', 'addons', 'mcp_servers', 'network', 'sandbox_profile', 'connections', 'resources']
@@ -615,6 +624,8 @@ function AgentEditor() {
             </div>
           </>
         )
+      case 'Ports':
+        return <AgentPorts form={form} updateField={updateField} />
       case 'Plugins':
         return <AgentPlugins value={form.plugins || []} onChange={(ids) => updateField('plugins', ids)} />
       case 'Effective':

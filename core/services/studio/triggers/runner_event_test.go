@@ -87,6 +87,24 @@ var _ = Describe("Runner.Fire", func() {
 		Expect(queued).To(Equal(1))
 	})
 
+	It("gives a run the chain of reactions of its event, and the longest one of the events merged into it", func() {
+		first := ev("first", `{}`)
+		first.Trace, first.Hops = "ev-a", 3
+		a := fire("e", first)
+		Expect(a.Trace).To(Equal("ev-a"))
+		Expect(a.Hops).To(Equal(3))
+		rg.finish(a, triggers.StatusDone, "")
+		q := fire("e", ev("k0", `{"n":0}`))
+		Expect(q.Status).To(Equal(triggers.StatusQueued))
+		Expect(q.Hops).To(BeZero())
+		deep := ev("k1", `{"n":1}`)
+		deep.Trace, deep.Hops = "ev-b", 6
+		got := fire("e", deep)
+		Expect(got.ID).To(Equal(q.ID))
+		Expect(got.Trace).To(Equal("ev-b"))
+		Expect(got.Hops).To(Equal(6), "a merged run cannot count fewer reactions than one of its events")
+	})
+
 	It("makes a queued run while one is running", func() {
 		first := fire("e", ev("a", `{}`))
 		Expect(first.Status).To(Equal(triggers.StatusRunning))

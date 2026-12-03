@@ -58,6 +58,23 @@ func unsupported(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", sandbox.ErrUnsupported, fmt.Sprintf(format, a...))
 }
 
+// Folders of the data directory. imagesDir holds the guest images and is part
+// of a backup, so that a restore brings back an image that is known to work.
+// The others hold only what the add-on makes again by itself: unpackedDir the
+// trees that gVisor unpacks from its saved images (a backup keeps no symbolic
+// links or file modes, so a copy of a tree would not boot), and runscDir and
+// kvmBinDir the programs it copies from its package. The manifest declares
+// these three in data.cache; a test keeps the two lists equal.
+const (
+	imagesDir   = "images"
+	unpackedDir = "unpacked"
+	kvmBinDir   = "kvm-bin"
+	runscDir    = "runsc"
+)
+
+// cacheDirs are the folders the manifest must declare in data.cache.
+var cacheDirs = []string{kvmBinDir, runscDir, unpackedDir}
+
 // runscPath finds runsc and returns the path to use. A runsc that ships with
 // the add-on is checked against the checksum pinned for its architecture and
 // copied, with its helpers, into the data directory as executable files: the
@@ -66,12 +83,12 @@ func unsupported(format string, a ...any) error {
 // administrator's own and is used as it is.
 func runscPath(dataDir string) (string, error) {
 	if exe, err := os.Executable(); err == nil {
-		p, err := installRunsc(filepath.Dir(exe), filepath.Join(dataDir, "runsc"), runtime.GOARCH, runscPins)
+		p, err := installRunsc(filepath.Dir(exe), filepath.Join(dataDir, runscDir), runtime.GOARCH, runscPins)
 		if err == nil || !errors.Is(err, errNoPackagedRunsc) {
 			return p, err
 		}
 	}
-	p, err := sandbox.LookPath("runsc", filepath.Join(dataDir, "runsc"))
+	p, err := sandbox.LookPath("runsc", filepath.Join(dataDir, runscDir))
 	if err != nil {
 		return "", unsupported("runsc was not found next to the add-on or in a system folder")
 	}
@@ -86,7 +103,7 @@ func packagedKVMTools(dataDir string) (chv.Bins, error) {
 	if err != nil {
 		return chv.Bins{}, nil
 	}
-	return installKVMTools(filepath.Dir(exe), filepath.Join(dataDir, "kvm-bin"), runtime.GOARCH, kvmPins)
+	return installKVMTools(filepath.Dir(exe), filepath.Join(dataDir, kvmBinDir), runtime.GOARCH, kvmPins)
 }
 
 // errNoPackagedRunsc says the add-on's package carries no runsc.
@@ -223,7 +240,7 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			}
 			return chv.New(chv.Options{
 				StateDir:     filepath.Join(dataDir, "run", "kvm"),
-				CacheDir:     filepath.Join(dataDir, "images", "kvm"),
+				CacheDir:     filepath.Join(dataDir, imagesDir, "kvm"),
 				DefaultImage: guestImage,
 				Bin:          bins,
 				NoBwrap:      noBwrap(os.LookupEnv, inContainer(containerMarkers...)), //nolint:forbidigo // add-on entry point, a separate process: SANDBOX_NO_BWRAP is a setting of the host it runs on
@@ -240,7 +257,7 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err != nil {
 				return nil, err
 			}
-			return gvisor.New(gvisor.Options{StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, "images", "gvisor"), Runsc: runsc, DefaultImage: guestImage})
+			return gvisor.New(gvisor.Options{StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, imagesDir, "gvisor"), UnpackDir: filepath.Join(dataDir, unpackedDir, "gvisor"), Runsc: runsc, DefaultImage: guestImage})
 		},
 		VZ: func() (sandbox.Backend, error) {
 			if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
@@ -249,7 +266,7 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err := noImage(); err != nil {
 				return nil, err
 			}
-			return vz.New(vz.Options{StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, "images", "vz"), DefaultImage: guestImage})
+			return vz.New(vz.Options{StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
 		},
 		Host: func() (sandbox.Backend, error) {
 			if ownerInWSL() {

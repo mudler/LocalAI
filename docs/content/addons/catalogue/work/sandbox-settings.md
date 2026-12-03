@@ -275,6 +275,32 @@ Add-on skill switches and tool-provider choices read the owner policy and update
 
 With add-ons enabled, Settings → Backends uses the owner policy for automatic upgrades rather than the frontend runtime file. Combined mode uses the embedded owner through the same API.
 
+### Backups and the guest images
+
+A backup of the add-on's data, and so the backup before an upgrade, holds the guest images
+in `images/`. A restore, or the rollback of a failed upgrade, brings back the images as
+they were, without a pull. KVM and macOS keep each image as a disk file. gVisor keeps the
+image as one compressed file (`rootfs.tar.gz`) and unpacks it into `unpacked/`.
+
+The add-on declares three folders of its data directory as cache folders (`data.cache` in
+its manifest), which a backup does not copy: `unpacked/` (the gVisor trees, which a backup
+cannot copy with their links and file modes), `runsc/` and `kvm-bin/` (the copies of the
+programs from its package). After a restore they are empty. The add-on copies the programs
+again from the package that runs, and the first command of a profile unpacks its saved
+image again.
+
+A restore changes the data, not the installed package. Each package names the images it
+uses by digest, so a restored image is used when the package that wrote the backup runs,
+as after the rollback of a failed upgrade. A later package uses its own images.
+
+An image that gVisor unpacked with an earlier build of the add-on has no
+`rootfs.tar.gz`. The add-on pulls it once more, and a backup made before that does not
+hold a usable copy of it. The backend settings and the image record
+(`profiles-cache.json`) are in the backup too.
+
+Because the images are in the backup, a backup is as large as they are, and the add-on is
+stopped while they are copied and checked. Each kept backup holds its own copy.
+
 ### Upgrade execution and polling
 
 Browser upgrades are accepted durably by the add-on owner before the submission

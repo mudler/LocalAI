@@ -22,6 +22,9 @@ func processRunning(pid int) bool {
 	return fields[0] != "Z" && fields[0] != "X"
 }
 
-// startBudget is how long the specs wait for an add-on to become ready:
-// a fixture starts in a few milliseconds.
-const startBudget = 300 * time.Millisecond
+// startBudget is how long the specs wait for an add-on to become ready. A
+// fixture starts in a few milliseconds on an idle machine, but under the load
+// of a full `go test ./...` (many packages that build and run add-ons at
+// once) a start took more than 300 ms and the specs failed at random. Only a
+// spec that waits for a fixture which never gets ready pays the full budget.
+const startBudget = 2 * time.Second

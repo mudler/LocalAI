@@ -886,6 +886,12 @@
         "dropped": "Die Erinnerung für „{{title}}\" wurde mit ihrer Beobachtung entfernt.",
         "lastKnown": "Erinnerung für das nächste „{{title}}\" gesetzt: {{when}}. Das ist der letzte bekannte Termin; eine Änderung des Eintrags setzt die folgenden.",
         "seriesEnded": "Für „{{title}}\" ist kein späterer Termin bekannt, daher gibt es jetzt keine Erinnerung. Eine Änderung des Eintrags setzt die nächste."
+      },
+      "approval": {
+        "title": "{{workflow}} wartet auf dich",
+        "step": "{{step}}: Gib den Schritt frei oder lehne ihn ab, bevor er läuft.",
+        "agentCall": "{{step}}: Der Agent will einen Aufruf machen, der sendet oder löscht.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Aktualisierungen öffnen",
     "updatesPending_one": "{{count}} Aktualisierung verfügbar",
     "updatesPending_other": "{{count}} Aktualisierungen verfügbar",
-    "updatesNone": "Alles ist aktuell"
+    "updatesNone": "Alles ist aktuell",
+    "approvals": {
+      "title": "Wartet auf dich",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} möchte {{tool}} verwenden",
+      "ofOwner": "Geteilt von {{name}}",
+      "until": "Schließt {{when}}",
+      "readOnly": "Du siehst diese Anfrage, aber nur Personen, die das Projekt bearbeiten dürfen, können sie beantworten.",
+      "approve": "Genehmigen",
+      "approveEdited": "Mit Änderungen genehmigen",
+      "reject": "Ablehnen",
+      "edit": "Erst ändern",
+      "badJson": "{{field}} ist nicht richtig geschrieben. Prüfe Klammern und Anführungszeichen.",
+      "offTitle": "Genehmigungen sind auf diesem Server aus.",
+      "offBody": "Ein Administrator hat sie ausgeschaltet: Automationen senden und löschen, ohne jemanden zu fragen.",
+      "receipt": {
+        "approved": "Genehmigt. Die Automation läuft weiter.",
+        "rejected": "Abgelehnt. Der Schritt läuft nicht.",
+        "closed": "Jemand hat schon geantwortet, oder die Anfrage ist geschlossen."
+      }
+    }
   },
   "change": {
     "loading": "Die Trigger-Änderung wird gelesen...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Add-on wählen",
     "types": "Zu beachtende Änderungen",
     "typesHelp": "Lass alles leer, um jede Änderung zu beachten.",
+    "typeOneHelp": "Wähle eine Änderung. Eine Automation nimmt immer nur eine.",
+    "typeAny": "Jede Änderung",
     "offset": "Erinnere mich",
     "none": "Keine Standarderinnerung",
     "atTime": "Zur Uhrzeit",
@@ -1894,5 +1922,8 @@
       "held_one": "1 Änderung wartet auf deine Bestätigung",
       "held_other": "{{count}} Änderungen warten auf deine Bestätigung"
     }
+  },
+  "confirmDelete": {
+    "workflow": "Der Workflow, seine Läufe und sein Start werden gelöscht."
   }
 }

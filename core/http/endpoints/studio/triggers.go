@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -11,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 func (h *Handlers) triggerHost(c echo.Context) (*studiosvc.Triggers, bool) {
@@ -60,6 +62,10 @@ func triggerOut(ctx context.Context, host *studiosvc.Triggers, t triggers.Trigge
 		}
 	}
 	out.Watch = watchRuleOut(t.Watch)
+	out.Conditions, out.Setup = t.Conditions, t.Setup
+	for _, f := range t.Fields {
+		out.Fields = append(out.Fields, schema.ChatsDataField{Path: f.Path, Type: string(f.Type), Required: f.Required})
+	}
 	if t.Kind == triggers.KindFile || t.Kind == triggers.KindEvent {
 		out.MinGapSeconds = int(t.GapOrDefault() / time.Second)
 	}
@@ -100,7 +106,14 @@ func triggerIn(req schema.ChatsTriggerWrite) (studiosvc.TriggerInput, error) {
 	in := studiosvc.TriggerInput{Name: req.Name, Prompt: req.Prompt, Kind: triggers.Kind(req.Kind), Schedule: req.Schedule, TZ: req.TimeZone,
 		Folder: req.Folder, Quiet: time.Duration(req.QuietSeconds) * time.Second, DailyCap: req.DailyCap, RunLimit: runLimit,
 		AgentID: req.AgentID, Model: req.Model, SourceChatID: req.SourceChatID, Enabled: req.Enabled,
-		Source: req.Source, EventType: req.EventType, Matches: req.Matches, Watch: watchRuleIn(req.Watch)}
+		Source: req.Source, EventType: req.EventType, Matches: req.Matches, Watch: watchRuleIn(req.Watch),
+		Conditions: req.Conditions, Setup: req.Setup, Secret: req.Secret}
+	if req.Fields != nil {
+		in.Fields = make([]triggers.DataField, len(req.Fields))
+		for i, f := range req.Fields {
+			in.Fields[i] = triggers.DataField{Field: fields.Field{Path: f.Path, Type: fields.Type(f.Type)}, Required: f.Required}
+		}
+	}
 	in.MinGap, in.EstTokens = time.Duration(req.MinGapSeconds)*time.Second, req.EstimatedTokens
 	if req.Acts != nil {
 		in.Acts = req.Acts
@@ -108,6 +121,12 @@ func triggerIn(req schema.ChatsTriggerWrite) (studiosvc.TriggerInput, error) {
 	if req.Plan != nil {
 		in.Reads, in.Writes, in.Widget = req.Plan.Reads, req.Plan.Writes, req.Plan.Widget
 	}
+	for _, c := range req.Clear {
+		if !slices.Contains([]string{studiosvc.ClearReads, studiosvc.ClearWrites, studiosvc.ClearWidget, studiosvc.ClearMinGap}, c) {
+			return in, fmt.Errorf("%w: clear takes reads, writes, widget and min_gap_seconds, not %q", studiosvc.ErrBadTrigger, c)
+		}
+	}
+	in.Clear = req.Clear
 	if d := req.Delivery; d != nil {
 		in.Delivery = &studiosvc.DeliveryPatch{Target: d.Target, Mode: d.Mode, Channel: d.Channel, Connection: d.Connection}
 	}
@@ -124,6 +143,8 @@ var triggerRules = []errRule{
 	verbatim(http.StatusConflict, typeConflict, "studio: ", studiosvc.ErrProposalAnswered, studiosvc.ErrProposalExpired),
 	verbatim(http.StatusConflict, typeTriggersOff, "", studiosvc.ErrTriggersOff),
 	fixed(http.StatusServiceUnavailable, typeServerError, "the server is shutting down", studiosvc.ErrTriggersClosed),
+	fixed(http.StatusConflict, typeConflict, "this event needs a connection and cannot be described yet", studiosvc.ErrDescribeUnavailable),
+	fixed(http.StatusServiceUnavailable, typeServerError, "the add-on did not answer", studiosvc.ErrAddonUnavailable),
 }
 
 // failTrigger maps the errors of the trigger service.
@@ -216,9 +237,10 @@ func (h *Handlers) TriggerDestinations(c echo.Context) error {
 
 // RotateTriggerSecret makes a new secret for an event trigger.
 // @Summary Make a new secret for an event trigger.
-// @Description Returns the new secret once. The old secret stops working at once, so update the sender before the next event. 400 when the trigger is not an event trigger.
+// @Description Returns the new secret once. The old secret stops working at once, so update the sender before the next event. Send {"secret": "..."} (16 to 255 printable characters) to use a secret from the sender. 400 when the trigger is not an event trigger.
 // @Tags chats
 // @Param id path string true "the trigger's id"
+// @Param request body schema.ChatsTriggerSecretWrite false "a secret from the sender"
 // @Success 200 {object} schema.ChatsTriggerSecret "The new secret"
 // @Failure 400 {object} schema.ErrorResponse "The trigger is not an event trigger"
 // @Failure 404 {object} schema.ErrorResponse "No such trigger"
@@ -228,7 +250,13 @@ func (h *Handlers) RotateTriggerSecret(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	secret, err := host.RotateSecret(c.Request().Context(), userID(c), c.Param("id"))
+	var req schema.ChatsTriggerSecretWrite
+	if c.Request().ContentLength != 0 {
+		if err := c.Bind(&req); err != nil {
+			return fail(c, http.StatusBadRequest, "invalid_request_error", "the body is not valid JSON")
+		}
+	}
+	secret, err := host.RotateSecret(c.Request().Context(), userID(c), c.Param("id"), req.Secret)
 	if err != nil {
 		return failTrigger(c, err)
 	}

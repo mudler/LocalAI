@@ -2,8 +2,8 @@ import { test, expect } from './coverage-fixtures.js'
 import { installAgents, TRIGGERS } from './agents-fixtures.js'
 
 // A watch: an event trigger of an add-on that keeps reminders for its
-// items. The journey makes one from the Triggers page, then acts on its
-// reminders (snooze, undo, skip, change time) on the watch's page.
+// items. The journey makes one with the wizard, then acts on its reminders
+// (snooze, undo, skip, change time) in the runs of its editor.
 
 const SOURCES = [{
   id: 'calendar', title: 'Calendar', events: [
@@ -21,8 +21,19 @@ const WATCH = {
 const soon = () => new Date(Date.now() + 40 * 60 * 1000).toISOString()
 const later = () => new Date(Date.now() + 26 * 3600 * 1000).toISOString()
 
+// The catalog lists what the add-ons report, as the starts of an automation.
+const catalogOf = (sources) => ({
+  starts: [
+    { kind: 'schedule', builtin: true, fields: [] },
+    ...sources.flatMap(src => src.events.map(ev => ({ kind: 'event', addon: src.id, addon_title: src.title, type: ev.type, label: ev.label, watchable: true, detect: 'emit', fields: [] }))),
+  ],
+  actions: [],
+  agents: [],
+})
+
 async function installWatch(page, { sources = SOURCES, reminders } = {}) {
   const s = await installAgents(page, { triggers: [...structuredClone(TRIGGERS), structuredClone(WATCH)] })
+  await page.route(/\/api\/chats\/automations\/catalog(\?.*)?$/, route => route.fulfill({ json: catalogOf(sources) }))
   const state = {
     patches: [],
     reminders: reminders || [
@@ -52,37 +63,34 @@ async function installWatch(page, { sources = SOURCES, reminders } = {}) {
 }
 
 test.describe('Watches', () => {
-  test('a new watch is made from the Triggers page with the rule of its source', async ({ page }) => {
+  test('a new watch is made with the wizard with the rule of its source', async ({ page }) => {
     const { s } = await installWatch(page)
-    await page.goto('/app/triggers')
-    await page.getByTestId('new-watch').click()
-    await expect(page).toHaveURL(/\/app\/triggers\/new\?watch=1$/)
-    await expect(page.getByRole('heading', { name: 'New watch', level: 1 })).toBeVisible()
-    await page.getByLabel('Name', { exact: true }).fill('My calendar')
-    await page.getByLabel('What to do', { exact: true }).fill('Keep me on top of my calendar.')
-    await page.getByLabel('Watch', { exact: true }).selectOption('calendar')
+    await page.goto('/app/automations')
+    await expect(page.getByTestId('new-watch')).toHaveCount(0)
+    await page.getByTestId('new-automation').click()
+    await page.getByLabel('What changes').selectOption('calendar')
     await page.getByLabel('An event is added').check()
-    await page.getByLabel('Remind me').selectOption('-30')
+    await page.getByTestId('au-choice-remind').click()
+    await page.getByLabel('Remind me', { exact: true }).selectOption('-30')
     await page.getByLabel('Task defaults').fill('For calls with other people, prepare a brief 30 min ahead.')
-    await page.getByRole('button', { name: 'Save watch', exact: true }).first().click()
-    await expect(page).toHaveURL(/\/app\/triggers\/t\d+$/)
+    await page.getByLabel('Name', { exact: true }).fill('My calendar')
+    await page.getByTestId('au-save').click()
+    await expect(page).toHaveURL(/\/app\/automations\/t\d+$/)
     const post = s.calls.find(c => c.method === 'POST' && c.url === '/api/chats/triggers')
     expect(post.body.kind).toBe('event')
     expect(post.body.source).toBe('calendar')
-    expect(post.body.watch).toEqual({ offset_minutes: -30, types: ['calendar.event.created'], tasks: 'For calls with other people, prepare a brief 30 min ahead.' })
+    expect(post.body.watch).toMatchObject({ offset_minutes: -30, types: ['calendar.event.created'], tasks: 'For calls with other people, prepare a brief 30 min ahead.' })
   })
 
   test('says how to get a source when no add-on reports changes', async ({ page }) => {
     await installWatch(page, { sources: [] })
-    await page.goto('/app/triggers/new?watch=1')
+    await page.goto('/app/automations/new')
     await expect(page.getByTestId('watch-empty')).toContainText('Install the Calendar add-on')
   })
 
-  test('the watch page lists the reminders, and each action can be undone', async ({ page }) => {
+  test('the runs of a watch list the reminders, and each action can be undone', async ({ page }) => {
     const { state } = await installWatch(page)
-    await page.goto('/app/triggers/w1')
-    await expect(page.getByTestId('watch-state')).toHaveText('On')
-    await expect(page.getByTestId('watch-permissions')).toHaveText('Edit permissions')
+    await page.goto('/app/automations/w1?tab=runs')
     const rows = page.getByTestId('watch-reminder')
     await expect(rows).toHaveCount(2)
     await expect(rows.nth(0)).toContainText('Standup')
@@ -111,7 +119,7 @@ test.describe('Watches', () => {
   test('the watch page fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await installWatch(page)
-    await page.goto('/app/triggers/w1')
+    await page.goto('/app/automations/w1?tab=runs')
     await expect(page.getByTestId('watch-reminder')).toHaveCount(2)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)

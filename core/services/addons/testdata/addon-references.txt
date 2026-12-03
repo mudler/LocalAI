@@ -1,0 +1,65 @@
+# Literals in core/ and core/http/react-ui/src that equal an add-on ID or have
+# the shape of an add-on event type. Each entry is "path literal # reason".
+# The list may only shrink: see addonrefs_test.go.
+
+# Another meaning: a model or TTS concept, a feature, a protocol, a tool group.
+core/backend/tts.go voice # the TTS voice parameter
+core/gallery/importers/vibevoice-cpp.go voice # the TTS voice option of a model
+core/http/endpoints/openai/realtime_s2s.go voice # the realtime voice parameter
+core/services/localaitools/inference.go voice # the TTS voice argument of a client tool
+core/services/localaitools/clienttools.go voice # the name of the voice recognition client tool
+core/services/localaitools/clienttools.go face # the name of the face recognition client tool
+core/services/studio/wellknown/schema.go voice # the voice setting of the well-known sound config
+core/services/studio/wellknown/sound.go voice # the voice setting of the well-known sound config
+core/services/p2ppair/words.go face # a word of the pairing word list
+core/services/p2ppair/words.go voice # a word of the pairing word list
+core/http/react-ui/src/components/wellknown/SettingsTabs.jsx voice # the voice tab of the sound settings
+core/http/react-ui/src/components/wellknown/SoundTab.jsx voice # the voice setting of the sound settings
+core/http/react-ui/src/pages/InstalledModels.jsx face # the face recognition model kind
+core/http/react-ui/src/pages/InstalledModels.jsx voice # the voice recognition model kind
+core/http/react-ui/src/utils/entityGroups.js voice # the voice recognition entity group
+core/http/react-ui/src/utils/identity.js face # the face recognition call kind
+core/http/react-ui/src/utils/identity.js voice # the voice recognition call kind
+core/config/meta/registry.go quantization # the quantization field of a model config
+core/gallery/importers/transformers.go quantization # the quantization option of a model import
+core/http/auth/permissions.go quantization # the quantization API feature
+core/http/routes/features.go quantization # the quantization API feature
+core/http/endpoints/localai/api_instructions.go quantization # the quantization API capability area
+core/http/endpoints/localai/api_instructions.go fine-tuning # the fine-tuning API capability area
+core/http/endpoints/localai/finetune.go fine-tuning # the fine-tuning API feature
+core/http/endpoints/localai/quantization.go quantization # the quantization API feature
+core/http/endpoints/localai/remote_models.go quantization # the quantization API feature
+core/services/quantization/service.go quantization # the quantization service of the host
+core/services/addons/hostops/engine_jobs.go fine-tuning # the host job engines that add-ons call, by feature
+core/services/addons/hostops/engine_jobs.go quantization # the host job engines that add-ons call, by feature
+core/http/auth/models.go github # the GitHub login provider
+core/http/react-ui/src/pages/Login.jsx github # the GitHub login provider
+core/http/react-ui/src/App.jsx github # the GitHub icon of the footer link
+core/http/react-ui/src/utils/faIcon.js github # the GitHub brand icon name
+core/services/plugins/fetch/fetch.go github # a plugin source hosted on GitHub
+core/services/plugins/store/types.go github # a plugin source hosted on GitHub
+core/services/addons/hostops/instance.go github # the github: URI scheme of a model source
+core/http/react-ui/src/addons/sdk.js calendar # an icon name of the add-on SDK
+core/http/react-ui/src/components/projects/ProjectAutomations.jsx calendar # the calendar icon of a scheduled automation
+core/http/react-ui/src/pages/AgentJobs.jsx calendar # the calendar icon of the next run
+core/http/react-ui/src/pages/Home.jsx home-assistant # the test ID of the LocalAI assistant button
+core/http/react-ui/src/components/swarm/AddWorkerSteps.jsx kubernetes # the Kubernetes tab of the worker setup
+core/http/react-ui/src/utils/addWorker.js kubernetes # the Kubernetes way to add a worker
+core/http/auth/usage.go web # the usage source of a web UI session
+core/http/react-ui/src/utils/traffic.js web # the usage source of a web UI session
+core/http/react-ui/src/utils/chatApps.js web # the web platform of a chat app
+core/services/studio/builtins/builtins.go web # the built-in web tool group
+core/services/studio/datareach/datareach.go web # the built-in web tool group
+core/http/react-ui/src/hooks/useToolGroups.js web # the built-in web tool group
+core/http/react-ui/src/utils/agentPresets.js web # the built-in web tool group
+core/http/react-ui/src/utils/chatReach.js web # the built-in web tool group
+core/http/react-ui/src/utils/toolLabels.js web # the built-in web tool group
+core/services/studio/skills/parse.go sandbox # the sandbox key of a skill's frontmatter
+core/services/studio/addonoutcome.go studio # the origin of a call made by the chats service
+core/services/studio/connectorsend.go studio # the origin of a call made by the chats service
+core/services/studio/memoryprovider.go studio # the origin of a call made by the chats service
+core/services/studio/triggertrace.go studio # the origin of a call made by the chats service
+
+# Add-on specifics that a later step removes.
+core/http/endpoints/studio/triggerhook.go github # the GitHub signature scheme names the sender; the webhook start moves the sender name to the trigger
+core/services/studio/convert/run.go telegram # the import of a bot from another tool makes a binding of this connector kind

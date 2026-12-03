@@ -49,7 +49,10 @@ var _ = Describe("typed staged Manager lifecycle", func() {
 			return map[string][]byte{"bin/sample": executable, "ui.js": []byte("export {}"), "fixture.json": config}
 		}
 		attach := func() {
-			s, e := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(r.cfg.Root, "runtime"), Limits: contract.DefaultLimits(), ReadyTimeout: time.Second, StableHealth: time.Second})
+			// The rollback below uses a fixture that exits at start, so no
+			// spec waits for this budget; 1 s was too short for a normal start
+			// under the load of a full test run.
+			s, e := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(r.cfg.Root, "runtime"), Limits: contract.DefaultLimits(), ReadyTimeout: 5 * time.Second, StableHealth: time.Second})
 			Expect(e).NotTo(HaveOccurred())
 			Expect(r.m.AttachRuntime(ctx, s)).To(Succeed())
 		}

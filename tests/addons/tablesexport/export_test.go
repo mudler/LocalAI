@@ -42,12 +42,13 @@ var _ = Describe("a CSV export downloaded through the owner and both frontends",
 		Expect(err).NotTo(HaveOccurred())
 		var m struct {
 			Capabilities map[string]any `json:"capabilities"`
+			FeatureLevel uint64         `json:"featureLevel"`
 		}
 		Expect(json.Unmarshal(raw, &m)).To(Succeed())
 		delete(m.Capabilities, "ui")
 		skill, err := os.ReadFile("../../../addons/tables/skills/tables-readonly/SKILL.md")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(c.Library.Add(cluster.Package{ID: "tables", Version: "0.1.0", Capabilities: m.Capabilities, Files: map[string]string{"skills/tables-readonly/SKILL.md": string(skill)}, Executable: "bin/tables", Binary: tables}, c.Effects)).To(Succeed())
+		Expect(c.Library.Add(cluster.Package{ID: "tables", Version: "0.1.0", Capabilities: m.Capabilities, FeatureLevel: m.FeatureLevel, Files: map[string]string{"skills/tables-readonly/SKILL.md": string(skill)}, Executable: "bin/tables", Binary: tables}, c.Effects)).To(Succeed())
 		Expect(c.Up()).To(Succeed())
 		admin := c.Token(cluster.FrontA, "admin")
 		life := func(cl cluster.Client, action string, gen uint64, extra map[string]any) {

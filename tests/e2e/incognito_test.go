@@ -123,6 +123,111 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		Expect(tracesContain(note)).To(BeTrue(), "the later chat reads memory")
 		Expect(tracesContain(secret)).To(BeFalse(), "the later chat cannot recall the memory-off sentinel")
 	})
+
+	// A workflow run keeps its received data, the inputs and outputs of its
+	// steps and its Inbox rows in the store beside the triggers. At zero
+	// retention it keeps none of them: the run's metadata only.
+	DescribeTable("a workflow run",
+		func(level string, kept bool) {
+			if code, body := chatsDo(http.MethodGet, chatsBase()+"/workflows", nil); code != http.StatusOK {
+				Skip("workflows are off on this server: " + string(body))
+			}
+			sentinel := newSentinel("FLOW")
+			code, out := chatsDo(http.MethodPost, chatsBase()+"/workflows", map[string]any{
+				"name": "incognito-" + strings.ToLower(sentinel[len(sentinel)-8:]),
+				"steps": []map[string]any{{"id": "n", "kind": "inbox", "config_version": 1,
+					"config": map[string]any{"title": "Flow {who}", "message": "{who}"}}},
+				"links": []any{},
+			})
+			Expect(code).To(Equal(http.StatusCreated), string(out))
+			var saved struct {
+				Workflow struct {
+					ID string `json:"id"`
+				} `json:"workflow"`
+			}
+			Expect(json.Unmarshal(out, &saved)).To(Succeed())
+			id := saved.Workflow.ID
+			DeferCleanup(func() { chatsDo(http.MethodDelete, chatsBase()+"/workflows/"+id, nil) })
+
+			run := map[string]any{"input": map[string]any{"who": sentinel}}
+			if level == "" {
+				code, out = chatsDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run)
+			} else {
+				code, out = incognitoDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run, level)
+			}
+			Expect(code).To(Equal(http.StatusAccepted), string(out))
+			var r struct {
+				ID string `json:"id"`
+			}
+			Expect(json.Unmarshal(out, &r)).To(Succeed())
+			Eventually(func() string {
+				_, body := chatsDo(http.MethodGet, chatsBase()+"/workflows/runs/"+r.ID, nil)
+				var d struct {
+					Run struct {
+						Status string `json:"status"`
+					} `json:"run"`
+				}
+				_ = json.Unmarshal(body, &d)
+				return d.Run.Status
+			}, 60*time.Second, 200*time.Millisecond).Should(BeElementOf("done", "failed", "stopped"))
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).NotTo(BeEmpty(), "a normal run keeps its received data")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("keeps its data at the normal level, so the scan looks in the right places", "", true),
+		Entry("keeps nothing at zero retention", privacy.NameZeroRetention, false),
+	)
+
+	// A step that waits for a person stores a request to approve and an Inbox
+	// row. At zero retention neither holds the data of the run.
+	DescribeTable("a workflow run that waits for approval",
+		func(level string, kept bool) {
+			if code, body := chatsDo(http.MethodGet, chatsBase()+"/approvals", nil); code != http.StatusOK {
+				Skip("workflows are off on this server: " + string(body))
+			}
+			sentinel := newSentinel("ASK")
+			code, out := chatsDo(http.MethodPost, chatsBase()+"/workflows", map[string]any{
+				"name": "incognito-" + strings.ToLower(sentinel[len(sentinel)-8:]),
+				"steps": []map[string]any{{"id": "n", "kind": "inbox", "config_version": 1,
+					"config": map[string]any{"title": "Flow {who}", "message": "{who}"}, "ask": map[string]any{}}},
+				"links": []any{},
+			})
+			Expect(code).To(Equal(http.StatusCreated), string(out))
+			var saved struct {
+				Workflow struct {
+					ID string `json:"id"`
+				} `json:"workflow"`
+			}
+			Expect(json.Unmarshal(out, &saved)).To(Succeed())
+			id := saved.Workflow.ID
+			DeferCleanup(func() { chatsDo(http.MethodDelete, chatsBase()+"/workflows/"+id, nil) })
+
+			run := map[string]any{"input": map[string]any{"who": sentinel}}
+			if level == "" {
+				code, out = chatsDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run)
+			} else {
+				code, out = incognitoDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run, level)
+			}
+			Expect(code).To(Equal(http.StatusAccepted), string(out))
+			var r struct {
+				ID string `json:"id"`
+			}
+			Expect(json.Unmarshal(out, &r)).To(Succeed())
+			Eventually(func() string {
+				_, body := chatsDo(http.MethodGet, chatsBase()+"/approvals", nil)
+				return string(body)
+			}, 60*time.Second, 200*time.Millisecond).Should(ContainSubstring(r.ID))
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).NotTo(BeEmpty(), "a normal request to approve keeps its inputs")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("keeps the inputs at the normal level", "", true),
+		Entry("keeps none of them at zero retention", privacy.NameZeroRetention, false),
+	)
 })
 
 func newSentinel(kind string) string {

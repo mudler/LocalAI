@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/json"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -79,6 +80,12 @@ type ChatsAgent struct {
 	// ProjectID is the project the agent belongs to, absent for an agent of no
 	// project. It is set when the agent is created and cannot change.
 	ProjectID string `json:"project_id,omitempty" example:"3f2a9c"`
+	// Takes and Gives are what the agent takes and gives as a step of an
+	// automation, in the field format of the automations catalog. An agent
+	// that gives nothing declared gives one text, answer (its last reply);
+	// declared outputs are returned with the tool give_result.
+	Takes []ChatsAgentPort `json:"takes"`
+	Gives []ChatsAgentPort `json:"gives"`
 	// SandboxProfile is the sandbox profile of the agent's unattended runs and
 	// the starting profile of its chats (GET /api/chats/sandbox-profiles lists
 	// them). Empty: the administrator's default. A profile the Sandbox does
@@ -203,6 +210,22 @@ type ChatsAgentReferenceList struct {
 	References []ChatsAgentReference `json:"references"`
 }
 
+// ChatsAgentAutomation is an automation that uses an agent: a one-step
+// trigger that asks it (kind trigger) or a workflow with a step of it (kind
+// workflow). trigger_id is the trigger that starts it; the editor of the
+// automation opens with it.
+type ChatsAgentAutomation struct {
+	Kind      string `json:"kind" enums:"trigger,workflow"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	TriggerID string `json:"trigger_id,omitempty"`
+}
+
+// ChatsAgentAutomationList lists the automations that use an agent.
+type ChatsAgentAutomationList struct {
+	Automations []ChatsAgentAutomation `json:"automations"`
+}
+
 // ChatsAgentNeed is one thing an agent needs, and its state for you.
 type ChatsAgentNeed struct {
 	Kind  string `json:"kind" example:"collection"`
@@ -261,6 +284,19 @@ type ChatsAgentFolderWrite struct {
 	Mode string `json:"mode,omitempty"`
 }
 
+// ChatsAgentPort is one input or output of an agent: a name, a type, the
+// type of the items of a list, the fields of a record, and words by
+// language tag.
+type ChatsAgentPort struct {
+	Path        string            `json:"path"`
+	Type        string            `json:"type" enums:"text,number,yesno,time,list,record"`
+	Items       string            `json:"items,omitempty"`
+	Label       map[string]string `json:"label,omitempty"`
+	Description map[string]string `json:"description,omitempty"`
+	Example     any               `json:"example,omitempty" swaggertype:"object"`
+	Fields      []ChatsAgentPort  `json:"fields,omitempty"`
+}
+
 // ChatsAgentWrite creates or replaces a saved agent.
 type ChatsAgentWrite struct {
 	Name         string   `json:"name"`
@@ -279,6 +315,12 @@ type ChatsAgentWrite struct {
 	// one, 400 for an archived one). A write to an existing agent may leave it
 	// out or repeat the stored value; a different value is 400.
 	ProjectID string `json:"project_id,omitempty"`
+	// Takes and Gives are the inputs and outputs of the agent as a step of an
+	// automation (see ChatsAgent): at most 32 each, names without dots, types
+	// text, number, yesno, time, list or record. A write without them keeps
+	// the stored ones; an empty list clears them.
+	Takes []ChatsAgentPort `json:"takes,omitempty"`
+	Gives []ChatsAgentPort `json:"gives,omitempty"`
 	// SandboxProfile is the sandbox profile of the agent (see ChatsAgent).
 	// A profile ID, or empty for the default; a value that is not a profile ID
 	// is 400.
@@ -1747,6 +1789,28 @@ type ChatsTrigger struct {
 	Delivery ChatsTriggerDelivery `json:"delivery"`
 	// Watch is the reminder rule of a watch; absent on any other trigger.
 	Watch *ChatsWatchRule `json:"watch,omitempty"`
+	// Setup are the choices of the start of an add-on event, by setup name.
+	Setup map[string]string `json:"setup,omitempty"`
+	// Conditions are the "Only when…" tests of an event trigger, and Fields
+	// the data its owner says a webhook call sends.
+	Conditions []ChatsCondition `json:"conditions,omitempty"`
+	Fields     []ChatsDataField `json:"fields,omitempty"`
+}
+
+// ChatsCondition is one test of "Only when…" on the object an event delivers:
+// path is a dot path, type the type of the field (text, number, yesno, time,
+// list, record; empty: from the value), op the operator (exists, not_exists,
+// is, is_not, contains, starts_with, matches, eq, ne, gt, ge, lt, le, is_yes,
+// is_no, before, after, within_last, within_next, empty, count). matches is an
+// RE2 pattern of at most 512 bytes.
+type ChatsCondition = fields.Condition
+
+// ChatsDataField is a field a webhook call sends. A missing required field
+// makes the call start nothing.
+type ChatsDataField struct {
+	Path     string `json:"path"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitempty"`
 }
 
 // ChatsTriggerDelivery is where the answer of each run of a trigger goes.
@@ -1862,9 +1926,8 @@ type ChatsTriggerWrite struct {
 	Folder       string `json:"folder,omitempty"`
 	QuietSeconds int    `json:"quiet_seconds,omitempty"`
 	// Source, EventType and Matches are for an event trigger: the sender name
-	// (required), the event type (empty takes any), and up to 8 "field=value"
-	// matches on the JSON payload. The secret is made by the server; a secret
-	// in the body is ignored.
+	// (required; "webhook" takes any call to the hook), the event type (empty
+	// takes any), and up to 8 "field=value" matches on the JSON payload.
 	Source    string   `json:"source,omitempty"`
 	EventType string   `json:"event_type,omitempty"`
 	Matches   []string `json:"matches,omitempty"`
@@ -1887,6 +1950,9 @@ type ChatsTriggerWrite struct {
 	// EstimatedTokens is about how many tokens one run uses; 0 keeps the
 	// trigger's value.
 	EstimatedTokens int `json:"estimated_tokens,omitempty"`
+	// Clear names the fields that a replace empties, which an empty value
+	// would keep: reads, writes and widget of the plan, and min_gap_seconds.
+	Clear []string `json:"clear,omitempty" enums:"reads,writes,widget,min_gap_seconds"`
 	// Acts are the action classes that a run with nobody present may use
 	// (act.files, act.addons, act.addons:<id>, act.send, act.spend). Leave it
 	// out to keep the trigger's value; an empty list takes all of them away.
@@ -1898,6 +1964,18 @@ type ChatsTriggerWrite struct {
 	// Watch makes an event trigger of an add-on a watch. Left out on an
 	// update, a watch keeps its rule.
 	Watch *ChatsWatchRule `json:"watch,omitempty"`
+	// Conditions (at most 16) and Fields are for an event trigger. Left out
+	// on an update, the trigger keeps them; an empty list removes them.
+	Conditions []ChatsCondition `json:"conditions,omitempty"`
+	Fields     []ChatsDataField `json:"fields,omitempty"`
+	// Setup are the choices of a start of an add-on event, by the setup name
+	// the catalog gives (such as a connection or a folder). Left out on an
+	// update that keeps the event, the trigger keeps them.
+	Setup map[string]string `json:"setup,omitempty"`
+	// Secret is a secret from the sender, 16 to 255 printable characters, for
+	// a new event trigger. Left out, the server makes one. An update ignores
+	// it: use the secret route.
+	Secret string `json:"secret,omitempty"`
 }
 
 // ChatsTriggerDeliveryWrite is where the runs of a trigger report, as the owner
@@ -1968,6 +2046,41 @@ type ChatsTriggerCreated struct {
 // trigger. The old one stops working at once.
 type ChatsTriggerSecret struct {
 	Secret string `json:"secret"`
+}
+
+// ChatsTriggerSecretWrite is the optional body of a rotate: a secret from the
+// sender to use instead of a new one.
+type ChatsTriggerSecretWrite struct {
+	Secret string `json:"secret,omitempty"`
+}
+
+// ChatsAutomation is one entry of the automations list: a trigger, with how it
+// starts (schedule, file, webhook, watch or event), what it does (ask an agent
+// or remind) and its status (on, paused, needs_attention).
+type ChatsAutomation struct {
+	ChatsTrigger
+	Start  string `json:"start" enums:"schedule,file,webhook,watch,event"`
+	Does   string `json:"does" enums:"ask,remind"`
+	Status string `json:"status" enums:"on,paused,needs_attention"`
+}
+
+// ChatsAutomationList is the response of the automations endpoint.
+type ChatsAutomationList struct {
+	Automations []ChatsAutomation `json:"automations"`
+	// ApprovalsOff says that an administrator turned the approvals of the
+	// automations off on this server: steps that would ask run without
+	// asking.
+	ApprovalsOff bool `json:"approvals_off"`
+}
+
+// ChatsTriggerSample is the state of a test request of a webhook: none,
+// waiting (the next call is kept and starts no run) or received, with the call
+// as the one object that conditions read.
+type ChatsTriggerSample struct {
+	State string          `json:"state" enums:"none,waiting,received"`
+	Until *time.Time      `json:"until,omitempty"`
+	At    *time.Time      `json:"at,omitempty"`
+	Data  json.RawMessage `json:"data,omitempty" swaggertype:"object"`
 }
 
 // ChatsTriggerList is the response of the trigger list endpoint.

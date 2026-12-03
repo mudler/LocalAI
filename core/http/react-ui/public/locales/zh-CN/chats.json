@@ -145,7 +145,8 @@
     "pending": "正在删除",
     "mcp": "连接器及其保存的令牌、请求头和环境变量将被删除。引用它的已保存智能体将无法再使用它。",
     "task": "任务将被删除，其作业会保留到保留期限结束。",
-    "connector": "连接器将停止，其设置将被删除。"
+    "connector": "连接器将停止，其设置将被删除。",
+    "workflow": "将删除该工作流、其运行记录和起点。"
   },
   "memoryNotice": "聊天仅保存在内存中，服务器重启后将丢失。",
   "attach": {
@@ -480,6 +481,12 @@
         "dropped": "“{{title}}”的提醒已随监视一起删除。",
         "lastKnown": "已为下一次“{{title}}”设置提醒：{{when}}。这是已知的最后一次；修改该项目后会设置之后的提醒。",
         "seriesEnded": "不知道“{{title}}”之后的时间，所以现在没有提醒。修改该项目会设置下一次提醒。"
+      },
+      "approval": {
+        "title": "{{workflow}} 正在等你",
+        "step": "{{step}}：请在运行前批准或拒绝。",
+        "agentCall": "{{step}}：智能体想进行一次发送或删除的调用。",
+        "message": "{{step}}：{{message}}"
       }
     },
     "tabs": {
@@ -524,7 +531,27 @@
     "openUpdates": "打开更新",
     "updatesPending_one": "有 {{count}} 项可用更新",
     "updatesPending_other": "有 {{count}} 项可用更新",
-    "updatesNone": "全部已是最新"
+    "updatesNone": "全部已是最新",
+    "approvals": {
+      "title": "等待你处理",
+      "stepTitle": "{{workflow}}：{{step}}",
+      "callTitle": "{{workflow}} 想要使用 {{tool}}",
+      "ofOwner": "由 {{name}} 共享",
+      "until": "{{when}}关闭",
+      "readOnly": "你可以查看此请求，但只有能编辑该项目的人才能回复。",
+      "approve": "批准",
+      "approveEdited": "修改后批准",
+      "reject": "拒绝",
+      "edit": "先修改",
+      "badJson": "{{field}} 的格式不正确。请检查括号和引号。",
+      "offTitle": "此服务器已关闭审批。",
+      "offBody": "管理员已关闭审批：自动化会在不询问任何人的情况下发送和删除。",
+      "receipt": {
+        "approved": "已批准。自动化继续运行。",
+        "rejected": "已拒绝。该步骤不会运行。",
+        "closed": "已有人回复，或请求已关闭。"
+      }
+    }
   },
   "connectorsPage": {
     "title": "连接",
@@ -2088,6 +2115,8 @@
     "sourcePick": "选择插件",
     "types": "要跟进的变动",
     "typesHelp": "全部不勾选即跟进所有变动。",
+    "typeOneHelp": "请选择一种变动。一个自动化每次只能使用一种。",
+    "typeAny": "所有变动",
     "offset": "提醒我",
     "none": "没有默认提醒",
     "atTime": "准时",

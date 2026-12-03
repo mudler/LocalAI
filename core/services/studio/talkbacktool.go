@@ -53,6 +53,8 @@ func (s *Service) registerTalkbackTool() error {
 				return s.studioSendTool(ctx, c)
 			case c.Origin == session.OriginTrigger:
 				return s.triggerSendTool(ctx, c)
+			case c.Origin == session.OriginWorkflow:
+				return s.workflowSendTool(ctx, c)
 			case c.Origin != session.OriginConnector:
 				return session.Tool{}, false, "only the agent of a messaging app connection writes there"
 			}

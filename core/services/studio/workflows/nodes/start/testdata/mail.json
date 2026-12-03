@@ -1,0 +1,8 @@
+{
+  "name": "gives the received fields",
+  "config": {},
+  "out": {
+    "message.subject": "Hi",
+    "message.from": {"address": "a@example.com"}
+  }
+}

@@ -319,7 +319,11 @@ for the add-on's resources, makes its pending proposals invalid, drains the work
 admitted (bounded), stops the add-on and copies its data: every SQLite file is written
 with `VACUUM INTO`, so the write-ahead log is part of the copy and the copy holds no log
 of its own. Scratch directories named `exports` and `tmp` are not copied, and symbolic
-links are never followed. The owner's access state (resources and shares), the proposals
+links are never followed. The cache folders that the installed package declares in
+`data.cache` (see [Cache folders]({{% relref "/addons/contract-reference/manifest#cache-folders" %}}))
+are not copied, hashed or counted either: they hold files the add-on makes again, such as
+unpacked trees or copies of its programs, so a backup and the time the add-on is stopped for
+it do not grow with them. The backup `manifest.json` lists them under `cache`. The owner's access state (resources and shares), the proposals
 of the add-on and the conversation selections are copied beside it.
 
 Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
@@ -338,7 +342,7 @@ it renamed into place and flushed. A backup that fails, is cancelled or does not
 leaves nothing behind, and the add-on is started again if it was meant to run.
 
 The free space is checked before anything is copied: it must be at least the allocated
-size of the data plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
+size of the data (without the cache folders) plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
 answers `503` with the type `insufficient_storage` and changes nothing.
 
 Retention is explicit: the owner keeps `BackupKeep` backups per add-on (default three)
@@ -375,7 +379,10 @@ recorded before it runs:
 A failure at any step before the publication is undone. When the data was not touched,
 the old generation runs again. When the candidate began to migrate and the format is the
 same, the verified backup is put back before the old generation starts, and what the
-candidate left is kept as a recovery copy. When the migration changes the data format and
+candidate left is kept as a recovery copy. The cache folders of the backup come back
+empty, never with what the candidate left in them, and the old generation fills them
+again. The cache that was there before the upgrade stays in the recovery copy until it is
+purged. When the migration changes the data format and
 fails, the add-on stays unavailable in the state `needs-recovery`: the previous package
 is retained and so is the verified backup, but the previous package cannot read data the
 new one began to change, so nothing starts it. The administrator restores the backup or

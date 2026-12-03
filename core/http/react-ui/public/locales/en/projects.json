@@ -369,7 +369,9 @@
     "triggersDenied": "Triggers are not available to your account",
     "triggersDeniedBody": "An administrator can turn them on for you.",
     "triggersNoneNoAgents": "A trigger runs a project agent, and this project has none yet.",
-    "goAgents": "Go to Agents"
+    "goAgents": "Go to Agents",
+    "workflowsTitle": "Automations with steps",
+    "workflowsLead": "The automations that belong to this project. Its members may answer their approvals."
   },
   "share": {
     "dialogIntro": "Anyone you share with sees the whole project: files, memory and settings. People with edit access can change its files, memory and settings.",

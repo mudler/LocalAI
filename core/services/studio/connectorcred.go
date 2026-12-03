@@ -349,6 +349,26 @@ func (c *Connectors) DefaultCredentialFor(ctx context.Context, user, addonID, bi
 	return c.credentialFor(ctx, user, addonID, bindingID, connectors.OnlyEntryUsable)
 }
 
+// EventsCredential opens the credential of a connection for a poll or a
+// describe of the events of an add-on, with the resources the connection
+// lists. The add-on holds the setup of the event to that list. The rules of
+// CredentialFor apply: the connection must be the user's own or shared with
+// them, of that add-on, and usable.
+func (c *Connectors) EventsCredential(ctx context.Context, user, addonID, bindingID string) (string, []string, error) {
+	var resources []string
+	g, err := c.credentialFor(ctx, user, addonID, bindingID, func(b connectors.Binding, usable bool) (connectors.ResourceEntry, error) {
+		if !usable {
+			return connectors.ResourceEntry{}, connectors.ErrNoCredential
+		}
+		resources = connectors.ResourceKeys(b.Resources)
+		return connectors.ResourceEntry{}, nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return g.Secret, resources, nil
+}
+
 func (c *Connectors) credentialFor(ctx context.Context, user, addonID, bindingID string, pick func(connectors.Binding, bool) (connectors.ResourceEntry, error)) (CredentialGrant, error) {
 	if bindingID == "" {
 		return CredentialGrant{}, connectors.ErrNoConnection

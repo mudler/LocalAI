@@ -8,13 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/engine"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -32,6 +35,14 @@ type EmitInput struct {
 	CredentialID string
 	Payload      []byte
 	DedupeKey    string
+	// Only, when set, are the IDs of the triggers that may take the event: a
+	// polled event reaches only the starts whose setup it was polled with.
+	Only []string
+	// Outside says that nobody here caused the event: the host polled it.
+	Outside bool
+	// Chain is where the event stands in a chain of reactions, as the host
+	// recorded it for the call that emitted it. A run it starts carries it.
+	Chain contract.EventChain
 }
 
 // ThingOf reads what an event is about with the declaration of its type: the
@@ -148,6 +159,61 @@ func (h *Triggers) ActorOf(ctx context.Context, owner, chatID, credentialID stri
 	return triggers.Actor{Kind: triggers.ActorAgent}
 }
 
+// ChainOfChat is the chain of reactions that the changes made in the chat of
+// a trigger run or of a workflow's agent step stand at, one hop further than
+// the run, or the zero chain for any other chat. A run that no event of a chain started begins one at its own
+// ID.
+func (h *Triggers) ChainOfChat(ctx context.Context, owner, chatID string) contract.EventChain {
+	if chatID == "" {
+		return contract.EventChain{}
+	}
+	rec, err := h.svc.getChatRaw(ctx, owner, chatID)
+	if err != nil {
+		return contract.EventChain{}
+	}
+	if rec.Origin == session.OriginWorkflow {
+		// The agent of a workflow step: its changes are one hop further
+		// than its run, as those of an add-on step are, so a workflow that
+		// its own agent wakes again ends at the longest chain.
+		st, ok := h.svc.agentStepOf(ctx, rec)
+		if !ok || st.test {
+			return contract.EventChain{}
+		}
+		return engine.ChainOf(st.run)
+	}
+	if rec.Origin != session.OriginTrigger {
+		return contract.EventChain{}
+	}
+	run, err := h.o.Store.RunByChat(ctx, chatID)
+	if errors.Is(err, triggers.ErrNotFound) {
+		// The turn can call a tool before the chat is recorded on its run.
+		run, err = h.startingRun(ctx, rec.OriginID)
+	}
+	if err != nil {
+		h.log.Warn("studio: could not find the run of a chat", "chat", chatID, "error", err)
+		return contract.EventChain{}
+	}
+	trace := run.Trace
+	if trace == "" {
+		trace = run.ID
+	}
+	return contract.EventChain{Trace: trace, Hops: run.Hops}.Next()
+}
+
+// startingRun is the run of a trigger that runs and has no chat yet.
+func (h *Triggers) startingRun(ctx context.Context, triggerID string) (triggers.Run, error) {
+	running, err := h.o.Store.RunningRuns(ctx)
+	if err != nil {
+		return triggers.Run{}, err
+	}
+	for _, r := range running {
+		if r.TriggerID == triggerID && r.ChatID == "" {
+			return r, nil
+		}
+	}
+	return triggers.Run{}, triggers.ErrNotFound
+}
+
 // Emit hands an event of an add-on to the owner's triggers: each watch that
 // takes it reconciles its reminder with no model, or starts its model run for
 // a thing it has no reminder for; each plain event trigger that matches runs
@@ -162,17 +228,41 @@ func (h *Triggers) Emit(ctx context.Context, in EmitInput) error {
 	if len(in.Payload) > contract.MaxEventPayload {
 		return fmt.Errorf("%w: the payload is too large", ErrEventNotDeclared)
 	}
-	th, err := ThingOf(in.Addon, in.Decl, in.Payload)
-	if err != nil {
-		return err
+	if err := contract.ValidateEventPayload(in.Decl, in.Payload); err != nil {
+		return fmt.Errorf("%w: %s", ErrEventNotDeclared, err.Error())
+	}
+	// A run keeps the event, and so does a reminder: a call that may keep no
+	// content (zero retention) starts and changes nothing.
+	if !privacy.Allows(ctx, privacy.StoreContent) {
+		return nil
+	}
+	// Only an event about a thing has one: an event that just occurs (a
+	// message arrives) can start a trigger but never feeds a watch.
+	var th *triggers.Thing
+	if in.Decl.Watchable() {
+		var err error
+		if th, err = ThingOf(in.Addon, in.Decl, in.Payload); err != nil {
+			return err
+		}
 	}
 	dedupe := in.DedupeKey
 	if dedupe == "" {
 		sum := sha256.Sum256(append([]byte(in.Decl.Type+"\x00"), in.Payload...))
 		dedupe = hex.EncodeToString(sum[:12])
 	}
-	actor := h.ActorOf(ctx, in.Owner, in.ChatID, in.CredentialID)
+	var actor triggers.Actor // zero: someone outside
+	if !in.Outside {
+		actor = h.ActorOf(ctx, in.Owner, in.ChatID, in.CredentialID)
+		// A delivery and a tool step of an automation have no chat. A chain
+		// says that an event caused the call, so the owner did not act.
+		if actor.Kind == triggers.ActorOwner && in.ChatID == "" && in.Chain.Caused() {
+			actor = triggers.Actor{Kind: triggers.ActorAgent}
+		}
+	}
 	ev := triggers.Event{Source: in.Addon, Type: in.Decl.Type, DedupeKey: in.Addon + ":" + dedupe, Payload: in.Payload, Actor: actor, Thing: th}
+	if in.Chain.Caused() && in.Chain.Valid() {
+		ev.Trace, ev.Hops = in.Chain.Trace, in.Chain.Hops
+	}
 	list, err := h.o.Store.ListTriggers(ctx, in.Owner)
 	if err != nil {
 		return err
@@ -184,9 +274,19 @@ func (h *Triggers) Emit(ctx context.Context, in EmitInput) error {
 		}
 	}
 	parentOf := func(id string) string { return parents[id] }
+	doc, _ := triggers.DecodePayload(in.Payload)
+	lookup := func(path string) (string, bool) { return triggers.LookupPath(doc, path) }
 	var errs []error
 	for _, t := range list {
+		if in.Only != nil && !slices.Contains(in.Only, t.ID) {
+			continue
+		}
 		if t.Kind != triggers.KindEvent || t.IsChange() || !t.MatchesEvent(ev) {
+			continue
+		}
+		// A start that chose a value of a setup item with a path takes only
+		// the events that have it there, such as the rows of its table.
+		if !in.Decl.SetupMatches(t.Setup, lookup) {
 			continue
 		}
 		if !t.Enabled && (!t.IsWatch() || t.Proposed) {
@@ -196,6 +296,9 @@ func (h *Triggers) Emit(ctx context.Context, in EmitInput) error {
 			continue
 		}
 		if t.IsWatch() {
+			if th == nil {
+				continue // a watch keeps reminders for things; this is none
+			}
 			if err := h.watchEvent(ctx, t, ev); err != nil {
 				errs = append(errs, err)
 			}
@@ -248,6 +351,11 @@ func (h *Triggers) watchEvent(ctx context.Context, w triggers.Trigger, ev trigge
 	}
 	switch out.Action {
 	case triggers.ActionModel:
+		// "Only when…" of a watch: it decides about an item that has no
+		// reminder yet.
+		if !w.ConditionsHold(ev) {
+			return nil
+		}
 		if th := ev.Thing; th != nil && th.Lifecycle == triggers.LifecycleUpdated && len(th.Following) == 0 &&
 			((th.Anchor.IsZero() && th.Timed) || (!th.Anchor.IsZero() && now.Sub(th.Anchor) > 24*time.Hour)) {
 			// A change of an item that is over (no time left, or one that
@@ -266,6 +374,9 @@ func (h *Triggers) watchEvent(ctx context.Context, w triggers.Trigger, ev trigge
 		}
 	}
 	h.recordWatch(ctx, w, key, now, out, ev.Actor)
+	if out.Action == triggers.ActionRetimed && w.Enabled {
+		h.startOnMove(ctx, w, ev)
+	}
 	if out.Action == triggers.ActionWoken {
 		wake := ev
 		wake.Payload = watchRunPayload(ev)
@@ -275,6 +386,33 @@ func (h *Triggers) watchEvent(ctx context.Context, w triggers.Trigger, ev trigge
 	}
 	h.limitChanges(ctx, w, now)
 	return nil
+}
+
+// MovedKeySuffix ends the dedupe key of the run that a time-only move of an
+// item starts, so that it is not the row that records the move.
+const MovedKeySuffix = "#moved"
+
+// startOnMove starts the workflow of the watch w for a move of the time of
+// an item, when its start takes such moves. The watch has moved the
+// reminder already; a watch with no workflow, or whose start does not take
+// moves, starts nothing.
+func (h *Triggers) startOnMove(ctx context.Context, w triggers.Trigger, ev triggers.Event) {
+	wh := h.svc.workflows
+	if wh == nil {
+		return
+	}
+	ok, err := wh.startsOnMove(ctx, w)
+	if err != nil {
+		h.log.Warn("studio: could not read the workflow of a watch", "watch", w.ID, "error", err)
+	}
+	if !ok {
+		return
+	}
+	run := watchRunEvent(ev)
+	run.DedupeKey += MovedKeySuffix
+	if _, err := h.PublishRun(ctx, w.ID, run); err != nil && !errors.Is(err, triggers.ErrNoMatch) {
+		h.log.Warn("studio: could not start the workflow of a watch", "watch", w.ID, "error", err)
+	}
 }
 
 // recordWatch writes what the watch did as one row of its history and one

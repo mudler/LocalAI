@@ -38,6 +38,9 @@ const (
 // Runtime is the add-on runtime over a store.
 type Runtime struct {
 	Store *store.Store
+	// Events reports the changes of the book to the host. Nil reports
+	// nothing.
+	Events Emitter
 }
 
 // New returns the runtime of the executable.
@@ -142,11 +145,11 @@ func (r *Runtime) run(ctx context.Context, env contract.Envelope, tool string) (
 	case ToolContactGet, ToolUIContactGet:
 		out, err = r.get(ctx, owner, raw)
 	case ToolContactCreate, ToolUIContactCreate:
-		out, err = r.create(ctx, owner, raw)
+		out, err = r.create(ctx, env.Request.OperationID, owner, raw)
 	case ToolContactUpdate, ToolUIContactUpdate:
-		out, err = r.update(ctx, owner, raw)
+		out, err = r.update(ctx, env.Request.OperationID, owner, raw)
 	case ToolContactDelete, ToolUIContactDelete:
-		out, err = r.remove(ctx, owner, raw)
+		out, err = r.remove(ctx, env.Request.OperationID, owner, raw)
 	case ToolContactsExport:
 		out, err = r.export(ctx, owner, raw)
 	default:
@@ -218,7 +221,7 @@ func (a contactArgs) input() store.Input {
 	return store.Input{Name: a.Name, Org: a.Org, Phones: a.Phones, Emails: a.Emails, Birthday: a.Birthday, Address: a.Address, Notes: a.Notes}
 }
 
-func (r *Runtime) create(ctx context.Context, owner string, raw []byte) (any, error) {
+func (r *Runtime) create(ctx context.Context, operationID, owner string, raw []byte) (any, error) {
 	var a contactArgs
 	if err := args(raw, &a); err != nil {
 		return nil, err
@@ -227,10 +230,11 @@ func (r *Runtime) create(ctx context.Context, owner string, raw []byte) (any, er
 	if err != nil {
 		return nil, err
 	}
+	r.emit(ctx, operationID, EventCreated, c)
 	return map[string]any{"ok": true, "contact": c}, nil
 }
 
-func (r *Runtime) update(ctx context.Context, owner string, raw []byte) (any, error) {
+func (r *Runtime) update(ctx context.Context, operationID, owner string, raw []byte) (any, error) {
 	var a contactArgs
 	if err := args(raw, &a); err != nil {
 		return nil, err
@@ -239,17 +243,24 @@ func (r *Runtime) update(ctx context.Context, owner string, raw []byte) (any, er
 	if err != nil {
 		return nil, err
 	}
+	r.emit(ctx, operationID, EventUpdated, c)
 	return map[string]any{"ok": true, "contact": c}, nil
 }
 
-func (r *Runtime) remove(ctx context.Context, owner string, raw []byte) (any, error) {
+func (r *Runtime) remove(ctx context.Context, operationID, owner string, raw []byte) (any, error) {
 	var a idArgs
 	if err := args(raw, &a); err != nil {
+		return nil, err
+	}
+	// The removal is reported with the name, which the store forgets.
+	old, err := r.Store.Get(ctx, owner, a.ID)
+	if err != nil {
 		return nil, err
 	}
 	if err := r.Store.Delete(ctx, owner, a.ID); err != nil {
 		return nil, err
 	}
+	r.emit(ctx, operationID, EventDeleted, old)
 	return map[string]any{"ok": true, "deleted": a.ID}, nil
 }
 

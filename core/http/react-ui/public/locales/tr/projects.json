@@ -369,7 +369,9 @@
     "triggersDenied": "Tetikleyiciler hesabına açık değil",
     "triggersDeniedBody": "Bir yönetici bunları senin için açabilir.",
     "triggersNoneNoAgents": "Bir tetikleyici bir proje ajanı çalıştırır ve bu projede henüz hiç ajan yok.",
-    "goAgents": "Ajanlar'a git"
+    "goAgents": "Ajanlar'a git",
+    "workflowsTitle": "Adımlı otomasyonlar",
+    "workflowsLead": "Bu projeye ait otomasyonlar. Üyeleri onaylarını yanıtlayabilir."
   },
   "share": {
     "dialogIntro": "Paylaştığın herkes projenin tamamını görür: dosyaları, hafızayı ve ayarları. Düzenleme erişimi olanlar dosyaları, hafızayı ve ayarları değiştirebilir.",

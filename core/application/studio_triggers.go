@@ -2,14 +2,19 @@ package application
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	wfstore "github.com/mudler/LocalAI/core/services/studio/workflows/store"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // StudioTriggers returns the trigger host of the chats, or nil when it could
@@ -80,6 +85,27 @@ func (a *Application) startStudioTriggers(svc *studio.Service) {
 			return out, nil
 		}
 	}
+	opts.Catalog = a.automationCatalog
+	opts.Describe = func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error) {
+		m := a.addonManager
+		if m == nil {
+			return contract.EventsResponse{}, studio.ErrDescribeUnavailable
+		}
+		return m.Events(ctx, addonID, req)
+	}
+	opts.AddonAllowed = a.addonAllowed
+	opts.Poll = a.pollAddonEvents
+	opts.MayReport = func(addonID string) bool {
+		au := a.addonAuthority()
+		if au == nil {
+			return true
+		}
+		ok, _ := au.Allows(addonID, contract.EventsEmitOp)
+		return ok
+	}
+	opts.PollInterval = func() time.Duration { return cfg.AutomationsPollInterval }
+	// The workflows run where the triggers run, under the same lock.
+	a.startStudioWorkflows(svc, opts.Lead)
 	host, err := studio.NewTriggers(svc, opts)
 	if err != nil {
 		xlog.Warn("Triggers disabled: failed to start", "error", err)
@@ -101,4 +127,93 @@ func (a *Application) triggerRunRetention() triggers.RunRetention {
 		ret.MaxAge = time.Duration(cfg.TriggerRunRetentionDays) * 24 * time.Hour
 	}
 	return ret
+}
+
+// initStudioWorkflowStore opens the store of the workflows, beside the
+// triggers: GORM on the auth database, JSON files under the data path, or
+// memory.
+func (a *Application) initStudioWorkflowStore() error {
+	var (
+		st  wfstore.Store
+		err error
+	)
+	switch {
+	case a.authDB != nil:
+		st, err = wfstore.NewGORM(a.authDB)
+	case a.applicationConfig.DataPath != "":
+		st, err = wfstore.NewJSON(filepath.Join(a.applicationConfig.DataPath, "chats", "workflows"))
+	default:
+		st, err = wfstore.NewJSON("")
+	}
+	if err != nil {
+		return err
+	}
+	a.studioWorkflowStore = st
+	return nil
+}
+
+// startStudioWorkflows builds the workflows host before the trigger host,
+// which hands it the events of the triggers that start a workflow. It
+// advances the runs on the frontend that leads the triggers: lead is the
+// same lock, so one process runs both.
+func (a *Application) startStudioWorkflows(svc *studio.Service, lead func(context.Context) bool) {
+	st := a.studioWorkflowStore
+	if st == nil {
+		return
+	}
+	cfg := a.applicationConfig
+	w, err := studio.NewWorkflows(svc, studio.WorkflowOptions{Store: st, Lead: lead, CallAddon: a.callAddonForWorkflow,
+		ApprovalsOff: func() bool { return cfg.AutomationsSkipApprovals }})
+	if err != nil {
+		xlog.Warn("Workflows disabled: failed to start", "error", err)
+		return
+	}
+	svc.SetWorkflows(w)
+	ctx, cancel := context.WithCancel(a.backgroundContext())
+	a.studioWorkflows, a.studioWorkflowsStop = w, cancel
+	go w.Run(ctx)
+}
+
+// automationCatalog reads what automations can use from the add-ons of this
+// process.
+func (a *Application) automationCatalog(ctx context.Context) ([]studio.CatalogSource, error) {
+	m := a.addonManager
+	if m == nil {
+		return nil, nil
+	}
+	srcs, err := m.AutomationSources(ctx)
+	if err != nil {
+		return nil, elsewhere(err)
+	}
+	out := make([]studio.CatalogSource, 0, len(srcs))
+	for _, s := range srcs {
+		out = append(out, studio.CatalogSource{ID: s.AddonID, Title: s.Title, Events: s.Events, Tools: s.Tools})
+	}
+	return out, nil
+}
+
+// pollAddonEvents asks an add-on of this process for its new events.
+func (a *Application) pollAddonEvents(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error) {
+	m := a.addonManager
+	if m == nil {
+		return contract.EventsResponse{}, studio.ErrAddonsElsewhere
+	}
+	resp, err := m.Events(ctx, addonID, req)
+	return resp, elsewhere(err)
+}
+
+// elsewhere marks the error of a process that does not own the add-ons: it
+// leads the triggers, but the add-ons run on another one.
+func elsewhere(err error) error {
+	if errors.Is(err, addons.ErrNotOwner) {
+		return fmt.Errorf("%w: %w", studio.ErrAddonsElsewhere, err)
+	}
+	return err
+}
+
+// addonAllowed says whether user may use the add-on: an account that may use
+// add-ons and holds the features the add-on's host operations need.
+func (a *Application) addonAllowed(ctx context.Context, user, addonID string) bool {
+	b, ok := a.StudioAddonTools().(*studioAddons)
+	return !ok || b.mayUse(ctx, a.AuthDB(), user, addonID)
 }

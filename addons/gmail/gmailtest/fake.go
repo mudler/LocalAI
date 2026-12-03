@@ -83,7 +83,12 @@ type Server struct {
 	drafts   map[string]*Draft
 	sent     []Draft
 	seq      int
-	now      func() time.Time
+	// history is one record per change, holding the IDs of the messages it
+	// added, separated by spaces; its ID is the index + 2.
+	// expired is the oldest start the fake still answers.
+	history []string
+	expired int
+	now     func() time.Time
 }
 
 // New starts a fake API.
@@ -99,6 +104,7 @@ func (s *Server) reset() {
 	s.ResetCore()
 	s.messages, s.drafts = map[string]*Message{}, map[string]*Draft{}
 	s.order, s.sent, s.seq = nil, nil, 0
+	s.history, s.expired = nil, 0
 	s.labels = []Label{{"INBOX", "INBOX", "system"}, {"SENT", "SENT", "system"}, {"DRAFT", "DRAFT", "system"}, {"SPAM", "SPAM", "system"},
 		{"TRASH", "TRASH", "system"}, {"UNREAD", "UNREAD", "system"}, {"STARRED", "STARRED", "system"}}
 }
@@ -145,7 +151,21 @@ func (s *Server) add(m Message) *Message {
 	c := m
 	s.messages[m.ID] = &c
 	s.order = append(s.order, m.ID)
+	s.history = append(s.history, m.ID)
 	return &c
+}
+
+// AddMessagesAtOnce adds messages that one history record reports, as the
+// real service does for an import of several.
+func (s *Server) AddMessagesAtOnce(ms ...Message) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	start := len(s.history)
+	ids := make([]string, 0, len(ms))
+	for _, m := range ms {
+		ids = append(ids, s.add(m).ID)
+	}
+	s.history = append(s.history[:start], strings.Join(ids, " "))
 }
 
 // Drafts returns the drafts that exist.
@@ -190,7 +210,9 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request, p *googletest.Pri
 			googletest.Fail(w, http.StatusForbidden, "insufficientPermissions", "Insufficient Permission")
 			return
 		}
-		googletest.Reply(w, 200, map[string]any{"emailAddress": p.Email, "messagesTotal": len(s.messages), "threadsTotal": len(s.messages), "historyId": "1"})
+		googletest.Reply(w, 200, map[string]any{"emailAddress": p.Email, "messagesTotal": len(s.messages), "threadsTotal": len(s.messages), "historyId": strconv.Itoa(len(s.history) + 1)})
+	case path == "/history" && r.Method == http.MethodGet:
+		s.listHistory(w, r, p)
 	case path == "/messages" && r.Method == http.MethodGet:
 		s.list(w, r, p)
 	case len(seg) == 2 && seg[0] == "messages" && r.Method == http.MethodGet:
@@ -274,6 +296,58 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, p *googletest.Prin
 	}
 	if start+max < len(hits) {
 		out["nextPageToken"] = "p" + strconv.Itoa(start+max)
+	}
+	googletest.Reply(w, 200, out)
+}
+
+// ExpireHistory forgets the history so far: a start from before now is 404,
+// as on the real service after some days.
+func (s *Server) ExpireHistory() {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	s.history = append(s.history, "")
+	s.expired = len(s.history) + 1
+}
+
+func (s *Server) listHistory(w http.ResponseWriter, r *http.Request, p *googletest.Principal) {
+	if !p.Scopes[ScopeReadonly] {
+		googletest.Fail(w, http.StatusForbidden, "insufficientPermissions", "Insufficient Permission")
+		return
+	}
+	q := r.URL.Query()
+	from, err := strconv.Atoi(q.Get("startHistoryId"))
+	if err != nil || from < s.expired {
+		googletest.Fail(w, http.StatusNotFound, "notFound", "Requested entity was not found.")
+		return
+	}
+	max, _ := strconv.Atoi(q.Get("maxResults"))
+	if max <= 0 {
+		max = 100
+	}
+	if t := q.Get("pageToken"); t != "" {
+		from, _ = strconv.Atoi(t)
+	}
+	out := map[string]any{"historyId": strconv.Itoa(len(s.history) + 1)}
+	var records []any
+	for id := from + 1; id <= len(s.history)+1; id++ {
+		var added []any
+		for _, mid := range strings.Fields(s.history[id-2]) {
+			m, ok := s.messages[mid]
+			if ok && (q.Get("labelId") == "" || hasLabel(m, q.Get("labelId"))) {
+				added = append(added, map[string]any{"message": map[string]any{"id": m.ID, "threadId": m.ThreadID, "labelIds": m.Labels}})
+			}
+		}
+		if len(added) == 0 {
+			continue
+		}
+		if len(records) == max {
+			out["nextPageToken"] = strconv.Itoa(id - 1)
+			break
+		}
+		records = append(records, map[string]any{"id": strconv.Itoa(id), "messagesAdded": added})
+	}
+	if records != nil {
+		out["history"] = records
 	}
 	googletest.Reply(w, 200, out)
 }

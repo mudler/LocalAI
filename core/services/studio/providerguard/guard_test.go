@@ -71,7 +71,6 @@ var allowed = []entry{
 	// Third-party services: the login, the release source, the token issuer.
 	{"core/cli/run.go", "GitHub OAuth App", "help of the GitHub OAuth login: GitHub the service, not the add-on"},
 	{"core/http/endpoints/studio/triggerhook.go", `github`, "the source of an event that carries the GitHub delivery header: the sender, not the add-on"},
-	{ui + "pages/AgentTaskDetails.jsx", `placeholder="github"`, "an example source of an event trigger: the sender, not the add-on"},
 	{"core/http/auth/models.go", `github`, "the id of the GitHub OAuth login provider"},
 	{"core/services/plugins/store/types.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
 	{"core/services/plugins/fetch/fetch.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
@@ -82,6 +81,8 @@ var allowed = []entry{
 	{ui + "utils/faIcon.js", "github:", "maps the glyph name of the GitHub brand icon"},
 	{locales, "login.signInWithGitHub", "the GitHub OAuth login button"},
 	{locales, "footer.github", "the link to the project on GitHub"},
+	{locales, "automations.caller.repohook", "a repository webhook as the caller of an automation: GitHub the sender, not the add-on"},
+	{locales, "automations.setup.repoNote", "the X-Hub-Signature-256 convention of the webhook sender, not the add-on"},
 	{locales, "egress.presetHint.registries", "GitHub releases are a package source that commands reach"},
 	{"core/services/routing/piipattern/builtins.go", "GitHub access token", "secret pattern: GitHub issues the token"},
 	{"core/services/routing/piipattern/builtins.go", "GitHub fine-grained personal access token", "secret pattern: GitHub issues the token"},

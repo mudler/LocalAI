@@ -581,6 +581,186 @@ operation ID of the live call that made the change:
 The operation runs under any live call, a page tool of the read class included,
 and a call of a paired client may make it too.
 
+### Typed events (feature level 19)
+
+With `featureLevel: 19` a declaration also says what its payload holds, so
+that an automation can start from the event, filter on its fields and pass
+them to a step with no code in the host for the add-on. The host finds every
+start, field, label and setup choice in the manifest, and lists them in
+`GET /api/chats/automations/catalog`.
+
+```json
+{
+  "type": "mail.message.received",
+  "lifecycle": "occurred",
+  "label": { "en": "A mail arrives", "it": "Arriva una mail" },
+  "icon": "mail",
+  "fieldsVersion": 1,
+  "fields": [
+    { "path": "message.subject", "type": "text", "label": "Subject", "description": "The subject line.", "example": "Invoice 42" },
+    { "path": "message.from", "type": "record", "label": "From", "example": { "name": "Sam", "address": "sam@example.com" },
+      "fields": [ { "path": "name", "type": "text", "label": "Name" }, { "path": "address", "type": "text", "label": "Address" } ] },
+    { "path": "message.to", "type": "list", "items": "record", "label": "To",
+      "fields": [ { "path": "address", "type": "text", "label": "Address" } ] },
+    { "path": "message.has_attachment", "type": "yesno", "label": "Has attachments", "example": false }
+  ],
+  "setup": [
+    { "name": "account", "type": "connection", "label": "Account" },
+    { "name": "folder", "type": "choice", "label": "Folder", "from": "describe" }
+  ],
+  "detect": "watch",
+  "minIntervalSeconds": 60
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `lifecycle` | Also `occurred`: the event is not about the life of a thing (a message arrives, a job ends). Such an event has no `key` and no `title` unless it wants them. It can start an automation, but a watch cannot take it: a watch keeps reminders for things. |
+| `fields` | The typed values of the payload. `path` is a dot path; under a record it is relative to the record. `type` is `text`, `number`, `yesno`, `time` (RFC 3339, or a date alone), `list` (with `items`) or `record` (with `fields`). A list of records has `fields` for each record. Records nest at most 3 deep, and a declaration has at most 64 fields. `label` and `description` are plain text or one entry per language. `example` must have the declared type. |
+| `fieldsVersion` | Required with `fields`. Inside one version, fields are only added. A removal, a rename or a type change raises it. |
+| `dynamicFields` | `true` when the person defines more fields in the add-on (the columns of a table). The host asks for them with `events.describe`. |
+| `setup` | What a start of the event must choose, at most 8 items. `type` is `connection` (one of the person's connections; the add-on needs a connector kind or credentials), `choice` (from `choices`, or from `events.describe` when `from` is `describe`) or `text`, or `resource` (one of the add-on's resources that the person may use; the host lists them and refuses any other, so the add-on needs `capabilities.resources`). `optional` allows an empty value. `path` (a dot path into the payload) makes the host send a start only the events whose text at that path is the chosen value; an empty choice takes every event. `resource` and `path` need `featureLevel` 19. |
+| `detect` | `emit` (the default): the add-on reports its own changes with `events.emit`. `watch`: the change happens outside LocalAI, and the host polls the add-on with `events.poll`. |
+| `minIntervalSeconds` | For `watch` only: the shortest time between two polls, at most 86400. The host has its own floor. |
+| `icon` | The name of an icon of the host's UI kit, such as `mail`. |
+| `hint` | One English sentence for the model that handles an item of the event, such as what a good task for it is. The host adds it to the prompt of a watch run. |
+
+A declaration without `fields` stays valid. The host then derives text fields
+from `key` and `title`, a time from the anchor, and so on.
+
+**The host checks every payload.** `events.emit`, and every polled event, is
+checked against the declared fields. A declared field that is present and not
+null must have its declared type, and an event about a thing must hold its key.
+Otherwise the call is refused with `bad_request` and a message that names the
+path, never the value. Paths that are not declared pass unchecked.
+
+**The `/events` route.** An add-on that declares a watched event or one that
+describes serves the route `/events`. Like `/connector`, it is the host's own
+call, with no user and no envelope: the incarnation credential is its
+authority. The body is `{op, type, binding, setup, cursor, credential, resources,
+language}`. `credential` and `resources` come from the connection that
+`binding` names. The host does not know which setup value is a resource, so the
+add-on must refuse a value outside `resources`.
+
+- `events.describe` answers `{fields, choices}`: the dynamic fields (they must
+  not repeat a declared path) and the values of each setup choice that takes
+  them from describe, by setup name.
+- `events.poll` answers `{events: [{payload, dedupe_key}], cursor, retry_after}`.
+  The cursor is the add-on's own text, at most 1 KiB. The first poll of a start
+  has no cursor: the add-on answers with its current cursor and no events, so
+  that switching a start on never replays old changes. An unchanged source
+  answers with the same cursor. A poll returns at most 50 events, oldest first;
+  with more, it returns the oldest ones and the cursor after the last of them.
+  `dedupe_key` is required and stable for one change. `retry_after` asks the
+  host to wait, in seconds. `reset: true`, with no events, says that the
+  source lost its place and goes on from the new cursor. The host tells the
+  person.
+
+The host polls only for an add-on that has the grant of `events.emit`, so a
+watched add-on asks for it in `hostOperations`, also when it calls nothing.
+
+**Where the web app asks.** The wizard, the editor and the import dialog of
+automations render each `setup` item from its declaration: a `connection` lists
+the person's connections, a `choice` lists its `choices` or the answer of
+`events.describe` (asked after the connection is chosen), and a `text` is typed.
+A watched event needs its required items before it can be saved.
+
+**Clusters.** One frontend, the leader of the triggers, polls. It must run the
+add-ons itself: a leader that does not (such as `--addons-role frontend`) polls
+nothing and says nothing. A zero-retention workflow run keeps its step outputs
+in the leader's memory only. The cap of 200 polled events an hour and the
+describe cache are per frontend.
+
+**SDK.** The Go package `pkg/addons/sdk/events` has an `Emitter`, which checks
+a payload against the manifest before it sends `events.emit`, and a `Watcher`,
+which serves `/events` and applies the poll rules above. `EncodeCursor` and
+`DecodeCursor` make an opaque cursor.
+
+**Conformance.** Run `pkg/addons/eventconformance` from the add-on's tests. It
+checks that every declaration has fields with examples and descriptions, that
+the sample built from the examples validates, that every label has the
+languages the add-on ships, that emitted payloads match, that the first poll
+returns no events, that an unchanged source keeps its cursor, that dedupe keys
+are stable, and that describe answers within the contract.
+
+### What a tool does, and subscriptions (feature level 21)
+
+With `featureLevel: 21` a tool definition can say what a call does, so that an
+automation asks a person only when it must:
+
+```json
+{
+  "name": "task-add",
+  "kind": "action",
+  "effects": ["changes"],
+  "idempotent": true,
+  "output": [ { "path": "task.id", "type": "text", "label": "Task", "example": "t1" } ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `effects` | For a tool that acts (any kind but `read`): at least one of `sends` (it sends a message or shares data outside LocalAI), `deletes` (it removes or overwrites data) and `changes` (it adds or changes data and neither sends nor deletes), and optionally `reads_outside`. For a `read` tool: `reads_outside` (what it returns can hold text that other people wrote, such as mail or invitations) or `reads_own` (only what the owner keeps in the add-on). |
+| `idempotent` | For a tool that acts: a call made again with the same idempotency key acts once. The host may then retry a step whose outcome it does not know. |
+| `output` | The fields of the JSON object a call returns, in the format of the fields of an event. An automation step offers them to the next steps. |
+
+A tool that acts and declares no `effects` counts as one that can send or
+delete: an unattended run asks a person before each call of it. A tool that
+declares effects without `sends` and `deletes` needs no approval. A `read`
+tool without effects counts as one that reads outside content, and the
+automation editor warns when an agent that can send also reads such content.
+
+**Idempotency key.** The host puts `idempotencyKey` in the request of a call
+that has one: the same text on every attempt of one automation step, and the
+ID of the approval for a call a person approved. The host sends it only to an
+add-on that declares `featureLevel: 21` or higher.
+
+**Subscriptions.** An add-on can react to the events of other add-ons. It
+lists their types in `capabilities.subscribes`, needs `service: true`, and
+asks for the host operation `events.subscribe` ("React to events") in
+`hostOperations`:
+
+```json
+"subscribes": [ { "type": "calendar.event.created" } ],
+"hostOperations": { "optional": ["events.subscribe"] }
+```
+
+When an add-on reports an event of such a type with `events.emit`, the host
+calls the `/events` route of every enabled subscriber that holds the grant,
+with `{op: "events.deliver", type, event}`. `event` has `id`, `type`, `source`
+(the add-on that reported it), `owner`, `occurred`, `payload`, `reply_to` (the
+chat of the change, when there is one), `trace` and `hops`. The answer is
+empty, or `{retry_after}`. The host delivers after the automations took the
+event: when `events.emit` answers with an error, no subscriber got it.
+
+- An add-on never subscribes to its own types and never gets its own events.
+- The delivery is at least once: an error or a timeout (30 seconds) makes the
+  host try again three times, after 1 second, 10 seconds and 1 minute. Use
+  `id` to drop a repeat. A refusal of the add-on (400, 422, 403) and an
+  add-on that cannot take the event end the attempts at once. The attempts run
+  on the frontend that took the event, and a shutdown or a restart drops the
+  attempts still to come.
+- An event of an incognito request that may keep no content (zero retention)
+  is not delivered, and it starts no automation and changes no reminder. The
+  host takes the level from its record of the call that the add-on serves, not
+  from the callback. In a cluster the signed forwarded request carries it.
+- `hops` counts the reactions before this event in a chain that starts at
+  `trace`. The host delivers no event past 8 hops.
+- `operation_id` is the operation of this attempt. While the add-on handles
+  the delivery it may call `events.emit` under it, and nothing else. An event
+  it reports there is one hop further in the chain, and the automations count
+  it as a change of an agent, not of the owner. An event that a step of an
+  automation makes an add-on report is one hop further than the run, and a run
+  that such an event starts carries its chain. A change made in the chat of a
+  trigger run is one hop further than that run in the same way. An automation is not started
+  past 8 hops.
+- The host delivers at most 60 events of one owner to one subscriber in a
+  minute, and drops the rest with a warning in the log. This bound also holds
+  when an add-on reports an event outside the delivery that caused it, where
+  the host cannot count the hops. Each frontend counts its own deliveries.
+
+The SDK `Watcher` serves deliveries with `OnDeliver`.
+
 ### How the pieces fit
 
 The owner process holds everything about host grants. A frontend stores nothing and enforces nothing, and it forwards the host access routes to the owner.

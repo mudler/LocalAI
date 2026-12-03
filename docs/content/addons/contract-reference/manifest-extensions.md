@@ -346,6 +346,7 @@ The generic binary selects no policy automatically.
 | Web | None | `workspace.admin` |
 | Home Assistant | None | `workspace.admin` |
 | PiKVM | None | `workspace.admin` |
+| Mail, Gmail | None | `events.emit` (the host polls their new messages under this grant) |
 | Face, Slack, SSH, Studio, Tables, Talk, Telegram, Voice | None; omit `hostOperations` | None |
 
 Fine-tuning and Quantization include operation names passed through mutation and undo wrappers.

@@ -24,6 +24,8 @@ var _ = Describe("Feature level", func() {
 		m.Capabilities.Resources.AgentScoped = true
 		// The glyph of Tables is a level 14 field; the test is about level 2.
 		m.Capabilities.UI.Glyph = ""
+		// So are its row events (level 21, with the grant they ask for).
+		m.Capabilities.Events, m.Capabilities.HostOperations = nil, nil
 		return m
 	}
 
@@ -153,7 +155,8 @@ var _ = Describe("Agent scoped resources", func() {
 		m, e := ParseManifest(raw)
 		Expect(e).NotTo(HaveOccurred())
 		m.FeatureLevel = 2
-		m.Capabilities.UI.Glyph = "" // a level 14 field; these tests are about level 2
+		m.Capabilities.UI.Glyph = ""                                    // a level 14 field; these tests are about level 2
+		m.Capabilities.Events, m.Capabilities.HostOperations = nil, nil // level 21 fields
 		return m
 	}
 	It("needs a list mapping", func() {

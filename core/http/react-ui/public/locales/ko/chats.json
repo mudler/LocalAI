@@ -886,6 +886,12 @@
         "dropped": "\"{{title}}\" 알림이 감시와 함께 삭제되었습니다.",
         "lastKnown": "다음 \"{{title}}\" 알림을 설정했습니다: {{when}}. 알려진 마지막 시간입니다. 항목을 바꾸면 그 뒤의 알림이 설정됩니다.",
         "seriesEnded": "\"{{title}}\"의 이후 시간을 알 수 없어 지금은 알림이 없습니다. 항목을 바꾸면 다음 알림이 설정됩니다."
+      },
+      "approval": {
+        "title": "{{workflow}}이(가) 기다리고 있습니다",
+        "step": "{{step}}: 실행 전에 승인하거나 거부하세요.",
+        "agentCall": "{{step}}: 에이전트가 보내거나 삭제하는 호출을 하려고 합니다.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "업데이트 열기",
     "updatesPending_one": "업데이트 {{count}}개 있음",
     "updatesPending_other": "업데이트 {{count}}개 있음",
-    "updatesNone": "모두 최신입니다"
+    "updatesNone": "모두 최신입니다",
+    "approvals": {
+      "title": "답변을 기다리는 요청",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}}이(가) {{tool}}을(를) 사용하려고 합니다",
+      "ofOwner": "{{name}} 님이 공유함",
+      "until": "{{when}} 닫힘",
+      "readOnly": "이 요청을 볼 수 있지만, 프로젝트를 편집할 수 있는 사람만 답변할 수 있습니다.",
+      "approve": "승인",
+      "approveEdited": "변경 후 승인",
+      "reject": "거부",
+      "edit": "먼저 변경",
+      "badJson": "{{field}}의 형식이 올바르지 않습니다. 괄호와 따옴표를 확인하세요.",
+      "offTitle": "이 서버에서는 승인이 꺼져 있습니다.",
+      "offBody": "관리자가 승인을 껐습니다. 자동화가 누구에게도 묻지 않고 보내고 삭제합니다.",
+      "receipt": {
+        "approved": "승인했습니다. 자동화가 계속됩니다.",
+        "rejected": "거부했습니다. 단계가 실행되지 않습니다.",
+        "closed": "다른 사람이 이미 답변했거나 요청이 닫혔습니다."
+      }
+    }
   },
   "change": {
     "loading": "트리거 변경 사항을 읽는 중...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "애드온 선택",
     "types": "따를 변경",
     "typesHelp": "모두 비워 두면 모든 변경을 따릅니다.",
+    "typeOneHelp": "변경 하나를 선택하세요. 자동화는 한 번에 하나만 받습니다.",
+    "typeAny": "모든 변경",
     "offset": "알림 시간",
     "none": "기본 알림 없음",
     "atTime": "정시에",
@@ -1894,5 +1922,8 @@
       "held_one": "변경 1건이 확인을 기다립니다",
       "held_other": "변경 {{count}}건이 확인을 기다립니다"
     }
+  },
+  "confirmDelete": {
+    "workflow": "워크플로와 실행 기록, 시작 조건이 삭제됩니다."
   }
 }

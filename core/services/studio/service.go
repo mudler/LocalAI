@@ -507,6 +507,7 @@ type Service struct {
 	// Sub-agents; see subagent.go.
 	changes    *Changes       // the change proposals
 	triggers   *Triggers      // set once by SetTriggers
+	workflows  *Workflows     // set once by SetWorkflows
 	loops      *Loops         // set once by SetLoops
 	jobs       *Jobs          // set once by SetJobs
 	connectors *Connectors    // set once by SetConnectors
@@ -655,6 +656,9 @@ func New(d Deps) (*Service, error) {
 		return nil, err
 	}
 	if err := s.registerTalkbackTool(); err != nil {
+		return nil, err
+	}
+	if err := s.registerGiveResult(); err != nil {
 		return nil, err
 	}
 	changes, err := newChanges(s)

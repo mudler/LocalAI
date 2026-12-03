@@ -1,0 +1,10 @@
+{
+  "name": "a list with no match stops the run",
+  "config": {
+    "items": "tags",
+    "when": [{"path": "value", "type": "text", "op": "is", "value": "urgent"}]
+  },
+  "in": {"tags": ["billing", "later"]},
+  "out": {},
+  "skip": ["items", "count"]
+}

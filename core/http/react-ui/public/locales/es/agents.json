@@ -98,7 +98,8 @@
       "Connections": "Conexiones",
       "Effective": "Vista efectiva",
       "Uses": "Qué puede usar",
-      "Plugins": "Plugins"
+      "Plugins": "Plugins",
+      "Ports": "Recibe y entrega"
     },
     "name": "Name",
     "description": "Description",
@@ -175,7 +176,8 @@
       "memory": "Memoria y conocimiento",
       "advanced": "Avanzado",
       "connections": "Conexiones",
-      "effective": "Vista efectiva"
+      "effective": "Vista efectiva",
+      "automation": "En automatizaciones"
     },
     "lead": {
       "identity": "Quién es el agente y cómo se comporta.",
@@ -183,7 +185,8 @@
       "memory": "Lo que el agente recuerda y lo que puede consultar.",
       "advanced": "Servidores adicionales y exportación.",
       "connections": "Qué conexiones puede usar este agente.",
-      "effective": "Lo que este agente puede hacer ahora."
+      "effective": "Lo que este agente puede hacer ahora.",
+      "automation": "Lo que el agente recibe y entrega cuando es un paso de una automatización."
     },
     "header": {
       "unnamed": "Agente sin nombre",
@@ -530,11 +533,11 @@
       "skipped": "Skipped"
     },
     "empty": {
-      "title": "No triggers yet",
-      "text": "A trigger starts a chat for you by itself: at a time, or when a file arrives in a folder. Each run is an ordinary chat that you can open.",
-      "step1": "Write what the chat should do.",
-      "step2": "Pick an agent, or a model, to run it.",
-      "step3": "Choose when it runs, or press Run now."
+      "title": "Aún no hay automatizaciones",
+      "text": "Una automatización se ejecuta sola cuando un complemento informa de un evento, un servicio llama a su dirección de webhook o llega una hora fijada. Entonces ejecuta sus pasos: un agente, una acción de complemento, un Filtro, un mensaje. Puedes abrir cada ejecución.",
+      "step1": "Elige qué la inicia: un evento, una llamada al webhook o una hora.",
+      "step2": "Añade los pasos que ejecuta, como un agente, un Filtro o un mensaje.",
+      "step3": "Guárdala. A partir de ahí se ejecuta sola."
     },
     "task": {
       "back": "Triggers",
@@ -1171,5 +1174,699 @@
     "disable_other": "Desactivar {{count}} disparadores de archivos que vigilan una carpeta fuera de las carpetas nuevas ({{names}}).",
     "done": "{{name}} se movió a su nuevo proyecto.",
     "doneOut": "{{name}} ya no pertenece a un proyecto."
+  },
+  "automations": {
+    "title": "Automatizaciones",
+    "subtitle": "Cuando pasa algo, tus agentes se encargan y tú mantienes el control.",
+    "new": "Nueva automatización",
+    "save": "Guardar automatización",
+    "saved": "Guardada.",
+    "catalogFailed": "No se pudo leer qué puede usar una automatización",
+    "what": "Qué cambia",
+    "advanced": "Más ajustes",
+    "gap": "Segundos mínimos entre ejecuciones",
+    "prompt": "¿Qué debe hacer?",
+    "note": "Nota (opcional)",
+    "remindPrompt": "Recuérdame este elemento.",
+    "autoName": "{{what}} cuando {{when}}",
+    "sentence": "Cuando {{when}}, {{what}}.",
+    "sentenceIf": "Cuando {{when}}, solo si se cumplen las condiciones, {{what}}.",
+    "when": {
+      "something": "algo cambia",
+      "changes": "{{source}} cambia",
+      "webhook": "llega una llamada",
+      "schedule": "llega la hora",
+      "file": "llega un archivo a {{folder}}"
+    },
+    "doing": {
+      "agent": "pide a {{agent}}",
+      "ask": "pide a un agente",
+      "remind": "recuérdamelo ({{offset}})",
+      "flow": "ejecutar sus pasos"
+    },
+    "step": {
+      "when": "Cuándo ocurre",
+      "data": "Datos que recibe",
+      "only": "Solo cuando…",
+      "what": "Qué hacer",
+      "takes": "Recibe",
+      "takesNone": "Este paso no recibe campos.",
+      "gives": "Entrega",
+      "fixed": "Definido en el paso.",
+      "from": "de {{step}} › {{field}}",
+      "unlink": "Desconectar {{field}}",
+      "useField": "Usar un campo para {{field}}",
+      "useFieldShort": "Usar un campo de…",
+      "mismatch": "Recibe {{from}}, espera {{to}}. Revisa el campo.",
+      "after": "Se ejecuta después de {{step}}",
+      "unthen": "No ejecutar después de {{step}}",
+      "goesTo": "Va a {{steps}}",
+      "before": "Antes de ejecutarse",
+      "timeLimit": "Detener este paso después de",
+      "retries": "Si falla",
+      "test": "Probar este paso",
+      "testHint": "Ejecuta solo este paso con los datos de su última ejecución o los ejemplos de sus campos. Un paso que cambiaría algo solo dice lo que haría.",
+      "testSkip": "Caminos no tomados: {{paths}}",
+      "remove": "Quitar paso",
+      "name": "Nombre del paso (opcional)",
+      "nameHint": "Se muestra en el grafo y en las ejecuciones. Déjalo vacío para usar el nombre de lo que ejecuta.",
+      "retryNone": "No volver a intentarlo",
+      "retryTimes_one": "Volver a intentarlo una vez",
+      "retryTimes_other": "Volver a intentarlo hasta {{count}} veces",
+      "otherPathPick": "Otro campo…",
+      "otherPath": "Campo de {{step}}",
+      "otherPathEg": "result.sender.address",
+      "otherPathUse": "Usar",
+      "otherPathCancel": "Cancelar",
+      "otherPathHint": "Escribe la ruta del campo con puntos, por ejemplo result.sender.address. Un campo de los elementos de una lista da la lista de esos valores. El paso comprueba el valor al ejecutarse; una prueba muestra lo que da un paso."
+    },
+    "kind": {
+      "changes": {
+        "title": "Algo cambia",
+        "text": "Un complemento que informa cambios"
+      },
+      "webhook": {
+        "title": "Llega una llamada",
+        "text": "Un servicio llama a tu dirección"
+      },
+      "schedule": {
+        "title": "Una hora",
+        "text": "A horas fijas"
+      },
+      "file": {
+        "title": "Llega un archivo",
+        "text": "En una carpeta que elijas"
+      }
+    },
+    "caller": {
+      "label": "¿Quién lo llamará?",
+      "repohook": {
+        "title": "GitHub",
+        "text": "Un webhook de repositorio firmado por GitHub"
+      },
+      "bearer": {
+        "title": "Un script u otro servicio",
+        "text": "Envía el secreto como token bearer"
+      },
+      "signed": {
+        "title": "Algo que firma con marca de tiempo",
+        "text": "HMAC de la hora y el cuerpo"
+      }
+    },
+    "secret": {
+      "label": "Secreto de firma",
+      "generate": "Genera uno por mí",
+      "own": "Usar un secreto del servicio",
+      "min": "Al menos {{count}} caracteres.",
+      "once": "Se muestra una vez, tras guardar."
+    },
+    "addressLater": "La dirección aparece tras guardar.",
+    "reach": {
+      "localTitle": "Parece una dirección de red doméstica.",
+      "local": "Un servicio de internet no puede llamarla. Da al servidor una dirección pública (un túnel o un proxy inverso con HTTPS) o llama desde la misma red.",
+      "public": "El emisor debe poder llegar a este servidor. Un servicio de internet no puede llamar a un LocalAI que solo está en tu red doméstica: hace falta una dirección pública, como un túnel o un proxy inverso."
+    },
+    "setup": {
+      "title": "Configura quien llama",
+      "repo1": "En el repositorio: Settings, Webhooks, Add webhook.",
+      "repo2": "Payload URL: la dirección de esta automatización.",
+      "repo3": "Content type: application/json.",
+      "repo4": "Secret: el secreto de firma.",
+      "repo5": "Elige los eventos, deja Active activado y guarda.",
+      "repoNote": "GitHub firma cada llamada con X-Hub-Signature-256.",
+      "example": "Llamada de ejemplo",
+      "addressLater": "(dirección, tras guardar)",
+      "yourSecret": "(tu secreto)",
+      "clock": "La marca de tiempo debe estar a menos de 5 minutos del reloj del servidor."
+    },
+    "data": {
+      "from": "De dónde salen los campos",
+      "paste": "Pegar un ejemplo",
+      "test": "Petición de prueba",
+      "hand": "A mano",
+      "sample": "Ejemplo",
+      "sampleHint": "Pega lo que enviará el emisor. De ahí se leen los campos.",
+      "read": "Leer campos",
+      "testLater": "Disponible tras guardar, cuando haya una dirección.",
+      "none": "Aún no hay campos.",
+      "path": "Ruta del campo",
+      "type": "Tipo",
+      "required": "Obligatorio",
+      "add": "Añadir campo",
+      "remove": "Quitar el campo {{path}}",
+      "example": "p. ej. {{value}}",
+      "pickFirst": "Elige primero qué ocurre y sus datos aparecerán aquí.",
+      "error": {
+        "json": "El ejemplo aún no se puede leer.",
+        "object": "Usa un objeto con al menos un campo."
+      }
+    },
+    "types": {
+      "text": "texto",
+      "number": "número",
+      "time": "fecha y hora",
+      "yesno": "sí/no",
+      "list": "lista",
+      "record": "registro",
+      "any": "Cualquiera"
+    },
+    "only": {
+      "add": "Añadir condición",
+      "field": "Campo",
+      "operator": "Operador",
+      "value": "Valor",
+      "pattern": "Patrón",
+      "remove": "Quitar condición",
+      "ignoreCase": "Ignorar mayúsculas",
+      "isNot": "“no es” también requiere que el campo exista.",
+      "help": "Decide si se ejecuta. Vacío: siempre.",
+      "none": "Los horarios y archivos se ejecutan siempre."
+    },
+    "ops": {
+      "is": "es",
+      "is_not": "no es",
+      "contains": "contiene",
+      "starts_with": "empieza por",
+      "matches": "coincide con el patrón",
+      "eq": "=",
+      "ne": "≠",
+      "gt": ">",
+      "ge": "≥",
+      "lt": "<",
+      "le": "≤",
+      "is_yes": "es sí",
+      "is_no": "es no",
+      "before": "antes de",
+      "after": "después de",
+      "within_last": "en los últimos",
+      "within_next": "en los próximos",
+      "empty": "está vacío",
+      "exists": "existe",
+      "not_exists": "no existe"
+    },
+    "verdict": {
+      "empty": "Escribe un patrón.",
+      "invalid": "Patrón no válido.",
+      "unsupported": "No se admiten lookaround ni referencias (RE2).",
+      "noSample": "Válido. No hay ejemplo que probar.",
+      "matches": "Coincide con el ejemplo.",
+      "noMatch": "No coincide con el ejemplo."
+    },
+    "do": {
+      "ask": {
+        "title": "Pedir a un agente",
+        "text": "Trabaja y te informa"
+      },
+      "remind": {
+        "title": "Recordármelo",
+        "text": "Un aviso antes del elemento",
+        "unavailable": "Para elementos con fecha"
+      },
+      "flow": {
+        "title": "Ejecutar varios pasos",
+        "text": "Constrúyela como grafo: agentes, herramientas de complementos, caminos y mensajes."
+      }
+    },
+    "problem": {
+      "source": "Elige qué cambia.",
+      "oneType": "Elige un cambio.",
+      "secret": "El secreto necesita al menos {{count}} caracteres.",
+      "prompt": "Di qué debe hacer.",
+      "pickType": "Elige un evento: este complemento se consulta de uno en uno.",
+      "setup": "Elige {{name}}."
+    },
+    "plan": {
+      "reads": "Qué lee una ejecución",
+      "writes": "Archivo que escribe",
+      "widget": "Widget de inicio que lo muestra"
+    },
+    "created": {
+      "on": "Está activa. Aquí es donde llamarla.",
+      "off": "Guardada, sin activar. Aquí está la dirección.",
+      "address": "Dirección",
+      "shownOnce": "Se muestra una sola vez. Guárdalo ahora.",
+      "offNote": "Está desactivada y rechaza llamadas. Actívala para recibirlas.",
+      "wait": "Esperar una petición de prueba",
+      "waiting": "Esperando una petición en esta dirección. Se guarda y no ejecuta nada.",
+      "stop": "Detener",
+      "received": "Petición de prueba recibida. Sus campos:",
+      "keep": "Conservar estos campos",
+      "kept": "Campos conservados"
+    },
+    "list": {
+      "filter": "Filtrar por estado",
+      "noneWithStatus": "Ninguna automatización tiene este estado.",
+      "shape": "Un inicio y luego {{what}}",
+      "on": "Activa",
+      "off": "Desactivada",
+      "acts": "Puede cambiar cosas por sí sola",
+      "steps": "Varios pasos",
+      "stepCount_one": "{{count}} paso",
+      "stepCount_other": "{{count}} pasos",
+      "byHand": "Se ejecuta cuando la inicias.",
+      "byHandShort": "A mano",
+      "problems_one": "{{count}} problema",
+      "problems_other": "{{count}} problemas",
+      "edit": "Editar",
+      "runs": "Ejecuciones",
+      "hasProblems": "{{name}} tiene problemas. Ábrela para corregirlos.",
+      "approvalsOff": "Se ejecuta sin preguntar"
+    },
+    "does": {
+      "ask": "un agente",
+      "remind": "un recordatorio",
+      "flow": "varios pasos"
+    },
+    "status": {
+      "all": "Todas",
+      "on": "Activas",
+      "paused": "En pausa",
+      "needs_attention": "Requiere atención"
+    },
+    "untitled": "Automatización sin título",
+    "flow": {
+      "prompt": "Ejecuta los pasos de esta automatización.",
+      "note": "Al guardar, se abre el editor con el inicio y el primer paso. Añade más pasos allí. Sigue desactivada hasta que la actives.",
+      "agent": "Primer paso: un agente (opcional)",
+      "instructions": "¿Qué debe hacer el primer agente? (opcional)"
+    },
+    "groups": {
+      "limits": "Con qué frecuencia puede ejecutarse",
+      "limitsHint": "Detiene una automatización que se inicia demasiado a menudo.",
+      "cap": "Máximo de ejecuciones al día",
+      "runLimit": "Detener cada ejecución tras",
+      "limitsMore": "Deja un campo vacío para usar el valor predeterminado.",
+      "acts": "Qué puede hacer por sí sola",
+      "actsHint": "Sin estos, solo puede leer y responder. Concede solo lo que necesite.",
+      "answer": "Adónde va la respuesta",
+      "answerHint": "Tu Bandeja de entrada o un canal que aprobaste.",
+      "files": "Archivos y widget de Inicio",
+      "filesHint": "Opcional: qué lee, dónde escribe y qué muestra tu Inicio.",
+      "readsPlaceholder": "/Notes/inbox.md",
+      "writesPlaceholder": "/Reports/daily.md",
+      "widgetPlaceholder": "/Reports/daily.md"
+    },
+    "kinds": {
+      "start": "Inicio",
+      "agent": "Agente",
+      "addon": "Complemento",
+      "paths": "Caminos",
+      "send": "Enviar mensaje",
+      "inbox": "Enviar a la Bandeja de entrada",
+      "remind": "Recordármelo",
+      "unknown": "Paso",
+      "filter": "Filtro"
+    },
+    "add": {
+      "agent": "Uno de tus agentes trabaja con los datos",
+      "addon": "Una herramienta de un complemento lee o cambia algo",
+      "paths": "Ir por un camino u otro según condiciones",
+      "send": "Un mensaje a un canal que aprobaste",
+      "inbox": "Una fila en tu Bandeja de entrada",
+      "filter": "Seguir solo si se cumplen las condiciones, o quedarse con los elementos de una lista que coinciden"
+    },
+    "agent": {
+      "which": "Qué agente",
+      "pick": "Elige un agente",
+      "instructions": "Más instrucciones (opcional)",
+      "promptHint": "El agente las recibe con los datos de cada ejecución.",
+      "placeholderHint": "Escribe {name} para poner un campo en el texto. Cada uno pasa a ser un campo que recibe este paso.",
+      "send": "Puede enviar mensajes por sí mismo",
+      "sendTo": "Puede enviar a: {{channels}}.",
+      "sendNone": "Aún no tienes un canal aprobado. Aprueba uno en la conexión de una app de chat.",
+      "outsideTitle": "A este agente le llega texto externo",
+      "outside": "Lee contenido escrito por otras personas, como correo, llamadas webhook o los complementos que usa. Ese texto podría dirigir lo que envía el agente. Un paso Enviar mensaje es más seguro.",
+      "addonsTitle": "Qué puede hacer mediante sus complementos",
+      "addonAct": "Actuar mediante {{addon}}",
+      "addonsHint": "Sin esto, el agente solo lee. Con esto, cada llamada que pueda enviar o eliminar espera una aprobación."
+    },
+    "addon": {
+      "tool": "Herramienta",
+      "pick": "Elige una herramienta",
+      "none": "Ningún complemento instalado tiene una herramienta que una automatización pueda usar.",
+      "reads": "Esta herramienta solo lee.",
+      "changes": "Esta herramienta puede cambiar, enviar o borrar cosas. La automatización necesita permiso.",
+      "args": "Argumentos",
+      "argsHint": "Escribe un valor para fijarlo en el paso. Pon {nombre} en un texto para rellenarlo con un campo de un paso anterior, por ejemplo “Hola {name}”. Déjalo vacío para conectarle un campo de un paso anterior.",
+      "fromStep": "De un paso anterior",
+      "fromStepEg": "De un paso anterior, p. ej. {{value}}",
+      "yes": "Sí",
+      "no": "No",
+      "badJson": "Revisa los corchetes y las comillas de este valor.",
+      "badNumber": "Escribe un número."
+    },
+    "paths": {
+      "label": "Camino {{n}}",
+      "labelName": "Nombre del camino {{n}}",
+      "remove": "Quitar el camino {{n}}",
+      "match": "Qué condiciones deben cumplirse",
+      "all": "Todas",
+      "any": "Alguna",
+      "add": "Añadir camino",
+      "else": "Todo lo demás: un camino cuando ningún otro coincide",
+      "elseShort": "Todo lo demás",
+      "every": "Seguir todos los caminos que coincidan",
+      "everyHint": "De forma predeterminada, la ejecución sigue solo el primer camino que coincide.",
+      "help": "Cada camino pasa lo que llegó a los pasos que unas a él."
+    },
+    "send": {
+      "to": "Enviar a",
+      "pick": "Elige un canal",
+      "gone": "{{channel}} (ya no aprobado)",
+      "approved": "Solo se muestran los canales que aprobaste.",
+      "noChannels": "Aún no tienes un canal aprobado. Aprueba uno en la conexión de una app de chat.",
+      "text": "Mensaje",
+      "textPlaceholder": "Nueva reserva de {name}"
+    },
+    "inbox": {
+      "title": "Título",
+      "titlePlaceholder": "Nueva reserva: {kind}",
+      "message": "Mensaje (opcional)"
+    },
+    "each": {
+      "on": "Ejecutar una vez por cada elemento",
+      "list": "Lista",
+      "pick": "Elige una lista",
+      "cap": "Como máximo",
+      "parallel": "A la vez",
+      "onFail": "Si falla un elemento",
+      "stop": "Detener la ejecución",
+      "continue": "Seguir con los demás elementos"
+    },
+    "graph": {
+      "label": "Pasos de la automatización",
+      "add": "Añadir paso",
+      "tidy": "Ordenar",
+      "then": "Después: arrastra para ejecutar otro paso tras este",
+      "unlinked": "Sin conectar",
+      "each": "Por cada {{field}}",
+      "problems_one": "{{count}} problema",
+      "problems_other": "{{count}} problemas",
+      "refused": {
+        "start": "El inicio no recibe nada. Conéctalo al paso que va después.",
+        "self": "Un paso no puede seguirse a sí mismo.",
+        "loop": "Eso crearía un bucle. Una ejecución nunca vuelve a un paso anterior.",
+        "same": "Estos pasos ya están conectados así.",
+        "missing": "Ese paso ya no está."
+      },
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fit": "Ajustar los pasos a la vista",
+      "approval_asks": "Te pregunta antes",
+      "approval_skipped": "No se pregunta a nadie"
+    },
+    "problems": {
+      "heading": "Problemas",
+      "none": "Sin problemas.",
+      "title_one": "{{count}} problema",
+      "title_other": "{{count}} problemas"
+    },
+    "problemCodes": {
+      "local_unconnected": "no está conectado a un paso anterior.",
+      "local_no_agent": "no tiene agente.",
+      "local_agent_gone": "usa un agente que ya no existe.",
+      "local_no_tool": "no tiene herramienta.",
+      "local_input_unlinked": "necesita un valor para {{field}}.",
+      "local_no_prompt": "necesita instrucciones: ¿qué debe hacer?",
+      "local_secret": "Tu propio secreto debe tener al menos 16 caracteres.",
+      "local_folder": "El agente no puede usar esa carpeta.",
+      "graph_loop": "Los pasos forman un bucle.",
+      "step_bad_config": "tiene un ajuste no válido.",
+      "link_type": "recibe en {{field}} un campo de otro tipo.",
+      "link_no_input": "necesita un valor para {{field}}.",
+      "link_unknown_field": "lee un campo que el paso anterior no entrega.",
+      "link_unknown_input": "recibe un campo que no admite.",
+      "link_input_twice": "recibe {{field}} de dos pasos.",
+      "each_no_field": "se ejecuta por cada elemento pero no tiene lista.",
+      "each_unlinked": "se ejecuta por cada elemento de una lista sin conectar.",
+      "start_unknown": "El inicio ya no está.",
+      "start_unavailable": "El complemento del inicio no está disponible.",
+      "paths_none": "no tiene ningún camino.",
+      "paths_no_condition": "tiene un camino sin condición.",
+      "paths_bad_condition": "tiene una condición no válida.",
+      "send_no_connection": "no tiene un canal al que enviar.",
+      "inbox_no_title": "necesita un título.",
+      "local_one_type": "Elige un cambio.",
+      "local_pick_type": "Elige un evento para el inicio.",
+      "local_setup": "Elige {{field}} para el inicio.",
+      "step_bad_retry": "“{{step}}” se reintenta más veces de las que permite el servidor. Elige menos intentos.",
+      "filter_no_condition": "no tiene ninguna condición.",
+      "filter_bad_condition": "tiene una condición que no es válida.",
+      "filter_bad_items": "indica su lista con una ruta que no es válida.",
+      "filter_too_many": "tiene más de 20 condiciones."
+    },
+    "about": {
+      "description": "Descripción (opcional)",
+      "permissions": "Qué puede hacer por sí sola",
+      "noActs": "Nada: solo lee y responde.",
+      "actSend": "Enviar mensajes a canales que aprobaste",
+      "actAddon": "Cambiar cosas con {{addon}}",
+      "actsHint": "Se derivan de sus pasos. Los concedes al activarla.",
+      "runs": "Ejecuciones",
+      "keep": "Conservar los detalles de cada ejecución",
+      "keep0": "No conservar",
+      "keep86400": "Durante 24 horas",
+      "keep604800": "Durante una semana",
+      "keep2592000": "Durante 30 días",
+      "keepHint": "Los detalles son lo que cada paso recibió y entregó. La lista de ejecuciones se mantiene.",
+      "timeout": "Detener una ejecución después de",
+      "parallel": "Pasos al mismo tiempo",
+      "timeoutHint": "Una ejecución que siga en curso se detiene y cuenta como fallida.",
+      "parallelDefault": "Predeterminado ({{value}})",
+      "parallelHint": "Los pasos en caminos distintos, y los elementos de un paso que se ejecuta una vez por cada elemento, se ejecutan en paralelo hasta este número.",
+      "project": "Proyecto",
+      "noProject": "Sin proyecto",
+      "projectHint": "La página del proyecto muestra la automatización, y un paso puede preguntar a los miembros del proyecto antes de ejecutarse.",
+      "approvalsOff_one": "Las aprobaciones están desactivadas en este servidor: 1 paso se ejecuta sin preguntar a nadie.",
+      "approvalsOff_other": "Las aprobaciones están desactivadas en este servidor: {{count}} pasos se ejecutan sin preguntar a nadie."
+    },
+    "form": {
+      "editInGraph": "Editar en el grafo",
+      "moreSteps": "Añadir más pasos en el grafo"
+    },
+    "editor": {
+      "tabs": "Editar o ejecuciones",
+      "edit": "Editar",
+      "runs": "Ejecuciones",
+      "views": "Vista",
+      "graph": "Grafo",
+      "form": "Formulario",
+      "more": "Más acciones",
+      "about": "Sobre esta automatización",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar esta automatización?",
+      "deleteBody": "Se eliminarán «{{name}}» y sus ejecuciones. No se puede deshacer.",
+      "deleted": "Automatización eliminada.",
+      "testRun": "Ejecución de prueba",
+      "save": "Guardar",
+      "saved": "Guardada.",
+      "started": "Iniciada. Su ejecución aparece en Ejecuciones.",
+      "on": "Activa",
+      "off": "Desactivada",
+      "draft": "Borrador",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "watch": "Vigilar",
+      "reminders": "Recordatorios",
+      "byHand": "Este flujo de trabajo no tiene inicio: solo se ejecuta cuando lo inicias con Ejecución de prueba.",
+      "byHandTitle": "A mano",
+      "becomesWorkflow": "Al guardar, esta automatización tendrá varios pasos. Sigue desactivada hasta que la actives.",
+      "becomesWorkflowOn": "Al guardar, esta automatización tendrá varios pasos y seguirá activa. Si un paso tiene un problema, nada cambia hasta que lo corrijas.",
+      "skipping": "Los pasos están desactivados, así que se omite cada inicio. Activa la automatización o corrige sus problemas.",
+      "hasProblems": "Corrige primero los problemas.",
+      "conflict": "Alguien cambió esta automatización desde que la abriste. Recarga la página para ver la nueva versión.",
+      "loadFailed": "No se pudo abrir esta automatización",
+      "missingTitle": "Automatización no encontrada",
+      "missing": "Puede que se haya eliminado. Vuelve a la lista de automatizaciones.",
+      "export": "Exportar",
+      "exported": "Exportada. Los secretos, datos de ejemplo e historial no están en el archivo. Léelo antes de compartirlo.",
+      "fixFirst": "Esta automatización está activa. Corrige primero los problemas de sus pasos: hasta entonces sigue funcionando como antes."
+    },
+    "runs": {
+      "list": "Ejecuciones",
+      "failed": "No se pudieron leer las ejecuciones",
+      "noneTitle": "Aún no hay ejecuciones",
+      "none": "Pulsa Ejecución de prueba para probarla ahora.",
+      "byHand": "Iniciada por ti",
+      "byStart": "Iniciada por su inicio",
+      "view": "Mostrar la ejecución como",
+      "graph": "Grafo",
+      "table": "Tabla",
+      "stop": "Detener",
+      "again": "Ejecutar de nuevo",
+      "waiting": "Esta ejecución te espera. Respóndele en tu Bandeja de entrada.",
+      "waitingStep": "Esperándote.",
+      "step": "Paso",
+      "what": "Qué pasó",
+      "statusCol": "Estado",
+      "when": "Cuándo",
+      "items_one": "{{count}} elemento",
+      "items_other": "{{count}} elementos",
+      "skipped": "Caminos no tomados: {{paths}}",
+      "notReached": "La ejecución no llegó a este paso.",
+      "stepFailed": "Este paso falló",
+      "openChat": "Abrir el chat del agente",
+      "input": "Recibido",
+      "output": "Entregado",
+      "noDetails": "Los detalles de esta ejecución no se conservan.",
+      "what_done": "Hecho.",
+      "what_running": "En ejecución…",
+      "what_queued": "Esperando para empezar.",
+      "what_waiting": "Esperándote.",
+      "what_skipped": "Omitido.",
+      "what_stopped": "Detenido.",
+      "status": {
+        "queued": "En cola",
+        "running": "En ejecución",
+        "waiting": "Esperándote",
+        "done": "Hecho",
+        "failed": "Fallido",
+        "skipped": "Omitido",
+        "stopped": "Detenido"
+      }
+    },
+    "sender": {
+      "title": "Nombrar el remitente (opcional)",
+      "hint": "Etiquetas opcionales para las llamadas a esta dirección. Déjalas vacías para un webhook simple.",
+      "name": "Nombre del remitente",
+      "type": "Tipo de evento"
+    },
+    "approvalsOff": {
+      "title": "Las aprobaciones están desactivadas en este servidor.",
+      "body": "Un administrador desactivó las aprobaciones: las automatizaciones envían y borran sin preguntar antes a nadie. Cada paso que se ejecuta así queda en el registro de su ejecución."
+    },
+    "duration": {
+      "default": "Predeterminado ({{value}})",
+      "seconds_one": "{{count}} segundo",
+      "seconds_other": "{{count}} segundos",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas"
+    },
+    "eventSetup": {
+      "optional": "(opcional)",
+      "loading": "Leyendo la lista…",
+      "pick": "Elegir…",
+      "connectionFirst": "Elige primero una conexión.",
+      "noConnection": "Todavía no tienes una conexión para esto.",
+      "addConnection": "Añadir una conexión",
+      "describeFailed": "No se pudieron leer las opciones: {{message}}",
+      "retry": "Reintentar"
+    },
+    "import": {
+      "openDialog": "Importar",
+      "title": "Importar una automatización",
+      "file": "O elige un archivo",
+      "paste": "Pega el contenido del archivo",
+      "unreadable": "Esto no es un archivo de automatización.",
+      "note": "Llega desactivada. Los secretos, permisos y conexiones no están en el archivo; vuelve a indicarlos.",
+      "run": "Importar",
+      "done": "Importada. Está desactivada.",
+      "open": "Abrirla",
+      "close": "Cerrar",
+      "missingAgents": "Agentes que no están en este servidor: {{names}}. Elige otros antes de activarla.",
+      "missingAddons": "Complementos no instalados: {{names}}.",
+      "webhook": "Un webhook recibe una dirección y un secreto nuevos.",
+      "summary_one": "{{name}}: {{count}} paso",
+      "summary_other": "{{name}}: {{count}} pasos",
+      "problems_one": "Hay {{count}} cosa que revisar antes de poder activarla.",
+      "problems_other": "Hay {{count}} cosas que revisar antes de poder activarla."
+    },
+    "ask": {
+      "on": "Preguntar antes de ejecutarlo",
+      "stepCan": "Este paso puede enviar o eliminar.",
+      "agentCan": "Este agente puede enviar o borrar a través de sus complementos.",
+      "who": "Preguntar a",
+      "whoOwner": "A ti",
+      "whoProject": "Cualquiera del proyecto",
+      "whoOwnerHint": "Solo tú puedes responder.",
+      "whoProjectHint": "Tú y todos los que pueden escribir en el proyecto. Basta la primera respuesta.",
+      "noProject": "Para preguntar a las personas de un proyecto, elige el proyecto en Acerca de esta automatización.",
+      "wait": "Esperar",
+      "wait3600": "1 hora",
+      "wait14400": "4 horas",
+      "wait86400": "1 día",
+      "wait259200": "3 días",
+      "late": "Si nadie responde",
+      "lateSkip": "No ejecutarlo",
+      "lateStop": "Detener la ejecución y avisarme",
+      "message": "Mensaje",
+      "messageHint": "Qué revisar antes de aprobar",
+      "canEdit": "Se puede editar antes de aprobar",
+      "onReject": "Si se rechaza, pasar mi motivo (una salida “si se rechaza”)",
+      "rejectedPort": "si se rechaza",
+      "waits": "La solicitud espera en tu Bandeja. Ves lo que hará el paso antes de que se ejecute.",
+      "agentWaits": "Cada llamada que envía o elimina espera en tu Bandeja, con lo que el agente quiere hacer. Un rechazo termina el paso.",
+      "skipped": "Las aprobaciones están desactivadas en este servidor: este paso se ejecuta sin preguntar a nadie.",
+      "off": "Desactivado: el paso se ejecuta sin preguntar a nadie. Actívalo para aprobar antes cada ejecución de este paso.",
+      "outsideTitle": "Texto de fuera puede llegar a un paso que envía o borra",
+      "outside": "Este paso puede enviar o borrar, y puede leer lo que escriben otras personas, como correo, llamadas de webhook o datos de complementos. Se ejecuta sin preguntar antes. Añade un paso Filtro antes, o activa su aprobación."
+    },
+    "filter": {
+      "mode": "Qué filtra",
+      "modeRun": "La ejecución",
+      "modeItems": "Elementos de una lista",
+      "list": "Lista",
+      "listHint": "La ruta de la lista, por ejemplo result.messages. Las condiciones comprueban entonces cada elemento, con rutas dentro del elemento; usa value para una lista de textos o números.",
+      "helpRun": "Si se cumplen las condiciones, la ejecución sigue y pasa lo recibido. Si no, se omiten los pasos siguientes.",
+      "helpItems": "El paso da los elementos que coinciden y cuántos son. Si ninguno coincide, se omiten los pasos siguientes."
+    },
+    "start": {
+      "remindersKept": "Los recordatorios que puso la vigilancia siguen funcionando como antes.",
+      "insteadOfChat": "Un elemento nuevo ejecuta estos pasos en lugar de un chat con el modelo.",
+      "moved": "Ejecutar también cuando solo cambia la hora",
+      "movedHint": "Cuando un elemento solo cambia de hora, la vigilancia mueve su recordatorio sin usar el modelo. Con esto activado, también se ejecutan los pasos."
+    },
+    "templates": {
+      "title": "O empieza con una plantilla",
+      "use": "Usar esta",
+      "morning": {
+        "name": "Plan de la mañana",
+        "text": "Cada día laborable a las 08:00, un agente escribe tu plan del día.",
+        "prompt": "Mira lo que tengo hoy y escribe un plan breve del día, lo más importante primero."
+      },
+      "files": {
+        "name": "Ordenar archivos nuevos",
+        "text": "Cuando llega un archivo a una carpeta, un agente lo lee y te dice qué es.",
+        "prompt": "Lee el archivo nuevo. Dime en dos líneas qué es y qué debo hacer con él."
+      },
+      "intake": {
+        "name": "Solicitudes de un formulario",
+        "text": "Llega una llamada a una dirección web; los pasos la revisan, un agente la gestiona y recibes una línea en tu bandeja.",
+        "prompt": "Lee la solicitud y escribe una respuesta breve que pueda revisar."
+      }
+    }
+  },
+  "admin": {
+    "workflows": "Flujos de trabajo ({{count}})",
+    "noneWorkflows": "No hay flujos de trabajo.",
+    "steps_one": "{{count}} paso",
+    "steps_other": "{{count}} pasos"
+  },
+  "ports": {
+    "takes": "Recibe",
+    "gives": "Entrega",
+    "takesHint": "Cada campo es una entrada del paso, que llena un campo de un paso anterior. Sin campos, el paso toma los marcadores {name} de sus instrucciones.",
+    "givesHint": "El agente responde con cada campo y los pasos siguientes pueden usarlos. Sin campos, entrega un texto, answer.",
+    "name": "Nombre",
+    "namePh": "tema",
+    "type": "Tipo",
+    "items": "Tipo de los elementos",
+    "label": "Etiqueta",
+    "labelPh": "Qué contiene (opcional)",
+    "remove": "Quitar {{name}}",
+    "add": "Añadir campo",
+    "summary": "Recibe {{takes}}, entrega {{gives}}",
+    "summaryNone": "Sus marcadores y una respuesta"
+  },
+  "usedBy": {
+    "title": "Usado por automatizaciones",
+    "none": "Ninguna automatización tiene un paso de este agente.",
+    "step": "Un paso de esta automatización",
+    "deleteTitle": "¿Eliminar {{name}}?",
+    "deleteAsk_one": "Esta automatización usa el agente. Su próxima ejecución falla hasta que elijas otro agente en ella:",
+    "deleteAsk_other": "Estas {{count}} automatizaciones usan el agente. Sus próximas ejecuciones fallan hasta que elijas otro agente en ellas:",
+    "deleteAnyway": "Eliminar de todos modos"
   }
 }

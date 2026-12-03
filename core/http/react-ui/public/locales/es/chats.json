@@ -886,6 +886,12 @@
         "dropped": "El recordatorio de \"{{title}}\" se eliminó con su vigilancia.",
         "lastKnown": "Recordatorio del próximo \"{{title}}\" puesto: {{when}}. Es la última fecha conocida; un cambio del elemento pone las siguientes.",
         "seriesEnded": "No se conoce una fecha posterior de \"{{title}}\", así que ahora no tiene recordatorio. Un cambio del elemento pone el siguiente."
+      },
+      "approval": {
+        "title": "{{workflow}} te espera",
+        "step": "{{step}}: apruébalo o recházalo antes de que se ejecute.",
+        "agentCall": "{{step}}: el agente quiere hacer una llamada que envía o elimina.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Abrir Actualizaciones",
     "updatesPending_one": "{{count}} actualización disponible",
     "updatesPending_other": "{{count}} actualizaciones disponibles",
-    "updatesNone": "Todo está al día"
+    "updatesNone": "Todo está al día",
+    "approvals": {
+      "title": "Esperando tu respuesta",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} quiere usar {{tool}}",
+      "ofOwner": "Compartido por {{name}}",
+      "until": "Se cierra {{when}}",
+      "readOnly": "Puedes ver esta solicitud, pero solo quien puede editar el proyecto puede responderla.",
+      "approve": "Aprobar",
+      "approveEdited": "Aprobar con cambios",
+      "reject": "Rechazar",
+      "edit": "Cambiar antes",
+      "badJson": "{{field}} no está bien escrito. Revisa los corchetes y las comillas.",
+      "offTitle": "Las aprobaciones están desactivadas en este servidor.",
+      "offBody": "Un administrador las desactivó: las automatizaciones envían y borran sin preguntar a nadie.",
+      "receipt": {
+        "approved": "Aprobado. La automatización continúa.",
+        "rejected": "Rechazado. El paso no se ejecuta.",
+        "closed": "Alguien ya respondió, o la solicitud se cerró."
+      }
+    }
   },
   "change": {
     "loading": "Leyendo el cambio del disparador...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Elige un complemento",
     "types": "Cambios a seguir",
     "typesHelp": "Deja todo sin marcar para seguir cada cambio.",
+    "typeOneHelp": "Elige un cambio. Una automatización admite uno cada vez.",
+    "typeAny": "Todos los cambios",
     "offset": "Avísame",
     "none": "Sin recordatorio predeterminado",
     "atTime": "A la hora",
@@ -1894,5 +1922,8 @@
       "held_one": "1 cambio espera tu confirmación",
       "held_other": "{{count}} cambios esperan tu confirmación"
     }
+  },
+  "confirmDelete": {
+    "workflow": "Se eliminan el flujo, sus ejecuciones y su inicio."
   }
 }

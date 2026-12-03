@@ -5693,6 +5693,126 @@
                 }
             }
         },
+        "/api/chats/admin/workflows": {
+            "get": {
+                "description": "Owner, name, state and the kinds of the steps. No instructions, arguments or received data.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List the workflows of every user (administrators).",
+                "responses": {
+                    "200": {
+                        "description": "Every user's workflows, by owner and name",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAdminWorkflowList"
+                        }
+                    },
+                    "403": {
+                        "description": "Not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/admin/workflows/{id}": {
+            "delete": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Delete a workflow of any user with its runs and its start (administrators).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "404": {
+                        "description": "No such workflow",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/admin/workflows/{id}/disable": {
+            "post": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Switch off a workflow of any user (administrators).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The workflow, now off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAdminWorkflow"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/admin/workflows/{id}/runs": {
+            "get": {
+                "description": "Status and times only: no received data and no error text.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List the runs of a workflow of any user (administrators).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "How many runs, newest first (default 20, at most 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The runs, newest first",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRunList"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/agents": {
             "get": {
                 "description": "Your own agents come first, then the agents other people shared with you. access says which is which: role owner for yours (with sharedWith, the number of grants), use or viewer for a shared one (with owner, the name of the person who shared it). A shared agent carries its full definition only for viewer, and never the owner's connections, resources or folders: you run it with your own.",
@@ -6104,6 +6224,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "delete an agent that automations use (GET /api/chats/agents/{id}/automations lists them); they fail their next run",
+                        "name": "force",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "an administrator only: act on behalf of this user id instead of your own",
                         "name": "user_id",
@@ -6134,6 +6260,56 @@
                     },
                     "404": {
                         "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Automations use the agent and force is not true",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/agents/{id}/automations": {
+            "get": {
+                "description": "The one-step automations that ask the agent and the workflows with a step of it. A delete of an agent that one of them uses is refused unless force=true. Only the owner may call it.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List the automations that use your agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the agent's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The automations, by name",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAgentAutomationList"
+                        }
+                    },
+                    "403": {
+                        "description": "The agent is shared with you, not yours; or user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such agent",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -6425,6 +6601,271 @@
                     },
                     "409": {
                         "description": "Agents cannot be shared on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/approvals": {
+            "get": {
+                "description": "A run asks a person before a step that sends or deletes, and an agent step asks before each such call. The list holds your own requests and those of the projects shared with you whose step asks the project; with read access to the project you see a request and cannot answer it (can_answer false). Oldest first.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List the requests of automations that wait for you.",
+                "responses": {
+                    "200": {
+                        "description": "The requests that wait",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsApprovalList"
+                        }
+                    },
+                    "409": {
+                        "description": "Workflows are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/approvals/{id}/approve": {
+            "post": {
+                "description": "The first answer counts: a request someone answered first, that timed out, or whose run ended is 409. edited replaces the inputs of the step, or the arguments of the agent's call, when the step lets the approver edit (can_edit). An agent step then goes on: the agent makes the call it asked for.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Approve a request of an automation.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "approval id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "edited inputs",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsApprovalAnswer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answered request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsApproval"
+                        }
+                    },
+                    "400": {
+                        "description": "The edited inputs are not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "The project is shared with you read-only",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such request for you",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already answered, timed out or ended",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/approvals/{id}/reject": {
+            "post": {
+                "description": "The step does not run: it is skipped, or it gives its \"If rejected\" output when it has one. A rejected call of an agent ends its step the same way; the agent does not go on. The first answer counts.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Reject a request of an automation.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "approval id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answered request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsApproval"
+                        }
+                    },
+                    "403": {
+                        "description": "The project is shared with you read-only",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such request for you",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Already answered, timed out or ended",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/automations": {
+            "get": {
+                "description": "Every watch, webhook, event, schedule and file trigger of yours as one list, each with how it starts, what it does and its status. Proposals and reminders are not listed. Create and change an automation with the trigger routes.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List your automations.",
+                "responses": {
+                    "200": {
+                        "description": "Your automations, sorted by name",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationList"
+                        }
+                    },
+                    "409": {
+                        "description": "Triggers are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/automations/catalog": {
+            "get": {
+                "description": "The starts (on a schedule, a webhook call, a file, and the events of every installed add-on with their typed fields, setup and labels), the tools of the add-ons a step may call with their inputs, and your agents with what they take and give. The screens that build automations render from this list alone. lang (or Accept-Language) chooses the language of the labels.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List what an automation can be built from.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "language of the labels",
+                        "name": "lang",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The catalog",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationCatalog"
+                        }
+                    },
+                    "409": {
+                        "description": "Triggers are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/automations/catalog/describe": {
+            "post": {
+                "description": "For an event whose catalog entry says describes: the fields you defined in the add-on (such as the columns of a table) and the values of its setup choices (such as folders). setup holds the choices made so far. lang (or Accept-Language) chooses the language of the labels.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Ask an add-on for the fields and choices of one of its events.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "language of the labels",
+                        "name": "lang",
+                        "in": "query"
+                    },
+                    {
+                        "description": "the event and the choices made so far",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsEventDescribeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The fields and the choices",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsEventDescribe"
+                        }
+                    },
+                    "400": {
+                        "description": "No such add-on or event, or nothing to describe",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The event needs a connection that works, or triggers are off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The add-on did not answer",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/automations/import": {
+            "post": {
+                "description": "Makes the trigger and, when the file has steps, the workflow of an exported localai.automation/1 file, turned off. Permissions, delivery channels, connections and approvers are never taken from the file; a webhook gets a new address and secret (rotate it to see one). Agents are matched by name. setup gives the choices a watched add-on event needs on this server. At most 256 KiB.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Import an automation.",
+                "parameters": [
+                    {
+                        "description": "the file",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationImport"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "What was made",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationImported"
+                        }
+                    },
+                    "400": {
+                        "description": "Not an automation file, or this server refuses it",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -10346,11 +10787,11 @@
         },
         "/api/chats/projects/{id}/triggers": {
             "get": {
-                "description": "Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.",
+                "description": "Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). workflows are your automations with steps that belong to the project (project_id), as id, name, trigger_id and enabled. While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.",
                 "tags": [
                     "chats"
                 ],
-                "summary": "List the triggers of a project.",
+                "summary": "List the triggers and workflows of a project.",
                 "parameters": [
                     {
                         "type": "string",
@@ -12003,6 +12444,38 @@
                 }
             }
         },
+        "/api/chats/triggers/{id}/export": {
+            "get": {
+                "description": "The format is localai.automation/1: the start, and the steps when the trigger starts a workflow. It holds no secret, sample, run, permission, delivery channel, approver or connection; agents are named. Your instructions and fixed values are in it, so read it before you share it.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Export an automation by its trigger.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the trigger's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The file",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationFile"
+                        }
+                    },
+                    "404": {
+                        "description": "No such trigger",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/triggers/{id}/hook": {
             "post": {
                 "description": "Starts a run of an event trigger. Sign the body with the secret of the trigger (X-Webhook-Signature-V2 with X-Webhook-Timestamp, or X-Hub-Signature-256), or send the secret as a bearer value. An event that the trigger does not match answers 202 with no run.",
@@ -12241,9 +12714,102 @@
                 }
             }
         },
+        "/api/chats/triggers/{id}/sample": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read the test request of a webhook.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the trigger's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "none, waiting or received with the data",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTriggerSample"
+                        }
+                    },
+                    "404": {
+                        "description": "No such trigger",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The next authenticated call to the hook of the trigger within 10 minutes is kept as a sample and starts no run. The trigger must be on, as for any call.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Wait for a test request on a webhook.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the trigger's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Waiting",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTriggerSample"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a webhook",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such trigger",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Stop waiting for a test request and forget it.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the trigger's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Forgotten"
+                    },
+                    "404": {
+                        "description": "No such trigger",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/triggers/{id}/secret": {
             "post": {
-                "description": "Returns the new secret once. The old secret stops working at once, so update the sender before the next event. 400 when the trigger is not an event trigger.",
+                "description": "Returns the new secret once. The old secret stops working at once, so update the sender before the next event. Send {\"secret\": \"...\"} (16 to 255 printable characters) to use a secret from the sender. 400 when the trigger is not an event trigger.",
                 "tags": [
                     "chats"
                 ],
@@ -12255,6 +12821,14 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "a secret from the sender",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTriggerSecretWrite"
+                        }
                     }
                 ],
                 "responses": {
@@ -12505,6 +13079,567 @@
                     },
                     "404": {
                         "description": "Not a well-known file",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows": {
+            "get": {
+                "description": "A workflow is an automation with steps: a start, then agents, add-on tools, paths, messages and Inbox rows, joined by links that carry typed fields from one step to the next. It runs where the triggers run, so it needs the triggers feature.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List your workflows.",
+                "responses": {
+                    "200": {
+                        "description": "Your workflows, sorted by name",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowList"
+                        }
+                    },
+                    "409": {
+                        "description": "Workflows are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The new workflow is off, except the workflow of a trigger that is on: that one is turned on in the same save, or the save is 400 with its problems and nothing is stored, so the trigger never skips its events. Another workflow with problems is saved with them (turn it on when there are none); one whose graph cannot be stored (a loop, a link to a step that does not exist) is 400 with the problems. A trigger starts at most one workflow, and while it does, its events start the workflow instead of a chat.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Create a workflow.",
+                "parameters": [
+                    {
+                        "description": "the workflow",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowWrite"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "The saved workflow, with its problems",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowSaved"
+                        }
+                    },
+                    "400": {
+                        "description": "The workflow is not valid, or it has problems and its trigger is on",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowProblems"
+                        }
+                    },
+                    "409": {
+                        "description": "Workflows are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/check": {
+            "post": {
+                "description": "Answers the workflow as a save would (its problems, and for each step whether it asks first), and stores nothing. A graph that cannot be stored is 200 with fatal problems. id names the saved workflow that the body changes, if any. An editor calls it while a person edits.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Check a workflow without saving it.",
+                "parameters": [
+                    {
+                        "description": "the workflow",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowCheck"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The workflow as checked, not saved",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflow"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Workflows are off on this server",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/runs/{rid}": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read a run of a workflow with its steps.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "run id",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The run",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRunDetail"
+                        }
+                    },
+                    "404": {
+                        "description": "No such run of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/runs/{rid}/events": {
+            "get": {
+                "description": "Server-sent events, one \"event\" per entry of the live record of the run (run and step started, waiting, done, failed, retried, skipped, stopped), with its seq as the event id. They hold no content of the run: read the run for its inputs and outputs. The stream starts after the seq in after (or Last-Event-ID), from the first event without it, and ends after the last event of the run. A comment line is sent every 25 seconds.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Stream the events of a run of a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "run id",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "resume after this seq",
+                        "name": "after",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "resume after this seq (sent by a browser when it reconnects)",
+                        "name": "Last-Event-ID",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "An event stream",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRunEvent"
+                        }
+                    },
+                    "400": {
+                        "description": "The resume point is not a number",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such run of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/runs/{rid}/stop": {
+            "post": {
+                "description": "The steps that run are stopped, the chats of its agent steps too. A run that has ended stays as it is.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Stop a run of a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "run id",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Stopped"
+                    },
+                    "404": {
+                        "description": "No such run of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read a workflow with its problems.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The workflow",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflow"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Saves a new version. version must be the version you read; a workflow that changed meanwhile is 409. A workflow that was on is turned off when the new version has problems. The runs that go on keep their version.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Replace a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the workflow",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowWrite"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The saved workflow, with its problems",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowSaved"
+                        }
+                    },
+                    "400": {
+                        "description": "The workflow is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowProblems"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The workflow changed since you read it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Its runs that go on are stopped first. Its start trigger stays, and starts a chat again.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Delete a workflow with its runs.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/disable": {
+            "post": {
+                "description": "Its start trigger no longer starts it: the events of the trigger are skipped while the workflow is off. The runs that go on are not stopped.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Turn a workflow off.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Off"
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/enable": {
+            "post": {
+                "description": "A workflow with problems cannot be turned on: 400 with the problems.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Turn a workflow on.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "On"
+                    },
+                    "400": {
+                        "description": "The workflow has problems",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowProblems"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/export": {
+            "get": {
+                "description": "The same localai.automation/1 file as the export of a trigger, with the start of the workflow when it has one.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Export a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The file",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAutomationFile"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/run": {
+            "post": {
+                "description": "Starts a run of the current version with input as the received data, also while the workflow is off. The run is queued; follow it with the events of the run.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Run a workflow now.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the received data",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "The queued run",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRun"
+                        }
+                    },
+                    "400": {
+                        "description": "The workflow has problems",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowProblems"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "The received data is too large",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/runs": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List the runs of a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "at most this many runs (default 50, at most 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The runs, newest first",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowRunList"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/workflows/{id}/steps/{step}/test": {
+            "post": {
+                "description": "Runs the step once on inputs, or on the inputs of its last run, or on the examples of its fields. Nothing is kept and nothing is changed: a step that would write, send or delete says what it would do; an agent runs without the permission to send.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Test one step of a workflow.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "workflow id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "step id",
+                        "name": "step",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the inputs",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowStepTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the step gave",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowStepTest"
+                        }
+                    },
+                    "400": {
+                        "description": "The step has problems",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsWorkflowProblems"
+                        }
+                    },
+                    "404": {
+                        "description": "No such workflow of yours",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -17104,6 +18239,40 @@
                 }
             }
         },
+        "/api/models/updates/dismiss": {
+            "post": {
+                "description": "A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. When it cannot be adopted, or is not wanted, dismiss it: the answer of GET /api/models/updates then marks it dismissed and it never needs a person, so no page counts it. With dismissed false the listed models are tracked again (shown as unknown, ready to adopt). The list is kept on the server, in the models directory, so it survives a reload and applies to every browser and frontend. Only a model with no recorded origin can be dismissed; the others, and unknown names, are returned in skipped and the rest is still applied. Nothing is deleted and no model file changes.",
+                "tags": [
+                    "models"
+                ],
+                "summary": "Leave models untracked, or track them again",
+                "parameters": [
+                    {
+                        "description": "Names, and dismissed true or false",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelDismissRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The models that changed and the ones skipped",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelDismissResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "No names",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/models/upgrade/{name}": {
             "post": {
                 "description": "Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409; release the hold first. Nothing upgrades without this request.",
@@ -17316,7 +18485,7 @@
         },
         "/api/models/{name}/adopt": {
             "post": {
-                "description": "A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. Adopt records the gallery entry it came from, the files it has and what the gallery would write as its config, so the next check compares it like any other model. The model config on disk is not changed: a key changed by hand reads as an edit. Without a body the entry is found by the model's names, and only when exactly one gallery lists it; otherwise the answer lists the candidates (gallery@entry) and the request must name the gallery (and the entry). Refused with 409 when the model already records its origin, an upgrade runs, or more than one gallery matches; with 422 when the model has no record of a gallery install or no gallery entry matches.",
+                "description": "A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. Adopt records the gallery entry it came from, the files it has and what the gallery would write as its config, so the next check compares it like any other model. The model config on disk is not changed: a key changed by hand reads as an edit. Without a body the entry is found by the model's names, and only when exactly one gallery lists it; otherwise the answer lists the candidates (gallery@entry) and the request must name the gallery (and the entry). Refused with 409 when the model already records its origin, an upgrade runs, or more than one gallery matches; with 422 when the model has no record of a gallery install or no gallery entry matches. A refusal that a person can settle by naming the gallery and entry (more than one gallery matches, or none does) has code adopt_needs_input. The body takes gallery and entry: entry is the name of the entry in that gallery, and the pair is checked against the galleries configured now.",
                 "tags": [
                     "models"
                 ],
@@ -17352,13 +18521,13 @@
                         }
                     },
                     "409": {
-                        "description": "Already adopted, busy, or more than one candidate",
+                        "description": "Already adopted, busy, or more than one candidate (code adopt_needs_input, with candidates)",
                         "schema": {
                             "$ref": "#/definitions/schema.ModelUpgradeError"
                         }
                     },
                     "422": {
-                        "description": "No record of a gallery install, or no candidate",
+                        "description": "No record of a gallery install, or no candidate (code adopt_needs_input, with the entries that match the model's name, if any)",
                         "schema": {
                             "$ref": "#/definitions/schema.ModelUpgradeError"
                         }
@@ -26790,6 +27959,50 @@
                 }
             }
         },
+        "contract.EventField": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "description": "Description says in one sentence what the field holds.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.Localized"
+                        }
+                    ]
+                },
+                "example": {
+                    "description": "Example is a value of the declared type. A start without real data\nshows it, and the conformance suite checks it.",
+                    "type": "object"
+                },
+                "fields": {
+                    "description": "Fields are the fields of a record, or of each record of a list of\nrecords.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.EventField"
+                    }
+                },
+                "items": {
+                    "description": "Items is the type of the values of a list. A list of lists is not\nallowed.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "Label is the short translated name of the field.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.Localized"
+                        }
+                    ]
+                },
+                "path": {
+                    "description": "Path is a dot path into the payload. A field nested under a record is\nrelative to that record.",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "Type is one of FieldText, FieldNumber, FieldYesNo, FieldTime, FieldList\nand FieldRecord. A time is RFC 3339 text, or a date alone.",
+                    "type": "string"
+                }
+            }
+        },
         "contract.ExecutionDescriptor": {
             "type": "object",
             "properties": {
@@ -26865,6 +28078,20 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "contract.Localized": {
+            "type": "object",
+            "properties": {
+                "byLanguage": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "text": {
+                    "type": "string"
                 }
             }
         },
@@ -27223,6 +28450,13 @@
                     "description": "Description is plain text for the model.",
                     "type": "string"
                 },
+                "effects": {
+                    "description": "Effects say what a call does (feature level 21, see tooleffects.go):\nfor a tool that acts, any of EffectSends, EffectDeletes and\nEffectChanges, plus EffectReadsOutside; for a read tool,\nEffectReadsOutside or EffectReadsOwn. A tool that acts and declares no\neffects counts as one that may send or delete, so an unattended run\nasks a person before each call.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "enumerates": {
                     "description": "Enumerates marks a read tool that lists what the credential reaches, such\nas the repositories of a token. It names no resource, so the host cannot\nhold it to the person's list: it runs only for a binding whose list is\nthe wildcard * (see ConnectorKind.WildcardResources), and is refused for\nany other.",
                     "type": "boolean"
@@ -27235,6 +28469,10 @@
                         }
                     ]
                 },
+                "idempotent": {
+                    "description": "Idempotent says that a call made twice with the same idempotency key\n(Request.IdempotencyKey) acts once, so the host may retry a call whose\noutcome it does not know. Feature level 21.",
+                    "type": "boolean"
+                },
                 "inputSchema": {
                     "description": "InputSchema is the JSON schema of the arguments object. It is an\nobject schema with explicit properties, additionalProperties false at\nthe top level and the keywords the host allows only.",
                     "type": "object"
@@ -27246,6 +28484,13 @@
                 "name": {
                     "description": "Name is one of capabilities.tools.",
                     "type": "string"
+                },
+                "output": {
+                    "description": "Output declares the fields of the JSON object a call returns, in the\nformat of the fields of an event, so that an automation step can offer\nthem to the next steps. Feature level 21.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.EventField"
+                    }
                 },
                 "preparation": {
                     "description": "Preparation declares a host-only action that schedules work for a provider-local key.",
@@ -27390,14 +28635,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -27618,6 +28863,13 @@
                 "min": {
                     "type": "number"
                 },
+                "named": {
+                    "description": "Named are the named values of a string setting that otherwise takes\na whole number in Min..Max, such as auto or off. An editor shows them\nas choices next to a number box.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.Named"
+                    }
+                },
                 "option": {
                     "description": "Option is the option name for TargetOption flags. For raw passthrough\nflags it is the flag itself (for example \"-ot\").",
                     "type": "string"
@@ -27738,6 +28990,26 @@
                     "$ref": "#/definitions/enginesettings.MemoryKind"
                 },
                 "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "enginesettings.Named": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "Aliases are other spellings the backend reads as the same value.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "value": {
+                    "description": "Value is the text the setting stores, such as \"auto\" or \"0\".",
+                    "type": "string"
+                },
+                "word": {
+                    "description": "Word names the value in an editor: on, off, auto or the value itself.",
                     "type": "string"
                 }
             }
@@ -27900,7 +29172,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A switch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode, ProfileSetPlacement where the model is placed and\nProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -28178,6 +29450,109 @@
                     "type": "boolean"
                 }
             }
+        },
+        "fields.Op": {
+            "type": "string",
+            "enum": [
+                "exists",
+                "not_exists",
+                "is",
+                "is_not",
+                "contains",
+                "starts_with",
+                "matches",
+                "eq",
+                "ne",
+                "gt",
+                "ge",
+                "lt",
+                "le",
+                "is_yes",
+                "is_no",
+                "before",
+                "after",
+                "within_last",
+                "within_next",
+                "empty",
+                "count"
+            ],
+            "x-enum-comments": {
+                "Before": "time",
+                "Count": "the number of items, compared with Condition.Cmp",
+                "Empty": "list",
+                "Eq": "number",
+                "Is": "text",
+                "IsYes": "yes/no",
+                "Matches": "an RE2 pattern",
+                "WithinLast": "Value is a span: a Go duration or a number of days (\"3d\")"
+            },
+            "x-enum-descriptions": [
+                "",
+                "",
+                "text",
+                "",
+                "",
+                "",
+                "an RE2 pattern",
+                "number",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "yes/no",
+                "",
+                "time",
+                "",
+                "Value is a span: a Go duration or a number of days (\"3d\")",
+                "",
+                "list",
+                "the number of items, compared with Condition.Cmp"
+            ],
+            "x-enum-varnames": [
+                "Exists",
+                "NotExists",
+                "Is",
+                "IsNot",
+                "Contains",
+                "StartsWith",
+                "Matches",
+                "Eq",
+                "Ne",
+                "Gt",
+                "Ge",
+                "Lt",
+                "Le",
+                "IsYes",
+                "IsNo",
+                "Before",
+                "After",
+                "WithinLast",
+                "WithinNext",
+                "Empty",
+                "Count"
+            ]
+        },
+        "fields.Type": {
+            "type": "string",
+            "enum": [
+                "text",
+                "number",
+                "yesno",
+                "time",
+                "list",
+                "record",
+                "any"
+            ],
+            "x-enum-varnames": [
+                "Text",
+                "Number",
+                "YesNo",
+                "Time",
+                "List",
+                "Record",
+                "Any"
+            ]
         },
         "functions.Function": {
             "type": "object",
@@ -32088,6 +33463,10 @@
                     "description": "ConfigOnly is true when the update changes no file the upgrade must\ndownload: only the model config or the prompt templates.",
                     "type": "boolean"
                 },
+                "dismissed": {
+                    "description": "Dismissed is true when a person chose not to track this model (see\nService.SetDismissed). It is set only on a model that waits for an\nadoption, and such a model never needs a person.",
+                    "type": "boolean"
+                },
                 "editedKeys": {
                     "description": "EditedKeys are the keys of the model config a person changed since the\ninstall, by dotted path. Conflict marks the ones the update also\nchanges.",
                     "type": "array",
@@ -32322,6 +33701,13 @@
                 "loading_by": {
                     "description": "frontend ID that triggered loading",
                     "type": "string"
+                },
+                "memory_fit": {
+                    "description": "MemoryFit is what the backend's memory fit decided for this replica's\nload (the \"memory_fit\" object of the LoadModel result, JSON). Empty\nwhen the backend sent none. Written once the replica is loaded.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "model_name": {
                     "type": "string"
@@ -35970,6 +37356,13 @@
                     "description": "Binding is the ID of the messaging connection that a trigger belongs to\nwhen it was made without asking under that connection's approval. Such a\ntrigger stays within the acts the connection allows. Empty otherwise.",
                     "type": "string"
                 },
+                "conditions": {
+                    "description": "Conditions are the \"Only when…\" tests of an event trigger, and Fields\nthe data its owner says a webhook call sends.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCondition"
+                    }
+                },
                 "cost": {
                     "$ref": "#/definitions/schema.ChatsTriggerCost"
                 },
@@ -35992,6 +37385,12 @@
                 },
                 "event_type": {
                     "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsDataField"
+                    }
                 },
                 "folder": {
                     "type": "string"
@@ -36065,6 +37464,13 @@
                 "schedule": {
                     "type": "string"
                 },
+                "setup": {
+                    "description": "Setup are the choices of the start of an add-on event, by setup name.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "source": {
                     "description": "Source, EventType and Matches say which events an event trigger takes.\nHookPath is the path of its hook; add the address of the server.",
                     "type": "string"
@@ -36096,6 +37502,46 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/schema.ChatsAdminTrigger"
+                    }
+                }
+            }
+        },
+        "schema.ChatsAdminWorkflow": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "trigger_id": {
+                    "type": "string"
+                },
+                "updated": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsAdminWorkflowList": {
+            "type": "object",
+            "properties": {
+                "workflows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAdminWorkflow"
                     }
                 }
             }
@@ -36180,6 +37626,12 @@
                         "$ref": "#/definitions/schema.ChatsAgentFolder"
                     }
                 },
+                "gives": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentPort"
+                    }
+                },
                 "id": {
                     "type": "string"
                 },
@@ -36256,6 +37708,13 @@
                         "type": "string"
                     }
                 },
+                "takes": {
+                    "description": "Takes and Gives are what the agent takes and gives as a step of an\nautomation, in the field format of the automations catalog. An agent\nthat gives nothing declared gives one text, answer (its last reply);\ndeclared outputs are returned with the tool give_result.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentPort"
+                    }
+                },
                 "updated": {
                     "type": "string"
                 }
@@ -36295,6 +37754,38 @@
                 "sharing": {
                     "description": "Sharing says whether you can share the agent on this server.",
                     "type": "boolean"
+                }
+            }
+        },
+        "schema.ChatsAgentAutomation": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "trigger",
+                        "workflow"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "trigger_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsAgentAutomationList": {
+            "type": "object",
+            "properties": {
+                "automations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentAutomation"
+                    }
                 }
             }
         },
@@ -36634,6 +38125,49 @@
                 }
             }
         },
+        "schema.ChatsAgentPort": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "example": {
+                    "type": "object"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentPort"
+                    }
+                },
+                "items": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "path": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "number",
+                        "yesno",
+                        "time",
+                        "list",
+                        "record"
+                    ]
+                }
+            }
+        },
         "schema.ChatsAgentProjectRef": {
             "type": "object",
             "properties": {
@@ -36944,6 +38478,12 @@
                         "$ref": "#/definitions/schema.ChatsAgentFolderWrite"
                     }
                 },
+                "gives": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentPort"
+                    }
+                },
                 "instructions": {
                     "type": "string"
                 },
@@ -37018,6 +38558,111 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "takes": {
+                    "description": "Takes and Gives are the inputs and outputs of the agent as a step of an\nautomation (see ChatsAgent): at most 32 each, names without dots, types\ntext, number, yesno, time, list or record. A write without them keeps\nthe stored ones; an empty list clears them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAgentPort"
+                    }
+                }
+            }
+        },
+        "schema.ChatsApproval": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "description": "Answer is set in the answer to approve or reject: approved, rejected.",
+                    "type": "string"
+                },
+                "can_answer": {
+                    "description": "CanAnswer is false for a person who sees the project read-only.",
+                    "type": "boolean"
+                },
+                "can_edit": {
+                    "description": "CanEdit lets the approver change the inputs (or the arguments of the\ncall) before approving.",
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "inputs": {
+                    "description": "Inputs are the inputs of the step, or the arguments of the call. They\nare absent when the run keeps no details.",
+                    "type": "object"
+                },
+                "item": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "step",
+                        "agent_call"
+                    ]
+                },
+                "message": {
+                    "description": "Message is the message of the step's ask settings.",
+                    "type": "string"
+                },
+                "owner_name": {
+                    "description": "OwnerName is the name of the owner, for a request of a project that is\nshared with you.",
+                    "type": "string"
+                },
+                "run_id": {
+                    "type": "string"
+                },
+                "step_id": {
+                    "type": "string"
+                },
+                "step_title": {
+                    "type": "string"
+                },
+                "tool": {
+                    "description": "Tool is the tool an agent wants to call (kind agent_call).",
+                    "type": "string"
+                },
+                "who": {
+                    "description": "Who is who the step asks: owner, project.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "workflow_id": {
+                    "type": "string"
+                },
+                "workflow_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsApprovalAnswer": {
+            "type": "object",
+            "properties": {
+                "edited": {
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
+        "schema.ChatsApprovalList": {
+            "type": "object",
+            "properties": {
+                "approvals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsApproval"
+                    }
+                },
+                "approvals_off": {
+                    "description": "ApprovalsOff says that the approvals are off on this server, so new\nruns ask nobody.",
+                    "type": "boolean"
                 }
             }
         },
@@ -37045,6 +38690,345 @@
                 "version": {
                     "description": "Version is the version of the file that the message carried.",
                     "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsAutomation": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "description": "Acts are the action classes that a run with nobody present may use:\nact.files, act.addons, act.addons:\u003cid\u003e, act.send, act.spend. A run\nwithout any only reads.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "acts_held": {
+                    "description": "ActsHeld are the act.* names that apply to a run now: Acts within the\ngrants of the agent, plus act.files when the plan names a file it writes.\nReadOnly is true when a run can only read, and ReadOnlyWhy says why:\ndeclared (the proposal said so), binding (a connection in read only mode\nmade it), no_acts (it holds none) or agent (its agent holds none of them).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agent_id": {
+                    "type": "string"
+                },
+                "binding": {
+                    "description": "Binding is the ID of the messaging connection that a trigger belongs to\nwhen it was made without asking under that connection's approval. Such a\ntrigger stays within the acts the connection allows. Empty otherwise.",
+                    "type": "string"
+                },
+                "conditions": {
+                    "description": "Conditions are the \"Only when…\" tests of an event trigger, and Fields\nthe data its owner says a webhook call sends.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCondition"
+                    }
+                },
+                "cost": {
+                    "$ref": "#/definitions/schema.ChatsTriggerCost"
+                },
+                "daily_cap": {
+                    "type": "integer"
+                },
+                "delivery": {
+                    "description": "Delivery says where the answer of each run goes.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsTriggerDelivery"
+                        }
+                    ]
+                },
+                "does": {
+                    "type": "string",
+                    "enum": [
+                        "ask",
+                        "remind"
+                    ]
+                },
+                "effective_run_limit": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "event_type": {
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsDataField"
+                    }
+                },
+                "folder": {
+                    "type": "string"
+                },
+                "hook_path": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "last_done": {
+                    "type": "string"
+                },
+                "last_run": {
+                    "description": "LastRun is the newest run, if any, and LastDone the end of the newest\nrun that finished without an error.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsTriggerRun"
+                        }
+                    ]
+                },
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "min_gap_seconds": {
+                    "description": "MinGapSeconds is the shortest time between two runs of a file trigger.",
+                    "type": "integer"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "next_run": {
+                    "type": "string"
+                },
+                "plan": {
+                    "description": "Plan says what a run reads and writes and which Home widget shows the\nfile it writes; Cost what a run costs.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsTriggerPlan"
+                        }
+                    ]
+                },
+                "prompt": {
+                    "type": "string"
+                },
+                "quiet_seconds": {
+                    "type": "integer"
+                },
+                "read_only": {
+                    "type": "boolean"
+                },
+                "read_only_why": {
+                    "type": "string"
+                },
+                "run_limit": {
+                    "description": "RunLimit is the longest one run may take, as a duration such as 30m;\nempty means the administrator's run limit. EffectiveRunLimit is what\napplies now: the least of RunLimit and the administrator's limit.",
+                    "type": "string"
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "setup": {
+                    "description": "Setup are the choices of the start of an add-on event, by setup name.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "source": {
+                    "description": "Source, EventType and Matches say which events an event trigger takes.\nHookPath is the path of its hook; add the address of the server.",
+                    "type": "string"
+                },
+                "source_chat_id": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string",
+                    "enum": [
+                        "schedule",
+                        "file",
+                        "webhook",
+                        "watch",
+                        "event"
+                    ]
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "on",
+                        "paused",
+                        "needs_attention"
+                    ]
+                },
+                "summary": {
+                    "description": "Summary says when it runs in plain words. NextRun is set for a schedule\ntrigger that is on.",
+                    "type": "string"
+                },
+                "time_zone": {
+                    "type": "string"
+                },
+                "watch": {
+                    "description": "Watch is the reminder rule of a watch; absent on any other trigger.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsWatchRule"
+                        }
+                    ]
+                }
+            }
+        },
+        "schema.ChatsAutomationCatalog": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogAction"
+                    }
+                },
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogAgent"
+                    }
+                },
+                "limits": {
+                    "description": "Limits are the bounds the server checks on the steps of a workflow,\nso an editor offers no value it refuses.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAutomationLimits"
+                        }
+                    ]
+                },
+                "starts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogStart"
+                    }
+                }
+            }
+        },
+        "schema.ChatsAutomationFile": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "localai.automation/1"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "needs": {
+                    "$ref": "#/definitions/schema.ChatsAutomationFileNeeds"
+                },
+                "start": {
+                    "description": "Start is the trigger of the automation; absent for a workflow that\nonly runs by hand. Its agent_id is the name of an agent.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsTriggerWrite"
+                        }
+                    ]
+                },
+                "workflow": {
+                    "description": "Workflow is the steps of an automation with more than one; the agent of\nan agent step is the name of an agent.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsWorkflowWrite"
+                        }
+                    ]
+                }
+            }
+        },
+        "schema.ChatsAutomationFileNeeds": {
+            "type": "object",
+            "properties": {
+                "addons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ChatsAutomationImport": {
+            "type": "object",
+            "properties": {
+                "file": {
+                    "$ref": "#/definitions/schema.ChatsAutomationFile"
+                },
+                "setup": {
+                    "description": "Setup are the choices the start of a watched add-on event needs on this\nserver, such as one of your connections: the file has none.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ChatsAutomationImported": {
+            "type": "object",
+            "properties": {
+                "missing_addons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "missing_agents": {
+                    "description": "MissingAgents and MissingAddons are what the file needs and this\naccount does not have.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowProblem"
+                    }
+                },
+                "trigger_id": {
+                    "type": "string"
+                },
+                "workflow_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsAutomationLimits": {
+            "type": "object",
+            "properties": {
+                "each_cap": {
+                    "description": "EachCap is the most items a step runs for, once for each item.",
+                    "type": "integer"
+                },
+                "max_retries": {
+                    "description": "MaxRetries is the most times a failed step is tried again.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsAutomationList": {
+            "type": "object",
+            "properties": {
+                "approvals_off": {
+                    "description": "ApprovalsOff says that an administrator turned the approvals of the\nautomations off on this server: steps that would ask run without\nasking.",
+                    "type": "boolean"
+                },
+                "automations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAutomation"
+                    }
                 }
             }
         },
@@ -37321,6 +39305,221 @@
                 }
             }
         },
+        "schema.ChatsCatalogAction": {
+            "type": "object",
+            "properties": {
+                "addon": {
+                    "type": "string"
+                },
+                "addon_title": {
+                    "type": "string"
+                },
+                "approval": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "effects": {
+                    "description": "Effects are what the tool declares it does: sends, deletes, changes,\nreads_outside or reads_own. A tool that acts and declares none counts\nas one that may send or delete, and as one that reads outside content.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "idempotent": {
+                    "description": "Idempotent says that the add-on acts once for one step, however often\nthe step is tried.",
+                    "type": "boolean"
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "output": {
+                    "description": "Output are the fields of the result of a call, when the tool declares\nthem.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                }
+            }
+        },
+        "schema.ChatsCatalogAgent": {
+            "type": "object",
+            "properties": {
+                "addons": {
+                    "description": "Addons are the add-ons whose tools the agent may use. With the tools of\nActions they tell what an agent step can read, such as content that\nother people write.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "gives": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "takes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                }
+            }
+        },
+        "schema.ChatsCatalogChoice": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsCatalogField": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "example": {
+                    "type": "object"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                },
+                "items": {
+                    "description": "Items is the type of the values of a list.",
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsCatalogSetup": {
+            "type": "object",
+            "properties": {
+                "choices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogChoice"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "optional": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsCatalogStart": {
+            "type": "object",
+            "properties": {
+                "addon": {
+                    "type": "string"
+                },
+                "addon_title": {
+                    "type": "string"
+                },
+                "builtin": {
+                    "type": "boolean"
+                },
+                "describes": {
+                    "description": "Describes says that more fields or setup values come from\nPOST /api/chats/automations/catalog/describe.",
+                    "type": "boolean"
+                },
+                "detect": {
+                    "description": "Detect is emit (the add-on reports its own changes) or watch (the\nhost polls the add-on).",
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                },
+                "fields_version": {
+                    "type": "integer"
+                },
+                "icon": {
+                    "description": "Icon names an icon of the UI kit.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "Label is the name of the event in the language of the request.",
+                    "type": "string"
+                },
+                "lifecycle": {
+                    "type": "string"
+                },
+                "min_interval_seconds": {
+                    "type": "integer"
+                },
+                "setup": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogSetup"
+                    }
+                },
+                "type": {
+                    "description": "Type is the event type, such as \u003cadd-on\u003e.message.received.",
+                    "type": "string"
+                },
+                "watchable": {
+                    "description": "Watchable says that a watch (reminders for the items) can take it.",
+                    "type": "boolean"
+                }
+            }
+        },
         "schema.ChatsChatFile": {
             "type": "object",
             "properties": {
@@ -37474,6 +39673,52 @@
                 },
                 "total_chats": {
                     "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsCondition": {
+            "type": "object",
+            "properties": {
+                "cmp": {
+                    "description": "Cmp is the number operator that Count uses.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/fields.Op"
+                        }
+                    ]
+                },
+                "every": {
+                    "description": "Every makes an item operator on a list hold only when every item\nmatches (and the list is not empty). The default is any item.",
+                    "type": "boolean"
+                },
+                "ignore_case": {
+                    "description": "IgnoreCase applies to the text operators.",
+                    "type": "boolean"
+                },
+                "items": {
+                    "description": "Items is the type of the items of a list; empty: from each item.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/fields.Type"
+                        }
+                    ]
+                },
+                "op": {
+                    "$ref": "#/definitions/fields.Op"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "type": {
+                    "description": "Type is the declared type of the field. Empty: the type comes from the\nJSON value (a path that no declaration names).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/fields.Type"
+                        }
+                    ]
+                },
+                "value": {
+                    "type": "string"
                 }
             }
         },
@@ -39232,6 +41477,20 @@
                 }
             }
         },
+        "schema.ChatsDataField": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsDock": {
             "type": "object",
             "properties": {
@@ -39676,6 +41935,43 @@
                             "$ref": "#/definitions/schema.ChatsUsage"
                         }
                     ]
+                }
+            }
+        },
+        "schema.ChatsEventDescribe": {
+            "type": "object",
+            "properties": {
+                "choices": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/schema.ChatsCatalogChoice"
+                        }
+                    }
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCatalogField"
+                    }
+                }
+            }
+        },
+        "schema.ChatsEventDescribeRequest": {
+            "type": "object",
+            "properties": {
+                "addon": {
+                    "type": "string"
+                },
+                "setup": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "type": {
+                    "type": "string"
                 }
             }
         },
@@ -41747,6 +44043,30 @@
                     "items": {
                         "$ref": "#/definitions/schema.ChatsProjectTrigger"
                     }
+                },
+                "workflows": {
+                    "description": "Workflows are the automations with steps that belong to the project:\nits members may answer their approvals.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsProjectWorkflow"
+                    }
+                }
+            }
+        },
+        "schema.ChatsProjectWorkflow": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "trigger_id": {
+                    "type": "string"
                 }
             }
         },
@@ -43344,6 +45664,13 @@
                     "description": "Binding is the ID of the messaging connection that a trigger belongs to\nwhen it was made without asking under that connection's approval. Such a\ntrigger stays within the acts the connection allows. Empty otherwise.",
                     "type": "string"
                 },
+                "conditions": {
+                    "description": "Conditions are the \"Only when…\" tests of an event trigger, and Fields\nthe data its owner says a webhook call sends.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCondition"
+                    }
+                },
                 "cost": {
                     "$ref": "#/definitions/schema.ChatsTriggerCost"
                 },
@@ -43366,6 +45693,12 @@
                 },
                 "event_type": {
                     "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsDataField"
+                    }
                 },
                 "folder": {
                     "type": "string"
@@ -43435,6 +45768,13 @@
                 },
                 "schedule": {
                     "type": "string"
+                },
+                "setup": {
+                    "description": "Setup are the choices of the start of an add-on event, by setup name.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "source": {
                     "description": "Source, EventType and Matches say which events an event trigger takes.\nHookPath is the path of its hook; add the address of the server.",
@@ -43568,6 +45908,13 @@
                     "description": "Binding is the ID of the messaging connection that a trigger belongs to\nwhen it was made without asking under that connection's approval. Such a\ntrigger stays within the acts the connection allows. Empty otherwise.",
                     "type": "string"
                 },
+                "conditions": {
+                    "description": "Conditions are the \"Only when…\" tests of an event trigger, and Fields\nthe data its owner says a webhook call sends.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCondition"
+                    }
+                },
                 "cost": {
                     "$ref": "#/definitions/schema.ChatsTriggerCost"
                 },
@@ -43590,6 +45937,12 @@
                 },
                 "event_type": {
                     "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsDataField"
+                    }
                 },
                 "folder": {
                     "type": "string"
@@ -43662,6 +46015,13 @@
                 },
                 "secret": {
                     "type": "string"
+                },
+                "setup": {
+                    "description": "Setup are the choices of the start of an add-on event, by setup name.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "source": {
                     "description": "Source, EventType and Matches say which events an event trigger takes.\nHookPath is the path of its hook; add the address of the server.",
@@ -43941,7 +46301,37 @@
                 }
             }
         },
+        "schema.ChatsTriggerSample": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "data": {
+                    "type": "object"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "waiting",
+                        "received"
+                    ]
+                },
+                "until": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsTriggerSecret": {
+            "type": "object",
+            "properties": {
+                "secret": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsTriggerSecretWrite": {
             "type": "object",
             "properties": {
                 "secret": {
@@ -43963,6 +46353,26 @@
                     "description": "AgentID is optional. Model is needed when neither the agent nor the source\nchat names one.",
                     "type": "string"
                 },
+                "clear": {
+                    "description": "Clear names the fields that a replace empties, which an empty value\nwould keep: reads, writes and widget of the plan, and min_gap_seconds.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "reads",
+                            "writes",
+                            "widget",
+                            "min_gap_seconds"
+                        ]
+                    }
+                },
+                "conditions": {
+                    "description": "Conditions (at most 16) and Fields are for an event trigger. Left out\non an update, the trigger keeps them; an empty list removes them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsCondition"
+                    }
+                },
                 "daily_cap": {
                     "type": "integer"
                 },
@@ -43983,6 +46393,12 @@
                 },
                 "event_type": {
                     "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsDataField"
+                    }
                 },
                 "folder": {
                     "type": "string"
@@ -44027,8 +46443,19 @@
                 "schedule": {
                     "type": "string"
                 },
+                "secret": {
+                    "description": "Secret is a secret from the sender, 16 to 255 printable characters, for\na new event trigger. Left out, the server makes one. An update ignores\nit: use the secret route.",
+                    "type": "string"
+                },
+                "setup": {
+                    "description": "Setup are the choices of a start of an add-on event, by the setup name\nthe catalog gives (such as a connection or a folder). Left out on an\nupdate that keeps the event, the trigger keeps them.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "source": {
-                    "description": "Source, EventType and Matches are for an event trigger: the sender name\n(required), the event type (empty takes any), and up to 8 \"field=value\"\nmatches on the JSON payload. The secret is made by the server; a secret\nin the body is ignored.",
+                    "description": "Source, EventType and Matches are for an event trigger: the sender name\n(required; \"webhook\" takes any call to the hook), the event type (empty\ntakes any), and up to 8 \"field=value\" matches on the JSON payload.",
                     "type": "string"
                 },
                 "source_chat_id": {
@@ -44481,6 +46908,560 @@
                 "values": {
                     "type": "object",
                     "additionalProperties": {}
+                }
+            }
+        },
+        "schema.ChatsWorkflow": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "approvals_off": {
+                    "description": "ApprovalsOff says that an administrator turned the approvals off on\nthis server: a step whose approval is \"skipped\" runs without asking,\nand its run's events say so.",
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "description": "Enabled says that its start trigger starts it. A run by hand works\nwhile it is off.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keep_details_seconds": {
+                    "description": "KeepDetailsSeconds is how long the inputs and outputs of a run are\nkept: 0, 86400, 604800 or 2592000.",
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowLimits"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowLink"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowProblem"
+                    }
+                },
+                "project_id": {
+                    "description": "ProjectID is one of your projects. A step whose ask.who holds\n\"project\" asks everyone with write access to it.",
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowStep"
+                    }
+                },
+                "trigger_id": {
+                    "description": "TriggerID is the trigger that starts the workflow; empty: by hand only.",
+                    "type": "string"
+                },
+                "updated": {
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version goes up with every save; a run keeps the version it started\nwith. Send it back with a change: a change to an older version is 409.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsWorkflowAsk": {
+            "type": "object",
+            "properties": {
+                "can_edit": {
+                    "type": "boolean"
+                },
+                "if_no_answer": {
+                    "type": "string",
+                    "enum": [
+                        "skip",
+                        "stop"
+                    ]
+                },
+                "message": {
+                    "type": "string"
+                },
+                "on_reject_output": {
+                    "type": "string"
+                },
+                "wait_seconds": {
+                    "type": "integer"
+                },
+                "who": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "owner",
+                            "project"
+                        ]
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowCheck": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "keep_details_seconds": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowLimits"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowLink"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowStep"
+                    }
+                },
+                "trigger_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version is the version you read; 0 when you create.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsWorkflowEach": {
+            "type": "object",
+            "properties": {
+                "cap": {
+                    "type": "integer"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "on_fail": {
+                    "type": "string",
+                    "enum": [
+                        "continue",
+                        "stop"
+                    ]
+                },
+                "parallel": {
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsWorkflowLimits": {
+            "type": "object",
+            "properties": {
+                "max_parallel": {
+                    "type": "integer"
+                },
+                "max_steps_per_run": {
+                    "type": "integer"
+                },
+                "run_timeout_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsWorkflowLink": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "input": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWorkflowList": {
+            "type": "object",
+            "properties": {
+                "approvals_off": {
+                    "description": "ApprovalsOff says that the approvals are off on this server.",
+                    "type": "boolean"
+                },
+                "workflows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflow"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowProblem": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "fatal": {
+                    "type": "boolean"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "link": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWorkflowProblems": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/schema.APIError"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowProblem"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowRetry": {
+            "type": "object",
+            "properties": {
+                "attempts": {
+                    "type": "integer"
+                },
+                "backoff_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsWorkflowRun": {
+            "type": "object",
+            "properties": {
+                "by_hand": {
+                    "description": "ByHand is true for a run that a person started.",
+                    "type": "boolean"
+                },
+                "created": {
+                    "type": "string"
+                },
+                "ended": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "input": {
+                    "description": "Input is the received data, while the run keeps its details.",
+                    "type": "object"
+                },
+                "started": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "queued",
+                        "running",
+                        "waiting",
+                        "done",
+                        "failed",
+                        "skipped",
+                        "stopped"
+                    ]
+                },
+                "trigger_run_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "integer"
+                },
+                "workflow_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWorkflowRunDetail": {
+            "type": "object",
+            "properties": {
+                "run": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowRun"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowStepRun"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowRunEvent": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "object"
+                },
+                "seq": {
+                    "type": "integer"
+                },
+                "step_id": {
+                    "type": "string"
+                },
+                "ts": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWorkflowRunList": {
+            "type": "object",
+            "properties": {
+                "runs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowRun"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowRunRequest": {
+            "type": "object",
+            "properties": {
+                "input": {
+                    "description": "Input is the received data of the run: a JSON object.",
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
+        "schema.ChatsWorkflowSaved": {
+            "type": "object",
+            "properties": {
+                "workflow": {
+                    "$ref": "#/definitions/schema.ChatsWorkflow"
+                }
+            }
+        },
+        "schema.ChatsWorkflowStep": {
+            "type": "object",
+            "properties": {
+                "approval": {
+                    "description": "Approval is read only: asks (the owner turned the approval of the\nstep on: it asks a person before it runs; an agent step, before each\ncall that does not only read), skipped (its approval is on, but the\napprovals are off on this server) or none. Approvals are opt-in.",
+                    "type": "string",
+                    "enum": [
+                        "asks",
+                        "skipped",
+                        "none"
+                    ]
+                },
+                "ask": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowAsk"
+                },
+                "config": {
+                    "type": "object"
+                },
+                "config_version": {
+                    "type": "integer"
+                },
+                "each": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowEach"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "agent",
+                        "addon",
+                        "paths",
+                        "inbox",
+                        "send"
+                    ]
+                },
+                "retry": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowRetry"
+                },
+                "risky": {
+                    "description": "Risky is read only: the step can send or delete. It does not ask\nunless its approval is on; the editor warns when it also reads\noutside content.",
+                    "type": "boolean"
+                },
+                "time_limit_seconds": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "x": {
+                    "type": "number"
+                },
+                "y": {
+                    "type": "number"
+                }
+            }
+        },
+        "schema.ChatsWorkflowStepRun": {
+            "type": "object",
+            "properties": {
+                "attempt": {
+                    "type": "integer"
+                },
+                "chat_id": {
+                    "description": "ChatID is the chat of an agent step.",
+                    "type": "string"
+                },
+                "ended": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "input": {
+                    "type": "object"
+                },
+                "item": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "integer"
+                },
+                "output": {
+                    "type": "object"
+                },
+                "skip": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "started": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "step_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWorkflowStepTest": {
+            "type": "object",
+            "properties": {
+                "outputs": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "skip": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWorkflowStepTestRequest": {
+            "type": "object",
+            "properties": {
+                "inputs": {
+                    "description": "Inputs are the inputs of the step by name. Without them the step gets\nthe inputs of its last run, or the examples of its fields.",
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
+        "schema.ChatsWorkflowWrite": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "keep_details_seconds": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/schema.ChatsWorkflowLimits"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowLink"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWorkflowStep"
+                    }
+                },
+                "trigger_id": {
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version is the version you read; 0 when you create.",
+                    "type": "integer"
                 }
             }
         },
@@ -46276,6 +49257,108 @@
                 }
             }
         },
+        "schema.MemoryFit": {
+            "type": "object",
+            "properties": {
+                "auto_layers": {
+                    "description": "AutoLayers is true when gpu_layers was left unset, so the fit chose\nthe layer placement.",
+                    "type": "boolean"
+                },
+                "context_requested": {
+                    "type": "integer"
+                },
+                "context_size": {
+                    "description": "ContextSize is the context of the loaded model, ContextRequested the\none LocalAI asked for (0: the model's own).",
+                    "type": "integer"
+                },
+                "devices": {
+                    "description": "Devices lists the GPUs in order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.MemoryFitDevice"
+                    }
+                },
+                "expert_host_layers": {
+                    "description": "ExpertHostLayers is the number of GPU layers whose FFN or MoE expert\nweights stay in host memory.",
+                    "type": "integer"
+                },
+                "fit_stream": {
+                    "description": "FitStream is \"off\", \"auto\" or \"on\".",
+                    "type": "string"
+                },
+                "gpu_layers": {
+                    "description": "GPULayers of TotalLayers layers are on the GPUs. As in llama.cpp's\nlog, the output layer counts as one layer.",
+                    "type": "integer"
+                },
+                "host_weights_mib": {
+                    "description": "HostWeightsMiB is what the load needs in host memory (weights,\ncontext and compute buffers); RAMAvailMiB is the RAM available to the\nbackend (the smaller of MemAvailable and its cgroup's headroom). -1 or\nabsent: not measured or unknown.",
+                    "type": "integer"
+                },
+                "load_mode": {
+                    "description": "LoadMode, Repack and NoHost say how the weights were loaded.",
+                    "type": "string"
+                },
+                "moe_cache_auto": {
+                    "type": "boolean"
+                },
+                "moe_cache_host_mib": {
+                    "description": "MoECacheHostMiB is the host tier of the MoE cache, in MiB: the routed\nexperts stay in the model file and are read into this much pinned RAM\nas needed. Absent when off. NUbatch is the prompt ubatch fit_stream set\nfor it; absent when unchanged.",
+                    "type": "integer"
+                },
+                "moe_cache_mib": {
+                    "description": "MoECacheMiB is the GPU cache for MoE experts in host memory, in MiB;\nMoECacheAuto is true when fit_stream sized it.",
+                    "type": "integer"
+                },
+                "n_ubatch": {
+                    "type": "integer"
+                },
+                "no_host": {
+                    "type": "boolean"
+                },
+                "ram_avail_mib": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "description": "Reason is llama.cpp's message when the fit gave up, for example\n\"n_gpu_layers already set by user to 999, abort\".",
+                    "type": "string"
+                },
+                "repack": {
+                    "type": "boolean"
+                },
+                "status": {
+                    "description": "Status is \"off\" (the fit is disabled), \"unchanged\" (everything fits\nas requested), \"adjusted\" (the fit moved layers or experts to host\nmemory, or reduced the context), \"failed\" (the fit gave up and the\nload used the given values; Reason says why) or \"error\".",
+                    "type": "string"
+                },
+                "stream_reasons": {
+                    "description": "StreamReasons says why fit_stream changed what it changed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "streaming": {
+                    "description": "Streaming is true when the host weights do not fit in RAM and are\nread on demand from the mapped model file.",
+                    "type": "boolean"
+                },
+                "total_layers": {
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.MemoryFitDevice": {
+            "type": "object",
+            "properties": {
+                "expert_host_layers": {
+                    "type": "integer"
+                },
+                "layers": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.Message": {
             "type": "object",
             "properties": {
@@ -46470,6 +49553,44 @@
                 },
                 "object": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.ModelDismissRequest": {
+            "type": "object",
+            "properties": {
+                "dismissed": {
+                    "description": "Dismissed is true to leave them untracked and false to restore them.",
+                    "type": "boolean"
+                },
+                "names": {
+                    "description": "Names are the installed models to leave untracked, or to track again.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ModelDismissResponse": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "description": "Changed are the models whose flag is now as asked.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "dismissed": {
+                    "type": "boolean"
+                },
+                "skipped": {
+                    "description": "Skipped are the models that cannot be dismissed (they record a gallery\norigin, or are not installed) or that were not dismissed to restore.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -48824,6 +51945,14 @@
                 "id": {
                     "type": "string"
                 },
+                "memory_fit": {
+                    "description": "MemoryFit is what the backend's memory fit decided when it loaded the\nmodel (llama.cpp only). Absent when the backend sent none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.MemoryFit"
+                        }
+                    ]
+                },
                 "process": {
                     "description": "Process is the backend process serving the model on this host. Absent\nwhen the model has no local process (a distributed worker holds it) or\nthe process could not be read.",
                     "allOf": [
@@ -48997,8 +52126,66 @@
                 }
             }
         },
+        "schema.SystemOneQuestion": {
+            "type": "object",
+            "properties": {
+                "criteria": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "instr": {
+                    "type": "string"
+                },
+                "instructions": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.SystemOneRequest": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+                "images": {
+                    "description": "Images holds PNG/JPEG data URLs validated by the shared decision contract. RawMessage\ndistinguishes absence from explicit null and an empty array. Unsupported\nimage input must be rejected, never silently discarded.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "max_width": {
+                    "description": "MaxWidth is the maximum span width in tokens. Default 12.",
+                    "type": "integer"
+                },
+                "model": {
+                    "description": "Model names the NER model to use. Optional.",
+                    "type": "string"
+                },
+                "questions": {
+                    "description": "Questions maps question IDs to their definitions.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/schema.SystemOneQuestion"
+                    }
+                },
+                "state": {
+                    "description": "State is the text (or any JSON value) to extract from. A non-string\nvalue is rendered to its JSON representation before NER.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "threshold": {
+                    "description": "Threshold is the minimum entity confidence (0–1). Default 0.5.",
+                    "type": "number"
+                }
+            }
         },
         "schema.SystemOneResponse": {
             "type": "object",

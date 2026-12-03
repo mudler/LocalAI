@@ -21,7 +21,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 14,
+  "featureLevel": 19,
   "capabilities": {
     "tools": [
       "search-messages",
@@ -399,7 +399,482 @@
         "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다.",
         "id": "Izinkan agen Anda membaca email Anda, dan menyimpan draf serta mengirimnya dengan persetujuan Anda jika Anda mengizinkan. Anda memilih label yang dapat dijangkau."
       }
-    }
+    },
+    "hostOperations": {
+      "optional": [
+        "events.emit"
+      ]
+    },
+    "events": [
+      {
+        "type": "gmail.message.received",
+        "lifecycle": "occurred",
+        "label": {
+          "en": "A message arrives",
+          "it": "Arriva un messaggio",
+          "de": "Eine Nachricht trifft ein",
+          "es": "Llega un mensaje",
+          "fr": "Un message arrive",
+          "pt-BR": "Chega uma mensagem",
+          "zh-CN": "收到邮件",
+          "ko": "메일이 도착함",
+          "id": "Pesan masuk"
+        },
+        "icon": "mail",
+        "fieldsVersion": 1,
+        "fields": [
+          {
+            "path": "message.id",
+            "type": "text",
+            "label": {
+              "en": "Message ID",
+              "it": "ID del messaggio",
+              "de": "Nachrichten-ID",
+              "es": "ID del mensaje",
+              "fr": "ID du message",
+              "pt-BR": "ID da mensagem",
+              "zh-CN": "邮件 ID",
+              "ko": "메일 ID",
+              "id": "ID pesan"
+            },
+            "description": {
+              "en": "The ID of the message, for the tools that read it.",
+              "it": "L'ID del messaggio, per gli strumenti che lo leggono.",
+              "de": "Die ID der Nachricht für die Tools, die sie lesen.",
+              "es": "El ID del mensaje, para las herramientas que lo leen.",
+              "fr": "L'ID du message, pour les outils qui le lisent.",
+              "pt-BR": "O ID da mensagem, para as ferramentas que a leem.",
+              "zh-CN": "邮件的 ID，供读取它的工具使用。",
+              "ko": "메일을 읽는 도구에서 쓰는 ID입니다.",
+              "id": "ID pesan, untuk alat yang membacanya."
+            },
+            "example": "42"
+          },
+          {
+            "path": "message.thread",
+            "type": "text",
+            "label": {
+              "en": "Thread",
+              "it": "Conversazione",
+              "de": "Unterhaltung",
+              "es": "Conversación",
+              "fr": "Conversation",
+              "pt-BR": "Conversa",
+              "zh-CN": "会话",
+              "ko": "대화",
+              "id": "Utas"
+            },
+            "description": {
+              "en": "The ID of the conversation of the message.",
+              "it": "L'ID della conversazione del messaggio.",
+              "de": "Die ID der Unterhaltung der Nachricht.",
+              "es": "El ID de la conversación del mensaje.",
+              "fr": "L'ID de la conversation du message.",
+              "pt-BR": "O ID da conversa da mensagem.",
+              "zh-CN": "邮件所属会话的 ID。",
+              "ko": "메일이 속한 대화의 ID입니다.",
+              "id": "ID utas pesan ini."
+            },
+            "example": "abc@example.com"
+          },
+          {
+            "path": "message.from",
+            "type": "record",
+            "fields": [
+              {
+                "path": "name",
+                "type": "text",
+                "label": {
+                  "en": "Name",
+                  "it": "Nome",
+                  "de": "Name",
+                  "es": "Nombre",
+                  "fr": "Nom",
+                  "pt-BR": "Nome",
+                  "zh-CN": "姓名",
+                  "ko": "이름",
+                  "id": "Nama"
+                }
+              },
+              {
+                "path": "address",
+                "type": "text",
+                "label": {
+                  "en": "Address",
+                  "it": "Indirizzo",
+                  "de": "Adresse",
+                  "es": "Dirección",
+                  "fr": "Adresse",
+                  "pt-BR": "Endereço",
+                  "zh-CN": "地址",
+                  "ko": "주소",
+                  "id": "Alamat"
+                }
+              }
+            ],
+            "label": {
+              "en": "From",
+              "it": "Da",
+              "de": "Von",
+              "es": "De",
+              "fr": "De",
+              "pt-BR": "De",
+              "zh-CN": "发件人",
+              "ko": "보낸 사람",
+              "id": "Dari"
+            },
+            "description": {
+              "en": "The sender the message names. It can be forged.",
+              "it": "Il mittente indicato nel messaggio. Può essere falsificato.",
+              "de": "Der in der Nachricht genannte Absender. Er kann gefälscht sein.",
+              "es": "El remitente que indica el mensaje. Puede ser falso.",
+              "fr": "L'expéditeur indiqué par le message. Il peut être falsifié.",
+              "pt-BR": "O remetente indicado na mensagem. Pode ser falsificado.",
+              "zh-CN": "邮件中标明的发件人，可能是伪造的。",
+              "ko": "메일에 적힌 보낸 사람이며 위조될 수 있습니다.",
+              "id": "Pengirim yang disebut pesan. Bisa dipalsukan."
+            },
+            "example": {
+              "name": "Sam",
+              "address": "sam@example.com"
+            }
+          },
+          {
+            "path": "message.to",
+            "type": "list",
+            "items": "record",
+            "fields": [
+              {
+                "path": "name",
+                "type": "text",
+                "label": {
+                  "en": "Name",
+                  "it": "Nome",
+                  "de": "Name",
+                  "es": "Nombre",
+                  "fr": "Nom",
+                  "pt-BR": "Nome",
+                  "zh-CN": "姓名",
+                  "ko": "이름",
+                  "id": "Nama"
+                }
+              },
+              {
+                "path": "address",
+                "type": "text",
+                "label": {
+                  "en": "Address",
+                  "it": "Indirizzo",
+                  "de": "Adresse",
+                  "es": "Dirección",
+                  "fr": "Adresse",
+                  "pt-BR": "Endereço",
+                  "zh-CN": "地址",
+                  "ko": "주소",
+                  "id": "Alamat"
+                }
+              }
+            ],
+            "label": {
+              "en": "To",
+              "it": "A",
+              "de": "An",
+              "es": "Para",
+              "fr": "À",
+              "pt-BR": "Para",
+              "zh-CN": "收件人",
+              "ko": "받는 사람",
+              "id": "Kepada"
+            },
+            "description": {
+              "en": "The people the message is sent to.",
+              "it": "Le persone a cui è inviato il messaggio.",
+              "de": "Die Empfänger der Nachricht.",
+              "es": "Las personas a quienes se envía el mensaje.",
+              "fr": "Les destinataires du message.",
+              "pt-BR": "As pessoas para quem a mensagem foi enviada.",
+              "zh-CN": "邮件的收件人。",
+              "ko": "메일을 받는 사람들입니다.",
+              "id": "Orang yang dikirimi pesan."
+            },
+            "example": [
+              {
+                "name": "Sam",
+                "address": "sam@example.com"
+              }
+            ]
+          },
+          {
+            "path": "message.cc",
+            "type": "list",
+            "items": "record",
+            "fields": [
+              {
+                "path": "name",
+                "type": "text",
+                "label": {
+                  "en": "Name",
+                  "it": "Nome",
+                  "de": "Name",
+                  "es": "Nombre",
+                  "fr": "Nom",
+                  "pt-BR": "Nome",
+                  "zh-CN": "姓名",
+                  "ko": "이름",
+                  "id": "Nama"
+                }
+              },
+              {
+                "path": "address",
+                "type": "text",
+                "label": {
+                  "en": "Address",
+                  "it": "Indirizzo",
+                  "de": "Adresse",
+                  "es": "Dirección",
+                  "fr": "Adresse",
+                  "pt-BR": "Endereço",
+                  "zh-CN": "地址",
+                  "ko": "주소",
+                  "id": "Alamat"
+                }
+              }
+            ],
+            "label": {
+              "en": "Cc",
+              "it": "Cc",
+              "de": "Cc",
+              "es": "Cc",
+              "fr": "Cc",
+              "pt-BR": "Cc",
+              "zh-CN": "抄送",
+              "ko": "참조",
+              "id": "Cc"
+            },
+            "description": {
+              "en": "The people who get a copy.",
+              "it": "Le persone in copia.",
+              "de": "Die Empfänger in Kopie.",
+              "es": "Las personas en copia.",
+              "fr": "Les personnes en copie.",
+              "pt-BR": "As pessoas em cópia.",
+              "zh-CN": "收到抄送的人。",
+              "ko": "참조로 받는 사람들입니다.",
+              "id": "Orang yang menerima salinan."
+            },
+            "example": [
+              {
+                "name": "Sam",
+                "address": "sam@example.com"
+              }
+            ]
+          },
+          {
+            "path": "message.subject",
+            "type": "text",
+            "label": {
+              "en": "Subject",
+              "it": "Oggetto",
+              "de": "Betreff",
+              "es": "Asunto",
+              "fr": "Objet",
+              "pt-BR": "Assunto",
+              "zh-CN": "主题",
+              "ko": "제목",
+              "id": "Subjek"
+            },
+            "description": {
+              "en": "The subject of the message.",
+              "it": "L'oggetto del messaggio.",
+              "de": "Der Betreff der Nachricht.",
+              "es": "El asunto del mensaje.",
+              "fr": "L'objet du message.",
+              "pt-BR": "O assunto da mensagem.",
+              "zh-CN": "邮件的主题。",
+              "ko": "메일의 제목입니다.",
+              "id": "Subjek pesan."
+            },
+            "example": "Invoice for November"
+          },
+          {
+            "path": "message.date",
+            "type": "time",
+            "label": {
+              "en": "Date",
+              "it": "Data",
+              "de": "Datum",
+              "es": "Fecha",
+              "fr": "Date",
+              "pt-BR": "Data",
+              "zh-CN": "日期",
+              "ko": "날짜",
+              "id": "Tanggal"
+            },
+            "description": {
+              "en": "When the message was sent.",
+              "it": "Quando è stato inviato il messaggio.",
+              "de": "Wann die Nachricht gesendet wurde.",
+              "es": "Cuándo se envió el mensaje.",
+              "fr": "Quand le message a été envoyé.",
+              "pt-BR": "Quando a mensagem foi enviada.",
+              "zh-CN": "邮件的发送时间。",
+              "ko": "메일을 보낸 시각입니다.",
+              "id": "Kapan pesan dikirim."
+            },
+            "example": "2026-12-03T09:00:00Z"
+          },
+          {
+            "path": "message.snippet",
+            "type": "text",
+            "label": {
+              "en": "Snippet",
+              "it": "Anteprima",
+              "de": "Vorschau",
+              "es": "Vista previa",
+              "fr": "Aperçu",
+              "pt-BR": "Prévia",
+              "zh-CN": "摘要",
+              "ko": "미리보기",
+              "id": "Cuplikan"
+            },
+            "description": {
+              "en": "The first words of the message.",
+              "it": "Le prime parole del messaggio.",
+              "de": "Die ersten Wörter der Nachricht.",
+              "es": "Las primeras palabras del mensaje.",
+              "fr": "Les premiers mots du message.",
+              "pt-BR": "As primeiras palavras da mensagem.",
+              "zh-CN": "邮件开头的几句话。",
+              "ko": "메일의 첫 부분입니다.",
+              "id": "Kata-kata pertama pesan."
+            },
+            "example": "Here is the invoice we talked about."
+          },
+          {
+            "path": "message.labels",
+            "type": "list",
+            "items": "text",
+            "label": {
+              "en": "Labels",
+              "it": "Etichette",
+              "de": "Labels",
+              "es": "Etiquetas",
+              "fr": "Libellés",
+              "pt-BR": "Marcadores",
+              "zh-CN": "标签",
+              "ko": "라벨",
+              "id": "Label"
+            },
+            "description": {
+              "en": "The labels of the message.",
+              "it": "Le etichette del messaggio.",
+              "de": "Die Labels der Nachricht.",
+              "es": "Las etiquetas del mensaje.",
+              "fr": "Les libellés du message.",
+              "pt-BR": "Os marcadores da mensagem.",
+              "zh-CN": "邮件的标签。",
+              "ko": "메일의 라벨입니다.",
+              "id": "Label pesan."
+            },
+            "example": [
+              "INBOX"
+            ]
+          },
+          {
+            "path": "message.has_attachment",
+            "type": "yesno",
+            "label": {
+              "en": "Has attachment",
+              "it": "Ha allegati",
+              "de": "Hat Anhang",
+              "es": "Tiene adjunto",
+              "fr": "Avec pièce jointe",
+              "pt-BR": "Tem anexo",
+              "zh-CN": "有附件",
+              "ko": "첨부 파일 있음",
+              "id": "Ada lampiran"
+            },
+            "description": {
+              "en": "Whether the message has an attachment.",
+              "it": "Se il messaggio ha un allegato.",
+              "de": "Ob die Nachricht einen Anhang hat.",
+              "es": "Si el mensaje tiene un adjunto.",
+              "fr": "Si le message a une pièce jointe.",
+              "pt-BR": "Se a mensagem tem um anexo.",
+              "zh-CN": "邮件是否带有附件。",
+              "ko": "메일에 첨부 파일이 있는지 여부입니다.",
+              "id": "Apakah pesan memiliki lampiran."
+            },
+            "example": true
+          },
+          {
+            "path": "message.attachment_names",
+            "type": "list",
+            "items": "text",
+            "label": {
+              "en": "Attachment names",
+              "it": "Nomi degli allegati",
+              "de": "Namen der Anhänge",
+              "es": "Nombres de adjuntos",
+              "fr": "Noms des pièces jointes",
+              "pt-BR": "Nomes dos anexos",
+              "zh-CN": "附件名称",
+              "ko": "첨부 파일 이름",
+              "id": "Nama lampiran"
+            },
+            "description": {
+              "en": "The file names of the attachments.",
+              "it": "I nomi dei file allegati.",
+              "de": "Die Dateinamen der Anhänge.",
+              "es": "Los nombres de los archivos adjuntos.",
+              "fr": "Les noms des fichiers joints.",
+              "pt-BR": "Os nomes dos arquivos anexados.",
+              "zh-CN": "附件的文件名。",
+              "ko": "첨부 파일의 이름입니다.",
+              "id": "Nama berkas lampiran."
+            },
+            "example": [
+              "invoice.pdf"
+            ]
+          }
+        ],
+        "setup": [
+          {
+            "name": "connection",
+            "type": "connection",
+            "label": {
+              "en": "Connection",
+              "it": "Connessione",
+              "de": "Verbindung",
+              "es": "Conexión",
+              "fr": "Connexion",
+              "pt-BR": "Conexão",
+              "zh-CN": "连接",
+              "ko": "연결",
+              "id": "Koneksi"
+            }
+          },
+          {
+            "name": "label",
+            "type": "choice",
+            "label": {
+              "en": "Label",
+              "it": "Etichetta",
+              "de": "Label",
+              "es": "Etiqueta",
+              "fr": "Libellé",
+              "pt-BR": "Marcador",
+              "zh-CN": "标签",
+              "ko": "라벨",
+              "id": "Label"
+            },
+            "from": "describe"
+          }
+        ],
+        "detect": "watch",
+        "minIntervalSeconds": 60
+      }
+    ]
   },
   "i18n": {
     "it": {

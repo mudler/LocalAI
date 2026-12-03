@@ -55,6 +55,9 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 	p := principal(user)
 	keepOff, keepOn, keepGrants := a.BuiltinsOff == nil, a.BuiltinsOn == nil, a.Builtins == nil
 	keepConnections := a.Connections == nil
+	// A write without Takes or Gives keeps them: an older client must not
+	// break the automations that use the agent.
+	keepInputs, keepOutputs := a.Inputs == nil, a.Outputs == nil
 	// The resources are kept the same way: only a client that sends the field
 	// changes what the agent may use.
 	keepResources := a.Resources == nil
@@ -135,6 +138,12 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		}
 		// Likewise for the grants: a client that does not know them cannot
 		// widen or narrow the agent.
+		if keepInputs {
+			a.Inputs = old.Inputs
+		}
+		if keepOutputs {
+			a.Outputs = old.Outputs
+		}
 		if keepGrants {
 			a.Builtins = old.Builtins
 		}

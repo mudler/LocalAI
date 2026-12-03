@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/jobs"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The action policy of an unattended run (a trigger or an agent job). The
@@ -28,7 +29,7 @@ import (
 // unattended says whether a chat started by itself: no person watches it and
 // nobody can approve a step.
 func unattended(origin string) bool {
-	return origin == session.OriginTrigger || origin == session.OriginJob
+	return origin == session.OriginTrigger || origin == session.OriginJob || origin == session.OriginWorkflow
 }
 
 // actPolicy gives the rights of an unattended run, or false for a chat that a
@@ -62,6 +63,8 @@ func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builti
 			}
 		}
 		return builtins.ActPolicy{Held: ceiling}, true
+	case session.OriginWorkflow:
+		return s.workflowPolicy(ctx, rec, ceiling), true
 	}
 	if s.triggers == nil {
 		return builtins.ActPolicy{ReadOnly: true}, true
@@ -159,7 +162,29 @@ func withinCeiling(name string, ceiling []string) bool {
 
 // gateAct wraps a tool with the policy. The policy is checked at each call, so
 // a prompt cannot change the answer.
+//
+// In the chat of an agent step whose approval the owner turned on, a call of
+// a tool that does not only read also waits for a person's approval first
+// (holdCall): an MCP tool, a tool that
+// spends, a file write, a command. Their writes are not declared, so they
+// count as calls that may send or delete. gateActNoHold is for the few tools
+// whose effects the host knows and that need no approval.
 func (s *Service) gateAct(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+	t = s.gateActNoHold(rec, pol, t, req)
+	if heldInWorkflow(rec, req) {
+		t = s.holdCall(rec, pol, req, t)
+	}
+	return t
+}
+
+// heldInWorkflow says whether a call of req in the chat rec waits for a
+// person: in the chat of an agent step, every call that does not only read.
+func heldInWorkflow(rec session.ChatRecord, req builtins.ActTool) bool {
+	return rec.Origin == session.OriginWorkflow && !req.Read
+}
+
+// gateActNoHold is gateAct without the approval of an agent step's call.
+func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
 	if req.Name == "" {
 		req.Name = t.Name
 	}
@@ -185,9 +210,17 @@ func (s *Service) gateAct(rec session.ChatRecord, pol builtins.ActPolicy, t sess
 // gateAddonAct applies the policy to the tool of an add-on. The kind that the
 // add-on declared decides read or action, and a permission means the tool
 // acts outside LocalAI with a credential.
+//
+// In the chat of an agent step, a call of a tool that acts also waits for a
+// person's approval first (holdCall), as an add-on step does, unless the
+// tool declares effects that neither send nor delete.
 func (s *Service) gateAddonAct(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, d AddonTool) session.Tool {
-	return s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Read: !d.Action, Class: builtins.ClassAddons,
-		AddonID: d.AddonID, External: d.Permission != ""})
+	req := builtins.ActTool{Name: t.Name, Read: !d.Action, Class: builtins.ClassAddons,
+		AddonID: d.AddonID, External: d.Permission != ""}
+	if d.Action && !contract.EffectsSendOrDelete(contract.ToolKindAction, d.Effects) {
+		return s.gateActNoHold(rec, pol, t, req)
+	}
+	return s.gateAct(rec, pol, t, req)
 }
 
 // gateExternalAct applies the policy to tools that come from outside, such as
@@ -235,6 +268,11 @@ func (s *Service) gateBuiltinActs(ctx context.Context, rec session.ChatRecord, t
 	if !ok {
 		return tools
 	}
+	return s.gateBuiltinActsWith(rec, pol, tools)
+}
+
+// gateBuiltinActsWith is gateBuiltinActs with the policy of the run.
+func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPolicy, tools []session.Tool) []session.Tool {
 	out := make([]session.Tool, len(tools))
 	bashBy := providerOf(tools, commandTool)
 	for i, t := range tools {
@@ -249,8 +287,11 @@ func (s *Service) gateBuiltinActs(ctx context.Context, rec session.ChatRecord, t
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSpend})
 		case t.Name == SendMessageName && t.Provider == BuiltinProvider:
 			// Offered to a run only when it may send; checked again at each
-			// call, as a binding's approval can change during the run.
-			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSend})
+			// call, as a binding's approval can change during the run. In
+			// the chat of an agent step it writes only to the channels the
+			// owner approved (workflowSendTool), which needs no approval of
+			// its own.
+			out[i] = s.gateActNoHold(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSend})
 		case fileWriteTools[t.Name]:
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassFiles})
 		case t.Name == commandTool && t.Provider == BuiltinProvider:
@@ -278,6 +319,8 @@ func jobActTool(bashBy string) builtins.ActTool {
 // act.files and act.spend, in an add-on that add-on's act grant); list, read
 // and kill act on nothing new.
 func (s *Service) gateJobTool(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+	// In the chat of an agent step a job waits for a person first, as a call
+	// of bash does (gateAct).
 	gated := s.gateAct(rec, pol, t, req).Run
 	run := t.Run
 	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {

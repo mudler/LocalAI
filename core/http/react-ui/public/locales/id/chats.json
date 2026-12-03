@@ -886,6 +886,12 @@
         "dropped": "Pengingat untuk \"{{title}}\" dihapus bersama pantauannya.",
         "lastKnown": "Pengingat untuk \"{{title}}\" berikutnya dipasang: {{when}}. Ini waktu terakhir yang diketahui; perubahan item memasang yang berikutnya.",
         "seriesEnded": "Tidak ada waktu berikutnya untuk \"{{title}}\" yang diketahui, jadi sekarang tidak ada pengingat. Perubahan item memasang yang berikutnya."
+      },
+      "approval": {
+        "title": "{{workflow}} menunggu Anda",
+        "step": "{{step}}: setujui atau tolak sebelum berjalan.",
+        "agentCall": "{{step}}: agen ingin melakukan panggilan yang mengirim atau menghapus.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -930,7 +936,27 @@
     "openUpdates": "Buka Pembaruan",
     "updatesPending_one": "{{count}} pembaruan tersedia",
     "updatesPending_other": "{{count}} pembaruan tersedia",
-    "updatesNone": "Semuanya sudah terbaru"
+    "updatesNone": "Semuanya sudah terbaru",
+    "approvals": {
+      "title": "Menunggu Anda",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} ingin memakai {{tool}}",
+      "ofOwner": "Dibagikan oleh {{name}}",
+      "until": "Ditutup {{when}}",
+      "readOnly": "Anda bisa melihat permintaan ini, tetapi hanya orang yang bisa mengedit proyek yang dapat menjawabnya.",
+      "approve": "Setujui",
+      "approveEdited": "Setujui dengan perubahan",
+      "reject": "Tolak",
+      "edit": "Ubah dulu",
+      "badJson": "{{field}} tidak ditulis dengan benar. Periksa tanda kurung dan tanda kutipnya.",
+      "offTitle": "Persetujuan dimatikan di server ini.",
+      "offBody": "Administrator mematikannya: otomasi mengirim dan menghapus tanpa bertanya kepada siapa pun.",
+      "receipt": {
+        "approved": "Disetujui. Otomasi berlanjut.",
+        "rejected": "Ditolak. Langkah tidak dijalankan.",
+        "closed": "Seseorang sudah menjawab, atau permintaan sudah ditutup."
+      }
+    }
   },
   "change": {
     "loading": "Membaca perubahan pemicu...",
@@ -1739,6 +1765,8 @@
     "sourcePick": "Pilih add-on",
     "types": "Perubahan yang diikuti",
     "typesHelp": "Biarkan semua kosong untuk mengikuti setiap perubahan.",
+    "typeOneHelp": "Pilih satu perubahan. Satu otomatisasi hanya menerima satu.",
+    "typeAny": "Setiap perubahan",
     "offset": "Ingatkan saya",
     "none": "Tanpa pengingat bawaan",
     "atTime": "Tepat waktu",
@@ -1894,5 +1922,8 @@
       "held_one": "1 perubahan menunggu konfirmasi Anda",
       "held_other": "{{count}} perubahan menunggu konfirmasi Anda"
     }
+  },
+  "confirmDelete": {
+    "workflow": "Alur kerja, riwayat jalannya, dan pemicunya dihapus."
   }
 }

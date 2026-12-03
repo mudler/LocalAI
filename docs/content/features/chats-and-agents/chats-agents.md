@@ -91,7 +91,7 @@ the next turn is refused instead; it never falls back to all your files.
 ### Pages
 
 The Agents page (**Agents** in the sidebar, `/app/agents`) lists your agents with the chats that ran with
-each one, and links to the **Triggers** and the [**Tasks**]({{% relref "/features/chats-and-agents/agent-jobs" %}}).
+each one, and links to **Automations** and the [**Tasks**]({{% relref "/features/chats-and-agents/agent-jobs" %}}).
 A page for one agent (`/app/agents/{id}`) shows its definition, the triggers that
 start it and its run history from the server (the chats you had with it and the
 ones its triggers and connectors started). Create and edit an agent in a form of
@@ -113,8 +113,10 @@ curl -X POST .../api/chats -H 'Content-Type: application/json' -d '{"agent_id": 
 
 With authentication on, add `-H "Authorization: Bearer $API_KEY"` to each request.
 
+`takes` and `gives` are what the agent takes and gives as a step of a [workflow]({{% relref "/features/chats-and-agents/workflows" %}}): at most 32 fields each, as `{path, type, items, label, description, example, fields}`, with the types `text`, `number`, `yesno`, `time`, `list` and `record`. An agent with no `gives` gives its last answer as the text `answer`. On the agent's edit page, **In automations** edits both lists. The agent page lists the workflows with a step of the agent under **Used by automations**; `GET /api/chats/agents/{id}/automations` lists them, with the one-step automations that ask the agent. While any of them uses the agent, `DELETE /api/chats/agents/{id}` is refused with `409` (`agent_in_use`) unless it has `force=true`: the page shows the list and asks before it deletes.
+
 `GET`, `PUT` and `DELETE /api/chats/agents/{id}` read, replace and delete one.
-A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on` and the [connections](#connections-of-an-agent), which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
+A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on`, the [connections](#connections-of-an-agent) and `takes` and `gives`, which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
 definition from their next turn. Another user's agent is `404`, unless it is
 [shared with you](#share-an-agent): then you may read it and chat with it, and
 an edit, a delete or an export is `403`.
@@ -682,7 +684,7 @@ message as rules for the run. Treat it as text from whoever can write there.
 
 The answer of a run goes to the Inbox by default. A trigger that a messaging
 app proposed, or that you set to report to a connection, can send the answer to
-a chat or a channel of that connection instead. The Triggers page and the page
+a chat or a channel of that connection instead. The Automations page and the page
 of each trigger say where the runs report, under **Reports to**:
 
 | Shown | Meaning |
@@ -830,7 +832,7 @@ What a run holds:
   grants of its agent (`builtins`). A trigger without an agent has no ceiling but
   its own `acts`. Set `acts` in the body of `POST /api/chats/triggers` or
   `PUT /api/chats/triggers/{id}`: leave it out to keep the value, send `[]` to
-  clear it. The trigger form (the **Permissions** section on the Triggers page)
+  clear it. The trigger form (the **Permissions** section on the Automations page)
   edits the same list. A model can ask for `acts` only when it proposes a trigger
   (`propose_trigger` takes an optional `acts` list), and only for what its own
   agent holds; no tool changes the `acts` of a trigger afterwards. The proposal
@@ -860,7 +862,7 @@ agent, plus `act.files` for a plan that writes a file), `read_only` whether a ru
 can only read and `read_only_why` why: `no_acts` (it holds none), `agent` (its
 agent holds none of them), `declared` (the proposal said `read_only`) or `binding`
 (a connection in `auto_readonly` mode made it). A trigger that a connection made
-without asking also holds only the acts that its binding allows now, and `binding` gives the ID of that connection (it is left out for other triggers). The Triggers page shows the same:
+without asking also holds only the acts that its binding allows now, and `binding` gives the ID of that connection (it is left out for other triggers). The Automations page shows the same:
 a "Read only" mark on each row, and the reason on the trigger.
 
 A refused tool stays in the tool list and answers with one plain sentence instead
@@ -903,7 +905,7 @@ folder, like every chat of the agent:
 - In a chat with the agent, the trigger tools name folders as the chat does
   (`/In` and `/workspace/home/In` are `In` in the agent's folder) and refuse a
   folder outside it. `list_triggers`, `update_trigger` and `delete_trigger`
-  see only the triggers of that agent; change the others on the Triggers page.
+  see only the triggers of that agent; change the others on the Automations page.
 
 The folder is looked up at every save and every run, so all frontends of a
 cluster apply the same rule (stateless per request).
@@ -968,7 +970,7 @@ composer before you start the chat to have none from the first message.
 
 In a chat, the model can propose a trigger with `propose_trigger` and list yours
 with `list_triggers`. A proposal is not active and runs nothing. It waits for you
-in the chat and on the Triggers page (`/app/triggers`, `GET /api/chats/triggers/proposals`, with
+in the chat and on the Automations page (`/app/automations`, `GET /api/chats/triggers/proposals`, with
 `?chat={id}` for the ones made in one chat). Change it first if you want
 (`PUT .../proposals/{id}` with the same body as a trigger; it stays a proposal),
 then confirm it (`POST .../proposals/{id}/confirm`, with your `time_zone` when it
@@ -990,14 +992,14 @@ in another browser and on every frontend of a cluster.
   at 09:00 (Europe/Rome)"), the name of the trigger, its next run, **View
   trigger** (the trigger has the proposal's id) and **Undo**.
 - **Undo** (`POST .../proposals/{id}/undo`) switches the trigger off and removes it
-  from the Triggers page. The proposal stays as an undone record, and **Schedule
+  from the Automations page. The proposal stays as an undone record, and **Schedule
   it again** (`POST .../proposals/{id}/reopen`) makes it wait for your answer
   again. Undo is refused with `409` once the trigger ran (a run started by hand
-  counts) or you edited or switched it on the Triggers page; the receipt then
+  counts) or you edited or switched it on the Automations page; the receipt then
   tells you to remove it there. The response carries `can_undo` and `undo_blocked`
   (`ran` or `edited`).
 - **Declined** leaves a quiet one-line receipt with **Restore**.
-- A trigger you delete on the Triggers page ends the receipt: the card says the
+- A trigger you delete on the Automations page ends the receipt: the card says the
   trigger was removed (`404`).
 
 At the start of its next turn the model is told what became of the triggers it
@@ -1009,7 +1011,7 @@ of 10 waiting proposals or 50 triggers.
 A schedule trigger runs at most once every 5 minutes, however it is made. A
 shorter one (for example `* * * * *`, every minute) is refused with the reason,
 and the model is told to propose a slower one. An edit of the proposal keeps the
-same floor, and so do the Triggers page and the REST API when you create a
+same floor, and so do the Automations page and the REST API when you create a
 trigger or change its schedule. A trigger that was saved with a shorter schedule
 before this floor keeps running; you can rename it or edit its prompt, and only
 a change of its schedule is checked.
@@ -1025,7 +1027,11 @@ limit when there is one (and the lower limit that applies if the administrator
 set one) and how to stop it.
 When you create a trigger whose plan names a widget, LocalAI writes the
 trigger's id into that widget as `trigger`, so the widget can show when it runs.
-A form that edits a trigger and does not send the plan keeps it.
+A form that edits a trigger and does not send the plan keeps it. An empty field
+of the plan, or an empty `min_gap_seconds`, also keeps the saved value; to empty
+one, name it in `clear`, such as `"clear": ["reads", "min_gap_seconds"]`
+(`reads`, `writes`, `widget` or `min_gap_seconds`). The automation editor does
+this for the fields you clear under **Advanced settings**.
 
 ### Changes from a chat
 
@@ -1065,7 +1071,7 @@ After you apply a change the card is a receipt with **Undo** for one day.
 restores the trigger with the same id and settings; its run history is not
 restored, and the chats of its runs were never removed. **Undo** is refused
 (`409`, with the reason) after the day, when the trigger was changed on the
-Triggers page since, or, for a delete, when you already have 50 triggers. A
+Automations page since, or, for a delete, when you already have 50 triggers. A
 change that waits cannot apply once the trigger was changed or removed after
 the model asked for it: the card says so and keeps only **Dismiss**.
 

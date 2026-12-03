@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 18.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 21.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -108,6 +108,12 @@ level**: one integer that counts the additive manifest features it understands.
   See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}).
 - Level 18 adds `ui.setup`: the page of the add-on that sets up the server.
   See [Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}).
+- Level 19 adds typed events: the lifecycle `occurred` and `icon`, `hint`, `fieldsVersion`,
+  `fields`, `dynamicFields`, `setup`, `detect` and `minIntervalSeconds` on `capabilities.events[]`.
+  See [Typed events]({{% relref "/addons/contract-reference/host-operations#typed-events-feature-level-19" %}}).
+- Level 20 adds `data` (see [Cache folders](#cache-folders)).
+- Level 21 adds `effects`, `output` and `idempotent` on a tool definition, `capabilities.subscribes` and the
+  `events.deliver` op. See [What a tool does, and subscriptions]({{% relref "/addons/contract-reference/host-operations#what-a-tool-does-and-subscriptions-feature-level-21" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -167,6 +173,31 @@ copy of a file), it asks `env.Request.KeepsContent()`. It is false for `zero-ret
 the add-on skips the write and says so in its answer instead of claiming it saved
 something. Deleting is always allowed. `memory-off` keeps the long-term memory of the
 host out of the chat, and an add-on may still keep what the person asked for.
+
+### Cache folders
+
+An add-on can name folders of its data directory that hold only files it can make again,
+such as trees it unpacks from files it keeps or programs it copies from its package:
+
+```json
+"featureLevel": 20,
+"data": {"cache": ["runsc", "unpacked"]}
+```
+
+A backup of the add-on's data does not copy, hash or verify these folders, and they do
+not count in the free-space check. This keeps a backup short, and the add-on is stopped for
+less time during an upgrade. A restore, and the rollback of a failed upgrade, gives each
+folder back empty. The add-on must cope with an empty or missing cache folder and fill it
+again. Use `data.cache` only for files that are safe to lose.
+
+Each entry is a path relative to the data directory: slash-separated ASCII letters,
+digits, `_`, `.` and `-`, at most 256 bytes, with no empty, `.` or `..` segment and no
+leading or trailing slash. Absolute paths, backslashes and drive letters are refused. An
+entry must not repeat another or lie inside another, and there are at most 16 entries.
+The check is lexical. The host never follows a symbolic link at a cache path: a backup
+skips a link, and a restore creates a real, empty folder. An empty list is valid and
+leaves out nothing. The host takes the list from the package that wrote the data, so the
+first upgrade to a package that adds the field still copies everything once.
 
 ### Translated text
 

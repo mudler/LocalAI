@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 // NewStore returns an empty store. Each spec calls it once; clean up with
@@ -28,6 +29,8 @@ func sample(id, principal, name string) agents.Agent {
 		Network: "registries", SandboxProfile: "media", Memory: agents.MemoryMineAndOwn, MemorySave: agents.MemorySaveAlways, BuiltinsOff: []string{"triggers", "web"}, BuiltinsOn: []string{"saved_agents"}, Builtins: []string{"memory.write", "skills.write"},
 		Connections: connsets.Sets{"tracker": {"b-work", "b-home"}},
 		Resources:   resourcesets.Sets{"tables": {{ID: "db-one", Mode: "read"}, {ID: "db-two", Mode: "write"}}}, Created: now, Updated: now,
+		Inputs:  []fields.Field{{Path: "mail", Type: fields.Record, Fields: []fields.Field{{Path: "subject", Type: fields.Text}}}},
+		Outputs: []fields.Field{{Path: "label", Type: fields.Text, Label: map[string]string{"en": "Label"}}, {Path: "urgent", Type: fields.YesNo}},
 	}
 }
 
@@ -49,6 +52,8 @@ func Run(newStore NewStore) {
 		Expect(strings.Join(got.Skills, ",")).To(Equal("review"))
 		Expect(got.Network).To(Equal("registries"))
 		Expect(got.SandboxProfile).To(Equal("media"))
+		Expect(got.Inputs).To(Equal(a.Inputs))
+		Expect(got.Outputs).To(Equal(a.Outputs))
 		Expect(got.Memory).To(Equal("mine_and_own"))
 		Expect(got.MemorySave).To(Equal("always"))
 		Expect(got.BuiltinsOff).To(Equal([]string{"triggers", "web"}))

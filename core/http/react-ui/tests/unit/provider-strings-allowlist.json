@@ -34,5 +34,8 @@
   "addons:plugins.marketplaces.sourceHelp": "GitHub as the git host that the owner/repo form of a marketplace source points at; the service, not the GitHub add-on",
   "addons:plugins.update.codeItemsBody": "the Sandbox add-on is where plugin code runs, and only there (plugins spec, section 13): the person must know which add-on runs it",
   "chat:privacy.reason.web": "the web (the internet) as a noun: the row of the built-in web search tools in the privacy panel",
-  "chat:privacy.reason.noToolsDetail": "the web (the internet) as a noun: web search is the built-in tool group, whoever serves it"
+  "chat:privacy.reason.noToolsDetail": "the web (the internet) as a noun: web search is the built-in tool group, whoever serves it",
+  "agents:automations.caller.repohook.text": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on",
+  "agents:automations.caller.repohook.title": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on",
+  "agents:automations.setup.repoNote": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on"
 }

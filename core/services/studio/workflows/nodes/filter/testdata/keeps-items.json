@@ -1,0 +1,13 @@
+{
+  "name": "a list keeps only the items that match, and their count",
+  "config": {
+    "items": "result.messages",
+    "when": [{"path": "from.address", "type": "text", "op": "contains", "value": "@example.com", "ignore_case": true}]
+  },
+  "in": {"result": {"messages": [
+    {"id": "1", "from": {"address": "Sam@Example.com"}},
+    {"id": "2", "from": {"address": "spam@other.org"}},
+    {"id": "3", "from": {"address": "ann@example.com"}}
+  ]}},
+  "out": {"items": [{"id": "1", "from": {"address": "Sam@Example.com"}}, {"id": "3", "from": {"address": "ann@example.com"}}], "count": 2}
+}

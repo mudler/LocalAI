@@ -23,9 +23,9 @@ test.describe('Reports to', () => {
     await expect(row(page, 'Connection deleted').getByTestId('reports-to-problem')).toContainText('Connection deleted')
   })
 
-  test('the trigger page shows the destination, the mode, the fallback and a link to the connections', async ({ page }) => {
+  test('the editor shows the destination, the mode, the fallback and a link to the connections', async ({ page }) => {
     await installAgents(page, { triggers: REPORT_TRIGGERS, runs: {} })
-    await page.goto('/app/triggers/d4')
+    await page.goto('/app/automations/d4')
     const facts = page.getByTestId('task-reports')
     await expect(facts).toContainText('Channel Alerts')
     await expect(facts).toContainText('Only when a run fails')
@@ -33,7 +33,7 @@ test.describe('Reports to', () => {
     await expect(facts).toContainText('reports go to the Inbox')
     await expect(facts.getByRole('link', { name: 'Manage connection' })).toHaveAttribute('href', /connectors\?tab=messaging/)
 
-    await page.goto('/app/triggers/d1')
+    await page.goto('/app/automations/d1')
     await expect(page.getByTestId('task-reports')).toContainText('Inbox')
     await expect(page.getByTestId('task-reports').getByRole('link')).toHaveCount(0)
   })

@@ -29,7 +29,7 @@ export interface ServerOption {
 
 export type SettingType = 'bool' | 'int' | 'float' | 'text' | 'url' | 'hostport' | 'dur' | 'size' | 'enum' | 'list' | 'json' | 'file' | 'dir' | 'secret' | 'managed'
 
-export type SettingWarning = 'csrf' | 'public' | 'noscan' | 'opaque' | 'getexempt' | 'evict' | 'sharedcache' | 'hostexec' | 'blanket'
+export type SettingWarning = 'csrf' | 'public' | 'noscan' | 'opaque' | 'getexempt' | 'evict' | 'sharedcache' | 'hostexec' | 'blanket' | 'noapproval'
 
 export type SettingCategory = 'access' | 'signin' | 'models' | 'performance' | 'chats' | 'addons' | 'knowledge' | 'storage' | 'diagnostics'
 

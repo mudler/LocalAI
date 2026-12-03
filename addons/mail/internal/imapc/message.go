@@ -73,6 +73,12 @@ func (s *Session) Get(ctx context.Context, folder string, uid uint32) (Message, 
 	if err := s.selectRO(ctx, folder); err != nil {
 		return Message{}, err
 	}
+	return s.get(ctx, uid, MaxRawBodyPart)
+}
+
+// get reads a message of the selected folder, with at most partSize bytes of
+// each text part.
+func (s *Session) get(ctx context.Context, uid uint32, partSize int64) (Message, error) {
 	refs := &imap.FetchItemBodySection{Specifier: imap.PartSpecifierHeader, HeaderFields: []string{"References"}, Peek: true}
 	_, buf, env, flags, bs, err := s.fetchOne(ctx, uid, &imap.FetchOptions{Envelope: true, Flags: true, BodyStructure: &imap.FetchItemBodyStructure{}, BodySection: []*imap.FetchItemBodySection{refs}})
 	if err != nil {
@@ -104,8 +110,8 @@ func (s *Session) Get(ctx context.Context, folder string, uid uint32) (Message, 
 	}
 	var items []*imap.FetchItemBodySection
 	for _, p := range body {
-		items = append(items, &imap.FetchItemBodySection{Part: p.Path, Peek: true, Partial: &imap.SectionPartial{Offset: 0, Size: MaxRawBodyPart}})
-		if p.Size > MaxRawBodyPart {
+		items = append(items, &imap.FetchItemBodySection{Part: p.Path, Peek: true, Partial: &imap.SectionPartial{Offset: 0, Size: partSize}})
+		if int64(p.Size) > partSize {
 			m.PartCut = true
 		}
 	}
