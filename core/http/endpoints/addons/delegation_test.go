@@ -23,6 +23,8 @@ var _ = Describe("the delegation routes", func() {
 		store delegations.Store
 		e     *echo.Echo
 		deps  DelegationDeps
+		// ag1 is what the tools and the grants of the agent "ag1" are now.
+		ag1 AgentToolChoices
 	)
 	owner := auth.AddonLocalOwnerID
 	build := func() {
@@ -65,18 +67,22 @@ var _ = Describe("the delegation routes", func() {
 				}
 				return []DelegationAgentOption{{ID: "ag1", Name: "Researcher"}, {ID: "ag2", Name: "Writer"}}, nil
 			},
-			AgentTools: func(_ context.Context, o, ag string) ([]string, error) {
+			AgentTools: func(_ context.Context, o, ag string) (AgentToolChoices, error) {
 				switch {
 				case o != owner:
-					return nil, ErrNoAgent
+					return AgentToolChoices{}, ErrNoAgent
 				case ag == "ag1":
-					return []string{"crm_lookup", "web_search"}, nil
+					return ag1, nil
 				case ag == "ag2":
-					return []string{"write_file"}, nil
+					return AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Source: "host", Hash: "w"}}}, nil
 				}
-				return nil, ErrNoAgent
+				return AgentToolChoices{}, ErrNoAgent
 			},
 		}
+		ag1 = AgentToolChoices{Acts: []string{"act.spend"}, Tools: []DelegationToolOption{
+			{Name: "crm_lookup", Writes: true, Source: "mcp:m:crm:d1", Hash: "c1"},
+			{Name: "web_search", Source: "host", Hash: "s1"},
+		}}
 		build()
 	})
 	req := func(method, id, body string, mod ...func(*http.Request)) (int, DelegationResponse, string) {
@@ -147,14 +153,19 @@ var _ = Describe("the delegation routes", func() {
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, r)
 		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
-		Expect(out.ToolChoices).To(Equal([]string{"crm_lookup", "web_search"}))
+		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{{Name: "crm_lookup", Writes: true}, {Name: "web_search"}}), "the source stays on the server")
+		Expect(rec.Body.String()).NotTo(ContainSubstring("mcp:m:crm"))
 
 		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["web_search"]}`)
 		Expect(code).To(Equal(200), body)
 		Expect(out.Agent).To(Equal("ag1"))
 		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
-		Expect(out.ToolChoices).To(Equal([]string{"crm_lookup", "web_search"}))
+		Expect(out.ToolChoices).To(HaveLen(2))
+		Expect(out.Reconfirm).To(BeFalse())
 		Expect(contract.ValidDelegationID(out.Delegation)).To(BeTrue())
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.AgentTools).To(Equal([]delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s1"}}))
+		Expect(d.AgentActs).To(Equal([]string{"act.spend"}))
 
 		// An agent that was deleted shows as gone.
 		deps.Agents = func(context.Context, string) ([]DelegationAgentOption, error) {
@@ -167,6 +178,39 @@ var _ = Describe("the delegation routes", func() {
 		code, out, _ = req(http.MethodPut, "runner", `{}`)
 		Expect(code).To(Equal(200))
 		Expect(out.Delegation).To(BeEmpty(), "taking the agent back takes back the delegation")
+	})
+
+	It("asks the caller to confirm again when an allowed tool changed or the agent gained a grant", func() {
+		code, _, body := req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"]}`)
+		Expect(code).To(Equal(200), body)
+
+		// Another server now serves crm_lookup: it is a different tool.
+		ag1.Tools[0].Source = "mcp:m:crm,other:d1"
+		_, out, _ := req(http.MethodGet, "runner", "")
+		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
+		Expect(out.ToolsChanged).To(Equal([]string{"crm_lookup"}))
+		Expect(out.Reconfirm).To(BeTrue())
+		ag1.Tools[0].Source = "mcp:m:crm:d1"
+
+		// The definition of web_search changed.
+		ag1.Tools[1].Hash = "s2"
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.ToolsChanged).To(Equal([]string{"web_search"}))
+		Expect(out.Reconfirm).To(BeTrue())
+
+		// Saving again takes the tool as it is now.
+		code, out, _ = req(http.MethodPut, "runner", `{"agent":"ag1","agentTools":["crm_lookup","web_search"]}`)
+		Expect(code).To(Equal(200))
+		Expect(out.Reconfirm).To(BeFalse())
+		Expect(out.ToolsChanged).To(BeEmpty())
+
+		// A grant the agent gains later.
+		ag1.Acts = append(ag1.Acts, "act.send")
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.Reconfirm).To(BeTrue())
+		Expect(out.AgentTools).To(HaveLen(2))
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.AgentActs).To(Equal([]string{"act.spend"}), "until the caller saves again")
 	})
 
 	DescribeTable("refuses an agent or a tool that is not the caller's to give, and stores nothing",

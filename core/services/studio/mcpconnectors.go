@@ -33,6 +33,9 @@ type ModelMCPServer struct {
 	Name string
 	// Auto says that a chat with no agent uses it by itself.
 	Auto bool
+	// Digest changes when the model's MCP configuration changes. Empty when
+	// it is not known.
+	Digest string
 }
 
 // ErrBadMCPSwitch means a switch names something that is not an MCP server or a
@@ -319,7 +322,7 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 			run = withApp(mcpconns.Prefix+d.ConnectorID, d.Name, ui, d.RunApp)
 		}
 		tools = append(tools, session.Tool{
-			Name: name, Description: d.Description, Schema: d.Schema,
+			Name: name, Description: d.Description, Schema: d.Schema, Source: mcpconns.Prefix + d.ConnectorID + "/" + d.Name,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 				out, err := run(ctx, args)
 				if err != nil {

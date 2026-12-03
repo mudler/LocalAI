@@ -136,12 +136,19 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			return out, nil
 		}
-		deps.AgentTools = func(ctx context.Context, owner, agent string) ([]string, error) {
-			tools, err := svc.AddonRunTools(ctx, owner, agent)
+		deps.AgentTools = func(ctx context.Context, owner, agent string) (endpoints.AgentToolChoices, error) {
+			got, err := svc.AddonRunTools(ctx, owner, agent)
 			if errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner) {
-				return nil, endpoints.ErrNoAgent
+				return endpoints.AgentToolChoices{}, endpoints.ErrNoAgent
 			}
-			return tools, err
+			if err != nil {
+				return endpoints.AgentToolChoices{}, err
+			}
+			out := endpoints.AgentToolChoices{Acts: got.Acts, Tools: make([]endpoints.DelegationToolOption, 0, len(got.Tools))}
+			for _, t := range got.Tools {
+				out.Tools = append(out.Tools, endpoints.DelegationToolOption{Name: t.Name, Writes: t.Writes, Source: t.Source, Hash: t.Hash})
+			}
+			return out, nil
 		}
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)

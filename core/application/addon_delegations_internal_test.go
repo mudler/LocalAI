@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/studio"
@@ -72,7 +73,7 @@ var _ = Describe("the delegated host operations of the application", func() {
 	It("refuses agent.run on a dedicated add-on owner, which runs no chats, and where the chats are off", func() {
 		a, b := build(true)
 		store, _ := a.AddonDelegationsStore()
-		d, err := store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", []string{"web_search"}, time.Now())
+		d, err := store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", delegations.AgentChoice{Tools: []delegations.AgentTool{{Name: "web_search"}}}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		code, out := call(b, contract.AgentRunOp, map[string]any{"delegation": d.ID, "input": "x"})
 		Expect(code).To(Equal(http.StatusConflict))
@@ -80,7 +81,7 @@ var _ = Describe("the delegated host operations of the application", func() {
 
 		a, b = build(false)
 		store, _ = a.AddonDelegationsStore()
-		d, err = store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", nil, time.Now())
+		d, err = store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", delegations.AgentChoice{}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		code, out = call(b, contract.AgentRunOp, map[string]any{"delegation": d.ID, "input": "x"})
 		Expect(code).To(Equal(http.StatusConflict), "%+v", out)
@@ -90,12 +91,14 @@ var _ = Describe("the delegated host operations of the application", func() {
 	It("reads the run policy of a delegation for its owner only", func() {
 		a, _ := build(false)
 		store, _ := a.AddonDelegationsStore()
-		d, err := store.SetAgent(context.Background(), "u1", "notes", "ag1", []string{"b", "a"}, time.Now())
+		d, err := store.SetAgent(context.Background(), "u1", "notes", "ag1", delegations.AgentChoice{
+			Tools: []delegations.AgentTool{{Name: "b", Source: "s", Hash: "h2"}, {Name: "a", Source: "s", Hash: "h1"}}, Acts: []string{"act.spend"}}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		pol, ok, err := a.addonRunPolicy(context.Background(), "u1", d.ID)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeTrue())
-		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes", AgentID: "ag1", Tools: []string{"a", "b"}}))
+		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes", AgentID: "ag1", Acts: []string{"act.spend"},
+			Tools: []studio.AddonRunTool{{Name: "a", Source: "s", Hash: "h1"}, {Name: "b", Source: "s", Hash: "h2"}}}))
 		_, ok, _ = a.addonRunPolicy(context.Background(), "u2", d.ID)
 		Expect(ok).To(BeFalse())
 		_, ok, _ = a.addonRunPolicy(context.Background(), "u1", "dlg_missing")

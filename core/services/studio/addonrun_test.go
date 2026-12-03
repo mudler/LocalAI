@@ -40,7 +40,7 @@ var _ = Describe("an agent run that an add-on started", func() {
 					return studio.AddonRunPolicy{}, false, nil
 				}
 				p := x.policy
-				p.Tools = append([]string(nil), p.Tools...)
+				p.Tools = append([]studio.AddonRunTool(nil), p.Tools...)
 				return p, true, nil
 			}
 			if limit > 0 {
@@ -49,10 +49,35 @@ var _ = Describe("an agent run that an add-on started", func() {
 		}, lookupFn())
 		return x
 	}
+	// allow stores the person's choice as the routes do: each tool as the
+	// agent has it now, and the agent's act grants now.
 	allow := func(x *addonRig, agentID string, tools ...string) {
+		choices, err := x.svc.AddonRunTools(ctx, alice, agentID)
+		if err != nil {
+			choices = studio.AddonRunChoices{}
+		}
+		pol := studio.AddonRunPolicy{AddonID: "notes", AgentID: agentID, Acts: choices.Acts}
+		for _, n := range tools {
+			found := false
+			for _, t := range choices.Tools {
+				if t.Name == n {
+					pol.Tools, found = append(pol.Tools, t), true
+				}
+			}
+			if !found {
+				pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: n, Source: "host"})
+			}
+		}
 		x.mu.Lock()
 		defer x.mu.Unlock()
-		x.policy = studio.AddonRunPolicy{AddonID: "notes", AgentID: agentID, Tools: tools}
+		x.policy = pol
+	}
+	names := func(c studio.AddonRunChoices) []string {
+		var out []string
+		for _, t := range c.Tools {
+			out = append(out, t.Name)
+		}
+		return out
 	}
 	agent := func(x *addonRig) agents.Agent {
 		ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m", Instructions: "Summarize what you get.",
@@ -91,11 +116,21 @@ var _ = Describe("an agent run that an add-on started", func() {
 	It("lists the agent's tools for the person to choose from, and never sub-agents or the tool search", func() {
 		x := newRig(sayOK, 0)
 		ag := agent(x)
-		names, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
+		got, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(names).To(ContainElements("crm_lookup", "doc_search", "mail_send"))
+		Expect(names(got)).To(ContainElements("crm_lookup", "doc_search", "mail_send"))
 		for _, never := range []string{"spawn_agent", "wait_agents", "tool_search", "tool_call", "tool_describe"} {
-			Expect(names).NotTo(ContainElement(never))
+			Expect(names(got)).NotTo(ContainElement(never))
+		}
+		Expect(got.Acts).To(Equal([]string{"act.spend"}))
+		for _, t := range got.Tools {
+			if t.Name == "doc_search" {
+				Expect(t.Source).To(Equal("connector:c1/doc_search"))
+				Expect(t.Writes).To(BeTrue(), "an MCP tool is not known to only read")
+			}
+			if t.Name == "crm_lookup" {
+				Expect(t.Source).To(HavePrefix("mcp:m:crm:"))
+			}
 		}
 		_, err = x.svc.AddonRunTools(ctx, alice, "missing")
 		Expect(err).To(HaveOccurred())
@@ -153,14 +188,51 @@ var _ = Describe("an agent run that an add-on started", func() {
 		Expect(x.fc.calls).To(BeEmpty(), "the agent holds no act.spend")
 	})
 
+	It("keeps a tool off when another source serves its name now", func() {
+		x := newRig(every, 0)
+		x.fc.mu.Lock()
+		x.fc.tools["c2"] = []string{"doc_search"}
+		x.fc.mu.Unlock()
+		ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Docs", Model: "m", MCPServers: []string{"connector:c1"}, Builtins: []string{"act.spend"}})
+		Expect(err).NotTo(HaveOccurred())
+		allow(x, ag.ID, "doc_search")
+		// The agent is changed to another connector that has a tool of the
+		// same name.
+		ag.MCPServers = []string{"connector:c2"}
+		_, err = x.svc.SaveAgent(ctx, alice, ag)
+		Expect(err).NotTo(HaveOccurred())
+		id := start(x, ag.ID)
+		finished(x, id)
+		Expect(x.h.ToolNames(id)).NotTo(ContainElement("doc_search"))
+		Expect(x.fc.calls).To(BeEmpty(), "the tool of the other connector never ran")
+	})
+
+	It("never holds an act grant the agent gained after the person chose", func() {
+		x := newRig(every, 0)
+		ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Reader", Model: "m", MCPServers: []string{"connector:c1"}})
+		Expect(err).NotTo(HaveOccurred())
+		allow(x, ag.ID, "doc_search")
+		ag.Builtins = []string{"act.spend"}
+		_, err = x.svc.SaveAgent(ctx, alice, ag)
+		Expect(err).NotTo(HaveOccurred())
+		id := start(x, ag.ID)
+		finished(x, id)
+		Expect(x.fc.calls).To(BeEmpty(), "act.spend came after the choice")
+
+		allow(x, ag.ID, "doc_search") // the person confirms again
+		id = start(x, ag.ID)
+		finished(x, id)
+		Expect(x.fc.calls).To(Equal([]string{"c1/doc_search"}))
+	})
+
 	It("keeps a tool the agent gains later off until the person allows it", func() {
 		x := newRig(every, 0)
 		ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Small", Model: "m", MCPServers: []string{"connector:c1"}})
 		Expect(err).NotTo(HaveOccurred())
 		before, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(before).NotTo(ContainElement("crm_lookup"))
-		allow(x, ag.ID, before...)
+		Expect(names(before)).NotTo(ContainElement("crm_lookup"))
+		allow(x, ag.ID, names(before)...)
 		ag.MCPServers = []string{"connector:c1", "crm"}
 		_, err = x.svc.SaveAgent(ctx, alice, ag)
 		Expect(err).NotTo(HaveOccurred())

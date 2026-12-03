@@ -51,10 +51,10 @@ func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builti
 	ceiling := actNames(s.chatGrants(ctx, rec))
 	switch rec.Origin {
 	case session.OriginAddon:
-		// An add-on run holds the act grants of its agent, as a job does.
-		// The tools the person allowed for it cut the run further
-		// (limitAddonRunTools).
-		return builtins.ActPolicy{Held: ceiling}, true
+		// An add-on run holds the act grants of its agent, as a job does,
+		// but none the agent did not hold when the person chose. The tools
+		// the person allowed cut the run further (limitAddonRunTools).
+		return builtins.ActPolicy{Held: s.addonRunActs(ctx, rec, ceiling)}, true
 	case session.OriginJob:
 		if isClient, ok := s.clientJob(ctx, rec); ok {
 			// A job that an add-on started for a paired client is read only

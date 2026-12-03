@@ -77,7 +77,11 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID st
 	if err != nil || !ok || d.UserID != owner {
 		return studio.AddonRunPolicy{}, false, err
 	}
-	return studio.AddonRunPolicy{AddonID: d.AddonID, AgentID: d.Agent, Tools: d.AgentTools}, true, nil
+	pol := studio.AddonRunPolicy{AddonID: d.AddonID, AgentID: d.Agent, Acts: d.AgentActs}
+	for _, t := range d.AgentTools {
+		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
+	}
+	return pol, true, nil
 }
 
 // addonAgentRunner runs the delegated agents as unattended runs of the

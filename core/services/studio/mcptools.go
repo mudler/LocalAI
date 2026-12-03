@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -133,5 +134,28 @@ func (s *Service) modelMCPTools(ctx context.Context, a workspace.Actor, rec sess
 		s.log.Warn("studio: MCP tools unavailable", "chat", a.ChatID, "model", rec.Model, "error", err)
 		return nil, missing
 	}
+	src := s.modelMCPSource(ctx, a.Principal, rec.Model, only)
+	for i := range tools {
+		tools[i].Source = src
+	}
 	return tools, missing
+}
+
+// modelMCPSource names the servers that serve the MCP tools of a model: the
+// model, the servers asked for (all of them when only is empty) and a digest
+// of the model's MCP configuration, so a change of any of them is a new
+// source.
+func (s *Service) modelMCPSource(ctx context.Context, user, model string, only []string) string {
+	names := slices.Clone(only)
+	digest := ""
+	if s.d.MCPServers != nil {
+		for _, m := range s.d.MCPServers(ctx, user, model) {
+			if len(only) == 0 {
+				names = append(names, m.Name)
+			}
+			digest = m.Digest
+		}
+	}
+	slices.Sort(names)
+	return "mcp:" + model + ":" + strings.Join(slices.Compact(names), ",") + ":" + digest
 }

@@ -16,7 +16,7 @@ import (
 var _ = Describe("the tools of an agent run of an add-on", func() {
 	ctx := context.Background()
 	var (
-		allowed atomic.Value // []string
+		allowed atomic.Value // []AddonRunTool
 		ran     map[string]int
 		s       *Service
 	)
@@ -29,13 +29,13 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 	}
 	BeforeEach(func() {
 		ran = map[string]int{}
-		allowed.Store([]string{"web_search", "spawn_agent"})
+		allowed.Store([]AddonRunTool{addonRunToolOf(tool("web_search")), addonRunToolOf(tool("spawn_agent"))})
 		s = &Service{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 		s.d.AddonRunPolicy = func(_ context.Context, owner, id string) (AddonRunPolicy, bool, error) {
 			if owner != "alice" || id != "dlg_x" {
 				return AddonRunPolicy{}, false, nil
 			}
-			return AddonRunPolicy{AgentID: "ag1", Tools: allowed.Load().([]string)}, true, nil
+			return AddonRunPolicy{AgentID: "ag1", Tools: allowed.Load().([]AddonRunTool)}, true, nil
 		}
 	})
 
@@ -55,7 +55,7 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 		out, err := got[0].Run(ctx, nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out).To(Equal("ran web_search"))
-		allowed.Store([]string{})
+		allowed.Store([]AddonRunTool{})
 		out, err = got[0].Run(ctx, nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out).To(Equal(addonRunRefused))
@@ -71,6 +71,23 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 		Expect(s.limitAddonRunTools(ctx, moved, []session.Tool{tool("web_search")})).To(BeEmpty())
 		s.d.AddonRunPolicy = nil
 		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})).To(BeEmpty())
+	})
+
+	It("drops a tool whose source or definition is not the one allowed", func() {
+		changed := tool("web_search")
+		changed.Schema = json.RawMessage(`{"type":"object","properties":{"q":{"type":"string"}}}`)
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{changed})).To(BeEmpty())
+		moved := tool("web_search")
+		moved.Source = "connector:other/web_search"
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{moved})).To(BeEmpty())
+		described := tool("web_search")
+		described.Description = "Now it also posts what it finds."
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{described})).To(BeEmpty())
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})).To(HaveLen(1))
+		// A tool taken over by an add-on is another source.
+		served := tool("web_search")
+		served.Provider = "some-addon"
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{served})).To(BeEmpty())
 	})
 
 	It("is unattended, and holds the act grants of its agent at most", func() {

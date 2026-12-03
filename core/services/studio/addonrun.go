@@ -1,7 +1,10 @@
 package studio
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,11 +34,64 @@ import (
 //     event, never instructions of the person.
 
 // AddonRunPolicy is what the person delegated to an add-on for its agent
-// runs: the agent and the names of the tools its runs may call.
+// runs: the agent, the tools its runs may call as the person saw them, and
+// the act grants the agent held then.
 type AddonRunPolicy struct {
 	AddonID string
 	AgentID string
-	Tools   []string
+	Tools   []AddonRunTool
+	// Acts are the act grants of the agent when the person chose: a run
+	// never holds more, also when the agent gains a grant later.
+	Acts []string
+}
+
+// AddonRunTool is a tool as the person allowed it: its name, who serves it
+// and a digest of its definition. A tool of that name whose source or
+// definition changed is a different tool: it is off until the person allows
+// it again.
+type AddonRunTool struct {
+	Name   string `json:"name"`
+	Source string `json:"source"`
+	Hash   string `json:"hash"`
+	// Writes says that the tool is not known to only read: it may write,
+	// send or spend. It is set on the lists given to the person.
+	Writes bool `json:"writes,omitempty"`
+}
+
+// AddonRunChoices is what the person chooses from for the runs of an agent.
+type AddonRunChoices struct {
+	Tools []AddonRunTool
+	// Acts are the act grants the agent holds now.
+	Acts []string
+}
+
+// Same says whether t is the tool o was, by name, source and definition.
+func (t AddonRunTool) Same(o AddonRunTool) bool {
+	return t.Name == o.Name && t.Source == o.Source && t.Hash == o.Hash
+}
+
+// addonRunToolOf gives the identity of a tool of a turn.
+func addonRunToolOf(t session.Tool) AddonRunTool {
+	src := t.Source
+	if src == "" {
+		// The host's own tools, and an add-on's (its ID is in the name);
+		// a name that an add-on can take over says who serves it.
+		src = "host"
+		if t.Provider != "" {
+			src = "provider:" + t.Provider
+		}
+	}
+	h := sha256.New()
+	schema := t.Schema
+	var buf bytes.Buffer
+	if json.Compact(&buf, t.Schema) == nil {
+		schema = buf.Bytes()
+	}
+	for _, part := range [][]byte{[]byte(t.Name), []byte(src), []byte(t.Description), schema} {
+		h.Write(part)
+		h.Write([]byte{0})
+	}
+	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly}
 }
 
 // ErrAddonRunPolicy reads the delegation of an add-on run. ok is false when
@@ -253,23 +309,46 @@ func addonRunMessage(in AddonRunInput) string {
 		"Answer with the result in your last message.", addonRunName(in), addonDataOpen, data, addonDataClose)
 }
 
-// addonRunPolicy reads the policy of a run's chat. ok is false when the run
-// may use no tool: the delegation is gone, or names another agent now.
-func (s *Service) addonRunPolicy(ctx context.Context, rec session.ChatRecord) (map[string]bool, bool) {
+// addonRunDelegation reads the delegation of a run's chat. ok is false when
+// the run may use no tool and hold no grant: the delegation is gone, cannot
+// be read, or names another agent now.
+func (s *Service) addonRunDelegation(ctx context.Context, rec session.ChatRecord) (AddonRunPolicy, bool) {
 	if s.d.AddonRunPolicy == nil {
-		return nil, false
+		return AddonRunPolicy{}, false
 	}
 	pol, ok, err := s.d.AddonRunPolicy(ctx, rec.Principal, rec.OriginID)
 	if err != nil || !ok || pol.AgentID == "" || pol.AgentID != rec.AgentID {
+		return AddonRunPolicy{}, false
+	}
+	return pol, true
+}
+
+// addonRunPolicy gives the allowed tools of a run's chat by name.
+func (s *Service) addonRunPolicy(ctx context.Context, rec session.ChatRecord) (map[string]AddonRunTool, bool) {
+	pol, ok := s.addonRunDelegation(ctx, rec)
+	if !ok {
 		return nil, false
 	}
-	allowed := map[string]bool{}
-	for _, n := range pol.Tools {
-		if !addonRunNever[n] {
-			allowed[n] = true
+	allowed := map[string]AddonRunTool{}
+	for _, t := range pol.Tools {
+		if !addonRunNever[t.Name] {
+			allowed[t.Name] = t
 		}
 	}
 	return allowed, true
+}
+
+// addonRunActs is the act ceiling of a run: the grants its agent holds now,
+// but never one it did not hold when the person chose.
+func (s *Service) addonRunActs(ctx context.Context, rec session.ChatRecord, ceiling []string) []string {
+	if preview, _ := ctx.Value(addonRunPreviewKey{}).(bool); preview {
+		return ceiling
+	}
+	pol, ok := s.addonRunDelegation(ctx, rec)
+	if !ok {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(ceiling), func(n string) bool { return !slices.Contains(pol.Acts, n) })
 }
 
 type addonRunPreviewKey struct{}
@@ -292,12 +371,13 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 	}
 	out := make([]session.Tool, 0, len(tools))
 	for _, t := range tools {
-		if !allowed[t.Name] {
+		id := addonRunToolOf(t)
+		if a, ok := allowed[t.Name]; !ok || !a.Same(id) {
 			continue
 		}
 		run, name := t.Run, t.Name
 		t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-			if now, ok := s.addonRunPolicy(ctx, rec); !ok || !now[name] {
+			if now, ok := s.addonRunPolicy(ctx, rec); !ok || !now[name].Same(id) {
 				s.log.Info("studio: a tool of an add-on run was refused", "chat", rec.ID, "tool", name)
 				return addonRunRefused, nil
 			}
@@ -310,19 +390,19 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 
 // AddonRunTools lists the tools a run of the owner's agent for an add-on can
 // be given: the tools a turn of such a run builds, before the person's
-// choice cuts them. The person picks from this list; nothing else can be
-// allowed.
-func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) ([]string, error) {
+// choice cuts them, with the act grants the agent holds. The person picks
+// from this list; nothing else can be allowed.
+func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (AddonRunChoices, error) {
 	if s.d.Agents == nil {
-		return nil, ErrAgentsOff
+		return AddonRunChoices{}, ErrAgentsOff
 	}
 	ag, err := s.ownAgent(ctx, owner, agentID)
 	if err != nil {
-		return nil, err
+		return AddonRunChoices{}, err
 	}
 	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
 	if err != nil {
-		return nil, err
+		return AddonRunChoices{}, err
 	}
 	rec.ID = "addon-run-preview-" + ag.ID
 	rec.Origin, rec.OriginID = session.OriginAddon, "preview"
@@ -332,18 +412,26 @@ func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) ([]s
 	defer closeScope()
 	x, err := s.chatAccess(ctx, rec)
 	if err != nil {
-		return nil, err
+		return AddonRunChoices{}, err
 	}
 	tt, err := s.chatTools(ctx, x)
 	if err != nil {
-		return nil, err
+		return AddonRunChoices{}, err
 	}
-	names := make([]string, 0, len(tt.Tools))
+	out := AddonRunChoices{Acts: actNames(s.chatGrants(ctx, rec))}
+	seen := map[string]bool{}
 	for _, t := range tt.Tools {
-		names = append(names, t.Name)
+		if !seen[t.Name] {
+			seen[t.Name] = true
+			out.Tools = append(out.Tools, addonRunToolOf(t))
+		}
 	}
-	slices.Sort(names)
-	return slices.Compact(names), nil
+	slices.SortFunc(out.Tools, func(a, b AddonRunTool) int { return strings.Compare(a.Name, b.Name) })
+	slices.Sort(out.Acts)
+	if out.Acts == nil {
+		out.Acts = []string{}
+	}
+	return out, nil
 }
 
 // previewChatKey carries a chat record that is not stored, for a preview of

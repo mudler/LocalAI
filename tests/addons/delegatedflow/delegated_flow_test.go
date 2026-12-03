@@ -392,7 +392,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 	It("runs the person's agent, follows the run and sends the reply to the person's connection", func() {
 		_, err := store.Put(context.Background(), alice, addonID, "b-alice", "", time.Now())
 		Expect(err).NotTo(HaveOccurred())
-		d, err := store.SetAgent(context.Background(), alice, addonID, "ag1", []string{"web_search"}, time.Now())
+		d, err := store.SetAgent(context.Background(), alice, addonID, "ag1", delegations.AgentChoice{Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "h"}}}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		raw, err := call("link", alice, nil)
 		Expect(err).NotTo(HaveOccurred())
@@ -426,7 +426,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		s := waitDone()
 		Expect(s.Refusals).To(Equal([]string{"agent.run: " + contract.HostConflict}))
 
-		_, err = store.SetAgent(context.Background(), alice, addonID, "ag1", nil, time.Now())
+		_, err = store.SetAgent(context.Background(), alice, addonID, "ag1", delegations.AgentChoice{}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		grant.revoked.Store(true)
 		_, err = call("run", alice, nil)

@@ -41,19 +41,46 @@ type DelegationResponse struct {
 	// Bindings are the caller's connections that the add-on may be given.
 	Bindings []DelegationBindingOption `json:"bindings"`
 	// Agent is the caller's saved agent that agent.run runs, and AgentTools
-	// the tools its runs may call. A tool not listed is off.
-	Agent      string   `json:"agent"`
-	AgentTools []string `json:"agentTools"`
+	// the tools its runs may call. A tool not listed is off. A tool the
+	// caller allowed whose source or definition changed since is not in
+	// AgentTools but in ToolsChanged: it is off until the caller allows it
+	// again.
+	Agent        string   `json:"agent"`
+	AgentTools   []string `json:"agentTools"`
+	ToolsChanged []string `json:"toolsChanged"`
+	// Reconfirm says that the caller must look at the choice again: an
+	// allowed tool changed or is gone, or the agent gained an act grant that
+	// its runs do not hold until the caller saves again.
+	Reconfirm bool `json:"reconfirm"`
 	// Agents are the caller's own saved agents, when the add-on asks for
 	// agent.run.
 	Agents []DelegationAgentOption `json:"agents"`
 	// ToolChoices are the tools of the agent, from which the caller picks
 	// the allowed ones: of the agent named by the "agent" query parameter,
 	// else of the delegated agent.
-	ToolChoices []string `json:"toolChoices"`
+	ToolChoices []DelegationToolOption `json:"toolChoices"`
 	// AgentGone says that the delegated agent no longer exists, so its runs
 	// are refused.
 	AgentGone bool `json:"agentGone,omitempty"`
+}
+
+// DelegationToolOption is a tool of an agent that the caller may allow.
+type DelegationToolOption struct {
+	Name string `json:"name" example:"web_search"`
+	// Writes says that the tool is not known to only read: it may write,
+	// send or spend.
+	Writes bool `json:"writes"`
+	// Source and Hash say who serves the tool and digest its definition.
+	// They stay on the server.
+	Source string `json:"-"`
+	Hash   string `json:"-"`
+}
+
+// AgentToolChoices are the tools a run of an agent can be given and the act
+// grants the agent holds now.
+type AgentToolChoices struct {
+	Tools []DelegationToolOption
+	Acts  []string
 }
 
 // DelegationAgentOption is a saved agent of the caller.
@@ -91,7 +118,7 @@ type DelegationDeps struct {
 	Agents func(ctx context.Context, owner string) ([]DelegationAgentOption, error)
 	// AgentTools lists the tools that a run of the owner's agent can be
 	// given. ErrNoAgent means the agent is not the owner's.
-	AgentTools func(ctx context.Context, owner, agent string) ([]string, error)
+	AgentTools func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
 }
 
 // ErrNoAgent is the answer of DelegationDeps.AgentTools for an agent that is
@@ -164,11 +191,11 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asks 
 		}
 	}
 	out := DelegationResponse{Asks: asks, Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
-		Agent: d.Agent, AgentTools: d.AgentTools, Agents: []DelegationAgentOption{}, ToolChoices: []string{}}
-	if out.AgentTools == nil {
-		out.AgentTools = []string{}
-	}
+		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}}
 	if !slices.Contains(asks, contract.AgentRunOp) || deps.Agents == nil || deps.AgentTools == nil {
+		for _, t := range d.AgentTools {
+			out.AgentTools = append(out.AgentTools, t.Name)
+		}
 		return c.JSON(200, out)
 	}
 	if out.Agents, err = deps.Agents(ctx, owner); err != nil {
@@ -179,6 +206,23 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asks 
 	}
 	if d.Agent != "" {
 		out.AgentGone = !slices.ContainsFunc(out.Agents, func(o DelegationAgentOption) bool { return o.ID == d.Agent })
+	}
+	if d.Agent != "" && !out.AgentGone {
+		// Each allowed tool is checked against the tool the agent has now: a
+		// changed one is off until the caller allows it again.
+		now, err := deps.AgentTools(ctx, owner, d.Agent)
+		if err != nil && !errors.Is(err, ErrNoAgent) {
+			return failure(c, 503, "Agents unavailable")
+		}
+		for _, t := range d.AgentTools {
+			if slices.ContainsFunc(now.Tools, func(o DelegationToolOption) bool { return o.Name == t.Name && o.Source == t.Source && o.Hash == t.Hash }) {
+				out.AgentTools = append(out.AgentTools, t.Name)
+			} else {
+				out.ToolsChanged = append(out.ToolsChanged, t.Name)
+			}
+		}
+		gained := slices.ContainsFunc(now.Acts, func(a string) bool { return !slices.Contains(d.AgentActs, a) })
+		out.Reconfirm = len(out.ToolsChanged) > 0 || gained
 	}
 	pick := c.QueryParam("agent")
 	if pick == "" {
@@ -191,7 +235,9 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asks 
 		case err != nil:
 			return failure(c, 503, "Agents unavailable")
 		default:
-			out.ToolChoices = tools
+			if tools.Tools != nil {
+				out.ToolChoices = tools.Tools
+			}
 		}
 	}
 	return c.JSON(200, out)
@@ -222,7 +268,7 @@ func GetDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 
 // PutDelegation sets what the caller delegates to an add-on.
 // @Summary Choose the connection, the model and the agent an add-on may use for you
-// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and one saved agent with the tools its runs may call (agent.run runs it as the person, unattended) to the add-on. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
+// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and one saved agent with the tools its runs may call (agent.run runs it as the person, unattended) to the add-on. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
 // @Tags AddonNavigation
 // @Accept json
 // @Produce json
@@ -274,6 +320,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if req.Agent == "" && len(req.AgentTools) > 0 {
 			return failure(c, 400, "Tools are chosen for an agent")
 		}
+		var choice delegations.AgentChoice
 		if req.Agent != "" {
 			if !slices.Contains(asks, contract.AgentRunOp) {
 				return failure(c, 400, "This add-on does not ask for an agent")
@@ -289,18 +336,25 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 				// Somebody else's agent and a missing one read the same.
 				return failure(c, 400, "That is not one of your agents")
 			}
-			tools, err := deps.AgentTools(ctx, owner, req.Agent)
+			now, err := deps.AgentTools(ctx, owner, req.Agent)
 			if errors.Is(err, ErrNoAgent) {
 				return failure(c, 400, "That is not one of your agents")
 			}
 			if err != nil {
 				return failure(c, 503, "Agents unavailable")
 			}
-			for _, t := range req.AgentTools {
-				// Nothing the agent itself cannot do.
-				if !slices.Contains(tools, t) {
-					return failure(c, 400, "That agent has no tool "+strconv.Quote(t))
+			// Each tool is kept as the caller sees it now, with who serves it
+			// and its definition, and the grants of the agent now are the
+			// most its runs hold.
+			choice.Acts = now.Acts
+			for _, n := range req.AgentTools {
+				i := slices.IndexFunc(now.Tools, func(o DelegationToolOption) bool { return o.Name == n })
+				if i < 0 {
+					// Nothing the agent itself cannot do.
+					return failure(c, 400, "That agent has no tool "+strconv.Quote(n))
 				}
+				t := now.Tools[i]
+				choice.Tools = append(choice.Tools, delegations.AgentTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 			}
 		}
 		if req.Binding == "" && req.Model == "" && req.Agent == "" {
@@ -312,7 +366,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if _, err := deps.Store.Put(ctx, owner, id, req.Binding, req.Model, time.Now()); err != nil {
 			return failure(c, 503, "Delegations unavailable")
 		}
-		if _, err := deps.Store.SetAgent(ctx, owner, id, req.Agent, req.AgentTools, time.Now()); err != nil {
+		if _, err := deps.Store.SetAgent(ctx, owner, id, req.Agent, choice, time.Now()); err != nil {
 			return failure(c, 503, "Delegations unavailable")
 		}
 		return delegationView(c, deps, owner, id, asks)

@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -72,7 +73,7 @@ var _ = Describe("agent.run and agent.result", func() {
 	})
 	withAgent := func(user, addon, binding, agent string) string {
 		id := f.delegate(user, addon, binding, "")
-		_, err := f.store.SetAgent(context.Background(), user, addon, agent, []string{"web_search"}, time.Now())
+		_, err := f.store.SetAgent(context.Background(), user, addon, agent, delegations.AgentChoice{Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "h"}}}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		return id
 	}

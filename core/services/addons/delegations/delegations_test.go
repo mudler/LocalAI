@@ -66,10 +66,12 @@ func registerStoreContract(open func() delegations.Store) {
 	})
 
 	It("keeps the agent and its allowed tools beside the binding and the model", func() {
-		d, err := s.SetAgent(ctx, "u1", "notes", "agent-1", []string{"web_search", "read_file", "web_search"}, now)
+		ws, rf := delegations.AgentTool{Name: "web_search", Source: "host", Hash: "h1"}, delegations.AgentTool{Name: "read_file", Source: "host", Hash: "h2"}
+		d, err := s.SetAgent(ctx, "u1", "notes", "agent-1", delegations.AgentChoice{Tools: []delegations.AgentTool{ws, rf, ws}, Acts: []string{"act.spend", "act.files", "act.spend"}}, now)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(d.Agent).To(Equal("agent-1"))
-		Expect(d.AgentTools).To(Equal([]string{"read_file", "web_search"}))
+		Expect(d.AgentTools).To(Equal([]delegations.AgentTool{rf, ws}))
+		Expect(d.AgentActs).To(Equal([]string{"act.files", "act.spend"}))
 		d2, err := s.Put(ctx, "u1", "notes", "b1", "m", now)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(d2.ID).To(Equal(d.ID))
@@ -77,12 +79,14 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeTrue())
 		Expect(got.Agent).To(Equal("agent-1"))
-		Expect(got.AgentTools).To(Equal([]string{"read_file", "web_search"}))
+		Expect(got.AgentTools).To(Equal([]delegations.AgentTool{rf, ws}), "the source and the digest are kept")
+		Expect(got.AgentActs).To(Equal([]string{"act.files", "act.spend"}))
 		Expect(got.Binding).To(Equal("b1"))
-		cleared, err := s.SetAgent(ctx, "u1", "notes", "", []string{"web_search"}, now)
+		cleared, err := s.SetAgent(ctx, "u1", "notes", "", delegations.AgentChoice{Tools: []delegations.AgentTool{ws}, Acts: []string{"act.spend"}}, now)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(cleared.Agent).To(BeEmpty())
 		Expect(cleared.AgentTools).To(BeEmpty())
+		Expect(cleared.AgentActs).To(BeEmpty())
 		Expect(cleared.Binding).To(Equal("b1"))
 	})
 

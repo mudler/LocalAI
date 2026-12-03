@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -103,9 +105,14 @@ func (a *Application) studioModelMCPServers(ctx context.Context, user, model str
 	if err != nil {
 		return nil
 	}
+	// The digest changes with any change of the model's MCP configuration:
+	// an add-on run keeps the tools of these servers only while it is the
+	// one the person allowed.
+	sum := sha256.Sum256([]byte(cfg.MCP.Servers + "\x00" + cfg.MCP.Stdio))
+	digest := hex.EncodeToString(sum[:8])
 	out := make([]studio.ModelMCPServer, len(names))
 	for i, n := range names {
-		out[i] = studio.ModelMCPServer{Name: n, Auto: cfg.MCP.Auto}
+		out[i] = studio.ModelMCPServer{Name: n, Auto: cfg.MCP.Auto, Digest: digest}
 	}
 	return out
 }
