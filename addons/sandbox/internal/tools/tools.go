@@ -14,6 +14,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 
@@ -131,7 +132,7 @@ type runtime struct {
 	admin     Admin
 	jobs      *jobTable
 	progress  progress.Store
-	preparing sync.Map // profile ID -> active background preparation
+	preparing sync.Map // preparation -> active background preparation
 }
 
 // New returns the runtime of the executable. settings and admin may be nil:
@@ -167,7 +168,8 @@ func Execution() *contract.ExecutionDescriptor {
 		Title:  "Sandbox",
 		Skills: &contract.ExecutionSkills{ProvidesRuntimeFor: []string{contract.SkillKindDocuments}},
 		// The note of the programs is built from the profile of the chat.
-		Profiles: profiles.Declared(),
+		Profiles:       profiles.Declared(),
+		CustomProfiles: true,
 	}
 }
 
@@ -302,7 +304,11 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 			out["backends"], out["hostConfirmed"], out["note"] = st.Backends, st.HostConfirmed, st.Note
 		}
 		if pi, ok := r.settings.(ProfileInfo); ok {
-			out["profiles"] = r.profileStates(ctx, pi)
+			states := r.profileStates(ctx, pi)
+			if !admin {
+				states = hideImageErrors(states)
+			}
+			out["profiles"] = states
 			// The sandbox of the caller's own chat: the user is the actor of
 			// the request, so a chat of somebody else is not found.
 			if a.Conversation != "" {
@@ -332,6 +338,18 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
 	}
 	return contract.Result{}, protocol.ErrBadRequest
+}
+
+// hideImageErrors replaces the errors of custom profiles: a pull error holds
+// the image reference, which only an administrator may see.
+func hideImageErrors(states []profiles.State) []profiles.State {
+	out := slices.Clone(states)
+	for i, s := range out {
+		if s.Rev != "" && s.Error != "" {
+			out[i].Error = "its image could not be prepared"
+		}
+	}
+	return out
 }
 
 func (*runtime) Preview(context.Context, contract.Envelope) (contract.Preview, error) {

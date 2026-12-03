@@ -21,9 +21,11 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/chv"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/gvisor"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/vz"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/tools"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/host"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/atomicfile"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
@@ -305,6 +307,19 @@ func (s settingsAdapter) PrepareProfile(ctx context.Context, profile string) {
 	}
 }
 
+// PrepareCustom takes in the custom profiles and warms the selected one. A
+// person who selects a profile again should not wait for the pull backoff.
+func (s settingsAdapter) PrepareCustom(ctx context.Context, set contract.CustomProfiles) {
+	if s.d == nil {
+		return
+	}
+	s.d.Sync(ctx, &set)
+	if sel := set.Selected; sel != nil {
+		s.d.Retry(sel.ID)
+		s.d.Prepare(ctx, sel.ID)
+	}
+}
+
 func (s settingsAdapter) CurrentImage(profile string) string {
 	if s.d == nil {
 		return ""
@@ -313,6 +328,11 @@ func (s settingsAdapter) CurrentImage(profile string) string {
 }
 
 func (s settingsAdapter) Reset() { s.m.Reset(context.Background()) }
+
+var (
+	_ tools.ProfilePreparer = settingsAdapter{}
+	_ tools.CustomPreparer  = settingsAdapter{}
+)
 
 // unavailable is the runner of an add-on whose manager did not start.
 type unavailable struct{}

@@ -295,10 +295,12 @@ var _ = Describe("Sandbox tools", func() {
 		// add-on's own page, with the default grant of egress.check.
 		Expect(m.Capabilities.UI.Controls).To(Equal([]string{contract.ControlNetworkPolicy, contract.ControlToolProviders, contract.ControlSandboxProfiles}))
 		Expect(contract.EntitledControls(m, []string{"workspace.", "egress."})).To(Equal(m.Capabilities.UI.Controls))
-		// Selection preparation needs feature level 13, the UI glyph 14, and
-		// data.cache (the folders a backup leaves out) 20.
+		// Selection preparation needs feature level 13, the UI glyph 14,
+		// data.cache (the folders a backup leaves out) 20, and profiles an
+		// administrator adds 22.
 		Expect(m.Capabilities.ExecutionProvider).To(Equal(tools.ExecutionProvider()))
-		Expect(m.RequiredFeatureLevel()).To(Equal(contract.DataFeatureLevel))
+		Expect(m.RequiredFeatureLevel()).To(Equal(contract.CustomProfilesFeatureLevel))
+		Expect(tools.Execution().CustomProfiles).To(BeTrue())
 		want := tools.Definitions()
 		Expect(m.Capabilities.ToolDefinitions).To(HaveLen(len(want)))
 		for i, d := range m.Capabilities.ToolDefinitions {
@@ -344,6 +346,30 @@ var _ = Describe("Sandbox tools", func() {
 		Expect(admin["admin"]).To(Equal(true))
 		none := tools.New(&fakeRunner{}, &fakeSettings{st: backends.Status{Setting: backends.Auto}}, fakeAdmin{})
 		Expect(read(none, "status", "alice", map[string]any{}, "x1")["canRun"]).To(Equal(false), "no backend")
+	})
+
+	// The pull error of a custom profile names its image.
+	It("shows the error of a custom profile image to an administrator only", func() {
+		const secret = "the image pull failed: reg.example/tools@sha256:0000 not found"
+		set := &fakeProfileSettings{
+			fakeSettings: fakeSettings{st: backends.Status{Active: "kvm"}},
+			states: []profiles.State{
+				{ID: "media", Phase: profiles.PhaseFailed, Error: "release pull failed"},
+				{ID: "tools", Phase: profiles.PhaseFailed, Error: secret, Rev: "0123"},
+				{ID: "other", Phase: profiles.PhaseReady, Rev: "4567"},
+			},
+		}
+		rt := tools.New(&fakeRunner{}, set, fakeAdmin{"opadmin": true})
+		errorsOf := func(op string) []any {
+			var out []any
+			for _, p := range read(rt, "status", "alice", map[string]any{}, op)["profiles"].([]any) {
+				out = append(out, p.(map[string]any)["error"])
+			}
+			return out
+		}
+		Expect(errorsOf("opuser")).To(Equal([]any{"release pull failed", "its image could not be prepared", nil}))
+		Expect(errorsOf("opadmin")).To(Equal([]any{"release pull failed", secret, nil}))
+		Expect(set.states[1].Error).To(Equal(secret), "the states of the add-on were changed")
 	})
 
 	It("lets only an admin change the backend, and the change resets the sandboxes", func() {

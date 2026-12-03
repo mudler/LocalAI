@@ -12,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
 // The profiles an administrator added are not in the release. The host sends
@@ -28,35 +29,22 @@ var (
 	errNoBaseImage = errors.New("this release has no base image")
 )
 
-// Sync takes in what the host says about the custom profiles: it remembers the
-// selected definition, drops those that no longer exist and deletes the images
-// nothing needs. A nil set says nothing, so nothing is deleted.
+// Sync takes in what the host says about the custom profiles: it drops those
+// that no longer exist, remembers the selected definition and deletes the
+// images nothing needs. A nil set says nothing, so nothing is deleted.
 func (d *Delivery) Sync(ctx context.Context, set *contract.CustomProfiles) {
 	if set == nil {
 		return
 	}
 	d.mu.Lock()
-	if s := set.Selected; s != nil {
-		if _, ok := d.declared(s.ID); !ok {
-			def := *s
-			def.Tools = slices.Clone(s.Tools)
-			r := d.rec[s.ID]
-			r.Custom = &def
-			// A new image or a new base: the old composite never runs again.
-			if r.Current != "" && r.Current != d.currentLocked(s.ID, r) {
-				r.pend(r.Current)
-				r.Current = ""
-			}
-			d.rec[s.ID] = r
+	// Removals come first, so that they make room under the limit.
+	for id, r := range d.rec {
+		if r.Custom != nil && !slices.Contains(set.Live, id) {
+			d.dropLocked(id)
 		}
 	}
-	for id, r := range d.rec {
-		if r.Custom == nil || slices.Contains(set.Live, id) {
-			continue
-		}
-		r.pend(r.Current)
-		r.Current, r.Custom = "", nil
-		d.rec[id] = r
+	if s := set.Selected; s != nil && slices.Contains(set.Live, s.ID) {
+		d.takeLocked(*s)
 	}
 	d.mu.Unlock()
 	// Without a cache the old references stay pending until there is one.
@@ -65,6 +53,54 @@ func (d *Delivery) Sync(ctx context.Context, set *contract.CustomProfiles) {
 		cache = nil
 	}
 	d.sweep(ctx, cache)
+}
+
+// takeLocked records the definition of a custom profile. The host checks it
+// already, but its image is pulled and booted here, so it is checked again.
+func (d *Delivery) takeLocked(def contract.ImageProfile) {
+	if _, ok := d.declared(def.ID); ok || !contract.ValidProfileID(def.ID) {
+		return
+	}
+	if !contract.ValidImageRef(def.Image) {
+		// The old definition is not what the host means any more either.
+		xlog.Warn("sandbox: refused a custom profile whose image is not name@sha256", "profile", def.ID)
+		d.dropLocked(def.ID)
+		return
+	}
+	r := d.rec[def.ID]
+	if r.Custom == nil && d.customCountLocked() >= sandboxpolicy.MaxCustomProfiles {
+		xlog.Warn("sandbox: refused a custom profile over the limit", "profile", def.ID, "limit", sandboxpolicy.MaxCustomProfiles)
+		return
+	}
+	def.Tools = slices.Clone(def.Tools)
+	r.Custom = &def
+	// A new image or a new base: the old composite never runs again.
+	if r.Current != "" && r.Current != d.currentLocked(def.ID, r) {
+		r.pend(r.Current)
+		r.Current = ""
+	}
+	d.rec[def.ID] = r
+}
+
+// dropLocked forgets the definition of a custom profile and marks its image to
+// be deleted.
+func (d *Delivery) dropLocked(id string) {
+	r, ok := d.rec[id]
+	if !ok || r.Custom == nil {
+		return
+	}
+	r.pend(r.Current)
+	r.Current, r.Custom = "", nil
+	d.rec[id] = r
+}
+
+func (d *Delivery) customCountLocked() (n int) {
+	for _, r := range d.rec {
+		if r.Custom != nil {
+			n++
+		}
+	}
+	return n
 }
 
 // Retry forgets a failed pull of the image of id, so the next use tries again

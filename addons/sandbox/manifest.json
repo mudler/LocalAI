@@ -398,7 +398,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "customProfiles": true
         }
       },
       {
@@ -666,7 +667,7 @@
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 20,
+  "featureLevel": 22,
   "host": {
     "max": 1,
     "min": 1

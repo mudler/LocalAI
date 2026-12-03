@@ -452,3 +452,49 @@ func TestTheNoticeSaysWhyWithoutNamingTheImage(t *testing.T) {
 	host.Sync(context.Background(), selected(custom("tools", "custom1")))
 	check(mustResolve(t, host, "tools").Notice, "this backend runs no custom profiles")
 }
+
+func TestSyncRefusesADefinitionItCannotTrust(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	d := h.release(t, "base1")
+	for _, image := range []string{"", "reg.example/tools:latest", "oci-layout:" + ref("x"), "overlay:" + ref("x")} {
+		p := custom("tools", "custom1")
+		p.Image = image
+		d.Sync(context.Background(), selected(p))
+		g.Expect(d.Current("tools")).To(BeEmpty(), image)
+	}
+	d.Sync(context.Background(), selected(custom("Bad ID", "custom1")))
+	g.Expect(d.Known()).To(HaveLen(len(profiles.Declared())))
+	g.Expect(h.c.pulls).To(BeEmpty())
+}
+
+func TestARefusedDefinitionDoesNotLeaveTheOldImageRunning(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	d := h.release(t, "base1")
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	ran(t, d, "tools")
+	p := custom("tools", "custom1")
+	p.Image = "reg.example/tools:latest"
+	d.Sync(context.Background(), selected(p))
+	g.Expect(d.Current("tools")).To(BeEmpty())
+	g.Expect(ran(t, d, "tools").Fallback).To(BeTrue())
+}
+
+func TestSyncKeepsAtMostFiveCustomProfiles(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	d := h.release(t, "base1")
+	live := []string{"p1", "p2", "p3", "p4", "p5", "p6"}
+	for _, id := range live {
+		p := custom(id, id)
+		d.Sync(context.Background(), &contract.CustomProfiles{Selected: &p, Live: live})
+	}
+	g.Expect(d.Known()).To(HaveLen(len(profiles.Declared()) + 5))
+	g.Expect(d.Current("p6")).To(BeEmpty())
+	// A removed profile makes room, also in the call that adds the next one.
+	p := custom("p6", "p6")
+	d.Sync(context.Background(), &contract.CustomProfiles{Selected: &p, Live: live[1:]})
+	g.Expect(d.Current("p6")).NotTo(BeEmpty())
+	g.Expect(d.Current("p1")).To(BeEmpty())
+}
