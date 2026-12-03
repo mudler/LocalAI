@@ -747,6 +747,10 @@ static void add_rpc_devices(std::string servers) {
 // the patch default), filled by params_parse for engine_defaults_report.
 static llama_grpc::switch_origin patch_switch_origin;
 
+// The draft decision of this load (spec_mode, serving_policy.h), filled by
+// params_parse for engine_defaults_report. Null without a drafter.
+static nlohmann::json draft_mode_report;
+
 // Set by params_parse when the model asks for paged_kv:true together with an
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
@@ -880,6 +884,13 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // model did not say: decided after the passthrough flags, from the
     // drafter types (serving_policy::resolve_spec_adaptive).
     std::optional<bool> spec_adaptive;
+    // Draft mode (spec_mode: auto, adaptive, fixed, off; patches/0017). Unset
+    // means automatic, decided in llama.cpp while it serves
+    // (serving_policy::resolve_spec_mode).
+    std::optional<serving_policy::spec_mode> spec_mode_opt;
+    // Whether the model sets the draft length or the acceptance threshold;
+    // automatic mode picks its own ceiling only when neither does.
+    bool spec_n_max_set = false, spec_p_min_set = false;
     // Draft vocabulary trim (draft_vocab_policy.h, patches/0018 and 0019):
     // auto, off, a size or a list file. Unset means auto.
     std::optional<draft_vocab_policy::option> spec_vocab_trim;
@@ -1135,6 +1146,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 spec_vocab_trim = o;
             } else {
                 SRV_WRN("spec_vocab_trim: ignoring invalid value '%s' (expected auto, off, a number of token ids or a file name)\n", optval_str.c_str());
+            }
+        } else if (!strcmp(optname, "spec_mode")) {
+            if (const auto v = serving_policy::parse_spec_mode(optval_str)) {
+                spec_mode_opt = *v;
+            } else {
+                SRV_WRN("spec_mode: ignoring invalid value '%s' (expected auto, adaptive, fixed or off)\n", optval_str.c_str());
             }
         } else if (!strcmp(optname, "spec_adaptive")) {
             if (const auto v = llama_grpc::parse_switch(optval_str)) {
@@ -1532,7 +1549,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             }
         } else if (!strcmp(optname, "spec_n_max") || !strcmp(optname, "draft_max")) {
             if (optval != NULL) {
-                try { params.speculative.draft.n_max = std::stoi(optval_str); } catch (...) {}
+                try { params.speculative.draft.n_max = std::stoi(optval_str); spec_n_max_set = true; } catch (...) {}
             }
         } else if (!strcmp(optname, "spec_n_min") || !strcmp(optname, "draft_min")) {
             if (optval != NULL) {
@@ -1540,7 +1557,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             }
         } else if (!strcmp(optname, "spec_p_min") || !strcmp(optname, "draft_p_min")) {
             if (optval != NULL) {
-                try { params.speculative.draft.p_min = std::stof(optval_str); } catch (...) {}
+                try { params.speculative.draft.p_min = std::stof(optval_str); spec_p_min_set = true; } catch (...) {}
             }
         } else if (!strcmp(optname, "spec_p_split")) {
             if (optval != NULL) {
@@ -2414,13 +2431,29 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
 #if LOCALAI_HAS_SPEC_ADAPTIVE
     {
-        // A --spec-adaptive / --no-spec-adaptive passthrough flag has already
-        // set the field; the model option still wins over it.
-        std::optional<bool> spec_adaptive_flag;
+        // Passthrough flags (--spec-auto, --spec-adaptive and their --no-
+        // forms) have already set the fields; the model options still win.
+        std::optional<serving_policy::spec_mode> spec_mode_flag;
         for (const auto & f : extra_flags) {
-            if (!f.empty() && (f[0] == "--spec-adaptive" || f[0] == "--no-spec-adaptive")) {
-                spec_adaptive_flag = params.spec_adaptive;
+            if (f.empty()) {
+                continue;
             }
+            if (f[0] == "--spec-draft-n-max" || f[0] == "--draft-max" || f[0] == "--draft" || f[0] == "--draft-n") {
+                spec_n_max_set = true;
+            }
+            if (f[0] == "--spec-draft-p-min" || f[0] == "--draft-p-min") {
+                spec_p_min_set = true;
+            }
+            if (f[0] == "--spec-adaptive" || f[0] == "--no-spec-adaptive") {
+                spec_mode_flag = params.spec_adaptive ? serving_policy::spec_mode::adaptive : serving_policy::spec_mode::fixed;
+            }
+#if LOCALAI_HAS_SPEC_AUTO
+            if (f[0] == "--spec-auto") {
+                spec_mode_flag = serving_policy::spec_mode::automatic;
+            } else if (f[0] == "--no-spec-auto" && !spec_mode_flag) {
+                spec_mode_flag = params.spec_adaptive ? serving_policy::spec_mode::adaptive : serving_policy::spec_mode::fixed;
+            }
+#endif
         }
         std::vector<serving_policy::drafter_kind> drafters;
         for (const auto t : params.speculative.types) {
@@ -2438,20 +2471,77 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 case COMMON_SPECULATIVE_TYPE_NGRAM_CACHE:
                     drafters.push_back(serving_policy::drafter_kind::ngram);
                     break;
+                case COMMON_SPECULATIVE_TYPE_DRAFT_MTP:
+                    drafters.push_back(serving_policy::drafter_kind::mtp);
+                    break;
+                case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH:
+                case COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK:
+                case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2:
+                case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR:
+                    drafters.push_back(serving_policy::drafter_kind::block);
+                    break;
                 default:
                     drafters.push_back(serving_policy::drafter_kind::other);
                     break;
             }
         }
-        params.spec_adaptive = serving_policy::resolve_spec_adaptive(spec_adaptive, spec_adaptive_flag, drafters);
-        if (params.spec_adaptive && !spec_adaptive && !spec_adaptive_flag) {
-            SRV_INF("%s", "spec_adaptive: on by default with a draft model (set spec_adaptive:false to turn it off)\n");
+        const auto mode = serving_policy::resolve_spec_mode(spec_mode_opt, spec_adaptive, spec_mode_flag,
+                                                            LOCALAI_HAS_SPEC_AUTO != 0, drafters);
+        params.spec_adaptive = mode == serving_policy::spec_mode::adaptive;
+#if LOCALAI_HAS_SPEC_AUTO
+        params.spec_auto = mode == serving_policy::spec_mode::automatic;
+#endif
+        const bool by_default = !spec_mode_opt && !spec_adaptive && !spec_mode_flag;
+        bool ceiling = false;
+        if (mode == serving_policy::spec_mode::automatic) {
+            const auto c = serving_policy::auto_draft_ceiling(drafters);
+            if (!spec_n_max_set && c.n_max > 0) {
+                params.speculative.draft.n_max = c.n_max;
+                ceiling = true;
+            }
+            if (!spec_p_min_set && c.p_min >= 0.0f) {
+                params.speculative.draft.p_min = c.p_min;
+            }
+#if LOCALAI_HAS_SERVING_POLICY
+            // Automatic mode decides per number of streams, and a drafter it leaves resting
+            // costs nothing; a pause by stream count would keep the drafter processing every
+            // batch instead. An explicit spec_max_streams still applies.
+            if (!spec_max_streams) {
+                params.spec_max_streams = 0;
+            }
+#endif
+        }
+        std::vector<std::string> type_names;
+        for (const auto t : params.speculative.types) {
+            if (t != COMMON_SPECULATIVE_TYPE_NONE) {
+                type_names.push_back(common_speculative_type_to_str(t));
+            }
+        }
+        if (mode == serving_policy::spec_mode::off) {
+            params.speculative.types = { COMMON_SPECULATIVE_TYPE_NONE };
+        }
+        draft_mode_report = nullptr;
+        if (!drafters.empty()) {
+            SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
+                    by_default ? " (default; set spec_mode to auto, adaptive, fixed or off)" : "",
+                    params.speculative.draft.n_max);
+            // spec_mode, who set it, the drafters and the longest draft
+            // (n_max_set_by "auto" when automatic mode chose it).
+            draft_mode_report = {
+                {"mode", serving_policy::spec_mode_name(mode)},
+                {"set_by", spec_mode_opt || spec_adaptive ? "model" : (spec_mode_flag ? "flag" : "default")},
+                {"types", type_names},
+                {"n_max", params.speculative.draft.n_max},
+                {"n_max_set_by", ceiling ? "auto" : (spec_n_max_set ? "model" : "default")},
+            };
         }
     }
 #else
-    if (spec_adaptive.value_or(false)) {
-        SRV_WRN("%s", "spec_adaptive: this llama.cpp build has no adaptive draft length, ignoring\n");
+    if (spec_adaptive.value_or(false) || spec_mode_opt) {
+        SRV_WRN("%s", "spec_mode: this llama.cpp build has no adaptive draft length, ignoring\n");
     }
+    (void) spec_n_max_set;
+    (void) spec_p_min_set;
 #endif
 
 #if LOCALAI_HAS_SPEC_VOCAB_TRIM
@@ -3446,8 +3536,12 @@ public:
             break;
         }
         const std::string load_mode = fit.is_object() ? fit.value("load_mode", std::string()) : std::string();
-        return llama_grpc::build_engine_defaults(devices, cuda_report, patch_switch_origin,
+        nlohmann::json out = llama_grpc::build_engine_defaults(devices, cuda_report, patch_switch_origin,
             [](const char * name) -> const char * { return std::getenv(name); }, load_mode);
+        if (!draft_mode_report.is_null() && out.is_object()) {
+            out["drafting"] = draft_mode_report;
+        }
+        return out;
     }
 
     // memory_fit_report collects what the memory fit decided for the model just

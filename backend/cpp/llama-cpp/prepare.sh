@@ -369,6 +369,12 @@ if grep -q "spec_adaptive" llama.cpp/common/common.h; then
 else
     HAS_SPEC_ADAPTIVE=0
 fi
+# Automatic drafting (patches/0017 adds common_params::spec_auto).
+if grep -q "spec_auto" llama.cpp/common/common.h; then
+    HAS_SPEC_AUTO=1
+else
+    HAS_SPEC_AUTO=0
+fi
 # Draft vocabulary trim (patches/0019 adds common_params_speculative_draft::vocab_auto).
 if grep -q "vocab_auto" llama.cpp/common/common.h; then
     HAS_SPEC_VOCAB_TRIM=1
@@ -443,6 +449,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_LLAMA_PIN "${LLAMA_PIN}"
 #define LOCALAI_HAS_LLG_TEMPLATE_GRAMMARS ${HAS_LLG_TEMPLATE_GRAMMARS}
 #define LOCALAI_HAS_SPEC_ADAPTIVE ${HAS_SPEC_ADAPTIVE}
+#define LOCALAI_HAS_SPEC_AUTO ${HAS_SPEC_AUTO}
 #define LOCALAI_HAS_SPEC_VOCAB_TRIM ${HAS_SPEC_VOCAB_TRIM}
 #define LOCALAI_HAS_FIT_REPORT ${HAS_FIT_REPORT}
 #define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}

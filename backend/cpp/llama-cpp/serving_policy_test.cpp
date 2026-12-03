@@ -339,6 +339,34 @@ static void test_spec_adaptive_default() {
     EXPECT(resolve_spec_adaptive(std::nullopt, true, {k::other}), "the flag turns it on for any drafter");
 }
 
+static void test_spec_mode() {
+    using k = drafter_kind;
+    using m = spec_mode;
+    const std::nullopt_t no = std::nullopt;
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::other}) == m::automatic, "default: automatic for MTP");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::ngram}) == m::automatic, "default: automatic for n-gram");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::draft_model}) == m::automatic, "default: automatic for a draft model");
+    EXPECT(resolve_spec_mode(no, no, no, false, {k::draft_model}) == m::adaptive, "no auto in the build: old default");
+    EXPECT(resolve_spec_mode(no, no, no, false, {k::other}) == m::fixed, "no auto in the build: MTP fixed");
+    EXPECT(resolve_spec_mode(m::fixed, true, m::automatic, true, {}) == m::fixed, "spec_mode wins");
+    EXPECT(resolve_spec_mode(m::off, no, no, true, {k::other}) == m::off, "off is kept");
+    EXPECT(resolve_spec_mode(no, true, m::fixed, true, {}) == m::adaptive, "spec_adaptive:true wins over a flag");
+    EXPECT(resolve_spec_mode(no, false, no, true, {}) == m::fixed, "spec_adaptive:false is fixed");
+    EXPECT(resolve_spec_mode(no, no, m::fixed, true, {}) == m::fixed, "a flag wins over the default");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, false, {}) == m::adaptive, "auto without the build falls back");
+    EXPECT(parse_spec_mode("auto") == m::automatic && parse_spec_mode("automatic") == m::automatic, "parse auto");
+    EXPECT(parse_spec_mode("off") == m::off && parse_spec_mode("none") == m::off, "parse off");
+    EXPECT(parse_spec_mode("fixed") == m::fixed && parse_spec_mode("adaptive") == m::adaptive, "parse fixed, adaptive");
+    EXPECT(!parse_spec_mode("fast"), "parse rejects unknown values");
+    EXPECT(std::string(spec_mode_name(m::automatic)) == "auto", "name");
+    EXPECT(!resolve_spec_adaptive(no, no, {k::mtp}) && !resolve_spec_adaptive(no, no, {k::draft_model, k::block}),
+           "MTP and block drafters count as not measured for spec_adaptive");
+    EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
+    EXPECT(auto_draft_ceiling({k::block}).n_max == 16 && auto_draft_ceiling({k::block}).p_min < 0, "block ceiling");
+    EXPECT(auto_draft_ceiling({k::ngram}).n_max == 0, "n-gram keeps its own limits");
+    EXPECT(auto_draft_ceiling({k::draft_model, k::ngram}).n_max == 16, "chained: the draft model sets it");
+}
+
 static void test_order() {
     order_params p;
     wait_key a, b;
@@ -404,6 +432,7 @@ int main() {
     test_attach();
     test_spec_pause();
     test_spec_adaptive_default();
+    test_spec_mode();
     test_order();
     test_prefill_cap();
     test_idle_trim();

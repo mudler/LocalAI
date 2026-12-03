@@ -39,7 +39,7 @@ description. `patch` ignores all of it.
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
 | `0015-cuda-mmq-few-start.patch` | CUDA: the number of src1 columns (2 to 8 decoding sequences, a speculative verify window) where few-row MMQ takes over from the mat-vec kernel, per GPU, where it measured faster. NVIDIA Thor: `MUL_MAT` Q4_K from 2 columns and Q8_0 from 4, `MUL_MAT_ID` Q8_0 from 6 tokens (earlier than upstream). GB10: `MUL_MAT` from 3 columns (upstream 2). Other GPUs keep the upstream start. New header plus one hook in `mmq-few.cu`; `LLAMA_LOCALAI_MMQ_FEW_START=0`, or the model option `localai_mmq_few_start:false`, runs the upstream start. Rules below. |
 | `0016-cuda-mmvq-moe-group-small.patch` | CUDA: `MUL_MAT_ID` with 2 to 8 tokens on the MMVQ path reads each expert once for all tokens routed to it. On by default only for MXFP4 and Q5_0 experts on GB10 (DGX Spark), where it measured faster; `LLAMA_LOCALAI_MOE_GROUP_SMALL=0`, or the model option `localai_moe_group_small:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MOE_GROUP_SMALL=1`, or `localai_moe_group_small:true`, runs it for every supported type. Rules below. |
-| `0017-spec-adaptive-draft.patch` | Adaptive speculative draft length: with `common_params::spec_adaptive` (model option `spec_adaptive`, `--spec-adaptive`), each step picks every decoding slot's draft length from the measured acceptance and step time (`draft_policy.h`). Off in `common.h`; LocalAI turns it on by default for a draft model. Rules below. |
+| `0017-spec-adaptive-draft.patch` | Speculative drafting decided while serving (`draft_policy.h`). `common_params::spec_auto` (`--spec-auto`): per number of decoding streams, plain decoding, drafts of the limit or drafts of half the limit, whichever measured fastest. `common_params::spec_adaptive` (`--spec-adaptive`): always draft, a length per slot from the measured acceptance and step time. Both off in `common.h`; LocalAI picks with the model option `spec_mode` (default `auto`). Rules below. |
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
 | `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; `LLAMA_LOCALAI_DROP_PAGE_CACHE=0`, or the model option `localai_drop_page_cache:false`, runs the upstream loader. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
@@ -663,16 +663,63 @@ With the field off (the default in `common.h`) the server takes the upstream
 path: the only added work is two `ggml_time_us()` calls per step and one per
 draft, whose results are discarded.
 
-LocalAI sets the field after the options and the passthrough flags, when the
-drafter types are known (`serving_policy::resolve_spec_adaptive`, tested in
-`serving_policy_test.cpp`). The model option `spec_adaptive` wins, then a
-`--spec-adaptive` or `--no-spec-adaptive` passthrough flag. Without either it
-is on when the types include a draft model (draft-simple, eagle3) and off for
-the n-gram types (ngram-simple, ngram-map-k, ngram-map-k4v, ngram-mod,
-ngram-cache). MTP was mixed on GB10 (below) and DFlash, DSpark, DFlash2 and
-LiliCorr are not measured yet, so they keep it off, also when chained with a
-draft model. The patch is not
-involved: the field stays a plain bool.
+LocalAI sets the fields after the options and the passthrough flags, when the
+drafter types are known (`serving_policy::resolve_spec_mode`, tested in
+`serving_policy_test.cpp`). The model option `spec_mode` (`auto`, `adaptive`,
+`fixed`, `off`) wins, then the older model option `spec_adaptive`, then a
+`--spec-auto`, `--no-spec-auto`, `--spec-adaptive` or `--no-spec-adaptive`
+passthrough flag. Without any of them the mode is `auto` (`spec_auto`).
+`off` clears the drafter types. With `auto` and no `spec_n_max` set, LocalAI
+sets the limit (`serving_policy::auto_draft_ceiling`): 16 for a draft model,
+6 with `spec_p_min` 0.75 for MTP, 16 for the DFlash family (upstream clamps it
+to the block size minus 1); n-gram types keep their own limits. The decision
+goes back to LocalAI as the `drafting` member of the load's engine defaults.
+The patch is not involved: the fields stay plain bools.
+
+### Automatic mode (spec_auto)
+
+With `spec_auto` on (it sets `spec_adaptive` too, for the measurements), the
+policy runs `draft_policy::mode_controller` instead of the per-slot lengths.
+Per bucket of decoding streams it has up to three arms: plain decoding, drafts
+of the limit, and drafts of half the limit (only for a limit of 4 or more).
+It measures each arm's step time (drafter and decode) in windows of 16 steps
+(exponential mean, two windows each at the start) and picks the arm with the
+best predicted rate. A stream count seen for the first time (the tail of a
+wave of requests passes through many, each for a few steps) starts from the
+choice of the nearest settled count and times its other arms after 8 windows.
+The predicted rate is `(streams + expected accepted tokens at the arm's
+length) / step time`. The expected acceptance comes from the per-slot
+acceptance counts above; a drafter that stops before the arm's length (MTP
+with `spec_p_min`) is predicted at its measured effective length. A switch
+needs a 3% better prediction, and 10% to leave plain decoding. In plain
+decoding one stream drafts a 4-token sample now and then (every 8 to 256
+steps, from the measured cost of a sample), so the acceptance of the current
+text stays known; a sample accepted whole brings the next samples closer. An
+arm's step time is measured again after 256 windows when its prediction is
+within 70% of the chosen arm, and much later otherwise. Drafts are not cut by
+probability in this mode.
+
+Plain decoding must cost what upstream plain decoding costs, so the drafter
+skips `common_speculative_process()` on plain steps (an n-gram drafter without
+a draft context is not affected). Before a draft model drafts again,
+`spec_sync_seq` decodes the skipped tokens into its memory, at most the last
+256: an older gap restarts the sequence there, so a catch-up is one short
+batch however long the drafter rested. A drafter that reads the target's
+hidden states (MTP, EAGLE3, the DFlash family) cannot catch up: its sequence
+restarts at the next batch it processes, and the policy has it process 32
+batches (plain steps, not timed) before it drafts or samples again. The cost
+of those batches counts in the sample interval. Every arm change and every
+sample after a rest pays it, so the 10% start margin also guards against
+flapping in and out of rest.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| A1 | `spec_auto` in `common.h`, `--spec-auto` in `arg.cpp` | The field, off by default, and its flag (`LLAMA_ARG_SPEC_AUTO`). |
+| A2 | `spec_auto measures drafting against plain decoding` in `server-context.cpp` | At load: the policy in automatic mode, and whether the drafters can catch up. |
+| A3 | `spec_idle_step`, `spec_catch_up`, `spec_fill_gaps`, `spec_sync_seq` | Members and the catch-up of the draft memory (above `spec_paused_now`, so 0019's context is unchanged). |
+| A4 | `spec_auto, after idle steps` in `pre_decode()` | Catch up a slot's draft memory before it drafts. |
+| A5 | `spec_auto leaves the drafter idle` in `update_slots()` | Skip `common_speculative_process()` on an idle decode-only step; fill the gaps first otherwise (catch up, or restart a feature drafter's sequence). |
+| A6 | `dp.n_max` in the MTP and EAGLE3 loops of `speculative.cpp` | Stop drafting at the per-sequence limit when `result_p` is set, so a shorter arm also costs less drafter time. |
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|

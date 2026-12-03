@@ -26,6 +26,21 @@
 // A slot that falls back to plain decoding drafts a short probe after 8, 16,
 // ... up to 128 plain steps, so a change of the text is noticed.
 //
+// In automatic mode (spec_mode auto) a server-wide choice replaces the
+// per-slot lengths. For each number of decoding streams `mode_controller`
+// keeps one of three arms: plain decoding, drafts of the ceiling (spec_n_max)
+// or drafts of half of it. It predicts the tokens per second of each arm as
+// (streams + expected accepted tokens) / step time. The step time of an arm is
+// measured (decode, drafter and catch-up), because it depends on the load and
+// not on the text; the acceptance is measured per request, and while plain
+// decoding runs one stream at a time drafts a short sample, as often as costs
+// about 1.5% of the time, so a change of the text is seen within a few hundred
+// steps. In plain decoding a drafter that reads tokens only (a draft model) is
+// idle: it does not process the target batches, and the server catches it up
+// in one batch before it drafts again. A fixed length per arm, not a length per
+// slot: on GB10 a fixed length beat the per-slot lengths on code edits at 8
+// streams by 20-33%.
+//
 // The hooks of patches/0017-spec-adaptive-draft.patch feed it timings and
 // acceptance and ask it for the lengths. All the arithmetic lives here, free
 // of llama.cpp types, so it can be tested on its own (draft_policy_test.cpp).
@@ -54,7 +69,7 @@ struct params {
     int32_t probe_max    = 128;  // longest wait between probes
     int32_t probe_len    = 4;    // tokens drafted by a probe
     double  cost_alpha   = 0.25; // weight of a new time sample
-    double  cost_slope   = 0.01; // relative step time per extra token where nothing is measured
+    double  cost_slope   = 0.15; // relative step time per extra token while only one batch size is measured
     int32_t max_tokens   = 512;  // largest batch the time tables keep
     double  min_gain     = 1e-3; // positions less likely than this to be accepted are not drafted
 };
@@ -155,9 +170,9 @@ struct curve {
     }
 
     // Step time at x tokens: measured, interpolated between the nearest
-    // measured sizes, or extrapolated from below with `slope` of the measured
-    // time per extra token (optimistic, so a new size gets tried and
-    // measured), or taken from above. -1 when nothing is measured.
+    // measured sizes, or extrapolated from below with the slope of the two
+    // largest measured sizes (with only one measured size, `slope` of its
+    // time per extra token), or taken from above. -1 when nothing is measured.
     double step_at(int32_t x, double slope) const {
         if (known(x)) {
             return v[x];
@@ -174,6 +189,15 @@ struct curve {
             return v[lo] + (v[hi] - v[lo]) * (double) (x - lo) / (double) (hi - lo);
         }
         if (lo > 0) {
+            int32_t lo2 = -1;
+            for (int32_t i = lo - 1; i > 0; --i) {
+                if (n[i] > 0) { lo2 = i; break; }
+            }
+            if (lo2 > 0) {
+                // measured cost of an extra token; a MoE model reads other experts for it, so it is far from free
+                const double per_token = std::max(0.0, (v[lo] - v[lo2]) / (double) (lo - lo2));
+                return v[lo] + per_token * (double) (x - lo);
+            }
             return v[lo] * (1.0 + slope * (double) (x - lo));
         }
         if (hi > 0) {
@@ -295,6 +319,363 @@ choice choose(const std::vector<std::vector<double>> & cum, const std::vector<in
     return r;
 }
 
+// Automatic mode (spec_mode auto): the arms and how they are measured.
+struct mode_params {
+    int32_t window       = 16;    // decode steps of one timing window
+    int32_t warmup       = 2;     // timing windows of each arm before the first choice
+    int32_t refresh      = 256;   // windows of the chosen arm before an arm's step time is measured again
+    int32_t sample_min   = 8;     // in plain decoding, one stream drafts a sample at most every this many steps,
+    int32_t sample_max   = 256;   // at least every this many,
+    double  sample_cost  = 0.015; // and as often as costs this share of the time
+    int32_t sample_len   = 4;     // tokens of a sample
+    double  hysteresis   = 1.03;  // another arm takes over only when it is predicted this much faster,
+    double  start_margin = 1.10;  // and drafting takes over from plain decoding only when this much
+                                  // (its prediction rests on short samples and the server-wide estimate)
+    double  alpha        = 0.5;   // weight of a new window in the step time of an arm
+    double  surprise_below = 0.6; // a sample accepted whole when less than this share was expected
+                                  // brings the next samples closer (the text may have changed)
+    int32_t seed_delay   = 8;     // windows of the chosen arm before an untimed arm of a new number
+                                  // of streams (started from its neighbour's choice) is timed
+    int32_t wake         = 0;     // steps a resting drafter processes the batch before it drafts again;
+                                  // 0: the drafter catches up by itself (a draft model, n-gram)
+};
+
+// The arms of automatic mode: 0 plain decoding, 1 drafts of the ceiling
+// (spec_n_max), 2 drafts of half the ceiling (for a ceiling of 4 or more).
+// The step time of an arm (decode, drafter and catch-up) depends on the load,
+// not on the text, so it is measured per number of decoding streams and only
+// refreshed now and then. What depends on the text, the acceptance, comes from
+// the requests themselves: while plain decoding runs, one stream at a time
+// drafts a sample now and then. The predicted rate of an arm is
+//     (streams + expected accepted tokens at its length) / its step time.
+class mode_controller {
+public:
+    static constexpr int max_arms = 3;
+
+    explicit mode_controller(mode_params p = mode_params()) : par(p) {}
+
+    static int32_t arm_len(int arm_index, int32_t ceiling) {
+        if (arm_index <= 0 || ceiling <= 0) {
+            return 0;
+        }
+        return arm_index == 1 ? ceiling : std::max(1, ceiling / 2);
+    }
+
+    // The arm of this step for n decoding streams and a ceiling, given the
+    // expected accepted tokens of all streams at each arm's length
+    // (expected[0] unused). Returns the arm; sample() says whether a plain
+    // step drafts a sample.
+    int choose(int32_t n_streams, int32_t ceiling, const double * expected) {
+        cur_bucket = slot_bucket(n_streams);
+        bucket & b = buckets[cur_bucket];
+        cur_wake = cur_rest = false;
+        if (wake_left > 0) {
+            // a resting drafter processes a few batches before it drafts: plain steps, not timed
+            wake_left--;
+            cur_wake = true;
+            cur_arm  = 0;
+            cur_sample = false;
+            return 0;
+        }
+        b.arms    = std::max(b.arms, ceiling >= 4 ? 3 : 2);
+        b.ceiling = ceiling;
+        cur_sample = false;
+        if (!b.settled && !b.seen) {
+            // a new number of streams starts from the choice of the nearest one already settled (the
+            // tail of a wave of requests passes through many counts, each for a few steps); its other
+            // arms are timed after a few windows of the chosen one
+            b.seen = true;
+            const bucket * nb = nullptr;
+            int32_t dist = 0;
+            for (const auto & [key, o] : buckets) {
+                if (&o != &b && o.settled && (!nb || std::abs(key - cur_bucket) < dist)) {
+                    nb   = &o;
+                    dist = std::abs(key - cur_bucket);
+                }
+            }
+            if (nb) {
+                b.settled = true;
+                b.chosen  = std::min(nb->chosen, b.arms - 1);
+            }
+        }
+        if (!b.settled) {
+            // the ceiling first (a drafter was asked for), then plain, then half; one window each in turn
+            static const int order[max_arms] = { 1, 0, 2 };
+            int best = -1;
+            for (int k = 0; k < max_arms; ++k) {
+                const int x = order[k];
+                if (x < b.arms && b.a[x].n < par.warmup && (best < 0 || b.a[x].n < b.a[best].n)) {
+                    best = x;
+                }
+            }
+            if (best >= 0) {
+                cur_arm = b.timing = best;
+                return rest_or_wake(b);
+            }
+            b.settled = true;
+            b.chosen  = pick(b, n_streams, expected, -1);
+            note(b, n_streams, expected, "chose");
+        }
+        if (b.timing < 0) {
+            // an arm whose step time is old gets one window, else the predicted best arm; an arm far
+            // behind is refreshed much less often, since one window of it costs much more
+            const double rc = predicted(b, b.chosen, n_streams, expected);
+            for (int x = 0; x < b.arms; ++x) {
+                const bool close = predicted(b, x, n_streams, expected) >= 0.7 * rc;
+                const int32_t due = b.a[x].n == 0 ? par.seed_delay : close ? par.refresh : 16 * par.refresh;
+                if (x != b.chosen && b.a[b.chosen].n > 0 && b.age[x] >= due) {
+                    b.timing = x;
+                    b.age[x] = 0;
+                    break;
+                }
+            }
+        }
+        if (b.timing >= 0) {
+            cur_arm = b.timing;
+            return rest_or_wake(b);
+        }
+        const int best = pick(b, n_streams, expected, b.chosen);
+        if (best != b.chosen) {
+            b.chosen = best;
+            n_switches++;
+            note(b, n_streams, expected, "switched to");
+        }
+        cur_arm = b.chosen;
+        if (cur_arm == 0 && (b.sample_due || ++b.since_sample >= (b.surprise > 0 ? par.sample_min : sample_interval(b)))) {
+            b.surprise = std::max(b.surprise - 1, 0);
+            b.since_sample = 0;
+            b.sample_due = false;
+            cur_sample = true;
+        }
+        return rest_or_wake(b);
+    }
+
+    // The last choose() was a plain step that drafts a sample.
+    bool sample() const { return cur_sample; }
+    // The last choose() was a plain step in which the drafter need not process the batch.
+    bool resting() const { return cur_rest; }
+
+    // The result of the sample of the last step: a sample that was accepted whole may mean the text
+    // changed, so the next few come at the shortest interval.
+    void sample_result(bool all_accepted) {
+        if (all_accepted) {
+            buckets[cur_bucket].surprise = 4;
+        }
+    }
+
+    // Wall time (drafter and decode) of the step of the last choose(). A
+    // sample step and a step that also read prompt tokens are not timed.
+    // Share of the allowed draft tokens the drafter made while `arm` drafted
+    // at this number of streams (1 until measured).
+    double length_ratio(int32_t n_streams, int arm) const {
+        const auto it = buckets.find(slot_bucket(n_streams));
+        if (it == buckets.end() || arm <= 0 || arm >= max_arms || it->second.a[arm].n == 0) {
+            return 1.0;
+        }
+        return it->second.a[arm].k;
+    }
+
+    // `drafted` and `planned`: draft tokens the drafter made and the ones the
+    // arm allowed in the step. A drafter that stops early (MTP with
+    // spec_p_min) drafts fewer tokens than the arm allows; the ratio gives the
+    // arm's effective length (length_ratio).
+    void observe(double us, bool clean, double drafted = 0.0, double planned = 0.0) {
+        bucket & b = buckets[cur_bucket];
+        if (!clean || us <= 0.0) {
+            return;
+        }
+        if (cur_wake) {
+            b.wake_us = b.wake_us <= 0.0 ? us : b.wake_us + 0.2 * (us - b.wake_us);
+            return;
+        }
+        if (cur_sample) {
+            b.sample_us = b.sample_us <= 0.0 ? us : b.sample_us + 0.2 * (us - b.sample_us);
+            return;
+        }
+        arm & a = b.a[cur_arm];
+        a.us += us;
+        a.acc += drafted;
+        a.exp += planned;
+        if (++a.steps < par.window) {
+            return;
+        }
+        const double t = a.us / a.steps;
+        a.step_us = a.n == 0 ? t : a.step_us + par.alpha * (t - a.step_us);
+        if (cur_arm != 0 && a.exp > 0.0) {
+            const double k = std::clamp(a.acc / a.exp, 0.0, 1.0);
+            a.k = a.n == 0 ? k : a.k + par.alpha * (k - a.k);
+        }
+        a.n++;
+        a.us = 0.0;
+        a.acc = a.exp = 0.0;
+        a.steps = 0;
+        if (b.timing == cur_arm) {
+            b.timing = -1;
+        }
+        if (b.settled && cur_arm == b.chosen) {
+            for (int x = 0; x < b.arms; ++x) {
+                b.age[x] += x != b.chosen ? 1 : 0;
+            }
+        }
+    }
+
+    int chosen_arm(int32_t n_streams) const {
+        const auto it = buckets.find(slot_bucket(n_streams));
+        return it == buckets.end() ? 1 : it->second.chosen;
+    }
+    bool chosen_on(int32_t n_streams) const {
+        return chosen_arm(n_streams) != 0;
+    }
+    bool settled(int32_t n_streams) const {
+        const auto it = buckets.find(slot_bucket(n_streams));
+        return it != buckets.end() && it->second.settled;
+    }
+    double step_us(int32_t n_streams, int arm_index) const {
+        const auto it = buckets.find(slot_bucket(n_streams));
+        return it == buckets.end() || arm_index < 0 || arm_index >= max_arms ? 0.0 : it->second.a[arm_index].step_us;
+    }
+    uint64_t switches() const { return n_switches; }
+
+    // A line for the log when a choice was made or changed since the last call, else empty.
+    std::string take_event() {
+        std::string e;
+        e.swap(event);
+        return e;
+    }
+
+private:
+    struct arm {
+        double  step_us = 0.0; // mean step time
+        double  k       = 1.0; // drafted tokens over the allowed ones while the arm drafted
+        int32_t n       = 0;   // windows measured
+        double  us      = 0.0; // the current window
+        double  acc     = 0.0;
+        double  exp     = 0.0;
+        int32_t steps   = 0;
+    };
+    struct bucket {
+        arm     a[max_arms];
+        int32_t age[max_arms] = {}; // windows of the chosen arm since the arm's step time was measured
+        int     arms     = 2;
+        int32_t ceiling  = 0;
+        int     chosen   = 1;
+        int     timing   = -1;   // an arm measured for its step time now
+        bool    settled  = false;
+        bool    seen     = false;
+        int32_t since_sample = 0;
+        double  sample_us    = 0.0; // step time of a sample step
+        int32_t surprise     = 0;   // samples left at the shortest interval after a fully accepted one
+        bool    sample_due   = false; // a sample waits for the drafter to wake
+        double  wake_us      = 0.0;   // step time of a plain step in which a waking drafter processes
+    };
+
+    // Plain steps rest the drafter. With par.wake, a drafter that rested
+    // processes par.wake batches before it drafts again (it cannot catch up
+    // with the tokens it skipped); plain steps between the samples of a
+    // surprise keep it awake.
+    int rest_or_wake(bucket & b) {
+        const bool active = cur_arm != 0 || cur_sample;
+        if (par.wake <= 0) {
+            cur_rest = !active;
+            return cur_arm;
+        }
+        if (active && rested) {
+            if (cur_sample) {
+                b.sample_due = true;
+            }
+            rested     = false;
+            wake_left  = par.wake - 1;
+            cur_wake   = true;
+            cur_arm    = 0;
+            cur_sample = false;
+            return 0;
+        }
+        if (!active && b.surprise > 0) {
+            cur_wake = true; // awake for the next sample, not timed
+            return cur_arm;
+        }
+        cur_rest = !active;
+        rested   = rested || cur_rest;
+        return cur_arm;
+    }
+
+    // Plain steps between two samples: a sample step costs what it takes over a plain step.
+    int32_t sample_interval(const bucket & b) const {
+        const double t0 = b.a[0].step_us;
+        if (t0 <= 0.0 || b.sample_us <= 0.0) {
+            return par.sample_min;
+        }
+        double extra = std::max(0.0, b.sample_us / t0 - 1.0);
+        if (par.wake > 0) {
+            extra += par.wake * std::max(0.0, (b.wake_us > 0.0 ? b.wake_us : b.sample_us) / t0 - 1.0);
+        }
+        const double n = std::ceil(extra / par.sample_cost);
+        return (int32_t) std::clamp(n, (double) par.sample_min, (double) par.sample_max);
+    }
+
+    static double predicted(const bucket & b, int x, int32_t n, const double * expected) {
+        const double t = b.a[x].step_us;
+        if (t <= 0.0) {
+            return 0.0;
+        }
+        return ((double) n + (x == 0 ? 0.0 : expected[x])) / t;
+    }
+
+    int pick(const bucket & b, int32_t n, const double * expected, int current) const {
+        if (current < 0) {
+            int best = 0;
+            for (int x = 1; x < b.arms; ++x) {
+                if (predicted(b, x, n, expected) > predicted(b, best, n, expected)) {
+                    best = x;
+                }
+            }
+            return best;
+        }
+        // the arm to beat: the current one, by the hysteresis, or by the start margin when it is plain decoding
+        int best = current;
+        double bar = predicted(b, current, n, expected) * (current == 0 ? par.start_margin : par.hysteresis);
+        for (int x = 0; x < b.arms; ++x) {
+            const double r = predicted(b, x, n, expected);
+            if (x != current && r > bar) {
+                best = x;
+                bar  = r;
+            }
+        }
+        return best;
+    }
+
+    void note(const bucket & b, int32_t n, const double * expected, const char * what) {
+        char mode[48];
+        if (b.chosen == 0) {
+            std::snprintf(mode, sizeof(mode), "plain decoding");
+        } else {
+            std::snprintf(mode, sizeof(mode), "drafting up to %d tokens", arm_len(b.chosen, b.ceiling));
+        }
+        char buf[260];
+        std::snprintf(buf, sizeof(buf), "spec_auto: %s %s at %d%s decoding streams (predicted tokens/s: plain %.1f, drafting %d: %.1f",
+                      what, mode, cur_bucket <= 8 ? cur_bucket : 8 << (cur_bucket - 9), cur_bucket <= 8 ? "" : " or more",
+                      predicted(b, 0, n, expected) * 1e6, arm_len(1, b.ceiling), predicted(b, 1, n, expected) * 1e6);
+        event += buf;
+        if (b.arms > 2) {
+            std::snprintf(buf, sizeof(buf), ", drafting %d: %.1f", arm_len(2, b.ceiling), predicted(b, 2, n, expected) * 1e6);
+            event += buf;
+        }
+        event += ")\n";
+    }
+
+    mode_params par;
+    std::string event;
+    std::map<int32_t, bucket> buckets;
+    int32_t  cur_bucket = 0;
+    int      cur_arm    = 1;
+    bool     cur_sample = false;
+    bool     cur_rest   = false;
+    bool     cur_wake   = false;
+    bool     rested     = false; // the drafter skipped batches since it last processed one
+    int32_t  wake_left  = 0;
+    uint64_t n_switches = 0;
+};
+
 // One decoding slot at plan time.
 struct slot_in {
     int32_t id;    // slot index
@@ -312,7 +693,8 @@ struct draft_in {
 
 class policy {
 public:
-    explicit policy(params p = params()) : par(p) {}
+    explicit policy(params p = params(), bool automatic = false, mode_params mp = mode_params())
+        : par(p), automatic(automatic), mode_par(mp), modes(mp) {}
 
     // Draft length of each slot for this step, in the order of `in`.
     std::vector<int32_t> plan(const std::vector<slot_in> & in) {
@@ -330,6 +712,63 @@ public:
             return out;
         }
         stats.plans++;
+
+        if (automatic) {
+            // only streams that may draft now count: a paused or replaying step is plain anyway
+            if (max_cap(in) <= 0) {
+                last.mode_free = true;
+                return out;
+            }
+            last.mode_step = true;
+            for (const auto & s : in) {
+                slot(s.id, s.task); // a new task starts from the server-wide estimate
+            }
+            // the arms keep their lengths when the caps of a step are shorter (a request near its
+            // end, a context near full): their step times stay comparable
+            ceiling_seen = std::max(ceiling_seen, max_cap(in));
+            const int32_t ceiling = ceiling_seen;
+            double expected[mode_controller::max_arms] = {};
+            for (int x = 1; x < mode_controller::max_arms; ++x) {
+                // the effective length: a drafter may stop before the arm's length
+                const int32_t len = mode_controller::arm_len(x, ceiling);
+                const double  r   = modes.length_ratio((int32_t) in.size(), x);
+                expected[x] = expected_accepted(in, std::max<int32_t>(1, (int32_t) std::lround(r * len)));
+            }
+            const int arm = modes.choose((int32_t) in.size(), ceiling, expected);
+            if (arm == 0) {
+                if (modes.sample()) {
+                    // one stream drafts a sample, so the acceptance of the current text stays known
+                    const size_t k = (size_t) (sample_next++ % in.size());
+                    for (size_t d = 0; d < in.size(); ++d) {
+                        const size_t i = (k + d) % in.size();
+                        if (in[i].cap > 0) {
+                            out[i] = std::min(in[i].cap, mode_par.sample_len);
+                            last.kmax = out[i];
+                            last.sample = true;
+                            last.sample_expect = expected_accepted({ in[i] }, out[i]) / out[i];
+                            stats.probes++;
+                            break;
+                        }
+                    }
+                    return out;
+                }
+                if (modes.resting()) {
+                    last.idle = true;
+                    stats.idle++;
+                }
+                return out;
+            }
+            const int32_t len = mode_controller::arm_len(arm, ceiling);
+            // the chosen length for every stream that may draft
+            for (size_t i = 0; i < in.size(); ++i) {
+                out[i] = std::min(in[i].cap, len);
+                stats.slots += in[i].cap > 0 ? 1 : 0;
+                stats.tokens += std::max(out[i], 0);
+                last.kmax = std::max(last.kmax, out[i]);
+                last.planned += std::max(out[i], 0);
+            }
+            return out;
+        }
 
         for (const auto & s : in) {
             slot(s.id, s.task); // a new task starts from the server-wide estimate
@@ -407,6 +846,9 @@ public:
 
     // Wall time of the drafter for the last plan.
     void observe_draft(int64_t us) {
+        if (us > 0) {
+            last.mode_us += (double) us;
+        }
         if (!last.valid || last.kmax <= 0 || us < 0) {
             return;
         }
@@ -422,10 +864,20 @@ public:
             return;
         }
         last.valid = false;
-        if (!clean || n_tokens <= 0 || n_tokens > par.max_tokens || us <= 0) {
+        if (last.mode_step) {
+            modes.observe(last.mode_us + (double) us, clean, (double) last.drafted, (double) last.planned);
+        }
+        // the step cost table describes steps while the drafter runs; an idle step is cheaper
+        if (!clean || last.idle || n_tokens <= 0 || n_tokens > par.max_tokens || us <= 0) {
             return;
         }
         step_cost[last.key].add(n_tokens, (double) us, par.cost_alpha);
+    }
+
+    // True when this step decodes without drafting in automatic mode: the
+    // drafter need not process the batch.
+    bool idle() const {
+        return last.valid && last.idle;
     }
 
     // A verified draft of slot `id`: n_draft tokens, the first n_accepted
@@ -436,6 +888,12 @@ public:
             return;
         }
         n_accepted = std::clamp(n_accepted, 0, n_draft);
+        last.accepted += n_accepted;
+        last.drafted  += n_draft;
+        if (last.sample) {
+            // a sample accepted whole is a surprise only when the estimate expected little of it
+            modes.sample_result(n_accepted >= n_draft && last.sample_expect < mode_par.surprise_below);
+        }
         if (id >= (int32_t) slots.size()) {
             slots.resize(id + 1);
         }
@@ -467,7 +925,7 @@ public:
             out[i] = in[i].n;
             any_p |= in[i].p != nullptr && in[i].n > 0;
         }
-        if (!any_p || !last.valid) {
+        if (!any_p || !last.valid || automatic) {
             return out;
         }
         const auto it = step_cost.find(last.key);
@@ -507,17 +965,19 @@ public:
 
     // One log line every `every` plans, else empty: what the policy chose since the last one.
     std::string report(uint64_t every = 4096) {
+        std::string ev = modes.take_event();
         if (stats.plans < every) {
-            return std::string();
+            return ev;
         }
-        char buf[256];
+        char buf[320];
         std::snprintf(buf, sizeof(buf),
-                      "spec_adaptive: %llu steps, %.2f draft tokens per drafting slot, %llu steps without drafting by the margin, %llu fallbacks, %llu probes\n",
+                      "spec_adaptive: %llu steps, %.2f draft tokens per drafting slot, %llu steps without drafting by the margin, %llu fallbacks, %llu probes, %llu steps with the drafter idle, %llu mode switches\n",
                       (unsigned long long) stats.plans, stats.slots ? (double) stats.tokens / (double) stats.slots : 0.0,
                       (unsigned long long) stats.margin_off, (unsigned long long) stats.fallbacks,
-                      (unsigned long long) stats.probes);
+                      (unsigned long long) stats.probes, (unsigned long long) stats.idle,
+                      (unsigned long long) modes.switches());
         stats = {};
-        return buf;
+        return ev + buf;
     }
 
     // Inspection, for tests and logs.
@@ -537,6 +997,9 @@ public:
     double calibrated(float p) const {
         return calib.at(p, par.calib_weight);
     }
+    const mode_controller & mode() const {
+        return modes;
+    }
 
 private:
     struct slot_state {
@@ -549,14 +1012,28 @@ private:
     };
 
     struct step_plan {
-        bool    valid    = false;
-        int32_t key      = 0;
-        int32_t n_base   = 0;
-        int32_t kmax     = 0;
-        double  draft_us = 0.0;
+        bool    valid     = false;
+        int32_t key       = 0;
+        int32_t n_base    = 0;
+        int32_t kmax      = 0;
+        double  draft_us  = 0.0;
+        bool    mode_step = false; // automatic mode measured this step
+        bool    mode_free = false; // no stream could draft: plain whatever the mode
+        bool    idle      = false; // automatic mode chose plain decoding with the drafter idle
+        bool    sample    = false; // automatic mode: one stream drafts a sample in plain decoding
+        double  sample_expect = 0.0; // the share of the sample the estimate expected to be accepted
+        int32_t accepted  = 0;     // draft tokens accepted in this step
+        int32_t drafted   = 0;     // draft tokens verified in this step
+        int32_t planned   = 0;     // draft tokens the chosen arm allowed (automatic mode)
+        double  mode_us   = 0.0;   // drafter time of this step
     };
 
     params par;
+    bool automatic = false;
+    mode_params mode_par;
+    mode_controller modes;
+    uint64_t sample_next  = 0; // the stream that drafts the next sample in plain decoding
+    int32_t  ceiling_seen = 0; // longest cap seen: the limit the arms are cut from
     std::vector<slot_state> slots;
     accept_counts global;
     calibration calib;
@@ -564,7 +1041,7 @@ private:
     std::map<int32_t, curve> draft_cost; // by slot bucket
     step_plan last;
     struct {
-        uint64_t plans = 0, slots = 0, tokens = 0, margin_off = 0, fallbacks = 0, probes = 0;
+        uint64_t plans = 0, slots = 0, tokens = 0, margin_off = 0, fallbacks = 0, probes = 0, idle = 0;
     } stats;
 
     static int32_t key(int32_t sb, int32_t cb) {
@@ -587,6 +1064,26 @@ private:
             out[i] = acc;
         }
         return out;
+    }
+
+    // Expected accepted tokens of all the streams of `in` for drafts of `len` tokens (capped per stream).
+    double expected_accepted(const std::vector<slot_in> & in, int32_t len) const {
+        if (len <= 0) {
+            return 0.0;
+        }
+        const std::vector<double> g = global_conditional(len);
+        double e = 0.0;
+        for (const auto & s : in) {
+            const int32_t n = std::min(len, s.cap);
+            if (n <= 0 || s.id < 0 || s.id >= (int32_t) slots.size()) {
+                continue;
+            }
+            const std::vector<double> c = cumulative(conditional(slots[s.id].counts, n, &g, par.prior, par.prior_weight));
+            for (const double x : c) {
+                e += x;
+            }
+        }
+        return e;
     }
 
     std::vector<double> global_conditional(int32_t n) const {

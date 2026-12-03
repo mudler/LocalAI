@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 using namespace draft_policy;
 
@@ -280,6 +281,382 @@ static void test_multi_slot() {
     EXPECT(k[1] == 0 && k[2] == 0 && k[3] == 0, "the others do not");
 }
 
+
+static void test_curve_measured_slope() {
+    curve c;
+    c.add(1, 100.0, 0.25);
+    EXPECT(near(c.step_at(3, 0.15), 130.0), "one size measured: the default slope");
+    c.add(2, 135.0, 0.25);
+    EXPECT(near(c.step_at(4, 0.15), 205.0), "two sizes measured: their slope");
+    curve d;
+    d.add(1, 100.0, 0.25);
+    d.add(3, 90.0, 0.25);
+    EXPECT(near(d.step_at(5, 0.15), 90.0), "a negative measured slope is taken as flat");
+}
+
+// A server model for automatic mode: one step decodes n streams. Plain
+// decoding with the drafter idle costs idle_us; with the drafter running every
+// step costs drafter_us more, plus per_token_us per drafted token and
+// draft_us per draft position. Returns tokens per microsecond over the last
+// `measure` steps and counts mode switches.
+struct sim {
+    int32_t n = 1;
+    double idle_us = 16000, drafter_us = 800, per_token_us = 6000, draft_us = 300, accept = 0.8;
+    int    change_at = -1;   // from this step on the text is different:
+    double accept2   = 0.0;  // the acceptance after the change
+};
+
+static double run_auto(policy & pol, const sim & m, int steps, int measure, int32_t cap, int64_t * idle_steps = nullptr) {
+    double tok = 0, us = 0;
+    int64_t idle = 0;
+    for (int i = 0; i < steps; ++i) {
+        std::vector<slot_in> in;
+        for (int32_t s = 0; s < m.n; ++s) {
+            in.push_back({s, 1, cap, 500});
+        }
+        const auto k = pol.plan(in);
+        int32_t kmax = 0, extra = 0, acc = 0;
+        for (int32_t s = 0; s < m.n; ++s) {
+            kmax = std::max(kmax, k[s]);
+            extra += k[s];
+        }
+        if (kmax > 0) {
+            pol.observe_draft((int64_t) (m.draft_us * kmax));
+        }
+        for (int32_t s = 0; s < m.n; ++s) {
+            if (k[s] > 0) {
+                int32_t a = 0;
+                double p = 1.0;
+                const double ac = (m.change_at >= 0 && i >= m.change_at) ? m.accept2 : m.accept;
+                for (int32_t j = 0; j < k[s]; ++j) {
+                    p *= ac;
+                    if (p < 0.5) {
+                        break;
+                    }
+                    a++;
+                }
+                pol.observe_accept(s, k[s], a, nullptr);
+                acc += a;
+            }
+        }
+        const bool is_idle = pol.idle();
+        idle += is_idle;
+        const double step = m.idle_us + (is_idle ? 0.0 : m.drafter_us) + m.per_token_us * extra;
+        pol.observe_step((int64_t) step, m.n + extra, true);
+        if (i >= steps - measure) {
+            tok += m.n + acc;
+            us  += step + (kmax > 0 ? m.draft_us * kmax : 0.0);
+        }
+    }
+    if (idle_steps) {
+        *idle_steps = idle;
+    }
+    return tok / us;
+}
+
+static double rate_plain(const sim & m) {
+    return m.n / m.idle_us;
+}
+
+static void test_auto_picks_plain_when_drafting_loses() {
+    sim m; // MoE-like: an extra token costs a third of a step
+    m.n = 8; m.idle_us = 40000; m.per_token_us = 6000;
+    policy pol(params(), true);
+    int64_t idle = 0;
+    const double r = run_auto(pol, m, 6000, 2000, 6, &idle);
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "loses: ratio %.4f idle %lld arm %d step_us %.3g %.3g %.3g\n", r / rate_plain(m), (long long) idle,
+                     pol.mode().chosen_arm(8), pol.mode().step_us(8, 0), pol.mode().step_us(8, 1), pol.mode().step_us(8, 2));
+    }
+    EXPECT(r >= 0.97 * rate_plain(m), "automatic mode is within 3% of plain decoding when drafting loses");
+    EXPECT(!pol.mode().chosen_on(8), "plain decoding is chosen");
+    EXPECT(pol.mode().switches() <= 1, "no flapping");
+}
+
+static void test_auto_drafts_when_it_pays() {
+    sim m; // one stream of a dense model: verify tokens are cheap
+    m.n = 1; m.idle_us = 16000; m.per_token_us = 400; m.accept = 0.9;
+    policy pol(params(), true);
+    const double r = run_auto(pol, m, 4000, 2000, 6);
+    EXPECT(pol.mode().chosen_on(1), "drafting is chosen");
+    EXPECT(r > 1.5 * rate_plain(m), "drafting pays");
+}
+
+static void test_auto_idle_means_no_drafter_cost() {
+    sim m;
+    m.n = 4; m.idle_us = 30000; m.drafter_us = 3000; m.per_token_us = 8000; m.accept = 0.6;
+    policy pol(params(), true);
+    const double r = run_auto(pol, m, 6000, 2000, 6);
+    // the adaptive policy alone keeps the drafter running: at best plain decoding with the drafter cost
+    EXPECT(r > 1.05 * (m.n / (m.idle_us + m.drafter_us)), "the drafter is idle in plain mode");
+    policy fixed_only;
+    const double r2 = run_auto(fixed_only, m, 6000, 2000, 6);
+    EXPECT(r > r2, "automatic mode beats the adaptive length alone here");
+}
+
+static mode_params waking() {
+    mode_params mp;
+    mp.wake = 32;
+    return mp;
+}
+
+static void test_auto_waking_drafter_rests() {
+    // a drafter that reads the target's hidden states (it cannot catch up) and costs a fifth of a
+    // step to process: in plain decoding it rests, and wakes before each sample
+    sim m;
+    m.n = 8; m.idle_us = 40000; m.drafter_us = 8000; m.per_token_us = 6000; m.accept = 0.3;
+    policy pol(params(), true, waking());
+    int64_t idle = 0;
+    const double r = run_auto(pol, m, 8000, 3000, 8, &idle);
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "waking: ratio %.4f idle %lld\n", r / rate_plain(m), (long long) idle);
+    }
+    EXPECT(!pol.mode().chosen_on(8), "plain decoding is chosen");
+    EXPECT(r >= 0.97 * rate_plain(m), "within 3% of plain decoding without the drafter");
+}
+
+static void test_auto_waking_drafter_rests_with_high_acceptance() {
+    // MTP-like: most drafts are accepted, but at this load a verified token costs too much, so plain
+    // decoding wins; whole samples are expected and must not keep the drafter awake
+    sim m;
+    m.n = 8; m.idle_us = 40000; m.drafter_us = 4000; m.per_token_us = 9000; m.accept = 0.93;
+    policy pol(params(), true, waking());
+    int64_t idle = 0;
+    const double r = run_auto(pol, m, 8000, 3000, 6, &idle);
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "waking high acceptance: ratio %.4f idle %lld\n", r / rate_plain(m), (long long) idle);
+    }
+    EXPECT(!pol.mode().chosen_on(8), "plain decoding is chosen");
+    EXPECT(idle > 8000 * 8 / 10, "the drafter rests most of the time");
+    EXPECT(r >= 0.95 * rate_plain(m), "within 5% of plain decoding without the drafter");
+}
+
+static void test_auto_waking_drafter_follows_new_prompts() {
+    sim m;
+    m.n = 4; m.idle_us = 20000; m.drafter_us = 4000; m.per_token_us = 1500; m.accept = 0.3; m.change_at = 6000; m.accept2 = 0.97;
+    policy pol(params(), true, waking());
+    int switch_at = -1;
+    for (int i = 0; i < 9000; ++i) {
+        sim one = m;
+        one.change_at = i >= m.change_at ? 0 : -1;
+        run_auto(pol, one, 1, 1, 8);
+        if (i >= m.change_at && switch_at < 0 && pol.mode().chosen_on(4)) {
+            switch_at = i - m.change_at;
+        }
+    }
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "waking follows: switch after %d steps\n", switch_at);
+    }
+    EXPECT(switch_at >= 0 && switch_at < 1200, "drafting is taken after the prompts change");
+}
+
+static void test_auto_wake_precedes_drafting() {
+    // after resting, the first steps before a draft or a sample are plain and not idle
+    mode_controller mc(waking());
+    const double e[3] = { 0.0, 0.5, 0.3 };
+    const double t[3] = { 10.0, 30.0, 18.0 };
+    bool rested = false, ok = true;
+    int wake_run = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const int a = mc.choose(4, 8, e);
+        if (mc.resting()) {
+            rested = true;
+            wake_run = 0;
+        } else if (a == 0 && !mc.sample()) {
+            wake_run++;
+        } else {
+            // drafting or a sample right after a rest needs a full wake first
+            ok = ok && (!rested || wake_run >= 32);
+            rested = false;
+            wake_run = 0;
+        }
+        mc.observe(t[a] + (mc.resting() ? 0.0 : 2.0), true, a ? e[a] : 0.0, a ? 4.0 * mode_controller::arm_len(a, 8) : 0.0);
+    }
+    EXPECT(ok, "a drafter wakes for 32 steps before it drafts");
+}
+
+static void test_auto_follows_new_prompts() {
+    // prose: drafts are mostly rejected and plain decoding wins; then code edits: almost every
+    // drafted token is accepted. The samples of plain decoding notice it within a few hundred steps.
+    sim m;
+    m.n = 4; m.idle_us = 20000; m.per_token_us = 1500; m.accept = 0.3; m.change_at = 6000; m.accept2 = 0.97;
+    policy pol(params(), true);
+    std::vector<int> arms;
+    double tok = 0, us = 0;
+    int switch_at = -1;
+    for (int i = 0; i < 9000; ++i) {
+        // run one step at a time through run_auto's model
+        sim one = m;
+        one.change_at = i >= m.change_at ? 0 : -1;
+        const double r = run_auto(pol, one, 1, 1, 8);
+        (void) r;
+        if (i >= m.change_at && switch_at < 0 && pol.mode().chosen_on(4)) {
+            switch_at = i - m.change_at;
+        }
+        if (i == m.change_at - 1) {
+            EXPECT(!pol.mode().chosen_on(4), "plain decoding on prose");
+        }
+        (void) tok; (void) us;
+    }
+    EXPECT(switch_at >= 0 && switch_at < 400, "drafting is taken soon after the prompts change");
+}
+
+static void test_auto_controller_picks_the_best_prediction() {
+    mode_controller mc;
+    // four streams, step time: plain 10, drafts of 8: 30, drafts of 4: 18 (microseconds)
+    const double t[3] = { 10.0, 30.0, 18.0 };
+    double e[3] = { 0.0, 12.0, 6.0 };   // expected accepted tokens: (4+12)/30 = 0.53, (4+6)/18 = 0.56, 4/10 = 0.4
+    for (int i = 0; i < 2000; ++i) {
+        const int a = mc.choose(4, 8, e);
+        mc.observe(t[a], true, e[a]);
+    }
+    EXPECT(mc.chosen_arm(4) == 2, "half the ceiling has the best prediction");
+    EXPECT(mc.take_event().find("chose drafting up to 4 tokens at 4 decoding streams") != std::string::npos, "the choice is logged");
+    // the text changes: nothing is accepted any more
+    e[1] = 0.0; e[2] = 0.0;
+    const int a = mc.choose(4, 8, e);
+    mc.observe(t[a], true, e[a]);
+    EXPECT(mc.chosen_arm(4) == 0, "plain decoding at once when the acceptance drops");
+    EXPECT(mc.switches() == 1, "one switch");
+}
+
+static void test_auto_corrects_short_drafts() {
+    mode_controller mc;
+    // the drafter makes only a quarter of the allowed tokens: the controller reports it
+    const double t[3] = { 10.0, 30.0, 18.0 };
+    const double e[3] = { 0.0, 12.0, 6.0 };
+    for (int i = 0; i < 3000; ++i) {
+        const int a = mc.choose(4, 8, e);
+        mc.observe(t[a], true, a == 0 ? 0.0 : 0.25 * 4 * 8, a == 0 ? 0.0 : 4 * 8);
+    }
+    EXPECT(std::fabs(mc.length_ratio(4, 1) - 0.25) < 0.01, "the effective length is measured");
+    EXPECT(mc.length_ratio(1, 1) == 1.0, "other stream counts are not touched");
+}
+
+static void test_auto_short_drafter_in_policy() {
+    // a drafter that stops after 2 tokens whatever the allowed length, accepted whole:
+    // the policy predicts with 2 tokens, not with the ceiling
+    policy pol(params(), true);
+    std::vector<slot_in> in = { { 0, 1, 16, 100 } };
+    int drafting = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const auto out = pol.plan(in);
+        int n = 0;
+        if (out[0] > 0) {
+            pol.observe_draft(10);
+        }
+        if (out[0] > 0) {
+            n = std::min(out[0], 2);
+            pol.observe_accept(0, n, n, nullptr);
+        }
+        // plain 1 token in 10, a drafting step 2+1 tokens in 40: plain wins (0.1 > 0.075)
+        pol.observe_step(out[0] > 0 ? 40 : 10, 1 + n, true);
+        drafting += (i > 3000 && out[0] > 4) ? 1 : 0;
+    }
+    EXPECT(drafting < 100, "the short drafts turn the choice to plain decoding");
+}
+
+static void test_auto_ceiling_is_sticky() {
+    // a request near its end caps its draft shorter: the arms keep the lengths of the limit
+    policy pol(params(), true);
+    std::vector<slot_in> in = { { 0, 1, 16, 100 } };
+    std::vector<slot_in> end = { { 0, 1, 2, 100 } };
+    pol.plan(in);
+    pol.observe_step(10, 1, true);
+    const auto out = pol.plan(end);
+    EXPECT(out[0] <= 2, "the cap still holds");
+    EXPECT(pol.mode().arm_len(1, 16) == 16, "arm lengths come from the limit");
+    for (int i = 0; i < 200; ++i) {
+        const auto o = pol.plan(i % 3 ? in : end);
+        if (o[0] > 0) {
+            pol.observe_accept(0, o[0], o[0], nullptr);
+        }
+        pol.observe_step(10, 1 + o[0], true);
+    }
+    EXPECT(pol.mode().switches() < 4, "short caps do not make the choice flap");
+}
+
+static void test_auto_new_count_starts_from_neighbour() {
+    mode_controller mc;
+    const double t[3] = { 10.0, 30.0, 18.0 };
+    const double e[3] = { 0.0, 4.0, 2.0 };
+    for (int i = 0; i < 2000; ++i) {
+        const int a = mc.choose(8, 8, e);
+        mc.observe(t[a], true, e[a], 8.0 * mode_controller::arm_len(a, 8));
+    }
+    EXPECT(!mc.chosen_on(8), "plain at 8 streams");
+    // the tail of a wave: 7 streams for a short while drafts nothing
+    int drafted = 0;
+    for (int i = 0; i < 16 * 8; ++i) {
+        const int a = mc.choose(7, 8, e);
+        drafted += a != 0 ? 1 : 0;
+        mc.observe(t[a], true, e[a], 7.0 * mode_controller::arm_len(a, 8));
+    }
+    EXPECT(drafted == 0, "a new stream count starts from its neighbour's choice");
+    EXPECT(mc.settled(7), "settled at once");
+}
+
+static void test_auto_hysteresis() {
+    mode_controller mc;
+    const double t[3] = { 10.0, 20.0, 15.0 };
+    double e[3] = { 0.0, 4.1, 2.0 };   // drafts of 8: 8.1/20 = 0.405 against plain 0.4: 1% faster
+    int flips = 0, prev = -1;
+    for (int i = 0; i < 4000; ++i) {
+        e[1] = (i % 2) ? 4.1 : 3.95;    // noise around the tie
+        const int a = mc.choose(4, 8, e);
+        mc.observe(t[a], true, e[a]);
+        if (mc.settled(4)) {
+            flips += prev >= 0 && mc.chosen_arm(4) != prev;
+            prev = mc.chosen_arm(4);
+        }
+    }
+    EXPECT(flips <= 1, "no flapping inside the hysteresis");
+}
+
+static void test_auto_samples_and_refresh() {
+    mode_controller mc;
+    const double t[3] = { 10.0, 40.0, 25.0 };
+    const double e[3] = { 0.0, 0.5, 0.3 };   // plain wins
+    int samples = 0, timing = 0, steps = 0;
+    for (int i = 0; i < 20000; ++i) {
+        const int a = mc.choose(4, 8, e);
+        samples += mc.sample();
+        if (mc.settled(4)) {
+            steps++;
+            timing += a != 0;
+        }
+        mc.observe(t[a], true, e[a]);
+    }
+    EXPECT(!mc.chosen_on(4), "plain chosen");
+    EXPECT(samples > 0 && samples < 20000 / 8, "samples while plain decoding runs");
+    EXPECT(timing < steps / 100, "the step times of the other arms are refreshed rarely (under 1% of the steps)");
+}
+
+static void test_auto_buckets_and_dirty_steps() {
+    mode_controller mc;
+    const double e1[3] = { 0.0, 4.0, 2.0 }, e8[3] = { 0.0, 1.0, 0.5 };
+    for (int i = 0; i < 4000; ++i) {
+        int a = mc.choose(1, 8, e1);
+        mc.observe(a == 0 ? 10.0 : 14.0, true, e1[a]);   // one stream: drafting wins
+        a = mc.choose(8, 8, e8);
+        mc.observe(a == 0 ? 10.0 : 30.0, true, e8[a]);   // eight streams: plain wins
+        mc.choose(8, 8, e8);
+        mc.observe(1e6, false);                   // a prompt step is not timed
+    }
+    EXPECT(mc.chosen_on(1) && !mc.chosen_on(8), "each number of streams has its own choice");
+    EXPECT(mc.step_us(8, 0) < 11.0, "prompt steps are not timed");
+}
+
+static void test_auto_paused_steps_not_counted() {
+    policy pol(params(), true);
+    for (int i = 0; i < 100; ++i) {
+        const auto k = pol.plan({{0, 1, 0, 100}}); // cap 0: drafting paused
+        EXPECT(k[0] == 0 && !pol.idle(), "a paused step neither drafts nor idles the drafter");
+        pol.observe_step(1000, 1, true);
+    }
+    EXPECT(!pol.mode().settled(1), "paused steps do not measure the modes");
+}
+
 int main() {
     test_counts();
     test_calibration();
@@ -296,6 +673,24 @@ int main() {
     test_trim();
     test_multi_slot();
     test_report();
+    test_curve_measured_slope();
+    test_auto_picks_plain_when_drafting_loses();
+    test_auto_drafts_when_it_pays();
+    test_auto_idle_means_no_drafter_cost();
+    test_auto_follows_new_prompts();
+    test_auto_waking_drafter_rests();
+    test_auto_waking_drafter_follows_new_prompts();
+    test_auto_waking_drafter_rests_with_high_acceptance();
+    test_auto_wake_precedes_drafting();
+    test_auto_controller_picks_the_best_prediction();
+    test_auto_corrects_short_drafts();
+    test_auto_short_drafter_in_policy();
+    test_auto_ceiling_is_sticky();
+    test_auto_new_count_starts_from_neighbour();
+    test_auto_hysteresis();
+    test_auto_samples_and_refresh();
+    test_auto_buckets_and_dirty_steps();
+    test_auto_paused_steps_not_counted();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

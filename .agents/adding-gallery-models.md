@@ -93,13 +93,6 @@ To add a variant (e.g., different quantization), use YAML merge:
       uri: huggingface://<gguf-org>/<gguf-repo>/<filename>-Q8_0.gguf
 ```
 
-## Sampling parameters of llama.cpp entries
-
-Do not set `top_k: 0` or `top_k: -1` in a llama.cpp entry, even when a model
-card advises it. llama.cpp then samples from the whole vocabulary on the CPU
-for every token, which costs 10% to 20% of the decode speed of a small, fast
-model. Leave `top_k` out so that the default of 40 applies.
-
 ## Offering several builds of one model (`variants`)
 
 When the same model is published in more than one quantization, or is also
