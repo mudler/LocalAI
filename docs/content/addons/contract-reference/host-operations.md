@@ -185,7 +185,7 @@ let them do that for the person who chose to allow it. Their scope is
 |---|---|---|
 | `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, and the model. Needs a live request. |
 | `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection |
-| `connector.actions` | read | returns the answers to the actions of the add-on's messages, each once |
+| `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
 
 **The delegation.** The authority of a call is a record that the person makes
@@ -217,6 +217,11 @@ person uses it, and stores for later.
   `DELETE /api/addons/{id}/delegation`): the ID stops working at the next
   call, and a new choice gets a new ID. The administrator revokes the
   operation on the Host access page, as for every operation.
+- **Uninstall and deleted accounts.** An uninstall deletes the delegations of
+  the add-on and the answers it did not acknowledge, with its grants. If they
+  cannot be deleted, the uninstall fails and the add-on stays installed. A
+  package installed later under the same ID starts with none. Deleting an
+  account deletes its delegations and the actions of the messages sent to it.
 - An argument that names an owner, a user or an add-on is refused with
   `bad_request` before the operation runs. There is no argument for the
   connection, and `model`, when given, must equal the delegated model.
@@ -228,27 +233,38 @@ differ as reply words) and `expiresInSeconds` (60 to 604800, default 86400). It
 answers `{delegation, notification, queued, buttons}`. `queued` is true when the
 connection was at its limit and the message waits. `buttons` says whether the
 platform shows the actions as buttons; otherwise the host adds one line with
-the words to reply. One delegation sends at most 30 messages an hour; the
+what to reply: each label followed by a code of four characters that the host
+makes for this message, such as `Publish K7Q2`. When the message cannot be
+sent, also later from the queue, the host deletes its actions, so nothing can
+answer them. One delegation sends at most 30 messages an hour; the
 outbox limit of the connection applies on top. A connection that is off, has
 no notification chat, or was never chosen is refused with `conflict` and a
 message that says so.
 
 **`connector.actions`** takes `waitSeconds` (0 to 20, the call waits that long
-for a first answer) and `limit` (1 to 50, default 20). Each answer is
+for a first answer), `limit` (1 to 50, default 20) and `ack` (at most 50
+notification IDs). Each answer is
 `{notification, action, delegation, binding: {id, kind, name},
 sender: {id, name, username}, via, at}`, where `action` is the add-on's own ID
-of the action and `via` is `button` or `reply`. An answer is delivered once:
-a read marks it delivered, so a crash between the read and its use loses it.
+of the action and `via` is `button` or `reply`. A read changes nothing: every
+call returns the answers that the add-on has not acknowledged, oldest first.
+When the add-on has done the work for an answer, it gives the notification ID
+in `ack` on its next call. The host marks those answers read before it looks
+for answers, so they are not returned again. An ID of another add-on, or of a
+message with no answer, is skipped. Because a crash between the work and the
+acknowledgement returns the answer again, the work must be safe to repeat. An
+answer that is never acknowledged is deleted a week after it was given.
 
 How an answer gets there: the host gives each action a button ID of its own,
-never the add-on's ID. A tap on it, or the reply word of its label, is taken
-only from a sender that the connection already accepts, only in the chat that
-got the message, and only before it expires. The first answer consumes the
-message, also when two frontends receive it. The host tells the sender
-"Got it: <label>"; a late or second answer hears that the action is no longer
-available. The host's own reply words (yes, cancel, the reminder words) win
-over an add-on's labels, and a reply word matches the newest open message of
-the add-on in that chat.
+never the add-on's ID. On a platform with buttons only a tap counts, and any
+text is a message to the agent. On a platform without buttons the answer is a
+label with the code of its message (`publish k7q2` also works); a label alone
+is a message to the agent. A tap or a reply is taken only from a sender that
+the connection already accepts, only in the chat that got the message, and
+only before it expires. The first answer consumes the message, also when two
+frontends receive it. The host tells the sender "Got it: <label>"; a late or
+second answer hears that the action is no longer available. The host's own
+reply words (yes, cancel, the reminder words) win over an add-on's labels.
 
 **`model.chat`** takes `messages` (1 to 256, roles `system`, `user`,
 `assistant`, `tool`), and optionally `tools` (at most 64, of type `function`),
@@ -257,11 +273,23 @@ the add-on in that chat.
 shapes of the OpenAI chat completion API. It answers
 `{delegation, model, message, finish_reason, usage}` with the first choice.
 The call goes through the chat route of the host as the person: their
-feature, model list, quota and usage log apply. A refusal of the route comes
-back as `bad_request` when the route answered 400 or 422, and as `conflict`
-with the route's words otherwise (an account that is off, a model the person
-may no longer use, a spent quota). No model chosen is `conflict`. Streaming is
-not offered.
+feature, model list, quota and usage log apply. It is a plain model call: the
+host runs no tool for it. The MCP servers of the model (also with `mcp.auto`),
+MCP prompts and resources, the assistant tools and the tools of add-ons stay
+off, whatever the request says. The `tools` of the request go to the model,
+and a tool call comes back to the add-on to run. An image, audio or video part
+must be a `data:` URL: the host fetches no address for an add-on, and any
+other URL is `bad_request`. A refusal of the route comes back as:
+
+| The route answered | The add-on gets |
+|---|---|
+| 400 or 422 | `bad_request` with the route's words |
+| 401 or 403 (an account that is off, a model the person may no longer use) | `scope` |
+| 429 (a spent quota or rate limit) | `conflict` that says so |
+| the model is loading | `conflict` that says to try again later |
+| 5xx | `conflict` with a fixed sentence; the details go only to the host log |
+
+No model chosen is `conflict`. Streaming is not offered.
 
 **Distributed mode.** The operations are registered where add-ons run, like
 `connector.inbound`. The delegations and the actions live in the account
