@@ -102,6 +102,32 @@ var _ = Describe("InferenceDefaults", func() {
 			Expect(*cfg.MinP).To(Equal(0.1))
 		})
 
+		It("does not disable top-k for llama.cpp", func() {
+			for _, backend := range []string{"", "llama-cpp"} {
+				cfg := &config.ModelConfig{Backend: backend}
+				config.ApplyInferenceDefaults(cfg, "olmoe-1b-7b")
+				Expect(cfg.TopK).To(BeNil())
+				Expect(*cfg.MinP).To(Equal(0.01))
+			}
+		})
+
+		It("keeps a disabled top-k for other backends", func() {
+			cfg := &config.ModelConfig{Backend: "vllm"}
+			config.ApplyInferenceDefaults(cfg, "olmoe-1b-7b")
+			Expect(cfg.TopK).ToNot(BeNil())
+			Expect(*cfg.TopK).To(Equal(-1))
+		})
+
+		It("preserves an explicit disabled top-k", func() {
+			topK := -1
+			cfg := &config.ModelConfig{
+				Backend:           "llama-cpp",
+				PredictionOptions: schema.PredictionOptions{TopK: &topK},
+			}
+			config.ApplyInferenceDefaults(cfg, "olmoe-1b-7b")
+			Expect(*cfg.TopK).To(Equal(-1))
+		})
+
 		It("preserves non-nil fields", func() {
 			temp := 0.5
 			topK := 10
