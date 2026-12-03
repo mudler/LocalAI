@@ -36,6 +36,15 @@ func Resolve(ctx context.Context, ref string) (string, func() (v1.Image, error),
 func Platform(arch string) v1.Platform { return v1.Platform{OS: "linux", Architecture: arch} }
 
 func resolve(ctx context.Context, ref, arch string) (string, func() (v1.Image, error), error) {
+	if rest, ok := strings.CutPrefix(ref, OverlayPrefix); ok {
+		return resolveOverlay(ctx, rest, arch)
+	}
+	return resolveImage(ctx, ref, arch, remote.WithAuthFromKeychain(authn.DefaultKeychain))
+}
+
+// resolveImage is resolve for one image; auth is how a registry reference is
+// pulled.
+func resolveImage(ctx context.Context, ref, arch string, auth remote.Option) (string, func() (v1.Image, error), error) {
 	if rest, ok := strings.CutPrefix(ref, LayoutPrefix); ok {
 		at := strings.LastIndex(rest, "@")
 		if at < 0 {
@@ -59,7 +68,7 @@ func resolve(ctx context.Context, ref, arch string) (string, func() (v1.Image, e
 		return "", nil, fmt.Errorf("ociimage: image %q has no digest; use name@sha256:...", ref)
 	}
 	return d.DigestStr(), func() (v1.Image, error) {
-		opts := []remote.Option{remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain),
+		opts := []remote.Option{remote.WithContext(ctx), auth,
 			remote.WithPlatform(Platform(arch))}
 		if p := progressFrom(ctx); p != nil {
 			opts = append(opts, remote.WithTransport(countingTransport{base: remote.DefaultTransport, p: p}))
@@ -180,8 +189,19 @@ func PrepareTar(ctx context.Context, cacheDir, ref string, build func(tar io.Rea
 	return Prepare(ctx, cacheDir, ref, func(img v1.Image, dir string) error {
 		rc := Extract(img)
 		defer func() { _ = rc.Close() }()
-		return build(rc, dir)
+		if err := build(rc, dir); err != nil {
+			return err
+		}
+		return drain(rc)
 	})
+}
+
+// drain reads the rest of a stream from Extract. When a layer fails,
+// mutate.Extract still closes its tar writer, so a tar reader can see a clean
+// end of archive; the error only shows to a caller that reads past it.
+func drain(r io.Reader) error {
+	_, err := io.Copy(io.Discard, r)
+	return err
 }
 
 // ReadEnv reads the environment that Prepare stored in dir. An error means

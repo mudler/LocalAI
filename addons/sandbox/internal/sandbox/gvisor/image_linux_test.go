@@ -9,9 +9,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/layout"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
+	"github.com/google/go-containerregistry/pkg/v1/tarball"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -275,7 +281,56 @@ var _ = Describe("unpack", func() {
 	})
 })
 
+// overlayInput is the reference of a linux image for this processor in a new
+// OCI layout.
+func overlayInput(entries ...entry) string {
+	GinkgoHelper()
+	b, err := io.ReadAll(tarOf(entries...))
+	Expect(err).ToNot(HaveOccurred())
+	l, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil })
+	Expect(err).ToNot(HaveOccurred())
+	img, err := mutate.ConfigFile(empty.Image, &v1.ConfigFile{OS: "linux", Architecture: runtime.GOARCH, RootFS: v1.RootFS{Type: "layers"}})
+	Expect(err).ToNot(HaveOccurred())
+	img, err = mutate.AppendLayers(img, l)
+	Expect(err).ToNot(HaveOccurred())
+	dir := GinkgoT().TempDir()
+	p, err := layout.Write(dir, empty.Index)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(p.AppendImage(img)).To(Succeed())
+	d, err := img.Digest()
+	Expect(err).ToNot(HaveOccurred())
+	return ociimage.LayoutPrefix + dir + "@" + d.String()
+}
+
 var _ = Describe("image", func() {
+	It("unpacks an overlay with the base's agent and kernel over the custom image", func() {
+		reg := func(name, body string) entry {
+			return entry{h: tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0o755}, body: body}
+		}
+		folder := func(name string) entry { return entry{h: tar.Header{Name: name, Typeflag: tar.TypeDir, Mode: 0o755}} }
+		base := overlayInput(reg("usr/sbin/sandbox-agent", "new-agent"), reg("boot/vmlinux", "new-kernel"),
+			reg("usr/local/lib/localai/manifest.json", "{}"))
+		custom := overlayInput(entry{h: tar.Header{Name: "sbin", Typeflag: tar.TypeSymlink, Linkname: "usr/sbin"}},
+			folder("usr/"), folder("usr/sbin/"), reg("usr/sbin/sandbox-agent", "old-agent"),
+			reg("boot/vmlinux", "old-kernel"), reg("usr/local/lib/localai/stale", "stale"), reg("usr/bin/bash", "bash"),
+			reg("etc/passwd", "agent:x:1000:1000::/home/agent:/bin/bash\n"), folder("home/agent/"))
+		cache := GinkgoT().TempDir()
+		DeferCleanup(func() { _ = removeAll(cache) })
+		dir, _, err := ociimage.PrepareTar(context.Background(), cache, ociimage.OverlayRef(base, custom), unpack)
+		Expect(err).ToNot(HaveOccurred())
+		root := filepath.Join(dir, "rootfs")
+		target, err := os.Readlink(filepath.Join(root, "sbin"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(target).To(Equal("usr/sbin"))
+		for p, want := range map[string]string{"usr/sbin/sandbox-agent": "new-agent", "boot/vmlinux": "new-kernel", "usr/local/lib/localai/manifest.json": "{}"} {
+			got, err := os.ReadFile(filepath.Join(root, p))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(string(got)).To(Equal(want), p)
+		}
+		_, err = os.Lstat(filepath.Join(root, "usr/local/lib/localai/stale"))
+		Expect(os.IsNotExist(err)).To(BeTrue())
+	})
+
 	It("needs a reference", func() {
 		b := &Backend{opts: Options{CacheDir: GinkgoT().TempDir()}}
 		for _, ref := range []string{"", "debian:trixie-slim", "oci-layout:/some/dir"} {
