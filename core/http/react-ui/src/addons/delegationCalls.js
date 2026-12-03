@@ -52,11 +52,33 @@ export function asksFor(delegable) {
   }
 }
 
+// toolOptions reads the tools of an agent that the server offers: each is
+// { name, writes }. writes marks a tool that may write, send or spend; a
+// tool not known to only read counts as one.
+export function toolOptions(choices) {
+  const out = []
+  const seen = new Set()
+  for (const c of Array.isArray(choices) ? choices : []) {
+    const tool = typeof c === 'string' ? { name: c, writes: true } : { name: name(c?.name), writes: c?.writes !== false }
+    if (!tool.name || seen.has(tool.name)) continue
+    seen.add(tool.name)
+    out.push(tool)
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
 // allowedTools keeps the allowed tools that the agent still has, sorted: a
 // tool the agent lost cannot be allowed, and a tool it gained is off.
 export function allowedTools(choices, allowed) {
-  const have = new Set(Array.isArray(choices) ? choices : [])
+  const have = new Set(toolOptions(choices).map(c => c.name))
   return [...new Set((Array.isArray(allowed) ? allowed : []).filter(x => have.has(x)))].sort()
+}
+
+// defaultTools is what a newly picked agent starts with: the tools that only
+// read. A tool that may write, send or spend stays off until the person
+// ticks it.
+export function defaultTools(choices) {
+  return toolOptions(choices).filter(c => !c.writes).map(c => c.name)
 }
 
 // bindingNote says why a chosen connection cannot carry a message now, or ''.

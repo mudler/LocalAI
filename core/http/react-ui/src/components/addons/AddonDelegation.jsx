@@ -1,10 +1,10 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import { apiUrl } from '../../utils/basePath'
 import { modelsApi } from '../../utils/api'
-import { allowedTools, asksFor, bindingNote, delegationRequest } from '../../addons/delegationCalls'
+import { allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions } from '../../addons/delegationCalls'
 
 async function send(call) {
   const r = delegationRequest(call)
@@ -39,12 +39,14 @@ export default function AddonDelegation({ app }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  // The agent the person picked last: a slow read for an earlier pick is dropped.
+  const picked = useRef('')
 
   const take = useCallback((v) => {
     setView(v)
     const agent = v?.agentGone ? '' : (v?.agent || '')
     setDraft({ binding: v?.binding || '', model: v?.model || '', agent, agentTools: agent ? allowedTools(v?.toolChoices, v?.agentTools) : [] })
-    setChoices({ agent, tools: agent ? (v?.toolChoices || []) : [] })
+    setChoices({ agent, tools: agent ? toolOptions(v?.toolChoices) : [] })
   }, [])
 
   useEffect(() => {
@@ -65,12 +67,17 @@ export default function AddonDelegation({ app }) {
   if (!asks.connection && !asks.model && !asks.agent) return null
 
   const pickAgent = async (agent) => {
+    picked.current = agent
     setDraft(d => ({ ...d, agent, agentTools: [] }))
     setChoices({ agent, tools: [] })
     if (!agent) return
     try {
       const v = await send({ op: 'get', addonId: app.id, agent })
-      setChoices(c => c.agent === agent ? { agent, tools: v?.toolChoices || [] } : c)
+      if (picked.current !== agent) return
+      const tools = toolOptions(v?.toolChoices)
+      setChoices({ agent, tools })
+      // The tools that only read start on; the others stay off.
+      setDraft(d => d.agent === agent ? { ...d, agentTools: defaultTools(tools) } : d)
     } catch (_e) {
       setError(t('delegation.loadFailed'))
     }
@@ -96,9 +103,12 @@ export default function AddonDelegation({ app }) {
   const note = bindingNote(chosen)
   const agents = view?.agents || []
   const keptTools = view?.agentGone ? [] : allowedTools(view?.toolChoices, view?.agentTools)
-  const changed = view && (draft.binding !== (view.binding || '') || draft.model !== (view.model || '') ||
+  // A choice the server asks to confirm again can be saved as it is.
+  const reconfirm = Boolean(view?.reconfirm) && !view?.agentGone && draft.agent === (view?.agent || '')
+  const changed = view && (reconfirm || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') ||
     draft.agent !== (view.agentGone ? '' : (view.agent || '')) || draft.agentTools.join('\n') !== keptTools.join('\n') ||
     (view.agentTools || []).length !== keptTools.length)
+  const toolsChanged = reconfirm ? (view?.toolsChanged || []) : []
   const modelChoices = draft.model && !models.includes(draft.model) ? [draft.model, ...models] : models
 
   return (
@@ -135,15 +145,27 @@ export default function AddonDelegation({ app }) {
           </select>
           {view && agents.length === 0 && <p className="ao-quiet">{t('delegation.noAgents')}</p>}
           {view?.agentGone && <p className="ao-quiet" data-testid="delegation-agent-gone">{t('delegation.agentGone')}</p>}
+          {reconfirm && (
+            <Callout tone="warn" className="ao-callout" testId="delegation-reconfirm">
+              <p>{t('delegation.reconfirm')}</p>
+              {toolsChanged.length > 0 && (
+                <p data-testid="delegation-tools-changed">
+                  {t('delegation.toolsChanged')}{' '}
+                  {toolsChanged.map((x, i) => <span key={x}>{i > 0 && ', '}<code>{x}</code></span>)}
+                </p>
+              )}
+            </Callout>
+          )}
           {draft.agent && (
             <fieldset className="ao-field ao-tools" data-testid="delegation-agent-tools">
               <legend>{t('delegation.agentTools')}</legend>
               <p className="ao-quiet">{t('delegation.agentToolsNote')}</p>
               {choices.agent === draft.agent && choices.tools.length === 0 && <p className="ao-quiet">{t('delegation.noTools')}</p>}
               {choices.agent === draft.agent && choices.tools.map(tool => (
-                <label key={tool}>
-                  <input type="checkbox" className="dk-check" checked={draft.agentTools.includes(tool)} disabled={busy} onChange={(e) => toggleTool(tool, e.target.checked)} data-testid={`delegation-tool-${tool}`} />
-                  {' '}<code>{tool}</code>
+                <label key={tool.name}>
+                  <input type="checkbox" className="dk-check" checked={draft.agentTools.includes(tool.name)} disabled={busy} onChange={(e) => toggleTool(tool.name, e.target.checked)} data-testid={`delegation-tool-${tool.name}`} />
+                  {' '}<code>{tool.name}</code>
+                  {tool.writes && <span className="ao-tools__writes" data-testid={`delegation-tool-writes-${tool.name}`}>{t('delegation.toolWrites')}</span>}
                 </label>
               ))}
             </fieldset>

@@ -4,20 +4,23 @@ import { ADMIN, installedAddon, sessionFor, mockAddons } from './addons-fixtures
 // The details of an add-on that asks to act for the person: they pick one of
 // their connections and a model, save, and can stop it. The API is stubbed.
 
-async function setup(page, { delegable = ['delegation.get', 'connector.notify', 'connector.actions', 'model.chat'] } = {}) {
+async function setup(page, { delegable = ['delegation.get', 'connector.notify', 'connector.actions', 'model.chat'], initial = {} } = {}) {
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN) }))
   await mockAddons(page, {
     apps: [{ ...installedAddon({ id: 'notes', title: 'Notes' }), delegable }],
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], writes: [] }
-  const tools = { ag1: ['crm_lookup', 'web_search'], ag2: ['write_file'] }
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, writes: [], ...initial }
+  const tools = {
+    ag1: [{ name: 'crm_lookup', writes: true }, { name: 'web_search', writes: false }],
+    ag2: [{ name: 'write_file', writes: true }],
+  }
   const view = (pick) => ({
     asks: delegable, delegation: state.delegation, binding: state.binding, model: state.model,
     bindings: [{ id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true, buttons: true },
       { id: 'b2', kind: 'slack', name: 'Work', enabled: true, notifyChat: false, buttons: true }],
-    agent: state.agent, agentTools: state.agentTools,
+    agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm,
     agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
     toolChoices: tools[pick || state.agent] || [],
   })
@@ -26,7 +29,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     if (req.method() === 'GET') return route.fulfill({ json: view(new URL(req.url()).searchParams.get('agent')) })
     state.writes.push({ method: req.method(), confirm: req.headers()['x-localai-confirm'], body: req.postDataJSON?.() })
     if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [] })
-    else Object.assign(state, { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', ...req.postDataJSON() })
+    else Object.assign(state, { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, ...req.postDataJSON() })
     return route.fulfill({ json: view() })
   })
   await page.goto('/app/addons?detail=notes')
@@ -67,8 +70,12 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-tool-write_file')).toBeVisible()
     await page.getByTestId('delegation-agent').selectOption('ag1')
     await expect(page.getByTestId('delegation-tool-write_file')).toHaveCount(0)
+    // A tool that may write or act is marked and starts off; one that only
+    // reads starts on.
+    await expect(page.getByTestId('delegation-tool-writes-crm_lookup')).toBeVisible()
+    await expect(page.getByTestId('delegation-tool-writes-web_search')).toHaveCount(0)
     await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
-    await page.getByTestId('delegation-tool-web_search').check()
+    await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
     expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'] } })
@@ -76,5 +83,23 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
     await page.getByTestId('delegation-stop').click()
     await expect(page.getByTestId('delegation-agent')).toHaveValue('')
+  })
+
+  test('asks the person to confirm again when an allowed tool changed', async ({ page }) => {
+    const state = await setup(page, {
+      delegable: ['agent.run', 'agent.result'],
+      initial: { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', agent: 'ag1', agentTools: ['web_search'], toolsChanged: ['crm_lookup'], reconfirm: true },
+    })
+    await expect(page.getByTestId('delegation-reconfirm')).toBeVisible()
+    await expect(page.getByTestId('delegation-tools-changed')).toContainText('crm_lookup')
+    await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
+    await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
+    // The choice can be saved as it is: that is the confirmation.
+    await expect(page.getByTestId('delegation-save')).toBeEnabled()
+    await page.getByTestId('delegation-tool-crm_lookup').check()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body).toEqual({ binding: '', model: '', agent: 'ag1', agentTools: ['crm_lookup', 'web_search'] })
+    await expect(page.getByTestId('delegation-reconfirm')).toHaveCount(0)
   })
 })

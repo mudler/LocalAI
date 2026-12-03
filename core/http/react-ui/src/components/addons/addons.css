@@ -490,6 +490,7 @@
 .ao-tools { border: 0; margin: 0; padding: 0; }
 .ao-tools > legend { padding: 0; font-size: var(--fs-small); }
 .ao-tools code { overflow-wrap: anywhere; }
+.ao-tools__writes { margin-inline-start: var(--sp-2); font-size: var(--fs-small); color: var(--dk-warn); }
 
 .ao-deny-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .ao-deny-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--dk-edge); border-radius: var(--r-sm); min-width: 0; }

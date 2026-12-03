@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allowedTools, asksFor, bindingNote, delegationRequest } from '../../src/addons/delegationCalls.js'
+import { allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions } from '../../src/addons/delegationCalls.js'
 
 test('delegation: a read is a GET of the add-on\'s own route', () => {
   assert.deepEqual(delegationRequest({ op: 'get', addonId: 'notes' }), {
@@ -48,4 +48,19 @@ test('delegation: an agent goes with only the tools chosen for it, sorted and on
 test('delegation: a tool the agent no longer has is not kept, and a new one is off', () => {
   assert.deepEqual(allowedTools(['a', 'b', 'new'], ['b', 'gone', 'a']), ['a', 'b'])
   assert.deepEqual(allowedTools(undefined, ['a']), [])
+})
+
+test('delegation: the tools offered are objects that say which may write or act', () => {
+  const offered = [{ name: 'web_search', writes: false }, { name: 'mail_send', writes: true }, { name: 'doc_search' }, { name: 'web_search', writes: true }]
+  assert.deepEqual(toolOptions(offered), [
+    { name: 'doc_search', writes: true },
+    { name: 'mail_send', writes: true },
+    { name: 'web_search', writes: false },
+  ])
+  assert.deepEqual(allowedTools(offered, ['mail_send', 'gone']), ['mail_send'])
+})
+
+test('delegation: a newly picked agent starts with only the tools that read', () => {
+  assert.deepEqual(defaultTools([{ name: 'mail_send', writes: true }, { name: 'web_search', writes: false }, { name: 'unknown' }]), ['web_search'])
+  assert.deepEqual(defaultTools(undefined), [])
 })
