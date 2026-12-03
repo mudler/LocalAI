@@ -124,15 +124,16 @@ endif
 ## GOARCH=arm64, its VM backend), but its tests need Linux tools and the
 ## darwin ones need a signed binary and a guest image, so the add-on tests
 ## run on Linux only; sandbox-tests.yml vets the darwin build.
-## tests/addons/actione2e and tests/addons/clientflow are the
-## tests/addons suites that build everything they need themselves (clientflow
-## needs the auth build tag, which the coverage run sets); the other
+## tests/addons/actione2e, tests/addons/clientflow and tests/addons/delegatedflow
+## are the tests/addons suites that build everything they need themselves
+## (clientflow and delegatedflow need the auth build tag, which the coverage
+## run sets); the other
 ## tests/addons suites need the fixtures and executables that
 ## scripts/addons/verify.sh prepares, so the addons-tests workflow runs them
 ## through verify.sh.
 ifeq ($(OS),Linux)
-ADDON_TEST_PATHS:=./addons/... ./tests/addons/actione2e/... ./tests/addons/clientflow/...
-ADDON_COVERAGE_ROOTS:=./addons ./tests/addons/actione2e ./tests/addons/clientflow
+ADDON_TEST_PATHS:=./addons/... ./tests/addons/actione2e/... ./tests/addons/clientflow/... ./tests/addons/delegatedflow/...
+ADDON_COVERAGE_ROOTS:=./addons ./tests/addons/actione2e ./tests/addons/clientflow ./tests/addons/delegatedflow
 else
 ADDON_TEST_PATHS:=
 ADDON_COVERAGE_ROOTS:=
