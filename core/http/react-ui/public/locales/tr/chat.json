@@ -190,6 +190,7 @@
       "connector": "Bir bağlayıcıdan",
       "job": "Bir iş başlattı",
       "page": "Bir sayfa başlattı",
+      "addon": "Bir eklenti tarafından başlatıldı",
       "other": "Başka bir şey başlattı"
     },
     "exportJson": "JSON olarak dışa aktar",
@@ -199,6 +200,7 @@
       "connector": "Bağlayıcı",
       "job": "İş",
       "page": "Sayfa",
+      "addon": "Eklenti",
       "other": "Otomatik"
     },
     "find": {
@@ -227,7 +229,8 @@
         "trigger": "Tetikleyiciler",
         "connector": "Mesajlaşma uygulamaları",
         "job": "İşler",
-        "page": "Sayfalar"
+        "page": "Sayfalar",
+        "addon": "Eklentiler"
       },
       "when": "Zaman",
       "anyTime": "Her zaman",
@@ -688,6 +691,7 @@
         "connector": "Bağlayıcılar",
         "job": "İşler",
         "page": "Sayfalar",
+        "addon": "Eklentiler",
         "other": "Diğer"
       },
       "badge": {
@@ -695,6 +699,7 @@
         "connector": "Bağlayıcı",
         "job": "İş",
         "page": "Sayfa",
+        "addon": "Eklenti",
         "other": "Otomatik"
       },
       "chats": "Sohbet sayısı: {{count}}",
@@ -937,6 +942,7 @@
       "connector": "bir bağlayıcı",
       "job": "bir iş",
       "page": "bir sayfa",
+      "addon": "bir eklenti",
       "other": "başka bir şey"
     }
   },

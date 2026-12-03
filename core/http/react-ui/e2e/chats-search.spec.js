@@ -74,6 +74,8 @@ test.describe('Chat search in the Ctrl K dialog', () => {
     await expect(menu.getByTestId('chats-row')).toHaveCount(2)
     await menu.getByTestId('chats-filter-agent').selectOption('helper')
     await expect.poll(() => requests.at(-1)?.agent).toBe('helper')
+    await menu.getByTestId('chats-filter-origin').selectOption('addon')
+    await expect.poll(() => requests.at(-1)?.origin).toBe('addon')
     await menu.getByTestId('chats-filter-origin').selectOption('trigger')
     await expect.poll(() => requests.at(-1)?.origin).toBe('trigger')
     await menu.getByTestId('chats-filter-range').selectOption('week')

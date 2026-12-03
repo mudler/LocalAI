@@ -314,6 +314,19 @@ func (s *Service) addonRunTurn(ctx context.Context, convID string) (turn int, re
 	}
 }
 
+// AddonOf names the add-on that started a chat of origin addon, or "" when
+// the chat has another origin or the person took the delegation back.
+func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRecord) string {
+	if rec.Origin != session.OriginAddon || s.d.AddonRunPolicy == nil {
+		return ""
+	}
+	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID)
+	if err != nil || !ok {
+		return ""
+	}
+	return pol.AddonID
+}
+
 // AddonRunsGoing counts the runs of a delegation that have not ended, from
 // the store: the runs that any process started, also before a restart.
 func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) (int, error) {

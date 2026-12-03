@@ -117,6 +117,7 @@
       "connector": "Desde un conector",
       "job": "Iniciado por un trabajo",
       "page": "Iniciado por una página",
+      "addon": "Iniciado por un complemento",
       "other": "Iniciado por otra cosa"
     },
     "originBadge": {
@@ -124,6 +125,7 @@
       "connector": "Conector",
       "job": "Trabajo",
       "page": "Página",
+      "addon": "Complemento",
       "other": "Automático"
     },
     "keys": {
@@ -155,7 +157,8 @@
         "trigger": "Disparadores",
         "connector": "Apps de mensajería",
         "job": "Tareas",
-        "page": "Páginas"
+        "page": "Páginas",
+        "addon": "Complementos"
       },
       "when": "Cuándo",
       "anyTime": "Cualquier fecha",
@@ -523,6 +526,7 @@
         "connector": "Conectores",
         "job": "Trabajos",
         "page": "Páginas",
+        "addon": "Complementos",
         "other": "Otros"
       },
       "badge": {
@@ -530,6 +534,7 @@
         "connector": "Conector",
         "job": "Trabajo",
         "page": "Página",
+        "addon": "Complemento",
         "other": "Automático"
       },
       "chats": "Chats: {{count}}",
@@ -780,6 +785,7 @@
       "connector": "un conector",
       "job": "un trabajo",
       "page": "una página",
+      "addon": "un complemento",
       "other": "otra cosa"
     }
   },

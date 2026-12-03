@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockOriginChats } from './chats-origin.js'
+import { AUTOMATED, mockOriginChats } from './chats-origin.js'
+import { ADMIN, app, sessionFor, mockAddons } from './addons-fixtures.js'
 import { noWellKnown } from './home-fixtures.js'
 
 // Chats that a trigger, a connector, a job or a page started stay out of the
@@ -143,6 +144,22 @@ test.describe('Chats that no person started', () => {
     await page.goto('/app/chats/p1')
     await expect(page.getByTestId('chat-input')).toBeVisible()
     await expect(page.getByTestId('chat-origin-banner')).toHaveCount(0)
+  })
+
+  test('an agent run an add-on started names the add-on and links to its details', async ({ page }) => {
+    await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN) }))
+    await mockAddons(page, { apps: [app({ id: 'notes', title: 'Team notes' })] })
+    const run = { id: 'a1', title: 'Summarize the board', model: 'qwen3-8b', kind: 'chat', origin: 'addon', origin_id: 'dlg_aaaaaaaaaaaaaaaaaaaa', origin_addon: 'notes', created: new Date().toISOString(), updated: new Date().toISOString(), running: false, last_turn: 'done' }
+    await mockOriginChats(page, { automated: [...AUTOMATED, run] })
+    await page.goto('/app/chats/all')
+    await page.getByTestId('all-chats-tab-automated').click()
+    const kind = page.getByTestId('automated-kind-addon')
+    await expect(kind.getByTestId('automated-group-title')).toHaveText('Team notes')
+    await expect(kind.getByTestId('automated-origin-badge')).toHaveText('Add-on')
+    await expect(kind.getByTestId('automated-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
+    await page.goto('/app/chats/a1')
+    await expect(page.getByTestId('chat-origin-banner')).toContainText('Team notes')
+    await expect(page.getByTestId('chat-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
   })
 
   test.describe('on a phone', () => {

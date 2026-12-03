@@ -117,6 +117,7 @@
       "connector": "Über einen Connector",
       "job": "Von einem Job gestartet",
       "page": "Von einer Seite gestartet",
+      "addon": "Von einem Add-on gestartet",
       "other": "Von etwas anderem gestartet"
     },
     "originBadge": {
@@ -124,6 +125,7 @@
       "connector": "Connector",
       "job": "Job",
       "page": "Seite",
+      "addon": "Add-on",
       "other": "Automatisch"
     },
     "keys": {
@@ -155,7 +157,8 @@
         "trigger": "Trigger",
         "connector": "Messaging-Apps",
         "job": "Jobs",
-        "page": "Seiten"
+        "page": "Seiten",
+        "addon": "Add-ons"
       },
       "when": "Wann",
       "anyTime": "Jederzeit",
@@ -523,6 +526,7 @@
         "connector": "Connectors",
         "job": "Jobs",
         "page": "Seiten",
+        "addon": "Add-ons",
         "other": "Sonstige"
       },
       "badge": {
@@ -530,6 +534,7 @@
         "connector": "Connector",
         "job": "Job",
         "page": "Seite",
+        "addon": "Add-on",
         "other": "Automatisch"
       },
       "chats": "Chats: {{count}}",
@@ -780,6 +785,7 @@
       "connector": "einem Connector",
       "job": "einem Job",
       "page": "einer Seite",
+      "addon": "ein Add-on",
       "other": "etwas anderem"
     }
   },

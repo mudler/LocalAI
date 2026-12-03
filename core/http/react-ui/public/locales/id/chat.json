@@ -148,6 +148,7 @@
       "connector": "Dari konektor",
       "job": "Dimulai oleh job",
       "page": "Dimulai oleh halaman",
+      "addon": "Dimulai oleh add-on",
       "other": "Dimulai oleh hal lain"
     },
     "originBadge": {
@@ -155,6 +156,7 @@
       "connector": "Konektor",
       "job": "Job",
       "page": "Halaman",
+      "addon": "Add-on",
       "other": "Otomatis"
     },
     "copyChat": "Salin obrolan",
@@ -202,7 +204,8 @@
         "trigger": "Pemicu",
         "connector": "Aplikasi pesan",
         "job": "Job",
-        "page": "Halaman"
+        "page": "Halaman",
+        "addon": "Add-on"
       },
       "when": "Kapan",
       "anyTime": "Kapan saja",
@@ -605,6 +608,7 @@
         "connector": "Konektor",
         "job": "Job",
         "page": "Halaman",
+        "addon": "Add-on",
         "other": "Lainnya"
       },
       "badge": {
@@ -612,6 +616,7 @@
         "connector": "Konektor",
         "job": "Job",
         "page": "Halaman",
+        "addon": "Add-on",
         "other": "Otomatis"
       },
       "chats": "Obrolan: {{count}}",
@@ -862,6 +867,7 @@
       "connector": "sebuah konektor",
       "job": "sebuah job",
       "page": "sebuah halaman",
+      "addon": "sebuah add-on",
       "other": "hal lain"
     }
   },

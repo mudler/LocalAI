@@ -97,3 +97,34 @@ test('origin chats: the tab is remembered, and a storage that throws does not br
   assert.equal(readTab(broken), 'mine')
   assert.doesNotThrow(() => writeTab('automated', broken))
 })
+
+test('origin chats: an add-on run names its add-on and links to its details, not to the delegation', () => {
+  const withAddons = { ...ctx, addons: [{ id: 'notes', title: 'Team notes' }] }
+  const o = resolveOrigin(chat('a', 'addon', 'dlg_1', 1, { originAddon: 'notes' }), withAddons)
+  assert.equal(o.kind, 'addon')
+  assert.equal(o.title, 'Team notes')
+  assert.equal(o.href, '/app/addons?detail=notes')
+  // The raw chat of the server carries origin_addon.
+  assert.equal(resolveOrigin({ origin: 'addon', originId: 'dlg_1', origin_addon: 'notes' }, withAddons).title, 'Team notes')
+  // An add-on that is not in the list is named by its id.
+  assert.equal(resolveOrigin(chat('a', 'addon', 'dlg_1', 1, { originAddon: 'gone' }), withAddons).title, 'gone')
+  // A delegation taken back names nothing; the view shows the kind.
+  const back = resolveOrigin(chat('a', 'addon', 'dlg_1', 1), withAddons)
+  assert.equal(back.title, '')
+  assert.equal(back.href, '/app/addons')
+})
+
+test('origin chats: the runs of one add-on form one group, after the pages', () => {
+  const withAddons = { ...ctx, addons: [{ id: 'notes', title: 'Team notes' }] }
+  const groups = groupByOrigin([
+    chat('a', 'addon', 'dlg_1', 3, { originAddon: 'notes' }),
+    chat('b', 'addon', 'dlg_1', 2, { originAddon: 'notes' }),
+    chat('c', 'page', 'p', 1),
+  ], withAddons)
+  const kinds = groups.map(g => g.kind)
+  assert.deepEqual(kinds, ['page', 'addon'])
+  const addon = groups.find(g => g.kind === 'addon')
+  assert.equal(addon.groups.length, 1)
+  assert.equal(addon.groups[0].title, 'Team notes')
+  assert.equal(addon.groups[0].count, 2)
+})

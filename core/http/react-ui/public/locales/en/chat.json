@@ -190,6 +190,7 @@
       "connector": "From a connector",
       "job": "Started by a job",
       "page": "Started by a page",
+      "addon": "Started by an add-on",
       "other": "Started by something else"
     },
     "exportJson": "Export as JSON",
@@ -199,6 +200,7 @@
       "connector": "Connector",
       "job": "Job",
       "page": "Page",
+      "addon": "Add-on",
       "other": "Automated"
     },
     "find": {
@@ -227,7 +229,8 @@
         "trigger": "Triggers",
         "connector": "Messaging apps",
         "job": "Jobs",
-        "page": "Pages"
+        "page": "Pages",
+        "addon": "Add-ons"
       },
       "when": "When",
       "anyTime": "Any time",
@@ -688,6 +691,7 @@
         "connector": "Connectors",
         "job": "Jobs",
         "page": "Pages",
+        "addon": "Add-ons",
         "other": "Other"
       },
       "badge": {
@@ -695,6 +699,7 @@
         "connector": "Connector",
         "job": "Job",
         "page": "Page",
+        "addon": "Add-on",
         "other": "Automated"
       },
       "chats": "Chats: {{count}}",
@@ -937,6 +942,7 @@
       "connector": "a connector",
       "job": "a job",
       "page": "a page",
+      "addon": "an add-on",
       "other": "something else"
     }
   },

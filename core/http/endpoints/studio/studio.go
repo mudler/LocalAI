@@ -257,6 +257,7 @@ func (h *Handlers) describe(c echo.Context, user string, rec session.ChatRecord)
 	conv := conversation(rec, info)
 	conv.Goal = h.goalJSON(rec.Goal)
 	conv.Incognito = h.incognitoOf(rec.ID)
+	conv.OriginAddon = h.svc.AddonOf(c.Request().Context(), user, rec)
 	if rec.Origin == session.OriginConnector {
 		if conns := h.svc.Connectors(); conns != nil {
 			if p, ok := conns.InfoOf(c.Request().Context(), rec.OriginID, rec.ID); ok {
@@ -339,7 +340,7 @@ func (h *Handlers) Create(c echo.Context) error {
 // @Tags chats
 // @Param limit query int false "most conversations to return (default 50, at most 200)"
 // @Param kind query string false "with chat, sub-agent runs are left out and the limit counts chats"
-// @Param origin query string false "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page). Without it, all chats"
+// @Param origin query string false "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page, addon). Without it, all chats"
 // @Success 200 {object} schema.ChatsConversationList "Conversations, including sub-agent runs unless kind=chat"
 // @Router /api/chats [get]
 func (h *Handlers) List(c echo.Context) error {
@@ -394,6 +395,7 @@ func (h *Handlers) Get(c echo.Context) error {
 	conv := conversation(rec, info)
 	conv.Goal = h.goalJSON(rec.Goal)
 	conv.Incognito = h.incognitoOf(rec.ID)
+	conv.OriginAddon = h.svc.AddonOf(c.Request().Context(), user, rec)
 	conv.Harness = harnessJSON(h.svc.Harness(c.Request().Context(), user, rec))
 	pend, err := h.svc.Pending(c.Request().Context(), user, id)
 	if err != nil {

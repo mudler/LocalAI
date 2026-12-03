@@ -115,6 +115,7 @@
       "connector": "Depuis un connecteur",
       "job": "Démarré par une tâche",
       "page": "Démarré par une page",
+      "addon": "Démarré par un module",
       "other": "Démarré par autre chose"
     },
     "originBadge": {
@@ -122,6 +123,7 @@
       "connector": "Connecteur",
       "job": "Tâche",
       "page": "Page",
+      "addon": "Module",
       "other": "Automatique"
     },
     "keys": {
@@ -153,7 +155,8 @@
         "trigger": "Déclencheurs",
         "connector": "Applis de messagerie",
         "job": "Tâches",
-        "page": "Pages"
+        "page": "Pages",
+        "addon": "Modules"
       },
       "when": "Quand",
       "anyTime": "À tout moment",
@@ -521,6 +524,7 @@
         "connector": "Connecteurs",
         "job": "Tâches",
         "page": "Pages",
+        "addon": "Modules",
         "other": "Autres"
       },
       "badge": {
@@ -528,6 +532,7 @@
         "connector": "Connecteur",
         "job": "Tâche",
         "page": "Page",
+        "addon": "Module",
         "other": "Automatique"
       },
       "chats": "Chats : {{count}}",
@@ -778,6 +783,7 @@
       "connector": "un connecteur",
       "job": "une tâche",
       "page": "une page",
+      "addon": "un module",
       "other": "autre chose"
     }
   },

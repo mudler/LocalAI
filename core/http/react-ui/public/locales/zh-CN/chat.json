@@ -190,6 +190,7 @@
       "connector": "来自连接器",
       "job": "由作业发起",
       "page": "由页面发起",
+      "addon": "由附加组件启动",
       "other": "由其他来源发起"
     },
     "exportJson": "导出为 JSON",
@@ -199,6 +200,7 @@
       "connector": "连接器",
       "job": "作业",
       "page": "页面",
+      "addon": "附加组件",
       "other": "自动"
     },
     "find": {
@@ -227,7 +229,8 @@
         "trigger": "触发器",
         "connector": "消息应用",
         "job": "作业",
-        "page": "页面"
+        "page": "页面",
+        "addon": "附加组件"
       },
       "when": "时间",
       "anyTime": "不限时间",
@@ -688,6 +691,7 @@
         "connector": "连接器",
         "job": "作业",
         "page": "页面",
+        "addon": "附加组件",
         "other": "其他"
       },
       "badge": {
@@ -695,6 +699,7 @@
         "connector": "连接器",
         "job": "作业",
         "page": "页面",
+        "addon": "附加组件",
         "other": "自动"
       },
       "chats": "聊天：{{count}}",
@@ -937,6 +942,7 @@
       "connector": "连接器",
       "job": "作业",
       "page": "页面",
+      "addon": "一个附加组件",
       "other": "其他来源"
     }
   },

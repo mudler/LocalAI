@@ -1041,7 +1041,7 @@ function ChatPage() {
   // read only when this page shows a chat that something else started.
   const hasAutomated = visibleChats.some(c => c.origin) || Boolean(activeChat?.origin)
   const originCtx = useOriginContext(hasAutomated)
-  const originTitle = (c) => resolveOrigin({ origin: c.origin, originId: c.originId }, originCtx).title
+  const originTitle = (c) => resolveOrigin({ origin: c.origin, originId: c.originId, originAddon: c.originAddon }, originCtx).title
 
   const promptDeleteAll = () => setConfirmDialog({
     title: t('deleteAllDialog.title'),
@@ -1545,7 +1545,7 @@ function ChatPage() {
         )}
 
         {activeId && isAutomated(activeChat) && (() => {
-          const o = resolveOrigin({ origin: activeChat.origin, originId: activeChat.origin_id }, originCtx)
+          const o = resolveOrigin({ origin: activeChat.origin, originId: activeChat.origin_id, originAddon: activeChat.origin_addon || activeChat.originAddon }, originCtx)
           const kind = knownKind(o.kind)
           const name = o.title || t(`origin.kindFallback.${kind}`)
           if (isConnectorChat(activeChat)) {

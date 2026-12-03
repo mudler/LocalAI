@@ -117,6 +117,7 @@
       "connector": "커넥터에서",
       "job": "작업이 시작함",
       "page": "페이지가 시작함",
+      "addon": "애드온이 시작함",
       "other": "다른 것이 시작함"
     },
     "originBadge": {
@@ -124,6 +125,7 @@
       "connector": "커넥터",
       "job": "작업",
       "page": "페이지",
+      "addon": "애드온",
       "other": "자동"
     },
     "keys": {
@@ -155,7 +157,8 @@
         "trigger": "트리거",
         "connector": "메신저 앱",
         "job": "작업",
-        "page": "페이지"
+        "page": "페이지",
+        "addon": "애드온"
       },
       "when": "시기",
       "anyTime": "전체 기간",
@@ -523,6 +526,7 @@
         "connector": "커넥터",
         "job": "작업",
         "page": "페이지",
+        "addon": "애드온",
         "other": "기타"
       },
       "badge": {
@@ -530,6 +534,7 @@
         "connector": "커넥터",
         "job": "작업",
         "page": "페이지",
+        "addon": "애드온",
         "other": "자동"
       },
       "chats": "채팅: {{count}}",
@@ -780,6 +785,7 @@
       "connector": "커넥터",
       "job": "작업",
       "page": "페이지",
+      "addon": "애드온",
       "other": "다른 요소"
     }
   },

@@ -6,16 +6,16 @@ import { addonPageAddress } from '../addons/addresses.js'
 // drives these helpers.
 //
 // Nothing here knows a platform. A chat has an origin kind (trigger,
-// connector, job, page, or a kind a later release adds) and the id of the
+// connector, job, page, addon, or a kind a later release adds) and the id of the
 // thing that started it. The title of that thing comes from the list the
 // kind belongs to; a kind that has no list falls back to the id, and a kind
 // this file never heard of falls under a generic group.
 
 // The order of the groups. A kind that is not here comes after, by name.
-const KIND_ORDER = ['trigger', 'connector', 'job', 'page']
+const KIND_ORDER = ['trigger', 'connector', 'job', 'page', 'addon']
 
 // The origin kinds that have words of their own; any other falls under "other".
-const KNOWN = ['trigger', 'connector', 'job', 'page']
+const KNOWN = ['trigger', 'connector', 'job', 'page', 'addon']
 export const knownKind = (kind) => (KNOWN.includes(kind) ? kind : 'other')
 
 export const isAutomated = (chat) => Boolean(chat?.origin)
@@ -34,12 +34,15 @@ function originHref(kind, id) {
   if (kind === 'connector') return '/app/chats/connectors'
   if (kind === 'job') return '/app/triggers'
   if (kind === 'page') return id ? `/app/pages/${encodeURIComponent(id)}` : '/app/pages'
+  // An add-on's agent run: the add-on's details, where the person chose the
+  // agent and can take it back. id is the add-on here, not the delegation.
+  if (kind === 'addon') return id ? `/app/addons?detail=${encodeURIComponent(id)}` : '/app/addons'
   return ''
 }
 
 // The name a list gives the origin, or '' when the list does not know it.
-// ctx holds the lists the page read: connectors (bindings), connectorKinds
-// and triggers. A connector without a name of its own takes the title of its
+// ctx holds the lists the page read: connectors (bindings), connectorKinds,
+// triggers and addons (the installed add-ons, { id, title }). A connector without a name of its own takes the title of its
 // kind.
 function originName(kind, id, ctx) {
   if (kind === 'connector') {
@@ -49,6 +52,8 @@ function originName(kind, id, ctx) {
     return (ctx?.connectorKinds || []).find((k) => k.kind === b.kind)?.title || b.kind || ''
   }
   if (kind === 'trigger') return (ctx?.triggers || []).find((x) => x.id === id)?.name || ''
+  // An add-on takes its title from the installed add-ons, else its id.
+  if (kind === 'addon') return id ? ((ctx?.addons || []).find((x) => x.id === id)?.title || id) : ''
   // A job or a page has no list of its own here: its id is its name.
   if (kind === 'job' || kind === 'page') return id || ''
   return ''
@@ -59,6 +64,13 @@ function originName(kind, id, ctx) {
 export function resolveOrigin(chat, ctx) {
   const kind = chat?.origin || ''
   const id = chat?.originId || ''
+  if (kind === 'addon') {
+    // The id of an add-on's run is its delegation, which names nothing to the
+    // person: the server names the add-on, or nothing once the person took
+    // the delegation back.
+    const addon = chat?.originAddon || chat?.origin_addon || ''
+    return { kind, id, key: `${kind}/${addon || id}`, title: originName(kind, addon, ctx), href: originHref(kind, addon) }
+  }
   let href = originHref(kind, id)
   if (kind === 'connector') {
     // The add-on that serves the binding's kind has a page of its own for it.

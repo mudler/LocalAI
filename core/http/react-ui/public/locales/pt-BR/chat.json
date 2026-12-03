@@ -120,6 +120,7 @@
       "connector": "De um conector",
       "job": "Iniciado por um job",
       "page": "Iniciado por uma página",
+      "addon": "Iniciado por um complemento",
       "other": "Iniciado por outra coisa"
     },
     "originBadge": {
@@ -127,6 +128,7 @@
       "connector": "Conector",
       "job": "Job",
       "page": "Página",
+      "addon": "Complemento",
       "other": "Automático"
     },
     "keys": {
@@ -158,7 +160,8 @@
         "trigger": "Gatilhos",
         "connector": "Apps de mensagens",
         "job": "Jobs",
-        "page": "Páginas"
+        "page": "Páginas",
+        "addon": "Complementos"
       },
       "when": "Quando",
       "anyTime": "Qualquer data",
@@ -526,6 +529,7 @@
         "connector": "Conectores",
         "job": "Jobs",
         "page": "Páginas",
+        "addon": "Complementos",
         "other": "Outros"
       },
       "badge": {
@@ -533,6 +537,7 @@
         "connector": "Conector",
         "job": "Job",
         "page": "Página",
+        "addon": "Complemento",
         "other": "Automático"
       },
       "chats": "Chats: {{count}}",
@@ -783,6 +788,7 @@
       "connector": "um conector",
       "job": "um job",
       "page": "uma página",
+      "addon": "um complemento",
       "other": "outra coisa"
     }
   },

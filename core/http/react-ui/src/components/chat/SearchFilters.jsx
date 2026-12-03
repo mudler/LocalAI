@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { noFilters } from '../../utils/chatSearch'
 
-const ORIGINS = ['person', 'automated', 'trigger', 'connector', 'job', 'page']
+const ORIGINS = ['person', 'automated', 'trigger', 'connector', 'job', 'page', 'addon']
 const RANGES = ['day', 'week', 'month', 'year', 'custom']
 
 // The filters of the chat search: agent, where the chat started and when. A

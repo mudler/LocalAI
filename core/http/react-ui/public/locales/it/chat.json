@@ -117,6 +117,7 @@
       "connector": "Da un connettore",
       "job": "Avviato da un job",
       "page": "Avviato da una pagina",
+      "addon": "Avviata da un componente aggiuntivo",
       "other": "Avviato da qualcos’altro"
     },
     "originBadge": {
@@ -124,6 +125,7 @@
       "connector": "Connettore",
       "job": "Job",
       "page": "Pagina",
+      "addon": "Componente aggiuntivo",
       "other": "Automatico"
     },
     "keys": {
@@ -155,7 +157,8 @@
         "trigger": "Trigger",
         "connector": "App di messaggistica",
         "job": "Job",
-        "page": "Pagine"
+        "page": "Pagine",
+        "addon": "Componenti aggiuntivi"
       },
       "when": "Quando",
       "anyTime": "In qualsiasi momento",
@@ -523,6 +526,7 @@
         "connector": "Connettori",
         "job": "Job",
         "page": "Pagine",
+        "addon": "Componenti aggiuntivi",
         "other": "Altro"
       },
       "badge": {
@@ -530,6 +534,7 @@
         "connector": "Connettore",
         "job": "Job",
         "page": "Pagina",
+        "addon": "Componente aggiuntivo",
         "other": "Automatico"
       },
       "chats": "Chat: {{count}}",
@@ -780,6 +785,7 @@
       "connector": "un connettore",
       "job": "un job",
       "page": "una pagina",
+      "addon": "un componente aggiuntivo",
       "other": "qualcos’altro"
     }
   },

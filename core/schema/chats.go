@@ -401,6 +401,10 @@ type ChatsConversation struct {
 	AgentID  string `json:"agent_id,omitempty"`
 	Origin   string `json:"origin,omitempty"`
 	OriginID string `json:"origin_id,omitempty"`
+	// OriginAddon is the add-on that started an agent run (origin addon,
+	// where OriginID is the delegation). Empty when the person took the
+	// delegation back.
+	OriginAddon string `json:"origin_addon,omitempty"`
 	// Assistant is true for a chat that has the LocalAI management tools.
 	Assistant bool `json:"assistant,omitempty"`
 	// ProjectID is the project the chat belongs to; PulledProjects are the

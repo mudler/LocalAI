@@ -269,6 +269,7 @@ export function menuChats(conversations) {
     running: Boolean(c.running),
     origin: c.origin || '',
     originId: c.origin_id || '',
+    originAddon: c.origin_addon || '',
     lastTurn: c.last_turn || '',
     agentId: c.agent_id || '',
     projectId: c.project_id || '',
