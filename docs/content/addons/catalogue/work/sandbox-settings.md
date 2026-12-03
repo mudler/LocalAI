@@ -146,6 +146,22 @@ Switching the profile restarts the sandbox at the next command. The user's files
 | `memory_mib`, `disk_mib` | The most memory and disk one sandbox may have, whatever the profile asks. `0` is no cap. |
 | `pin_previous` | The profiles that run their previous image. See below. |
 
+**Custom profiles (owner setting).** The owner host setting `sandbox_custom_profiles` holds the profiles an administrator adds, each with its own image. This release stores and checks the list; it does not offer these profiles in a chat or run their images yet. The setting is a list, and a change replaces the whole list; `[]` removes it. Every key of an entry is required:
+
+| Key | Meaning and limit |
+|---|---|
+| `id` | Lower case letters, digits and `-`, starting with a letter, at most 32 characters. Not `base`, `media` or `office`, and not repeated. |
+| `title`, `description` | One line of plain text, at most 40 and 200 characters. |
+| `image` | A registry image by digest (`name@sha256:...`), at most 512 characters. A tag is refused. |
+| `cpus` | `0` (the provider's default) to 64. |
+| `memory_mib` | `0` (the provider's default) or 256 to 262144. |
+| `disk_mib` | `0` (the provider's default) or 64 to 1048576. |
+| `tools` | At most 24 tool names that the image adds to those of `base`, each at most 40 characters, not repeated. It can be empty. |
+
+There can be at most 5 custom profiles. The list is shared state: it is part of the owner's host policy, so every frontend reads the same list from the owner, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`.
+
+A LocalAI older than the release that added this key cannot read the host settings document once the key is set. Setting the list to `[]` does not undo this: the document also keeps the earlier states of the policy, for the replay of repeated writes. Keep a copy of the document if you may need to downgrade.
+
 **Images.** When the Sandbox add-on starts, it prepares the default image in the background. Selecting an optional profile starts its download without running a command. Opening the picker does not start a download. If a command needs an image that is not ready yet, it shares the download. The picker and the waiting tool call show progress (for example, "Preparing the Media image, 40%"). Ordinary chat does not wait. After an add-on upgrade, the add-on pulls the new image of each profile this host used before in the background, so the first command after the upgrade does not wait. A chat keeps its sandbox, and its image, until the sandbox restarts. The picker then shows that a newer image is available. The add-on keeps the current and the previous image of each profile and deletes the older ones, except an image that a running sandbox still uses. If a new image breaks something, an administrator can add the profile to `pin_previous`: new sandboxes of the profile then start from the previous image.
 
 If a profile is missing in the release, or its image cannot be pulled, the command runs in `base`. The output of the command says so ("The media sandbox profile is not available (...), so this command ran in the base profile"), and the picker shows the same notice. The add-on never runs a command in a different profile without saying so. A failed pull is not retried for five minutes, so a broken registry does not stall every command. The images are kept on each machine that runs the add-on: in a cluster every node pulls its own, while the choice of the chat and the policy are shared.

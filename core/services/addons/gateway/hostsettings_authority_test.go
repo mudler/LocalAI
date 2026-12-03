@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync/atomic"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -34,6 +35,7 @@ var _ = Describe("owner host settings authority", func() {
 	It("forwards authenticated owner decisions", func() { testSettingsForwarding(GinkgoT()) })
 	It("validates strict request payloads", func() { testSettingsValidation(GinkgoT()) })
 	It("checks CAS and administrator authority", func() { testSettingsAuthority(GinkgoT()) })
+	It("shares custom sandbox profiles between frontends through the owner", func() { testSettingsCustomProfiles(GinkgoT()) })
 })
 
 func testSettingsAuthority(t GinkgoTInterface) {
@@ -285,6 +287,52 @@ func testSettingsValidation(t GinkgoTInterface) {
 	if mutation(ActionHostSettingsRead) || !mutation(ActionHostSettingsUpdate) || !mutation("future-host-action") {
 		Fail("unsafe mutation classification")
 	}
+}
+
+func testSettingsCustomProfiles(t GinkgoTInterface) {
+	ctx := context.Background()
+	store, err := hostsettings.Open(filepath.Join(t.TempDir(), "host.json"), &hostsettings.Migration{Mode: hostsettings.Standalone, Source: "owner", Version: "1", Candidates: []hostsettings.Policy{{Ceiling: "off", Default: "off"}}})
+	Expect(err).NotTo(HaveOccurred())
+	defer func() { Expect(store.Close()).To(Succeed()) }()
+	admin := contract.Actor{UserID: "admin", CredentialID: "key:admin", Mode: "named-user"}
+	user := contract.Actor{UserID: "user", CredentialID: "key:user", Mode: "named-user"}
+	allow := func(context.Context, contract.Actor) error { return nil }
+	owner := &Gateway{HostSettings: store, Revalidate: allow, HostSettingsAdmin: func(_ context.Context, a contract.Actor) error {
+		if a != admin {
+			return ErrForbidden
+		}
+		return nil
+	}}
+	serverA, carrierA := settingsCarrier(t, owner)
+	serverB, carrierB := settingsCarrier(t, owner)
+	a := &Gateway{Forward: carrierA, Revalidate: allow, HostSettingsAdmin: allow}
+	b := &Gateway{Forward: carrierB, Revalidate: allow, HostSettingsAdmin: allow}
+
+	var patch hostsettings.Patch
+	Expect(json.Unmarshal([]byte(`{"sandbox_custom_profiles":[{"id":"data","title":"Data","description":"Data work.","image":"registry.example/tools@sha256:`+strings.Repeat("a", 64)+`","cpus":2,"memory_mib":512,"disk_mib":1024,"tools":["duckdb"]}]}`), &patch)).To(Succeed())
+	saved, err := a.UpdateHostSettings(ctx, admin, patch, 1, "custom-set")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(saved.Policy.SandboxCustomProfiles).To(HaveLen(1))
+	read, err := b.ReadHostSettings(ctx, user)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(read.Policy.SandboxCustomProfiles).To(Equal(saved.Policy.SandboxCustomProfiles))
+	internal, err := b.HostSettingsInternalSnapshot(ctx)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(internal.Policy.SandboxCustomProfiles).To(Equal(saved.Policy.SandboxCustomProfiles))
+
+	_, err = b.UpdateHostSettings(ctx, user, hostsettings.Patch{SandboxCustomProfiles: json.RawMessage(`[]`)}, 2, "custom-denied")
+	Expect(err).To(MatchError(ErrForbidden))
+	kept, err := a.ReadHostSettings(ctx, admin)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(kept).To(Equal(saved))
+
+	serverA.Close()
+	serverB.Close()
+	// An outage is an error, never a policy without custom profiles.
+	_, err = b.ReadHostSettings(ctx, user)
+	Expect(err).To(MatchError(ErrUnavailable))
+	_, err = b.HostSettingsInternalSnapshot(ctx)
+	Expect(err).To(MatchError(ErrUnavailable))
 }
 
 // Synthetic provenance must remain durable without becoming part of host policy.

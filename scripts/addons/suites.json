@@ -2555,7 +2555,8 @@
           "stamps the installed key on an edit and drops the hosts of another",
           "reaches a forwarding frontend whole",
           "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
-          "restores the level of the frontend's request in the owner call"
+          "restores the level of the frontend's request in the owner call",
+          "shares custom sandbox profiles between frontends through the owner"
         ]
       },
       {
@@ -4261,7 +4262,8 @@
           "records who confirmed it in the audit",
           "reaches a forwarding frontend whole",
           "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
-          "restores the level of the frontend's request in the owner call"
+          "restores the level of the frontend's request in the owner call",
+          "shares custom sandbox profiles between frontends through the owner"
         ]
       },
       {
