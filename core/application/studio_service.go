@@ -125,6 +125,10 @@ func (a *Application) initStudioService() {
 		Provider:     a.studioProvider,
 		Users:        a.studioUsers(),
 		Allowed:      a.studioFeatureAllowed,
+		// The tools of an agent run that an add-on started are read from the
+		// delegation at each turn and at each call.
+		AddonRunPolicy: a.addonRunPolicy,
+		AddonRunLimit:  a.applicationConfig.EffectiveChatsTriggerRunLimit(),
 		// Read at each turn, so the runtime setting applies at once.
 		SuggestionsDefault: func() bool { return !a.applicationConfig.DisableChatSuggestions },
 		StateDir:           stateDir,

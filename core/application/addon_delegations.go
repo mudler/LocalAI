@@ -62,6 +62,77 @@ func (a *Application) AddonDelegationOwner(user string) string {
 // errNoChatHere is the answer of model.chat on a process that runs no models.
 const errNoChatHere = "this add-on owner runs no models; model.chat needs a combined or distributed process"
 
+// errNoAgentsHere is the answer of agent.run on a process that runs no chats.
+const errNoAgentsHere = "this add-on owner runs no agents; agent.run needs a combined or distributed process"
+
+// addonRunPolicy reads what the owner delegated for the agent runs of an
+// add-on, for the chats of those runs. A delegation of another owner reads
+// as none.
+func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID string) (studio.AddonRunPolicy, bool, error) {
+	store, err := a.AddonDelegationsStore()
+	if err != nil {
+		return studio.AddonRunPolicy{}, false, err
+	}
+	d, ok, err := store.ByID(ctx, delegationID)
+	if err != nil || !ok || d.UserID != owner {
+		return studio.AddonRunPolicy{}, false, err
+	}
+	return studio.AddonRunPolicy{AddonID: d.AddonID, AgentID: d.Agent, Tools: d.AgentTools}, true, nil
+}
+
+// addonAgentRunner runs the delegated agents as unattended runs of the
+// chats service, which starts after the broker: it is looked up at each call.
+type addonAgentRunner struct{ a *Application }
+
+func (r addonAgentRunner) svc() (*studio.Service, error) {
+	if r.a.studioService == nil {
+		return nil, hostops.Refusal("the chats are off on this server")
+	}
+	return r.a.studioService, nil
+}
+
+func (r addonAgentRunner) Start(ctx context.Context, owner string, in hostops.AgentRunStart) (string, error) {
+	svc, err := r.svc()
+	if err != nil {
+		return "", err
+	}
+	id, err := svc.StartAddonRun(ctx, owner, studio.AddonRunInput{Delegation: in.Delegation, AddonID: in.AddonID,
+		AgentID: in.AgentID, Input: in.Input, Data: in.Data})
+	switch {
+	case errors.Is(err, studio.ErrAddonRunAgentGone):
+		return "", hostops.ErrAgentGone
+	case errors.Is(err, studio.ErrAddonRunsOff):
+		return "", hostops.Refusal("the person may not run agents now")
+	case errors.Is(err, studio.ErrAgentsOff):
+		return "", hostops.Refusal("saved agents are off on this server")
+	}
+	return id, err
+}
+
+func (r addonAgentRunner) State(ctx context.Context, owner, delegation, run string) (hostops.AgentRunState, error) {
+	svc, err := r.svc()
+	if err != nil {
+		return hostops.AgentRunState{}, err
+	}
+	st, err := svc.AddonRun(ctx, owner, delegation, run)
+	if errors.Is(err, studio.ErrAddonRunNotFound) {
+		return hostops.AgentRunState{}, hostops.ErrRunNotFound
+	}
+	return hostops.AgentRunState{Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
+}
+
+func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool) {
+	svc, err := r.svc()
+	if err != nil {
+		return "", false
+	}
+	ag, err := svc.Agent(ctx, owner, agentID)
+	if err != nil {
+		return "", false
+	}
+	return ag.Name, true
+}
+
 // RegisterAddonDelegated registers the delegated host operations: the
 // messages, their actions and the model calls of add-ons for the people who
 // delegated a binding or a model to them. It registers nothing without a host
@@ -119,10 +190,15 @@ func (a *Application) RegisterAddonDelegated() error {
 			return out, err
 		},
 	}
+	h.Agents = addonAgentRunner{a: a}
+	if c := a.applicationConfig.Context; c != nil {
+		h.Done = c.Done()
+	}
 	if a.ownsAddonsOnly() {
 		// A dedicated add-on owner has no models, and nothing forwards a call
 		// to a frontend, as for connector.inbound.
 		h.ChatOff = errNoChatHere
+		h.AgentsOff = errNoAgentsHere
 	}
 	return hostops.RegisterDelegated(a.addonHostOps.Broker, h)
 }

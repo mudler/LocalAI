@@ -30,7 +30,7 @@ var _ = Describe("the delegated host operations of the application", func() {
 		return a, b
 	}
 	call := func(b *hostops.Broker, op string, args any) (int, contract.HostResponse) {
-		h := b.Handler("notes", "s", []string{"model.", "connector.", "delegation."})
+		h := b.Handler("notes", "s", []string{"model.", "connector.", "delegation.", "agent."})
 		raw, _ := json.Marshal(args)
 		body, _ := json.Marshal(contract.HostRequest{OperationID: "bg", Op: op, Arguments: raw})
 		req := httptest.NewRequest(http.MethodPost, "/host", bytes.NewReader(body))
@@ -67,5 +67,38 @@ var _ = Describe("the delegated host operations of the application", func() {
 		code, out := call(b, contract.ConnectorNotifyOp, map[string]any{"delegation": d.ID, "text": "hi"})
 		Expect(code).To(Equal(http.StatusForbidden), "%+v", out)
 		Expect(out.Error.Code).To(Equal(contract.HostScope))
+	})
+
+	It("refuses agent.run on a dedicated add-on owner, which runs no chats, and where the chats are off", func() {
+		a, b := build(true)
+		store, _ := a.AddonDelegationsStore()
+		d, err := store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", []string{"web_search"}, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		code, out := call(b, contract.AgentRunOp, map[string]any{"delegation": d.ID, "input": "x"})
+		Expect(code).To(Equal(http.StatusConflict))
+		Expect(out.Error.Message).To(ContainSubstring("runs no agents"))
+
+		a, b = build(false)
+		store, _ = a.AddonDelegationsStore()
+		d, err = store.SetAgent(context.Background(), studio.AnonymousPrincipal, "notes", "ag1", nil, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		code, out = call(b, contract.AgentRunOp, map[string]any{"delegation": d.ID, "input": "x"})
+		Expect(code).To(Equal(http.StatusConflict), "%+v", out)
+		Expect(out.Error.Code).To(Equal(contract.HostConflict))
+	})
+
+	It("reads the run policy of a delegation for its owner only", func() {
+		a, _ := build(false)
+		store, _ := a.AddonDelegationsStore()
+		d, err := store.SetAgent(context.Background(), "u1", "notes", "ag1", []string{"b", "a"}, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		pol, ok, err := a.addonRunPolicy(context.Background(), "u1", d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes", AgentID: "ag1", Tools: []string{"a", "b"}}))
+		_, ok, _ = a.addonRunPolicy(context.Background(), "u2", d.ID)
+		Expect(ok).To(BeFalse())
+		_, ok, _ = a.addonRunPolicy(context.Background(), "u1", "dlg_missing")
+		Expect(ok).To(BeFalse())
 	})
 })
