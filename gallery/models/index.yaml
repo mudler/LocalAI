@@ -4437,7 +4437,6 @@
         model: llama-cpp/models/spark-x2.6-4b/Spark-X2.6-4B-Q4_K_M.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -4485,7 +4484,6 @@
         model: llama-cpp/models/spark-x2.6-4b/Spark-X2.6-4B-Q8_0.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -4749,7 +4747,6 @@
         model: humanizer-12b-bf16.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -7794,7 +7791,6 @@
         model: llama-cpp/models/glm-5.3-flash-maya-s/GLM-5.3-Flash-Maya-S-v2-IQ2_XXS-00001-of-00003.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -7862,7 +7858,6 @@
         model: llama-cpp/models/glm-5.3-flash-maya-s24/GLM-5.3-Flash-Maya-S24-IQ2_XXS_S-00001-of-00003.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -7930,7 +7925,6 @@
         model: llama-cpp/models/glm-5.3-flash-maya-m/GLM-5.3-Flash-Maya-M-IQ2_S-00001-of-00003.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -8001,7 +7995,6 @@
         model: llama-cpp/models/glm-5.3-flash-maya-l/GLM-5.3-Flash-Maya-L-IQ3_S-00001-of-00004.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -9636,7 +9629,6 @@
         model: llama-cpp/models/GLM-5.3-Flash-UD-Q6_K_XL/GLM-5.3-Flash-UD-Q6_K_XL-00001-of-00007.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -10179,7 +10171,6 @@
         model: llama-cpp/models/glm-5.3-flash/GLM-5.3-Flash-UD-Q4_K_XL-00001-of-00006.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -10513,7 +10504,6 @@
         model: llama-cpp/models/GLM-5.3-UD-Q6_K_XL/GLM-5.3-UD-Q6_K_XL-00001-of-00016.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -17548,7 +17538,6 @@
         model: llama-cpp/models/spark-x2.5-1.7b/Spark-X2.5-1.7B-Q4_K_M.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -17596,7 +17585,6 @@
         model: llama-cpp/models/spark-x2.5-1.7b/Spark-X2.5-1.7B-Q8_0.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -17776,7 +17764,6 @@
         model: llama-cpp/models/spark-x2.5-4b/Spark-X2.5-4B-Q4_K_M.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -17824,7 +17811,6 @@
         model: llama-cpp/models/spark-x2.5-4b/Spark-X2.5-4B-Q6_K.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -17870,7 +17856,6 @@
         model: llama-cpp/models/spark-x2.5-4b/Spark-X2.5-4B-Q8_0.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -21207,7 +21192,6 @@
         model: llama-cpp/models/Kimi-K3-UD-Q8_K_XL/Kimi-K3-UD-Q8_K_XL-00001-of-00034.gguf
         repeat_penalty: 1
         temperature: 0.6
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -22672,7 +22656,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-GGUF/Inkling-2-Mini-UD-Q4_K_XL.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22720,7 +22703,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Quality.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22760,7 +22742,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Balanced.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22800,7 +22781,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Compact.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22840,7 +22820,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Mini.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22880,7 +22859,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-APEX-GGUF/Inkling-2-Mini-APEX-I-Nano.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22920,7 +22898,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Quality.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -22965,7 +22942,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Balanced.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23005,7 +22981,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Compact.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23045,7 +23020,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Mini.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23085,7 +23059,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Derisked-APEX-GGUF/Inkling-2-Mini-Derisked-APEX-I-Nano.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23125,7 +23098,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Quality.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23170,7 +23142,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Balanced.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23210,7 +23181,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Compact.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23250,7 +23220,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Mini.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23290,7 +23259,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-Uncensored-APEX-GGUF/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23375,7 +23343,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-GGUF/Inkling-2-Mini-UD-Q3_K_XL.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -23461,7 +23428,6 @@
         min_p: 0
         model: llama-cpp/models/Inkling-2-Mini-GGUF/Inkling-2-Mini-UD-Q2_K_XL.gguf
         temperature: 1.0
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -26799,7 +26765,6 @@
         model: llama-cpp/models/Kimi-K2.7-Code-GGUF/Kimi-K2.7-Code-UD-Q8_K_XL-00001-of-00014.gguf
         repeat_penalty: 1
         temperature: 0.6
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -26929,7 +26894,6 @@
         model: llama-cpp/models/GLM-5.2-GGUF/GLM-5.2-UD-Q4_K_M-00001-of-00011.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -31183,7 +31147,6 @@
         model: llama-cpp/models/Kimi-K2.6-GGUF/Kimi-K2.6-UD-Q8_K_XL-00001-of-00014.gguf
         repeat_penalty: 1
         temperature: 0.6
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -47494,7 +47457,6 @@
       parameters:
         model: llama-cpp/models/astabrief-8b/AstaBrief_8B.Q4_K_M.gguf
         temperature: 0.7
-        top_k: 0
         top_p: 0.95
       stopwords:
         - <|im_end|>
@@ -47546,7 +47508,6 @@
       parameters:
         model: llama-cpp/models/astabrief-8b/AstaBrief_8B.Q8_0.gguf
         temperature: 0.7
-        top_k: 0
         top_p: 0.95
       stopwords:
         - <|im_end|>
@@ -68426,7 +68387,6 @@
         model: llama-cpp/models/Magistral-Small-2509-Q4_K_M.gguf
         repeat_penalty: 1
         temperature: 0.7
-        top_k: -1
         top_p: 0.95
 - kind: model
   id: mistral-community_pixtral-12b
@@ -100574,7 +100534,6 @@
         model: llama-cpp/models/huihui-glm-5.3-flash-abliterated/GLM-5.3-Flash-UD-Q4_K_XL-00001-of-00006.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -100648,7 +100607,6 @@
         model: llama-cpp/models/huihui-glm-5.3-flash-abliterated/GLM-5.3-Flash-UD-IQ4_XS-00001-of-00005.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 0.95
       template:
         use_tokenizer_template: true
@@ -102098,7 +102056,6 @@
         model: humanizer-12b-Q4_K_M.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -102154,7 +102111,6 @@
         model: humanizer-12b-Q6_K.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -102204,7 +102160,6 @@
         model: humanizer-12b-Q8_0.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -102255,7 +102210,6 @@
         model: humanizer-12b-IQ2_XS-QAT.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -102306,7 +102260,6 @@
         model: humanizer-12b-IQ3_XXS-QAT.gguf
         repeat_penalty: 1.0
         temperature: 1.0
-        top_k: 0
         top_p: 0.95
       stopwords: []
       template:
@@ -104153,7 +104106,6 @@
         model: Hy-Memory-30B-A3B-Q4_K_M.gguf
         repeat_penalty: 1.0
         temperature: 0.7
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -104204,7 +104156,6 @@
         model: Hy-Memory-30B-A3B-Q8_0.gguf
         repeat_penalty: 1.0
         temperature: 0.7
-        top_k: 0
         top_p: 1.0
       template:
         use_tokenizer_template: true
@@ -108826,7 +108777,6 @@
         model: llama-cpp/models/Inkling-2-Mini-GSQ-RCO-Q2_K_XL/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf
         repeat_penalty: 1
         temperature: 1
-        top_k: -1
         top_p: 1
       template:
         use_tokenizer_template: true
