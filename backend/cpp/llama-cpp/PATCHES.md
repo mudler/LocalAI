@@ -657,7 +657,10 @@ per-sequence limit (`common_speculative_draft_params::n_max`), which every
 drafter type honours (the generic truncation in `common_speculative_draft()`),
 so draft-simple, eagle3, MTP, DFlash, DSpark, DFlash2, LiliCorr and every
 n-gram type work with it. `spec_max_streams` (0002) caps first: while drafting
-is paused, every cap is 0 and the policy only measures plain steps.
+is paused, every cap is 0 and the policy only measures plain steps. In
+automatic mode a paused drafter also rests (it does not process the batches)
+and wakes like after plain decoding: a draft model catches up, an MTP, EAGLE3
+or DFlash drafter processes 32 batches before it drafts again.
 
 With the field off (the default in `common.h`) the server takes the upstream
 path: the only added work is two `ggml_time_us()` calls per step and one per

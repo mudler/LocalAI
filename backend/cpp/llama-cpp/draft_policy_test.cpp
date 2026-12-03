@@ -651,10 +651,40 @@ static void test_auto_paused_steps_not_counted() {
     policy pol(params(), true);
     for (int i = 0; i < 100; ++i) {
         const auto k = pol.plan({{0, 1, 0, 100}}); // cap 0: drafting paused
-        EXPECT(k[0] == 0 && !pol.idle(), "a paused step neither drafts nor idles the drafter");
+        EXPECT(k[0] == 0 && pol.idle(), "a paused step does not draft, and the drafter rests");
         pol.observe_step(1000, 1, true);
     }
     EXPECT(!pol.mode().settled(1), "paused steps do not measure the modes");
+}
+
+static void test_auto_paused_drafter_wakes() {
+    // a drafter that cannot catch up: after a pause it processes `wake` batches before it drafts
+    policy pol(params(), true, waking());
+    std::vector<slot_in> one = { { 0, 1, 8, 100 } };
+    for (int i = 0; i < 600; ++i) {           // settle on drafting at one stream
+        const auto k = pol.plan(one);
+        if (k[0] > 0) {
+            pol.observe_accept(0, k[0], k[0], nullptr);
+        }
+        pol.observe_step(k[0] > 0 ? 12000 : 10000, 1 + k[0], true);
+    }
+    EXPECT(pol.mode().chosen_on(1), "drafting at one stream");
+    for (int i = 0; i < 50; ++i) {            // paused: cap 0
+        pol.plan({ { 0, 1, 0, 100 } });
+        EXPECT(pol.idle(), "rests while paused");
+        pol.observe_step(10000, 1, true);
+    }
+    int plain = 0;
+    for (int i = 0; i < 40; ++i) {
+        const auto k = pol.plan(one);
+        if (k[0] > 0) {
+            break;
+        }
+        EXPECT(!pol.idle(), "a waking drafter processes the batch");
+        plain++;
+        pol.observe_step(10000, 1, true);
+    }
+    EXPECT(plain == 32, "32 batches before the first draft after a pause");
 }
 
 int main() {
@@ -691,6 +721,7 @@ int main() {
     test_auto_samples_and_refresh();
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
+    test_auto_paused_drafter_wakes();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

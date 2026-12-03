@@ -455,6 +455,18 @@ public:
     // The last choose() was a plain step in which the drafter need not process the batch.
     bool resting() const { return cur_rest; }
 
+    // A step in which no stream may draft (drafting paused): the drafter rests, and a drafter that
+    // cannot catch up wakes before it drafts again. Not a step of any number of streams.
+    void rest_paused() {
+        cur_rest   = true;
+        cur_wake   = false;
+        cur_sample = false;
+        if (par.wake > 0) {
+            rested    = true;
+            wake_left = 0;
+        }
+    }
+
     // The result of the sample of the last step: a sample that was accepted whole may mean the text
     // changed, so the next few come at the shortest interval.
     void sample_result(bool all_accepted) {
@@ -716,7 +728,12 @@ public:
         if (automatic) {
             // only streams that may draft now count: a paused or replaying step is plain anyway
             if (max_cap(in) <= 0) {
+                // no stream may draft (spec_max_streams paused drafting): the drafter rests, and
+                // wakes like after a plain step before it drafts again
                 last.mode_free = true;
+                last.idle      = true;
+                stats.idle++;
+                modes.rest_paused();
                 return out;
             }
             last.mode_step = true;
