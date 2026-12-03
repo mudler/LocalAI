@@ -65,10 +65,7 @@ func ModelLoadCancelEndpoint(cl *config.ModelConfigLoader, service func() *nodes
 			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "no distributed loads on this server"))
 		}
 
-		servedID := model
-		if cl != nil {
-			servedID, _ = cl.ResolveAliasName(model)
-		}
+		servedID := cl.ServedModelName(model)
 
 		result, err := svc.Cancel(c.Request().Context(), nodes.LoadJobRef{TrackingKey: servedID, Generation: req.JobID})
 		if errors.Is(err, nodes.ErrLoadCancelConflict) {
@@ -77,7 +74,7 @@ func ModelLoadCancelEndpoint(cl *config.ModelConfigLoader, service func() *nodes
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, err.Error()))
 		}
-		if result.State == nodes.LoadCancelGone && modelKnown != nil && !modelKnown(model) {
+		if result.State == nodes.LoadCancelGone && modelKnown != nil && !modelKnown(config.TrimLatestTag(model)) {
 			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "unknown model "+model))
 		}
 

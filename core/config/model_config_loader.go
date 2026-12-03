@@ -663,6 +663,23 @@ func (bcl *ModelConfigLoader) ResolveAliasForRequest(cfg *ModelConfig, hasImages
 	return &target, true, nil
 }
 
+// TrimLatestTag removes a ":latest" suffix. Ollama-compatible listings add it
+// to untagged names, and the request path looks the model up without it.
+func TrimLatestTag(name string) string {
+	return strings.TrimSuffix(name, ":latest")
+}
+
+// ServedModelName is the name of the model that serves a request for name:
+// TrimLatestTag, then ResolveAliasName. A nil loader only trims the tag.
+func (bcl *ModelConfigLoader) ServedModelName(name string) string {
+	name = TrimLatestTag(name)
+	if bcl == nil {
+		return name
+	}
+	served, _ := bcl.ResolveAliasName(name)
+	return served
+}
+
 // ResolveAliasName maps a model name to the name of the model that actually
 // serves it: an alias resolves to its target, anything else resolves to
 // itself. The second return reports whether name was an alias.

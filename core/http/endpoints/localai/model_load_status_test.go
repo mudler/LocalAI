@@ -107,6 +107,18 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			Expect(status.Model).To(Equal("big-model"))
 		})
 
+		// Inference strips ":latest" before it looks the model up.
+		It("reports the load when the name carries the :latest tag", func() {
+			_, claimed, err := registry.ClaimLoadJobOn(context.Background(), "big-model", "", "replica-a")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(claimed).To(BeTrue())
+
+			for _, name := range []string{"big-model:latest", "big-alias:latest"} {
+				rec := get(store(registry), name)
+				Expect(rec.Code).To(Equal(http.StatusOK), name)
+			}
+		})
+
 		It("404s for an alias whose target does not exist", func() {
 			rec := get(store(registry), "dangling-alias")
 			Expect(rec.Code).To(Equal(http.StatusNotFound))
@@ -193,6 +205,13 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 				rec := getAs(newUser("target-only", "big-model"), "big-alias")
 				Expect(rec.Code).To(Equal(http.StatusNotFound))
 				Expect(rec.Body.String()).ToNot(ContainSubstring("big-model"))
+			})
+
+			// The inference path checks the allowlist against the name as
+			// sent, tag included.
+			It("checks the allowlist against the name with its tag", func() {
+				rec := getAs(newUser("untagged-only", "big-model"), "big-model:latest")
+				Expect(rec.Code).To(Equal(http.StatusNotFound))
 			})
 
 			It("answers a user not allowed to use the model as for an unknown model", func() {

@@ -147,6 +147,21 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 		Expect(current.CancelRequested).To(BeTrue())
 	})
 
+	// Inference strips ":latest" before it looks the model up.
+	It("cancels the load when the name carries the :latest tag", func() {
+		e := serve(func(id string) bool { return id == "m" })
+		job := placed("m")
+
+		rec := post(e, "m:latest", cancelBody(job.Generation))
+
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var body schema.ModelLoadCancelResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		Expect(body.State).To(Equal("stopped"))
+		// An attempt that is gone still names a known model.
+		Expect(post(e, "m:latest", cancelBody("no-such-job")).Code).To(Equal(http.StatusOK))
+	})
+
 	It("answers the matrix: stopped, gone, unknown", func() {
 		e := serve(func(id string) bool { return id != "unknown" })
 		job := placed("m")

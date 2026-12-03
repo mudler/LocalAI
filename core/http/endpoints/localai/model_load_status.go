@@ -25,11 +25,13 @@ import (
 //
 // An alias reports the load of its target, because jobs are listed under the
 // model that serves the request. The allowlist is checked against the
-// requested name, before the alias is resolved, as on the inference path. cl
-// may be nil, and then no name is treated as an alias.
+// requested name, before the alias is resolved, as on the inference path. A
+// ":latest" suffix is ignored for the lookup but not for the allowlist, also as
+// on the inference path. cl may be nil, and then no name is treated as an
+// alias.
 //
 // @Summary Report the progress of an in-flight model load.
-// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. For a model alias, the response is the load of the target model and `model` names the target; the allowlist applies to the requested name. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
+// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. For a model alias, the response is the load of the target model and `model` names the target; the allowlist applies to the requested name. A `:latest` suffix is ignored for the lookup, as for inference. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
 // @Tags models
 // @Produce json
 // @Param id path string true "Model ID"
@@ -70,10 +72,7 @@ func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, loadJobs func() nodes
 			return c.JSON(http.StatusNotFound, notLoading)
 		}
 
-		servedID := modelID
-		if cl != nil {
-			servedID, _ = cl.ResolveAliasName(modelID)
-		}
+		servedID := cl.ServedModelName(modelID)
 
 		// A model may load on several nodes at once; report the load that is
 		// furthest along.

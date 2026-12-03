@@ -216,9 +216,7 @@ func (re *RequestExtractor) setModelAndConfig(initializer func() schema.LocalAIR
 			// Strip it for lookup so the listed name works on /api/chat,
 			// /v1/chat/completions, and the other model-bearing endpoints.
 			rawModelName := modelName
-			if strings.HasSuffix(modelName, ":latest") {
-				modelName = strings.TrimSuffix(modelName, ":latest")
-			}
+			modelName = config.TrimLatestTag(modelName)
 			// The one place that decides which model a paired client may use:
 			// the name the binder of this handler produced, and the name the
 			// lookup below uses. Every route of a client key goes through here,
