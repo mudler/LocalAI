@@ -226,6 +226,8 @@ claim the page does not make.
 
 ### Requiring a tool call
 
+`require_tool` and the profile's server-side tools apply to API requests. The built-in chats send their own tools, see [Tools in a chat]({{%relref "/features/chats-and-agents/chats-tools" %}}#mcp-tools).
+
 A system prompt that says "always search first" does not stop a model from
 answering a question from its own knowledge, for example when the question comes
 with a picture. `require_tool: true` enforces the first step in the request

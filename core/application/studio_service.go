@@ -539,7 +539,7 @@ func studioAgentMCPServers(cfg *config.ModelConfig, permitted bool, only []strin
 // names that the model's configuration has, whether or not the model picks them
 // by itself; the names it cannot use come back as missing.
 func (a *Application) studioMCP(ctx context.Context, user, model string, only []string, limited bool) (mcpendpoint.ToolExecutor, []string) {
-	cfg, ok := a.ModelConfigLoader().GetModelConfig(model)
+	cfg, ok := a.studioMCPModelConfig(model)
 	if !ok || !cfg.MCP.HasMCPServers() || a.applicationConfig.DisableMCP {
 		return nil, only
 	}

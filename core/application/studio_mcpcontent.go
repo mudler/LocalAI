@@ -21,7 +21,7 @@ var _ studio.MCPContent = studioMCPContent{}
 // the user may use MCP at all.
 func (c studioMCPContent) sessions(ctx context.Context, user, model string, servers []string) ([]mcpendpoint.NamedSession, error) {
 	a := c.a
-	cfg, ok := a.ModelConfigLoader().GetModelConfig(model)
+	cfg, ok := a.studioMCPModelConfig(model)
 	if !ok || !cfg.MCP.HasMCPServers() || a.applicationConfig.DisableMCP {
 		return nil, errors.New("the model has no MCP servers")
 	}

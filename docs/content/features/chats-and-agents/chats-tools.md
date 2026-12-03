@@ -16,6 +16,22 @@ chats, as it does for `/v1/chat/completions`. A user needs the
 `mcp` feature, and `LOCALAI_DISABLE_MCP` turns MCP off for the whole instance.
 A tool cannot take the name of a built-in tool such as `spawn_agent`.
 
+A chat runs only its own tools. This applies to every model call of a chat, a
+sub-agent, a trigger run, an agent job and a connector message: the server adds
+no tool to them, with or without `mcp.auto`. So the switches of the chat, the
+grants of a saved agent and the `act.spend` rule cover every tool that runs. A
+[model alias]({{% relref "/models/model-aliases" %}}#profile-aliases) offers the
+MCP servers of its target, or of its `profile` block. Because the chat sends its
+MCP tools itself, these do not apply to chats:
+
+- MCP servers of a model that a router picks for the request. Only the servers
+  of the model that the chat names are offered.
+- MCP servers of the model that a sub-agent or a helper runs on, when it is not
+  the model of the chat.
+- `require_tool` of a profile alias.
+- MCP tools on a model with `client_tools: drop`. That key discards the tools
+  that the chat sends, so such a chat has no tools.
+
 You can also add MCP servers of your own, stored on the server: see
 [MCP servers]({{% relref "/features/chat-apps/mcp-servers#mcp-servers" %}}). Your enabled connectors
 are offered to your chats next to the model's servers, except those marked

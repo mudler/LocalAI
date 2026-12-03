@@ -4,10 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
+	"github.com/mudler/xlog"
 )
 
 // StudioMCPConnectors returns the service that keeps the MCP connectors users
@@ -69,10 +71,31 @@ func (a *Application) studioIsAdmin(ctx context.Context, user string) bool {
 	return err == nil && u.Role == auth.RoleAdmin
 }
 
+// studioMCPModelConfig is the config whose MCP servers a chat with model uses:
+// for an alias, the target with the alias's profile, as the chat route resolves
+// it. The route runs no server tool for a chat, so this is the only way an
+// alias gives a chat its tools.
+func (a *Application) studioMCPModelConfig(model string) (config.ModelConfig, bool) {
+	bcl := a.ModelConfigLoader()
+	cfg, ok := bcl.GetModelConfig(model)
+	if !ok {
+		cfg, ok = bcl.GetModelConfig(config.TrimLatestTag(model))
+	}
+	if !ok {
+		return config.ModelConfig{}, false
+	}
+	resolved, _, err := bcl.ResolveAlias(&cfg)
+	if err != nil {
+		xlog.Warn("Chats: cannot resolve the model alias for MCP", "model", model, "error", err)
+		return config.ModelConfig{}, false
+	}
+	return *resolved, true
+}
+
 // studioModelMCPServers lists the servers of the model's own MCP configuration
 // for the per-chat switches. It is empty when the user may not use MCP.
 func (a *Application) studioModelMCPServers(ctx context.Context, user, model string) []studio.ModelMCPServer {
-	cfg, ok := a.ModelConfigLoader().GetModelConfig(model)
+	cfg, ok := a.studioMCPModelConfig(model)
 	if !ok || !cfg.MCP.HasMCPServers() || !a.studioMCPPermitted(ctx, user) {
 		return nil
 	}

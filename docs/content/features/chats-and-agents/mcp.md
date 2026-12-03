@@ -180,6 +180,10 @@ permission. Otherwise the request is answered as a plain chat: no server is
 contacted and no tools are added. It is not rejected, because the client did not
 ask for MCP.
 
+The model calls of the built-in [chats]({{% relref "/features/chats-and-agents/chats-tools" %}}),
+saved agents, triggers and agent jobs are different: the server runs no tool for
+them. They offer the model's MCP servers as their own tools.
+
 #### Client tools (`client_tools`)
 
 `client_tools: drop` (a top-level model config key) discards the `tools`,
