@@ -38,3 +38,11 @@ func FastSandboxWatchForTest(every time.Duration) func() {
 	sandboxWatchEvery.set(every)
 	return func() { sandboxWatchEvery.set(p) }
 }
+
+// AddonRunStartGraceForTest sets how long a run with no turn yet holds its
+// place. It returns the undo.
+func AddonRunStartGraceForTest(d time.Duration) func() {
+	old := addonRunStartGrace.get()
+	addonRunStartGrace.set(d)
+	return func() { addonRunStartGrace.set(old) }
+}

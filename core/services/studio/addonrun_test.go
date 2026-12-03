@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -335,6 +337,43 @@ var _ = Describe("an agent run that an add-on started", func() {
 		Expect(x.svc.AddonRunsGoing(ctx, alice, "dlg_bbbbbbbbbbbbbbbbbbbb")).To(Equal(0))
 		close(hold)
 		finished(x, id)
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(0))
+	})
+
+	It("lets a start that never sent its message expire", func() {
+		DeferCleanup(studio.AddonRunStartGraceForTest(300 * time.Millisecond))
+		x := newRig(every, 0)
+		ag := agent(x)
+		allow(x, ag.ID)
+		// The process ended between the chat and its first message.
+		_, err := x.svc.CreateAs(ctx, alice, studio.CreateInput{AgentID: ag.ID}, studio.Origin{Kind: session.OriginAddon, ID: dlg})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1), "a start on its way holds its place")
+		Eventually(func() (int, error) { return x.svc.AddonRunsGoing(ctx, alice, dlg) }, 3*time.Second, 50*time.Millisecond).Should(Equal(0))
+	})
+
+	It("stops reading the chats at those older than any run", func() {
+		var ahead atomic.Int64
+		hold := make(chan struct{})
+		DeferCleanup(func() { close(hold) })
+		x := &addonRig{}
+		x.mcpConnRig = newMCPConnRigWith(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Block: hold}, {Say: "done"}}
+		}, newFakeMCPConnectors(), func(d *studio.Deps) {
+			d.AddonRunPolicy = func(_ context.Context, owner, id string) (studio.AddonRunPolicy, bool, error) {
+				x.mu.Lock()
+				defer x.mu.Unlock()
+				return x.policy, owner == alice && id == dlg, nil
+			}
+			d.AddonRunLimit = func() time.Duration { return time.Minute }
+			d.Clock = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
+		}, lookupFn())
+		ag := agent(x)
+		allow(x, ag.ID)
+		start(x, ag.ID)
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1))
+		// Later than any run can last, the chat is past the end of the read.
+		ahead.Store(int64(time.Hour))
 		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(0))
 	})
 

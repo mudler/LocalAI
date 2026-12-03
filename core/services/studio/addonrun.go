@@ -327,10 +327,22 @@ func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRec
 	return pol.AddonID
 }
 
+// addonRunStartGrace is how long a run whose chat has no turn yet holds its
+// place: the start creates the chat, then sends the first message at once.
+// A chat that still has no turn after it is a start that did not finish
+// (the process ended between the two) and holds no place.
+var addonRunStartGrace = newWaitKnob(time.Minute)
+
 // AddonRunsGoing counts the runs of a delegation that have not ended, from
-// the store: the runs that any process started, also before a restart.
+// the store: the runs that any process started, also before a restart. The
+// chats are read newest first, and the read stops at chats that were last
+// changed longer ago than any run lasts: twice the run limit and the start
+// grace. A run is stopped at the run limit, so an older chat holds no place.
 func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) (int, error) {
 	p := principal(owner)
+	now := s.now()
+	grace := addonRunStartGrace.get()
+	oldest := now.Add(-(2*s.addonRunLimit() + grace))
 	var (
 		n      int
 		cursor session.ChatCursor
@@ -342,6 +354,9 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 			return 0, err
 		}
 		for _, rec := range page {
+			if rec.Updated.Before(oldest) {
+				return n, nil
+			}
 			if rec.Origin != session.OriginAddon || rec.OriginID != delegation {
 				continue
 			}
@@ -349,8 +364,11 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 			if err != nil {
 				continue // deleted meanwhile
 			}
-			if info.Running || info.WillResume || info.Last == "" {
+			switch {
+			case info.Running || info.WillResume:
 				n++
+			case info.Last == "" && now.Sub(rec.Created) < grace:
+				n++ // started; its first message is on its way
 			}
 		}
 		seen += len(page)
