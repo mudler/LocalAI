@@ -2044,6 +2044,11 @@ func (s *Service) llmFor(a workspace.Actor) (nibharness.Model, error) {
 		Privacy: s.incognito.Level(a.ChatID),
 		// A chat a person waits on goes before work that runs on its own.
 		Priority: chatPriority(rec),
+		// An add-on run reaches only the tools the person allowed: the route
+		// adds no server tool (an mcp.auto model's MCP servers included) to
+		// any of its requests. The origin is stored with the chat, so the
+		// process that takes a turn, a chat worker too, reads it the same way.
+		NoServerTools: rec.Origin == session.OriginAddon,
 	}
 	m := nibharness.Model{
 		LLM: s.d.Provider.LLMWith(user, rec.Model, params), Name: rec.Model,
