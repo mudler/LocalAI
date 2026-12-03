@@ -208,7 +208,8 @@ func (a *Application) studioWorkerRunLimit(origin string) time.Duration {
 			limit = config.DefaultMCPCIJobTimeout
 		}
 		return limit + chatWorkerGrace
-	case session.OriginTrigger:
+	case session.OriginTrigger, session.OriginAddon:
+		// An agent run of an add-on has the limit of a trigger run.
 		return a.applicationConfig.EffectiveChatsTriggerRunLimit() + chatWorkerGrace
 	case session.OriginWorkflow:
 		// An agent step runs on the frontend of the workflows host, never on

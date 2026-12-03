@@ -99,6 +99,13 @@ type Deps struct {
 	// run, so an owner whose permission was taken away stops running, not only
 	// stops creating. Nil: everyone may.
 	Allowed func(user *auth.User, feature string) bool
+	// AddonRunPolicy reads what the owner delegated to an add-on for its
+	// agent runs (see addonrun.go), by delegation ID. ok is false when the
+	// delegation is gone. Nil: an add-on run has no tool.
+	AddonRunPolicy func(ctx context.Context, owner, delegationID string) (AddonRunPolicy, bool, error)
+	// AddonRunLimit bounds an agent run that an add-on started. Zero:
+	// DefaultRunLimit.
+	AddonRunLimit time.Duration
 	// Connectors holds the MCP servers the users defined. Nil: none.
 	Connectors ConnectorTools
 	// MCPConnectors is the same service with its management calls, for the
@@ -544,6 +551,8 @@ type Service struct {
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map
+	// addonRunsState keeps why the add-on runs this process watched ended.
+	addonRunsState addonRuns
 
 	shared *sharedfolders.Service // the folders an administrator shares
 

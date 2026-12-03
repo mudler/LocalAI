@@ -247,6 +247,11 @@ const (
 	// OriginID is "<run>/<step>/<item>". Like a trigger run it is unattended:
 	// it acts only within the grants of the workflow and of the agent.
 	OriginWorkflow = "workflow"
+	// OriginAddon marks the chat of a run of a saved agent that an add-on
+	// started for the person who delegated the agent to it (agent.run);
+	// OriginID is the delegation. Its first message is data from the
+	// add-on, and it gets only the tools the person allowed for such runs.
+	OriginAddon = "addon"
 )
 
 // Chat kinds.

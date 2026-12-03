@@ -270,7 +270,14 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	if len(addonDeferred) > 0 {
 		aDeferredGroups = append(slices.Clone(aDeferredGroups), toolSearchAddons)
 	}
-	tools = append(tools, toolSearchTools(deferred, aDeferredGroups)...)
+	if rec.Origin == session.OriginAddon {
+		// A run of an add-on gets the deferred tools as typed tools: each
+		// is then one tool the person allows or not, and none is reached
+		// through the tool search by another name.
+		tools = append(tools, deferred...)
+	} else {
+		tools = append(tools, toolSearchTools(deferred, aDeferredGroups)...)
+	}
 	// The tools of a self-paced loop, while the chat has one.
 	tools = append(tools, s.loopTools(ctx, a, rec)...)
 	if aPrompt != "" {
@@ -368,6 +375,9 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	// The action policy of a run that nobody watches: the tools that change
 	// files or run commands on this machine are checked at each call.
 	tools = s.gateBuiltinActs(ctx, rec, tools)
+	// A run that an add-on started gets only the tools the person allowed
+	// for it, each checked again at the call.
+	tools = s.limitAddonRunTools(ctx, rec, tools)
 	return session.TurnTools{Tools: tools, Prompt: prompt, Note: note, Context: turnContext, Files: fp, WorkFolder: work, RefreshKey: key + "\x00" + rec.Settings.SystemPrompt + "\x00" + personaKey + "\x00" + notesKey}, nil
 }
 

@@ -103,6 +103,8 @@ func (s *Service) senderKind(rec session.ChatRecord, chat string) (kind string, 
 		return "job", turnGrant{}, false
 	case session.OriginWorkflow:
 		return "workflow", turnGrant{}, false
+	case session.OriginAddon:
+		return "addon", turnGrant{}, false
 	case session.OriginConnector:
 		g, held = s.access.get(chat)
 		if !held || g.Sender == "" {

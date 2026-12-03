@@ -21,6 +21,7 @@ var _ = Describe("chatPriority", func() {
 		Entry("a trigger chat", session.ChatRecord{Origin: session.OriginTrigger}, priority.Batch),
 		Entry("a job chat", session.ChatRecord{Origin: session.OriginJob}, priority.Batch),
 		Entry("a page chat", session.ChatRecord{Origin: session.OriginPage}, priority.Batch),
+		Entry("an agent run of an add-on", session.ChatRecord{Origin: session.OriginAddon}, priority.Batch),
 		Entry("an unknown origin", session.ChatRecord{Origin: "something-new"}, priority.Default),
 	)
 })

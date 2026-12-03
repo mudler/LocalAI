@@ -223,6 +223,10 @@ func withoutSkills(list, drop []string) []string {
 // a write back); a copy of the effective record would keep attached tools as
 // the user's own choice after the project detaches them.
 func (s *Service) getChatRaw(ctx context.Context, p, id string) (session.ChatRecord, error) {
+	// A preview of the tools of a chat that is not stored (AddonRunTools).
+	if rec, ok := ctx.Value(previewChatKey{}).(session.ChatRecord); ok && rec.ID == id && rec.Principal == p {
+		return rec, nil
+	}
 	return s.d.Store.GetChat(ctx, p, id)
 }
 
