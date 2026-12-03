@@ -105,6 +105,35 @@ var _ = Describe("Feature level", func() {
 		Expect(ValidateManifest(m, compatible())).To(Succeed())
 		Expect(m.usedFeatureLevel()).To(Equal(BaseFeatureLevel))
 	})
+	It("requires featureLevel 16 for chatFiles on a write tool, and a level 15 host refuses it", func() {
+		export := func(kind string) Manifest {
+			m := base()
+			m.Capabilities.Tools = []string{"export"}
+			m.Capabilities.ToolDefinitions = []ToolDefinition{{Name: "export", Description: "Save a file into the chat.", Kind: kind, ChatFiles: true,
+				InputSchema: []byte(`{"type":"object","properties":{"resourceId":{"type":"string"},"name":{"type":"string"}},"required":["resourceId","name"],"additionalProperties":false}`)}}
+			return m
+		}
+		m := export(ToolKindWrite)
+		Expect(ValidateManifest(m, compatible())).To(MatchError(ContainSubstring("must declare featureLevel 16")))
+		m.FeatureLevel = 16
+		Expect(ValidateManifest(m, compatible())).To(Succeed())
+		h := compatible()
+		h.FeatureLevel = 15
+		Expect(ValidateManifest(m, h)).To(MatchError("needs a newer LocalAI"))
+		Expect(HostFeatureLevel).To(BeNumerically(">=", 16))
+		for _, kind := range []string{ToolKindRead, ToolKindSchema} {
+			m = export(kind)
+			m.FeatureLevel = 16
+			Expect(ValidateManifest(m, compatible())).To(MatchError(ContainSubstring("chatFiles requires a write tool")), kind)
+		}
+	})
+	It("keeps chatFiles out of a host that does not know it: an unknown key is refused", func() {
+		type olderToolDefinition struct {
+			Name string `json:"name"`
+		}
+		var o olderToolDefinition
+		Expect(strictJSON([]byte(`{"name":"export","chatFiles":true}`), &o, 1024)).NotTo(Succeed())
+	})
 	It("keeps the field out of an older strict reader: an unknown key is refused", func() {
 		type olderManifest struct {
 			SchemaVersion int `json:"schemaVersion"`

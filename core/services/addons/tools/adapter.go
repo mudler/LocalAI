@@ -159,6 +159,11 @@ type ToolDefinition struct {
 	// call that waits for a confirmation; the model never sees them.
 	Title         string   `json:"-"`
 	SummaryFields []string `json:"-"`
+	// ChatFiles is true for a write tool that saves files into the folder of
+	// the chat that called it (see contract.ToolDefinition.ChatFiles). The
+	// chat consumer lists those files on the call's card. It is not part of
+	// the wire form.
+	ChatFiles bool `json:"-"`
 }
 
 // ResultKind says what a ToolResult carries.
@@ -851,7 +856,7 @@ func definition(a apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
 	}
 	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
 		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped,
-		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred}
+		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
 	// Checked again for the same reason as the schema: a manifest that names a
 	// tool outside the list, or a shadow of the wrong kind or schema, never
 	// shadows it.

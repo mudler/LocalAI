@@ -231,6 +231,19 @@ func (a *Application) RegisterAddonWorkspace(f *files.Service) error {
 			}
 			return rd, node.Size, true, nil
 		},
+		// The folder of the chat of an import that names it (the apply of
+		// a chat's write tool that declares chatFiles, or an action).
+		ChatFolder: func(ctx context.Context, principal, chat string) (string, error) {
+			if svc := a.StudioService(); svc != nil {
+				return svc.AddonChatFolder(ctx, principal, chat)
+			}
+			return "", errors.New("the chats service is not running")
+		},
+		ChatFilesChanged: func(_ context.Context, principal, chat string) {
+			if svc := a.StudioService(); svc != nil {
+				svc.AnnounceChatFiles(principal, chat)
+			}
+		},
 	})
 }
 
@@ -1108,7 +1121,7 @@ func (s *studioAddons) ToolsScoped(ctx context.Context, user string, excluded fu
 			continue
 		}
 		out = append(out, studio.AddonTool{Name: d.Name, AddonID: d.AddonID, Description: d.Description, Schema: raw, Action: d.Kind != contract.ToolKindRead,
-			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, Deferred: d.Deferred})
+			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, Deferred: d.Deferred, ChatFiles: d.ChatFiles})
 	}
 	out = filterByFeature(out, s.hostOps, s.has, actor)
 	if !report.Truncated() {

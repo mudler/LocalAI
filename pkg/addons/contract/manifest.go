@@ -150,7 +150,9 @@ func (r VersionRange) isHostAPI() bool {
 // Level 15: request.privacy (the incognito level of a call). It is not a
 // manifest field: an add-on declares the level to receive it, see
 // PrivacyFeatureLevel.
-const HostFeatureLevel uint64 = 15
+// Level 16: capabilities.toolDefinitions[].chatFiles (a write tool saves files
+// into the folder of the chat that called it, with workspace.import).
+const HostFeatureLevel uint64 = 16
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -189,6 +191,11 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	for _, d := range m.Capabilities.ToolDefinitions {
+		if d.ChatFiles {
+			return 16
+		}
+	}
 	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
 		return 14
 	}

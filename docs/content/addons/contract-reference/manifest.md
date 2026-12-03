@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 15.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 16.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -99,6 +99,8 @@ level**: one integer that counts the additive manifest features it understands.
   Level 15 adds no manifest field: a host of level 15 sends the privacy level of each call
   (see [Privacy level of a call](#privacy-level-of-a-call)) to an add-on that declares
   `featureLevel: 15` or higher.
+  `chatFiles` on a write tool definition (see
+  [Save a file into the chat's files]({{% relref "/features/addon-sdk#save-a-file-into-the-chats-files" %}})) is level 16.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with

@@ -57,6 +57,15 @@ type WorkspaceHost struct {
 	// call that no chat made, or a path of another chat or user, is refused.
 	// A nil Outputs leaves such paths unreachable, as before.
 	Outputs func(ctx context.Context, a workspace.Actor, guest string) (rc io.ReadCloser, size int64, ok bool, err error)
+	// ChatFolder returns the workspace path of the folder of a chat of the
+	// user (Chats/<folder>/), and makes it when it is missing. A chat of
+	// another user, a chat that may keep no file (incognito) or an error
+	// refuses the call. A nil ChatFolder refuses every import into a chat
+	// folder.
+	ChatFolder func(ctx context.Context, principal, chatID string) (string, error)
+	// ChatFilesChanged tells the clients of a chat that its files changed,
+	// after an import into its folder. It may be nil.
+	ChatFilesChanged func(ctx context.Context, principal, chatID string)
 }
 
 // errNoChat is the refusal of a call whose chat the host cannot resolve: the
@@ -285,7 +294,9 @@ func RegisterWorkspace(b *Broker, h *WorkspaceHost) error {
 		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.materialize},
 		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, Timeout: actOpTimeout, Handler: h.commit},
 		{Op: "workspace.export", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.export},
-		{Op: "workspace.import", Scope: "act", Feature: featureChats, Timeout: actOpTimeout, Handler: h.importFile},
+		// The apply of a chat's write tool that declares chatFiles may import
+		// too, into that chat's folder only (see importFile).
+		{Op: "workspace.import", Scope: "act", Feature: featureChats, Timeout: actOpTimeout, ChatFiles: true, Handler: h.importFile},
 		{Op: "workspace.changes", Scope: "read", Feature: featureChats, Handler: h.changes},
 		// workspace.admin answers only for an administrator; for anyone else the
 		// broker refuses it. An add-on uses it to guard a setting.
@@ -531,28 +542,51 @@ func (h *WorkspaceHost) export(ctx context.Context, c Call) (json.RawMessage, er
 	return json.Marshal(map[string]int64{"version": version})
 }
 
+// errChatFilesImport is the refusal of an import that the apply of a chat's
+// write tool makes in any other form than a new file in the chat's folder.
+var errChatFilesImport = fmt.Errorf("%w: a write tool saves a new file into the chat folder only: set chatFolder, without overwrite or baseVersion", ErrBadRequest)
+
 // importFile writes one file of the data directory of the add-on into a folder
-// the access may write.
+// the access may write. With chatFolder, path is the name of a file in the
+// chat's own folder. The apply of a chat's write tool that declares chatFiles
+// (c.ChatFiles) may only do that, and never replaces a file: a name that is
+// taken gives the new file another name (conflictOf).
 func (h *WorkspaceHost) importFile(ctx context.Context, c Call) (json.RawMessage, error) {
 	var a struct {
 		From        string `json:"from"`
 		Path        string `json:"path"`
 		BaseVersion int64  `json:"baseVersion"`
 		Overwrite   bool   `json:"overwrite"`
+		ChatFolder  bool   `json:"chatFolder"`
 	}
 	if err := decodeArgs(c.Arguments, &a); err != nil {
 		return nil, err
+	}
+	if c.ChatFiles && (!a.ChatFolder || a.Overwrite || a.BaseVersion != 0) {
+		return nil, errChatFilesImport
+	}
+	if c.Scope != "act" && (!c.ChatFiles || c.ChatID == "") {
+		// The broker lets no other request through; refuse it here too.
+		return nil, errNoChat
 	}
 	x, err := h.access(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	abs, write, err := target(x, a.Path)
-	if err != nil {
-		return nil, fmt.Errorf("%w: path", ErrBadRequest)
-	}
-	if !write {
-		return nil, errReadOnly
+	var abs string
+	if a.ChatFolder {
+		if abs, err = h.chatTarget(ctx, x, a.Path); err != nil {
+			return nil, err
+		}
+	} else {
+		var write bool
+		abs, write, err = target(x, a.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%w: path", ErrBadRequest)
+		}
+		if !write {
+			return nil, errReadOnly
+		}
 	}
 	srcDir, src, err := h.dataFile(c.AddonID, a.From, false)
 	if err != nil {
@@ -577,5 +611,46 @@ func (h *WorkspaceHost) importFile(ctx context.Context, c Call) (json.RawMessage
 		// both. conflictOf is the path the add-on asked for.
 		out["conflictOf"] = addonPath(x, node.ConflictOf)
 	}
+	if a.ChatFolder && h.ChatFilesChanged != nil {
+		act := x.Actor()
+		h.ChatFilesChanged(ctx, act.Principal, act.ChatID)
+	}
 	return json.Marshal(out)
+}
+
+// chatTarget is the workspace path of the file name in the folder of the
+// access's chat. The name is one segment. The folder must be one the access
+// itself reaches and may write, by the same mapping as any path of the
+// add-on, so the fence of a scoped chat and a read-only place apply as they
+// do for target. A call that no chat made has no chat folder.
+func (h *WorkspaceHost) chatTarget(ctx context.Context, x session.Access, name string) (string, error) {
+	act := x.Actor()
+	if act.ChatID == "" || h.ChatFolder == nil {
+		return "", errNoChat
+	}
+	bad := fmt.Errorf("%w: with chatFolder, path is a file name", ErrBadRequest)
+	if name == "" || strings.ContainsAny(name, "/\\") || session.CheckGuestPath(name) != nil {
+		return "", bad
+	}
+	segs, err := workspace.SplitPath("/" + name)
+	if err != nil || len(segs) != 1 || segs[0] != name {
+		return "", bad
+	}
+	dir, err := h.ChatFolder(ctx, act.Principal, act.ChatID)
+	if err != nil || dir == "" {
+		return "", errNoChat
+	}
+	abs := strings.TrimSuffix(dir, "/") + workspace.JoinPath(segs)
+	rel := addonPath(x, abs)
+	if rel == "" {
+		return "", errNoChat
+	}
+	got, write, err := target(x, rel)
+	switch {
+	case err != nil || got != abs:
+		return "", errNoChat
+	case !write:
+		return "", errReadOnly
+	}
+	return abs, nil
 }

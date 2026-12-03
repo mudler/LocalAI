@@ -94,6 +94,10 @@ var (
 // never reaches the public view.
 type proposalRecord struct {
 	ChatOutputs bool `json:"chatOutputs,omitempty"`
+	// ChatFiles is set for a write tool that declares chatFiles, from the
+	// manifest of the proposal's generation. Its apply may save files into
+	// the folder of Chat, and only when Chat is set.
+	ChatFiles bool `json:"chatFiles,omitempty"`
 	// BrowserDelivery is pending until the originating chat acknowledges its entry.
 	BrowserDelivery bool                    `json:"browserDelivery,omitempty"`
 	Chat            hostops.Binding         `json:"chat,omitzero"`
@@ -1062,6 +1066,7 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 		rec := &proposalRecord{ID: request.OperationID, Actor: actor, AddonID: key.AddonID, ResourceID: key.ResourceID, Generation: request.Generation,
 			Action: string(action), Arguments: args, Revision: preview.Revision, Effects: eff, State: gateway.ProposalPending, CreatedAt: created, ExpiresAt: expires}
 		rec.ChatOutputs = ct.def.ChatOutputs
+		rec.ChatFiles = ct.def.ChatFiles && ct.def.Kind == contract.ToolKindWrite
 		// The chat of the preview is kept for every proposal, not only for
 		// chat outputs: the apply runs later, often from a browser confirm
 		// that carries no chat, and must keep the workspace access of the
@@ -1105,6 +1110,18 @@ func withProposalChat(ctx context.Context, chat hostops.Binding) context.Context
 		return ctx
 	}
 	return hostops.WithBinding(ctx, chat)
+}
+
+// withApplyChat is withProposalChat for the apply of r. The apply of a write
+// tool that declares chatFiles is also marked, so it may save files into the
+// folder of the chat that proposed it (hostops.WithChatFiles). Without a
+// stored chat it gets no mark: a change that no chat made saves no file.
+func withApplyChat(ctx context.Context, r proposalRecord) context.Context {
+	ctx = withProposalChat(ctx, r.Chat)
+	if r.ChatFiles && r.Chat.Valid() {
+		ctx = hostops.WithChatFiles(ctx)
+	}
+	return ctx
 }
 
 // credentialRefusal is the credential source's refusal after a rejected
@@ -1795,7 +1812,7 @@ func (b *Broker) execute(ctx context.Context, actor contract.Actor, id string) (
 		if r.Action == createAction {
 			defer b.trackCreateProgress(actor, &r)()
 		}
-		receipt, err = instance.Client.Apply(withProposalChat(applyCtx, r.Chat), env, r.Revision)
+		receipt, err = instance.Client.Apply(withApplyChat(applyCtx, r), env, r.Revision)
 		if err == nil && r.ChatOutputs && receipt.State == contract.ReceiptCommitted {
 			env.Request = wire
 			env.Authority.Scope = "output"

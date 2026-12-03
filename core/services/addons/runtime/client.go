@@ -303,6 +303,9 @@ func (c *Client) begin(ctx context.Context, env *contract.Envelope) func() {
 		return func() {}
 	}
 	if b, ok := hostops.BindingOf(ctx); ok {
+		if hostops.ChatFilesOf(ctx) {
+			return c.inflight.BeginRuntimeChatFiles(*env, b, c.registration.Incarnation)
+		}
 		return c.inflight.BeginRuntime(*env, b, true, c.registration.Incarnation)
 	}
 	return c.inflight.BeginRuntime(*env, hostops.Binding{}, false, c.registration.Incarnation)

@@ -49,6 +49,10 @@ type Call struct {
 	// comes from a background job after the turn that started it ended, so
 	// no person can be asked anything (see InFlight.Lease).
 	Lease bool
+	// ChatFiles is set when the call runs under the apply of a write tool
+	// that declares chatFiles, below the scope of the operation (see
+	// Spec.ChatFiles). ChatID then names the chat of that apply.
+	ChatFiles bool
 }
 
 type Handler func(ctx context.Context, call Call) (json.RawMessage, error)
@@ -71,7 +75,13 @@ type Spec struct {
 	Admin              bool
 	// Timeout replaces the default for the scope when it is set.
 	Timeout time.Duration
-	Handler Handler
+	// ChatFiles lets an act operation run under one more request: the apply
+	// of a write tool that declares chatFiles, made for a chat (see
+	// contract.ToolDefinition.ChatFiles). The handler gets Call.ChatFiles and
+	// must keep such a call to that chat's own folder. Every other apply,
+	// and every request that no chat made, still needs an act request.
+	ChatFiles bool
+	Handler   Handler
 }
 
 const (
@@ -125,6 +135,9 @@ func (b *Broker) Register(s Spec) error {
 	}
 	if s.Handler == nil || (s.Feature == "" && s.Scope != ScopeInbound) {
 		return fmt.Errorf("host operation %q: feature and handler are required", s.Op)
+	}
+	if s.ChatFiles && s.Scope != "act" {
+		return fmt.Errorf("host operation %q: only an act operation may run under the apply of a chat's write tool", s.Op)
 	}
 	if s.Scope == ScopeInbound && (s.Feature != "" || s.Admin) {
 		return fmt.Errorf("host operation %q: an inbound operation has no actor, so no feature or admin check", s.Op)
@@ -270,7 +283,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			b.serveInbound(w, r, spec, addonID, req)
 			return
 		}
-		env, binding, leased, live := b.inflight.LookupLive(addonID, req.OperationID)
+		env, binding, leased, chatFiles, live := b.inflight.lookupLive(addonID, req.OperationID)
 		if !live {
 			refuse(w, http.StatusForbidden, contract.HostNoLiveOperation, "no live request")
 			return
@@ -279,7 +292,11 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			refuse(w, http.StatusForbidden, contract.HostScope, "not allowed for a background job")
 			return
 		}
-		if !scopeAllows(env.Authority.Scope, spec.Scope) {
+		// The apply of a write tool that declares chatFiles reaches the
+		// operations registered for it, and only for the chat it was made
+		// for. Every other request keeps the plain scope rule.
+		chatFiles = chatFiles && spec.ChatFiles && spec.Scope == "act" && env.Authority.Scope == "apply" && binding.Valid()
+		if !scopeAllows(env.Authority.Scope, spec.Scope) && !chatFiles {
 			refuse(w, http.StatusForbidden, contract.HostScope, "scope too low")
 			return
 		}
@@ -317,7 +334,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		call := Call{AddonID: addonID, OperationID: req.OperationID, ResourceID: env.Request.ResourceID, Scope: env.Authority.Scope,
-			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased}
+			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, ChatFiles: chatFiles}
 		result, err := b.run(ctx, spec, call)
 		if err != nil {
 			status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"

@@ -43,3 +43,22 @@ func BindingOf(ctx context.Context) (Binding, bool) {
 	}
 	return b, true
 }
+
+type chatFilesKey struct{}
+
+// WithChatFiles marks the apply of a write tool that declares chatFiles
+// (contract.ToolDefinition.ChatFiles), for the chat the context is bound to.
+// Only the proposal broker sets it, on the owner, from the record of a
+// proposal that a chat made: the mark lets that one apply request call the
+// operations registered with ChatFiles. It does nothing without a binding.
+func WithChatFiles(ctx context.Context) context.Context {
+	return context.WithValue(ctx, chatFilesKey{}, true)
+}
+
+// ChatFilesOf reports whether the context carries the mark of WithChatFiles
+// and a valid binding.
+func ChatFilesOf(ctx context.Context) bool {
+	marked, _ := ctx.Value(chatFilesKey{}).(bool)
+	_, bound := BindingOf(ctx)
+	return marked && bound
+}

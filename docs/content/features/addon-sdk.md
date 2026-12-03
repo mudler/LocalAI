@@ -317,3 +317,58 @@ generated `path` usable by `read_file` for text and a download on the tool
 card. Missing or failed transfers have no path and do not undo the operation.
 Paths belong to the invoking chat and stop working when it is deleted. Do not
 repeat a write to recover a file or a lost preview.
+
+## Save a file into the chat's files
+
+A chat result with `chatOutputs` stays outside the person's folders. When the
+file must be a real file of the chat, so that `read_file`, the commands of the
+chat and other tools can open it and the person finds it in the files pane, use
+`chatFiles` instead.
+
+Set `"chatFiles": true` on a **write tool definition** and set `"featureLevel": 16`
+(or higher) in the manifest. An older LocalAI refuses the manifest with "needs a
+newer LocalAI" and does not install it. The add-on also needs the grant of the
+host operation `workspace.import` from the administrator. Without it the call
+gets `unknown_op`; say so to the person instead of failing silently.
+
+The tool keeps the rules of a write tool. The person needs the role that writes
+to the resource, the call is a change that the chat applies at once or keeps for
+a person to confirm, and the same resource checks run as for any other write.
+
+In `Apply`, write the file into your data directory and call the host:
+
+```go
+var out struct {
+    Path       string `json:"path"`
+    ConflictOf string `json:"conflictOf,omitempty"`
+}
+err := host.Do(ctx, operationID, "workspace.import", map[string]any{
+    "from":       "staging/invoice-7.pdf", // relative to the data directory
+    "path":       "invoice-7.pdf",         // a file name, no folder
+    "chatFolder": true,
+}, &out)
+```
+
+The rules of this call:
+
+- It works only in the apply of a change that a chat proposed. The file goes into
+  the folder of that chat, also when a person confirms the change later from
+  another place. A preview, another `apply` request and a call that no chat made
+  are refused with `scope`.
+- `path` is one file name. `chatFolder` is required, and `overwrite` and
+  `baseVersion` are refused. The host never replaces a file: when the name is
+  taken, it keeps the file that is there, saves the new one under another name
+  and returns the asked name in `conflictOf`. When the file that is there has
+  the same bytes, it stays as it is and the answer gives its path.
+- An incognito chat keeps no file, so the call is refused there.
+- The file has the size limit of every import (256 MiB).
+
+`path` in the answer is the path of the file as the add-on sees it, for example
+`/Chats/2026-12-03-invoices/invoice-7.pdf`. The tools of a chat with no agent
+folder show it under `/workspace/home`, so the model sees
+`/workspace/home/Chats/2026-12-03-invoices/invoice-7.pdf`. In a chat whose agent
+has a folder the answer is already the path of the chat,
+`/workspace/chat/invoice-7.pdf`. Put the path in your result so the model can
+tell the person where the file is. The chat refreshes its files pane, and when
+the change applies at once it also lists the file on the card of the call.
+Delete your staging copy after the call.

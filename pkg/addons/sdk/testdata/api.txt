@@ -266,6 +266,7 @@ contract: field ToolDefinition.Shadows string "json:\"shadows,omitempty\""
 contract: field ToolDefinition.Execution *contract.ExecutionDescriptor "json:\"execution,omitempty\""
 contract: field ToolDefinition.Title string "json:\"title,omitempty\""
 contract: field ToolDefinition.SummaryFields []string "json:\"summaryFields,omitempty\""
+contract: field ToolDefinition.ChatFiles bool "json:\"chatFiles,omitempty\""
 contract: method (ToolDefinition) HardApproval() bool
 contract: type UI struct
 contract: field UI.HomeCommands []contract.HomeCommand "json:\"homeCommands,omitempty\""

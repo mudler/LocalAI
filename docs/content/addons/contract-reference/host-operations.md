@@ -123,7 +123,10 @@ The rules:
   envelope it issued for that request. A call with no live request, with an
   expired authority or with a scope below the scope of the operation is
   refused. An `apply` operation needs an `apply` request; a `read` operation
-  runs under a `read`, `preview` or `apply` request.
+  runs under a `read`, `preview` or `apply` request. One `act` operation,
+  `workspace.import`, also runs under the apply of a write tool that declares
+  `chatFiles`, when a chat proposed the change, and only into that chat's
+  folder (see [Workspace operations]({{% relref "/addons/contract-reference/first-party-packages#workspace-operations" %}})).
 - The operation runs as the actor of that envelope, never as a user named in
   the arguments. The host refuses an argument with a name of identity or
   authority (for example `userId`, `scope` or `approved`).
