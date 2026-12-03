@@ -40,6 +40,11 @@
     "hint": "当上游模型接受图片时打开。LocalAI 无法检查这一点。附加的图片随后会随消息一起发送给模型。"
   },
   "engineSettings": {
+    "prefill": {
+      "tokens": "每步令牌数（供专家使用）",
+      "tokensAuto": "随负载调整",
+      "tradeoff": "开启：读取长提示词时，其他对话卡顿更少。长提示词开始回答的时间更晚，许多长提示词同时到达时总速度会下降。"
+    },
     "title": "运行时调优",
     "leadNoCommand": "{{engine}} 加载和运行此模型的方式。留空的字段保持默认值。",
     "loading": "正在加载 {{engine}} 设置",
@@ -82,7 +87,7 @@
       "options_ubatch": "微批大小",
       "options_paged_kv": "分页服务",
       "options_paged_preempt": "缓存满时暂停",
-      "options_prefill_budget": "预填充预算",
+      "options_prefill_budget": "读取长提示词时保持其他对话流畅",
       "backend_sampling": "GPU 采样",
       "options_kv_pool_tokens": "KV 池 token 数",
       "options_kv_output_reserve": "输出预留",

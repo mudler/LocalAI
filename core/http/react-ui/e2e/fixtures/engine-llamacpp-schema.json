@@ -297,8 +297,8 @@
         }
       ],
       "min": 0,
-      "default": "auto with paged serving, 0 without",
-      "doc": "Prompt tokens read per step while chats run: smaller steps keep running chats smooth but make long prompts slower. Auto follows the load (the whole batch while at most one stream decodes, less as more streams decode), Off reads prompts in whole batches, Fixed sets the step to a number. Auto counts only the streams that were decoding when the oldest waiting long prompt arrived. A number also caps a long prompt that runs alone.",
+      "default": "auto",
+      "doc": "Prompt tokens read per step while other chats generate: smaller steps keep those chats smooth but make long prompts slower. Auto (the default with paged serving) follows the load: the whole batch while at most one stream decodes, less as more streams decode, counting only the streams that were decoding when the oldest waiting long prompt arrived. Off reads prompts in whole batches, and is the default without paged serving. A number sets a fixed step, which also caps a long prompt that runs alone.",
       "group": "serving",
       "localai_only": true
     },

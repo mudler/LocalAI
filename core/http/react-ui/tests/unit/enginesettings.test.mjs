@@ -652,3 +652,34 @@ test('the prefill budget takes Auto, Off (0) or a fixed number', () => {
   writeItem(draft, budget, validate(budget, '').value)
   assert.deepEqual(draft.options, ['keep:1'])
 })
+
+test('the prefill budget reads as Default, On or Off, and Default says what it resolves to', async () => {
+  const { prefillChoice, prefillDefault, prefillTokens, PREFILL_ON, PREFILL_OFF } = await import('../../src/utils/prefillBudget.js')
+  const { readEngineDefaults } = await import('../../src/utils/engineDefaults.js')
+  const budget = byId['options.prefill_budget']
+  const read = (options) => readItem({ options }, budget)
+  // Unset, the named values (by alias too), and a fixed number, which is On.
+  assert.equal(prefillChoice(budget, read([])), '')
+  assert.equal(prefillChoice(budget, read(['prefill_budget:auto'])), PREFILL_ON)
+  assert.equal(prefillChoice(budget, read(['max_prefill_tokens:adaptive'])), PREFILL_ON)
+  assert.equal(prefillChoice(budget, read(['prefill_budget:0'])), PREFILL_OFF)
+  assert.equal(prefillChoice(budget, read(['prefill_budget:512'])), PREFILL_ON)
+  // Only a fixed number shows in the box for experts.
+  assert.equal(prefillTokens(budget, read(['prefill_budget:512'])), '512')
+  assert.equal(prefillTokens(budget, read(['prefill_budget:auto'])), '')
+  assert.equal(prefillTokens(budget, read([])), '')
+
+  // Without a report, the default is the schema's default, a named value.
+  const fromSchema = namedChoice(budget, budget.default) === PREFILL_ON ? 'on' : 'off'
+  assert.equal(prefillDefault(schema, { options: [] }, budget, null), fromSchema)
+  // With paged serving off in the draft it is off, whatever was loaded.
+  const on = readEngineDefaults({ engine_defaults: { devices: [], switches: [{ option: 'prefill_budget', state: 'on', set_by: 'default', detail: 'auto' }] } })
+  const off = readEngineDefaults({ engine_defaults: { devices: [], switches: [{ option: 'prefill_budget', state: 'off', set_by: 'default' }] } })
+  assert.equal(prefillDefault(schema, { options: ['paged_kv:false'] }, budget, on), 'off')
+  // The loaded model's report wins over the schema when the default was used.
+  assert.equal(prefillDefault(schema, { options: [] }, budget, on), 'on')
+  assert.equal(prefillDefault(schema, { options: [] }, budget, off), 'off')
+  // A model that set the budget says nothing about the default.
+  const set = readEngineDefaults({ engine_defaults: { devices: [], switches: [{ option: 'prefill_budget', state: 'on', set_by: 'model' }] } })
+  assert.equal(prefillDefault(schema, { options: [] }, budget, set), fromSchema)
+})

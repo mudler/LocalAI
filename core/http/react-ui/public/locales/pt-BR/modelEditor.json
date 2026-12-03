@@ -40,6 +40,11 @@
     "hint": "Ative se o modelo upstream aceita imagens. O LocalAI não consegue verificar isso. As imagens anexadas vão para o modelo junto com a mensagem."
   },
   "engineSettings": {
+    "prefill": {
+      "tokens": "Tokens por passo (para especialistas)",
+      "tokensAuto": "Adapta-se à carga",
+      "tradeoff": "Ligado: os outros chats travam menos enquanto um prompt longo é lido. O prompt longo começa a responder mais tarde, e a velocidade total cai quando muitos prompts longos chegam juntos."
+    },
     "title": "Ajuste de execução",
     "leadNoCommand": "Como o {{engine}} carrega e executa este modelo. Um campo vazio mantém o padrão.",
     "loading": "Carregando as configurações do {{engine}}",
@@ -82,7 +87,7 @@
       "options_ubatch": "Tamanho do microlote",
       "options_paged_kv": "Atendimento paginado",
       "options_paged_preempt": "Pausar com o cache cheio",
-      "options_prefill_budget": "Orçamento de prefill",
+      "options_prefill_budget": "Manter os outros chats ágeis enquanto prompts longos são lidos",
       "backend_sampling": "Amostragem na GPU",
       "options_kv_pool_tokens": "Tokens do pool KV",
       "options_kv_output_reserve": "Reserva de saída",

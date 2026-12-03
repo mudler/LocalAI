@@ -29,6 +29,9 @@ import QuickSetup from './QuickSetup'
 import PatchSwitches from './PatchSwitches'
 // eslint-disable-next-line no-unused-vars
 import DraftingSection from './DraftingSection'
+// eslint-disable-next-line no-unused-vars
+import PrefillBudgetField from './PrefillBudgetField'
+import { PREFILL_BUDGET_ID } from '../../../utils/prefillBudget'
 import './engine-settings.css'
 
 // The command-line flags under each field are for people who know the
@@ -225,8 +228,9 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
   // The fields and combined controls of one group.
   const groupGrid = (g) => (
     <div className="rt-group__grid">
-      {g.items.map(item => (
-        <EngineField key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
+      {g.items.map(item => (item.id === PREFILL_BUDGET_ID
+        ? <PrefillBudgetField key={item.id} item={item} schema={schema} model={model} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
+        : <EngineField key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
       ))}
       {g.combined.map(c => {
         const id = testIdOf(c.id)

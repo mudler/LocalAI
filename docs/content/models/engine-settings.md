@@ -123,7 +123,7 @@ with a warning.
 |---|---|
 | Paged serving | `options: [paged_kv:true]` (also read as `paged_serving`) |
 | Pause on a full cache | `options: [paged_preempt:false]` |
-| Prefill budget | Auto, Off or Fixed: `options: [prefill_budget:auto]`, `prefill_budget:0` or `prefill_budget:N` (also read as `max_prefill_tokens`) |
+| Keep other chats responsive while long prompts are read | Default (no entry), On or Off: `options: [prefill_budget:auto]` or `prefill_budget:0`. While it is on, the tokens per step box writes `prefill_budget:N` (also read as `max_prefill_tokens`) |
 | KV pool tokens | `options: [kv_pool_tokens:N]` |
 | Output reserve | `options: [kv_output_reserve:N]` (default 256) |
 | GPU sampling | `options: [backend_sampling:auto]` or `options: [backend_sampling:on]` |

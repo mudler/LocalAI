@@ -40,6 +40,11 @@
         "hint": "Aktifkan jika model upstream menerima gambar. LocalAI tidak dapat memeriksanya. Gambar terlampir lalu dikirim ke model bersama pesan."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Token per langkah (untuk ahli)",
+            "tokensAuto": "Menyesuaikan beban",
+            "tradeoff": "Aktif: obrolan lain lebih jarang macet saat prompt panjang dibaca. Prompt panjang mulai menjawab lebih lambat, dan kecepatan total turun saat banyak prompt panjang datang bersamaan."
+        },
         "title": "Penyetelan runtime",
         "leadNoCommand": "Cara {{engine}} memuat dan menjalankan model ini. Kolom kosong memakai nilai bawaan.",
         "loading": "Memuat pengaturan {{engine}}",
@@ -82,7 +87,7 @@
             "options_ubatch": "Ukuran micro-batch",
             "options_paged_kv": "Layanan berhalaman",
             "options_paged_preempt": "Jeda saat cache penuh",
-            "options_prefill_budget": "Anggaran prefill",
+            "options_prefill_budget": "Jaga obrolan lain tetap responsif saat prompt panjang dibaca",
             "backend_sampling": "Sampling di GPU",
             "options_kv_pool_tokens": "Token pool KV",
             "options_kv_output_reserve": "Cadangan output",

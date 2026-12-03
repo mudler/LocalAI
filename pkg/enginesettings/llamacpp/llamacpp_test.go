@@ -946,6 +946,11 @@ var _ = Describe("prefill budget values", func() {
 		}
 	})
 
+	It("defaults to auto, a named value the editor can show", func() {
+		Expect(budget.Default).To(Equal("auto"))
+		Expect(budget.Named).To(ContainElement(es.Named{Value: "auto", Word: "auto", Aliases: []string{"adaptive"}}))
+	})
+
 	It("refuses other words and negative numbers", func() {
 		for _, in := range []string{"off", "fast", "-1", "1.5", ""} {
 			_, err := es.NormalizeValue(&budget, in)

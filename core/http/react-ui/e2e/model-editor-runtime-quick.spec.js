@@ -211,7 +211,8 @@ test.describe('Runtime tuning: quick setup', () => {
     await expect(field(page, 'options-paged_kv-true')).toHaveAttribute('aria-checked', 'true')
     // The alias value adaptive and the alias name both read as Auto.
     await expect(field(page, 'options-prefill_budget-auto')).toHaveAttribute('aria-checked', 'true')
-    await expect(field(page, 'options-prefill_budget')).toHaveCount(0)
+    // On with the adaptive budget: the box for experts holds no number.
+    await expect(field(page, 'options-prefill_budget')).toHaveValue('')
     await expect(field(page, 'options-kv_output_reserve')).toHaveAttribute('placeholder', 'Default (256)')
     await field(page, 'options-kv_pool_tokens').fill('65536')
     await field(page, 'options-kv_unified-true').click()
@@ -219,27 +220,6 @@ test.describe('Runtime tuning: quick setup', () => {
     await expect.poll(() => state.patches.length).toBe(1)
     // An edited alias is written with its canonical name in place; the others stay as written.
     expect(lastPatch(state).options).toEqual(['kv_unified:true', 'paged_serving:true', 'max_prefill_tokens:auto', 'draft_max:8', 'kv_pool_tokens:65536'])
-  })
-
-  test('the prefill budget is Auto, Off or a fixed number', async ({ page }) => {
-    const configs = {
-      ...CONFIGS,
-      'budget-lab': 'name: budget-lab\nbackend: llama-cpp\nparameters:\n  model: b.gguf\noptions:\n  - prefill_budget:adaptive\n',
-    }
-    const state = await open(page, { name: 'budget-lab', configs })
-    await expect(field(page, 'options-prefill_budget-auto')).toHaveAttribute('aria-checked', 'true')
-    // Off writes 0, the value the backend reads as no budget.
-    await field(page, 'options-prefill_budget-0').click()
-    await expect(field(page, 'options-prefill_budget-0')).toHaveAttribute('aria-checked', 'true')
-    // Fixed opens a number box; a word that is not a named value is refused.
-    await field(page, 'options-prefill_budget-fixed').click()
-    await field(page, 'options-prefill_budget').fill('fast')
-    await expect(field(page, 'options-prefill_budget-error')).toBeVisible()
-    await field(page, 'options-prefill_budget').fill('768')
-    await expect(field(page, 'options-prefill_budget-error')).toHaveCount(0)
-    await save(page).click()
-    await expect.poll(() => state.patches.length).toBe(1)
-    expect(lastPatch(state).options).toEqual(['prefill_budget:768'])
   })
 
   test('Custom keeps the values as they are', async ({ page }) => {

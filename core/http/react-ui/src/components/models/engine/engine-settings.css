@@ -68,6 +68,9 @@
 
 .rt-field { align-content: start; }
 .rt-field__input { max-width: 100%; }
+/* The tokens per step of the prefill budget: a quieter expert line under its choice. */
+.rt-prefill__tokens { display: grid; gap: var(--dk-space-1); }
+.rt-prefill__tokens-label { font-weight: var(--dk-weight-regular); color: var(--dk-muted); }
 /* A label with the hardware tag of a setting beside it. */
 .rt-field__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-1) var(--dk-space-2); }
 /* A long hardware list wraps inside the tag instead of pushing the page wider

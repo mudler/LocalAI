@@ -4,6 +4,11 @@
         "hint": "Activez-le si le modèle en amont accepte les images. LocalAI ne peut pas le vérifier. Les images jointes sont alors envoyées au modèle avec le message."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Tokens par étape (pour experts)",
+            "tokensAuto": "S’adapte à la charge",
+            "tradeoff": "Activé : les autres chats se figent moins pendant la lecture d’un long prompt. Le long prompt commence à répondre plus tard, et la vitesse totale baisse quand beaucoup de longs prompts arrivent ensemble."
+        },
         "title": "Réglages d'exécution",
         "leadNoCommand": "Comment {{engine}} charge et exécute ce modèle. Un champ vide garde la valeur par défaut.",
         "loading": "Chargement des réglages de {{engine}}",
@@ -46,7 +51,7 @@
             "options_ubatch": "Taille du micro-lot",
             "options_paged_kv": "Service paginé",
             "options_paged_preempt": "Pause quand le cache est plein",
-            "options_prefill_budget": "Budget de prefill",
+            "options_prefill_budget": "Garder les autres chats réactifs pendant la lecture de longs prompts",
             "backend_sampling": "Échantillonnage sur GPU",
             "options_kv_pool_tokens": "Tokens du pool KV",
             "options_kv_output_reserve": "Réserve de sortie",

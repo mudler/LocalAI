@@ -4,6 +4,11 @@
         "hint": "Einschalten, wenn das Upstream-Modell Bilder annimmt. LocalAI kann das nicht prüfen. Angehängte Bilder gehen dann mit der Nachricht an das Modell."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Tokens pro Schritt (für Fachleute)",
+            "tokensAuto": "Passt sich der Last an",
+            "tradeoff": "An: Andere Chats stocken weniger, während ein langer Prompt gelesen wird. Der lange Prompt antwortet später, und die Gesamtgeschwindigkeit sinkt, wenn viele lange Prompts gleichzeitig ankommen."
+        },
         "title": "Laufzeit-Tuning",
         "leadNoCommand": "Wie {{engine}} dieses Modell lädt und ausführt. Ein leeres Feld behält den Standardwert.",
         "loading": "Die {{engine}}-Einstellungen werden geladen",
@@ -46,7 +51,7 @@
             "options_ubatch": "Micro-Batch-Größe",
             "options_paged_kv": "Seitenbasiertes Serving",
             "options_paged_preempt": "Bei vollem Cache pausieren",
-            "options_prefill_budget": "Prefill-Budget",
+            "options_prefill_budget": "Andere Chats reaktionsschnell halten, während lange Prompts gelesen werden",
             "backend_sampling": "Sampling auf der GPU",
             "options_kv_pool_tokens": "Tokens des KV-Pools",
             "options_kv_output_reserve": "Ausgabereserve",

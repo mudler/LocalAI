@@ -4,6 +4,11 @@
         "hint": "업스트림 모델이 이미지를 받으면 켜세요. LocalAI는 이를 확인할 수 없습니다. 첨부한 이미지는 메시지와 함께 모델로 전송됩니다."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "단계당 토큰 (전문가용)",
+            "tokensAuto": "부하에 맞춰 조정",
+            "tradeoff": "켜짐: 긴 프롬프트를 읽는 동안 다른 채팅이 덜 멈춥니다. 긴 프롬프트는 더 늦게 답하기 시작하고, 긴 프롬프트가 한꺼번에 많이 오면 전체 속도가 떨어집니다."
+        },
         "title": "런타임 튜닝",
         "leadNoCommand": "{{engine}}가 이 모델을 불러와 실행하는 방식입니다. 비워 둔 필드는 기본값을 유지합니다.",
         "loading": "{{engine}} 설정을 불러오는 중",
@@ -46,7 +51,7 @@
             "options_ubatch": "마이크로배치 크기",
             "options_paged_kv": "페이지 방식 처리",
             "options_paged_preempt": "캐시가 가득 차면 일시 중지",
-            "options_prefill_budget": "프리필 예산",
+            "options_prefill_budget": "긴 프롬프트를 읽는 동안 다른 채팅의 응답성 유지",
             "backend_sampling": "GPU 샘플링",
             "options_kv_pool_tokens": "KV 풀 토큰",
             "options_kv_output_reserve": "출력 예약",

@@ -40,6 +40,11 @@
         "hint": "Üstteki model görselleri kabul ediyorsa bunu aç. LocalAI bunu denetleyemez. Eklenen görseller mesajla birlikte modele gider."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Adım başına token (uzmanlar için)",
+            "tokensAuto": "Yüke göre ayarlanır",
+            "tradeoff": "Açık: uzun bir istem okunurken diğer sohbetler daha az donar. Uzun istem daha geç yanıt vermeye başlar ve birçok uzun istem birlikte geldiğinde toplam hız düşer."
+        },
         "title": "Çalışma zamanı ayarı",
         "leadNoCommand": "{{engine}} bu modeli nasıl yükler ve çalıştırır. Boş bir alan varsayılanı korur.",
         "loading": "{{engine}} ayarları yükleniyor",
@@ -84,7 +89,7 @@
             "options_spec_max_streams": "N akışın üstünde taslağı duraklat",
             "options_paged_kv": "Sayfalı sunum",
             "options_paged_preempt": "Önbellek dolunca duraklat",
-            "options_prefill_budget": "Prefill bütçesi",
+            "options_prefill_budget": "Uzun istemler okunurken diğer sohbetleri duyarlı tut",
             "backend_sampling": "GPU örnekleme",
             "options_kv_pool_tokens": "KV havuzu token sayısı",
             "options_kv_output_reserve": "Çıktı rezervi",

@@ -40,6 +40,11 @@
         "hint": "Turn this on when the upstream model accepts images. LocalAI cannot check it. Attached images then go to the model with the message."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Tokens per step (for experts)",
+            "tokensAuto": "Adapts to the load",
+            "tradeoff": "On: other chats freeze less while a long prompt is read. The long prompt starts answering later, and total speed drops when many long prompts arrive together."
+        },
         "title": "Runtime tuning",
         "leadNoCommand": "How {{engine}} loads and runs this model. An empty field keeps the default.",
         "loading": "Loading the {{engine}} settings",
@@ -82,7 +87,7 @@
             "options_ubatch": "Micro-batch size",
             "options_paged_kv": "Paged serving",
             "options_paged_preempt": "Pause on a full cache",
-            "options_prefill_budget": "Prefill budget",
+            "options_prefill_budget": "Keep other chats responsive while long prompts are read",
             "backend_sampling": "GPU sampling",
             "options_kv_pool_tokens": "KV pool tokens",
             "options_kv_output_reserve": "Output reserve",

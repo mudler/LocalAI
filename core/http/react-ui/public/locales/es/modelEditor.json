@@ -4,6 +4,11 @@
         "hint": "Actívalo si el modelo remoto acepta imágenes. LocalAI no puede comprobarlo. Las imágenes adjuntas se envían al modelo con el mensaje."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Tokens por paso (para expertos)",
+            "tokensAuto": "Se adapta a la carga",
+            "tradeoff": "Activado: los otros chats se congelan menos mientras se lee un prompt largo. El prompt largo empieza a responder más tarde, y la velocidad total baja cuando llegan muchos prompts largos a la vez."
+        },
         "title": "Ajuste del tiempo de ejecución",
         "leadNoCommand": "Cómo {{engine}} carga y ejecuta este modelo. Un campo vacío mantiene el valor predeterminado.",
         "loading": "Cargando los ajustes de {{engine}}",
@@ -46,7 +51,7 @@
             "options_ubatch": "Tamaño del microlote",
             "options_paged_kv": "Servicio paginado",
             "options_paged_preempt": "Pausar con la caché llena",
-            "options_prefill_budget": "Presupuesto de prefill",
+            "options_prefill_budget": "Mantener ágiles los otros chats mientras se leen prompts largos",
             "backend_sampling": "Muestreo en GPU",
             "options_kv_pool_tokens": "Tokens del pool KV",
             "options_kv_output_reserve": "Reserva de salida",
