@@ -24,8 +24,8 @@ const (
 	AgentRunsPerHour = 20
 	// AgentRunsAtOnce is how many runs of one delegation may run at once.
 	AgentRunsAtOnce = 2
-	// agentWatchLimit bounds how long the host watches a run for its end:
-	// longer than any run limit, so a run is never left counted.
+	// agentWatchLimit bounds how long the host watches a run to post its
+	// reply: longer than any run limit.
 	agentWatchLimit = 2 * time.Hour
 	agentPoll       = time.Second
 )
@@ -68,16 +68,29 @@ type AgentRunner interface {
 	State(ctx context.Context, owner, delegation, runID string) (AgentRunState, error)
 	// AgentName names the owner's agent; false when it no longer exists.
 	AgentName(ctx context.Context, owner, agentID string) (string, bool)
+	// Going counts the runs of the delegation that have not ended, from the
+	// record of the runs: also those another process started, or this one
+	// before a restart.
+	Going(ctx context.Context, owner, delegation string) (int, error)
 }
 
-// agentRuns counts the runs of the delegations on this process.
+// agentRuns counts the starts of the delegations on this process.
 type agentRuns struct {
-	started map[string][]time.Time       // delegation -> starts in the last hour
-	running map[string]map[string]string // delegation -> run -> owner
+	started map[string][]time.Time // delegation -> starts in the last hour
+	// starting counts the starts admitted that the record may not show yet.
+	starting map[string]int
 }
 
-// admitRun counts one start of the delegation, or refuses it.
-func (h *DelegatedHost) admitRun(id string, now time.Time) error {
+// admitRun counts one start of the delegation, or refuses it. The runs at
+// once are counted from the record of the runs, so a run holds its place
+// until it has ended, whatever this process knows of it; the starts that
+// are on their way are added. The caller calls done when the start returned.
+func (h *DelegatedHost) admitRun(ctx context.Context, owner, id string, now time.Time) (done func(), err error) {
+	going, err := h.Agents.Going(ctx, owner, id)
+	if err != nil {
+		// Fail closed: a run that cannot be counted does not start.
+		return nil, &refusal{"the runs of this add-on cannot be counted now; try again later"}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kept := h.runs.started[id][:0]
@@ -88,29 +101,20 @@ func (h *DelegatedHost) admitRun(id string, now time.Time) error {
 	}
 	h.runs.started[id] = kept
 	if len(kept) >= AgentRunsPerHour {
-		return &refusal{fmt.Sprintf("at most %d agent runs an hour", AgentRunsPerHour)}
+		return nil, &refusal{fmt.Sprintf("at most %d agent runs an hour", AgentRunsPerHour)}
 	}
-	if len(h.runs.running[id]) >= AgentRunsAtOnce {
-		return &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", AgentRunsAtOnce)}
+	if going+h.runs.starting[id] >= AgentRunsAtOnce {
+		return nil, &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", AgentRunsAtOnce)}
 	}
 	h.runs.started[id] = append(kept, now)
-	return nil
-}
-
-func (h *DelegatedHost) trackRun(delegation, run, owner string, on bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if on {
-		if h.runs.running[delegation] == nil {
-			h.runs.running[delegation] = map[string]string{}
+	h.runs.starting[id]++
+	return func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.runs.starting[id]--; h.runs.starting[id] <= 0 {
+			delete(h.runs.starting, id)
 		}
-		h.runs.running[delegation][run] = owner
-		return
-	}
-	delete(h.runs.running[delegation], run)
-	if len(h.runs.running[delegation]) == 0 {
-		delete(h.runs.running, delegation)
-	}
+	}, nil
 }
 
 func (h *DelegatedHost) agentsOn() error {
@@ -166,15 +170,18 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 			return nil, err
 		}
 	}
-	if err := h.admitRun(d.ID, h.now()); err != nil {
+	done, err := h.admitRun(ctx, d.UserID, d.ID, h.now())
+	if err != nil {
 		return nil, err
 	}
 	run, err := h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: d.Agent, Input: req.Input, Data: req.Data})
+	done()
 	if err != nil {
 		return nil, agentErr(err)
 	}
-	h.trackRun(d.ID, run, d.UserID, true)
-	go h.watchRun(d.ID, d.UserID, c.AddonID, run, req.Post)
+	if req.Post {
+		go h.watchRun(d.ID, d.UserID, c.AddonID, run)
+	}
 	xlog.Info("add-on agent run started", "addon", c.AddonID, "run", run)
 	return h.runResult(ctx, d, name, run, req.WaitSeconds)
 }
@@ -239,19 +246,21 @@ func (h *DelegatedHost) postable(ctx context.Context, d delegations.Delegation) 
 	return b, nil
 }
 
-// watchRun follows a run to its end on this process: it frees its place
-// among the runs at once and, when the add-on asked, sends the reply to the
-// delegated connection. The delegation is read again at the end, so a
+// watchRun follows a run to its end on this process and sends the reply to
+// the delegated connection. A read that fails is tried again: only a
+// definite end counts. The delegation is read again at the end, so a
 // delegation that was taken back or changed gets no message.
-func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string, post bool) {
-	defer h.trackRun(delegation, run, owner, false)
+func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string) {
 	ctx, cancel := context.WithTimeout(context.Background(), agentWatchLimit)
 	defer cancel()
 	var st AgentRunState
 	for {
 		var err error
 		st, err = h.Agents.State(ctx, owner, delegation, run)
-		if err != nil || !st.Running {
+		if errors.Is(err, ErrRunNotFound) {
+			return // deleted
+		}
+		if err == nil && !st.Running {
 			break
 		}
 		select {
@@ -262,7 +271,7 @@ func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string, post bo
 		case <-time.After(agentPoll):
 		}
 	}
-	if !post || st.Running || st.Status != contract.AgentRunDone || st.Reply == "" {
+	if st.Status != contract.AgentRunDone || st.Reply == "" {
 		return
 	}
 	d, ok, err := h.Store.ByID(ctx, delegation)

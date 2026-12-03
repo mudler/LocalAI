@@ -131,6 +131,18 @@ func (r *runner) State(_ context.Context, _, delegation, run string) (hostops.Ag
 	return hostops.AgentRunState{Status: contract.AgentRunDone, Reply: "3 orders and 1 refund."}, nil
 }
 
+func (r *runner) Going(_ context.Context, _, delegation string) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for k, at := range r.started {
+		if strings.HasSuffix(k, "|"+delegation) && time.Since(at) < 1500*time.Millisecond {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
 	if r.gone.Load() || agentID != "ag1" {
 		return "", false

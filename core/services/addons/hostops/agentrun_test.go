@@ -4,8 +4,10 @@ package hostops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,8 +23,15 @@ type fakeRunner struct {
 	mu       sync.Mutex
 	starts   []AgentRunStart
 	owners   []string
-	states   map[string]AgentRunState
+	states   map[string]fakeState
 	startErr error
+	goingErr error
+}
+
+// fakeState is a run; failing makes a read of it fail while it runs.
+type fakeState struct {
+	AgentRunState
+	failing bool
 }
 
 func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (string, error) {
@@ -34,7 +43,7 @@ func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (s
 	r.starts = append(r.starts, in)
 	r.owners = append(r.owners, owner)
 	id := fmt.Sprintf("run-%d", len(r.starts))
-	r.states[id+"|"+in.Delegation] = AgentRunState{Running: true}
+	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{Running: true}}
 	return id, nil
 }
 
@@ -45,7 +54,25 @@ func (r *fakeRunner) State(_ context.Context, owner, delegation, run string) (Ag
 	if !ok {
 		return AgentRunState{}, ErrRunNotFound
 	}
-	return st, nil
+	if st.failing {
+		return AgentRunState{}, errors.New("the record cannot be read now")
+	}
+	return st.AgentRunState, nil
+}
+
+func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.goingErr != nil {
+		return 0, r.goingErr
+	}
+	n := 0
+	for k, st := range r.states {
+		if strings.HasSuffix(k, "|"+delegation) && (st.Running || st.failing) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool) {
@@ -58,7 +85,13 @@ func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string
 func (r *fakeRunner) end(run, delegation string, st AgentRunState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.states[run+"|"+delegation] = st
+	r.states[run+"|"+delegation] = fakeState{AgentRunState: st}
+}
+
+func (r *fakeRunner) fail(run, delegation string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.states[run+"|"+delegation] = fakeState{AgentRunState: AgentRunState{Running: true}, failing: true}
 }
 
 var _ = Describe("agent.run and agent.result", func() {
@@ -68,7 +101,7 @@ var _ = Describe("agent.run and agent.result", func() {
 	)
 	BeforeEach(func() {
 		f = newDelegatedFixture()
-		fr = &fakeRunner{states: map[string]AgentRunState{}}
+		fr = &fakeRunner{states: map[string]fakeState{}}
 		f.host.Agents = fr
 	})
 	withAgent := func(user, addon, binding, agent string) string {
@@ -167,13 +200,13 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(out.Error.Message).To(ContainSubstring("at once"))
 		// A run that ends frees its place.
 		fr.end("run-1", id, AgentRunState{Status: contract.AgentRunDone})
-		Eventually(func() int {
-			code, _ := f.call("notes", "bg-later-"+time.Now().String(), contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
-			return code
-		}, 5*time.Second, 200*time.Millisecond).Should(Equal(http.StatusOK))
+		code, out = f.call("notes", "bg-later", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
 
+		fr.mu.Lock()
+		fr.states = map[string]fakeState{}
+		fr.mu.Unlock()
 		f.host.mu.Lock()
-		f.host.runs.running = map[string]map[string]string{}
 		for len(f.host.runs.started[id]) < AgentRunsPerHour {
 			f.host.runs.started[id] = append(f.host.runs.started[id], time.Now())
 		}
@@ -181,6 +214,39 @@ var _ = Describe("agent.run and agent.result", func() {
 		code, out = f.call("notes", "bg-hour", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
 		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
 		Expect(out.Error.Message).To(ContainSubstring("an hour"))
+	})
+
+	It("keeps the place of a run whose state cannot be read, and of runs another process started", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		for i := 0; i < AgentRunsAtOnce; i++ {
+			code, _ := f.call("notes", fmt.Sprintf("bg%d", i), contract.AgentRunOp, map[string]any{"delegation": id, "input": "x", "post": false})
+			Expect(code).To(Equal(http.StatusOK))
+		}
+		// A run whose record cannot be read for a while has not ended.
+		fr.fail("run-1", id)
+		Consistently(func() int {
+			code, _ := f.call("notes", "bg-"+strings.ReplaceAll(time.Now().Format("150405.000000"), ".", ""), contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+			return code
+		}, 2500*time.Millisecond, 500*time.Millisecond).Should(Equal(http.StatusConflict))
+
+		// The record is the count: a run this process never saw takes a
+		// place too, as after a restart or on another process.
+		other := withAgent("bob", "notes", "", "ag1")
+		fr.mu.Lock()
+		fr.states["elsewhere-1|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		fr.states["elsewhere-2|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		fr.mu.Unlock()
+		code, out := f.call("notes", "bg-other", contract.AgentRunOp, map[string]any{"delegation": other, "input": "x"})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+
+		// A count that fails refuses the start.
+		fr.mu.Lock()
+		fr.goingErr = errors.New("down")
+		fr.mu.Unlock()
+		third := withAgent("cid", "notes", "", "ag1")
+		code, out = f.call("notes", "bg-down", contract.AgentRunOp, map[string]any{"delegation": third, "input": "x"})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(fr.starts).To(HaveLen(AgentRunsAtOnce))
 	})
 
 	It("posts the reply to the delegated connection only when asked and only once it is done", func() {

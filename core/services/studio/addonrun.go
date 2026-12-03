@@ -251,11 +251,23 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 	if err != nil || rec.Origin != session.OriginAddon || rec.OriginID != delegation || delegation == "" {
 		return AddonRunState{}, ErrAddonRunNotFound
 	}
+	turn, reply, later, err := s.addonRunTurn(ctx, runID)
+	if err != nil {
+		return AddonRunState{}, err
+	}
+	if later {
+		// The person went on in the chat of the run: the run's own turn has
+		// ended, and what came after is the person's, not the add-on's.
+		if reply == "" {
+			return AddonRunState{Status: "failed", Reason: "the run ended without a reply"}, nil
+		}
+		return AddonRunState{Status: "done", Reply: reply}, nil
+	}
 	info, err := s.Turn(ctx, owner, runID)
 	if err != nil {
 		return AddonRunState{}, err
 	}
-	if info.Running || info.WillResume || info.Last == "" {
+	if turn == 0 || info.Running || info.WillResume || info.Last == "" {
 		return AddonRunState{Running: true}, nil
 	}
 	st := AddonRunState{}
@@ -271,8 +283,71 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 	default:
 		st.Status = "done"
 	}
-	st.Reply = s.finalText(ctx, runID)
+	st.Reply = reply
 	return st, nil
+}
+
+// addonRunTurn reads the run's own turn: the turn of its first message, the
+// last text the agent wrote in it, and whether a later turn exists.
+func (s *Service) addonRunTurn(ctx context.Context, convID string) (turn int, reply string, later bool, err error) {
+	const page = 1000
+	var after int64
+	for {
+		entries, err := s.d.Store.Entries(ctx, convID, after, page)
+		if err != nil {
+			return 0, "", false, err
+		}
+		for _, e := range entries {
+			switch {
+			case turn == 0 && e.Role == session.RoleUser:
+				turn = e.Turn
+			case turn != 0 && e.Turn > turn:
+				later = true
+			case turn != 0 && e.Turn == turn && e.Role == session.RoleAssistant && strings.TrimSpace(e.Text) != "":
+				reply = e.Text
+			}
+		}
+		if len(entries) < page {
+			return turn, reply, later, nil
+		}
+		after = entries[len(entries)-1].Seq
+	}
+}
+
+// AddonRunsGoing counts the runs of a delegation that have not ended, from
+// the store: the runs that any process started, also before a restart.
+func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) (int, error) {
+	p := principal(owner)
+	var (
+		n      int
+		cursor session.ChatCursor
+		seen   int
+	)
+	for seen < maxHistoryScan {
+		page, err := s.d.Store.ListChats(ctx, p, cursor, 200)
+		if err != nil {
+			return 0, err
+		}
+		for _, rec := range page {
+			if rec.Origin != session.OriginAddon || rec.OriginID != delegation {
+				continue
+			}
+			info, err := s.d.Store.Turn(ctx, p, rec.ID)
+			if err != nil {
+				continue // deleted meanwhile
+			}
+			if info.Running || info.WillResume || info.Last == "" {
+				n++
+			}
+		}
+		seen += len(page)
+		if len(page) < 200 {
+			break
+		}
+		last := page[len(page)-1]
+		cursor = session.ChatCursor{Updated: last.Updated, ID: last.ID}
+	}
+	return n, nil
 }
 
 // addonRunName is how a run names the add-on.

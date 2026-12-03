@@ -302,6 +302,42 @@ var _ = Describe("an agent run that an add-on started", func() {
 		Expect(err).To(MatchError(studio.ErrAddonRunNotFound))
 	})
 
+	It("answers with the run's own reply, not what the person wrote later in its chat", func() {
+		x := newRig(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+			if strings.Contains(text, "ADD-ON DATA") {
+				return []studiotest.ToolStep{{Say: "the run's reply"}}
+			}
+			return []studiotest.ToolStep{{Say: "a later answer to the person"}}
+		}, 0)
+		ag := agent(x)
+		allow(x, ag.ID)
+		id := start(x, ag.ID)
+		st := finished(x, id)
+		Expect(st.Reply).To(Equal("the run's reply"))
+		_, err := x.svc.Send(ctx, alice, id, "and now something else")
+		Expect(err).NotTo(HaveOccurred())
+		idle(x.svc, alice, id)
+		st = finished(x, id)
+		Expect(st.Status).To(Equal("done"))
+		Expect(st.Reply).To(Equal("the run's reply"))
+	})
+
+	It("counts the runs of a delegation that have not ended, from the record", func() {
+		hold := make(chan struct{})
+		x := newRig(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Block: hold}, {Say: "done"}}
+		}, 0)
+		ag := agent(x)
+		allow(x, ag.ID)
+		id := start(x, ag.ID)
+		create(x.svc, alice) // a chat of the person is not a run
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1))
+		Expect(x.svc.AddonRunsGoing(ctx, alice, "dlg_bbbbbbbbbbbbbbbbbbbb")).To(Equal(0))
+		close(hold)
+		finished(x, id)
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(0))
+	})
+
 	It("refuses an agent that was deleted, or that is not the owner's", func() {
 		x := newRig(sayOK, 0)
 		ag := agent(x)

@@ -166,7 +166,7 @@ func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 		return errors.New("the delegated operations need a store, bindings and a sender")
 	}
 	h.sent = map[string][]time.Time{}
-	h.runs = agentRuns{started: map[string][]time.Time{}, running: map[string]map[string]string{}}
+	h.runs = agentRuns{started: map[string][]time.Time{}, starting: map[string]int{}}
 	for _, s := range []Spec{
 		{Op: contract.DelegationGetOp, Scope: ScopeDelegated, Handler: h.get},
 		{Op: contract.ConnectorNotifyOp, Scope: ScopeDelegated, Handler: h.notify},

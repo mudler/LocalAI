@@ -125,6 +125,14 @@ func (r addonAgentRunner) State(ctx context.Context, owner, delegation, run stri
 	return hostops.AgentRunState{Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
 }
 
+func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (int, error) {
+	svc, err := r.svc()
+	if err != nil {
+		return 0, err
+	}
+	return svc.AddonRunsGoing(ctx, owner, delegation)
+}
+
 func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool) {
 	svc, err := r.svc()
 	if err != nil {
