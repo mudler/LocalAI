@@ -202,5 +202,8 @@
   "watch.woken_by": "{title} ha cambiado. Compruebo si su recordatorio sigue valiendo.",
   "reminder.failed": "Recordatorio: {title}. (La tarea {task} no terminó.)",
   "reminder.failed_at": "Recordatorio: {title} a las {when}. (La tarea {task} no terminó.)",
-  "reminder.unchanged": "No pude cambiar este recordatorio. Cámbialo en la página de la vigilancia."
+  "reminder.unchanged": "No pude cambiar este recordatorio. Cámbialo en la página de la vigilancia.",
+  "addon_action.hint": "Responde con una de estas palabras: {words}.",
+  "addon_action.sent": "Recibido: {label}.",
+  "addon_action.gone": "Esta acción ya no está disponible."
 }

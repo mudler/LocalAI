@@ -1,0 +1,132 @@
+package studio
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
+
+// The messages that add-ons send through a delegation (the host operation
+// connector.notify) and the answers to their actions. The host keeps the
+// actions; the add-on reads the answers with connector.actions. Nothing here
+// names a platform: the kind of the binding says whether it shows buttons.
+
+// How a person answered an action of an add-on: the Via of its event.
+const (
+	viaButton = "button"
+	viaReply  = "reply"
+)
+
+// AddonBinding is a binding as the delegated operations of add-ons see it.
+type AddonBinding struct {
+	Binding connectors.Binding
+	// Buttons is set when the kind of the binding shows actions as buttons.
+	Buttons bool
+}
+
+// AddonBindingOf reads a binding for the delegated operations. It is
+// connectors.ErrNotFound when there is none.
+func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBinding, error) {
+	b, err := c.o.Store.GetBinding(ctx, id)
+	if err != nil {
+		return AddonBinding{}, err
+	}
+	k := c.kindOf(ctx, b)
+	return AddonBinding{Binding: b, Buttons: k != nil && k.Actions}, nil
+}
+
+// PostAddonMessage sends the message of an add-on to the notification chat of
+// a binding, through the outbox, so the limit of the binding applies. The
+// actions are buttons on a kind that shows them; on any other kind the
+// message ends with the words to reply with, in the language of the binding.
+func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction) (queued bool, err error) {
+	b, err := c.o.Store.GetBinding(ctx, bindingID)
+	if err != nil || !b.Enabled || b.NotifyChat == "" || b.CredentialsOnly() {
+		return false, ErrBindingOff
+	}
+	hint := ""
+	if len(actions) > 0 {
+		words := make([]string, len(actions))
+		for i, a := range actions {
+			words[i] = a.Label
+		}
+		hint = c.voice(ctx, b, "", b.NotifyChat).T("addon_action.hint", "words", strings.Join(words, ", "))
+	}
+	return c.Post(ctx, Post{Binding: b.ID, Chat: b.NotifyChat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
+		c.log.Warn("studio: could not send a queued add-on message", "binding", b.ID, "error", err)
+	}})
+}
+
+// answerAddonTap answers a tap on a button of an add-on's message. The ID of
+// the button carries the host's token, never the add-on's own ID, so a
+// platform update cannot name an action the host did not send.
+func (c *Connectors) answerAddonTap(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, v hostmsg.Voice) string {
+	store := c.o.AddonActions
+	if store == nil {
+		return v.T("addon_action.gone")
+	}
+	a, ok, err := store.ActionByToken(ctx, strings.TrimPrefix(m.Action, contract.DelegatedActionsPrefix))
+	if err != nil {
+		c.log.Warn("studio: could not read an add-on action", "binding", b.ID, "error", err)
+		return v.T("addon_action.gone")
+	}
+	if !ok {
+		return v.T("addon_action.gone")
+	}
+	return c.consumeAddonAction(ctx, b, m, a, viaButton, v)
+}
+
+// answerAddonWord answers a reply word that stands for an action of the
+// newest open add-on message in this chat. It reports false for any other
+// text, so the message goes on to the agent. It is asked after every word of
+// the host, so an add-on cannot take "yes", "cancel" or a reminder word.
+func (c *Connectors) answerAddonWord(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
+	store := c.o.AddonActions
+	if store == nil || m.Action != "" {
+		return false
+	}
+	w := contract.ReplyWord(m.Text)
+	if w == "" || len(w) > 160 {
+		return false
+	}
+	a, ok, err := store.LatestByWord(ctx, b.ID, m.Chat, w, c.o.Clock())
+	if err != nil {
+		c.log.Warn("studio: could not read the add-on actions of a chat", "binding", b.ID, "error", err)
+		return false
+	}
+	if !ok {
+		return false
+	}
+	say(c.consumeAddonAction(ctx, b, m, a, viaReply, v))
+	return true
+}
+
+// consumeAddonAction checks an action against the binding it came from and
+// the delegation it was sent under, then consumes its message. The sender was
+// already accepted by the allowlist of the binding.
+func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, a delegations.Action, via string, v hostmsg.Voice) string {
+	store := c.o.AddonActions
+	if a.Binding != b.ID || a.UserID != b.Owner {
+		return v.T("addon_action.gone")
+	}
+	// The person may have taken the binding away from the add-on, or cleared
+	// the delegation, since the message was sent.
+	d, ok, err := store.ByID(ctx, a.Delegation)
+	if err != nil || !ok || d.Binding != b.ID || d.UserID != b.Owner || d.AddonID != a.AddonID {
+		return v.T("addon_action.gone")
+	}
+	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername}, via, c.o.Clock())
+	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
+		c.log.Warn("studio: could not record the answer to an add-on action", "binding", b.ID, "error", err)
+	}
+	if err != nil || !won {
+		return v.T("addon_action.gone")
+	}
+	c.log.Info("studio: an add-on action was answered", "binding", b.ID, "addon", a.AddonID, "via", via)
+	return v.T("addon_action.sent", "label", a.Label)
+}

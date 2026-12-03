@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"io"
 	"log/slog"
 	"slices"
@@ -117,7 +118,11 @@ type ConnectorOptions struct {
 	// Shares is the sharing policy of the bindings (see ConnectionShares).
 	// Nil: no binding is shared.
 	Shares ConnectionShares
-	Logger *slog.Logger
+	// AddonActions keeps the actions of the messages that add-ons send through
+	// a delegation (connector.notify). A tap or a reply word on one of them is
+	// handed to that add-on. Nil: such actions are answered as unknown.
+	AddonActions delegations.Store
+	Logger       *slog.Logger
 }
 
 // Connectors runs the bindings of the chats. A message becomes a chat of the

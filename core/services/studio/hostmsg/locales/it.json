@@ -202,5 +202,8 @@
   "watch.woken_by": "{title} è cambiato. Controllo se il suo promemoria va ancora bene.",
   "reminder.failed": "Promemoria: {title}. (L'attività {task} non è stata completata.)",
   "reminder.failed_at": "Promemoria: {title} alle {when}. (L'attività {task} non è stata completata.)",
-  "reminder.unchanged": "Non ho potuto cambiare questo promemoria. Cambialo dalla pagina della sorveglianza."
+  "reminder.unchanged": "Non ho potuto cambiare questo promemoria. Cambialo dalla pagina della sorveglianza.",
+  "addon_action.hint": "Rispondi con una di queste parole: {words}.",
+  "addon_action.sent": "Ricevuto: {label}.",
+  "addon_action.gone": "Questa azione non è più disponibile."
 }

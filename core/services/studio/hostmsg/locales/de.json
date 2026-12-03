@@ -202,5 +202,8 @@
   "watch.woken_by": "{title} hat sich geändert. Ich prüfe, ob die Erinnerung noch passt.",
   "reminder.failed": "Erinnerung: {title}. (Die Aufgabe {task} wurde nicht fertig.)",
   "reminder.failed_at": "Erinnerung: {title} um {when}. (Die Aufgabe {task} wurde nicht fertig.)",
-  "reminder.unchanged": "Ich konnte diese Erinnerung nicht ändern. Ändere sie auf der Seite der Beobachtung."
+  "reminder.unchanged": "Ich konnte diese Erinnerung nicht ändern. Ändere sie auf der Seite der Beobachtung.",
+  "addon_action.hint": "Antworte mit einem dieser Wörter: {words}.",
+  "addon_action.sent": "Erhalten: {label}.",
+  "addon_action.gone": "Diese Aktion ist nicht mehr verfügbar."
 }

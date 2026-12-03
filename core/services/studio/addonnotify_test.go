@@ -1,0 +1,162 @@
+package studio_test
+
+import (
+	"context"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
+
+// An add-on sends a message through the binding the owner delegated to it
+// (connector.notify); a tap or a reply word on one of its actions is kept for
+// that add-on, once, and only from a sender the binding accepts.
+var _ = Describe("add-on actions in a messaging app", func() {
+	ctx := context.Background()
+
+	type rig struct {
+		r     *connRig
+		bot   *scriptedBot
+		store *delegations.FileStore
+		b     connectors.Binding
+		d     delegations.Delegation
+	}
+	setup := func() rig {
+		sh, bot := newShared(), newScriptedBot()
+		store, err := delegations.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		r := newConnRigOpts(sh, connStore(), studiobotFor(bot), connSay("Hello from the agent."), nil, func(o *studio.ConnectorOptions) { o.AddonActions = store })
+		r.bot = bot
+		b := r.bind(studio.ConnectorInput{Allow: []string{"11"}, NotifyChat: "11"})
+		d, err := store.Put(ctx, alice, "notes", b.ID, "", sh.clock.Now())
+		Expect(err).NotTo(HaveOccurred())
+		return rig{r: r, bot: bot, store: store, b: b, d: d}
+	}
+	// send stores the actions of one message as connector.notify does, then
+	// posts it, and returns the tokens.
+	send := func(x rig, labels ...string) []string {
+		now := x.r.sh.clock.Now()
+		n := delegations.NewToken()
+		var rows []delegations.Action
+		var acts []contract.MessageAction
+		var toks []string
+		for _, l := range labels {
+			tok := delegations.NewToken()
+			toks = append(toks, tok)
+			rows = append(rows, delegations.Action{Token: tok, Notification: n, AddonID: "notes", Delegation: x.d.ID, UserID: alice, Binding: x.b.ID, Chat: "11",
+				Action: "id-" + l, Label: l, Word: contract.ReplyWord(l), CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+			acts = append(acts, contract.MessageAction{ID: contract.DelegatedActionsPrefix + tok, Label: l})
+		}
+		Expect(x.store.AddActions(ctx, rows)).To(Succeed())
+		_, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy the build?", acts)
+		Expect(err).NotTo(HaveOccurred())
+		return toks
+	}
+	tap := func(bot *scriptedBot, id int, from int, data string) {
+		bot.mu.Lock()
+		defer bot.mu.Unlock()
+		bot.updates = append(bot.updates, map[string]any{"update_id": id, "callback_query": map[string]any{
+			"id": "cb", "from": map[string]any{"id": from, "first_name": "Ada"}, "data": data,
+			"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": from, "type": "private"}}}})
+	}
+
+	It("sends the words to reply with on a kind without buttons", func() {
+		x := setup()
+		send(x, "Deploy", "Wait")
+		waitFor("the message", func() bool { return len(x.bot.answers()) == 1 })
+		Expect(x.bot.answers()[0]).To(Equal("Deploy the build?\nReply with one of: Deploy, Wait."))
+	})
+
+	It("keeps one tap for the add-on, and answers a second one as gone", func() {
+		x := setup()
+		toks := send(x, "Deploy", "Wait")
+		waitFor("the message", func() bool { return len(x.bot.answers()) == 1 })
+		tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+toks[1])
+		waitFor("the answer", func() bool { return len(x.bot.answers()) == 2 })
+		Expect(x.bot.answers()[1]).To(Equal("Got it: Wait."))
+		tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+toks[0])
+		waitFor("the second answer", func() bool { return len(x.bot.answers()) == 3 })
+		Expect(x.bot.answers()[2]).To(Equal("This action is no longer available."))
+
+		got, err := x.store.Deliver(ctx, "notes", 10, x.r.sh.clock.Now())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Action).To(Equal("id-Wait"))
+		Expect(got[0].SenderID).To(Equal("11"))
+		Expect(got[0].Via).To(Equal("button"))
+		chats, _ := x.r.svc.List(ctx, alice, 10)
+		Expect(chats).To(BeEmpty(), "no model turn")
+	})
+
+	It("takes a reply word for the newest open message, and leaves other text to the agent", func() {
+		x := setup()
+		send(x, "Deploy", "Wait")
+		x.bot.say(1, 11, "Ada", "ada", "deploy!")
+		waitFor("the answer", func() bool { return len(x.bot.answers()) == 2 })
+		Expect(x.bot.answers()[1]).To(Equal("Got it: Deploy."))
+		got, _ := x.store.Deliver(ctx, "notes", 10, x.r.sh.clock.Now())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Via).To(Equal("reply"))
+
+		x.bot.say(2, 11, "Ada", "ada", "deploy")
+		waitFor("the agent's answer", func() bool { return len(x.bot.answers()) == 3 })
+		Expect(x.bot.answers()[2]).To(Equal("Hello from the agent."), "the message was answered already")
+	})
+
+	It("ignores a sender the binding does not accept", func() {
+		x := setup()
+		toks := send(x, "Deploy")
+		tap(x.bot, 1, 99, contract.DelegatedActionsPrefix+toks[0])
+		x.bot.say(2, 99, "Eve", "eve", "deploy")
+		Consistently(func() int { return len(x.bot.answers()) }, 300*time.Millisecond).Should(Equal(1))
+		Expect(x.store.Deliver(ctx, "notes", 10, x.r.sh.clock.Now())).To(BeEmpty())
+	})
+
+	It("refuses an action that was sent through another binding, that expired, or whose delegation was cleared", func() {
+		x := setup()
+		now := x.r.sh.clock.Now()
+		foreign := delegations.Action{Token: "foreign", Notification: "nf", AddonID: "notes", Delegation: x.d.ID, UserID: alice, Binding: "another-binding", Chat: "11",
+			Action: "a", Label: "Go", Word: "go", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		old := foreign
+		old.Token, old.Notification, old.Binding, old.ExpiresAt = "old", "no", x.b.ID, now.Add(-time.Minute)
+		Expect(x.store.AddActions(ctx, []delegations.Action{foreign, old})).To(Succeed())
+		tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+"foreign")
+		tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+"old")
+		tap(x.bot, 3, 11, contract.DelegatedActionsPrefix+"never-sent")
+		waitFor("three answers", func() bool { return len(x.bot.answers()) == 3 })
+		for _, a := range x.bot.answers() {
+			Expect(a).To(Equal("This action is no longer available."))
+		}
+
+		toks := send(x, "Deploy")
+		Expect(x.store.Delete(ctx, alice, "notes")).To(Succeed())
+		tap(x.bot, 4, 11, contract.DelegatedActionsPrefix+toks[0])
+		waitFor("the fourth answer", func() bool { return len(x.bot.answers()) == 5 })
+		Expect(x.bot.answers()[4]).To(Equal("This action is no longer available."))
+		Expect(x.store.Deliver(ctx, "notes", 10, now)).To(BeEmpty())
+	})
+
+	It("still answers the buttons of a reminder and an unknown button as before", func() {
+		x := setup()
+		tap(x.bot, 1, 11, "reminder:nope:skip")
+		waitFor("the answer", func() bool { return len(x.bot.answers()) == 1 })
+		Expect(x.bot.answers()[0]).To(Equal("This reminder is no longer there."))
+	})
+
+	It("refuses to send to a binding that is off or has no notification chat", func() {
+		x := setup()
+		quiet := x.r.bind(studio.ConnectorInput{Allow: []string{"11"}})
+		_, err := x.r.conns.PostAddonMessage(ctx, quiet.ID, "hi", nil)
+		Expect(err).To(MatchError(studio.ErrBindingOff))
+		_, err = x.r.conns.PostAddonMessage(ctx, "missing", "hi", nil)
+		Expect(err).To(MatchError(studio.ErrBindingOff))
+		ab, err := x.r.conns.AddonBindingOf(ctx, x.b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ab.Binding.Owner).To(Equal(alice))
+	})
+})

@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -16,6 +17,22 @@ import (
 // read or fetched can reach this path. Who may answer is decided by the
 // capability gate, not here.
 func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
+	// A button of an add-on's message names a token of the host; it goes to
+	// that add-on and to nothing else.
+	if strings.HasPrefix(m.Action, contract.DelegatedActionsPrefix) {
+		say(c.answerAddonTap(ctx, b, m, v))
+		return true
+	}
+	if c.answerHostPhrase(ctx, b, m, say, v) {
+		return true
+	}
+	// A word that no rule of the host took may stand for an action of an
+	// add-on's message in this chat.
+	return c.answerAddonWord(ctx, b, m, say, v)
+}
+
+// answerHostPhrase answers the words and buttons of the host itself.
+func (c *Connectors) answerHostPhrase(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
 	// A button of a reminder, or the words that stand for one, is answered
 	// by the host with no model.
 	if reply, handled := c.answerReminder(ctx, b, m, v); handled {
