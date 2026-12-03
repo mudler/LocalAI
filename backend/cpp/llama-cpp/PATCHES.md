@@ -46,6 +46,8 @@ description. `patch` ignores all of it.
 | `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0022-graph-arenas-per-topology.patch` | Backport of ggml-org/llama.cpp#31156 (open): the context keeps the graphs of up to 16 to 64 ubatch shapes instead of two, and a decode or speculative verify ubatch smaller than `n_ubatch` gets a scheduler of its own that shares the compute buffers of the main one, so its graph, splits and CUDA graph are reused when the number of streams or drafted tokens changes. Test cases of the pull request left out. `LLAMA_LOCALAI_GRAPH_ARENAS=0`, or the model option `localai_graph_arenas:false`, keeps two graphs on the main scheduler. Drop it when the pin contains #31156. Rules below. |
 | `0023-cuda-mmvq-small-k-row-bounds.patch` | The row-bounds fix of ggml-org/llama.cpp#33019 (open), without its speed change: the single-token quantized mat-vec kernel guards a partial last row block with the row count, not with the output column stride, so `MUL_MAT_ID` no longer writes into the next expert's output or past the buffer. No switch. Drop it when the pin contains a fix. Rules below. |
+| `0024-cuda-mmvq-split-gate-weights.patch` | The gate/up read split of ggml-org/llama.cpp#33019 (open): with short rows (`small_k`) the fused mat-vec kernel reads the gate weights in a loop of their own. Bit-identical. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_SPLIT_GATE=0` or the model option `localai_split_gate:false` turns it off, `LLAMA_LOCALAI_SPLIT_GATE=1` or `localai_split_gate:true` turns it on for every GPU that has the kernel. Thor decode 3% to 4% faster, no change on GB10; the discrete-GPU numbers are the pull request's, not measured by LocalAI. | Drop when the pin contains #33019. |
+| `0025-cuda-mmvq-small-k-inclusive.patch` | The `<=` cutoff of the first revision of #33019: rows exactly at the short-row limit also take the `small_k` mat-vec kernel. Bit-identical. Needs 0023. Runs by default on NVIDIA Thor only; `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=0` or the model option `localai_small_k_inclusive:false` turns it off, `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=1` or `localai_small_k_inclusive:true` turns it on for every GPU that has the kernel. Thor decode up to 18% faster, 1% to 3% slower on GB10. | Drop when upstream takes the same cutoff, or the pin retunes it for Thor. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -72,7 +74,7 @@ checks the row), the hint translations of the model editor and a row in the
 switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
-are on when unset, so `false` is the only useful value. 0010, 0012 and 0016
+are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024 and 0025
 are `auto` when unset (on only where they measured faster), so `true` forces
 them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
 
@@ -1812,6 +1814,90 @@ Upstream invariants it relies on: `mul_mat_vec_q_switch_ncols_dst()` has
 kernel's `dst` row 0 of a block is `rows_per_cuda_block * blockIdx.x`. Check
 that `localai-mmvq-moe-group.cuh` (0016) keeps its own `nrows_x` guard.
 
+## Rules for 0024 and 0025 (short-row MMVQ, from #33019)
+
+Scope: the quantized mat-vec kernel for one column with several rows per block
+(`small_k`), CUDA and HIP (RDNA does not take that path). Both patches need 0023
+and do not change results. Source: ggml-org/llama.cpp#33019,
+0024 from head `73728b85d22f5627ddd465d333460f4cefd8aed4`, 0025 from the first
+revision `8d9e8f29990360ac1ee43e7863ce9df4bf7a519c`.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| G1 | `localai_split_gate` in `common.cuh` | The switch value in the fusion arguments of the kernel. |
+| G2 | `split gate loop below (0024)` in `mmvq.cu` | The first loop skips the gate weights when the switch is on and `small_k`. |
+| G3 | `the gate weights of all rows in their own loop (0024)` | The second loop. It must stay before `localai_pdl_stage_trigger()` (0014), which says that all inputs are read. |
+| G4 | `localai_split_gate_enabled(device)` in `ggml_cuda_mul_mat_vec_q()` | Sets G1. |
+| L1 | `localai_small_k_inclusive(device)` in `should_use_small_k` | Takes `small_k` also when the row fills exactly one loop iteration. |
+
+Default: unset runs both on Jetson Thor only, `0` runs the upstream code and `1`
+the patch, on any GPU. Thor is the test of both headers: compute capability 11.0
+and a device of type IGPU (it shares the memory of the CPU), so a discrete card
+of compute capability 11.0 does not match. The `integrated` field of
+`ggml_cuda_info()` is forced to false at the pin, so the test uses `type`. GB10
+(12.1) does not match. Check both after a bump.
+
+Upstream invariants: the first loop of `mul_mat_vec_q` and the second one must
+walk the same rows and blocks and add to `tmp_gate` in the same order, and
+`should_use_small_k` compares `blocks_per_row_x` with
+`nwarps * blocks_per_iter_1warp`. Check both after a bump.
+
+Measured by LocalAI: `llama-bench -ngl 99 -fa 1 -p 0 -n 128 -r 3`, 4 alternated
+rounds, medians, tg128 tokens per second, change against both switches off. The
+spread of a cell is at most about 1.5%.
+
+NVIDIA GB10 (`<` is upstream; measured against the series without the patches,
+with the cutoff change as a temporary build switch):
+
+| Model | split | cutoff `<=` | both |
+|---|---|---|---|
+| Qwen2.5-3B Q3_K_M | +0.1% | +0.6% | +0.7% |
+| Qwen2.5-3B IQ4_XS | +0.6% | -0.1% | +0.5% |
+| Qwen2.5-1.5B Q4_K_M | -0.1% | -0.7% | -0.2% |
+| Qwen2.5-3B Q4_K_M | -0.0% | -1.1% | -1.3% |
+| OLMoE-1B-7B Q4_K_M | -0.1% | -3.0% | -2.7% |
+| Llama-3.1-8B Q3_K_M | +0.2% | +0.6% | +0.4% |
+| Qwen3-8B Q4_K_M | -0.2% | -0.2% | -0.2% |
+
+NVIDIA Thor, the patches as carried. The first three columns come from one build
+(change against both off), the last from the build with this default (no
+variable set against both set to `0`):
+
+| Model | split (0024) | cutoff (0025) | both | default |
+|---|---|---|---|---|
+| Qwen2.5-3B Q3_K_M | +3.6% | +5.5% | +10.0% | +10.2% |
+| Qwen2.5-3B IQ4_XS | not run | not run | not run | +9.7% |
+| Qwen2.5-1.5B Q4_K_M | +2.8% | +0.2% | +2.8% | +3.0% |
+| Qwen2.5-3B Q4_K_M | -0.0% | +17.9% | +21.6% | +22.2% |
+| OLMoE-1B-7B Q4_K_M | -0.5% | +6.9% | +18.0% | +18.5% |
+| Llama-3.1-8B Q3_K_M (long rows) | -0.0% | -0.8% | -0.3% | -0.4% |
+| Qwen3-8B Q4_K_M (long rows) | not run | not run | not run | +0.1% |
+
+With 4 sequences the decode runs on other kernels and does not change (within
+0.6% with the default). Prompt processing with `llama-bench -p 512,2048` does
+not change either (within 0.4% on the seven models).
+
+Few columns, the other use of this kernel (five short-row models, both at `1`
+against both at `0`): 2 and 3 streams change by -0.2% to +1.4% and a 3-token
+window by -0.1% to +1.8%. A 2-token window is too noisy on Thor to resolve a
+small difference (spread up to 18%; -3.6% to +6.0%).
+
+Exactness: on Thor `test-backend-ops` passes `MUL_MAT_FUSION` (1614),
+`MUL_MAT_ID` (1097) and `MUL_MAT` (2815) with no variable set and with both at
+`1`, and greedy and seeded (temperature 0.8) output is byte-identical with the
+switches at `0`, unset and at `1` on the seven models.
+
+Numbers of the pull request, not measured by LocalAI (RTX 3060, CUDA 13.5,
+tg128): split +20.8% (Qwen2.5-3B Q3_K_M), +13.4% (IQ4_XS), +11.1% (Qwen2.5-1.5B
+Q4_K_M), no change for longer rows. With the `<=` cutoff and the split together
+it reports up to +5.9% more rows gaining (Qwen2.5-3B Q4_K_M, OLMoE, Llama 3.2
+1B); a reviewer measured 1.4% to 1.8% slower decode for Llama-3.1-8B with it on
+an RTX 5090 and a slowdown of the cutoff alone on all six models tried on GB10.
+
+Why Thor only: GB10 gains nothing from the split and loses 1% to 3% with the
+cutoff. Discrete cards stay on the upstream code because LocalAI has not
+measured one.
+
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 
 Scope: the HIP build of `ggml-cuda`, RDNA3.5 GPUs (gfx115x, for example
@@ -2117,6 +2203,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0014 `localai_pdl_stage` | `localai_pdl_stage_mode()`; runs where ggml uses PDL: NVIDIA, Hopper or newer, `GGML_CUDA_USE_PDL` in the build and a Hopper or newer kernel compiled (`ggml_cuda_highest_compiled_arch`) |
 | 0015 `localai_mmq_few_start` | `localai_mmq_few_start_enabled()`, then `localai_mmq_few_start_min_ncols()` asked with the upstream starts 2 and 9 for Q4_K, Q8_0, Q4_0 and Q6_K: on when it changes one of them for this GPU |
 | 0016 `localai_moe_group_small` | `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
+| 0024 `localai_split_gate`, 0025 `localai_small_k_inclusive` | their enable functions with the device index, on any GPU but RDNA (which does not take the `small_k` path); on Automatic they are on for Thor and off elsewhere |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
 
 The report is built once per process, after the switches are set and the model

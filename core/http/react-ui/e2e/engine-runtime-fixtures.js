@@ -71,13 +71,14 @@ export const GB10_DEFAULTS = {
     sw('pdl_stage', 'on'), sw('mmq_few_start', 'on'), sw('moe_group_small', 'on', 'default', 'mxfp4,q5_0'),
     sw('drop_page_cache', 'on'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('rdna35_q6k_mmq', 'not_used'),
     sw('rdna35_fa_wmma_nogqa', 'not_used'), sw('metal_moe_fewrow', 'not_used'), sw('metal_fa_gqa', 'not_used'), sw('moe_stream', 'on'),
+    sw('split_gate', 'off'), sw('small_k_inclusive', 'off'),
   ],
 }
 // A card with memory of its own where most patches have nothing to change.
 export const DISCRETE_DEFAULTS = {
   devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
   switches: [
-    ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
+    ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'split_gate', 'small_k_inclusive', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
     sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'),
   ],
 }
@@ -89,8 +90,13 @@ export const NVIDIA_DEFAULTS = {
     sw('mmq_stream_k_order', 'off'), sw('fa_ncols2', 'off'), sw('pdl_stage', 'not_used'), sw('mmq_few_start', 'not_used'),
     sw('moe_group_small', 'off'), sw('drop_page_cache', 'not_used'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'),
     ...['rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('moe_stream', 'on'),
+    sw('moe_stream', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'),
   ],
+}
+// Jetson Thor: the two short-row mat-vec switches are on by Automatic.
+export const THOR_DEFAULTS = {
+  devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
+  switches: [sw('split_gate', 'on'), sw('small_k_inclusive', 'on'), sw('fast_sample', 'on')],
 }
 export const loadedModel = (defaults, extra = {}) => [{ id: MODEL, backend: 'llama-cpp', ...(defaults ? { engine_defaults: defaults } : {}), ...extra }]
 

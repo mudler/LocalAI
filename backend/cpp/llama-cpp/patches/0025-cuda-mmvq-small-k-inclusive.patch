@@ -1,0 +1,72 @@
+Upstream-Author: JoeyPatricio (@JoeyPatricio)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33019
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (only the `<=` cutoff of the first revision of the pull request, behind a runtime switch whose default is on only on NVIDIA Thor; the pull request later returned to `<`)
+
+CUDA: let rows exactly at the small-k limit take the small-k MMVQ kernel.
+
+Upstream takes the small-k mat-vec kernel for rows shorter than one loop
+iteration of the full block. With the switch on, a row of exactly that
+length takes it too. Results are bit-identical. It needs patch 0023, which
+bounds the rows of a partial block.
+
+LocalAI turns it on only on NVIDIA Thor (compute capability 11.0, shared
+memory) unless told otherwise. Switch: LLAMA_LOCALAI_SMALL_K_INCLUSIVE, or
+the model option localai_small_k_inclusive: unset = Thor only, 0 = the
+upstream cutoff everywhere, 1 = on. New
+header ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh and one hook in
+mmvq.cu. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh b/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh
+new file mode 100644
+index 000000000..e20cd7a5d
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh
+@@ -0,0 +1,26 @@
++#pragma once
++
++// LocalAI: whether a row of exactly the small-k limit also takes the small-k quantized mat-vec kernel (MMVQ), the
++// `<=` cutoff of the first revision of ggml-org/llama.cpp#33019. Upstream uses `<`: a row that fills the block in
++// exactly one loop iteration does not take it.
++//
++// Switch: LLAMA_LOCALAI_SMALL_K_INCLUSIVE, read once. Unset = on for NVIDIA Thor only, 0 = the upstream code path, 1 = on.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++static bool localai_small_k_inclusive(const int device) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_SMALL_K_INCLUSIVE");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU, so a discrete card of the
++    // same compute capability does not match. (devices[].integrated is forced to false upstream, type is not.)
++    const auto & info = ggml_cuda_info().devices[device];
++    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++}
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index ae16b3751..7094523cb 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -2,6 +2,7 @@
+ #include "quantize.cuh"
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
++#include "localai-mmvq-small-k-limit.cuh" // LocalAI: inclusive small-k limit (0025)
+ #include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
+ #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
+ 
+@@ -1254,7 +1255,8 @@ static void mul_mat_vec_q_switch_ncols_dst(
+         // When K is small, increase rows_per_block to match nwarps so each warp has more work to do
+         // Trigger when the full thread block covers all K blocks in a single loop iteration and few threads remain idle.
+         const int  nwarps = calc_nwarps(type, c_ncols_dst, table_id);
+-        bool       use    = nwarps > 1 && blocks_per_row_x < nwarps * blocks_per_iter_1warp;
++        bool       use    = nwarps > 1 && (blocks_per_row_x < nwarps * blocks_per_iter_1warp ||
++            (blocks_per_row_x == nwarps * blocks_per_iter_1warp && localai_small_k_inclusive(device))); // LocalAI: (0025)
+ 
+         constexpr std::array<ggml_type, 2> iq_slow_turing = {
+             GGML_TYPE_IQ3_XXS,

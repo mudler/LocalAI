@@ -95,6 +95,16 @@ var PatchSwitches = []PatchSwitch{
 			"Backport of an open llama.cpp pull request. With a draft model, decode 5% to 8% faster on GB10 with Qwen3-8B; plain and MTP decode unchanged or faster.",
 	},
 	{
+		Option: "localai_split_gate", Env: "LLAMA_LOCALAI_SPLIT_GATE",
+		Patch: "0024-cuda-mmvq-split-gate-weights.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm (not RDNA)",
+		Doc: "Decode of models with short rows (small models): the mat-vec kernel reads the gate weights in a loop of their own. Backport of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5 1.5B and 3B decoded 3% to 4% faster. On runs it on every GPU that has this kernel: on GB10 it changed nothing, and its author reports 11% to 21% on an RTX 3060, which LocalAI did not measure. Off runs the upstream code.",
+	},
+	{
+		Option: "localai_small_k_inclusive", Env: "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",
+		Patch: "0025-cuda-mmvq-small-k-inclusive.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm (not RDNA)",
+		Doc: "Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code.",
+	},
+	{
 		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 		Patch: "0040-hip-rdna35-q6k-mmq.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
 		Doc: "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. " +

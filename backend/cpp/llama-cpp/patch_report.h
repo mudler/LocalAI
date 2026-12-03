@@ -108,6 +108,8 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_drop_page_cache",      report_rule::integrated_gpu }, // 0020
         { "localai_fast_sample",          report_rule::every_backend  }, // 0021
         { "localai_graph_arenas",         report_rule::every_backend  }, // 0022
+        { "localai_split_gate",           report_rule::cuda           }, // 0024
+        { "localai_small_k_inclusive",    report_rule::cuda           }, // 0025
         { "localai_rdna35_q6k_mmq",       report_rule::cuda           }, // 0040 (HIP, through the CUDA report)
         { "localai_rdna35_fa_wmma_nogqa", report_rule::cuda           }, // 0041 (HIP, through the CUDA report)
         { "localai_metal_moe_fewrow",     report_rule::metal          }, // 0070

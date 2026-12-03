@@ -1,0 +1,117 @@
+Upstream-Author: JoeyPatricio (@JoeyPatricio)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33019
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (only the gate/up read split, behind a runtime switch whose default is on only on NVIDIA Thor; the row-bounds fix is patch 0023 and the test cases are not included)
+
+CUDA: read the gate weights in their own loop in the small-k MMVQ kernel.
+
+With small_k a block has several rows. With the switch on, the fused
+mul_mat_vec_q reads the up weights of all rows first and the gate weights
+in a second loop. Results are bit-identical.
+
+LocalAI turns it on only on NVIDIA Thor (compute capability 11.0, shared
+memory) unless told otherwise. Switch: LLAMA_LOCALAI_SPLIT_GATE, or the
+model option localai_split_gate: unset = Thor only, 0 = the upstream path
+everywhere, 1 = on. New header
+ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh, hooks in mmvq.cu and one
+field in common.cuh. Drop it when the pin contains #33019. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
+index 010fdfd85..2e6dcbdc8 100644
+--- a/ggml/src/ggml-cuda/common.cuh
++++ b/ggml/src/ggml-cuda/common.cuh
+@@ -1557,6 +1557,7 @@ struct ggml_cuda_mm_fusion_args_device {
+     float * shared_dst = nullptr;
+     uint32_t shared_stride_col_dst = 0;
+     int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
++    bool localai_split_gate = false; // LocalAI: small-k MMVQ reads the gate weights in a second loop (0024)
+ };
+ 
+ struct ggml_cuda_kernel_launch_params {
+diff --git a/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
+new file mode 100644
+index 000000000..679479d54
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
+@@ -0,0 +1,28 @@
++#pragma once
++
++// LocalAI: separate gate weight loop for the small-k quantized mat-vec kernel (MMVQ), from ggml-org/llama.cpp#33019.
++//
++// With small_k a block has several rows and each thread covers a whole row in one pass. The pull request reports that
++// reading the up weights of all rows first and the gate weights in a second loop is faster than interleaving the two.
++// Each accumulator sums the same products in the same order, so the results are bit-identical.
++//
++// Switch: LLAMA_LOCALAI_SPLIT_GATE, read once. Unset = on for NVIDIA Thor only, 0 = the upstream code path, 1 = on.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++static bool localai_split_gate_enabled(const int device) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_SPLIT_GATE");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU, so a discrete card of the
++    // same compute capability does not match. (devices[].integrated is forced to false upstream, type is not.)
++    const auto & info = ggml_cuda_info().devices[device];
++    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++}
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index da4d81bdc..ae16b3751 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -2,6 +2,7 @@
+ #include "quantize.cuh"
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
++#include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
+ #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
+ 
+ #include <cstdint>
+@@ -863,7 +864,7 @@ static __global__ void mul_mat_vec_q(
+                 tmp[j][i] += vec_dot_q_cuda(
+                     vx, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
+                 if constexpr (has_fusion) {
+-                    if (use_gate) {
++                    if (use_gate && !(small_k && fusion.localai_split_gate)) { // LocalAI: split gate loop below (0024)
+                         tmp_gate[j][i] += vec_dot_q_cuda(
+                             vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
+                     }
+@@ -872,6 +873,22 @@ static __global__ void mul_mat_vec_q(
+         }
+     }
+ 
++    if constexpr (has_fusion && small_k) { // LocalAI: the gate weights of all rows in their own loop (0024)
++        if (use_gate && fusion.localai_split_gate) { // LocalAI
++            for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) { // LocalAI
++                const int kby = kbx * (qk/QK8_1); // LocalAI
++                const int kqs = vdr * (tid % (qi/vdr)); // LocalAI
++#pragma unroll
++                for (int j = 0; j < ncols_dst; ++j) { // LocalAI
++#pragma unroll
++                    for (int i = 0; i < rows_per_cuda_block; ++i) { // LocalAI
++                        tmp_gate[j][i] += vec_dot_q_cuda(vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs); // LocalAI
++                    } // LocalAI
++                } // LocalAI
++            } // LocalAI
++        } // LocalAI
++    } // LocalAI
++
+     localai_pdl_stage_trigger(fusion.localai_pdl_stage); // LocalAI: all inputs are read, let the next kernel launch (0014)
+ 
+     __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
+@@ -1646,6 +1663,8 @@ void ggml_cuda_mul_mat_vec_q(
+         }
+     }
+ 
++    fusion_local.localai_split_gate = localai_split_gate_enabled(ggml_cuda_get_device()); // LocalAI: (0024)
++
+     // LocalAI: weights the kernel may read before the PDL wait (0014)
+     fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |
+         (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0); // LocalAI

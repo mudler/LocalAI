@@ -1962,6 +1962,32 @@
       "hardware": "Every backend"
     },
     {
+      "key": "localai_split_gate",
+      "target": "option",
+      "path": "options",
+      "option": "localai_split_gate",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Decode of models with short rows (small models): the mat-vec kernel reads the gate weights in a loop of their own. Backport of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5 1.5B and 3B decoded 3% to 4% faster. On runs it on every GPU that has this kernel: on GB10 it changed nothing, and its author reports 11% to 21% on an RTX 3060, which LocalAI did not measure. Off runs the upstream code.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SPLIT_GATE",
+      "hardware": "NVIDIA CUDA and AMD ROCm (not RDNA)"
+    },
+    {
+      "key": "localai_small_k_inclusive",
+      "target": "option",
+      "path": "options",
+      "option": "localai_small_k_inclusive",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",
+      "hardware": "NVIDIA CUDA and AMD ROCm (not RDNA)"
+    },
+    {
       "key": "localai_rdna35_q6k_mmq",
       "target": "option",
       "path": "options",
@@ -2396,7 +2422,9 @@
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
         "localai_rdna35_fa_wmma_nogqa": null,
-        "localai_rdna35_q6k_mmq": null
+        "localai_rdna35_q6k_mmq": null,
+        "localai_small_k_inclusive": null,
+        "localai_split_gate": null
       },
       "profile": true,
       "set": "patches",
@@ -2419,7 +2447,9 @@
         "localai_moe_stream": false,
         "localai_pdl_stage": false,
         "localai_rdna35_fa_wmma_nogqa": false,
-        "localai_rdna35_q6k_mmq": false
+        "localai_rdna35_q6k_mmq": false,
+        "localai_small_k_inclusive": false,
+        "localai_split_gate": false
       },
       "profile": true,
       "set": "patches",
