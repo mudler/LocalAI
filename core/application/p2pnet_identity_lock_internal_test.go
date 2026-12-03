@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -109,22 +110,53 @@ var _ = Describe("P2P identity of frontends", func() {
 
 	It("stops when it loses the lock, and starts again once it can take it", func() {
 		a := start()
-		var lost atomic.Bool
-		a.p2p().verifyIdentityLock = func(l *advisorylock.HeldLock, ctx context.Context) bool {
-			if lost.Load() {
+		n := a.p2p()
+		// The check fails once, as when the database session ends.
+		var lose atomic.Bool
+		n.verifyIdentityLock = func(l *advisorylock.HeldLock, ctx context.Context) bool {
+			if lose.CompareAndSwap(true, false) {
 				return false
 			}
 			return l.Verify(ctx)
 		}
+		lostWith := make(chan string, 1)
+		n.onIdentityLockLost = func(lastErr string) { lostWith <- lastErr }
 		Expect(a.RestartP2PNet()).To(Succeed())
 
-		lost.Store(true)
-		Eventually(func() bool { return running(a) }, 5*time.Second, 20*time.Millisecond).Should(BeFalse())
+		lose.Store(true)
+		Eventually(lostWith, 5*time.Second).Should(Receive(ContainSubstring("lost the lock")))
+		Eventually(func() bool { return running(a) }, 5*time.Second, 20*time.Millisecond).Should(BeTrue())
+	})
+
+	// The lock is in the database, which can restart: P2P must come back
+	// once it is reachable, not stay off, and say why while it waits.
+	It("keeps trying while the database cannot take the lock, and says why", func() {
+		a := start()
+		n := a.p2p()
+		var failures atomic.Int32
+		failures.Store(3)
+		n.tryIdentityLock = func(ctx context.Context, l *advisorylock.HeldLock) (bool, error) {
+			if failures.Add(-1) >= 0 {
+				return false, errors.New("the database is restarting")
+			}
+			return l.TryAcquire(ctx)
+		}
+		n.identityRetryBase = time.Hour
+		Expect(a.RestartP2PNet()).To(MatchError(ContainSubstring("the database is restarting")))
 		st, err := a.P2P().Status(context.Background())
 		Expect(err).ToNot(HaveOccurred())
-		Expect(st.Error).To(ContainSubstring("lost the lock"))
+		Expect(st.Error).To(ContainSubstring("the database is restarting"))
 
-		lost.Store(false)
+		n.mu.Lock()
+		retrying := n.identityRetry != nil
+		n.mu.Unlock()
+		Expect(retrying).To(BeTrue(), "no retry is scheduled")
+
+		n.mu.Lock()
+		n.identityRetryBase = 20 * time.Millisecond
+		n.identityRetryDelay = 0
+		n.identityRetry.Reset(time.Millisecond)
+		n.mu.Unlock()
 		Eventually(func() bool { return running(a) }, 5*time.Second, 20*time.Millisecond).Should(BeTrue())
 	})
 })

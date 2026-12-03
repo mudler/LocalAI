@@ -89,7 +89,11 @@ type p2pNet struct {
 	identityLockDB func() *gorm.DB
 	// verifyIdentityLock, identityCheckInterval and identityRetryBase
 	// override the check of the identity lock and its timing in tests.
-	verifyIdentityLock    func(*advisorylock.HeldLock, context.Context) bool
+	verifyIdentityLock func(*advisorylock.HeldLock, context.Context) bool
+	// tryIdentityLock takes the lock in tests; onIdentityLockLost hears of a
+	// host stopped for a lost lock, with the error it shows.
+	tryIdentityLock       func(context.Context, *advisorylock.HeldLock) (bool, error)
+	onIdentityLockLost    func(lastErr string)
 	identityCheckInterval time.Duration
 	identityRetryBase     time.Duration
 	// identityRetry starts P2P again while another frontend holds the
@@ -267,7 +271,10 @@ func (n *p2pNet) startLocked(retry bool) error {
 	if err != nil {
 		n.lastErr = err.Error()
 		n.mode = config.P2PModeOff
-		if errors.Is(err, errIdentityInUse) {
+		// The identity is in use, or the database that holds its lock
+		// cannot be reached (a restart): either can change, so try again.
+		var lockErr *identityLockError
+		if errors.As(err, &lockErr) {
 			n.scheduleIdentityRetryLocked()
 		}
 		if !retry {
@@ -383,7 +390,7 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 	idLock, peerID, err := n.lockIdentity(ctx, idPath)
 	if err != nil {
 		cancel()
-		return nil, mode, err
+		return nil, mode, &identityLockError{err}
 	}
 	host, err := n.newHost(ctx, pc)
 	if err != nil {
@@ -554,6 +561,14 @@ func (rt *p2pRuntime) close() {
 	}
 }
 
+// identityLockError is a failure to take the lock of the peer identity:
+// another frontend holds it, or the database cannot be reached. P2P tries
+// again later (see scheduleIdentityRetryLocked).
+type identityLockError struct{ err error }
+
+func (e *identityLockError) Error() string { return e.err.Error() }
+func (e *identityLockError) Unwrap() error { return e.err }
+
 // errIdentityInUse says that another frontend runs the peer identity.
 var errIdentityInUse = errors.New("p2p: another frontend already runs this peer identity")
 
@@ -583,7 +598,11 @@ func (n *p2pNet) lockIdentity(ctx context.Context, idPath string) (*advisorylock
 		return nil, "", err
 	}
 	lock := advisorylock.NewHeldLock(db, advisorylock.KeyFromString("p2p-identity:"+peerID.String()))
-	ok, err := lock.TryAcquire(ctx)
+	try := n.tryIdentityLock
+	if try == nil {
+		try = func(ctx context.Context, l *advisorylock.HeldLock) (bool, error) { return l.TryAcquire(ctx) }
+	}
+	ok, err := try(ctx, lock)
 	if err != nil {
 		lock.Close()
 		return nil, "", fmt.Errorf("p2p: checking that no other frontend runs peer %s: %w", peerID, err)
@@ -626,13 +645,18 @@ func (rt *p2pRuntime) watchIdentityLock() {
 		}
 		xlog.Error("P2P stopped: this frontend lost the lock of its peer identity; it starts again once it can take the lock", "peer", rt.host.ID().String())
 		n.mu.Lock()
-		if n.rt == rt {
+		stopped := n.rt == rt
+		if stopped {
 			n.stopLocked()
 			n.mode = config.P2PModeOff
 			n.lastErr = "p2p: this frontend lost the lock of its peer identity; retrying"
 			n.scheduleIdentityRetryLocked()
 		}
+		lastErr, hook := n.lastErr, n.onIdentityLockLost
 		n.mu.Unlock()
+		if stopped && hook != nil {
+			hook(lastErr)
+		}
 		return
 	}
 }
