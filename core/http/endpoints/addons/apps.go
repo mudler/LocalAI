@@ -149,7 +149,7 @@ func StartApp(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 
 // StopApp disables an addon.
 // @Summary Stop an addon app
-// @Description Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says.
+// @Description Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says. An add-on that the preinstall file requires is refused (403, type required_by_deployment).
 // @Tags Addons
 // @Accept json
 // @Produce json

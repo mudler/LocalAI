@@ -97,6 +97,9 @@ type HostApproval struct {
 	// SandboxDefaults binds a preview with preselected egress to a fresh,
 	// verified official install, including when the index was unpinned.
 	SandboxDefaults bool `json:",omitempty"`
+	// AcknowledgeUnsigned says the administrator confirmed, in their browser,
+	// that they trust an unsigned file that asks for control of the instance.
+	AcknowledgeUnsigned bool `json:",omitempty"`
 }
 
 // same reports whether two commands are the same request, for the replay of an
@@ -113,7 +116,7 @@ func (c LifecycleCommand) same(o LifecycleCommand) bool {
 	return a.ReviewedSourceFingerprint == b.ReviewedSourceFingerprint && a.ReviewedSourceID == b.ReviewedSourceID &&
 		a.ReviewedSigner == b.ReviewedSigner && a.ReviewedOfficial == b.ReviewedOfficial &&
 		a.Digest == b.Digest && a.Revision == b.Revision && slices.Equal(a.Ops, b.Ops) &&
-		a.SandboxDefaults == b.SandboxDefaults && a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)
+		a.SandboxDefaults == b.SandboxDefaults && a.AcknowledgeUnsigned == b.AcknowledgeUnsigned && a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)
 }
 
 type OperationStatus struct {

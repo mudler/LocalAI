@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -32,6 +34,10 @@ func main() {
 		// keeps the receipts in memory only.
 		Effects        string `json:"effects"`
 		ObservationLog string `json:"observationLog"`
+		// Distro configures the "distro" mode as a distribution add-on: it
+		// sets the branding at start and, with a key, the registry credential
+		// and the backend. Empty fields skip that step.
+		Distro distroConfig `json:"distro"`
 	}
 	b, _ := os.ReadFile("fixture.json")
 	_ = json.Unmarshal(b, &config)
@@ -74,6 +80,14 @@ func main() {
 		}()
 	}
 	_ = os.WriteFile("fixture.pid", []byte(strconv.Itoa(os.Getpid())), 0600)
+	if config.Mode == "distro" && startup.DataDir != "" {
+		// The package folder can be read-only; the data folder is the add-on's.
+		_ = os.WriteFile(filepath.Join(startup.DataDir, "fixture.pid"), []byte(strconv.Itoa(os.Getpid())), 0600)
+		// A test stops the add-on for good with this file: each start exits.
+		if _, err := os.Stat(filepath.Join(startup.DataDir, "fixture.stop")); err == nil {
+			os.Exit(4)
+		}
+	}
 	// The data directory the owner passed is recorded as received, so a test
 	// can assert what the startup object carried. Writing a probe file there
 	// shows the add-on can use it.
@@ -190,6 +204,28 @@ func main() {
 				_ = json.NewEncoder(w).Encode(contract.Result{Payload: json.RawMessage(`{"readiness":"available","isolation":"isolated"}`)})
 				return
 			}
+			// "distro": the tool "host" sends the named host operation, in the
+			// background, and answers with the reply of the host.
+			if config.Mode == "distro" && r.URL.Path == "/read" {
+				// The tool "setup-key" is what the setup page sends: the key
+				// the person typed.
+				var key struct {
+					Tool string `json:"tool"`
+					Key  string `json:"key"`
+				}
+				if json.Unmarshal(v.Request.Arguments, &key) == nil && key.Tool == "setup-key" {
+					payload, _ := json.Marshal(map[string]string{"outcome": config.Distro.configure(startup, key.Key)})
+					_ = json.NewEncoder(w).Encode(contract.Result{Payload: payload})
+					return
+				}
+				reply, err := hostCall(startup, v.Request.Arguments)
+				if err != nil {
+					http.Error(w, "host call failed", 500)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(contract.Result{Payload: reply})
+				return
+			}
 			if v.Request.Action == "delay" {
 				select {
 				case <-r.Context().Done():
@@ -274,11 +310,50 @@ func main() {
 			http.NotFound(w, r)
 		}
 	})
+	if config.Mode == "distro" {
+		go config.Distro.boot(startup)
+	}
 	if config.Mode == "crash" {
 		go func() { time.Sleep(100 * time.Millisecond); os.Exit(7) }()
 	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: time.Second, ReadTimeout: 2 * time.Second, IdleTimeout: time.Second, MaxHeaderBytes: 16 << 10}
 	_ = server.Serve(listener)
+}
+
+// hostCall posts one host operation under an ID the host holds no request
+// for, as an add-on does for a System operation.
+func hostCall(startup addonruntime.Startup, arguments json.RawMessage) (json.RawMessage, error) {
+	var a struct {
+		Op        string          `json:"op"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(arguments, &a); err != nil {
+		return nil, err
+	}
+	return hostSend(startup, a.Op, a.Arguments)
+}
+
+var hostCalls atomic.Int64
+
+// hostSend posts one host operation. Every call has its own ID, so a repeated
+// read is not answered from the host's memory of an earlier one.
+func hostSend(startup addonruntime.Startup, op string, arguments json.RawMessage) (json.RawMessage, error) {
+	id := fmt.Sprintf("distro-%d-%d", os.Getpid(), hostCalls.Add(1))
+	body, err := json.Marshal(contract.HostRequest{OperationID: id, Op: op, Arguments: arguments})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodPost, startup.HostEndpoint+"/host", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set(contract.HostCredentialHeader, startup.HostCredential)
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return io.ReadAll(io.LimitReader(resp.Body, startup.Limits.PayloadBytes))
 }
 
 // exactEnvironment reports whether the environment is LANG and TZ, plus only
@@ -340,4 +415,93 @@ func lookup(path string, memory map[string]contract.Receipt, id string) (contrac
 		}
 	}
 	return contract.Receipt{}, false
+}
+
+// distroConfig is what a distribution add-on knows from its image: where the
+// key file is, the registry it unlocks, the backend to install with it and its
+// brand.
+type distroConfig struct {
+	KeyFile  string `json:"keyFile"`
+	Registry string `json:"registry"`
+	Username string `json:"username"`
+	Backend  string `json:"backend"`
+	Brand    string `json:"brand"`
+}
+
+// boot is the work of a distribution add-on at each start: the brand, then,
+// when the key file is there, everything the key gives, with nobody asked.
+func (d distroConfig) boot(startup addonruntime.Startup) {
+	if d.Brand != "" {
+		args, _ := json.Marshal(map[string]string{"name": d.Brand, "tagline": "Set up by " + d.Brand})
+		d.note(startup, "branding.set: "+outcome(retryHost(startup, "branding.set", args)))
+	}
+	if d.KeyFile == "" {
+		return
+	}
+	key, err := os.ReadFile(d.KeyFile)
+	if err != nil {
+		d.note(startup, "no key file")
+		return
+	}
+	d.note(startup, "key file: "+d.configure(startup, strings.TrimSpace(string(key))))
+}
+
+// configure stores the key as the registry credential, installs the backend
+// and completes the setup. It answers what happened, for the page and the log.
+func (d distroConfig) configure(startup addonruntime.Startup, key string) string {
+	if key == "" {
+		return "empty key"
+	}
+	args, _ := json.Marshal(map[string]string{"host": d.Registry, "username": d.Username, "password": key})
+	if err := retryHost(startup, "credentials.set", args); err != nil {
+		return "credentials.set: " + err.Error()
+	}
+	if d.Backend != "" {
+		args, _ = json.Marshal(map[string]string{"name": d.Backend})
+		if err := retryHost(startup, "backends.install", args); err != nil && !strings.Contains(err.Error(), "conflict") {
+			return "backends.install: " + err.Error()
+		}
+	}
+	if err := retryHost(startup, "setup.complete", json.RawMessage(`{}`)); err != nil {
+		return "setup.complete: " + err.Error()
+	}
+	return "configured"
+}
+
+// note appends one line to fixture.distro in the data folder, for a test.
+func (d distroConfig) note(startup addonruntime.Startup, line string) {
+	if startup.DataDir != "" {
+		noteLine(filepath.Join(startup.DataDir, "fixture.distro"), line)
+	}
+}
+
+// retryHost calls an operation until it succeeds, retrying the answers that
+// say "later": an upgrade that has not committed, a host still starting.
+func retryHost(startup addonruntime.Startup, op string, arguments json.RawMessage) error {
+	var last error
+	for range 120 {
+		raw, err := hostSend(startup, op, arguments)
+		if err == nil {
+			var reply contract.HostResponse
+			if err = json.Unmarshal(raw, &reply); err == nil && reply.Error == nil {
+				return nil
+			}
+			if err == nil {
+				err = fmt.Errorf("%s: %s", reply.Error.Code, reply.Error.Message)
+				if reply.Error.Code != contract.HostNotCommitted && reply.Error.Code != contract.HostUnavailable {
+					return err
+				}
+			}
+		}
+		last = err
+		time.Sleep(500 * time.Millisecond)
+	}
+	return last
+}
+
+func outcome(err error) string {
+	if err != nil {
+		return err.Error()
+	}
+	return "ok"
 }

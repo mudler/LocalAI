@@ -11,6 +11,9 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
 )
 
+// SignedOrigin is the Origin of a signed file in FileView.
+const SignedOrigin = "signed file"
+
 // FileView is what the administrator sees of a staged zip before the install
 // dialog: what it is, how it relates to the installed add-on, and the digest
 // the approval binds to. It carries no path and no credential.
@@ -18,8 +21,9 @@ type FileView struct {
 	FileID string `json:"fileId"`
 	Name   string `json:"name"`
 	Size   int64  `json:"size"`
-	// SHA256 is the digest of the whole file, in hex. The install approval
-	// binds to "sha256:" plus this value.
+	// SHA256 is the digest of the whole file, in hex. For an unsigned zip the
+	// install approval binds to "sha256:" plus this value; for a signed file it
+	// binds to the signed digest that the preview answers.
 	SHA256   string `json:"sha256"`
 	AddonID  string `json:"addonId"`
 	Title    string `json:"title"`
@@ -34,9 +38,24 @@ type FileView struct {
 	InstalledVersion string   `json:"installedVersion,omitempty"`
 	// Relation is new, upgrade, same or downgrade.
 	Relation string `json:"relation"`
-	// Source and Origin say that nothing signs the file.
+	// Source is what the preview and install send as sourceId. Origin says
+	// whether anything signs the file.
 	Source string `json:"source"`
 	Origin string `json:"origin"`
+	// Signed is set when the signature of a signed bundle passed. The fields
+	// below are set only then, from the verified stage.
+	Signed bool `json:"signed"`
+	// Signer and Issuer are the identity the signature was checked against.
+	// Signer is empty for the official library.
+	Signer   string `json:"signer,omitempty"`
+	Issuer   string `json:"issuer,omitempty"`
+	Official bool   `json:"official,omitempty"`
+	// LibraryID and LibraryURL name the library of later releases. The
+	// signature does not cover them. NewLibrary says that this server does not
+	// have the library: a completed install adds it.
+	LibraryID  string `json:"libraryId,omitempty"`
+	LibraryURL string `json:"libraryUrl,omitempty"`
+	NewLibrary bool   `json:"newLibrary,omitempty"`
 }
 
 // FileBegin opens an upload. It returns the ID of the upload and the byte limit.
@@ -137,6 +156,11 @@ func (m *Manager) describeStaged(ctx context.Context, actor contract.Actor, entr
 	v := FileView{FileID: entry.ID, Name: entry.Name, Size: entry.Size, SHA256: entry.SHA256, AddonID: rc.Manifest.ID, Title: rc.Manifest.ID,
 		Version: rc.Manifest.Version, Platform: rc.Manifest.OS + "/" + rc.Manifest.Arch, API: rc.Manifest.API,
 		Source: zipformat.SourceID, Origin: zipformat.OriginLabel, Relation: FileNew}
+	if signedStage(rc) {
+		v.Origin, v.Signed, v.Signer, v.Official = SignedOrigin, true, rc.Signer, OfficialReceipt(rc)
+		v.Issuer, v.LibraryID, v.LibraryURL = staged.Library().Policy.Issuer, rc.SourceID, rc.SourceURL
+		v.NewLibrary = staged.UnknownSource()
+	}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 		v.Title = u.Title.Default()
 	}

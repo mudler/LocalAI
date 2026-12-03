@@ -28,7 +28,9 @@ Open **Admin → Settings** in the web UI (`/app/settings`). The page lists ever
 | Swarm and sharing | The disk headroom check of distributed mode |
 | Look and feel | Instance name, tagline, the three logos |
 
-With the default name "LocalAI", the sidebar, the sign-in page and the mobile title draw "AI" in the brand colour, and the first-run guide on Home shows the LocalAI llama beside step 1. When you set your own instance name or logo, the name is plain text, your logo is used as before, and the llama is not shown.
+With the default name "LocalAI", the sidebar, the sign-in page and the mobile title draw "AI" in the brand colour, and the first-run guide on Home shows the LocalAI llama beside step 1. When you set your own instance name or logo, the name is plain text, your logo is used as before, and the llama is not shown. Sentences on the Home, sign-in and chat screens that name the product use your instance name.
+
+An add-on with the [branding operations]({{% relref "/addons/contract-reference/host-operations" %}}#branding) can put its own name, tagline, images and accent colours under these settings. What you set here always wins, field by field. The settings page shows your own values, so an empty name field can stand beside a name that the add-on set. An image of an add-on cannot be reset here: upload your own to replace it. To remove the add-on's branding, uninstall or disable the add-on or revoke its grant.
 
 Search at the top of the page matches a setting's name, description and key, and the group. It also matches the name of the section a setting used to be under, so a search for "Watchdog" still finds the watchdog settings. Each result says where the setting used to be.
 

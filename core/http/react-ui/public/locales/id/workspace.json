@@ -562,7 +562,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Buat LocalAI jadi milikmu",
+      "title": "Buat {{appName}} jadi milikmu",
       "lede": "Katakan di chat. Asisten menyimpannya, dan Anda bisa mengubah atau membatalkannya.",
       "hide": "Sembunyikan",
       "hiddenToast": "Contoh disembunyikan.",
@@ -664,8 +664,8 @@
       "new": "Catatan tentang hal baru",
       "newHint": "Label “Baru” singkat di bilah sisi saat sesuatu pertama kali muncul.",
       "examples": "Contoh di Home",
-      "examplesShown": "Kartu “Buat LocalAI jadi milikmu” tampil di Home selama masih ada yang bisa dicoba.",
-      "examplesHidden": "Kamu menyembunyikan kartu “Buat LocalAI jadi milikmu”.",
+      "examplesShown": "Kartu “Buat {{appName}} jadi milikmu” tampil di Home selama masih ada yang bisa dicoba.",
+      "examplesHidden": "Kamu menyembunyikan kartu “Buat {{appName}} jadi milikmu”.",
       "showExamples": "Tampilkan contoh lagi",
       "examplesBack": "Contoh kembali di Home.",
       "dismissed": "Yang dipelajari asisten",

@@ -101,7 +101,9 @@ var _ = Describe("Add-on owner flags", Serial, func() {
 		Expect(err).NotTo(HaveOccurred())
 		c, err := addonConfigFor(r.AddonsEnabled, r.AddonsOwnershipMode, data, false, addonRoleFlags{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(c).To(Equal(config.AddonConfig{}))
+		// Marked apart from the operator turning add-ons off: a preinstall
+		// file must not stop this start.
+		Expect(c).To(Equal(config.AddonConfig{Unwritable: true}))
 		_, err = os.Stat(filepath.Join(data, "addons"))
 		Expect(os.IsNotExist(err)).To(BeTrue())
 	})

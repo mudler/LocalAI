@@ -66,10 +66,15 @@ type Credential struct {
 	headerValue secretRef
 
 	allowInsecure bool
-	scheme        string
-	host          string
-	path          string
-	lookupEnv     LookupEnvFunc
+	// managed marks a rule LocalAI wrote for an add-on, never one the
+	// operator wrote.
+	managed bool
+	// allowed are the other hosts a managed credential may be sent to.
+	allowed   []string
+	scheme    string
+	host      string
+	path      string
+	lookupEnv LookupEnvFunc
 }
 
 // ErrUnresolvedSecret marks a failure to read a rule's secret. It is a

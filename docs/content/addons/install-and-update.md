@@ -302,9 +302,11 @@ administrator and sees every installed add-on.
 
 ## Install from a file
 
-You can install an add-on from one zip file, with no library and no registry.
-Use it for an add-on you built yourself, for a build you want to try before it
-is published, and for a host that cannot reach a library.
+You can install an add-on from one file, with no registry. Use it for an add-on
+you built yourself, for a build you want to try before it is published, and for
+a host that cannot reach a library. The file is an unsigned add-on zip,
+described here, or a [signed bundle](#signed-bundles) (see
+[Install a signed file](#install-a-signed-file)).
 
 A zip holds one add-on for one platform. It holds the files of the add-on
 package: `manifest.json`, the executable, the UI files and icon, the skills and
@@ -315,7 +317,7 @@ with it.
 
 ### Trust
 
-Nothing signs a local file, so LocalAI cannot tell who made it. The zip checks
+Nothing signs an add-on zip, so LocalAI cannot tell who made it. The zip checks
 the files against the digests it lists. That finds a damaged or mixed-up file.
 It does not prove where the file came from. You choose what you install: an
 add-on from a file is trusted as far as you trust the file. LocalAI does not try
@@ -330,11 +332,40 @@ The install dialog shows, before you confirm:
   grants it nothing;
 - the notice "Local file, unsigned".
 
-The receipt of the install records the source `local-file` and the origin
-"local file, unsigned". The Add-ons page, the Details of the add-on and the
-Host access page show that notice for as long as the add-on is installed.
-Compare the sha256 with the `.sha256` file that came with the zip, or with
-`sha256sum` on the file, when you got it from someone else.
+### Unsigned files that ask for control
+
+This section covers every unsigned package: a file from **Install from file**,
+and a package from a library that requires no signature. A package can ask for
+control of the instance: a privileged
+[host operation]({{% relref "/addons/contract-reference/host-operations" %}}),
+or registry hosts in `capabilities.credentialHosts`. For such a package the
+install dialog and the upgrade approval say: "Nothing signs this file, so
+LocalAI cannot tell who made it. It asks for control of this instance,
+including its download credentials." You must also tick "I trust this file and
+want to give it this control." The box is empty at the start, and empty again
+for another package or a new review.
+
+The server enforces the tick. The approval body of
+`POST /api/addons/host-grants/install` and of each item of the queue must hold
+`"approve": {"acknowledgeUnsigned": true, ...}` for an install and for an
+upgrade or replacement. Without it the answer is `unsigned_not_acknowledged`
+and nothing is installed. This applies also when the privileged operation is
+optional and you leave it unticked. The preview says that a package needs it
+with `acknowledgeUnsignedRequired`.
+
+- An install or upgrade with no approval is refused with `approval_required`. An
+  automatic upgrade holds the new version and asks for your approval. The old
+  version keeps running.
+- Only an administrator's own browser session can approve. API keys and the
+  command line cannot.
+- The grants of an unsigned package belong to its exact bytes, so a newer one
+  needs a new approval.
+- A lock of the UI grants and the deny rules still win. Under a lock, a file
+  that asks for control cannot be installed, and neither can a library package
+  that would hold a privileged operation. A library package whose privileged
+  operations stay off installs and upgrades without the tick.
+- Blanket approval never grants a privileged operation.
+- The host audit records who ticked the box (`acknowledge-unsigned`).
 
 ### Install
 
@@ -349,10 +380,10 @@ the zip. The server checks the file and shows the install dialog. Then:
 - A file with a lower version is refused unless you tick the confirmation in the
   dialog. An older version may not read data that a newer version wrote. The
   data format rules of recovery still apply to it.
-- An add-on that came from a library and one that came from a file have
-  different trusted identities. When the add-on has retained data, the owner
-  refuses a switch between them. Uninstall it first and keep the data, then
-  install the other one.
+- An add-on that came from a library, or from a signed file, and one that came
+  from an unsigned zip have different trusted identities. When the add-on has
+  retained data, the owner refuses a switch between them. To switch, uninstall
+  the add-on and delete its data, then install the other one.
 
 From a terminal, `local-ai addons inspect <file>` checks a zip on your machine
 and prints what it holds. `local-ai addons install <file>` checks it, uploads it
@@ -368,6 +399,82 @@ and the confirmation of an administrator in their own browser session, like
 every change of what an add-on may do on the host. `--target` and `--api-key`
 come from `LOCALAI_TARGET` and `LOCALAI_API_KEY` when you leave them out.
 
+### Install a signed file
+
+**Install from file** also takes a [signed bundle](#signed-bundles). The server
+verifies its signature before it extracts anything, against the signer that the
+bundle states. A bundle that states no signer is refused. The server uses the
+public Sigstore trust root, so a host with no copy of it needs network access
+for this step.
+
+When this server already has a library with the ID that the bundle names, the
+address must be the same and the signature must also pass the policy of that
+library. A bundle of a library that an administrator removed is refused. A
+bundle that names a new library ID with the address of a library that this
+server has, or removed, is refused with `library_url_in_use`. Another spelling of
+the same address counts as the same address. (Only a library that LocalAI ships
+keeps a record of its removal.)
+
+The dialog shows, in place of the "unsigned" notice, the signer, the sign-in
+provider that vouched for the signer, and the library address. The signature
+covers the signer and the package. It does not cover the library ID or address:
+they are what the file states. Check them before you approve. The approval holds
+for the signer and library that the dialog showed.
+
+An upload or a preview adds no library. When the install completes and this
+server does not have the library, LocalAI adds it, with the signer as its
+signature policy. Later releases then come from the library like those of any
+library add-on. A failed install adds no library. The receipt records the
+library, not `local-file`.
+
+A library that a file added serves only the add-ons that you installed from its
+files. The library page does not list its other add-ons, and LocalAI installs
+and offers updates for none of them. This does not change when another library
+is off, not yet fetched or failing. It never conflicts with another library.
+
+To browse such a library, add it yourself: remove it and add it again, with the
+same ID and address. You can also add its address under another ID. A library
+that the deployment's preinstall file names is not limited in this way.
+
+When the add-on is installed or has retained data, a signed file must come from
+the same library ID and channel as the installed package, with the same data
+format or a newer one. For a library that this server does not have, the signer
+must also be the same: the label and the whole signer policy (sign-in provider,
+identity or identity pattern, and source repository). A package that an earlier
+release installed records only the label, and only the label is compared.
+Otherwise the install is refused with `identity_changed`
+or `incompatible_data_format`. Data that an unsigned zip wrote is not given to a
+signed file, also after an uninstall that kept the data. Delete the data to
+switch.
+
+`local-ai addons inspect` and `local-ai addons install` read add-on zips only.
+
+### Going back to an older LocalAI
+
+Two files in the `addons` folder of the data path get fields that a LocalAI
+before signed files and privileged operations does not know. That LocalAI
+refuses a file with an unknown field as a whole:
+
+- `host-grants.json` gets them when an administrator approves a privileged
+  operation (such as `credentials.set`, `branding.set` or `setup.complete`) or
+  the registry hosts of `credentials.set`. The older LocalAI starts, logs that
+  the host grants store is unreadable, and no add-on can call any host
+  operation.
+- `sources.json` gets them when an install from a signed file adds its library.
+  The older LocalAI does not start: it cannot read its add-on libraries.
+
+Before you go back, do this on the newer LocalAI:
+
+1. Uninstall the add-ons that hold a privileged operation. An uninstall removes
+   the grants of the add-on with their new fields. You can keep the data of the
+   add-on.
+   A [required add-on](#required-add-ons) cannot be uninstalled: first set
+   `"required": false` in its preinstall entry, or remove the entry, and restart.
+2. On the **Sources** tab, remove each library that a signed file added.
+
+You can also stop LocalAI and put back copies of the two files that you made
+before the upgrade. The grants and libraries made since then are then lost.
+
 ### When sign-in is off or the grants are locked
 
 An unsigned file installs only where UI host grants work. While sign-in is off,
@@ -379,14 +486,18 @@ the approval of the dialog, like any package from another source.
 
 ### What the server does with the file
 
-The routes are administrator-only. `POST /api/addons/files` takes the zip as a
+The routes are administrator-only. `POST /api/addons/files` takes the file as a
 multipart form with one part named `file`. An administrator's session or API key
 can stage a file, because staging runs nothing and changes no add-on.
 `GET /api/addons/files/{fileId}` reads a staged file and
 `DELETE /api/addons/files/{fileId}` removes it. The answer of the upload has the
 file ID, the sha256, the add-on ID, title, version, platform and API range, the
 host operations the manifest asks for, how the file relates to the installed
-add-on (`new`, `upgrade`, `same` or `downgrade`) and the origin.
+add-on (`new`, `upgrade`, `same` or `downgrade`) and the origin. For a signed
+bundle the origin is "signed file", and the answer also has `signed`, `signer`
+(empty for the official library, which sets `official`), `issuer`, `libraryId`,
+`libraryUrl` and `newLibrary`. The approval of a signed bundle binds to the
+signed digest that `preview` answers, not to the sha256 of the file.
 
 The owner keeps the file in a private folder of its own storage for one hour.
 The file belongs to the user that uploaded it, and no other user can read or
@@ -412,6 +523,10 @@ The owner refuses a file, with the rule it broke as the error type, when:
 | `digest_mismatch` | A file is missing, extra, or has another size or sha256 than the list. |
 | `wrong_platform` | The zip is for another operating system or architecture than the host. |
 | `bad_mode` | A file other than the declared executable has an executable bit. |
+| `bad_bundle` | A signed bundle is incomplete or its descriptor is invalid. |
+| `bundle_refused` | The signature, signer or library of a signed bundle did not pass. The server log has the cause. |
+| `library_removed` | An administrator removed the library of a signed bundle. |
+| `library_url_in_use` | A signed bundle names a new library with the address of one that this server has or removed. |
 
 The add-on package rules apply after that, as for a library package: the
 manifest against the host, the executable, the UI files, the icon and the skills.
@@ -473,6 +588,212 @@ make addons-zip ADDON=web
 local-ai addons install dist/addons/web-0.1.0-linux-amd64.zip
 ```
 
+## Signed bundles
+
+A signed bundle is one file that carries a signed add-on release for one
+platform, so that you can move it to a host with no access to a registry. It is
+a zip file that holds:
+
+| Entry | Content |
+|---|---|
+| `localai-bundle.json` | The add-on, version, platform, image reference, signed digest, and the library with the signer it requires. |
+| `signature.sigstore.json` | The Sigstore bundle of the signature, as the registry holds it. |
+| `oci-layout`, `index.json`, `blobs/sha256/` | An OCI layout with the signed index (or manifest) byte for byte, and the manifest, config and layers of one platform. |
+
+Export a release on a machine that can reach the library and its registry:
+
+```bash
+local-ai addons export <addon-id> \
+  --source <library-id> \
+  --version <version> \
+  --platform linux/amd64 \
+  --out <addon-id>-linux-amd64.bundle.zip
+```
+
+The command reads the library sources under `--data-path`, as `local-ai library`
+does, so the server does not need to run. `--version` takes a version or a
+channel of the library. The library must require a signature. For a private
+registry, the command uses the same registry credentials as the server.
+
+The command checks that each file in the bundle matches its digest. It does not
+verify the signature: the host that installs the bundle does that, with its own
+trust root and the signer it expects. Nothing signs `localai-bundle.json`, so
+the signer it names is only a claim of who made the file.
+
+A bundle is limited to 512 MiB and 10000 files. Install it with
+[Install from file](#install-a-signed-file), or at start with a preinstall file.
+`local-ai addons install` does not read signed bundles.
+
+## Preinstall add-ons
+
+A preinstall file names add-ons that LocalAI installs at start from signed
+bundles, with no network. Use it for an image or a deployment that must come up
+with an add-on already there. Name the file with `--addon-preinstall` or
+`LOCALAI_ADDON_PREINSTALL`:
+
+```json
+{
+  "schemaVersion": 1,
+  "trustedRoot": "/etc/localai/trusted_root.json",
+  "addons": [
+    {
+      "id": "fixture-distro",
+      "bundle": "/usr/share/localai/fixture-distro.bundle.zip",
+      "required": true,
+      "credentialHosts": ["registry.example"],
+      "library": {
+        "id": "fixture",
+        "url": "oci://registry.example/lib:latest",
+        "channel": "",
+        "issuer": "https://issuer.example",
+        "identity": "https://ci.example/release"
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `trustedRoot` | Required. A Sigstore trusted root file, at most 1 MiB. Signatures are verified against it, offline. |
+| `id`, `bundle` | The add-on and the absolute path of its signed bundle. At most 32 add-ons, each listed once. |
+| `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and `identity` are required. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this `issuer` and `identity`, whatever the bundle states. |
+| `required` | Optional. `true` stops anyone from turning off, removing or purging the add-on. See [Required add-ons](#required-add-ons). |
+| `credentialHosts` | Optional. The registry hosts for which the add-on may set a credential with `credentials.set`, when the policy file grants that operation. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
+
+The file is at most 64 KiB and is read once. An unknown, repeated or `null`
+field, a relative path or an invalid value stops the start.
+
+At each start, for each entry:
+
+- A missing add-on is installed and enabled, before any add-on process starts.
+  This includes an add-on in the file that you uninstalled: it is installed
+  again. Remove its entry to keep it away.
+- A bundle older than the version that last used retained data is not installed
+  over that data. The entry fails and the data is not changed.
+- An older installed version is upgraded once the add-on owner runs, as a
+  library upgrade is: data is backed up first. A disabled add-on stays
+  disabled.
+- The same or a newer installed version is left as it is. A bundle never
+  downgrades.
+- The library is added when the host does not have it, after the entry passes
+  its checks. A library with the same ID and another URL or signer fails the
+  entry and is not changed.
+- A library that you added, or that a preinstall added, and that you remove is
+  added again at the next start, when the entry passes its checks. A library
+  that LocalAI ships (such as the official one) stays removed. An entry that
+  names it fails with `library_conflict`, and its add-on is not installed or
+  upgraded.
+
+An upgrade of an add-on with data takes a backup first. When such an upgrade
+does not complete, LocalAI does not try that bundle again: each start reports
+`upgrade_failed_before` and takes no new backup. A bundle with another signed
+digest is tried. A start that stops during the upgrade counts as a failure. To
+try the same bundle again, remove `preinstall-failed.json` from the add-on
+folder (`addons` in the data folder) while LocalAI is stopped. A bundle that is
+refused for a missing host operation, another signer or another data format is
+not held: it is checked again at the next start. A refusal that comes later is
+held, also when no backup was taken, for example while another backup operation
+runs or when the add-on needs recovery.
+
+An upgrade, or a reinstall over retained data, must keep the library ID,
+channel and data format of the installed package. When the host does not have
+the library, the signer must also be the recorded one. While an entry fails
+that check, LocalAI does not add its library.
+
+### Backends from your own gallery
+
+An add-on that installs backends with `backends.install` gets them from the
+backend sources of the server. By default, the first start registers the
+official backend library, and the server then reads the library and not the
+galleries of `LOCALAI_BACKEND_GALLERIES`. A deployment that ships its own
+backend gallery sets `--addons-backend-library=false`
+(`LOCALAI_ADDONS_BACKEND_LIBRARY=false`) on every start, with the gallery in
+`LOCALAI_BACKEND_GALLERIES`. Otherwise `backends.install` of a backend that is
+only in that gallery fails.
+
+### Required add-ons
+
+An entry with `"required": true` protects the installed add-on while the
+preinstall file lists it that way. The file is read once at start. Nothing else
+sets or lifts the requirement: not the add-on, its bundle or the API.
+
+For a required add-on, LocalAI refuses these with `required_by_deployment`, for
+every caller:
+
+- turn off (the `disable` action and `POST /api/addons/apps/{id}/stop`);
+- remove (the `uninstall` action);
+- purge of its data, backups or recovery copies, except as described below;
+- an upgrade to a package with another library ID, library URL, channel or
+  signer, such as an unsigned file from **Install from file**.
+
+The Add-ons page does not show these controls. The app list
+carries `admin.required: true`, and `addons-installed` carries `required: true`.
+
+These still happen: upgrades from the same library and signer, the return to the
+previous version after a failed upgrade, restarts of the add-on process, backups
+and the shutdown of LocalAI.
+
+The requirement covers only an installed add-on whose library ID, URL, channel
+and signer are those of the entry, with a verified signature. The address of the
+official add-on library names the LocalAI release, so after an upgrade of LocalAI
+an entry with the new address still covers an add-on installed from the official
+library under an older one. It does not cover:
+
+- an add-on that is not installed, for example after its entry failed;
+- an add-on of another signer or library that holds the same ID.
+
+You can restore a backup of a required add-on that is on, also while it runs,
+crashes or returns bad data. LocalAI stops it, restores the data and starts it
+again. It starts it again also when the restore fails, unless the data then needs
+recovery. The add-on stays required.
+
+When the data needs recovery and no backup is usable, you can purge the data of a
+required add-on: send only `data` in the scope. The add-on stays installed and
+required, and LocalAI starts it with empty data. Backups and recovery copies
+cannot be purged.
+
+A required add-on that was off before the file required it stays off. Turn it on;
+it cannot be turned off again.
+
+An administrator can still add a deny rule or revoke a grant in **Host access**.
+An add-on that loses an operation it requires does not run, also when it is a
+required add-on.
+
+A preinstalled add-on gets only the host operations that the [host
+policy]({{% relref "/addons/contract-reference/host-policy" %}}) grants it. No
+blanket approval and no first-install default applies, and deny rules win. An
+entry whose add-on requires an operation it does not have fails. The policy
+grants [privileged
+operations]({{% relref "/addons/contract-reference/host-policy#privileged-operations" %}})
+only to the library and signer of the entry.
+
+A failed entry does not stop LocalAI, and the other entries still apply. A
+truncated or changed bundle installs nothing. The server log has the cause, and
+the `addons-installed` management read lists each failure in
+`preinstallFailures` with `addonId`, `code` and `reason`:
+
+| `code` | Cause |
+|---|---|
+| `trust_root_unreadable` | The `trustedRoot` file cannot be read. |
+| `bundle_refused` | The bundle is missing, damaged or not signed by the entry's signer. |
+| `bundle_mismatch` | The bundle is of another add-on, library or channel than the entry. |
+| `library_conflict` | The library cannot be used or added. |
+| `identity_changed` | The bundle may not replace the installed package or take its data. |
+| `incompatible_data_format` | The bundle cannot read the data of the installed version. |
+| `host_access_missing` | The add-on requires a host operation it does not have. |
+| `install_failed` | The install or upgrade failed. |
+| `upgrade_failed_before` | The upgrade to this bundle, of an add-on with data, failed at an earlier start. |
+| `older_than_data` | The bundle is older than the version that last used the retained data. |
+
+The preinstall file works on a single node only. LocalAI does not start when it
+is set in distributed mode, with the `owner` or `frontend` add-on role, or with
+add-ons turned off.
+
+When LocalAI cannot write the add-on folder, it turns add-ons off and starts
+anyway. The server log then has one error for each preinstall entry. No
+`addons-installed` list exists in that state.
+
 ## Library sources
 
 A library source is a place LocalAI reads entries from. There are three kinds:
@@ -512,6 +833,8 @@ policy of their own.
 When two libraries list the same entry, LocalAI does not choose silently:
 
 - A source you added wins over a default. The default is ignored for that entry.
+- A source that a [signed file](#install-a-signed-file) added serves only the
+  add-ons installed from its files, and takes no part in these rules.
 - Two sources you added that list the same entry are a conflict. LocalAI refuses to
   install or resolve that entry until you turn one of the sources off or remove it.
 

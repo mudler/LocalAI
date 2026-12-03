@@ -142,6 +142,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'addon-host-ops', category: 'addons', type: 'text', section: 'permissions', example: 'sandbox=sandbox.' },
   { flag: 'addon-host-deny', category: 'addons', type: 'text', section: 'permissions', example: '*=egress.' },
   { flag: 'addon-host-policy', category: 'addons', type: 'file', section: 'permissions', example: '/path/to/policy.json' },
+  { flag: 'addon-preinstall', category: 'addons', type: 'file', section: 'permissions', example: '/path/to/preinstall.json' },
   { flag: 'addon-host-ui-grants-without-auth', category: 'addons', type: 'bool', section: 'permissions' },
   { flag: 'official-libraries', category: 'addons', type: 'bool', section: 'libraries' },
   { flag: 'addons-official-library', category: 'addons', type: 'bool', section: 'libraries' },

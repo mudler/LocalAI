@@ -696,8 +696,8 @@
       "changes": "建议的更改",
       "memory": "记忆",
       "history": "以前的对话",
-      "localai_client": "LocalAI 客户端",
-      "localai_admin": "LocalAI 管理"
+      "localai_client": "{{appName}} 客户端",
+      "localai_admin": "{{appName}} 管理"
     },
     "builtinBy": "{{tools}} · 内置",
     "onDemand": "按需加载",
@@ -754,7 +754,7 @@
     },
     "consent": {
       "title": "在这台机器上运行此命令？",
-      "body": "命令在这台机器上运行，没有隔离。它们可以读取 LocalAI 能读取的文件，并访问互联网和你的网络。",
+      "body": "命令在这台机器上运行，没有隔离。它们可以读取 {{appName}} 能读取的文件，并访问互联网和你的网络。",
       "once": "运行一次",
       "always": "在此实例上始终允许",
       "deny": "不运行",

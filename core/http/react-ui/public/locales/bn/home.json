@@ -22,14 +22,14 @@
     "nodesLabel": "নোডসমূহ"
   },
   "assistant": {
-    "title": "চ্যাটিংয়ের মাধ্যমে LocalAI পরিচালনা করুন",
-    "description": "মডেল ইনস্টল করুন, ব্যাকএন্ড পরিবর্তন করুন, কনফিগারেশন সম্পাদনা করুন এবং LocalAI-এর সাথে কথা বলে স্থিতি পরীক্ষা করুন।",
+    "title": "চ্যাটিংয়ের মাধ্যমে {{appName}} পরিচালনা করুন",
+    "description": "মডেল ইনস্টল করুন, ব্যাকএন্ড পরিবর্তন করুন, কনফিগারেশন সম্পাদনা করুন এবং {{appName}}-এর সাথে কথা বলে স্থিতি পরীক্ষা করুন।",
     "open": "অ্যাসিস্ট্যান্ট খুলুন",
-    "tooltip": "চ্যাটিংয়ের মাধ্যমে LocalAI পরিচালনা করুন",
+    "tooltip": "চ্যাটিংয়ের মাধ্যমে {{appName}} পরিচালনা করুন",
     "dismiss": "বাতিল করুন",
     "noModel": "প্রথমে একটি চ্যাট মডেল নির্বাচন করুন।",
     "startFailed": "অ্যাসিস্ট্যান্ট চ্যাট শুরু করা যায়নি: {{message}}",
-    "chatTitle": "LocalAI Assistant"
+    "chatTitle": "{{appName}} Assistant"
   },
   "input": {
     "placeholder": "বার্তা...",
@@ -94,8 +94,8 @@
       "step3Body": "ব্রাউজার থেকেই সরাসরি আপনার মডেলের সাথে চ্যাট করুন অথবা APIব্যবহার করুন।",
       "step4Title": "আপনার এজেন্টদের অনবোর্ড করুন",
       "step4Body": "একটি API কী তৈরি করুন, তারপর একটি কোডিং এজেন্ট সংযুক্ত করুন: {{agents}}। গাইড আপনার জন্য ঠিকানা এবং কী পূরণ করে।",
-      "step5Title": "একটি অ্যাড-অন দিয়ে LocalAI প্রসারিত করুন",
-      "step5Body": "অ্যাড-অনগুলো LocalAI-এ নতুন ক্ষমতা নিয়ে আসে। সেগুলো লাইব্রেরি থেকে ইনস্টল করুন।"
+      "step5Title": "একটি অ্যাড-অন দিয়ে {{appName}} প্রসারিত করুন",
+      "step5Body": "অ্যাড-অনগুলো {{appName}}-এ নতুন ক্ষমতা নিয়ে আসে। সেগুলো লাইব্রেরি থেকে ইনস্টল করুন।"
     },
     "browseGallery": "মডেল গ্যালারি ব্রাউজ করুন",
     "importModel": "আমদানি মডেল",
@@ -147,7 +147,7 @@
   },
   "connect": {
     "title": "একটি এন্ডপয়েন্ট, প্রতিটি API",
-    "subtitle": "LocalAI serves its own full API — image & video generation, depth, object detection, reranking, audio, face & voice recognition, and realtime voice over WebRTC and WebSocket. On top of that, a drop-in compatibility layer lets any app built for OpenAI, Anthropic, Ollama or OpenAI Responses talk to it unchanged.",
+    "subtitle": "{{appName}} serves its own full API — image & video generation, depth, object detection, reranking, audio, face & voice recognition, and realtime voice over WebRTC and WebSocket. On top of that, a drop-in compatibility layer lets any app built for OpenAI, Anthropic, Ollama or OpenAI Responses talk to it unchanged.",
     "nativeTitle": "স্থানীয় API",
     "compatTitle": "ড্রপ-ইন সামঞ্জস্যতা",
     "apiReference": "পূর্ণ API রেফারেন্স",
@@ -260,7 +260,7 @@
     },
     "settings": {
       "label": "সেটিংস",
-      "desc": "কিভাবে LocalAI চলে তা পরিবর্তন করুন"
+      "desc": "কিভাবে {{appName}} চলে তা পরিবর্তন করুন"
     },
     "docs": {
       "label": "দলিলপত্র",
@@ -302,7 +302,7 @@
   },
   "notice": {
     "appUnavailable": "অ্যাপটি আর উপলব্ধ নেই।",
-    "loadFailedTitle": "LocalAI আপনার মডেলগুলো লোড করতে পারেনি",
+    "loadFailedTitle": "{{appName}} আপনার মডেলগুলো লোড করতে পারেনি",
     "loadFailedBody": "সার্ভার সাড়া দিচ্ছে না। এটি চলছে কিনা পরীক্ষা করুন, তারপর আবার চেষ্টা করুন।",
     "retry": "আবার চেষ্টা করুন",
     "stagingFailedTitle": "{{name}} মঞ্চস্থ করা যায়নি",
@@ -311,14 +311,22 @@
     "openActivity": "অ্যাক্টিভিটি খুলুন",
     "details": "বিবরণ",
     "addonsOffTitle": "এই সার্ভারে অ্যাড-অনগুলি বন্ধ আছে।",
-    "addonsOffAdmin": "{{name}} একটি অ্যাড-অন। LocalAI চালু করুন অ্যাড-অনস চালু অবস্থায়, তারপর এটি অ্যাড-অনস থেকে ইনস্টল করুন।",
+    "addonsOffAdmin": "{{name}} একটি অ্যাড-অন। {{appName}} চালু করুন অ্যাড-অনস চালু অবস্থায়, তারপর এটি অ্যাড-অনস থেকে ইনস্টল করুন।",
     "addonsOffReader": "{{name}} একটি অ্যাড-অন। অ্যাড-অনগুলো চালু করার জন্য একজন প্রশাসকের কাছে অনুরোধ করুন।",
     "addonsDownTitle": "অ্যাড-অনগুলো এই মুহূর্তে সাড়া দিচ্ছে না।",
     "addonsDownBody": "{{name}} একটি অ্যাড-অন। একটু পর আবার চেষ্টা করুন।",
     "addonsRetry": "আবার চেষ্টা করুন",
     "thisPage": "সেই পৃষ্ঠা",
     "addonsDocs": "অ্যাড-অনগুলো কীভাবে চালু করবেন",
-    "dismiss": "বাতিল করুন"
+    "dismiss": "বাতিল করুন",
+    "setupDownTitle": "সেটআপ এখন উপলব্ধ নয়",
+    "setupDownBody": "{{appName}} {{name}} অ্যাড-অনের সেটআপ পৃষ্ঠা খুলতে পারেনি। আপনি {{appName}} ব্যবহার চালিয়ে যেতে পারেন। অ্যাড-অন না চলা পর্যন্ত সেটআপ অসম্পূর্ণ থাকবে।",
+    "setupOpenTitle": "সেটআপ শেষ হয়নি",
+    "setupOpenBody": "এই {{appName}} সার্ভারে {{name}} অ্যাড-অনের সেটআপ এখনও বাকি আছে।",
+    "setupRetry": "আবার চেষ্টা করুন",
+    "setupAddons": "অ্যাড-অন খুলুন",
+    "setupContinue": "সেটআপ চালিয়ে যান",
+    "setupSkip": "আপাতত বাদ দিন"
   },
   "library": {
     "label": "গ্রন্থাগার"
@@ -332,7 +340,7 @@
       "remoteNote": "রিমোট মডেলের জন্য প্রস্তাবিত মডেল এবং প্রসঙ্গ-আকার যাচাইকরণগুলো এড়িয়ে যাওয়া হয়।"
     },
     "step1Title": "রিমোট সংযুক্ত করুন",
-    "step1Body": "ধরনটি বেছে নাও, তারপর যাচাই করো যে LocalAI সেখানে পৌঁছাতে পারে কি না।",
+    "step1Body": "ধরনটি বেছে নাও, তারপর যাচাই করো যে {{appName}} সেখানে পৌঁছাতে পারে কি না।",
     "step2Title": "মডেলগুলো নির্বাচন করুন",
     "step2Body": "আপনি যেই মডেলটিই বেছে নিন, সেটি এখানে একটি মডেল হয়ে যায়।",
     "done": "সংযুক্ত {{name}}। যোগ করা হয়েছে {{count}} মডেল।",

@@ -434,7 +434,7 @@
     },
     "consent": {
       "title": "Rodar este comando nesta máquina?",
-      "body": "Os comandos rodam nesta máquina sem isolamento. Eles podem ler os arquivos que o LocalAI lê e acessar a internet e a sua rede.",
+      "body": "Os comandos rodam nesta máquina sem isolamento. Eles podem ler os arquivos que o {{appName}} lê e acessar a internet e a sua rede.",
       "once": "Rodar uma vez",
       "always": "Sempre nesta instância",
       "deny": "Não rodar",
@@ -464,8 +464,8 @@
       "changes": "Alterações sugeridas",
       "memory": "Memória",
       "history": "Chats anteriores",
-      "localai_client": "Cliente LocalAI",
-      "localai_admin": "Administração do LocalAI"
+      "localai_client": "Cliente {{appName}}",
+      "localai_admin": "Administração do {{appName}}"
     },
     "builtinBy": "{{tools}} · integradas",
     "onDemand": "Carregado sob demanda",

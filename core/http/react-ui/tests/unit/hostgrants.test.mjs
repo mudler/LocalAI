@@ -277,3 +277,8 @@ test('an install refused by the lock says it was not queued and why, from the st
     assert.equal(describeInstallRefusal({ kind: 'invalid', ...details }, t), expected)
   }
 })
+
+test('hostgrants: a preview lists the registry hosts the add-on asks to set credentials for', () => {
+  assert.deepEqual(normalizePreview({ ...PREVIEW, credentialHosts: ['registry.example', 7] }).credentialHosts, ['registry.example'])
+  assert.deepEqual(normalizePreview(PREVIEW).credentialHosts, [])
+})

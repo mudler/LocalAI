@@ -26,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -154,6 +155,20 @@ func appsOf(r reply) map[string]map[string]any {
 var _ = Describe("apps routes", Label("apps"), func() {
 	var s *appsStack
 	BeforeEach(func() { s = newAppsStack() })
+
+	It("tells only an administrator about the setup page", func() {
+		s.manager.SetSetupState(func() (setupstate.Status, bool) {
+			return setupstate.Status{AddonID: "notes", Page: "home", Pending: true}, true
+		})
+		s.each(func(name string, e http.Handler) {
+			reader := send(e, "GET", "/api/addons/apps", "", bearerOf(s.tokens["carol"]))
+			Expect(reader.code).To(Equal(200), name)
+			Expect(reader.body).NotTo(HaveKey("setup"), name)
+			Expect(send(e, "GET", "/api/addons/apps", "", nil).body).NotTo(HaveKey("setup"), name)
+			admin := send(e, "GET", "/api/addons/apps", "", bearerOf(s.tokens["alice"]))
+			Expect(admin.body).To(HaveKeyWithValue("setup", map[string]any{"addonId": "notes", "path": "/app/addons/notes/home", "pending": true, "available": false}), name)
+		})
+	})
 
 	It("lists the enabled installed apps for a reader and the disabled ones too for administrators, the same from every frontend", func() {
 		s.each(func(name string, e http.Handler) {
@@ -448,7 +463,8 @@ var _ = Describe("apps routes outcomes and documentation", Label("apps"), func()
 			return m
 		}
 		full := apps.App{ID: "a", Name: "a", Credentialed: true, OwnerData: true, ContextFiles: []contract.ContextFile{{Scope: "user", Path: "Memory/index.md"}}, UserSettings: []contract.UserSetting{{Key: "save-mode", Values: []string{"ask", "never"}, Default: "ask", Role: "memory.save-mode"}}, Network: &apps.NetworkView{Kind: contract.NetworkKindEgressCheck, Title: "N", Presets: []contract.NetworkPreset{{ID: "off", Title: "Closed"}}}, Title: "t", Titles: map[string]string{"en": "t"}, Description: "d", Descriptions: map[string]string{"en": "d"}, Setup: "s", Setups: map[string]string{"en": "s"}, LocalizedSetup: "s", Language: "it", LocalizedTitle: "t", LocalizedDescription: "d", Icon: "i", Glyph: "/g", Version: "1", InstalledAt: "2026-10-30T09:15:00Z", Generation: 1, Enabled: true, State: "running", Update: "update-pending", Operation: &apps.Operation{Kind: "upgrade", Phase: "downloading", Since: "2026-11-04T17:18:00Z"}, MainPage: "/m", HasUI: true, LaunchMode: "always", Tools: []string{"x"}, ToolCount: 1, Shadows: []string{"bash"}, ToolDefinitions: []contract.ToolDefinition{{Name: "x", Title: "X", SummaryFields: []string{"k"}, Description: "d", Kind: "read", InputSchema: json.RawMessage(`{"type":"object"}`), UIOnly: true, Deferred: true, Approval: contract.ApprovalAlways, ApprovalOverridable: true, Enumerates: true, ChatOutputs: true, Progress: true, Preparation: &contract.ResourcePreparation{Kind: "k", Keys: []string{"a"}}, Shadows: "bash", Execution: &contract.ExecutionDescriptor{Class: "commands", Title: "T", Note: "n", Skills: &contract.ExecutionSkills{ProvidesRuntimeFor: []string{"documents"}}, Profiles: []contract.ExecutionProfile{{ID: contract.FallbackProfile, Title: "Base", Description: "The base environment.", CPUs: 2, MemoryMiB: 2048, DiskMiB: 4096, Tools: []contract.ProfileTool{{Name: "python3", Detail: "3.12", Check: []string{"python3 --version"}}}}}}}}, Skills: []contract.SkillDefinition{{Name: "xlsx", Shadows: "xlsx", Slot: &contract.SlotDefinition{Kind: contract.SlotKindDocuments}}}, SkillShadows: []string{"xlsx"}, UI: &apps.UIView{Entry: "/e", CSS: []string{"/c"}, SDK: contract.VersionRange{Min: 1, Max: 1}, Actions: []apps.ChatActionView{{ID: "a", Label: "A", Labels: map[string]string{"en": "A"}, Icon: "star", PackagedIcon: true, Placement: "composer", Tool: "t", Component: "C"}}, Slots: []apps.SlotView{{ID: "s", Slot: "files.preview", Component: "C", Extensions: []string{"docx"}}}, Renderers: []contract.Renderer{{Kind: "approval-card", Tool: "t", Component: "C"}}, Pages: []string{"p"}, Navigation: []string{"p"}, HomeCommands: []apps.HomeCommandView{{ID: "h", Page: "p", Label: "H", Icon: "star"}}, ModelActions: []contract.ModelAction{{Capability: "FLAG_IMAGE", Page: "p"}}, ChatActions: []string{"a"}, Controls: []string{"network-policy"}, RequestedControls: []string{"network-policy"}}, OAuth: &apps.OAuthView{RequiredScopes: []string{"read"}, OptionalScopes: []string{"write"}}, Admin: &apps.AdminView{CanStart: true, CanStop: true, ManagementURL: "/x", SourceID: "official", Official: true, Signer: "https://example.org/signer", HostOperations: &hostops.RequestSummary{Required: []string{"r"}}}}
-		for name, v := range map[string]any{"apps.App": full, "apps.AdminView": *full.Admin, "apps.OAuthView": *full.OAuth, "apps.UIView": *full.UI, "apps.ChatActionView": full.UI.Actions[0], "apps.SlotView": full.UI.Slots[0], "contract.Renderer": full.UI.Renderers[0], "contract.VersionRange": full.UI.SDK, "contract.ToolDefinition": full.ToolDefinitions[0], "contract.ExecutionDescriptor": *full.ToolDefinitions[0].Execution, "contract.ExecutionSkills": *full.ToolDefinitions[0].Execution.Skills, "contract.SkillDefinition": full.Skills[0], "apps.List": apps.List{Apps: []apps.App{full}}, "apps.Operation": *full.Operation} {
+		setup := apps.Setup{AddonID: "a", Path: "/app/addons/a/welcome", Pending: true, Available: true}
+		for name, v := range map[string]any{"apps.App": full, "apps.AdminView": *full.Admin, "apps.OAuthView": *full.OAuth, "apps.UIView": *full.UI, "apps.ChatActionView": full.UI.Actions[0], "apps.SlotView": full.UI.Slots[0], "contract.Renderer": full.UI.Renderers[0], "contract.VersionRange": full.UI.SDK, "contract.ToolDefinition": full.ToolDefinitions[0], "contract.ExecutionDescriptor": *full.ToolDefinitions[0].Execution, "contract.ExecutionSkills": *full.ToolDefinitions[0].Execution.Skills, "contract.SkillDefinition": full.Skills[0], "apps.List": apps.List{Apps: []apps.App{full}, Setup: &setup}, "apps.Setup": setup, "apps.Operation": *full.Operation} {
 			def, ok := doc.Definitions[name]
 			Expect(ok).To(BeTrue(), name)
 			shape := emitted(v)

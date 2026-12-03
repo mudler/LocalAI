@@ -329,7 +329,7 @@ func ApplyResource(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handler
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		out, e := g.ApplyResource(c.Request().Context(), a, c.Param("resourceId"), r)
+		out, e := g.ApplyResource(pageContext(c, s, a), a, c.Param("resourceId"), r)
 		if e != nil {
 			return resultError(c, e)
 		}

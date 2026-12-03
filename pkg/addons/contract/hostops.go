@@ -45,6 +45,9 @@ const (
 	HostNotFound        = "not_found"
 	HostConflict        = "conflict"
 	HostUnavailable     = "unavailable"
+	// HostNotCommitted answers a change of a registry credential from an
+	// upgrade that has not committed yet. Retry until it succeeds.
+	HostNotCommitted = "not_committed"
 )
 
 // HostCredentialHeader carries the host credential of the incarnation.

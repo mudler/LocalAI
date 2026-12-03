@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpTools "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/addons"
@@ -122,6 +123,9 @@ func (a *Application) newAddonHostOps(m *addons.Manager, limits contract.Limits)
 	in := hostops.NewInFlight()
 	broker := hostops.New(in, addonFeatureCheck(a.authDB), limits)
 	broker.SetAdminCheck(addonAdminCheck(a.authDB))
+	broker.SetSystemAdminCheck(addonSystemAdminCheck(a.authDB, a.AddonOwnershipMode()))
+	broker.DisableSystem(addonSystemRefusal(a.applicationConfig))
+	broker.SetCandidate(m.CandidateGeneration)
 	return &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: a.addonAuthority()}
 }
 
@@ -300,6 +304,35 @@ func addonAdminCheck(db *gorm.DB) func(actor contract.Actor) bool {
 		}
 		return u.Role == auth.RoleAdmin
 	}
+}
+
+// addonSystemAdminCheck answers whether the actor of a live call may run a
+// System operation: an administrator at a host surface (confirmPerson), so
+// never an API key or the credential of a chat turn or an unattended run. This
+// is stricter than the admin routes, which take the role of the account and do
+// not apply the role of an API key. With sign-in off there are no accounts and
+// every request is the one local owner, who is the administrator. With
+// accounts, a local-owner actor names none of them, so it is refused.
+func addonSystemAdminCheck(db *gorm.DB, mode string) func(actor contract.Actor) bool {
+	person := confirmPerson(mode)
+	return func(actor contract.Actor) bool {
+		if !person(actor) {
+			return false
+		}
+		if db == nil {
+			return mode == auth.AddonModeLocalOwner && auth.ValidateLocalOwnerActor(actor) == nil
+		}
+		return mode == auth.AddonModeNamedUser && auth.ValidateAddonActor(context.Background(), db, actor, true) == nil
+	}
+}
+
+// addonSystemRefusal is why this deployment runs no System operation, or "".
+// They change the one node they run on, as the preinstall file does.
+func addonSystemRefusal(c *config.ApplicationConfig) string {
+	if c.Distributed.Enabled || c.Addons.IsFrontend() || c.Addons.DedicatedOwner {
+		return "this operation works on a single node only: it is not available in distributed mode or with separate add-on roles"
+	}
+	return ""
 }
 
 // AddonPolicy is the owner-local resource policy. It is nil on frontends and on

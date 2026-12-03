@@ -1017,6 +1017,8 @@ type brandingResponse struct {
 	LogoURL           string `json:"logo_url"`
 	LogoHorizontalURL string `json:"logo_horizontal_url"`
 	FaviconURL        string `json:"favicon_url"`
+	AccentLight       string `json:"accent_light"`
+	AccentDark        string `json:"accent_dark"`
 }
 
 func (c *Client) GetBranding(ctx context.Context) (*localaitools.Branding, error) {

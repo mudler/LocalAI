@@ -562,7 +562,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "LocalAI를 나에게 맞게 만들기",
+      "title": "{{appName}}를 나에게 맞게 만들기",
       "lede": "채팅에서 말해 보세요. 어시스턴트가 저장하고, 나중에 바꾸거나 되돌릴 수 있어요.",
       "hide": "숨기기",
       "hiddenToast": "예시를 숨겼어요.",
@@ -664,8 +664,8 @@
       "new": "새 기능 알림",
       "newHint": "무언가 처음 나타나면 사이드바에 짧은 “새 기능” 라벨이 표시돼요.",
       "examples": "홈의 예시",
-      "examplesShown": "시도해 볼 것이 남아 있는 동안 홈에 “LocalAI를 나에게 맞게 만들기” 카드가 표시돼요.",
-      "examplesHidden": "“LocalAI를 나에게 맞게 만들기” 카드를 숨겼어요.",
+      "examplesShown": "시도해 볼 것이 남아 있는 동안 홈에 “{{appName}}를 나에게 맞게 만들기” 카드가 표시돼요.",
+      "examplesHidden": "“{{appName}}를 나에게 맞게 만들기” 카드를 숨겼어요.",
       "showExamples": "예시 다시 표시",
       "examplesBack": "예시가 홈에 다시 표시돼요.",
       "dismissed": "어시스턴트가 배운 내용",

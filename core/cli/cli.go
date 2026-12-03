@@ -15,7 +15,7 @@ var CLI struct {
 	Chat            ChatCMD            `cmd:"" help:"Run the built-in terminal agent against a LocalAI server"`
 	Models          ModelsCMD          `cmd:"" help:"Manage LocalAI models and definitions"`
 	Backends        BackendsCMD        `cmd:"" help:"Manage LocalAI backends and definitions"`
-	Addons          AddonsCMD          `cmd:"" help:"Check an add-on zip file and upload it to a running server to install it"`
+	Addons          AddonsCMD          `cmd:"" help:"Check an add-on zip file, upload it to a running server, or export a signed bundle"`
 	Library         LibraryCMD         `cmd:"" help:"Manage the library sources LocalAI reads add-ons, backends and models from"`
 	Plugins         PluginsCMD         `cmd:"" help:"Manage the plugins (Claude Code plugin format) of a running server. For the terminal agent's own plugins, see 'local-ai chat plugin'"`
 	TTS             TTSCMD             `cmd:"" help:"Convert text to speech"`

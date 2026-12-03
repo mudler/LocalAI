@@ -158,7 +158,10 @@
     "unavailable": "Add-ons sind gerade nicht verfügbar. Versuche es gleich noch einmal.",
     "unknownOutcome": "Das Ergebnis konnte nicht bestätigt werden. Prüfe den Status, bevor du es erneut versuchst.",
     "busy": "Der Add-on-Server ist beschäftigt und hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
-    "needsNewerHost": "Dieses Add-on braucht ein neueres LocalAI. Aktualisiere LocalAI und versuche es erneut. Es wurde nichts installiert."
+    "needsNewerHost": "Dieses Add-on braucht ein neueres LocalAI. Aktualisiere LocalAI und versuche es erneut. Es wurde nichts installiert.",
+    "requiredByDeployment": "Dieser Server benötigt dieses Add-on. Es wurde nichts geändert.",
+    "identityChanged": "Diese Datei stammt aus einer anderen Bibliothek, einem anderen Kanal oder von einem anderen Unterzeichner als das Add-on, das auf diesem Server installiert ist oder Daten hat. Deinstallieren Sie es und löschen Sie zuerst seine Daten.",
+    "incompatibleData": "Diese Version kann die Daten nicht lesen, die das Add-on auf diesem Server hat."
   },
   "installed": {
     "disabled": "Aus",
@@ -556,7 +559,8 @@
       "auth": "Melden Sie sich erneut an.",
       "denied": "Nur Administratoren können dies, aus ihrer eigenen Browsersitzung.",
       "network": "Der Add-on-Dienst war nicht erreichbar.",
-      "unavailable": "Der Add-on-Dienst ist nicht verfügbar."
+      "unavailable": "Der Add-on-Dienst ist nicht verfügbar.",
+      "required_by_deployment": "Dieser Server benötigt dieses Add-on. Seine Daten können nur gelöscht werden, wenn sie wiederhergestellt werden müssen."
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "Dieses Add-on möchte Benutzername und Passwort für diese Registrys festlegen:",
+      "title": "Registry-Passwörter"
+    },
     "addonsTitle": "Add-ons",
     "approve": {
       "action": "Freigeben und aktualisieren",
@@ -905,6 +913,7 @@
     "emptyTitle": "Kein Add-on installiert",
     "errors": {
       "approval_required": "Dieses Add-on braucht Host-Zugriff. Gib ihn im Installationsdialog im Browser frei.",
+      "unsigned_not_acknowledged": "Nichts wurde installiert. Prüfen Sie das Add-on erneut und bestätigen Sie, dass Sie ihm vertrauen.",
       "approval_stale": "Das Paket hat sich geändert, seit du es angesehen hast. Prüfe die neue Liste und gib erneut frei.",
       "blocked_by_policy": "Die Administratorrichtlinie blockiert eine Operation, die dieses Add-on braucht. Nichts wurde geändert.",
       "locked_by_deployment": "Der Host-Zugriff ist gesperrt. Du kannst ihn hier nicht ändern.",
@@ -914,6 +923,7 @@
       "revision_conflict": "Der Host-Zugriff hat sich anderswo geändert. Die Seite wurde neu gelesen. Prüfe sie und versuche es erneut."
     },
     "family": {
+      "credentials": "Registry-Zugangsdaten",
       "connector": "Konnektoren",
       "egress": "Netzwerkprüfungen",
       "finetune": "Feintuning",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "Aus Datei installieren",
     "checking": "Die Datei wird geprüft …",
-    "pick": "Eine ZIP-Datei eines Add-ons auswählen",
+    "pick": "Add-on-Zip oder signiertes Bundle auswählen",
     "rejected": "Die Datei wurde nicht akzeptiert.",
     "gone": "Die Datei ist nicht mehr da. Eine Datei bleibt nach dem Hochladen eine Stunde lang erhalten. Lade sie erneut hoch.",
     "installTitle": "{{name}} aus einer Datei installieren?",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} läuft jetzt in Version {{version}}.",
     "unsignedTitle": "Lokale Datei, nicht signiert",
     "unsignedNotice": "Niemand signiert diese Datei, deshalb kann LocalAI nicht erkennen, wer sie erstellt hat. Installiere sie nur, wenn du ihrer Herkunft vertraust.",
+    "unsignedControlAck": "Ich vertraue dieser Datei und möchte ihr diese Kontrolle geben.",
+    "unsignedControlNotice": "Diese Datei ist nicht signiert, daher kann LocalAI nicht erkennen, wer sie erstellt hat. Sie verlangt die Kontrolle über diese Instanz, einschließlich ihrer Zugangsdaten für Downloads.",
     "unsignedShort": "Lokale Datei, nicht signiert",
     "badge": "Lokale Datei, nicht signiert",
     "sourceValue": "Lokale Datei, nicht signiert",
@@ -1060,7 +1072,16 @@
     },
     "progress": "{{name}} wird aus einer Datei installiert. Es läuft im Hintergrund.",
     "failedTitle": "Die Installation von {{name}} aus einer Datei ist fehlgeschlagen",
-    "failedHint": "Die Datei bleibt eine Stunde erhalten. Wählen Sie „Erneut versuchen“, um sie noch einmal zu verwenden."
+    "failedHint": "Die Datei bleibt eine Stunde erhalten. Wählen Sie „Erneut versuchen“, um sie noch einmal zu verwenden.",
+    "signed": {
+      "title": "Signierte Datei",
+      "signer": "Unterzeichner",
+      "issuer": "Angemeldet über",
+      "library": "Adresse der Bibliothek",
+      "official": "Die offizielle LocalAI-Bibliothek",
+      "newLibrary": "Die Signatur wurde geprüft. Sie deckt die Adresse der Bibliothek nicht ab; diese ist eine Angabe der Datei. Dieser Server hat die Bibliothek {{library}} nicht: Eine abgeschlossene Installation fügt sie hinzu. Die Bibliothek liefert dann nur die Add-ons, die Sie aus ihren Dateien installieren, hier deren Updates, die von diesem Unterzeichner kommen müssen. Um sie zu durchsuchen, fügen Sie sie selbst hinzu: Entfernen Sie sie aus den Bibliotheken und fügen Sie sie erneut hinzu.",
+      "knownLibrary": "Die Signatur wurde geprüft. Dieser Server hat die Bibliothek {{library}} bereits; von dort kommen spätere Updates."
+    }
   },
   "notice": {
     "enableFailedTitle": "{{name}} konnte nicht eingeschaltet werden",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} ist aktualisiert.",
       "unknown": "{{name}} ist noch nicht in der Liste. Die Änderung läuft vielleicht noch oder ist fehlgeschlagen: Deine Benachrichtigungen zeigen das Ergebnis."
     }
+  },
+  "required": {
+    "note": "Dieser Server benötigt dieses Add-on. Es kann weder ausgeschaltet noch entfernt werden.",
+    "noPurge": "Dieser Server benötigt dieses Add-on. Seine Daten können nur gelöscht werden, wenn sie wiederhergestellt werden müssen.",
+    "restoreRestarts": "Das Add-on hält für die Wiederherstellung an und startet danach wieder."
+  },
+  "setupPage": {
+    "bar": "Dies ist die Einrichtungsseite dieses {{appName}}-Servers. Sie können sie verlassen und später fertigstellen.",
+    "skip": "Vorerst überspringen"
   }
 }

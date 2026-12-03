@@ -56,6 +56,15 @@
     "help": "Let the UI change host grants although authentication is off. By default they are locked then, because anyone who can reach this server could change them"
   },
   {
+    "flag": "addon-preinstall",
+    "env": [
+      "LOCALAI_ADDON_PREINSTALL"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Absolute path to a JSON file naming add-ons to install at start from signed bundle files, read once at startup. Single node only"
+  },
+  {
     "flag": "addons-backend-library",
     "env": [
       "LOCALAI_ADDONS_BACKEND_LIBRARY"

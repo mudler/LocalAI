@@ -73,6 +73,14 @@ func galleryCandidates(g config.Gallery) []string {
 	return out
 }
 
+// ForgetGalleryFailures lets every source be tried again at once, after a
+// change that can make a refused one answer, such as new credentials.
+func ForgetGalleryFailures() {
+	for _, k := range galleryFailures.Keys() {
+		galleryFailures.Delete(k)
+	}
+}
+
 // inCooldown reports whether a candidate failed recently enough to skip.
 //
 // Exists and Get take the lock separately, so a concurrent Delete between them

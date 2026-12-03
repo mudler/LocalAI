@@ -140,7 +140,7 @@
     "intro": "People you add see it in their own list.",
     "disabled": {
       "title": "Sharing is not available",
-      "text": "This LocalAI runs for one local owner, so there are no other accounts to share with."
+      "text": "This {{appName}} runs for one local owner, so there are no other accounts to share with."
     },
     "add": "Add people",
     "search": "Find a person by name",
@@ -154,7 +154,7 @@
     "granted": "{{name}} now has access.",
     "changed": "{{name}} is now {{role}}.",
     "everyone": "Everyone",
-    "everyoneHelp": "Every account on this LocalAI, including new ones.",
+    "everyoneHelp": "Every account on this {{appName}}, including new ones.",
     "everyoneAdd": "Share with everyone",
     "people": "People with access",
     "loading": "Loading who has access",

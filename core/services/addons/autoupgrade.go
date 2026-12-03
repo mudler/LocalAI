@@ -181,7 +181,16 @@ func (m *Manager) autoUpgradeOne(ctx context.Context, checker *updates.Checker, 
 		var refusal *HostRequirementsRefusal
 		r.HeldForApproval = errors.As(r.Err, &refusal) && !refusal.Blocked()
 		if r.HeldForApproval {
-			m.holdUpgrade(id, st.CandidateVersion, append(slices.Clone(refusal.Summary.MissingRequired), refusal.Summary.MissingOptional...))
+			delta := append(slices.Clone(refusal.Summary.MissingRequired), refusal.Summary.MissingOptional...)
+			if len(refusal.CredentialHosts) > 0 {
+				delta = append(delta, contract.CredentialSetOp)
+			}
+			// A deny rule can leave nothing to grant; the hold still names
+			// what the package asks for.
+			if len(delta) == 0 && refusal.Unacknowledged {
+				delta = slices.Clone(refusal.Summary.DeniedOptional)
+			}
+			m.holdUpgrade(id, st.CandidateVersion, delta)
 		}
 		m.rememberAutoFailure(id, st.CandidateDigest)
 		xlog.Error("Failed to auto-upgrade add-on", "addon", id, "from", st.InstalledVersion, "to", st.CandidateVersion, "error", r.Err)

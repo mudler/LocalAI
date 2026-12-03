@@ -22,13 +22,13 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "Kelola LocalAI melalui obrolan",
-    "description": "Instal model, ganti backend, edit konfigurasi dan periksa status dengan berbicara pada LocalAI.",
+    "title": "Kelola {{appName}} melalui obrolan",
+    "description": "Instal model, ganti backend, edit konfigurasi dan periksa status dengan berbicara pada {{appName}}.",
     "open": "Buka asisten",
-    "tooltip": "Kelola LocalAI melalui obrolan",
+    "tooltip": "Kelola {{appName}} melalui obrolan",
     "noModel": "Pilih model obrolan terlebih dahulu.",
     "startFailed": "Tidak dapat memulai obrolan asisten: {{message}}",
-    "chatTitle": "Asisten LocalAI"
+    "chatTitle": "Asisten {{appName}}"
   },
   "input": {
     "placeholder": "Pesan...",
@@ -85,7 +85,7 @@
       "step3Body": "Mengobrol dengan model Anda langsung dari peramban atau gunakan API.",
       "step4Title": "Siapkan agen Anda",
       "step4Body": "Buat kunci API, lalu hubungkan agen pemrograman: {{agents}}. Panduan mengisi alamat dan kunci untuk Anda.",
-      "step5Title": "Perluas LocalAI dengan add-on",
+      "step5Title": "Perluas {{appName}} dengan add-on",
       "step5Body": "Add-on menambah kemampuan baru. Pasang dari pustaka."
     },
     "browseGallery": "Jelajahi Galeri Model",
@@ -98,7 +98,7 @@
   },
   "connect": {
     "title": "Satu endpoint, semua API",
-    "subtitle": "LocalAI menyediakan API miliknya sendiri yang lengkap — pembuatan gambar & video, depth, deteksi objek, reranking, audio, pengenalan wajah & suara, serta suara realtime melalui WebRTC dan WebSocket. Selain itu, lapisan kompatibilitas drop-in membuat aplikasi apa pun yang dibuat untuk OpenAI, Anthropic, Ollama, atau OpenAI Responses bekerja tanpa perubahan.",
+    "subtitle": "{{appName}} menyediakan API miliknya sendiri yang lengkap — pembuatan gambar & video, depth, deteksi objek, reranking, audio, pengenalan wajah & suara, serta suara realtime melalui WebRTC dan WebSocket. Selain itu, lapisan kompatibilitas drop-in membuat aplikasi apa pun yang dibuat untuk OpenAI, Anthropic, Ollama, atau OpenAI Responses bekerja tanpa perubahan.",
     "nativeTitle": "API native",
     "compatTitle": "Kompatibilitas drop-in",
     "apiReference": "Referensi API lengkap",
@@ -146,7 +146,15 @@
     "appUnavailable": "Aplikasi tidak lagi tersedia.",
     "addonsDownTitle": "Add-on tidak merespons saat ini",
     "addonsDownBody": "{{name}} adalah add-on. Coba lagi sebentar lagi.",
-    "addonsRetry": "Coba lagi"
+    "addonsRetry": "Coba lagi",
+    "setupDownTitle": "Penyiapan tidak tersedia saat ini",
+    "setupDownBody": "{{appName}} tidak dapat membuka halaman penyiapan add-on {{name}}. Anda tetap dapat memakai {{appName}}. Penyiapan belum selesai sampai add-on berjalan.",
+    "setupOpenTitle": "Penyiapan belum selesai",
+    "setupOpenBody": "Add-on {{name}} masih perlu menyiapkan server {{appName}} ini.",
+    "setupRetry": "Coba lagi",
+    "setupAddons": "Buka Add-on",
+    "setupContinue": "Lanjutkan penyiapan",
+    "setupSkip": "Lewati dulu"
   },
   "picker": {
     "aliasOf": "alias dari {{target}}",
@@ -209,7 +217,7 @@
       "remoteNote": "Untuk model remote, pemeriksaan model yang direkomendasikan dan ukuran konteks dilewati."
     },
     "step1Title": "Hubungkan remote",
-    "step1Body": "Pilih jenisnya, lalu periksa apakah LocalAI dapat menjangkaunya.",
+    "step1Body": "Pilih jenisnya, lalu periksa apakah {{appName}} dapat menjangkaunya.",
     "step2Title": "Pilih model",
     "step2Body": "Setiap model yang Anda pilih menjadi model di sini.",
     "done": "{{name}} terhubung. {{count}} model ditambahkan.",

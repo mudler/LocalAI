@@ -455,6 +455,50 @@ itself (registry login, keyless signing, the verification command) is covered by
 policy assertions and by review, not by a live run: running it needs the protected
 environment of the repository.
 
+## Distribution acceptance
+
+`sh scripts/addons/verify.sh distribution-acceptance` is the end-to-end check of
+an add-on that a deployment ships: the preinstall file, the host policy, the
+managed registry credential, the setup page and the install of a bundle file.
+The suite is part of the foundation gate. It builds the server and the fixture
+itself. A binary given in `LOCALAI_DISTRIBUTION_BINARY` must have the build tags
+`auth` and `localai_acceptance_trust`; the suite stops at start when it does not.
+
+What it runs, and what is real:
+
+- **The server** is the real `local-ai` binary of the tree, with accounts on, a
+  preinstall file, a host policy and its own data directory for each scenario.
+  The manager, the broker, the grants and the credential store are not replaced.
+- **The add-on** is the protocol fixture (`tests/addons/fixture/cmd`) in its
+  `distro` mode, packaged as `fixture-distro`. It sets the brand at start, reads
+  a key file when one is present, and takes the key from a read tool that its
+  setup page calls. It then calls `credentials.set`, `backends.install` and
+  `setup.complete` as background host calls.
+- **The registry** is an OCI registry on loopback that answers only with basic
+  authentication. It holds the add-on library, the release images and a backend
+  image. The server reaches it through an HTTPS proxy that the suite controls,
+  under a test host name, with a certificate of a test authority.
+- **The network** is a network namespace with only a loopback interface. The
+  test binary starts itself again in a new user and network namespace, and the
+  servers, the registry and the proxy run in it. For an offline boot the proxy
+  also refuses every host, so the machine has no route out. User namespaces
+  must be allowed without privilege: on Ubuntu 24.04 run
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, and in a
+  container use `--security-opt seccomp=unconfined`. The CI job does the first.
+- **The signatures** come from the test Sigstore authority of
+  `tests/addons/fixtures/signing`. A seed is checked against the trusted root of
+  the preinstall file, as in production. Library installs and signed uploads
+  check against public Sigstore in production; the suite builds the server with
+  the tag `localai_acceptance_trust`, which reads the test trusted root from
+  `LOCALAI_ACCEPTANCE_TRUSTED_ROOT` instead. A release build never has the tag:
+  a spec of `pkg/oci/cosignverify` fails when a build or release file names it.
+  A binary with the tag logs a warning that starts with `TEST BUILD` when it
+  replaces the trust, and the suite checks that the warning is there.
+- **The backend** is a small image with a `run.sh`. The suite checks that it is
+  installed; it never runs a model.
+- **The setup page** is driven by the request that its page sends, not by a
+  browser.
+
 ## Tables acceptance
 
 `sh scripts/addons/verify.sh tables-acceptance` is the end-to-end acceptance of the

@@ -7,7 +7,7 @@
     "thinking": "Pensando..."
   },
   "header": {
-    "manageModeTooltip": "Este chat puede instalar modelos, editar configuraciones y administrar backends hablando con LocalAI.",
+    "manageModeTooltip": "Este chat puede instalar modelos, editar configuraciones y administrar backends hablando con {{appName}}.",
     "modelInfo": "Información del modelo",
     "chatSettings": "Ajustes del chat",
     "modelInfoTitle": "Información del modelo: {{model}}",
@@ -29,7 +29,7 @@
     "title": "Ajustes del chat",
     "manageMode": "Modo administración",
     "serverKept": "El servidor guarda este chat. Su modelo y su agente se fijan al empezar.",
-    "manageModeOn": "Este chat tiene las herramientas de gestión de LocalAI. Usa /assistant para iniciar otro.",
+    "manageModeOn": "Este chat tiene las herramientas de gestión de {{appName}}. Usa /assistant para iniciar otro.",
     "agent": "Agente",
     "agentHelp": "Este chat usa el agente {{name}}: sus instrucciones y solo las herramientas que concede.",
     "editAgent": "Editar agente",
@@ -47,7 +47,7 @@
     }
   },
   "empty": {
-    "manageTitle": "Administra LocalAI chateando",
+    "manageTitle": "Administra {{appName}} chateando",
     "manageText": "Pide instalar modelos, cambiar backends, editar configuraciones o consultar el estado. El asistente resumirá las acciones y esperará tu confirmación antes de cambiar nada.",
     "startTitle": "Inicia una conversación",
     "readyText": "Listo para chatear con {{model}}",
@@ -240,7 +240,7 @@
     "fixed": "El agente de este chat"
   },
   "assistant": {
-    "chatTitle": "Asistente de LocalAI"
+    "chatTitle": "Asistente de {{appName}}"
   },
   "slash": {
     "delete": {
@@ -248,7 +248,7 @@
       "desc": "Eliminar esta conversación"
     },
     "assistant": {
-      "desc": "Iniciar un chat que puede gestionar LocalAI"
+      "desc": "Iniciar un chat que puede gestionar {{appName}}"
     },
     "settings": {
       "desc": "Modo enfoque, agente e información del modelo"
@@ -930,7 +930,7 @@
     },
     "setup": {
       "title": "Configurar Live",
-      "description": "Live necesita un modelo que convierta tu voz en texto y otro que hable. Ambos se ejecutan en esta instancia de LocalAI.",
+      "description": "Live necesita un modelo que convierta tu voz en texto y otro que hable. Ambos se ejecutan en esta instancia de {{appName}}.",
       "part": {
         "stt": "Voz a texto",
         "tts": "Voz"
@@ -1010,7 +1010,7 @@
     "level": {
       "local": {
         "label": "Solo local",
-        "summary": "Todo lo de este chat se queda en este servidor LocalAI."
+        "summary": "Todo lo de este chat se queda en este servidor {{appName}}."
       },
       "tools": {
         "label": "Herramientas hacia fuera",
@@ -1073,13 +1073,13 @@
       "mcpDetail": "Sus herramientas pueden enviar datos a otros servicios.",
       "helperMedia": "Las herramientas de imagen y audio usan un modelo no local",
       "helperCollections": "La búsqueda en colecciones usa un modelo no local",
-      "clientTools": "Herramientas cliente de LocalAI",
+      "clientTools": "Herramientas cliente de {{appName}}",
       "clientToolsDetail_one": "Pueden llamar a {{count}} modelo que pasa por un proxy",
       "clientToolsDetail_many": "Pueden llamar a {{count}} modelos que pasan por un proxy",
       "clientToolsDetail_other": "Pueden llamar a {{count}} modelos que pasan por un proxy",
       "savedAgents": "Agentes guardados",
       "savedAgentsDetail": "Trabajan con su propio modelo y sus propias herramientas.",
-      "adminTools": "Herramientas de administración de LocalAI",
+      "adminTools": "Herramientas de administración de {{appName}}",
       "adminToolsDetail": "Pueden descargar modelos y backends.",
       "unknownGroup": "Herramientas: {{group}}",
       "unknownGroupDetail": "No se sabe adónde se conectan estas herramientas.",

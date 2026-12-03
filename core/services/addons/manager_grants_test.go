@@ -185,7 +185,7 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		It("stages exactly the proxy check and audit until the install completes", func() {
 			ops := planned()
 			Expect(ops).To(Equal([]string{"egress.audit", "egress.check"}))
-			Expect(m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, ops, "")).To(Succeed())
+			Expect(m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, ops, nil, "")).To(Succeed())
 			Expect(g.staged["i1"].Generation).To(Equal(uint64(1)))
 			allowed, _ := g.Allows("sandbox", "egress.check")
 			Expect(allowed).To(BeFalse())
@@ -251,7 +251,7 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		It("refuses to stage anything but the verified defaults when locked", func() {
 			m.LockHostGrants()
 			_ = planned()
-			err := m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, []string{"workspace.admin"}, "")
+			err := m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, []string{"workspace.admin"}, nil, "")
 			var refusal *HostRequirementsRefusal
 			Expect(errors.As(err, &refusal)).To(BeTrue())
 			Expect(g.staged).To(BeEmpty())
@@ -436,6 +436,32 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(g.stagedOps("i2")).To(Equal([]string{"workspace.materialize"}))
 		st, _ := r.m.Status(ctx, "sample")
 		Expect(r.m.requests(st.Generations[0].Receipt).DeniedOptional).To(Equal([]string{"egress.check"}))
+	})
+
+	// The candidate calls the host while the manager still holds its lock.
+	It("knows the generation of an upgrade as not committed until it is", func() {
+		r := newUpdateRig(true)
+		newGrantSim(r.m)
+		v1 := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: v1.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		v2 := publish(r, []string{"workspace.materialize"}, nil, "b")
+		var during []bool
+		var operation string
+		watched := WithInstallProgress(ctx, func(p InstallProgress) {
+			if p.Phase != InstallPhaseStarting {
+				return
+			}
+			op, _, next := r.m.CandidateGeneration("sample", 2)
+			_, _, current := r.m.CandidateGeneration("sample", 1)
+			operation, during = op, []bool{next, current}
+		})
+		_, e = r.m.Submit(watched, actor, LifecycleCommand{OperationID: "u1", AddonID: "sample", Action: "upgrade", ExpectedDigest: v1.Digest, CandidateDigest: v2.Digest})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(during).To(Equal([]bool{true, false}))
+		Expect(operation).To(Equal("u1"))
+		_, _, left := r.m.CandidateGeneration("sample", 2)
+		Expect(left).To(BeFalse())
 	})
 
 	It("holds an upgrade that needs more required operations while the old version stays", func() {

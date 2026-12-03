@@ -434,7 +434,7 @@
     },
     "consent": {
       "title": "이 명령을 이 컴퓨터에서 실행할까요?",
-      "body": "명령은 격리 없이 이 컴퓨터에서 실행됩니다. LocalAI가 읽을 수 있는 파일을 읽고 인터넷과 사용자 네트워크에 접속할 수 있습니다.",
+      "body": "명령은 격리 없이 이 컴퓨터에서 실행됩니다. {{appName}}가 읽을 수 있는 파일을 읽고 인터넷과 사용자 네트워크에 접속할 수 있습니다.",
       "once": "한 번 실행",
       "always": "이 인스턴스에서 항상",
       "deny": "실행 안 함",
@@ -464,8 +464,8 @@
       "changes": "제안된 변경",
       "memory": "메모리",
       "history": "이전 대화",
-      "localai_client": "LocalAI 클라이언트",
-      "localai_admin": "LocalAI 관리"
+      "localai_client": "{{appName}} 클라이언트",
+      "localai_admin": "{{appName}} 관리"
     },
     "builtinBy": "{{tools}} · 기본 제공",
     "onDemand": "필요할 때 불러옴",

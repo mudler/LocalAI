@@ -246,7 +246,7 @@ writes keep the operation identity and outcome-unknown rule of the lifecycle act
 | `catalog-search` | read | `text`, `kind` (`addon` by default, `backend` or `all`), `sourceId`, `offset`, `limit` (at most 100) | `{releases, total, failed}`; only releases for the owner's configured target platform are listed, and `total` counts that set. `failed` is present when a library could not be read (see below) |
 | `catalog-details` | read | request `addonId`; `sourceId`, `version` | `{release, installed}`; `installed` is `null` or `{version, generation, enabled}` |
 | `catalog-sources` | read | none | `{sources}`; each source has `refresh` once the owner fetched it |
-| `addons-installed` | read | none | `{addons}`, the installed view below |
+| `addons-installed` | read | none | `{addons}`, the installed view below; `preinstallFailures` when entries of a [preinstall file]({{% relref "/addons/install-and-update#preinstall-add-ons" %}}) failed |
 | `catalog-source-save` | write | one source: `id`, `name`, `url`, `enabled`, `policy`, `authReference`; `removed: true` deletes it | the stored source |
 | `catalog-source-refresh` | write | `sourceId` | `{sourceId, count, checkedAt, lastSuccess}` |
 | `upgrade` | write | `sourceId`, `version` | the operation status |
@@ -296,6 +296,9 @@ never reads a failed check as current. See
 [Update detection and upgrade](#update-detection-and-upgrade). Process output is not
 collected in this release, so the page has no log view; the `state` and `restarts` fields
 are the health evidence it shows.
+
+An add-on that the [preinstall file]({{% relref "/addons/install-and-update#required-add-ons" %}}) requires
+cannot be turned off, removed or purged.
 
 Uninstalling stops the addon and removes its package from use. Its data, identity and
 grants are kept, so a later install of the same addon picks them up. The page says so
@@ -386,7 +389,8 @@ Add-ons without data keep the plain upgrade and start the candidate as before.
 ### Restore
 
 `POST /api/addons/{id}/recovery/restore` restores one backup. The add-on must not be
-running, and the request carries the add-on ID typed as `confirm`. The backup must
+running, except a [required add-on]({{% relref "install-and-update#required-add-ons" %}}) that is
+on, which LocalAI stops for the restore and starts again. The request carries the add-on ID typed as `confirm`. The backup must
 belong to the add-on named in the route: a backup of another add-on is refused with
 `invalid_request` before anything is touched. The backup is verified before anything changes. Its files are staged beside the data and swapped in
 atomically; the data they replace stays as a recovery copy, named `previous-<id>`, until
@@ -433,7 +437,10 @@ recorded before it starts and finished by the owner after a crash. It touches no
 add-on and removes the owner's records of the add-on's resources only when `data` is in
 the scope. Purging the data also removes the OAuth client an administrator approved for
 the add-on. An uninstall keeps that client, so a reinstall needs no new approval.
-Purging the data clears `needs-recovery`.
+Purging the data clears `needs-recovery`. A purge of a
+[required add-on]({{% relref "install-and-update#required-add-ons" %}}) is refused with
+`required_by_deployment`, except a purge of its data only while it needs recovery. The
+add-on does not have to be off for that purge.
 
 ### Routes and rules
 

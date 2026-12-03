@@ -117,14 +117,24 @@ type HostOps struct {
 }
 
 // wants reports whether the add-on gets a host operation endpoint.
-func (h *HostOps) wants(id string, declared *contract.HostOperations) bool {
-	if h == nil || h.Broker == nil || h.InFlight == nil || h.Authority == nil {
+func (h *HostOps) wants(id string, declared *contract.HostOperations, auth hostops.Authority) bool {
+	if h == nil || h.Broker == nil || h.InFlight == nil || auth == nil {
 		return false
 	}
 	if declared != nil && len(declared.Required)+len(declared.Optional) > 0 {
 		return true
 	}
-	return h.Authority.Entitled(id)
+	return auth.Entitled(id)
+}
+
+// authorityFor is the Authority of one incarnation. It answers for the package
+// that was launched, so the old process during an upgrade and the candidate
+// never use each other's privileged grants.
+func (h *HostOps) authorityFor(pkg packages.PackageReceipt) hostops.Authority {
+	if h == nil {
+		return nil
+	}
+	return hostops.ForPackage(h.Authority, pkg.HostPackage())
 }
 
 type Registration struct {
@@ -391,7 +401,8 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	var hostListener net.Listener
 	var hostCredential string
 	hostReady := false
-	if s.config.HostOps.wants(pkg.Manifest.ID, pkg.Manifest.Capabilities.HostOperations) {
+	hostAuthority := s.config.HostOps.authorityFor(pkg)
+	if s.config.HostOps.wants(pkg.Manifest.ID, pkg.Manifest.Capabilities.HostOperations, hostAuthority) {
 		hostListener, e = net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 		if e != nil {
 			return nil, failed(StageHostEndpoint, "the host operation endpoint cannot listen: "+reasonOf(e))
@@ -601,7 +612,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 			return nil, failed(StageRandomSource, "the host credential equals the add-on credential")
 		}
 		c.inflight = s.config.HostOps.InFlight
-		s.serveHostOps(p, hostListener, pkg.Manifest.ID, hostCredential)
+		s.serveHostOps(p, hostListener, pkg.Manifest.ID, hostCredential, hostAuthority)
 	}
 	ident, identityErr := identity(cmd.Process.Pid)
 	ident.Incarnation = r.Incarnation
@@ -722,8 +733,8 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 // serveHostOps serves the host operation channel of one incarnation and
 // stops admission when the process ends. Cleanup drains active requests before
 // releasing correlations; a handler ignoring cancellation cannot block terminate.
-func (s *Supervisor) serveHostOps(p *process, l net.Listener, id, credential string) {
-	endpoint := s.config.HostOps.Broker.EndpointForRuntime(id, credential, s.config.HostOps.Authority, p.registration.Generation, p.registration.Incarnation)
+func (s *Supervisor) serveHostOps(p *process, l net.Listener, id, credential string, auth hostops.Authority) {
+	endpoint := s.config.HostOps.Broker.EndpointForRuntime(id, credential, auth, p.registration.Generation, p.registration.Incarnation)
 	srv := &http.Server{Handler: endpoint, ReadHeaderTimeout: 5 * time.Second, MaxHeaderBytes: 16 << 10}
 	go func() { _ = srv.Serve(l) }()
 	go func() {

@@ -78,7 +78,19 @@ func (r *Recovery) PurgeOp(ctx context.Context, actor Actor, reqOp, addonID stri
 	if err != nil {
 		return PurgeReceipt{}, err
 	}
-	if info.Running || (info.Installed && info.Enabled) {
+	// A required add-on gives up its data only when that data needs recovery:
+	// with no usable backup nothing else gets it running again. Backups and
+	// recovery copies stay. This comes before the running check, since "stop it
+	// first" is not possible here.
+	if info.Required {
+		st, serr := r.loadState(addonID)
+		if serr != nil {
+			return PurgeReceipt{}, serr
+		}
+		if st.State != StateNeedsRecovery || scope.Backups || scope.RecoveryCopies {
+			return PurgeReceipt{}, ErrRequired
+		}
+	} else if info.Running || (info.Installed && info.Enabled) {
 		return PurgeReceipt{}, ErrAddonRunning
 	}
 	if _, busy := r.loadJournal(addonID); busy {
@@ -100,7 +112,17 @@ func (r *Recovery) PurgeOp(ctx context.Context, actor Actor, reqOp, addonID stri
 	if err != nil {
 		return PurgeReceipt{}, err
 	}
-	defer q.Release()
+	purged := false
+	defer func() {
+		// Nobody can turn a required add-on on and off to start it again.
+		if purged && info.Required {
+			dctx, stop := r.detached(ctx)
+			defer stop()
+			_ = q.Resume(dctx)
+			return
+		}
+		q.Release()
+	}()
 	j := journalRecord{Kind: "purge", Phase: "purging", ID: opID, Op: reqOp, Scope: &scope, Actor: actor.UserID, Started: r.cfg.Now().UTC()}
 	if err = r.saveJournal(addonID, j); err != nil {
 		return PurgeReceipt{}, err
@@ -112,6 +134,7 @@ func (r *Recovery) PurgeOp(ctx context.Context, actor Actor, reqOp, addonID stri
 	if err != nil {
 		return PurgeReceipt{}, err
 	}
+	purged = true
 	w := []string{}
 	if scope.Data {
 		w = append(w, "The data and every share of the add-on are gone and cannot be restored unless a backup is kept.")

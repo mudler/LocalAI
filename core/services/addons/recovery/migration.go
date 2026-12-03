@@ -31,6 +31,18 @@ func CheckCompatible(prev, next packages.PackageReceipt) error {
 	return nil
 }
 
+// CheckSigner adds to CheckCompatible for a signed bundle that names a library
+// the host does not have. Nothing there vouches for the library name, which the
+// signature does not cover, so only the recorded signer shows that the package
+// comes from who made the installed one. Call it for an add-on that is
+// installed or has retained data, with its last receipt.
+func CheckSigner(prev packages.PackageReceipt, next packages.StagedPackage) error {
+	if prev.Manifest.ID != "" && next.UnknownSource() && !prev.SameSigner(next.Receipt()) {
+		return ErrIdentityChanged
+	}
+	return nil
+}
+
 func formatChanged(prev, next packages.PackageReceipt) bool {
 	return next.Manifest.DataFormat.Max != prev.Manifest.DataFormat.Max
 }

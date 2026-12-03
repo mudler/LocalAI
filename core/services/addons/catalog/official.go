@@ -104,6 +104,17 @@ func IsOfficialPackage(sourceID, sourceURL, verification string) bool {
 	return sourceID == OfficialLibraryID && verification == "sha256+sigstore" && isOfficialAddonURL(sourceURL)
 }
 
+// IsOfficialSigner reports whether identity is the signer the shipped add-on
+// library has used: the packaging workflow on master or on a release tag.
+func IsOfficialSigner(identity string) bool {
+	ref, ok := strings.CutPrefix(identity, officialSignerPrefix)
+	if !ok {
+		return false
+	}
+	tag, isTag := strings.CutPrefix(ref, "refs/tags/")
+	return ref == "refs/heads/master" || (isTag && releaseVersionRE.MatchString(tag))
+}
+
 // IsOfficialSource reports whether a library is the official add-on library:
 // it has the official ID and an address that the shipped library has used. The
 // ID alone is not enough, since an administrator names libraries freely.

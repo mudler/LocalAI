@@ -6,7 +6,7 @@ import InstallDialog from './InstallDialog'
 import { describeError, describeOutcome } from './errors'
 
 // Install from a file. The button takes the add-on zip that `make addons-zip`
-// writes; the owner checks it and the person sees the same dialog as for a
+// writes, or a signed bundle; the owner checks it and the person sees the same dialog as for a
 // library entry. The state lives in useFileInstall, which the page keeps above
 // its tabs.
 export default function InstallFromFile({ install }) {

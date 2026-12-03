@@ -384,6 +384,9 @@ type Branding struct {
 	LogoURL           string `json:"logo_url"`
 	LogoHorizontalURL string `json:"logo_horizontal_url"`
 	FaviconURL        string `json:"favicon_url"`
+	// The accent colours an add-on set; empty for the bundled theme.
+	AccentLight string `json:"accent_light,omitempty"`
+	AccentDark  string `json:"accent_dark,omitempty"`
 }
 
 // SetBrandingRequest is the input for set_branding. Both fields are

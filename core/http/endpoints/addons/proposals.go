@@ -2,11 +2,13 @@
 package addons
 
 import (
+	"context"
 	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"gorm.io/gorm"
 )
@@ -43,6 +45,21 @@ type ConfirmRequest struct {
 // In local-owner mode there is no session; rules 2 to 4 still apply and a
 // request that carries any API credential is refused.
 func humanSurface(c echo.Context, s settings, a contract.Actor, id string) bool {
+	return ownTab(c, s, a) && id != "" && c.Request().Header.Get(ConfirmHeader) == id
+}
+
+// pageContext is the context to call an add-on with for this request: marked as
+// an add-on page call when the request comes from a person's own browser tab.
+// Reads of a page name nothing to confirm, so rule 3 does not apply.
+func pageContext(c echo.Context, s settings, a contract.Actor) context.Context {
+	if !ownTab(c, s, a) {
+		return c.Request().Context()
+	}
+	return hostops.WithPageCall(c.Request().Context())
+}
+
+// ownTab is every rule of humanSurface but the confirmation header.
+func ownTab(c echo.Context, s settings, a contract.Actor) bool {
 	h := c.Request().Header
 	for _, name := range []string{"Authorization", "X-Api-Key", "Xi-Api-Key"} {
 		if h.Get(name) != "" {
@@ -61,9 +78,6 @@ func humanSurface(c echo.Context, s settings, a contract.Actor, id string) bool 
 		return false
 	}
 	if !auth.SameOriginFetch(c.Request()) {
-		return false
-	}
-	if id == "" || h.Get(ConfirmHeader) != id {
 		return false
 	}
 	if s.mode == auth.AddonModeLocalOwner {
@@ -108,7 +122,7 @@ func Propose(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		p, e := g.Propose(c.Request().Context(), a, r)
+		p, e := g.Propose(pageContext(c, s, a), a, r)
 		if e != nil {
 			return resultError(c, e)
 		}
@@ -250,7 +264,7 @@ func ConfirmProposal(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handl
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		p, e := g.ConfirmProposal(c.Request().Context(), a, id, r.Digest)
+		p, e := g.ConfirmProposal(pageContext(c, s, a), a, id, r.Digest)
 		if e != nil {
 			return resultError(c, e)
 		}

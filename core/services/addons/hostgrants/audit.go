@@ -15,17 +15,31 @@ import (
 // Audit events. Callers must not put secrets or file paths of the policy in
 // an entry.
 const (
-	AuditGrant           = "grant"
-	AuditRevoke          = "revoke"
-	AuditEdit            = "edit"
-	AuditDenyAdd         = "deny-add"
-	AuditDenyRemove      = "deny-remove"
-	AuditBlanketOn       = "blanket-on"
-	AuditBlanketOff      = "blanket-off"
-	AuditBlanketGrant    = "blanket-grant"
-	AuditRefused         = "refused"
-	AuditReconcileRemove = "reconcile-removed"
-	AuditRestartForGrant = "restart-for-grant"
+	AuditGrant            = "grant"
+	AuditRevoke           = "revoke"
+	AuditEdit             = "edit"
+	AuditDenyAdd          = "deny-add"
+	AuditDenyRemove       = "deny-remove"
+	AuditBlanketOn        = "blanket-on"
+	AuditBlanketOff       = "blanket-off"
+	AuditBlanketGrant     = "blanket-grant"
+	AuditRefused          = "refused"
+	AuditReconcileRemove  = "reconcile-removed"
+	AuditRestartForGrant  = "restart-for-grant"
+	AuditCredentialSet    = "credentials-set"
+	AuditCredentialDelete = "credentials-delete"
+	// The changes of the instance that an add-on asked for.
+	AuditModelInstall   = "model-install"
+	AuditBackendInstall = "backend-install"
+	AuditBackendUpgrade = "backend-upgrade"
+	AuditUpdateSettings = "update-settings"
+	AuditBrandingSet    = "branding-set"
+	AuditBrandingClear  = "branding-clear"
+	AuditSetupComplete  = "setup-complete"
+	AuditSetupReopen    = "setup-reopen"
+	// AuditAcknowledgeUnsigned records who confirmed that they trust an
+	// unsigned package that asks for control of the instance.
+	AuditAcknowledgeUnsigned = "acknowledge-unsigned"
 )
 
 const maxAuditLine = 16 << 10
@@ -46,6 +60,11 @@ type AuditEntry struct {
 	By string `json:"by,omitempty"`
 	// Credential is the kind of credential used, never the credential.
 	Credential string `json:"credential,omitempty"`
+	// Host is the registry host of a credential change.
+	Host string `json:"host,omitempty"`
+	// Target is what a change of the instance was about: a gallery name, or
+	// the new values of the switches.
+	Target string `json:"target,omitempty"`
 	// Reason is the refusal or removal reason, such as not_human_surface,
 	// approval_stale, blocked_by_policy, revision_conflict or
 	// locked_by_deployment.

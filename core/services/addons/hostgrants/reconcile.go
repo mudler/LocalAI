@@ -62,9 +62,21 @@ func PlanReconcile(snap Snapshot, in ReconcileInput) (Patch, []Removal) {
 					kept = append(kept, op)
 				} else {
 					dropped = append(dropped, op.Name)
+					if op.Replaced != nil && in.OperationCompleted(op.Replaced.OperationID) {
+						kept = append(kept, *op.Replaced)
+					}
 				}
 			}
+			pending := entry.CredentialOperationID != "" && !in.OperationCompleted(entry.CredentialOperationID)
+			if pending {
+				entry = entry.withPreviousCredentials()
+			}
 			switch {
+			case len(dropped) == 0 && pending:
+				restored := entry
+				patch.Addons[id] = &restored
+				removals = append(removals, Removal{AddonID: id, Reason: RemovedOperationIncomplete})
+				continue
 			case len(dropped) == 0:
 			case len(kept) == 0:
 				reason = RemovedOperationIncomplete

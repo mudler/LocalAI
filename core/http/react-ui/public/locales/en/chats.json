@@ -696,8 +696,8 @@
       "changes": "Suggested changes",
       "memory": "Memory",
       "history": "Past chats",
-      "localai_client": "LocalAI client",
-      "localai_admin": "LocalAI admin"
+      "localai_client": "{{appName}} client",
+      "localai_admin": "{{appName}} admin"
     },
     "builtinBy": "{{tools}} · built-in",
     "onDemand": "Loaded on demand",
@@ -754,7 +754,7 @@
     },
     "consent": {
       "title": "Run this command on this machine?",
-      "body": "Commands run on this machine with no isolation. They can read files that LocalAI can read and reach the internet and your network.",
+      "body": "Commands run on this machine with no isolation. They can read files that {{appName}} can read and reach the internet and your network.",
       "once": "Run once",
       "always": "Always on this instance",
       "deny": "Don't run",

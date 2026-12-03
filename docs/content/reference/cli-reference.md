@@ -75,6 +75,7 @@ Application shutdown has no context parameter; work that ignores cancellation ca
 | `--addons-carrier-dir` | | Directory with the carrier key set from `local-ai util addons-carrier-keys`. Required for the `owner` and `frontend` roles | `$LOCALAI_ADDONS_CARRIER_DIR` |
 | `--addons-enabled` | `true` | Run the add-on owner. `--addons-enabled=false` turns add-ons off completely. See [The addons feature gate]({{% relref "/addons/contract-reference/owner#the-addons-feature-gate" %}}) | `$LOCALAI_ADDONS_ENABLED` |
 | `--addons-ownership-mode` | `local-owner` without authentication, `named-user` with it | `named-user` gives each account its own access to add-ons; `local-owner` makes every caller share one owner | `$LOCALAI_ADDONS_OWNERSHIP_MODE` |
+| `--addon-preinstall` | | Absolute path to a JSON file of add-ons to install at start from signed bundles. Single node only. See [Preinstall add-ons]({{% relref "/addons/install-and-update#preinstall-add-ons" %}}) | `$LOCALAI_ADDON_PREINSTALL` |
 | `--auto-upgrade-addons` | `false` | Upgrade installed add-ons on their own when a newer version appears in their library | `$LOCALAI_AUTO_UPGRADE_ADDONS` |
 | `--addons-official-library` | `true` | Register the official add-on library on the first start | `$LOCALAI_ADDONS_OFFICIAL_LIBRARY` |
 | `--addons-backend-library` | `true` | Register the backend library on the first start | `$LOCALAI_ADDONS_BACKEND_LIBRARY` |

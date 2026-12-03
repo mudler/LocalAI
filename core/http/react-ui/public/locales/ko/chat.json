@@ -7,7 +7,7 @@
     "thinking": "생각 중..."
   },
   "header": {
-    "manageModeTooltip": "이 채팅은 LocalAI와 대화하여 모델을 설치하고, 구성을 편집하고, 백엔드를 관리할 수 있습니다.",
+    "manageModeTooltip": "이 채팅은 {{appName}}와 대화하여 모델을 설치하고, 구성을 편집하고, 백엔드를 관리할 수 있습니다.",
     "modelInfo": "모델 정보",
     "chatSettings": "채팅 설정",
     "modelInfoTitle": "모델 정보: {{model}}",
@@ -29,7 +29,7 @@
     "title": "채팅 설정",
     "manageMode": "관리 모드",
     "serverKept": "서버가 이 채팅을 보관합니다. 모델과 에이전트는 시작할 때 정해집니다.",
-    "manageModeOn": "이 채팅에는 LocalAI 관리 도구가 있습니다. 다른 채팅은 /assistant로 시작하세요.",
+    "manageModeOn": "이 채팅에는 {{appName}} 관리 도구가 있습니다. 다른 채팅은 /assistant로 시작하세요.",
     "agent": "에이전트",
     "agentHelp": "이 채팅은 에이전트 {{name}}의 지침과 허용된 도구만으로 실행됩니다.",
     "editAgent": "에이전트 편집",
@@ -47,7 +47,7 @@
     }
   },
   "empty": {
-    "manageTitle": "채팅으로 LocalAI 관리",
+    "manageTitle": "채팅으로 {{appName}} 관리",
     "manageText": "모델 설치, 백엔드 전환, 구성 편집 또는 상태 확인을 요청하세요. 어시스턴트가 작업을 요약하고 변경하기 전에 확인을 기다립니다.",
     "startTitle": "대화 시작",
     "readyText": "{{model}}와(과) 채팅할 준비가 되었습니다",
@@ -240,7 +240,7 @@
     "fixed": "이 채팅의 에이전트"
   },
   "assistant": {
-    "chatTitle": "LocalAI 어시스턴트"
+    "chatTitle": "{{appName}} 어시스턴트"
   },
   "slash": {
     "delete": {
@@ -248,7 +248,7 @@
       "desc": "이 대화를 삭제합니다"
     },
     "assistant": {
-      "desc": "LocalAI를 관리할 수 있는 채팅 시작"
+      "desc": "{{appName}}를 관리할 수 있는 채팅 시작"
     },
     "settings": {
       "desc": "집중 모드, 에이전트, 모델 정보"
@@ -928,7 +928,7 @@
     },
     "setup": {
       "title": "Live 설정",
-      "description": "Live에는 말을 텍스트로 바꾸는 모델과 소리 내어 말하는 모델이 하나씩 필요합니다. 두 모델 모두 이 LocalAI 인스턴스에서 실행됩니다.",
+      "description": "Live에는 말을 텍스트로 바꾸는 모델과 소리 내어 말하는 모델이 하나씩 필요합니다. 두 모델 모두 이 {{appName}} 인스턴스에서 실행됩니다.",
       "part": {
         "stt": "음성 인식",
         "tts": "음성"
@@ -1008,7 +1008,7 @@
     "level": {
       "local": {
         "label": "로컬 전용",
-        "summary": "이 채팅의 모든 내용은 이 LocalAI 서버에 남습니다."
+        "summary": "이 채팅의 모든 내용은 이 {{appName}} 서버에 남습니다."
       },
       "tools": {
         "label": "도구가 외부에 연결",
@@ -1069,12 +1069,12 @@
       "mcpDetail": "도구가 다른 서비스로 데이터를 보낼 수 있습니다.",
       "helperMedia": "이미지 및 오디오 도구가 로컬이 아닌 모델을 사용합니다",
       "helperCollections": "컬렉션 검색이 로컬이 아닌 모델을 사용합니다",
-      "clientTools": "LocalAI 클라이언트 도구",
+      "clientTools": "{{appName}} 클라이언트 도구",
       "clientToolsDetail_one": "프록시를 거치는 모델 {{count}}개를 호출할 수 있습니다",
       "clientToolsDetail_other": "프록시를 거치는 모델 {{count}}개를 호출할 수 있습니다",
       "savedAgents": "저장된 에이전트",
       "savedAgentsDetail": "자체 모델과 도구로 작동합니다.",
-      "adminTools": "LocalAI 관리 도구",
+      "adminTools": "{{appName}} 관리 도구",
       "adminToolsDetail": "모델과 백엔드를 다운로드할 수 있습니다.",
       "unknownGroup": "도구: {{group}}",
       "unknownGroupDetail": "이 도구가 어디에 연결되는지 알 수 없습니다.",

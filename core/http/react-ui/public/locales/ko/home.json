@@ -22,13 +22,13 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "채팅으로 LocalAI 관리",
-    "description": "LocalAI와 대화하여 모델을 설치하고, 백엔드를 전환하고, 구성을 편집하고, 상태를 확인하세요.",
+    "title": "채팅으로 {{appName}} 관리",
+    "description": "{{appName}}와 대화하여 모델을 설치하고, 백엔드를 전환하고, 구성을 편집하고, 상태를 확인하세요.",
     "open": "어시스턴트 열기",
-    "tooltip": "채팅으로 LocalAI 관리",
+    "tooltip": "채팅으로 {{appName}} 관리",
     "noModel": "먼저 채팅 모델을 선택하세요.",
     "startFailed": "어시스턴트 채팅을 시작할 수 없습니다: {{message}}",
-    "chatTitle": "LocalAI 어시스턴트"
+    "chatTitle": "{{appName}} 어시스턴트"
   },
   "input": {
     "placeholder": "메시지...",
@@ -85,7 +85,7 @@
       "step3Body": "브라우저에서 바로 모델과 채팅하거나 API를 사용하세요.",
       "step4Title": "에이전트 연결하기",
       "step4Body": "API 키를 만든 뒤 코딩 에이전트를 연결하세요: {{agents}}. 가이드가 주소와 키를 채워 줍니다.",
-      "step5Title": "애드온으로 LocalAI 확장",
+      "step5Title": "애드온으로 {{appName}} 확장",
       "step5Body": "애드온은 새 기능을 추가합니다. 라이브러리에서 설치하세요."
     },
     "browseGallery": "모델 갤러리 둘러보기",
@@ -98,7 +98,7 @@
   },
   "connect": {
     "title": "하나의 엔드포인트, 모든 API",
-    "subtitle": "LocalAI는 이미지 및 비디오 생성, 깊이, 객체 탐지, 리랭킹, 오디오, 얼굴 및 음성 인식, 그리고 WebRTC와 WebSocket을 통한 실시간 음성 등 자체 전체 API를 제공합니다. 여기에 드롭인 호환 계층을 통해 OpenAI, Anthropic, Ollama 또는 OpenAI Responses용으로 만들어진 모든 앱이 수정 없이 작동합니다.",
+    "subtitle": "{{appName}}는 이미지 및 비디오 생성, 깊이, 객체 탐지, 리랭킹, 오디오, 얼굴 및 음성 인식, 그리고 WebRTC와 WebSocket을 통한 실시간 음성 등 자체 전체 API를 제공합니다. 여기에 드롭인 호환 계층을 통해 OpenAI, Anthropic, Ollama 또는 OpenAI Responses용으로 만들어진 모든 앱이 수정 없이 작동합니다.",
     "nativeTitle": "네이티브 API",
     "compatTitle": "드롭인 호환성",
     "apiReference": "전체 API 레퍼런스",
@@ -146,7 +146,15 @@
     "appUnavailable": "앱을 더 이상 사용할 수 없습니다.",
     "addonsDownTitle": "지금 애드온이 응답하지 않습니다",
     "addonsDownBody": "{{name}}은(는) 애드온입니다. 잠시 후 다시 시도하세요.",
-    "addonsRetry": "다시 시도"
+    "addonsRetry": "다시 시도",
+    "setupDownTitle": "지금은 설정을 사용할 수 없습니다",
+    "setupDownBody": "{{appName}}에서 {{name}} 애드온의 설정 페이지를 열 수 없습니다. {{appName}}은(는) 계속 사용할 수 있습니다. 애드온이 실행될 때까지 설정은 완료되지 않습니다.",
+    "setupOpenTitle": "설정이 완료되지 않았습니다",
+    "setupOpenBody": "{{name}} 애드온이 이 {{appName}} 서버에서 할 설정이 남아 있습니다.",
+    "setupRetry": "다시 시도",
+    "setupAddons": "애드온 열기",
+    "setupContinue": "설정 계속하기",
+    "setupSkip": "지금은 건너뛰기"
   },
   "picker": {
     "aliasOf": "{{target}}의 별칭",
@@ -209,7 +217,7 @@
       "remoteNote": "원격 모델은 권장 모델과 컨텍스트 크기 확인을 건너뜁니다."
     },
     "step1Title": "원격 연결",
-    "step1Body": "유형을 고른 뒤 LocalAI가 접속할 수 있는지 확인하세요.",
+    "step1Body": "유형을 고른 뒤 {{appName}}가 접속할 수 있는지 확인하세요.",
     "step2Title": "모델 선택",
     "step2Body": "선택한 모델은 여기에서 하나의 모델이 됩니다.",
     "done": "{{name}}에 연결했습니다. 모델 {{count}}개를 추가했습니다.",

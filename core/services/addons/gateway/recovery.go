@@ -57,6 +57,7 @@ var recoveryFailures = []struct {
 	message string
 }{
 	{recovery.ErrNeedsRecovery, "needs_recovery", http.StatusConflict, "The data needs recovery: restore a verified backup or purge it first"},
+	{recovery.ErrRequired, "required_by_deployment", http.StatusConflict, "This deployment requires the add-on, so only its data can be purged, and only while it needs recovery. Nothing was removed"},
 	{recovery.ErrAddonRunning, "addon_running", http.StatusConflict, "Stop the add-on first"},
 	{recovery.ErrBusy, "busy", http.StatusConflict, "Another recovery operation is running for this add-on"},
 	{recovery.ErrOperationConflict, "operation_conflict", http.StatusConflict, "The operation ID was used for another request; nothing was done"},

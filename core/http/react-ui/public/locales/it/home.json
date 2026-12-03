@@ -22,13 +22,13 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "Gestisci LocalAI chattando",
-    "description": "Installa modelli, cambia backend, modifica configurazioni e controlla lo stato parlando con LocalAI.",
+    "title": "Gestisci {{appName}} chattando",
+    "description": "Installa modelli, cambia backend, modifica configurazioni e controlla lo stato parlando con {{appName}}.",
     "open": "Apri assistente",
-    "tooltip": "Gestisci LocalAI chattando",
+    "tooltip": "Gestisci {{appName}} chattando",
     "noModel": "Scegli prima un modello di chat.",
     "startFailed": "Impossibile avviare la chat dell'assistente: {{message}}",
-    "chatTitle": "Assistente LocalAI"
+    "chatTitle": "Assistente {{appName}}"
   },
   "input": {
     "placeholder": "Messaggio...",
@@ -85,7 +85,7 @@
       "step3Body": "Chatta con il tuo modello dal browser o usa l'API.",
       "step4Title": "Collega i tuoi agenti",
       "step4Body": "Crea una chiave API, poi collega un agente di programmazione: {{agents}}. La guida compila per te indirizzo e chiave.",
-      "step5Title": "Estendi LocalAI con un add-on",
+      "step5Title": "Estendi {{appName}} con un add-on",
       "step5Body": "Gli add-on aggiungono nuove funzioni. Installali dalla libreria."
     },
     "browseGallery": "Sfoglia galleria modelli",
@@ -98,7 +98,7 @@
   },
   "connect": {
     "title": "Un endpoint, ogni API",
-    "subtitle": "LocalAI offre una propria API completa: generazione di immagini e video, profondità, rilevamento oggetti, reranking, audio, riconoscimento del volto e della voce e voce in tempo reale via WebRTC e WebSocket. In più, un livello di compatibilità drop-in fa funzionare senza modifiche qualsiasi app creata per OpenAI, Anthropic, Ollama o OpenAI Responses.",
+    "subtitle": "{{appName}} offre una propria API completa: generazione di immagini e video, profondità, rilevamento oggetti, reranking, audio, riconoscimento del volto e della voce e voce in tempo reale via WebRTC e WebSocket. In più, un livello di compatibilità drop-in fa funzionare senza modifiche qualsiasi app creata per OpenAI, Anthropic, Ollama o OpenAI Responses.",
     "nativeTitle": "API nativa",
     "compatTitle": "Compatibilità drop-in",
     "apiReference": "Riferimento API completo",
@@ -146,7 +146,15 @@
     "appUnavailable": "L’app non è più disponibile.",
     "addonsDownTitle": "I componenti aggiuntivi non rispondono ora",
     "addonsDownBody": "{{name}} è un componente aggiuntivo. Riprova tra un momento.",
-    "addonsRetry": "Riprova"
+    "addonsRetry": "Riprova",
+    "setupDownTitle": "La configurazione non è disponibile al momento",
+    "setupDownBody": "{{appName}} non è riuscito ad aprire la pagina di configurazione del componente aggiuntivo {{name}}. Puoi continuare a usare {{appName}}. La configurazione resta incompleta finché il componente non è in esecuzione.",
+    "setupOpenTitle": "La configurazione non è completa",
+    "setupOpenBody": "Il componente aggiuntivo {{name}} deve ancora completare la configurazione di questo server {{appName}}.",
+    "setupRetry": "Riprova",
+    "setupAddons": "Apri i componenti aggiuntivi",
+    "setupContinue": "Continua la configurazione",
+    "setupSkip": "Salta per ora"
   },
   "picker": {
     "aliasOf": "alias di {{target}}",
@@ -209,7 +217,7 @@
       "remoteNote": "Per i modelli remoti i controlli sul modello consigliato e sulla dimensione del contesto vengono saltati."
     },
     "step1Title": "Connetti un remoto",
-    "step1Body": "Scegli il tipo, poi verifica che LocalAI riesca a raggiungerlo.",
+    "step1Body": "Scegli il tipo, poi verifica che {{appName}} riesca a raggiungerlo.",
     "step2Title": "Scegli i modelli",
     "step2Body": "Ogni modello scelto diventa un modello qui.",
     "done": "{{name}} connesso. Aggiunto {{count}} modello.",

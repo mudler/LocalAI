@@ -124,7 +124,8 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
       // last list keeps it in its own memory.
       async read(signal) {
         const out = await call('/api/addons/apps', { signal })
-        return { apps: Array.isArray(out?.apps) ? out.apps : [] }
+        // `setup` is the setup page, which only administrators are told of.
+        return { apps: Array.isArray(out?.apps) ? out.apps : [], ...(out?.setup ? { setup: out.setup } : {}) }
       },
       async start(id, { operationId, generation }, signal) {
         const out = await call(`/api/addons/apps/${encodeURIComponent(id)}/start`, { method: 'POST', body: { operationId, generation }, signal })

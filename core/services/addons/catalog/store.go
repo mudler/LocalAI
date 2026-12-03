@@ -64,6 +64,7 @@ func (s *Sources) Entries() []Source {
 // again.
 func (s *Sources) AddUser(src Source) error {
 	src.Default, src.Removed = false, false
+	src.FromFile, src.FileAddons = false, nil
 	if src.Kind == "" {
 		src.Kind = KindAddon
 	}

@@ -41,6 +41,16 @@ type Context struct {
 	// journal. A UI entry counts only once its operation completed. Nil
 	// treats every entry as completed.
 	Completed func(operationID string) bool
+	// Package is the library identity (packages.PackageReceipt.LibraryIdentity)
+	// of the package being evaluated. Unlike Identity, which only names the
+	// add-on's storage, it tells two signers apart. Empty means none.
+	Package string
+	// Key is the grant key of the package being evaluated
+	// (packages.PackageReceipt.GrantKey). A stored privileged grant counts only
+	// for the key it was approved for.
+	Key string
+	// CredentialHosts are those the manifest of that package asks for.
+	CredentialHosts string
 	// Registered reports whether the host registers an operation. Nil
 	// registers every name.
 	Registered func(op string) bool
@@ -53,6 +63,14 @@ type Floor struct {
 	Grants map[string][]string
 	// Deny maps an add-on ID, or "*", to deny entries (file and flag).
 	Deny map[string][]string
+	// Bound maps an add-on ID to the library identity its preinstall entry
+	// expects. Without it the floor grants the add-on nothing privileged.
+	Bound map[string]string
+	// CredentialHosts maps an add-on ID to the hosts of its preinstall entry.
+	CredentialHosts map[string][]string
+	// UILocked is set when the UI grant store is locked. Privileged entries
+	// stored earlier then do not count.
+	UILocked bool
 }
 
 // matchDeny reports whether any rule of rules names op for addonID.
@@ -97,7 +115,9 @@ func (f Floor) floorGrants(addonID, op string) bool {
 
 // Decide computes: denied by file or flag, denied in the UI, granted by the
 // floor (prefix), granted by a UI entry (equality, identity checked), else not
-// granted. Deny always wins, whatever else grants the operation.
+// granted. Deny always wins, whatever else grants the operation. A privileged
+// operation additionally needs the bound package for the floor, and for a UI
+// entry an explicit approval and an unlocked store.
 func (f Floor) Decide(doc Snapshot, c Context, addonID, op string) Decision {
 	if denied, why := f.Denied(doc, addonID, op); denied {
 		return Decision{Reason: why}
@@ -105,24 +125,57 @@ func (f Floor) Decide(doc Snapshot, c Context, addonID, op string) Decision {
 	if c.Registered != nil && !c.Registered(op) {
 		return Decision{Reason: ReasonNotGranted}
 	}
+	unbound := ReasonNotGranted
 	if f.floorGrants(addonID, op) {
-		return Decision{Allowed: true, Source: SourceDeployment}
+		if f.deploymentApplies(c, addonID, op) {
+			return Decision{Allowed: true, Source: SourceDeployment}
+		}
+		if f.Bound[addonID] != "" {
+			unbound = ReasonIdentityMismatch
+		}
 	}
 	entry, ok := doc.Grants[addonID]
 	if !ok {
-		return Decision{Reason: ReasonNotGranted}
+		return Decision{Reason: unbound}
 	}
 	i := slices.IndexFunc(entry.Ops, func(g OpGrant) bool { return g.Name == op })
 	if i < 0 {
-		return Decision{Reason: ReasonNotGranted}
+		return Decision{Reason: unbound}
 	}
 	if c.Identity == "" || entry.Identity != c.Identity {
 		return Decision{Reason: ReasonIdentityMismatch}
 	}
-	if c.Completed != nil && !c.Completed(EffectiveOperationID(entry, entry.Ops[i])) {
-		return Decision{Reason: ReasonNotGranted}
+	g := entry.Ops[i]
+	if c.Completed != nil && !c.Completed(EffectiveOperationID(entry, g)) {
+		// Until the replacing operation completes, and if it never does, the
+		// package approved before keeps what it had.
+		if g.Replaced == nil || !c.Completed(EffectiveOperationID(entry, *g.Replaced)) {
+			return Decision{Reason: ReasonNotGranted}
+		}
+		g = *g.Replaced
 	}
-	return Decision{Allowed: true, Source: entry.Ops[i].Source}
+	if Privileged(op) {
+		explicit := false
+		switch g.Source {
+		case SourceInstall, SourceUpgrade, SourceEdit:
+			explicit = true
+		}
+		if !explicit || f.UILocked || g.Key == "" || g.Key != c.Key {
+			return Decision{Reason: ReasonNotGranted}
+		}
+	}
+	return Decision{Allowed: true, Source: g.Source}
+}
+
+// Revoked reports that no source grants op to the add-on any more: a deny
+// rule covers it, or neither the policy file nor the add-on's entry names it.
+// It says nothing of a grant that is named and does not apply now, such as one
+// of a locked UI or of a pending operation. doc must come from a usable store.
+func (f Floor) Revoked(doc Snapshot, addonID, op string) bool {
+	if denied, _ := f.Denied(doc, addonID, op); denied {
+		return true
+	}
+	return !f.floorGrants(addonID, op) && !slices.ContainsFunc(doc.Grants[addonID].Ops, func(g OpGrant) bool { return g.Name == op })
 }
 
 // EffectiveOperationID is the lifecycle operation whose completion makes one
@@ -156,7 +209,7 @@ func (f Floor) Effective(doc Snapshot, c Context, addonID string, candidates []s
 // entry. A narrower deny cannot make this false for a prefix grant, because
 // part of the prefix may stay callable; the per-call check is Decide.
 func (f Floor) Entitled(doc Snapshot, c Context, addonID string) bool {
-	if len(f.Grants[addonID]) > 0 && !denyAll(f.Deny, addonID) && !denyAll(doc.Deny, addonID) {
+	if f.deploymentEntitles(c, addonID) && !denyAll(f.Deny, addonID) && !denyAll(doc.Deny, addonID) {
 		return true
 	}
 	for _, op := range doc.Grants[addonID].Ops {

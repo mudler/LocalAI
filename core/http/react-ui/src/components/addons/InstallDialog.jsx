@@ -11,6 +11,8 @@ import { skillInstallNoticeKey } from '../../utils/chatSkills'
 import { describeInstallRefusal, describeOutcome, lockWords } from './errors'
 import Callout from '../ui/Callout'
 import HostAccessList from './HostAccessList'
+import CredentialHosts from './CredentialHosts'
+import UnsignedTick from './UnsignedTick'
 import { useHostPreview } from './useHostPreview'
 import { approvalBody, installBlock, installBlockWords, needsStep } from './hostGrantsState'
 import { fileAction, fileGate } from './fileInstall'
@@ -53,6 +55,9 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   // own facts and, for an older version, ticks a box first.
   const local = entry ? entry.local : undefined
   const [downgrade, setDowngrade] = useState(false)
+  // The tick of an unsigned package that asks for control. It holds for one
+  // preview, so another file or a new review starts unticked.
+  const [ackedFor, setAckedFor] = useState('')
 
   // A new add-on of a batch is a new question: the person lands on the dialog
   // again, not on a button that is gone. The first question keeps the focus
@@ -64,25 +69,30 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
     shownKey.current = stepKey
     if (stepKey && before) ref.current?.focus()
   }, [stepKey])
+  // Closing the dialog drops the tick, also when the same package comes back.
+  useEffect(() => { setAckedFor('') }, [stepKey])
 
   if (!entry) return null
   const showHost = host.status === 'ready' && needsStep(host.preview)
   const block = host.status === 'ready' ? installBlock(host.preview) : null
+  const needsAck = host.status === 'ready' && host.preview.acknowledgeUnsignedRequired
+  const ackKey = needsAck ? `${entry.key}/${host.preview.nonce}` : ''
+  const acked = needsAck && ackedFor === ackKey
   const gate = local ? fileGate(local, { downgradeTicked: downgrade, locked: Boolean(host.preview && host.preview.locked) }) : { allowed: true }
   const start = () => {
     if (queued) {
       // Every library install carries the approval of its own preview, with or
       // without host operations: the queue refuses an install without one.
-      return onAccept(approvalBody(host.preview, host.ticked, { operationId: newOperationId(), action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version }))
+      return onAccept(approvalBody(host.preview, host.ticked, { operationId: newOperationId(), action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version, acknowledgeUnsigned: acked }))
     }
     if (local) {
       // A file installs only with the approval of this dialog, with or without
       // host operations: the owner refuses a file install that has none.
-      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade })
+      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade, acknowledgeUnsigned: acked })
       return actions.installAndTurnOn(entry, { approval: approval.current, turnOn: !local.installed })
     }
     approval.current = showHost || host.preview?.locked
-      ? approvalBody(host.preview, host.ticked, { action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version })
+      ? approvalBody(host.preview, host.ticked, { action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version, acknowledgeUnsigned: acked })
       : null
     return actions.installAndTurnOn(entry, approval.current ? { approval: approval.current } : {})
   }
@@ -114,7 +124,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         <>
           {step === 'ask' && <Button onClick={onClose} data-autofocus="true">{t('catalog.cancel')}</Button>}
           {step === 'ask' && several && <Button variant="ghost" onClick={onSkip} disabled={sending} data-testid="install-skip">{t('queue.skip')}</Button>}
-          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
+          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed || (needsAck && !acked)} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
           {running && <Button onClick={onClose} data-testid="install-dismiss">{t('catalog.close')}</Button>}
           {running && <Button variant="primary" icon="download" busy disabled>{step === 'install' ? t('flow.installing', { name: entry.title }) : t('flow.turningOn', { name: entry.title })}</Button>}
           {step === 'failed' && <Button onClick={onClose}>{t('catalog.close')}</Button>}
@@ -132,9 +142,28 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
           {local
             ? <p>{t(local.installed ? 'file.confirmBodyUpgrade' : 'file.confirmBody', { version: local.version, name: local.name })}</p>
             : <p>{t(queued ? 'queue.confirmBody' : 'flow.confirmBody', { version: entry.version, library: entry.sourceId })}</p>}
-          {local && (
+          {local && local.signed && (
+            <Callout tone="info" icon="shield" testId="install-signed" title={t('file.signed.title')}>
+              <dl className="dk-kv">
+                <dt>{t('file.signed.signer')}</dt><dd className="ao-wrap" data-testid="install-signer">{local.official ? t('file.signed.official') : local.signer}</dd>
+                <dt>{t('file.signed.issuer')}</dt><dd className="ao-wrap">{local.issuer}</dd>
+                <dt>{t('file.signed.library')}</dt><dd className="ao-wrap" data-testid="install-library-url">{local.libraryUrl}</dd>
+              </dl>
+              <p>{local.newLibrary ? t('file.signed.newLibrary', { library: local.libraryId }) : t('file.signed.knownLibrary', { library: local.libraryId })}</p>
+            </Callout>
+          )}
+          {local && !local.signed && (
             <Callout tone="warn" testId="install-unsigned" title={t('file.unsignedTitle')}>
-              {t('file.unsignedNotice')}
+              {needsAck ? t('file.unsignedControlNotice') : t('file.unsignedNotice')}
+              {needsAck && !host.preview.locked && <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" />}
+            </Callout>
+          )}
+          {!local && needsAck && (
+            <Callout tone="warn" testId="install-unsigned-control">
+              {t('file.unsignedControlNotice')}
+              {host.preview.locked
+                ? <p>{lockWords(host.preview.lockedReason, t)}</p>
+                : <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" />}
             </Callout>
           )}
           {local && host.preview && host.preview.locked && (
@@ -182,6 +211,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               <h3 id="install-host-title" className="ao-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
               <p>{t('hostAccess.stepIntro', { name: entry.title })}</p>
               <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} locked={host.preview.locked} />
+              <CredentialHosts hosts={host.preview.credentialHosts} />
               {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
               {block && (
                 <Callout tone="error" role="alert" testId="hostaccess-blocked">
@@ -198,7 +228,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               <dt>{t('file.facts.addon')}</dt><dd>{local.addonId} {local.version}</dd>
               <dt>{t('file.facts.platform')}</dt><dd>{local.platform}</dd>
               <dt>{t('file.facts.api')}</dt><dd>{local.api.min === local.api.max ? local.api.min : `${local.api.min} - ${local.api.max}`}</dd>
-              <dt>{t('trust.verification')}</dt><dd>{t('file.unsignedShort')}</dd>
+              <dt>{t('trust.verification')}</dt><dd>{local.signed ? t('trust.signatureRequired') : t('file.unsignedShort')}</dd>
             </dl>
           ) : (
             <dl className="dk-kv">

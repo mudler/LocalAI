@@ -84,6 +84,38 @@ For these registries, LocalAI always matches image pulls as `http://<registry>/<
 
 The entry for such a registry needs `allow_insecure: true`, and its `match` must have no scheme or use `http://`. No scheme is recommended, for example `match: 192.168.1.5:5000` with `allow_insecure: true`, because the same entry then also covers downloads that use HTTPS.
 
+## Credentials set by add-ons
+
+An add-on that was given [registry credential operations]({{% relref "/addons/contract-reference/host-operations" %}}#registry-credentials)
+can store a user name and password for named registry hosts. LocalAI keeps them
+in `addon-credentials.yaml` in the data folder (mode `0600`). Do not edit your
+own settings into that file. LocalAI rewrites it.
+
+- Your credentials file wins: when it has an entry for the same scheme, host and
+  path, the add-on's rule is not used. An entry with a longer path also wins for
+  that path.
+- Your docker login wins too: for registry pulls LocalAI asks the docker config
+  first and uses the add-on's rule only when it holds nothing for the registry.
+- A rule applies to `https://` requests only. The user name and password go to
+  the host of the rule and to the other hosts the same add-on may use now, and
+  nowhere else, also not after a redirect.
+- Many registries ask for a token from a separate authentication server. That
+  server must be one of the add-on's hosts too. Otherwise the pull fails with
+  `registry credential withheld from <host>`, which names the host to add.
+- `docker.io`, `index.docker.io` and `registry-1.docker.io` are one registry.
+  Docker Hub takes tokens at `auth.docker.io`, so list that host as well.
+- Registries that LocalAI reaches over plain HTTP (see
+  [Registries on the local network](#registries-on-the-local-network)) never get
+  an add-on's rule, and `credentials.status` reports it as not present.
+- A change applies at once, with no restart. LocalAI reads galleries and add-on
+  libraries again.
+- A damaged file is reported at startup and left as it is. LocalAI starts without
+  these credentials.
+- The `local-ai` commands other than `run` do not read this file.
+- An add-on process runs as the same system user as LocalAI. Install only add-ons
+  that you trust.
+- Only a single node uses this file.
+
 ## What uses the credentials
 
 - Gallery indexes and mirrors (`galleries`, `backend_galleries`), including `github:` URLs and galleries published as `oci://` artifacts.

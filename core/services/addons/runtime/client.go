@@ -295,20 +295,16 @@ func (c *Client) health(ctx context.Context, r Registration) error {
 }
 
 // begin records the envelope of a call for the host operation channel, with
-// the chat the call was made for when ctx carries one (hostops.WithBinding).
-// The binding stays in the host's record: the envelope sent to the add-on is
+// the chat the call was made for when ctx carries one (hostops.WithBinding)
+// whether an add-on page made it (hostops.WithPageCall) and whether it is
+// the apply of a chat's write tool (hostops.WithChatFiles). The record stays
+// in the host's record: the envelope sent to the add-on is
 // the same with or without it. The returned function ends the record.
 func (c *Client) begin(ctx context.Context, env *contract.Envelope) func() {
 	if c.inflight == nil || env == nil {
 		return func() {}
 	}
-	if b, ok := hostops.BindingOf(ctx); ok {
-		if hostops.ChatFilesOf(ctx) {
-			return c.inflight.BeginRuntimeChatFiles(*env, b, c.registration.Incarnation)
-		}
-		return c.inflight.BeginRuntime(*env, b, true, c.registration.Incarnation)
-	}
-	return c.inflight.BeginRuntime(*env, hostops.Binding{}, false, c.registration.Incarnation)
+	return c.inflight.BeginCall(ctx, *env, c.registration.Incarnation)
 }
 func (c *Client) call(ctx context.Context, path string, env *contract.Envelope, in, out any, timeout time.Duration) error {
 	return c.callIn(poolCall, ctx, path, env, in, out, timeout)

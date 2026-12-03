@@ -22,13 +22,13 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "Administra LocalAI chateando",
-    "description": "Instala modelos, cambia backends, edita configuraciones y consulta el estado hablando con LocalAI.",
+    "title": "Administra {{appName}} chateando",
+    "description": "Instala modelos, cambia backends, edita configuraciones y consulta el estado hablando con {{appName}}.",
     "open": "Abrir asistente",
-    "tooltip": "Administra LocalAI chateando",
+    "tooltip": "Administra {{appName}} chateando",
     "noModel": "Elige primero un modelo de chat.",
     "startFailed": "No se pudo iniciar el chat del asistente: {{message}}",
-    "chatTitle": "Asistente de LocalAI"
+    "chatTitle": "Asistente de {{appName}}"
   },
   "input": {
     "placeholder": "Mensaje...",
@@ -85,7 +85,7 @@
       "step3Body": "Chatea con tu modelo desde el navegador o usa la API.",
       "step4Title": "Conecta tus agentes",
       "step4Body": "Crea una clave de API y conecta un agente de programación: {{agents}}. La guía rellena la dirección y la clave por ti.",
-      "step5Title": "Amplía LocalAI con un add-on",
+      "step5Title": "Amplía {{appName}} con un add-on",
       "step5Body": "Los add-ons aportan nuevas capacidades. Instálalos desde la biblioteca."
     },
     "browseGallery": "Explorar galería de modelos",
@@ -98,7 +98,7 @@
   },
   "connect": {
     "title": "Un endpoint, todas las APIs",
-    "subtitle": "LocalAI ofrece su propia API completa: generación de imágenes y vídeo, profundidad, detección de objetos, reranking, audio, reconocimiento facial y de voz, y voz en tiempo real por WebRTC y WebSocket. Además, una capa de compatibilidad directa permite que cualquier app creada para OpenAI, Anthropic, Ollama u OpenAI Responses funcione sin cambios.",
+    "subtitle": "{{appName}} ofrece su propia API completa: generación de imágenes y vídeo, profundidad, detección de objetos, reranking, audio, reconocimiento facial y de voz, y voz en tiempo real por WebRTC y WebSocket. Además, una capa de compatibilidad directa permite que cualquier app creada para OpenAI, Anthropic, Ollama u OpenAI Responses funcione sin cambios.",
     "nativeTitle": "API nativa",
     "compatTitle": "Compatibilidad directa",
     "apiReference": "Referencia completa de la API",
@@ -146,7 +146,15 @@
     "appUnavailable": "La aplicación ya no está disponible.",
     "addonsDownTitle": "Los complementos no responden ahora",
     "addonsDownBody": "{{name}} es un complemento. Inténtalo de nuevo en un momento.",
-    "addonsRetry": "Reintentar"
+    "addonsRetry": "Reintentar",
+    "setupDownTitle": "La configuración no está disponible ahora",
+    "setupDownBody": "{{appName}} no pudo abrir la página de configuración del complemento {{name}}. Puede seguir usando {{appName}}. La configuración queda sin terminar hasta que el complemento se ejecute.",
+    "setupOpenTitle": "La configuración no ha terminado",
+    "setupOpenBody": "El complemento {{name}} aún tiene que configurar este servidor {{appName}}.",
+    "setupRetry": "Reintentar",
+    "setupAddons": "Abrir complementos",
+    "setupContinue": "Continuar la configuración",
+    "setupSkip": "Omitir por ahora"
   },
   "picker": {
     "aliasOf": "alias de {{target}}",
@@ -209,7 +217,7 @@
       "remoteNote": "Con modelos remotos se omiten las comprobaciones del modelo recomendado y del tamaño de contexto."
     },
     "step1Title": "Conecta un remoto",
-    "step1Body": "Elige el tipo y comprueba que LocalAI pueda llegar a él.",
+    "step1Body": "Elige el tipo y comprueba que {{appName}} pueda llegar a él.",
     "step2Title": "Elige modelos",
     "step2Body": "Cada modelo que elijas se convierte en un modelo aquí.",
     "done": "{{name}} conectado. Se añadió {{count}} modelo.",

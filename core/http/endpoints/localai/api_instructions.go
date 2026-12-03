@@ -130,7 +130,7 @@ var instructionDefs = []instructionDef{
 		Name:        "branding",
 		Description: "Whitelabel the instance: configure name, tagline, logo, and favicon",
 		Tags:        []string{"branding"},
-		Intro:       "GET /api/branding is public so the login screen can render the configured logo before authentication. Text fields are saved through POST /api/settings; binary assets (logo, horizontal logo, favicon) use multipart upload at /api/branding/asset/{kind} and are served back from /branding/asset/{kind}.",
+		Intro:       "GET /api/branding is public so the login screen can render the configured logo before authentication. Text fields are saved through POST /api/settings; binary assets (logo, horizontal logo, favicon) use multipart upload at /api/branding/asset/{kind} and are served back from /branding/asset/{kind}. An add-on with the branding.set grant can put a layer under these values; GET /api/branding then also returns accent_light and accent_dark, and a value of the administrator always wins.",
 	},
 	{
 		Name:        "prompt-cache",

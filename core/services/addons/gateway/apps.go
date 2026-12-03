@@ -50,7 +50,7 @@ func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, e
 	if e != nil {
 		return apps.List{}, e
 	}
-	return apps.List{Apps: list}, nil
+	return apps.List{Apps: list, Setup: g.Manager.AppSetup(ctx, a, list)}, nil
 }
 
 // apps forwards the list request to the owner.

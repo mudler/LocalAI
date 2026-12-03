@@ -113,7 +113,7 @@ func addonConfigFor(enabled bool, mode, dataPath string, authEnabled bool, roleF
 	if bad := system.CheckWritable([]system.Folder{{Name: "addons", Path: root}}); len(bad) > 0 {
 		xlog.Error("Add-ons are off: LocalAI cannot write the add-on folder. Give the data folder to the user LocalAI runs as, or run it as its owner, and restart. See "+containerPermissionsDocs,
 			"folder", system.FormatUnwritable(bad), "uid", os.Getuid(), "gid", os.Getgid())
-		return config.AddonConfig{}, nil
+		return config.AddonConfig{Unwritable: true}, nil
 	}
 	transport, address, err := gateway.NewLoopbackCarrierConfig(localAddonOwnerID, root)
 	if err != nil {

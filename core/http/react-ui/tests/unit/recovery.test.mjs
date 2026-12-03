@@ -112,3 +112,16 @@ test('recovery: the client sends the operation as the confirmation header and ty
   assert.equal(calls[2].init.method, 'GET')
   assert.equal(calls[2].init.headers['X-LocalAI-Confirm'], undefined)
 })
+
+test('a required add-on that is on can be restored while it runs', () => {
+  assert.equal(restoreBlocked({ state: 'running', enabled: true, required: true }, {}), '')
+  assert.equal(restoreBlocked({ state: 'failed', enabled: true, required: true }, {}), '')
+})
+
+test('a required add-on is purged of its data only, and only while that data needs recovery', () => {
+  const addon = { enabled: true, state: 'stopped', required: true }
+  const data = { data: true, backups: false, recoveryCopies: false }
+  assert.equal(purgeBlocked(addon, data, { state: 'ready' }), 'required')
+  assert.equal(purgeBlocked(addon, data, { state: 'needs-recovery' }), '')
+  assert.equal(purgeBlocked(addon, { ...data, backups: true }, { state: 'needs-recovery' }), 'required')
+})

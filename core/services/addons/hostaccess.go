@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
@@ -37,7 +38,11 @@ func OfficialReceipt(r packages.PackageReceipt) bool {
 // HostAccessInstalled is an installed add-on as the host access page needs it.
 type HostAccessInstalled struct {
 	AddonID, Title, Version, State, Identity, SourceID string
-	Generation                                         uint64
+	// Package and Key are the library identity and grant key of the installed
+	// package.
+	Key        string
+	Package    string
+	Generation uint64
 	// OperationID is the lifecycle operation that completed the installed
 	// generation.
 	OperationID        string
@@ -86,7 +91,7 @@ func (m *Manager) HostAccessInstalled(ctx context.Context) ([]HostAccessInstalle
 		if !ok || !st.Installed {
 			continue
 		}
-		in := HostAccessInstalled{AddonID: id, Title: id, Version: r.Manifest.Version, Identity: st.Identity, SourceID: r.SourceID,
+		in := HostAccessInstalled{AddonID: id, Title: id, Version: r.Manifest.Version, Identity: st.Identity, SourceID: r.SourceID, Package: r.LibraryIdentity(), Key: r.GrantKey(),
 			Generation: st.Generation, Official: OfficialReceipt(r), State: addonruntime.StateStopped}
 		if u := r.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 			in.Title = u.Title.Default()
@@ -134,8 +139,22 @@ type HostAccessRelease struct {
 	Official, Installed             bool
 	InstallDefaults                 []string
 	// Signer is who signed the package, for a source that is not official.
-	Signer             string
+	Signer string
+	// SignedSourceID is the library a signed file names, empty otherwise. The
+	// approval of that file is held to it.
+	SignedSourceID     string
 	Required, Optional []string
+	// Package is the library identity of the staged package. The index hint
+	// has none: nothing is verified yet.
+	Package string
+	// Key is its grant key.
+	Key string
+	// CredentialHosts are the registry hosts the manifest asks to set
+	// credentials for.
+	CredentialHosts []string
+	// AcknowledgeUnsignedRequired is set for an unsigned package that asks for
+	// control of the instance: its approval needs a separate confirmation.
+	AcknowledgeUnsignedRequired bool
 	// FromIndex says the answer comes from the host operations the library
 	// index lists, with no download. Unpinned says the index gives no digest
 	// (a mutable entry), so Digest is empty. See HostApproval.FromIndex.
@@ -299,6 +318,11 @@ func indexHint(r catalog.Release) (HostAccessRelease, bool) {
 	if r.HostOperations == nil || (r.Digest == "" && !r.Mutable) {
 		return HostAccessRelease{}, false
 	}
+	// What the deployment grants of a privileged operation depends on the
+	// verified signer, which only the package itself can show.
+	if h := r.HostOperations; slices.ContainsFunc(h.Required, hostops.Privileged) || slices.ContainsFunc(h.Optional, hostops.Privileged) {
+		return HostAccessRelease{}, false
+	}
 	out := HostAccessRelease{AddonID: r.ID, Title: r.ID, Version: r.Version, FromIndex: true,
 		SourceFingerprint: sourceFingerprint(r.SourceURL), Official: r.Official && r.Policy.RequireSignature, Signer: r.Signer,
 		Required: slices.Clone(r.HostOperations.Required), Optional: slices.Clone(r.HostOperations.Optional)}
@@ -330,10 +354,12 @@ func (m *Manager) stagePreview(ctx context.Context, r catalog.Release) (HostAcce
 		return HostAccessRelease{}, e
 	}
 	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
-		SourceFingerprint: sourceFingerprint(rc.SourceURL), Official: OfficialReceipt(rc), Signer: rc.Signer}
+		SourceFingerprint: sourceFingerprint(rc.SourceURL), Official: OfficialReceipt(rc), Signer: rc.Signer, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 		out.Title = u.Title.Default()
 	}
 	out.Required, out.Optional = declared(rc)
+	out.CredentialHosts = slices.Clone(rc.Manifest.Capabilities.CredentialHosts)
+	out.AcknowledgeUnsignedRequired = needsUnsignedAck(rc)
 	return out, nil
 }

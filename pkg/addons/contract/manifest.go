@@ -152,7 +152,14 @@ func (r VersionRange) isHostAPI() bool {
 // PrivacyFeatureLevel.
 // Level 16: capabilities.toolDefinitions[].chatFiles (a write tool saves files
 // into the folder of the chat that called it, with workspace.import).
-const HostFeatureLevel uint64 = 16
+// Level 17: capabilities.credentialHosts (the registry hosts that
+// credentials.set may write).
+// Level 18: capabilities.ui.setup (the page an administrator is sent to until
+// the add-on says its setup is done).
+const HostFeatureLevel uint64 = 18
+
+// SetupPageFeatureLevel is the feature level of capabilities.ui.setup.
+const SetupPageFeatureLevel uint64 = 18
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -191,6 +198,12 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if u := m.Capabilities.UI; u != nil && u.Setup != "" {
+		return SetupPageFeatureLevel
+	}
+	if len(m.Capabilities.CredentialHosts) > 0 {
+		return CredentialHostsFeatureLevel
+	}
 	for _, d := range m.Capabilities.ToolDefinitions {
 		if d.ChatFiles {
 			return 16
@@ -390,6 +403,12 @@ type Capabilities struct {
 	// Events declare the event types the add-on reports with the
 	// events.emit host operation (see events.go). Feature level 12.
 	Events []EventDeclaration `json:"events,omitempty"`
+
+	// CredentialHosts are the registry hosts for which the add-on asks to set
+	// a username and password with credentials.set, as host or host:port
+	// names. An administrator's approval of the operation covers these hosts
+	// only. Feature level 17.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
 }
 
 // ResourceTools maps the host's UI-only resource management operations to
@@ -520,6 +539,11 @@ type UI struct {
 	// MainPage is the route the Apps surface opens. It must be one of Pages;
 	// without it the addon has no Open action.
 	MainPage string `json:"mainPage,omitempty"`
+	// Setup is the page an administrator is sent to from the home page until
+	// the add-on calls setup.complete. It must be one of Pages, so it can only
+	// name a page of this add-on, and works only with a setup. grant. Feature
+	// level 18.
+	Setup string `json:"setup,omitempty"`
 	// Icon is a packaged immutable image, never a URL.
 	Icon string `json:"icon,omitempty"`
 	// Glyph is an optional packaged image of the icon's mark alone: one
@@ -658,6 +682,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if m.FeatureLevel > MaxFeatureLevel {
 		return fmt.Errorf("invalid featureLevel")
 	}
+	if e := m.validateCredentialHosts(); e != nil {
+		return e
+	}
 	if used := m.usedFeatureLevel(); m.RequiredFeatureLevel() < used {
 		return fmt.Errorf("the manifest uses a field of feature level %d and must declare featureLevel %d", used, used)
 	}
@@ -737,6 +764,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 		}
 		if !relativePath(u.Entry) || !u.SDK.accepts(h.SDK) || !uniqueIDs(u.Pages) || !uniqueIDs(u.Navigation) {
 			return fmt.Errorf("invalid or incompatible UI")
+		}
+		if u.Setup != "" && !slices.Contains(u.Pages, u.Setup) {
+			return fmt.Errorf("ui.setup must be one of ui.pages")
 		}
 		seen := map[string]bool{u.Entry: true}
 		for _, css := range u.CSS {

@@ -139,7 +139,7 @@
     "intro": "추가한 사람은 자신의 목록에서 볼 수 있습니다.",
     "disabled": {
       "title": "공유를 사용할 수 없습니다",
-      "text": "이 LocalAI는 로컬 소유자 한 명만 사용하므로 공유할 다른 계정이 없습니다."
+      "text": "이 {{appName}}는 로컬 소유자 한 명만 사용하므로 공유할 다른 계정이 없습니다."
     },
     "add": "사람 추가",
     "search": "이름으로 사람 찾기",
@@ -153,7 +153,7 @@
     "granted": "이제 {{name}}이(가) 액세스할 수 있습니다.",
     "changed": "{{name}}은(는) 이제 {{role}}입니다.",
     "everyone": "모든 사람",
-    "everyoneHelp": "새 계정을 포함한 이 LocalAI의 모든 계정입니다.",
+    "everyoneHelp": "새 계정을 포함한 이 {{appName}}의 모든 계정입니다.",
     "everyoneAdd": "모든 사람과 공유",
     "people": "액세스 권한이 있는 사람",
     "loading": "액세스 권한을 불러오는 중",

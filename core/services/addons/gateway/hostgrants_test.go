@@ -5,13 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
+	"github.com/mudler/LocalAI/core/services/addons/uploads"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -24,11 +27,12 @@ type submitRecord struct {
 
 // fakeAccess stands in for the manager: the approval itself runs inside it.
 type fakeAccess struct {
-	mu        sync.Mutex
-	installed []InstalledAccess
-	release   ReleaseAccess
-	submitted []submitRecord
-	submitErr error
+	mu         sync.Mutex
+	installed  []InstalledAccess
+	release    ReleaseAccess
+	submitted  []submitRecord
+	submitErr  error
+	previewErr error
 }
 
 func (f *fakeAccess) HostAccess(context.Context) ([]InstalledAccess, error) {
@@ -40,6 +44,9 @@ func (f *fakeAccess) HostAccess(context.Context) ([]InstalledAccess, error) {
 func (f *fakeAccess) PreviewHostAccess(context.Context, string, string, string) (ReleaseAccess, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.previewErr != nil {
+		return ReleaseAccess{}, f.previewErr
+	}
 	return f.release, nil
 }
 
@@ -165,6 +172,15 @@ var _ = Describe("The host access owner service", func() {
 		preview := func(f *hgFixture) HostGrantsPreviewView {
 			return data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})))
 		}
+		It("answers 404 not_found for an uploaded file that is gone, not an unavailable owner", func() {
+			f := newHGFixture()
+			f.mgr.previewErr = fmt.Errorf("stage: %w", uploads.ErrNotFound)
+			_, err := f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "local-file", AddonID: "newone", Version: strings.Repeat("0", 32)}))
+			var he *HostGrantsError
+			Expect(errors.As(err, &he)).To(BeTrue(), "%v", err)
+			Expect(he.Status).To(Equal(404))
+			Expect(he.Type).To(Equal(HostGrantsNotFound))
+		})
 		It("accepts only the owner's default operations for a no-auth Sandbox install", func() {
 			f := newHGFixture(func(c *HostGrantsConfig) { c.Locked, c.LockedReason = true, LockedNoAuth })
 			f.mgr.release.AddonID = "sandbox"
@@ -292,6 +308,21 @@ var _ = Describe("The host access owner service", func() {
 			Expect(f.mgr.submitted).To(HaveLen(1))
 			Expect(f.mgr.submitted[0].Approval.Ops).To(BeEmpty())
 			Expect(f.mgr.submitted[0].Approval.ReviewedSourceFingerprint).To(Equal(f.mgr.release.SourceFingerprint))
+		})
+		It("holds the approval of a signed file to the reviewed library and signer", func() {
+			f := newHGFixture()
+			f.mgr.release.SignedSourceID, f.mgr.release.SourceFingerprint = "their-library", "reviewed-address"
+			f.mgr.release.Signer, f.mgr.release.Official = "builder@example.invalid", false
+			v := data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "local-file", AddonID: "newone", Version: "file1"})))
+			r := req(v, "i1")
+			r.SourceID, r.Version = "local-file", "file1"
+			_, err := f.svc.Serve(human, admin, call(HostGrantsInstall, "i1", "", r))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(f.mgr.submitted).To(HaveLen(1))
+			ap := f.mgr.submitted[0].Approval
+			Expect(ap.ReviewedSourceID).To(Equal("their-library"))
+			Expect(ap.ReviewedSourceFingerprint).To(Equal("reviewed-address"))
+			Expect(ap.ReviewedSigner).To(Equal("builder@example.invalid"))
 		})
 		It("passes the approval to the manager and answers the operation", func() {
 			f := newHGFixture()

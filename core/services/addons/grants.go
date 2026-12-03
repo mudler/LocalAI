@@ -41,9 +41,14 @@ type GrantStage struct {
 	OperationID string
 	// Action is "install" or "upgrade".
 	Action, Version, Digest, SourceID string
+	// Key is the grant key of the package; privileged operations are bound to it.
+	Key string
 	// Ops are exact operation names, all declared by the verified manifest and
 	// registered by the host, none denied, none already held.
 	Ops []string
+	// CredentialHosts are the registry hosts a person approved with this
+	// operation. The store keeps them with Key, for credentials.set.
+	CredentialHosts []string
 	// ExpectedRevision is the revision of the grants the administrator saw. A
 	// store that finds another revision returns ErrGrantsConflict. Zero means
 	// no claim, as for a blanket grant.
@@ -145,9 +150,15 @@ func (m *Manager) rebuildCompleted() {
 		}
 	}
 	m.identities = map[string]string{}
+	m.packageIdentities = map[string]hostops.Package{}
+	m.enabled = map[string]bool{}
+	m.setupPages = map[string]string{}
 	for id, st := range m.journal.Addons {
 		if st.Installed {
+			m.setupPages[id] = setupPage(st)
 			m.identities[id] = st.Identity
+			m.packageIdentities[id] = hostPackage(st)
+			m.enabled[id] = st.DesiredEnabled
 		}
 	}
 }
@@ -169,11 +180,101 @@ func (m *Manager) noteIdentity(addonID string, st Status) {
 	if m.identities == nil {
 		m.identities = map[string]string{}
 	}
+	if m.packageIdentities == nil {
+		m.packageIdentities = map[string]hostops.Package{}
+	}
+	if m.enabled == nil {
+		m.enabled = map[string]bool{}
+	}
+	m.enabled[addonID] = st.Installed && st.DesiredEnabled
+	if m.setupPages == nil {
+		m.setupPages = map[string]string{}
+	}
 	if st.Installed {
+		m.setupPages[addonID] = setupPage(st)
 		m.identities[addonID] = st.Identity
+		m.packageIdentities[addonID] = hostPackage(st)
 		return
 	}
 	delete(m.identities, addonID)
+	delete(m.packageIdentities, addonID)
+	delete(m.setupPages, addonID)
+}
+
+func setupPage(st Status) string {
+	r, ok := currentReceipt(st)
+	if !ok || r.Manifest.Capabilities.UI == nil {
+		return ""
+	}
+	return r.Manifest.Capabilities.UI.Setup
+}
+
+// SetupPage returns the setup page that the manifest of the installed package
+// declares, or empty. Like TrustedPackage it never takes the manager lock.
+func (m *Manager) SetupPage(addonID string) string {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	return m.setupPages[addonID]
+}
+
+func hostPackage(st Status) hostops.Package {
+	r, ok := currentReceipt(st)
+	if !ok {
+		return hostops.Package{}
+	}
+	return r.HostPackage()
+}
+
+// TrustedPackage returns what privileged grants know of the installed package
+// of an add-on, or zero when it is not installed. Like TrustedIdentity it never takes the manager lock.
+func (m *Manager) TrustedPackage(addonID string) hostops.Package {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	return m.packageIdentities[addonID]
+}
+
+// CredentialPackage is TrustedPackage and whether the add-on is on, as the
+// journal last said. Like it, it never takes the manager lock.
+func (m *Manager) CredentialPackage(addonID string) (hostops.Package, bool) {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	return m.packageIdentities[addonID], m.enabled[addonID]
+}
+
+// candidateGeneration is a generation that runs before its operation commits.
+type candidateGeneration struct {
+	generation            uint64
+	operationID, identity string
+}
+
+func (m *Manager) noteCandidate(addonID string, generation uint64, operationID, identity string) {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	if m.candidates == nil {
+		m.candidates = map[string]candidateGeneration{}
+	}
+	m.candidates[addonID] = candidateGeneration{generation: generation, operationID: operationID, identity: identity}
+}
+
+// CandidateGeneration reports whether this generation of an add-on belongs to
+// an upgrade that has not committed, and which operation and identity it will
+// commit under. A generation that was dropped keeps its number until the next
+// attempt: its process is stopped by then. Like OperationCompleted it never
+// takes the manager lock.
+func (m *Manager) CandidateGeneration(addonID string, generation uint64) (operationID, identity string, ok bool) {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	c, found := m.candidates[addonID]
+	if !found || c.generation != generation {
+		return "", "", false
+	}
+	return c.operationID, c.identity, true
+}
+
+func (m *Manager) forgetCandidate(addonID string) {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	delete(m.candidates, addonID)
 }
 
 // pendingAuthority adds the operations an install or upgrade in flight is
@@ -183,6 +284,17 @@ type pendingAuthority struct {
 	hostops.Authority
 	addonID string
 	extra   []string
+}
+
+// ForPackage implements hostops.PackageScoped.
+func (p pendingAuthority) ForPackage(pkg hostops.Package) hostops.Authority {
+	p.Authority = hostops.ForPackage(p.Authority, pkg)
+	return p
+}
+
+// CredentialScope implements hostops.CredentialScoper.
+func (p pendingAuthority) CredentialScope(addonID string) hostops.CredentialScope {
+	return hostops.CredentialScopeOf(p.Authority, addonID)
 }
 
 func (p pendingAuthority) Allows(addonID, op string) (bool, hostops.Reason) {
@@ -296,8 +408,11 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	}
 	store := m.grantStore()
 	st := m.journal.Addons[r.Manifest.ID]
+	// A preinstalled package gets what the deployment's host policy grants and
+	// nothing more: no first-install default and no blanket approval.
+	_, seeded := seedFrom(ctx)
 	var defaults []string
-	if cmd.Action == "install" && cmd.AddonID == r.Manifest.ID && store != nil && store.InstallDefaultsEnabled() {
+	if !seeded && cmd.Action == "install" && cmd.AddonID == r.Manifest.ID && store != nil && store.InstallDefaultsEnabled() {
 		defaults = firstInstallDefaults(r.Manifest.ID, OfficialReceipt(r), st)
 	}
 	if prev, ok := currentReceipt(st); ok && (store != nil || m.grantsLocked.Load()) {
@@ -315,6 +430,25 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		if cmd.Approval == nil && (prev.SourceID != r.SourceID || prev.Verification != r.Verification ||
 			(m.grantsLocked.Load() && (prev.SourceURL != r.SourceURL || prev.Signer != r.Signer))) {
 			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
+		}
+		// A package of another grant key loses the privileged grants of this
+		// one, so a person must look before it takes its place.
+		if cmd.Approval == nil && st.Installed && prev.GrantKey() != r.GrantKey() &&
+			slices.ContainsFunc(hostops.ForPackage(m.hostAuthority(), prev.HostPackage()).Snapshot(r.Manifest.ID).Operations, hostops.Privileged) {
+			return nil, "", &HostRequirementsRefusal{Summary: s, SourceChanged: true}
+		}
+	}
+	// A release that asks for a credential host the approval does not cover
+	// is held like one that asks for a new operation.
+	if hosts := r.Manifest.Capabilities.CredentialHosts; cmd.Approval == nil && st.Installed && store != nil && !m.grantsLocked.Load() && len(hosts) > 0 {
+		auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())
+		if held, _ := auth.Allows(r.Manifest.ID, contract.CredentialSetOp); held {
+			if scope := hostops.CredentialScopeOf(auth, r.Manifest.ID); !scope.Deployment {
+				missing := slices.DeleteFunc(slices.Clone(hosts), func(h string) bool { return slices.Contains(scope.Hosts, h) })
+				if len(missing) > 0 {
+					return nil, "", &HostRequirementsRefusal{Summary: s, CredentialHosts: missing}
+				}
+			}
 		}
 	}
 	if ap := cmd.Approval; ap != nil {
@@ -346,7 +480,7 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		if store != nil {
 			grant = grantable(cmd.Approval.Ops)
 		}
-	} else if store != nil {
+	} else if store != nil && !seeded {
 		q := BlanketQuery{Receipt: r}
 		q.Required = grantable(s.Required)
 		q.Optional = grantable(s.Optional)
@@ -366,7 +500,35 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 		m.setPending(r.Manifest.ID, nil)
 		return nil, "", refusal
 	}
+	// After admission, so that a deny rule is what the administrator hears of.
+	if needsUnsignedAck(r) && !m.lockedOut(r) && (cmd.Approval == nil || !cmd.Approval.AcknowledgeUnsigned) {
+		m.setPending(r.Manifest.ID, nil)
+		// With no approval nobody was asked yet, as in an unattended upgrade:
+		// that waits for a person instead of failing.
+		if cmd.Approval == nil {
+			return nil, "", &HostRequirementsRefusal{Summary: s, Unacknowledged: true}
+		}
+		return nil, "", &FailureCause{Code: CauseUnsignedNotAcknowledged}
+	}
 	return grant, blanket, nil
+}
+
+// lockedOut reports whether a lock of the UI grants leaves every privileged
+// operation of the package off. There is then no control to confirm, and
+// nobody who could confirm it.
+func (m *Manager) lockedOut(r packages.PackageReceipt) bool {
+	if !m.grantsLocked.Load() {
+		return false
+	}
+	auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())
+	required, optional := declared(r)
+	return !slices.ContainsFunc(append(required, optional...), func(op string) bool {
+		if !hostops.Privileged(op) {
+			return false
+		}
+		held, _ := auth.Allows(r.Manifest.ID, op)
+		return held
+	})
 }
 
 // approvalMatches reports whether an approval covers the verified package: the
@@ -397,15 +559,34 @@ func approvalMatches(a HostApproval, r packages.PackageReceipt) bool {
 	return true
 }
 
-func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor contract.Actor, r packages.PackageReceipt, next Status, grant []string, blanket string) error {
+// approvedCredentialHosts are the hosts this operation's approval covers: the
+// ones of the very package the person reviewed, when it holds or is granted
+// credentials.set. An answer from the library index names no host, and a
+// locked UI approves none.
+func (m *Manager) approvedCredentialHosts(cmd LifecycleCommand, r packages.PackageReceipt, grant []string) []string {
+	ap := cmd.Approval
+	hosts := r.Manifest.Capabilities.CredentialHosts
+	if ap == nil || ap.FromIndex || ap.Digest != r.Digest || m.grantsLocked.Load() || m.grantStore() == nil || len(hosts) == 0 {
+		return nil
+	}
+	if !slices.Contains(grant, contract.CredentialSetOp) {
+		held, _ := hostops.ForPackage(m.hostAuthority(), r.HostPackage()).Allows(r.Manifest.ID, contract.CredentialSetOp)
+		if !held {
+			return nil
+		}
+	}
+	return slices.Clone(hosts)
+}
+
+func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor contract.Actor, r packages.PackageReceipt, next Status, grant, hosts []string, blanket string) error {
 	store := m.grantStore()
-	if store == nil || len(grant) == 0 {
+	if store == nil || len(grant)+len(hosts) == 0 {
 		return nil
 	}
 	stage := GrantStage{
 		AddonID: cmd.AddonID, Identity: next.Identity, Generation: next.Generation + 1,
 		OperationID: cmd.OperationID, Action: cmd.Action, Version: r.Manifest.Version, Digest: r.Digest, SourceID: r.SourceID,
-		Ops: grant, ExpectedRevision: expectedRevision(cmd), Blanket: blanket, Actor: actor,
+		Key: r.GrantKey(), Ops: grant, CredentialHosts: hosts, ExpectedRevision: expectedRevision(cmd), Blanket: blanket, Actor: actor,
 	}
 	var e error
 	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedInstallDefaults(stage, r) {
@@ -495,6 +676,8 @@ func (m *Manager) HostGrantsChangedReport(ctx context.Context) (started, stopped
 	if e := m.check(ctx); e != nil {
 		return nil, nil, e
 	}
+	// A revoke or a new deny rule takes the credentials out of use.
+	m.syncCredentials()
 	if m.uncertain || m.runtimeRecoveryRequired || m.runtime == nil {
 		return nil, nil, nil
 	}

@@ -141,7 +141,10 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 	if err != nil {
 		return RestoreReceipt{}, err
 	}
-	if info.Running {
+	// A required add-on cannot be stopped by a person, so the restore stops it
+	// itself. Otherwise a broken one could never be restored.
+	required := info.Required && info.Enabled
+	if info.Running && !required {
 		return RestoreReceipt{}, ErrAddonRunning
 	}
 	if _, busy := r.loadJournal(addonID); busy {
@@ -183,7 +186,9 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 	defer func() {
 		dctx, stop := r.detached(ctx)
 		defer stop()
-		if finished {
+		// Resume starts nothing while the recovery state blocks the data, so a
+		// required add-on is down after a failure only when its data is unsafe.
+		if finished || required {
 			_ = q.Resume(dctx)
 			return
 		}
@@ -411,6 +416,15 @@ func (r *Recovery) abortRestore(addonID string, j journalRecord, cause error) er
 		if _, err := os.Lstat(j.Staged); err != nil {
 			return fmt.Errorf("restore stopped after the swap: %w", cause)
 		}
+		// The swap renames the data away before it renames the staged copy
+		// in. If it stopped between the two, the data is in the recovery
+		// copy: put it back before anything is marked ready, or the add-on
+		// would start on an empty folder.
+		if err := r.putBack(addonID, j.Prev); err != nil {
+			// The journal stays and the add-on stays blocked; Reconcile
+			// completes the swap from the staged copy.
+			return errors.Join(cause, fmt.Errorf("the data could not be put back: %w", err))
+		}
 	}
 	_ = removeAll(j.Staged)
 	_ = removeAll(j.Staged + ".partial")
@@ -421,6 +435,23 @@ func (r *Recovery) abortRestore(addonID string, j journalRecord, cause error) er
 	_ = r.saveState(addonID, prior)
 	_ = r.clearJournal(addonID)
 	return cause
+}
+
+// putBack renames the recovery copy prev back to the data directory when the
+// data directory is missing. It is a no-op when the data is in place, and an
+// error when neither exists.
+func (r *Recovery) putBack(addonID, prev string) error {
+	data := r.dataDir(addonID)
+	if _, err := os.Lstat(data); err == nil {
+		return nil
+	}
+	if _, err := os.Lstat(prev); err != nil {
+		return fmt.Errorf("%w: no data and no recovery copy", ErrBackupCorrupt)
+	}
+	if err := os.Rename(prev, data); err != nil {
+		return err
+	}
+	return syncPath(filepath.Dir(data))
 }
 
 // finishRestore applies the policy part of a restore and records the end.

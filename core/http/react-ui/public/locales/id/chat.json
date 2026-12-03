@@ -10,7 +10,7 @@
     "toolCalls_other": "{{count}} panggilan alat"
   },
   "header": {
-    "manageModeTooltip": "Obrolan ini dapat menginstal model, mengedit konfigurasi, dan mengelola backend dengan berbicara melalui LocalAI.",
+    "manageModeTooltip": "Obrolan ini dapat menginstal model, mengedit konfigurasi, dan mengelola backend dengan berbicara melalui {{appName}}.",
     "modelInfo": "Info model",
     "chatSettings": "Pengaturan Obrolan",
     "modelInfoTitle": "Info model: {{model}}",
@@ -35,7 +35,7 @@
     "title": "Pengaturan Obrolan",
     "manageMode": "Mode Manajemen",
     "serverKept": "Server menyimpan obrolan ini. Model dan agennya ditetapkan saat dimulai.",
-    "manageModeOn": "Obrolan ini memiliki alat pengelolaan LocalAI. Gunakan /assistant untuk memulai yang lain.",
+    "manageModeOn": "Obrolan ini memiliki alat pengelolaan {{appName}}. Gunakan /assistant untuk memulai yang lain.",
     "agent": "Agen",
     "agentHelp": "Obrolan ini memakai agen {{name}}: instruksinya dan hanya alat yang diizinkannya.",
     "editAgent": "Ubah agen",
@@ -64,7 +64,7 @@
     }
   },
   "empty": {
-    "manageTitle": "Kelola LocalAI dengan obrolan",
+    "manageTitle": "Kelola {{appName}} dengan obrolan",
     "manageText": "Izinkan untuk menginstal model, mengganti backend, mengedit konfigurasi, atau memeriksa status. Asisten akan merangkum tindakan dan menunggu konfirmasi Anda sebelum mengubah apa pun.",
     "startTitle": "Mulai percakapan",
     "readyText": "Siap untuk mengobrol dengan {{model}}",
@@ -288,7 +288,7 @@
     "fixed": "Agen obrolan ini"
   },
   "assistant": {
-    "chatTitle": "Asisten LocalAI"
+    "chatTitle": "Asisten {{appName}}"
   },
   "slash": {
     "delete": {
@@ -296,7 +296,7 @@
       "desc": "Hapus percakapan ini"
     },
     "assistant": {
-      "desc": "Mulai obrolan yang bisa mengelola LocalAI",
+      "desc": "Mulai obrolan yang bisa mengelola {{appName}}",
       "label": "Mode kelola"
     },
     "settings": {
@@ -1052,7 +1052,7 @@
     },
     "setup": {
       "title": "Siapkan Live",
-      "description": "Live membutuhkan satu model untuk mengubah ucapan Anda menjadi teks dan satu model untuk berbicara. Keduanya berjalan di instance LocalAI ini.",
+      "description": "Live membutuhkan satu model untuk mengubah ucapan Anda menjadi teks dan satu model untuk berbicara. Keduanya berjalan di instance {{appName}} ini.",
       "part": {
         "stt": "Ucapan ke teks",
         "tts": "Suara"
@@ -1118,7 +1118,7 @@
     "level": {
       "local": {
         "label": "Hanya lokal",
-        "summary": "Semua isi chat ini tetap di server LocalAI ini."
+        "summary": "Semua isi chat ini tetap di server {{appName}} ini."
       },
       "tools": {
         "label": "Alat menjangkau luar",
@@ -1179,12 +1179,12 @@
       "mcpDetail": "Alatnya dapat mengirim data ke layanan lain.",
       "helperMedia": "Alat gambar dan audio memakai model yang tidak lokal",
       "helperCollections": "Pencarian koleksi memakai model yang tidak lokal",
-      "clientTools": "Alat klien LocalAI",
+      "clientTools": "Alat klien {{appName}}",
       "clientToolsDetail_one": "Alat ini dapat memanggil {{count}} model yang melewati proxy",
       "clientToolsDetail_other": "Alat ini dapat memanggil {{count}} model yang melewati proxy",
       "savedAgents": "Agen tersimpan",
       "savedAgentsDetail": "Agen bekerja dengan model dan alatnya sendiri.",
-      "adminTools": "Alat admin LocalAI",
+      "adminTools": "Alat admin {{appName}}",
       "adminToolsDetail": "Alat ini dapat mengunduh model dan backend.",
       "unknownGroup": "Alat: {{group}}",
       "unknownGroupDetail": "Tujuan koneksi alat ini tidak diketahui.",

@@ -29,6 +29,14 @@ var (
 	ErrForbidden = errors.New("forbidden")
 )
 
+// errNotAllowed is a refusal that is answered as such. A bare ErrForbidden
+// keeps the answer "runtime endpoint closed", on which the callers of the older
+// operations stop; only newer operations use this one.
+var errNotAllowed = fmt.Errorf("%w: not allowed", ErrForbidden)
+
+// errNotCommitted asks the caller to try again after the upgrade committed.
+var errNotCommitted = errors.New("not committed yet")
+
 // Call is what a handler receives. The actor is the one of the live request,
 // never a value from the arguments.
 type Call struct {
@@ -43,12 +51,23 @@ type Call struct {
 	// from the host's own record of it (InFlight), never from the envelope
 	// or the arguments. Both are empty for a request no chat made.
 	ChatID, ChatPrincipal string
-	Actor                 contract.Actor
-	Arguments             json.RawMessage
+	// Actor is zero for an inbound operation and for a System operation that
+	// runs in the background. A handler must then touch nothing of a user.
+	Actor     contract.Actor
+	Arguments json.RawMessage
 	// Lease is set when only a job lease keeps the request live: the call
 	// comes from a background job after the turn that started it ended, so
 	// no person can be asked anything (see InFlight.Lease).
 	Lease bool
+	// Credential is set for the credentials., branding. and setup. operations alone:
+	// the grant key of the package that calls and, for credentials., what it
+	// may write.
+	Credential CredentialScope
+	// Uncommitted is set for the credentials., branding., setup. and instance operations
+	// (answersCandidate), when the caller is the process of an upgrade that
+	// has not committed. Nothing may then be changed. For credentials.,
+	// Credential holds what it will be allowed.
+	Uncommitted bool
 	// ChatFiles is set when the call runs under the apply of a write tool
 	// that declares chatFiles, below the scope of the operation (see
 	// Spec.ChatFiles). ChatID then names the chat of that apply.
@@ -65,6 +84,17 @@ type Handler func(ctx context.Context, call Call) (json.RawMessage, error)
 // arguments.
 const ScopeInbound = "inbound"
 
+const (
+	// backgroundPerAddon bounds the results of background calls the host
+	// remembers for one add-on.
+	backgroundPerAddon = 32
+	// backgroundRunning bounds the non-idempotent System calls one add-on
+	// runs at once with nobody asking. Idempotent ones have their own bound.
+	backgroundRunning = 4
+	// backgroundIDBytes bounds an operation ID that the add-on chose itself.
+	backgroundIDBytes = 256
+)
+
 // Spec declares one host operation. Scope is "read", "apply", "act" or
 // ScopeInbound. Feature is the permission the actor must hold; it is required
 // except for ScopeInbound, which has no actor. Admin marks an operation only an
@@ -73,6 +103,23 @@ type Spec struct {
 	Op, Scope, Feature string
 	Idempotent         bool
 	Admin              bool
+	// System marks an operation of the instance itself, under a privileged
+	// name. It also runs in the background: with no live request, with no
+	// actor, on the grant of the add-on alone. With a live request it needs
+	// an administrator (see SetSystemAdminCheck) on an add-on page (see
+	// WithPageCall) and Feature is not asked. A chat, a paired client and a
+	// job lease never reach it.
+	//
+	// The add-on chooses the operation ID it sends, so it can always make the
+	// background call. The checks of a live call limit what an add-on does
+	// for a person it names truthfully; they do not confine the add-on. The
+	// grant does. An add-on must therefore not make a System call from inside
+	// an action a model started.
+	//
+	// The handler of a System operation must not return a secret or the data
+	// of a person, since the background call reaches it with nobody asking,
+	// and it must write its audit entry with a zero actor too.
+	System bool
 	// Timeout replaces the default for the scope when it is set.
 	Timeout time.Duration
 	// ChatFiles lets an act operation run under one more request: the apply
@@ -95,12 +142,25 @@ type Broker struct {
 	inflight *InFlight
 	has      func(userID, feature string) bool
 	admin    func(actor contract.Actor) bool
-	limits   contract.Limits
-	now      func() time.Time
+	// systemAdmin and systemOff govern the System operations.
+	systemAdmin func(actor contract.Actor) bool
+	systemOff   string
+	// candidate names the operation that has yet to commit a generation.
+	candidate func(addonID string, generation uint64) (operationID, identity string, ok bool)
+	limits    contract.Limits
+	now       func() time.Time
 
 	mu    sync.Mutex
 	specs map[string]Spec
 	done  map[string]*cached
+	// background holds the results of background calls apart from done: a
+	// person's result never answers one, nor the reverse, and IDs the add-on
+	// invents cannot fill the places of the other calls.
+	background map[string]*cached
+	// running counts the non-idempotent background System calls per add-on.
+	running map[string]int
+	// large is held by the one request over the payload limit in progress.
+	large chan struct{}
 	// datasets is set by RegisterEngineDatasets and read by finetune.start.
 	datasets *datasetIndex
 }
@@ -115,7 +175,7 @@ type cached struct {
 // New builds a broker. has answers whether a user holds a feature; a nil has
 // refuses every operation.
 func New(inflight *InFlight, has func(userID, feature string) bool, limits contract.Limits) *Broker {
-	return &Broker{inflight: inflight, has: has, limits: limits, now: time.Now, specs: map[string]Spec{}, done: map[string]*cached{}}
+	return &Broker{inflight: inflight, has: has, limits: limits, now: time.Now, specs: map[string]Spec{}, done: map[string]*cached{}, background: map[string]*cached{}, running: map[string]int{}, large: make(chan struct{}, 1)}
 }
 
 // SetAdminCheck sets the answer to whether an actor is an administrator. It is
@@ -123,6 +183,24 @@ func New(inflight *InFlight, has func(userID, feature string) bool, limits contr
 // broker does not shortcut the local owner. Without it every such operation is
 // refused. It is set once, before the broker serves.
 func (b *Broker) SetAdminCheck(admin func(actor contract.Actor) bool) { b.admin = admin }
+
+// SetSystemAdminCheck sets the answer to whether the person and the
+// credential of a live call may run a System operation. It is apart from the
+// check of SetAdminCheck, which asks the account only: here a limited API key
+// of an administrator must be refused. Without it every live System call is
+// refused. It is set once, before the broker serves.
+func (b *Broker) SetSystemAdminCheck(admin func(actor contract.Actor) bool) { b.systemAdmin = admin }
+
+// DisableSystem refuses every System operation with this message, for a
+// deployment that cannot run them. An empty message leaves them on. It is set
+// once, before the broker serves.
+func (b *Broker) DisableSystem(message string) { b.systemOff = message }
+
+// SetCandidate tells the broker which generations are not committed yet. It
+// is set once, before the broker serves.
+func (b *Broker) SetCandidate(candidate func(addonID string, generation uint64) (operationID, identity string, ok bool)) {
+	b.candidate = candidate
+}
 
 // Register adds an operation. It refuses a duplicate, a malformed name, an
 // unknown scope, a missing feature and a missing handler.
@@ -133,7 +211,7 @@ func (b *Broker) Register(s Spec) error {
 	if s.Scope != "read" && s.Scope != "apply" && s.Scope != "act" && s.Scope != ScopeInbound {
 		return fmt.Errorf("host operation %q: scope must be read, apply, act or %s", s.Op, ScopeInbound)
 	}
-	if s.Handler == nil || (s.Feature == "" && s.Scope != ScopeInbound) {
+	if s.Handler == nil || (s.Feature == "" && s.Scope != ScopeInbound && !s.System) {
 		return fmt.Errorf("host operation %q: feature and handler are required", s.Op)
 	}
 	if s.ChatFiles && s.Scope != "act" {
@@ -141,6 +219,14 @@ func (b *Broker) Register(s Spec) error {
 	}
 	if s.Scope == ScopeInbound && (s.Feature != "" || s.Admin) {
 		return fmt.Errorf("host operation %q: an inbound operation has no actor, so no feature or admin check", s.Op)
+	}
+	if s.System && s.ChatFiles {
+		// A System operation needs a person on an add-on page; the apply of a
+		// chat's write tool is driven by a model and is never one.
+		return fmt.Errorf("host operation %q: a System operation cannot run under the apply of a chat's write tool", s.Op)
+	}
+	if s.System && (!Privileged(s.Op) || s.Scope == ScopeInbound) {
+		return fmt.Errorf("host operation %q: a System operation needs a privileged name and cannot be inbound", s.Op)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -240,17 +326,22 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			refuse(w, http.StatusUnauthorized, contract.HostNoLiveOperation, "credential refused")
 			return
 		}
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, b.limits.PayloadBytes))
+		body, release, err := b.readRequest(w, r, auth, addonID, generation)
+		defer release()
 		if err != nil {
 			var tooBig *http.MaxBytesError
-			if errors.As(err, &tooBig) {
+			if errors.As(err, &tooBig) || errors.Is(err, errRequestTooLarge) {
 				refuse(w, http.StatusRequestEntityTooLarge, contract.HostTooLarge, "request too large")
 				return
 			}
 			refuse(w, http.StatusBadRequest, contract.HostBadRequest, "unreadable request")
 			return
 		}
-		req, err := contract.DecodeHostRequest(body, b.limits.PayloadBytes)
+		req, err := contract.DecodeHostRequest(body, contract.HostRequestLimit(contract.OpBrandingSet, b.limits.PayloadBytes))
+		if int64(len(body)) > b.limits.PayloadBytes && (err != nil || int64(len(body)) > contract.HostRequestLimit(req.Op, b.limits.PayloadBytes)) {
+			refuse(w, http.StatusRequestEntityTooLarge, contract.HostTooLarge, "request too large")
+			return
+		}
 		if err != nil || req.OperationID == "" || !contract.ValidHostOp(req.Op) {
 			refuse(w, http.StatusBadRequest, contract.HostBadRequest, "malformed request")
 			return
@@ -264,6 +355,16 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		if auth == nil {
 			refuse(w, http.StatusForbidden, contract.HostUnknownOp, "operation not allowed")
 			return
+		}
+		// The grants of an upgrade count once it commits, yet its process
+		// already runs. Refusing a credential as the old state says would
+		// tell it "never" where the truth is "not yet". The handlers change
+		// nothing for such a caller.
+		auth, uncommitted := auth, false
+		if answersCandidate(req.Op) && b.candidate != nil {
+			if operationID, identity, ok := b.candidate(addonID, generation); ok {
+				auth, uncommitted = ForPending(auth, operationID, identity), true
+			}
 		}
 		if ok, why := auth.Allows(addonID, req.Op); !ok {
 			if why.Denied() || why == ReasonIdentityMismatch {
@@ -283,12 +384,28 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			b.serveInbound(w, r, spec, addonID, req)
 			return
 		}
-		env, binding, leased, chatFiles, live := b.inflight.lookupLive(addonID, req.OperationID)
+		if spec.System && b.systemOff != "" {
+			refuse(w, http.StatusConflict, contract.HostConflict, b.systemOff)
+			return
+		}
+		got := b.inflight.find(addonID, req.OperationID)
+		env, binding, leased, live, chatFiles := got.env, got.binding, got.leased, got.ok, got.chatFiles
+		// Only an ID the host holds nothing under is a background call. A
+		// request that expired, or that two actors share, is still a request.
+		var credential CredentialScope
+		// Both families bind what they store to the package that calls.
+		if strings.HasPrefix(req.Op, "credentials.") || strings.HasPrefix(req.Op, "branding.") || strings.HasPrefix(req.Op, "setup.") {
+			credential = CredentialScopeOf(auth, addonID)
+		}
+		if !live && spec.System && !got.known {
+			b.serveBackground(w, r, spec, addonID, req, credential, uncommitted)
+			return
+		}
 		if !live {
 			refuse(w, http.StatusForbidden, contract.HostNoLiveOperation, "no live request")
 			return
 		}
-		if leased && !LeaseOps[req.Op] {
+		if leased && (spec.System || !LeaseOps[req.Op]) {
 			refuse(w, http.StatusForbidden, contract.HostScope, "not allowed for a background job")
 			return
 		}
@@ -311,52 +428,159 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		// is not the owner. The list is of exact names, not a prefix, so an
 		// operation that is added under client. later is closed to a client
 		// call until it is named there.
-		if strings.HasPrefix(actor.CredentialID, contract.ClientCredentialPrefix) && !ClientCallOps[req.Op] {
+		if strings.HasPrefix(actor.CredentialID, contract.ClientCredentialPrefix) && (spec.System || !ClientCallOps[req.Op]) {
 			xlog.Info("add-on host operation refused", "addon", addonID, "op", req.Op, "reason", "not an operation of a client call")
 			refuse(w, http.StatusForbidden, contract.HostUnknownOp, "operation not allowed")
 			return
 		}
-		if b.has == nil || (actor.Mode != "local-owner" && !b.has(actor.UserID, spec.Feature)) {
+		if spec.System {
+			// A chat or any other path a model drives could be talked into the
+			// call, so only a person on an add-on page may make it.
+			if !got.page || binding != (Binding{}) {
+				refuse(w, http.StatusForbidden, contract.HostFeature, "administrator on an add-on page required")
+				return
+			}
+			if b.systemAdmin == nil || !b.systemAdmin(actor) {
+				refuse(w, http.StatusForbidden, contract.HostFeature, "administrator required")
+				return
+			}
+		} else if b.has == nil || (actor.Mode != "local-owner" && !b.has(actor.UserID, spec.Feature)) {
 			refuse(w, http.StatusForbidden, contract.HostFeature, "feature not granted")
 			return
 		}
-		if spec.Admin && (b.admin == nil || !b.admin(actor)) {
+		if spec.Admin && !spec.System && (b.admin == nil || !b.admin(actor)) {
 			refuse(w, http.StatusForbidden, contract.HostFeature, "administrator required")
 			return
 		}
-		timeout := b.limits.ReadTimeout
-		if spec.Scope == "apply" {
-			timeout = b.limits.ApplyTimeout
-		}
-		if spec.Timeout > 0 {
-			timeout = spec.Timeout
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 		defer cancel()
 		call := Call{AddonID: addonID, OperationID: req.OperationID, ResourceID: env.Request.ResourceID, Scope: env.Authority.Scope,
-			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, ChatFiles: chatFiles}
+			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, ChatFiles: chatFiles}
 		result, err := b.run(ctx, spec, call)
-		if err != nil {
-			status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
-			switch {
-			case errors.Is(err, ErrForbidden):
-				status, code, msg = http.StatusForbidden, contract.HostNoLiveOperation, "runtime endpoint closed"
-			case errors.Is(err, ErrNotFound):
-				status, code, msg = http.StatusNotFound, contract.HostNotFound, "not found"
-			case errors.Is(err, ErrConflict):
-				status, code, msg = http.StatusConflict, contract.HostConflict, "conflict"
-			case errors.Is(err, modelsprobe.ErrNotShared):
-				status, code, msg = http.StatusConflict, contract.HostConflict, modelsprobe.ErrNotShared.Error()
-			case errors.Is(err, ErrBadRequest):
-				// The message names the refused field. Handlers build it from
-				// fixed text and field names, never from a server path.
-				status, code, msg = http.StatusBadRequest, contract.HostBadRequest, err.Error()
+		answer(w, result, err)
+	})
+}
+
+func (b *Broker) timeout(spec Spec) time.Duration {
+	switch {
+	case spec.Timeout > 0:
+		return spec.Timeout
+	case spec.Scope == "apply":
+		return b.limits.ApplyTimeout
+	}
+	return b.limits.ReadTimeout
+}
+
+var errRequestTooLarge = errors.New("request too large")
+
+// readRequest reads the body of a call. Only a runtime that holds
+// branding.set now may send more than the payload limit, and one such request
+// at a time is read and handled: each holds tens of megabytes, and the
+// operation is not known before it is read. release is never nil.
+func (b *Broker) readRequest(w http.ResponseWriter, r *http.Request, auth Authority, addonID string, generation uint64) (body []byte, release func(), err error) {
+	release = func() {}
+	limit := b.limits.PayloadBytes
+	body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err != nil || int64(len(body)) <= limit {
+		return body, release, err
+	}
+	large := contract.HostRequestLimit(contract.OpBrandingSet, limit)
+	if !b.holds(auth, addonID, generation, contract.OpBrandingSet) {
+		return nil, release, errRequestTooLarge
+	}
+	select {
+	case b.large <- struct{}{}:
+		release = func() { <-b.large }
+	case <-r.Context().Done():
+		return nil, release, r.Context().Err()
+	}
+	// A sender that stalls must not keep the place. Not every writer has
+	// deadlines; the server's own then apply.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(b.limits.ApplyTimeout))
+	rest, err := io.ReadAll(http.MaxBytesReader(w, r.Body, large-int64(len(body))))
+	return append(body, rest...), release, err
+}
+
+// holds reports whether the runtime may call op now, or will once the upgrade
+// it is the candidate of commits.
+func (b *Broker) holds(auth Authority, addonID string, generation uint64, op string) bool {
+	if auth == nil {
+		return false
+	}
+	if b.candidate != nil {
+		if operationID, identity, ok := b.candidate(addonID, generation); ok {
+			auth = ForPending(auth, operationID, identity)
+		}
+	}
+	ok, _ := auth.Allows(addonID, op)
+	return ok
+}
+
+// answer writes what a handler returned.
+func answer(w http.ResponseWriter, result json.RawMessage, err error) {
+	if err != nil {
+		status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
+		switch {
+		case errors.Is(err, errNotCommitted):
+			status, code, msg = http.StatusConflict, contract.HostNotCommitted, "the upgrade is not committed yet; retry"
+		case errors.Is(err, errNotAllowed):
+			status, code, msg = http.StatusForbidden, contract.HostScope, "not allowed"
+		case errors.Is(err, ErrForbidden):
+			status, code, msg = http.StatusForbidden, contract.HostNoLiveOperation, "runtime endpoint closed"
+		case errors.Is(err, ErrNotFound):
+			status, code, msg = http.StatusNotFound, contract.HostNotFound, "not found"
+		case errors.Is(err, ErrConflict):
+			status, code, msg = http.StatusConflict, contract.HostConflict, "conflict"
+			if r := (*refusal)(nil); errors.As(err, &r) {
+				msg = r.message
 			}
-			refuse(w, status, code, msg)
+		case errors.Is(err, modelsprobe.ErrNotShared):
+			status, code, msg = http.StatusConflict, contract.HostConflict, modelsprobe.ErrNotShared.Error()
+		case errors.Is(err, ErrBadRequest):
+			// The message names the refused field. Handlers build it from
+			// fixed text and field names, never from a server path.
+			status, code, msg = http.StatusBadRequest, contract.HostBadRequest, err.Error()
+		}
+		refuse(w, status, code, msg)
+		return
+	}
+	reply(w, http.StatusOK, contract.HostResponse{Result: result})
+}
+
+// serveBackground runs a System operation with no user behind it. The caller
+// checked the credential of the incarnation and the grant. Nothing of a
+// request reaches the handler.
+func (b *Broker) serveBackground(w http.ResponseWriter, r *http.Request, spec Spec, addonID string, req contract.HostRequest, credential CredentialScope, uncommitted bool) {
+	if len(req.OperationID) > backgroundIDBytes {
+		refuse(w, http.StatusBadRequest, contract.HostBadRequest, "operation ID too long")
+		return
+	}
+	args, err := checkArguments(req.Arguments)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, contract.HostBadRequest, err.Error())
+		return
+	}
+	if !spec.Idempotent {
+		b.mu.Lock()
+		full := b.running[addonID] >= backgroundRunning
+		if !full {
+			b.running[addonID]++
+		}
+		b.mu.Unlock()
+		if full {
+			refuse(w, http.StatusConflict, contract.HostConflict, "too many background calls run")
 			return
 		}
-		reply(w, http.StatusOK, contract.HostResponse{Result: result})
-	})
+		defer func() {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.running[addonID]--
+		}()
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
+	defer cancel()
+	result, err := b.run(ctx, spec, Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Credential: credential, Uncommitted: uncommitted})
+	answer(w, result, err)
 }
 
 // serveInbound runs an inbound operation. The credential of the incarnation was
@@ -443,9 +667,14 @@ func (b *Broker) run(ctx context.Context, spec Spec, call Call) (json.RawMessage
 		return spec.Handler(ctx, call)
 	}
 	k := call.AddonID + "/" + call.OperationID + "/" + spec.Op
+	// Only an inbound or a background call has no actor.
+	entries := b.done
+	if spec.System && call.Actor == (contract.Actor{}) {
+		entries = b.background
+	}
 	b.mu.Lock()
 	b.sweepLocked()
-	if c := b.done[k]; c != nil {
+	if c := entries[k]; c != nil {
 		b.mu.Unlock()
 		select {
 		case <-c.ready:
@@ -454,32 +683,64 @@ func (b *Broker) run(ctx context.Context, spec Spec, call Call) (json.RawMessage
 			return nil, ctx.Err()
 		}
 	}
-	if len(b.done) >= idempotentEntries {
+	if spec.System && call.Actor == (contract.Actor{}) {
+		if !b.roomLocked(call.AddonID + "/") {
+			b.mu.Unlock()
+			return nil, errors.New("too many background calls run")
+		}
+	} else if len(b.done) >= idempotentEntries {
 		b.mu.Unlock()
 		return nil, errors.New("idempotent cache full")
 	}
 	c := &cached{ready: make(chan struct{}), at: b.now()}
-	b.done[k] = c
+	entries[k] = c
 	b.mu.Unlock()
 	c.result, c.err = spec.Handler(ctx, call)
 	if c.err != nil {
 		b.mu.Lock()
-		delete(b.done, k)
+		delete(entries, k)
 		b.mu.Unlock()
 	}
 	close(c.ready)
 	return c.result, c.err
 }
 
-func (b *Broker) sweepLocked() {
-	cut := b.now().Add(-idempotentTTL)
-	for k, c := range b.done {
+// roomLocked makes room for one more background result of the add-on by
+// forgetting its oldest finished one. It is false while all of them run.
+func (b *Broker) roomLocked(prefix string) bool {
+	var oldest string
+	n := 0
+	for k, c := range b.background {
+		if !strings.HasPrefix(k, prefix) {
+			continue
+		}
+		n++
 		select {
 		case <-c.ready:
-			if c.at.Before(cut) {
-				delete(b.done, k)
+			if oldest == "" || c.at.Before(b.background[oldest].at) {
+				oldest = k
 			}
 		default:
+		}
+	}
+	if n < backgroundPerAddon {
+		return true
+	}
+	delete(b.background, oldest)
+	return oldest != ""
+}
+
+func (b *Broker) sweepLocked() {
+	cut := b.now().Add(-idempotentTTL)
+	for _, entries := range []map[string]*cached{b.done, b.background} {
+		for k, c := range entries {
+			select {
+			case <-c.ready:
+				if c.at.Before(cut) {
+					delete(entries, k)
+				}
+			default:
+			}
 		}
 	}
 }

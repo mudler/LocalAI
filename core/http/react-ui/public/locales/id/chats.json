@@ -434,7 +434,7 @@
     },
     "consent": {
       "title": "Jalankan perintah ini di mesin ini?",
-      "body": "Perintah berjalan di mesin ini tanpa isolasi. Perintah dapat membaca berkas yang bisa dibaca LocalAI dan menjangkau internet serta jaringan Anda.",
+      "body": "Perintah berjalan di mesin ini tanpa isolasi. Perintah dapat membaca berkas yang bisa dibaca {{appName}} dan menjangkau internet serta jaringan Anda.",
       "once": "Jalankan sekali",
       "always": "Selalu di instans ini",
       "deny": "Jangan jalankan",
@@ -464,8 +464,8 @@
       "changes": "Perubahan yang disarankan",
       "memory": "Memori",
       "history": "Chat sebelumnya",
-      "localai_client": "Klien LocalAI",
-      "localai_admin": "Admin LocalAI"
+      "localai_client": "Klien {{appName}}",
+      "localai_admin": "Admin {{appName}}"
     },
     "builtinBy": "{{tools}} · bawaan",
     "onDemand": "Dimuat sesuai kebutuhan",

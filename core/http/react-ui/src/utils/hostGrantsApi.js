@@ -12,7 +12,7 @@ const BASE = '/api/addons/host-grants'
 // Typed refusals are final answers: nothing was changed.
 const TYPES = new Set([
   'not_human_surface', 'locked_by_deployment', 'blocked_by_policy',
-  'revision_conflict', 'approval_stale', 'approval_required',
+  'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged',
 ])
 
 export function classifyHostGrants(status, body) {

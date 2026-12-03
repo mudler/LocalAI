@@ -22,14 +22,14 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "Manage LocalAI by chatting",
-    "description": "Install models, switch backends, edit configs and check status by talking to LocalAI.",
+    "title": "Manage {{appName}} by chatting",
+    "description": "Install models, switch backends, edit configs and check status by talking to {{appName}}.",
     "open": "Open assistant",
-    "tooltip": "Manage LocalAI by chatting",
+    "tooltip": "Manage {{appName}} by chatting",
     "dismiss": "Dismiss",
     "noModel": "Pick a chat model first.",
     "startFailed": "Could not start the assistant chat: {{message}}",
-    "chatTitle": "LocalAI Assistant"
+    "chatTitle": "{{appName}} Assistant"
   },
   "input": {
     "placeholder": "Message...",
@@ -94,8 +94,8 @@
       "step3Body": "Chat with your model right from the browser or use the API.",
       "step4Title": "Onboard your agents",
       "step4Body": "Create an API key, then connect a coding agent: {{agents}}. The guide fills in the address and the key for you.",
-      "step5Title": "Extend LocalAI with an add-on",
-      "step5Body": "Add-ons bring new abilities to LocalAI. Install them from the library."
+      "step5Title": "Extend {{appName}} with an add-on",
+      "step5Body": "Add-ons bring new abilities to {{appName}}. Install them from the library."
     },
     "browseGallery": "Browse Model Gallery",
     "importModel": "Import Model",
@@ -147,7 +147,7 @@
   },
   "connect": {
     "title": "One endpoint, every API",
-    "subtitle": "LocalAI serves its own full API — image & video generation, depth, object detection, reranking, audio, face & voice recognition, and realtime voice over WebRTC and WebSocket. On top of that, a drop-in compatibility layer lets any app built for OpenAI, Anthropic, Ollama or OpenAI Responses talk to it unchanged.",
+    "subtitle": "{{appName}} serves its own full API — image & video generation, depth, object detection, reranking, audio, face & voice recognition, and realtime voice over WebRTC and WebSocket. On top of that, a drop-in compatibility layer lets any app built for OpenAI, Anthropic, Ollama or OpenAI Responses talk to it unchanged.",
     "nativeTitle": "Native API",
     "compatTitle": "Drop-in compatibility",
     "apiReference": "Full API reference",
@@ -260,7 +260,7 @@
     },
     "settings": {
       "label": "Settings",
-      "desc": "Change how LocalAI runs"
+      "desc": "Change how {{appName}} runs"
     },
     "docs": {
       "label": "Documentation",
@@ -302,7 +302,7 @@
   },
   "notice": {
     "appUnavailable": "App is no longer available.",
-    "loadFailedTitle": "LocalAI could not load your models",
+    "loadFailedTitle": "{{appName}} could not load your models",
     "loadFailedBody": "The server did not answer. Check that it is running, then try again.",
     "retry": "Try again",
     "stagingFailedTitle": "{{name}} could not be staged",
@@ -311,14 +311,22 @@
     "openActivity": "Open Activity",
     "details": "Details",
     "addonsOffTitle": "Add-ons are off on this server",
-    "addonsOffAdmin": "{{name}} is an add-on. Start LocalAI with add-ons on, then install it from Add-ons.",
+    "addonsOffAdmin": "{{name}} is an add-on. Start {{appName}} with add-ons on, then install it from Add-ons.",
     "addonsOffReader": "{{name}} is an add-on. Ask an administrator to turn add-ons on.",
     "addonsDownTitle": "Add-ons are not answering right now",
     "addonsDownBody": "{{name}} is an add-on. Try again in a moment.",
     "addonsRetry": "Try again",
     "thisPage": "That page",
     "addonsDocs": "How to turn add-ons on",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "setupDownTitle": "Setup is not available right now",
+    "setupDownBody": "{{appName}} could not open the setup page of the {{name}} add-on. You can keep using {{appName}}. Setup stays unfinished until the add-on runs.",
+    "setupOpenTitle": "Setup is not finished",
+    "setupOpenBody": "The {{name}} add-on still has setup to do on this {{appName}} server.",
+    "setupRetry": "Try again",
+    "setupAddons": "Open Add-ons",
+    "setupContinue": "Continue setup",
+    "setupSkip": "Skip for now"
   },
   "library": {
     "label": "Library"
@@ -332,7 +340,7 @@
       "remoteNote": "The recommended-model and context-size checks are skipped for remote models."
     },
     "step1Title": "Connect a remote",
-    "step1Body": "Pick the kind, then check that LocalAI can reach it.",
+    "step1Body": "Pick the kind, then check that {{appName}} can reach it.",
     "step2Title": "Choose models",
     "step2Body": "Each model you pick becomes a model here.",
     "done": "Connected {{name}}. Added {{count}} model.",

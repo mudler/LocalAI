@@ -3,11 +3,16 @@ package packages
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -34,6 +39,8 @@ type PackageReceipt struct {
 	// the pinned source repository (see catalog.VerificationPolicy.SignerLabel).
 	// It lets the UI say who signed an add-on LocalAI did not review.
 	Signer string `json:"signer,omitempty"`
+	// Policy is the signer requirement the signature passed.
+	Policy *catalog.VerificationPolicy `json:"policy,omitempty"`
 	// Origin says in words where an unlisted package came from. It is set
 	// for a package installed from a local file ("local file, unsigned") and
 	// empty for a library package, whose source and verification say it all.
@@ -59,6 +66,28 @@ type stagedState struct {
 	dir     string
 	receipt PackageReceipt
 	used    bool
+	// unknownSource is set by StageSigned. See UnknownSource.
+	unknownSource bool
+	// library is set by StageSigned. See Library.
+	library catalog.Source
+}
+
+// UnknownSource reports whether the package came from a signed bundle that
+// names a library this host did not have when it staged it. Only the signer
+// then ties it to an earlier install: see recovery.CheckSigner.
+func (s StagedPackage) UnknownSource() bool {
+	return s.state != nil && s.state.unknownSource
+}
+
+// Library is the library a signed bundle names, held to the signer the
+// signature passed. Only the signer is proven: the signature does not cover the
+// ID or the address, which the host vouches for only when UnknownSource is
+// false. The zero value for any other stage.
+func (s StagedPackage) Library() catalog.Source {
+	if s.state == nil {
+		return catalog.Source{}
+	}
+	return s.state.library
 }
 
 // Receipt returns what the staged package has verified so far: its digest,
@@ -159,4 +188,74 @@ func (i *Installer) Discard(s StagedPackage) error {
 	}
 	st.used = true
 	return nil
+}
+
+// SameSigner reports whether next is held to the signer of r: the same label
+// and, when both record it, the same policy. The label alone does not tell a
+// pattern or another issuer apart. A receipt written without the policy has
+// only the label.
+func (r PackageReceipt) SameSigner(next PackageReceipt) bool {
+	if r.Signer != next.Signer {
+		return false
+	}
+	a, b := r.Policy, next.Policy
+	return a == nil || b == nil || (a.Issuer == b.Issuer && a.Identity == b.Identity &&
+		a.IdentityRegex == b.IdentityRegex && a.SourceRepository == b.SourceRepository)
+}
+
+// LibraryIdentity names the library and signer a privileged host grant is bound
+// to. The preinstall file and a receipt go through it, so there is one notion
+// to compare. It is empty, and so matches nothing, without an exact issuer and
+// signer identity.
+func LibraryIdentity(sourceID, sourceURL, channel, issuer, identity string) string {
+	if sourceID == "" || sourceURL == "" || issuer == "" || identity == "" {
+		return ""
+	}
+	// The address of the official library names the LocalAI release, so an
+	// install made before an upgrade of LocalAI records an older one.
+	if catalog.IsOfficialSource(sourceID, sourceURL) {
+		sourceURL = ""
+	}
+	return fmt.Sprintf("%q %q %q %q %q", sourceID, sourceURL, channel, issuer, identity)
+}
+
+// LibraryIdentity is the LibraryIdentity of an installed or staged package. The
+// signer label is not used: it drops the issuer, and for a pattern policy it
+// names a repository and no one signer.
+func (r PackageReceipt) LibraryIdentity() string {
+	p := r.Policy
+	if r.Verification != "sha256+sigstore" || p == nil || !p.RequireSignature || p.IdentityRegex != "" {
+		return ""
+	}
+	return LibraryIdentity(r.SourceID, r.SourceURL, r.Channel, p.Issuer, p.Identity)
+}
+
+// HostPackage is what privileged grants know of this package.
+func (r PackageReceipt) HostPackage() hostops.Package {
+	return hostops.Package{Library: r.LibraryIdentity(), Key: r.GrantKey(), CredentialHosts: strings.Join(r.Manifest.Capabilities.CredentialHosts, " ")}
+}
+
+// GrantKey names what an administrator approves when they grant a privileged
+// operation. A signed package is its library and the whole policy it was
+// verified against, so a later release keeps the grant and another signer does
+// not get it. An unsigned package has no author to name, so it is its digest
+// and every new file needs a new approval. Empty matches nothing.
+func (r PackageReceipt) GrantKey() string {
+	if r.Verification != "sha256+sigstore" {
+		if r.Digest == "" {
+			return ""
+		}
+		return "digest:" + r.Digest
+	}
+	p := r.Policy
+	if p == nil || !p.RequireSignature {
+		return ""
+	}
+	name := fmt.Sprintf("%q %q %q %q %q %q", r.SourceID, r.SourceURL, p.Issuer, p.Identity, p.IdentityRegex, p.SourceRepository)
+	// The address and the signer of the official library name the LocalAI
+	// release, which must not take the grants away.
+	if catalog.IsOfficialSource(r.SourceID, r.SourceURL) && p.IdentityRegex == "" && catalog.IsOfficialSigner(p.Identity) {
+		name = fmt.Sprintf("official %q", p.Issuer)
+	}
+	return fmt.Sprintf("signer:%x", sha256.Sum256([]byte(name)))
 }

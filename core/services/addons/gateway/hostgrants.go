@@ -103,6 +103,7 @@ const (
 	HostGrantsInvalidRequest    = "invalid_request"
 	HostGrantsNotFound          = "not_found"
 	HostGrantsConfirmation      = "confirmation_mismatch"
+	HostGrantsUnsigned          = addons.CauseUnsignedNotAcknowledged
 )
 
 // HostGrantsError is a refusal the owner decided. It travels in the reply
@@ -214,6 +215,7 @@ type HostApproval struct {
 	ReviewedSourceID, ReviewedSourceFingerprint, ReviewedSigner string
 	ReviewedOfficial                                            bool
 	SandboxDefaults                                             bool
+	AcknowledgeUnsigned                                         bool
 	FromIndex                                                   bool
 	Reviewed                                                    []string
 	Unpinned                                                    bool
@@ -232,6 +234,15 @@ type ReleaseAccess struct {
 	// official and pins one.
 	Signer             string
 	Required, Optional []string
+	// CredentialHosts are the registry hosts the package asks to set
+	// credentials for.
+	CredentialHosts []string
+	// AcknowledgeUnsignedRequired: see addons.HostAccessRelease.
+	AcknowledgeUnsignedRequired bool
+	// Package is the library identity of the staged package.
+	Package string `json:"-"`
+	// Key is its grant key.
+	Key string `json:"-"`
 	// Installed is true when the add-on is installed already, so the release
 	// would be an upgrade.
 	Installed       bool
@@ -239,6 +250,8 @@ type ReleaseAccess struct {
 	// FromIndex says the answer is the index hint, with no download;
 	// Unpinned says the index names no digest. See addons.HostAccessRelease.
 	FromIndex, Unpinned bool
+	// SignedSourceID is the library a signed file names, empty otherwise.
+	SignedSourceID string `json:"-"`
 }
 
 // PendingUpgrade is a candidate release that waits for approval.
@@ -254,6 +267,10 @@ type InstalledAccess struct {
 	State string
 	// Identity is the trusted identity of the installed package.
 	Identity string
+	// Package is its library identity; see hostgrants.Context.Package.
+	Package string
+	// Key is its grant key; see hostgrants.Context.Key.
+	Key string
 	// Generation and OperationID name the installed generation and the
 	// lifecycle operation that completed it. A new UI entry of an add-on
 	// that has none takes them, so the entry counts at once.
@@ -313,6 +330,10 @@ type HostGrantsApprove struct {
 	Ops      []string `json:"ops"`
 	Revision uint64   `json:"revision"`
 	Nonce    string   `json:"nonce"`
+	// AcknowledgeUnsigned confirms trust in an unsigned package that asks
+	// for control of the instance. Without it such a package is refused with
+	// unsigned_not_acknowledged.
+	AcknowledgeUnsigned bool `json:"acknowledgeUnsigned,omitempty"`
 }
 
 // HostGrantsInstallRequest is the body of POST /api/addons/host-grants/install.
@@ -517,6 +538,12 @@ type HostGrantsPreviewView struct {
 	// index, with no download. The install then holds the add-on, and asks
 	// again, when its verified manifest requests anything not listed here.
 	FromIndex bool `json:"fromIndex,omitempty"`
+	// CredentialHosts are the registry hosts an approval of credentials.set
+	// covers.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
+	// AcknowledgeUnsignedRequired is true when the approval of this unsigned
+	// package must carry acknowledgeUnsigned.
+	AcknowledgeUnsignedRequired bool `json:"acknowledgeUnsignedRequired,omitempty"`
 }
 
 // HostGrantsAddonResult is the response of an edit.

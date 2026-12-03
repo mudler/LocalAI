@@ -34,6 +34,22 @@ func WithBinding(ctx context.Context, b Binding) context.Context {
 	return context.WithValue(ctx, bindingKey{}, b)
 }
 
+type pageCallKey struct{}
+
+// WithPageCall marks a context as that of a request a person made on an add-on
+// page, from their own browser. Only the HTTP layer sets it. A System operation
+// runs for a person only under it, so every other way to call an add-on, a
+// model's tool call above all, is refused without having to mark itself.
+func WithPageCall(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pageCallKey{}, true)
+}
+
+// PageCallOf reports whether the context carries the mark.
+func PageCallOf(ctx context.Context) bool {
+	v, _ := ctx.Value(pageCallKey{}).(bool)
+	return v
+}
+
 // BindingOf returns the chat binding a context carries. An incomplete binding
 // is no binding.
 func BindingOf(ctx context.Context) (Binding, bool) {

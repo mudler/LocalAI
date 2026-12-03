@@ -202,7 +202,7 @@ jobs:
             suites: gallery-ui esm-ui host-slots library-sources updates recovery
           # Two frontends and an owner, with real authentication.
           - group: foundation
-            suites: foundation-acceptance
+            suites: foundation-acceptance distribution-acceptance
           # The Tables add-on: stores, tools and administration.
           - group: tables
             suites: tables-databases tables-schema tables-rows tables-tools tables-admin
@@ -250,6 +250,15 @@ jobs:
         run: |
           python3 scripts/ci/fixtures.py unpack
           sh scripts/addons/prepare.sh --check
+      - name: Allow unprivileged user namespaces
+        # The distribution suite runs its servers in a network namespace with
+        # only a loopback interface. Ubuntu 24.04 restricts the user namespace
+        # that this needs without privileges.
+        if: contains(matrix.suites, 'distribution-acceptance')
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
       - name: Run the suites
         env:
           SUITES: ${{ matrix.suites }}

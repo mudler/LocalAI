@@ -94,6 +94,7 @@ contract: field Capabilities.ModelSearch *contract.ModelSearch "json:\"modelSear
 contract: field Capabilities.Credentials []contract.CredentialSlot "json:\"credentials,omitempty\""
 contract: field Capabilities.Client *contract.ClientCapability "json:\"client,omitempty\""
 contract: field Capabilities.Events []contract.EventDeclaration "json:\"events,omitempty\""
+contract: field Capabilities.CredentialHosts []string "json:\"credentialHosts,omitempty\""
 contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration, bool)
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
@@ -281,6 +282,7 @@ contract: field UI.Slots []contract.SlotContribution "json:\"slots,omitempty\""
 contract: field UI.Renderers []contract.Renderer "json:\"renderers,omitempty\""
 contract: field UI.Controls []string "json:\"controls,omitempty\""
 contract: field UI.MainPage string "json:\"mainPage,omitempty\""
+contract: field UI.Setup string "json:\"setup,omitempty\""
 contract: field UI.Icon string "json:\"icon,omitempty\""
 contract: field UI.Glyph string "json:\"glyph,omitempty\""
 contract: field UI.Title *contract.Localized "json:\"title,omitempty\""

@@ -10,7 +10,7 @@
     "toolCalls_other": "{{count}} araç çağrısı"
   },
   "header": {
-    "manageModeTooltip": "Bu sohbet, LocalAI ile konuşarak model kurabilir, yapılandırma düzenleyebilir ve backend'leri yönetebilir.",
+    "manageModeTooltip": "Bu sohbet, {{appName}} ile konuşarak model kurabilir, yapılandırma düzenleyebilir ve backend'leri yönetebilir.",
     "modelInfo": "Model bilgisi",
     "chatSettings": "Sohbet ayarları",
     "modelInfoTitle": "Model Bilgisi: {{model}}",
@@ -39,7 +39,7 @@
     "behaviour": "Davranış",
     "conversation": "Bu konuşma",
     "serverKept": "Sunucu bu sohbeti ve ayarlarını saklar. Yeni bir model veya başlık için sohbetin boşta olması gerekir.",
-    "manageModeOn": "Bu sohbette LocalAI yönetim araçları var. Başka bir tane başlatmak için /assistant kullan.",
+    "manageModeOn": "Bu sohbette {{appName}} yönetim araçları var. Başka bir tane başlatmak için /assistant kullan.",
     "agent": "Ajan",
     "agentHelp": "Bu sohbet {{name}} ajanıyla çalışır: onun yönergeleri ve yalnızca onun verdiği araçlarla.",
     "editAgent": "Ajanı düzenle",
@@ -86,7 +86,7 @@
     }
   },
   "empty": {
-    "manageTitle": "LocalAI'yi sohbet ederek yönet",
+    "manageTitle": "{{appName}}'yi sohbet ederek yönet",
     "manageText": "Model kurmasını, backend değiştirmesini, yapılandırma düzenlemesini veya durumu kontrol etmesini iste. Asistan, bir şeyi değiştirmeden önce yapacaklarını özetler ve onayını bekler.",
     "suggestionsManage": [
       "Neler kurulu?",
@@ -331,7 +331,7 @@
     },
     "assistant": {
       "label": "Yönetim modu",
-      "desc": "LocalAI'yi yönetebilen bir sohbet başlat"
+      "desc": "{{appName}}'yi yönetebilen bir sohbet başlat"
     },
     "find": {
       "label": "Sohbette bul",
@@ -554,7 +554,7 @@
     "fixed": "Bu sohbetin ajanı"
   },
   "assistant": {
-    "chatTitle": "LocalAI asistanı"
+    "chatTitle": "{{appName}} asistanı"
   },
   "browserImport": {
     "found_one": "Bu tarayıcıda eski sohbet sayfasından hâlâ {{count}} sohbet var.",
@@ -1085,7 +1085,7 @@
     },
     "setup": {
       "title": "Canlı'yı kur",
-      "description": "Canlı, konuşmanı metne çevirmek için bir modele ve konuşmak için bir modele ihtiyaç duyar. İkisi de bu LocalAI örneğinde çalışır.",
+      "description": "Canlı, konuşmanı metne çevirmek için bir modele ve konuşmak için bir modele ihtiyaç duyar. İkisi de bu {{appName}} örneğinde çalışır.",
       "part": {
         "stt": "Konuşmadan metne",
         "tts": "Ses"
@@ -1151,7 +1151,7 @@
     "level": {
       "local": {
         "label": "Yalnızca yerel",
-        "summary": "Bu sohbetteki her şey bu LocalAI sunucusunda kalır."
+        "summary": "Bu sohbetteki her şey bu {{appName}} sunucusunda kalır."
       },
       "tools": {
         "label": "Araçlar dışarı ulaşır",
@@ -1212,12 +1212,12 @@
       "mcpDetail": "Araçları başka hizmetlere veri gönderebilir.",
       "helperMedia": "Görüntü ve ses araçları yerel olmayan bir model kullanır",
       "helperCollections": "Koleksiyon araması yerel olmayan bir model kullanır",
-      "clientTools": "LocalAI istemci araçları",
+      "clientTools": "{{appName}} istemci araçları",
       "clientToolsDetail_one": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
       "clientToolsDetail_other": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
       "savedAgents": "Kayıtlı ajanlar",
       "savedAgentsDetail": "Kendi model ve araçlarıyla çalışırlar.",
-      "adminTools": "LocalAI yönetim araçları",
+      "adminTools": "{{appName}} yönetim araçları",
       "adminToolsDetail": "Model ve arka uç indirebilirler.",
       "unknownGroup": "Araçlar: {{group}}",
       "unknownGroupDetail": "Bu araçların nereye bağlandığı bilinmiyor.",

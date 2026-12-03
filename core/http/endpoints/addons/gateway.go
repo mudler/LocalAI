@@ -245,8 +245,14 @@ func operationCauseMessage(code string) string {
 		return "This version of the add-on is installed already. Nothing was installed"
 	case managerpkg.CauseInstalledIncompatible:
 		return "This version of the add-on is not compatible with this server, so it cannot be turned on. Upgrade it to a newer version, then turn it on. Nothing was changed"
+	case managerpkg.CauseIdentityChanged:
+		return "This file comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall it and delete its data first. Nothing was installed"
+	case managerpkg.CauseDataFormat:
+		return "This version cannot read the data that the add-on has on this server. Nothing was installed"
 	case managerpkg.CauseNeedsNewerHost:
 		return "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed"
+	case managerpkg.CauseRequiredByDeployment:
+		return "This deployment requires the add-on, so it cannot be turned off, removed or replaced by another publisher's package. Nothing was changed"
 	case managerpkg.CauseDowngradeRefused:
 		return "The file holds an older version than the installed one. Confirm the downgrade to install it. Nothing was installed"
 	}
@@ -376,7 +382,7 @@ func Dispatch(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		out, e := g.Dispatch(c.Request().Context(), a, r)
+		out, e := g.Dispatch(pageContext(c, s, a), a, r)
 		if e != nil {
 			return resultError(c, e)
 		}
@@ -415,7 +421,7 @@ func Relay(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		e = g.Relay(c.Request().Context(), a, r, c.Response())
+		e = g.Relay(pageContext(c, s, a), a, r, c.Response())
 		if e != nil {
 			if c.Response().Committed {
 				panic(http.ErrAbortHandler)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/xlog"
 )
 
@@ -17,10 +18,8 @@ import (
 // uploaded branding assets (logo, horizontal logo, favicon).
 const brandingDirName = "branding"
 
-// maxBrandingAssetBytes caps a single uploaded branding asset. Logos and
-// favicons are tiny in practice; this just keeps a misclick from filling
-// the disk.
-const maxBrandingAssetBytes = 5 * 1024 * 1024 // 5 MiB
+// maxBrandingAssetBytes caps a single uploaded branding asset.
+const maxBrandingAssetBytes = brandlayer.MaxAssetBytes
 
 // brandingAssetKinds enumerates the asset slots an admin may override.
 // The :kind path parameter must match one of these.
@@ -28,26 +27,6 @@ var brandingAssetKinds = map[string]struct{}{
 	"logo":            {},
 	"logo_horizontal": {},
 	"favicon":         {},
-}
-
-// brandingAssetMimeTypes is the allow-list of Content-Type values the upload
-// handler accepts. Anything else is rejected with 400 — admins are trusted
-// but this keeps an HTML/JS payload from being served back as a "logo".
-var brandingAssetMimeTypes = map[string]string{
-	"image/png":            ".png",
-	"image/jpeg":           ".jpg",
-	"image/svg+xml":        ".svg",
-	"image/webp":           ".webp",
-	"image/x-icon":         ".ico",
-	"image/vnd.microsoft.icon": ".ico",
-}
-
-// brandingDefaultURLs maps each asset kind to the bundled fallback URL the
-// React UI should use when the admin has not uploaded an override.
-var brandingDefaultURLs = map[string]string{
-	"logo":            "/static/logo.png",
-	"logo_horizontal": "/static/logo_horizontal.png",
-	"favicon":         "/favicon.svg",
 }
 
 // BrandingResponse is the JSON shape returned by GET /api/branding. It is
@@ -59,19 +38,30 @@ type BrandingResponse struct {
 	LogoHorizontalURL string `json:"logo_horizontal_url"`
 	FaviconURL        string `json:"favicon_url"`
 	DefaultLanguage   string `json:"default_language"`
+	// The accent colours an add-on set, "" for the bundled theme.
+	AccentLight string `json:"accent_light"`
+	AccentDark  string `json:"accent_dark"`
 }
 
-// brandingAssetURL returns the URL the UI should use for a given asset kind:
-// the dynamic /branding/asset/:kind route (with a cache-busting version) when
-// an upload is set, or the bundled default otherwise.
-func brandingAssetURL(appConfig *config.ApplicationConfig, kind, file string) string {
-	return appConfig.BrandingAssetURL(kind, file, brandingDefaultURLs[kind])
+func brandingResponse(appConfig *config.ApplicationConfig) BrandingResponse {
+	b := appConfig.EffectiveBranding()
+	return BrandingResponse{
+		InstanceName:      b.InstanceName,
+		InstanceTagline:   b.InstanceTagline,
+		LogoURL:           b.LogoURL,
+		LogoHorizontalURL: b.LogoHorizontalURL,
+		FaviconURL:        b.FaviconURL,
+		DefaultLanguage:   b.DefaultLanguage,
+		AccentLight:       b.AccentLight,
+		AccentDark:        b.AccentDark,
+	}
 }
 
 // GetBrandingEndpoint exposes the public branding configuration. It is
 // intentionally unauthenticated so the React login page (rendered before
-// auth completes) can fetch the instance name and logo. Only the five
-// branding fields are returned — never API keys or other settings.
+// auth completes) can fetch the instance name and logo. Only branding fields
+// are returned, never API keys or other settings. Each field is the
+// administrator's value, else the add-on layer's, else the bundled one.
 //
 // @Summary Get instance branding
 // @Description Returns the configured instance name, tagline, and asset URLs. Public — no authentication required.
@@ -81,15 +71,7 @@ func brandingAssetURL(appConfig *config.ApplicationConfig, kind, file string) st
 // @Router /api/branding [get]
 func GetBrandingEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		b := appConfig.Branding
-		return c.JSON(http.StatusOK, BrandingResponse{
-			InstanceName:      b.InstanceName,
-			InstanceTagline:   b.InstanceTagline,
-			LogoURL:           brandingAssetURL(appConfig, "logo", b.LogoFile),
-			LogoHorizontalURL: brandingAssetURL(appConfig, "logo_horizontal", b.LogoHorizontalFile),
-			FaviconURL:        brandingAssetURL(appConfig, "favicon", b.FaviconFile),
-			DefaultLanguage:   b.DefaultLanguage,
-		})
+		return c.JSON(http.StatusOK, brandingResponse(appConfig))
 	}
 }
 
@@ -195,7 +177,7 @@ func UploadBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handl
 		}
 
 		ct := fileHeader.Header.Get("Content-Type")
-		ext, ok := brandingAssetMimeTypes[ct]
+		ext, ok := brandlayer.AssetMimeTypes[ct]
 		if !ok {
 			// Fall back to filename extension when the browser sent a generic
 			// content-type (e.g. application/octet-stream for an .svg).
@@ -246,14 +228,7 @@ func UploadBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handl
 			})
 		}
 
-		return c.JSON(http.StatusOK, BrandingResponse{
-			InstanceName:      appConfig.Branding.InstanceName,
-			InstanceTagline:   appConfig.Branding.InstanceTagline,
-			LogoURL:           brandingAssetURL(appConfig, "logo", appConfig.Branding.LogoFile),
-			LogoHorizontalURL: brandingAssetURL(appConfig, "logo_horizontal", appConfig.Branding.LogoHorizontalFile),
-			FaviconURL:        brandingAssetURL(appConfig, "favicon", appConfig.Branding.FaviconFile),
-			DefaultLanguage:   appConfig.Branding.DefaultLanguage,
-		})
+		return c.JSON(http.StatusOK, brandingResponse(appConfig))
 	}
 }
 
@@ -290,14 +265,7 @@ func DeleteBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handl
 			})
 		}
 
-		return c.JSON(http.StatusOK, BrandingResponse{
-			InstanceName:      appConfig.Branding.InstanceName,
-			InstanceTagline:   appConfig.Branding.InstanceTagline,
-			LogoURL:           brandingAssetURL(appConfig, "logo", appConfig.Branding.LogoFile),
-			LogoHorizontalURL: brandingAssetURL(appConfig, "logo_horizontal", appConfig.Branding.LogoHorizontalFile),
-			FaviconURL:        brandingAssetURL(appConfig, "favicon", appConfig.Branding.FaviconFile),
-			DefaultLanguage:   appConfig.Branding.DefaultLanguage,
-		})
+		return c.JSON(http.StatusOK, brandingResponse(appConfig))
 	}
 }
 
@@ -306,7 +274,7 @@ func DeleteBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handl
 // bundled /static/* assets it replaces.
 //
 // @Summary Serve a custom branding asset
-// @Description Serves the admin-uploaded logo, horizontal logo, or favicon. 404 when no override is set.
+// @Description Serves the logo, horizontal logo, or favicon of the administrator, else of the add-on layer. 404 when neither is set.
 // @Tags branding
 // @Produce image/*
 // @Param kind path string true "Asset kind: logo, logo_horizontal, or favicon"
@@ -329,7 +297,10 @@ func ServeBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handle
 		case "favicon":
 			file = appConfig.Branding.FaviconFile
 		}
-		if file == "" || appConfig.DynamicConfigsDir == "" {
+		if file == "" {
+			return serveAddonAsset(c, appConfig, kind)
+		}
+		if appConfig.DynamicConfigsDir == "" {
 			return c.NoContent(http.StatusNotFound)
 		}
 
@@ -340,19 +311,35 @@ func ServeBrandingAssetEndpoint(appConfig *config.ApplicationConfig) echo.Handle
 		}
 
 		path := filepath.Join(appConfig.DynamicConfigsDir, brandingDirName, file)
-		c.Response().Header().Set("Cache-Control", "public, max-age=300")
-		// SVG can carry <script> and event handlers that fire when the
-		// asset is loaded as a top-level document (direct navigation or
-		// <object>/<iframe> embed). Sandbox so a malicious SVG that slipped
-		// past upload validation cannot execute.
-		if strings.EqualFold(filepath.Ext(file), ".svg") {
-			c.Response().Header().Set(
-				"Content-Security-Policy",
-				"default-src 'none'; style-src 'unsafe-inline'; sandbox",
-			)
-			c.Response().Header().Set("Cross-Origin-Resource-Policy", "same-origin")
-		}
+		setBrandingAssetHeaders(c, strings.EqualFold(filepath.Ext(file), ".svg"))
 		return c.File(path)
+	}
+}
+
+// serveAddonAsset serves an image of the add-on layer, from memory and with
+// the headers of an upload. Its type was checked against its bytes.
+func serveAddonAsset(c echo.Context, appConfig *config.ApplicationConfig, kind string) error {
+	a, ok := appConfig.AddonBrandingLayer().Assets[kind]
+	if !ok {
+		return c.NoContent(http.StatusNotFound)
+	}
+	setBrandingAssetHeaders(c, a.ContentType == "image/svg+xml")
+	c.Response().Header().Set("X-Content-Type-Options", "nosniff")
+	return c.Blob(http.StatusOK, a.ContentType, a.Data)
+}
+
+func setBrandingAssetHeaders(c echo.Context, svg bool) {
+	c.Response().Header().Set("Cache-Control", "public, max-age=300")
+	// SVG can carry <script> and event handlers that fire when the
+	// asset is loaded as a top-level document (direct navigation or
+	// <object>/<iframe> embed). Sandbox so a malicious SVG that slipped
+	// past upload validation cannot execute.
+	if svg {
+		c.Response().Header().Set(
+			"Content-Security-Policy",
+			"default-src 'none'; style-src 'unsafe-inline'; sandbox",
+		)
+		c.Response().Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 	}
 }
 

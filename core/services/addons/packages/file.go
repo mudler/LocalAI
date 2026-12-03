@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -46,14 +45,8 @@ func fileErr(code, format string, a ...any) *FileError {
 	return &FileError{Code: code, Msg: fmt.Sprintf(format, a...)}
 }
 
-// maxRatio is the largest expanded to compressed ratio of a file above
-// ratioFloor bytes. A real executable compresses far less than this.
-const (
-	maxRatio   = 200
-	ratioFloor = 1 << 20
-	// maxZipManifestBytes bounds the digest manifest itself.
-	maxZipManifestBytes = 4 << 20
-)
+// maxZipManifestBytes bounds the digest manifest itself.
+const maxZipManifestBytes = 4 << 20
 
 var fileNameRE = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
@@ -111,8 +104,8 @@ func readZip(ctx context.Context, p string, maxBytes int64, maxFiles int, accept
 	byName := map[string]*zip.File{}
 	folded := map[string]bool{}
 	for _, zf := range zr.File {
-		n := strings.TrimSuffix(zf.Name, "/")
-		if n == "" || n == "." || path.Clean(n) != n || strings.HasPrefix(n, "/") || n == ".." || strings.HasPrefix(n, "../") || strings.ContainsAny(n, "\\:\x00") || zf.NonUTF8 && !utf8Valid(zf.Name) {
+		n, safe := zipformat.CleanName(zf)
+		if !safe {
 			return out, fileErr(FileUnsafePath, "The zip holds an unsafe file path")
 		}
 		key := strings.ToLower(n)
@@ -176,7 +169,7 @@ func readZip(ctx context.Context, p string, maxBytes int64, maxFiles int, accept
 		if zf.UncompressedSize64 > uint64(maxBytes-total) {
 			return out, fileErr(FileTooLarge, "The files of the zip are larger than the %d MiB limit", maxBytes>>20)
 		}
-		if zf.UncompressedSize64 > ratioFloor && zf.UncompressedSize64 > maxRatio*zf.CompressedSize64 {
+		if zipformat.OverRatio(zf) {
 			return out, fileErr(FileRatio, "A file of the zip compresses far more than a real add-on file does")
 		}
 		rc, e := zf.Open()
@@ -212,8 +205,6 @@ func readZip(ctx context.Context, p string, maxBytes int64, maxFiles int, accept
 	}
 	return out, nil
 }
-
-func utf8Valid(s string) bool { return strings.ToValidUTF8(s, "") == s }
 
 type countingReader struct {
 	r io.Reader

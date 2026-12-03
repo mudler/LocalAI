@@ -18,6 +18,12 @@ type HostRequirementsRefusal struct {
 	// signer than the installed one. The grants of the installed package do not
 	// carry over to it without a new approval.
 	SourceChanged bool
+	// CredentialHosts are registry hosts the package asks to set credentials
+	// for that no approval covers.
+	CredentialHosts []string
+	// Unacknowledged says that nothing signs the package, it asks for control
+	// of the instance and no person has confirmed that they trust it.
+	Unacknowledged bool
 }
 
 func (e *HostRequirementsRefusal) Error() string {
@@ -26,6 +32,12 @@ func (e *HostRequirementsRefusal) Error() string {
 	}
 	if e.Blocked() {
 		return fmt.Sprintf("this add-on needs %s, which the administrator policy blocks; it cannot be installed or started", strings.Join(e.Summary.DeniedRequired, ", "))
+	}
+	if e.Unacknowledged {
+		return "nothing signs this package and it asks for control of this instance; review it in the browser and approve it"
+	}
+	if len(e.CredentialHosts) > 0 {
+		return fmt.Sprintf("this version asks to set credentials for %s; review its host access in the browser and approve it", strings.Join(e.CredentialHosts, ", "))
 	}
 	return fmt.Sprintf("required host operations unavailable: %s; approve host access in the browser, or set the host policy and restart", strings.Join(e.Summary.MissingRequired, ", "))
 }
@@ -41,8 +53,12 @@ func (e *HostRequirementsRefusal) Code() string {
 	}
 	return "approval_required"
 }
+
+// requests answers for the package r itself, which during an install, an
+// upgrade or a start need not be the one the journal records as current.
 func (m *Manager) requests(r packages.PackageReceipt) hostops.RequestSummary {
-	return hostops.RequestsFor(r.Manifest.Capabilities.HostOperations, hostops.SupportedOperations(), m.pendingFor(r.Manifest.ID), r.Manifest.ID)
+	return hostops.RequestsFor(r.Manifest.Capabilities.HostOperations, hostops.SupportedOperations(),
+		hostops.ForPackage(m.pendingFor(r.Manifest.ID), r.HostPackage()), r.Manifest.ID)
 }
 func (m *Manager) admit(r packages.PackageReceipt) error {
 	s := m.requests(r)

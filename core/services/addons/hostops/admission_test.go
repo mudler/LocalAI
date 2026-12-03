@@ -47,6 +47,13 @@ func registeredBuiltinOperations() []string {
 	Expect(RegisterClientList(b, admissionClientLister{})).To(Succeed())
 	Expect(RegisterClientFolders(b, &ClientFolderHost{Files: files.New(&admissionWorkspaceStore{}), Grants: admissionGrants{}})).To(Succeed())
 	Expect(RegisterEvents(b, &fakeEvents{})).To(Succeed())
+	Expect(RegisterCredentials(b, nil, nil)).To(Succeed())
+	Expect(RegisterSystemInfo(b, nil)).To(Succeed())
+	Expect(RegisterModels(b, nil, nil, NewInstanceJobs())).To(Succeed())
+	Expect(RegisterBackends(b, nil, nil, NewInstanceJobs())).To(Succeed())
+	Expect(RegisterUpdateSettings(b, nil, nil)).To(Succeed())
+	Expect(RegisterBranding(b, nil, nil)).To(Succeed())
+	Expect(RegisterSetup(b, nil, nil)).To(Succeed())
 	// Each registration error is checked above, so a duplicate cannot be hidden
 	// by the broker's map. Ops includes dynamic progress/stop and inbound specs.
 	return b.Ops()

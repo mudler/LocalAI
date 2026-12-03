@@ -48,7 +48,8 @@ type owners struct {
 //
 // The rule it supports is: a source of the user wins over a shipped default;
 // two sources of the user that list the same entry are a conflict; among the
-// shipped defaults nothing changes, and each lists its own entries.
+// shipped defaults nothing changes, and each lists its own entries. A source a
+// signed file added counts for none of this.
 func (s *Sources) entryOwners() map[entryKey]*owners {
 	out := map[entryKey]*owners{}
 	for id, src := range s.sources {
@@ -68,6 +69,9 @@ func (s *Sources) entryOwners() map[entryKey]*owners {
 				o = &owners{}
 				out[k] = o
 			}
+			if src.FromFile {
+				continue
+			}
 			if src.Default {
 				o.shipped = append(o.shipped, id)
 			} else {
@@ -82,18 +86,24 @@ func (s *Sources) entryOwners() map[entryKey]*owners {
 	return out
 }
 
-// check applies the rule to one entry as seen from the source that lists it.
-// It returns a ConflictError when two sources of the user list the entry, and
-// ErrShadowed when sourceID is a shipped default and a source of the user lists
-// the entry too.
-func (o *owners) check(k entryKey, sourceIsDefault bool) error {
+// check applies the rule to one entry as seen from src, which lists it. It
+// returns a ConflictError when two sources of the user list the entry, and
+// ErrShadowed when src is a shipped default and a source of the user lists the
+// entry too, or src was added by a file and the entry is not one it serves.
+func (o *owners) check(k entryKey, src Source) error {
+	if src.FromFile {
+		if !src.serves(k.kind, k.id) {
+			return ErrShadowed
+		}
+		return nil
+	}
 	if o == nil {
 		return nil
 	}
 	if len(o.user) >= 2 {
 		return &ConflictError{Kind: k.kind, ID: k.id, First: o.user[0], Second: o.user[1]}
 	}
-	if len(o.user) == 1 && sourceIsDefault {
+	if len(o.user) == 1 && src.Default {
 		return ErrShadowed
 	}
 	return nil

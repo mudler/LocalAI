@@ -153,6 +153,7 @@ function PreviewBody({ app, title, language, pinned, onPin, actions, onStartStop
         )}
         <Button size="sm" variant="ghost" icon="pin" aria-pressed={pinned} onClick={onPin}>{pinned ? t('drawer.pinned') : t('drawer.pinLabel')}</Button>
       </div>
+      {isAdmin && app.admin?.required && <Callout tone="info" testId="pane-required">{t('required.note')}</Callout>}
       {working && <p className="ao-card__note" role="status">{t('apps.working')}</p>}
       {pending
         ? <UnknownNotice addonId={app.id} actions={actions} className="ao-card__note" />

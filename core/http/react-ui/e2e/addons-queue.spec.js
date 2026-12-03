@@ -280,3 +280,23 @@ test.describe('Add-on install queue: screenshots', () => {
     })
   }
 })
+
+test.describe('An unsigned library package that asks for control', () => {
+  const NOTICE = 'Nothing signs this file, so LocalAI cannot tell who made it. It asks for control of this instance, including its download credentials.'
+  const control = previewFor('alpha', { official: false, fromIndex: false, acknowledgeUnsignedRequired: true })
+
+  test('is queued only after the tick, and the approval carries it', async ({ page }) => {
+    const { state } = await open(page, { previews: { alpha: control } })
+    await page.goto('/app/addons?tab=browse')
+    await card(page, 'Alpha').getByRole('button', { name: /^Install / }).click()
+    const dialog = page.getByTestId('install-dialog')
+    await expect(dialog.getByTestId('install-unsigned-control')).toContainText(NOTICE)
+    const tick = dialog.getByRole('checkbox', { name: 'I trust this file and want to give it this control.' })
+    await expect(tick).not.toBeChecked()
+    await expect(dialog.getByTestId('install-confirm')).toBeDisabled()
+    await tick.check()
+    await dialog.getByTestId('install-confirm').click()
+    await expect.poll(() => queued(state).length).toBe(1)
+    expect(queued(state)[0].body.items[0].approve.acknowledgeUnsigned).toBe(true)
+  })
+})

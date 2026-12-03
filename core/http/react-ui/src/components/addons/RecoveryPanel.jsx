@@ -171,13 +171,17 @@ export default function RecoveryPanel({ api, addon }) {
         </section>
       )}
 
-      <div className="ao-recovery__purge">
-        <p>{t('recovery.purgeLead')}</p>
-        <button type="button" className="dk-btn dk-btn--danger-ghost dk-btn--sm" data-testid="recovery-purge" disabled={Boolean(working)}
-          onClick={() => setDialog({ kind: 'purge' })}>
-          <Icon name="trash" aria-hidden="true" /> {t('recovery.purge')}
-        </button>
-      </div>
+      {addon.required && data.state !== 'needs-recovery'
+        ? <p className="ao-quiet" data-testid="recovery-required">{t('required.noPurge')}</p>
+        : (
+          <div className="ao-recovery__purge">
+            <p>{t('recovery.purgeLead')}</p>
+            <button type="button" className="dk-btn dk-btn--danger-ghost dk-btn--sm" data-testid="recovery-purge" disabled={Boolean(working)}
+              onClick={() => setDialog({ kind: 'purge' })}>
+              <Icon name="trash" aria-hidden="true" /> {t('recovery.purge')}
+            </button>
+          </div>
+        )}
 
       {dialog && dialog.kind === 'restore' && (
         <RestoreDialog t={t} addon={addon} status={data} backup={dialog.backup} blocked={blocked} when={when}
@@ -237,6 +241,7 @@ function RestoreDialog({ t, addon, status, backup, blocked, when, onCancel, onCo
             <li>{t('recovery.warnCopy')}</li>
           </ul>
           {blocked === 'running' && <p className="ao-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
+          {addon.required && addon.enabled && <p className="ao-quiet" data-testid="restore-restarts">{t('required.restoreRestarts')}</p>}
           {mapped && (
             <label className="ao-recovery__typed">
               <span>{t('recovery.mapping')}</span>
@@ -256,7 +261,7 @@ function PurgeDialog({ t, addon, status, onCancel, onConfirm }) {
   const [scope, setScope] = useState({ data: true, backups: false, recoveryCopies: false })
   const input = useRef(null)
   useEffect(() => { input.current?.focus() }, [])
-  const blocked = purgeBlocked(addon, scope)
+  const blocked = purgeBlocked(addon, scope, status)
   const flip = (name) => setScope(s => ({ ...s, [name]: !s[name] }))
   return (
     <ConfirmDialog
@@ -273,8 +278,12 @@ function PurgeDialog({ t, addon, status, onCancel, onConfirm }) {
           <fieldset className="ao-recovery__scope">
             <legend>{t('recovery.scope')}</legend>
             <label><input type="checkbox" className="dk-check" checked={scope.data} onChange={() => flip('data')} data-testid="scope-data" /> {t('recovery.scopeData')}</label>
-            <label><input type="checkbox" className="dk-check" checked={scope.backups} onChange={() => flip('backups')} data-testid="scope-backups" /> {t('recovery.scopeBackups', { count: status.backups?.length || 0 })}</label>
-            <label><input type="checkbox" className="dk-check" checked={scope.recoveryCopies} onChange={() => flip('recoveryCopies')} data-testid="scope-copies" /> {t('recovery.scopeCopies', { count: status.previousCopies || 0 })}</label>
+            {!addon.required && (
+              <>
+                <label><input type="checkbox" className="dk-check" checked={scope.backups} onChange={() => flip('backups')} data-testid="scope-backups" /> {t('recovery.scopeBackups', { count: status.backups?.length || 0 })}</label>
+                <label><input type="checkbox" className="dk-check" checked={scope.recoveryCopies} onChange={() => flip('recoveryCopies')} data-testid="scope-copies" /> {t('recovery.scopeCopies', { count: status.previousCopies || 0 })}</label>
+              </>
+            )}
           </fieldset>
           {blocked === 'running' && <p className="ao-entry__note" data-tone="error" role="alert">{t('recovery.stopFirst')}</p>}
           {blocked === 'scope' && <p className="ao-quiet" role="status">{t('recovery.scopeNone')}</p>}

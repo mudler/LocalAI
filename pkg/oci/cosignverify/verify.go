@@ -36,6 +36,7 @@ import (
 	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/credentials"
 	"github.com/mudler/xlog"
+	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/fulcio/certificate"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
@@ -331,25 +332,9 @@ func (v *Verifier) VerifyImage(ctx context.Context, imageRef string) error {
 
 	opts := v.remoteOptions(ctx)
 
-	// Resolve the image to its manifest digest. With the new-bundle-format
-	// flow the cosign signature is taken over the manifest digest directly,
-	// so this is also the artifact we ask the verifier to bind against.
-	// Skip the HEAD when the ref is already digest-pinned (the typical
-	// path from pkg/downloader, which resolves the digest before calling
-	// us): name.ParseReference returns a name.Digest in that case.
-	var digest v1.Hash
-	if d, ok := ref.(name.Digest); ok {
-		h, herr := v1.NewHash(d.DigestStr())
-		if herr != nil {
-			return fmt.Errorf("cosignverify: parsing pinned digest %q: %w", d.DigestStr(), herr)
-		}
-		digest = h
-	} else {
-		desc, herr := remote.Head(ref, opts...)
-		if herr != nil {
-			return fmt.Errorf("cosignverify: resolving image descriptor: %w", herr)
-		}
-		digest = desc.Digest
+	digest, err := resolveDigest(ref, opts)
+	if err != nil {
+		return err
 	}
 
 	bun, err := bundleFromOCISignature(ref, digest, opts)
@@ -364,16 +349,42 @@ func (v *Verifier) VerifyImage(ctx context.Context, imageRef string) error {
 		return err
 	}
 
+	return v.policy.verifyBundle(trusted, digest, bun, imageRef)
+}
+
+// resolveDigest returns the manifest digest of ref. The cosign signature is
+// taken over the manifest digest directly, so this is also the artifact the
+// verifier binds against. A digest-pinned ref (the typical path from
+// pkg/downloader) needs no registry request.
+func resolveDigest(ref name.Reference, opts []remote.Option) (v1.Hash, error) {
+	if d, ok := ref.(name.Digest); ok {
+		h, err := v1.NewHash(d.DigestStr())
+		if err != nil {
+			return v1.Hash{}, fmt.Errorf("cosignverify: parsing pinned digest %q: %w", d.DigestStr(), err)
+		}
+		return h, nil
+	}
+	desc, err := remote.Head(ref, opts...)
+	if err != nil {
+		return v1.Hash{}, fmt.Errorf("cosignverify: resolving image descriptor: %w", err)
+	}
+	return desc.Digest, nil
+}
+
+// verifyBundle is the one place a signature is judged, for a bundle read from
+// a registry and for one read from a file, so the two cannot drift apart.
+// subject names the artifact in errors.
+func (p Policy) verifyBundle(trusted root.TrustedMaterial, digest v1.Hash, bun *bundle.Bundle, subject string) error {
 	verifierOpts := []verify.VerifierOption{}
-	if boolOrTrue(v.policy.RequireSCT) {
+	if boolOrTrue(p.RequireSCT) {
 		verifierOpts = append(verifierOpts, verify.WithSignedCertificateTimestamps(1))
 	}
-	if boolOrTrue(v.policy.RequireTLog) {
+	if boolOrTrue(p.RequireTLog) {
 		verifierOpts = append(verifierOpts, verify.WithTransparencyLog(1))
 		verifierOpts = append(verifierOpts, verify.WithObserverTimestamps(1))
 	}
 
-	certID, err := v.policy.certificateIdentity()
+	certID, err := p.certificateIdentity()
 	if err != nil {
 		// A policy that cannot be built admits nothing, whatever the
 		// network does, so this is a decision rather than an outage.
@@ -393,12 +404,12 @@ func (v *Verifier) VerifyImage(ctx context.Context, imageRef string) error {
 
 	result, err := sev.Verify(bun, verify.NewPolicy(artifactPolicy, verify.WithCertificateIdentity(certID)))
 	if err != nil {
-		return fmt.Errorf("cosignverify: verification failed for %s: %w: %w", imageRef, ErrPolicyRejected, err)
+		return fmt.Errorf("cosignverify: verification failed for %s: %w: %w", subject, ErrPolicyRejected, err)
 	}
 
-	if !v.policy.NotBefore.IsZero() {
-		if err := enforceNotBefore(result, v.policy.NotBefore); err != nil {
-			return fmt.Errorf("cosignverify: %s: %w", imageRef, err)
+	if !p.NotBefore.IsZero() {
+		if err := enforceNotBefore(result, p.NotBefore); err != nil {
+			return fmt.Errorf("cosignverify: %s: %w", subject, err)
 		}
 	}
 	return nil
@@ -435,7 +446,7 @@ func (v *Verifier) remoteOptions(ctx context.Context) []remote.Option {
 	}
 	// Match the retry policy used elsewhere in pkg/oci so transient
 	// registry hiccups don't fail verification.
-	t = transport.NewRetry(t)
+	t = transport.NewRetry(credentials.Guard(t))
 
 	opts := []remote.Option{
 		remote.WithContext(ctx),

@@ -33,6 +33,8 @@ type managerHost struct {
 	m       *Manager
 	locked  bool
 	publish func(ctx context.Context, receipt packages.PackageReceipt, number uint64) error
+	// operationID and identity are those of the upgrade, when there is one.
+	operationID, identity string
 }
 
 func (h *managerHost) lock() func() {
@@ -63,7 +65,7 @@ func (h *managerHost) Info(ctx context.Context, id string) (recovery.Info, error
 		return recovery.Info{}, ErrRecoveryRequired
 	}
 	st := m.journal.Addons[id]
-	info := recovery.Info{Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation}
+	info := recovery.Info{Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation, Required: m.protects(st)}
 	if r, ok := lastReceipt(st); ok {
 		info.Receipt = r
 	}
@@ -158,6 +160,9 @@ func (h *managerHost) StartCandidate(ctx context.Context, id string, receipt pac
 	if e := m.admit(receipt); e != nil {
 		return e
 	}
+	if h.operationID != "" {
+		m.noteCandidate(id, number, h.operationID, h.identity)
+	}
 	if m.runtime == nil {
 		return nil
 	}
@@ -211,7 +216,7 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 	var result OperationStatus
 	var applyErr error
 	applied := false
-	host := &managerHost{m: m, locked: true}
+	host := &managerHost{m: m, locked: true, operationID: cmd.OperationID, identity: next.Identity}
 	host.publish = func(_ context.Context, receipt packages.PackageReceipt, number uint64) error {
 		if number != next.Generation+1 {
 			return ErrConflict

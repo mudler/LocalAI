@@ -140,7 +140,7 @@
     "intro": "Orang yang Anda tambahkan melihatnya di daftar mereka sendiri.",
     "disabled": {
       "title": "Berbagi tidak tersedia",
-      "text": "LocalAI ini berjalan untuk satu pemilik lokal, jadi tidak ada akun lain untuk diajak berbagi."
+      "text": "{{appName}} ini berjalan untuk satu pemilik lokal, jadi tidak ada akun lain untuk diajak berbagi."
     },
     "add": "Tambah orang",
     "search": "Cari orang berdasarkan nama",
@@ -154,7 +154,7 @@
     "granted": "{{name}} sekarang punya akses.",
     "changed": "{{name}} sekarang {{role}}.",
     "everyone": "Semua orang",
-    "everyoneHelp": "Setiap akun di LocalAI ini, termasuk akun baru.",
+    "everyoneHelp": "Setiap akun di {{appName}} ini, termasuk akun baru.",
     "everyoneAdd": "Bagikan ke semua orang",
     "people": "Orang dengan akses",
     "loading": "Memuat siapa yang punya akses",

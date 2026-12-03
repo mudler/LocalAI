@@ -29,15 +29,19 @@ import (
 	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/backendlib"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
+	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/pins"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
+	"github.com/mudler/LocalAI/core/services/addons/preinstall"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
+	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/updates"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
@@ -150,8 +154,14 @@ type Application struct {
 	libraryJobsMu  sync.Mutex
 	libraryJobs    *backendlib.JobRunner
 	libraryJobsFor *backendlib.Installer
-	addonManager   *addons.Manager
-	addonHostOps   *addonruntime.HostOps
+	// addonCredentials is nil in a process that keeps no managed credentials.
+	addonCredentials *managedcreds.Manager
+	// addonBranding is nil where add-ons cannot brand.
+	addonBranding *brandlayer.Manager
+	// addonSetup is nil where no add-on can hold the setup page.
+	addonSetup   *setupstate.Manager
+	addonManager *addons.Manager
+	addonHostOps *addonruntime.HostOps
 	// hostAuthority answers what each add-on may call; see addonAuthority.
 	hostAuthority      hostops.Authority
 	addonAuthorityOnce sync.Once
@@ -193,13 +203,16 @@ type Application struct {
 	startupConfig        *config.ApplicationConfig // Stores original config from env vars (before file loading)
 	templatesEvaluator   *templates.Evaluator
 	galleryService       *galleryop.GalleryService
-	collectionsService   atomic.Pointer[collections.Service]
-	faceRegistry         facerecognition.Registry
-	voiceRegistry        voicerecognition.Registry
-	voiceProfileStore    *voiceprofile.Store
-	studioStore          store.Store  // the studio loop's chats; see initStudioStore
-	studioStoreKind      string       // "gorm", "json" or "memory"
-	studioAgents         agents.Store // saved agents; same kind as the chats store
+	// addonRecommend is the source of models.recommend, set by the HTTP setup.
+	addonRecommend atomic.Pointer[func(context.Context) (hostops.ModelRecommendations, error)]
+
+	collectionsService atomic.Pointer[collections.Service]
+	faceRegistry       facerecognition.Registry
+	voiceRegistry      voicerecognition.Registry
+	voiceProfileStore  *voiceprofile.Store
+	studioStore        store.Store  // the studio loop's chats; see initStudioStore
+	studioStoreKind    string       // "gorm", "json" or "memory"
+	studioAgents       agents.Store // saved agents; same kind as the chats store
 	// notifier is the notification center. It starts with the application
 	// and does not depend on the chats; see initNotifications.
 	notifier *notify.Service
@@ -321,6 +334,12 @@ type Application struct {
 	// upgradeRunTweak changes the options of the service before it starts;
 	// tests set it to hand in fake checks and job paths.
 	upgradeRunTweak func(*upgraderun.Options)
+	// addonRunService replaces the upgrade runs of the add-on operations in
+	// specs, which cannot open the run store.
+	addonRunService addonRuns
+	// addonInstallMu makes the check and the enqueue of an add-on model
+	// install one step.
+	addonInstallMu sync.Mutex
 
 	// autoRuns starts the upgrade runs of the automatic update passes; made
 	// on first use (autoRunner).
@@ -1184,6 +1203,25 @@ func (a *Application) AddonSources() *catalog.Sources { return a.addonSources }
 
 func (a *Application) startAddons() error {
 	c := a.applicationConfig.Addons
+	seeds := a.applicationConfig.AddonPreinstall
+	if len(seeds.Addons) > 0 {
+		// Refused rather than skipped: a deployment that asked for add-ons
+		// must not come up without them and without a word.
+		if a.applicationConfig.Distributed.Enabled || c.IsFrontend() || c.DedicatedOwner {
+			return errors.New("the add-on preinstall file works on a single node only: remove it in distributed mode and with the owner and frontend add-on roles")
+		}
+		if !c.Enabled && c.Unwritable {
+			// A failed preinstall never stops the start. There is no add-on
+			// owner to list it, so the log is the report.
+			for _, e := range seeds.Addons {
+				xlog.Error("Could not preinstall an add-on: LocalAI cannot write the add-on folder", "addon", e.ID)
+			}
+			return nil
+		}
+		if !c.Enabled {
+			return errors.New("the add-on preinstall file is set while add-ons are turned off")
+		}
+	}
 	if !c.Enabled {
 		return nil
 	}
@@ -1273,6 +1311,7 @@ func (a *Application) startAddons() error {
 	m.SetHostOps(a.applicationConfig.AddonHostOps)
 	m.SetAuthority(a.addonAuthority())
 	m.SetGrantStore(a.addonGrantStore)
+	a.openAddonCredentials(m, cat.Sources)
 	if c.InstanceID == c.OwnerID {
 		// Data recovery sits beside the manager: an upgrade of an add-on that
 		// has data goes through it, and its journals are settled before any
@@ -1304,6 +1343,17 @@ func (a *Application) startAddons() error {
 			return err
 		}
 	}
+	if c.InstanceID == c.OwnerID {
+		// Before any command can run: what the file requires is refused from
+		// the first one.
+		m.SetRequired(preinstall.Required(seeds))
+	}
+	// Missing preinstalled add-ons are installed before any add-on process
+	// starts, and before the refresh so it reads their libraries too.
+	var seeding *preinstall.Run
+	if c.InstanceID == c.OwnerID && len(seeds.Addons) > 0 {
+		seeding = preinstall.Start(a.applicationConfig.Context, m, seeds)
+	}
 	if cat.Sources != nil {
 		startLibraryRefresh(a.applicationConfig.Context, cat.Sources.RefreshEnabled)
 	}
@@ -1311,6 +1361,12 @@ func (a *Application) startAddons() error {
 		limits := contract.DefaultLimits()
 		a.writeModelsProbe()
 		a.addonHostOps = a.newAddonHostOps(m, limits)
+		if err := a.registerAddonCredentialOps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
+		if err := a.registerAddonInstanceOps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
 		a.addonDataRoot = filepath.Join(c.Root, "data")
 		supervisor, err := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(c.Root, "runtime"), DataRoot: filepath.Join(c.Root, "data"), Limits: limits, ReadyTimeout: limits.ReadTimeout, StableHealth: limits.BackoffMax, HostOps: a.addonHostOps, Preparation: a.addonHostSettings.PreparationHint, WSL: addonWSL(c.WSLDistro)})
 		if err != nil {
@@ -1338,6 +1394,11 @@ func (a *Application) startAddons() error {
 	}
 	if err := a.startAddonGateway(); err != nil {
 		return err
+	}
+	// Upgrades wait for the gateway: it gives data recovery the owner's access
+	// policy, and a new version must start before it replaces the old one.
+	if seeding != nil {
+		m.SetPreinstallFailures(seeding.Finish(a.applicationConfig.Context))
 	}
 	started = true
 	if closeSettings := a.addonHostSettingsClose; closeSettings != nil {

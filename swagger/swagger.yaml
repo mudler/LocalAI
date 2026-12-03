@@ -620,6 +620,12 @@ definitions:
         items:
           $ref: '#/definitions/apps.App'
         type: array
+      setup:
+        allOf:
+        - $ref: '#/definitions/apps.Setup'
+        description: |-
+          Setup is the first-run setup page that an add-on holds. It is present
+          only for administrators, and only where an add-on holds one.
     type: object
   apps.NetworkView:
     properties:
@@ -680,6 +686,25 @@ definitions:
           for an operation recorded before the owner kept the time.
         example: "2026-11-04T17:18:00Z"
         type: string
+    type: object
+  apps.Setup:
+    properties:
+      addonId:
+        example: fixture-distro
+        type: string
+      available:
+        description: |-
+          Available is true when the page can be opened now: the add-on is on, its
+          process runs and its UI holds the page.
+        type: boolean
+      path:
+        description: Path is the page of that add-on in the UI, from its verified
+          manifest.
+        example: /app/addons/fixture-distro/welcome
+        type: string
+      pending:
+        description: Pending is true until the add-on says that the setup is done.
+        type: boolean
     type: object
   apps.SlotView:
     properties:
@@ -3192,6 +3217,9 @@ definitions:
     type: object
   gateway.HostGrantsApprove:
     properties:
+      acknowledgeUnsigned:
+        description: Confirms trust in an unsigned package that asks for control of the instance.
+        type: boolean
       digest:
         type: string
       nonce:
@@ -3356,6 +3384,9 @@ definitions:
     type: object
   gateway.HostGrantsPreviewView:
     properties:
+      acknowledgeUnsignedRequired:
+        description: True when the approval of this unsigned package must carry acknowledgeUnsigned.
+        type: boolean
       added:
         description: |-
           Added are the operations this version asks for that the installed
@@ -4111,6 +4142,11 @@ definitions:
     type: object
   localai.BrandingResponse:
     properties:
+      accent_dark:
+        type: string
+      accent_light:
+        description: The accent colours an add-on set, "" for the bundled theme.
+        type: string
       default_language:
         type: string
       favicon_url:
@@ -21276,7 +21312,7 @@ paths:
         409 approval_stale, a changed document 409 revision_conflict, an expired or
         reused nonce 409 approval_stale. A required operation that is neither held
         nor approved is refused (approval_required) and one that a deny rule blocks
-        is 403 blocked_by_policy; nothing is written then. For action upgrade, expectedDigest
+        is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest
         and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch
         install carries no approval. Repeating the operationId with the same request
         returns the recorded operation. After outcome_unknown keep the operationId
@@ -21305,7 +21341,7 @@ paths:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "403":
           description: Not a human surface (not_human_surface), locked_by_deployment,
-            blocked_by_policy, approval_required, or administration denied
+            blocked_by_policy, approval_required, unsigned_not_acknowledged, or administration denied
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "409":

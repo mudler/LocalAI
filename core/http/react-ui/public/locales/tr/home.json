@@ -22,14 +22,14 @@
     "nodesLabel": "Düğümler"
   },
   "assistant": {
-    "title": "LocalAI'yi sohbet ederek yönet",
-    "description": "LocalAI ile konuşarak model kur, backend değiştir, yapılandırmaları düzenle ve durumu kontrol et.",
+    "title": "{{appName}}'yi sohbet ederek yönet",
+    "description": "{{appName}} ile konuşarak model kur, backend değiştir, yapılandırmaları düzenle ve durumu kontrol et.",
     "open": "Asistanı aç",
-    "tooltip": "LocalAI'yi sohbet ederek yönet",
+    "tooltip": "{{appName}}'yi sohbet ederek yönet",
     "dismiss": "Gizle",
     "noModel": "Önce bir sohbet modeli seç.",
     "startFailed": "Asistan sohbeti başlatılamadı: {{message}}",
-    "chatTitle": "LocalAI Asistanı"
+    "chatTitle": "{{appName}} Asistanı"
   },
   "input": {
     "placeholder": "Mesaj...",
@@ -94,8 +94,8 @@
       "step3Body": "Modelinle doğrudan tarayıcıdan sohbet et ya da API'yi kullan.",
       "step4Title": "Ajanlarını bağla",
       "step4Body": "Bir API anahtarı oluştur, sonra bir kodlama ajanı bağla: {{agents}}. Rehber adresi ve anahtarı senin için doldurur.",
-      "step5Title": "LocalAI'yi bir eklentiyle genişlet",
-      "step5Body": "Eklentiler LocalAI'ye yeni yetenekler getirir. Onları kitaplıktan kur."
+      "step5Title": "{{appName}}'yi bir eklentiyle genişlet",
+      "step5Body": "Eklentiler {{appName}}'ye yeni yetenekler getirir. Onları kitaplıktan kur."
     },
     "browseGallery": "Model Galerisine Göz At",
     "importModel": "Model İçe Aktar",
@@ -147,7 +147,7 @@
   },
   "connect": {
     "title": "Tek endpoint, her API",
-    "subtitle": "LocalAI kendi tam API'sini sunar: görsel ve video üretimi, derinlik, nesne algılama, yeniden sıralama (reranking), ses, yüz ve ses tanıma, ayrıca WebRTC ve WebSocket üzerinden gerçek zamanlı ses. Bunun üstüne, hazır bir uyumluluk katmanı OpenAI, Anthropic, Ollama veya OpenAI Responses için yazılmış her uygulamanın onunla değişiklik yapmadan konuşmasını sağlar.",
+    "subtitle": "{{appName}} kendi tam API'sini sunar: görsel ve video üretimi, derinlik, nesne algılama, yeniden sıralama (reranking), ses, yüz ve ses tanıma, ayrıca WebRTC ve WebSocket üzerinden gerçek zamanlı ses. Bunun üstüne, hazır bir uyumluluk katmanı OpenAI, Anthropic, Ollama veya OpenAI Responses için yazılmış her uygulamanın onunla değişiklik yapmadan konuşmasını sağlar.",
     "nativeTitle": "Yerel API",
     "compatTitle": "Hazır uyumluluk",
     "apiReference": "Tam API başvurusu",
@@ -260,7 +260,7 @@
     },
     "settings": {
       "label": "Ayarlar",
-      "desc": "LocalAI'nin nasıl çalışacağını değiştir"
+      "desc": "{{appName}}'nin nasıl çalışacağını değiştir"
     },
     "docs": {
       "label": "Dokümantasyon",
@@ -302,7 +302,7 @@
   },
   "notice": {
     "appUnavailable": "Uygulama artık kullanılamıyor.",
-    "loadFailedTitle": "LocalAI modellerini yükleyemedi",
+    "loadFailedTitle": "{{appName}} modellerini yükleyemedi",
     "loadFailedBody": "Sunucu yanıt vermedi. Çalıştığını kontrol et, sonra yeniden dene.",
     "retry": "Yeniden dene",
     "stagingFailedTitle": "{{name}} hazırlanamadı",
@@ -311,14 +311,22 @@
     "openActivity": "Etkinliği aç",
     "details": "Ayrıntılar",
     "addonsOffTitle": "Bu sunucuda eklentiler kapalı",
-    "addonsOffAdmin": "{{name}} bir eklenti. LocalAI'yi eklentiler açık olarak başlat, sonra Eklentiler'den kur.",
+    "addonsOffAdmin": "{{name}} bir eklenti. {{appName}}'yi eklentiler açık olarak başlat, sonra Eklentiler'den kur.",
     "addonsOffReader": "{{name}} bir eklenti. Bir yöneticiden eklentileri açmasını iste.",
     "addonsDownTitle": "Eklentiler şu an yanıt vermiyor",
     "addonsDownBody": "{{name}} bir eklenti. Birazdan yeniden dene.",
     "addonsRetry": "Yeniden dene",
     "thisPage": "O sayfa",
     "addonsDocs": "Eklentiler nasıl açılır",
-    "dismiss": "Gizle"
+    "dismiss": "Gizle",
+    "setupDownTitle": "Kurulum şu anda kullanılamıyor",
+    "setupDownBody": "{{appName}}, {{name}} eklentisinin kurulum sayfasını açamadı. {{appName}} kullanmaya devam edebilirsiniz. Eklenti çalışana kadar kurulum tamamlanmamış kalır.",
+    "setupOpenTitle": "Kurulum tamamlanmadı",
+    "setupOpenBody": "{{name}} eklentisinin bu {{appName}} sunucusunda yapacağı kurulum henüz bitmedi.",
+    "setupRetry": "Yeniden dene",
+    "setupAddons": "Eklentileri aç",
+    "setupContinue": "Kuruluma devam et",
+    "setupSkip": "Şimdilik atla"
   },
   "library": {
     "label": "Kitaplık"
@@ -332,7 +340,7 @@
       "remoteNote": "Uzak modeller için önerilen model ve bağlam boyutu kontrolleri atlanır."
     },
     "step1Title": "Bir uzak örneğe bağlan",
-    "step1Body": "Türü seç, sonra LocalAI'nin ona ulaşabildiğini kontrol et.",
+    "step1Body": "Türü seç, sonra {{appName}}'nin ona ulaşabildiğini kontrol et.",
     "step2Title": "Modelleri seç",
     "step2Body": "Seçtiğin her model burada bir model olur.",
     "done": "{{name}} bağlandı. {{count}} model eklendi.",

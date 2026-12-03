@@ -88,14 +88,18 @@ func NewStaticAuthority(prefixes map[string][]string) Authority {
 }
 
 func (a staticAuthority) Allows(addonID, op string) (bool, Reason) {
-	if hasPrefix(a.prefixes[addonID], op) {
+	// A fixed map knows no package, so it cannot bind a privileged grant.
+	if !Privileged(op) && hasPrefix(a.prefixes[addonID], op) {
 		return true, ReasonNone
 	}
 	return false, ReasonNotGranted
 }
 
 func (a staticAuthority) Snapshot(addonID string) EffectiveSet {
-	return EffectiveSet{Prefixes: slices.Clone(a.prefixes[addonID])}
+	keep, ops := VisiblePrefixes(a.prefixes[addonID], false)
+	return EffectiveSet{Prefixes: keep, Operations: ops}
 }
 
-func (a staticAuthority) Entitled(addonID string) bool { return len(a.prefixes[addonID]) > 0 }
+func (a staticAuthority) Entitled(addonID string) bool {
+	return slices.ContainsFunc(a.prefixes[addonID], func(p string) bool { return !Privileged(p) })
+}

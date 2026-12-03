@@ -696,8 +696,8 @@
       "changes": "Önerilen değişiklikler",
       "memory": "Hafıza",
       "history": "Geçmiş sohbetler",
-      "localai_client": "LocalAI istemcisi",
-      "localai_admin": "LocalAI yönetimi"
+      "localai_client": "{{appName}} istemcisi",
+      "localai_admin": "{{appName}} yönetimi"
     },
     "builtinBy": "{{tools}} · yerleşik",
     "onDemand": "İstek üzerine yüklenir",
@@ -754,7 +754,7 @@
     },
     "consent": {
       "title": "Bu komut bu makinede çalıştırılsın mı?",
-      "body": "Komutlar bu makinede izolasyon olmadan çalışır. LocalAI'nin okuyabildiği dosyaları okuyabilir, internete ve ağına erişebilir.",
+      "body": "Komutlar bu makinede izolasyon olmadan çalışır. {{appName}}'nin okuyabildiği dosyaları okuyabilir, internete ve ağına erişebilir.",
       "once": "Bir kez çalıştır",
       "always": "Bu örnekte her zaman",
       "deny": "Çalıştırma",

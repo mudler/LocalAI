@@ -1284,21 +1284,16 @@ func (c *Client) ToggleModelPinned(ctx context.Context, name string, action mode
 
 // ---- Branding ----
 
-// brandingAssetURL returns the same URL the public REST endpoint would
-// emit (including the cache-busting version) so MCP and HTTP clients see
-// identical wire output.
-func brandingAssetURL(cfg *config.ApplicationConfig, kind, file, defaultURL string) string {
-	return cfg.BrandingAssetURL(kind, file, defaultURL)
-}
-
 func (c *Client) currentBranding() *localaitools.Branding {
-	b := c.AppConfig.Branding
+	b := c.AppConfig.EffectiveBranding()
 	return &localaitools.Branding{
 		InstanceName:      b.InstanceName,
 		InstanceTagline:   b.InstanceTagline,
-		LogoURL:           brandingAssetURL(c.AppConfig, "logo", b.LogoFile, "/static/logo.png"),
-		LogoHorizontalURL: brandingAssetURL(c.AppConfig, "logo_horizontal", b.LogoHorizontalFile, "/static/logo_horizontal.png"),
-		FaviconURL:        brandingAssetURL(c.AppConfig, "favicon", b.FaviconFile, "/favicon.svg"),
+		LogoURL:           b.LogoURL,
+		LogoHorizontalURL: b.LogoHorizontalURL,
+		FaviconURL:        b.FaviconURL,
+		AccentLight:       b.AccentLight,
+		AccentDark:        b.AccentDark,
 	}
 }
 

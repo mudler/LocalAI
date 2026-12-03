@@ -158,7 +158,10 @@
     "unavailable": "I componenti non sono disponibili al momento. Riprova tra poco.",
     "unknownOutcome": "Non è stato possibile confermare il risultato. Controlla lo stato prima di riprovare.",
     "busy": "Il server dei componenti è occupato e non ha risposto in tempo. Riprova tra poco.",
-    "needsNewerHost": "Questo add-on richiede una versione più recente di LocalAI. Aggiorna LocalAI e riprova. Non è stato installato nulla."
+    "needsNewerHost": "Questo add-on richiede una versione più recente di LocalAI. Aggiorna LocalAI e riprova. Non è stato installato nulla.",
+    "requiredByDeployment": "Questo server richiede questo componente aggiuntivo. Non è stato modificato nulla.",
+    "identityChanged": "Questo file viene da una libreria, un canale o un firmatario diversi da quelli del componente installato o che ha dati su questo server. Disinstallalo ed elimina prima i suoi dati.",
+    "incompatibleData": "Questa versione non può leggere i dati che il componente ha su questo server."
   },
   "installed": {
     "disabled": "Disattivato",
@@ -556,7 +559,8 @@
       "auth": "Accedi di nuovo.",
       "denied": "Solo gli amministratori possono farlo, dalla propria sessione del browser.",
       "network": "Il servizio dei componenti non è raggiungibile.",
-      "unavailable": "Il servizio dei componenti non è disponibile."
+      "unavailable": "Il servizio dei componenti non è disponibile.",
+      "required_by_deployment": "Questo server richiede questo componente aggiuntivo, quindi i suoi dati possono essere eliminati solo quando richiedono un ripristino."
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "Questo componente chiede di impostare nome utente e password per questi registri:",
+      "title": "Password dei registri"
+    },
     "addonsTitle": "Add-on",
     "approve": {
       "action": "Approva e aggiorna",
@@ -905,6 +913,7 @@
     "emptyTitle": "Nessun add-on installato",
     "errors": {
       "approval_required": "Questo add-on richiede accesso all'host. Approvalo nella finestra di installazione nel browser.",
+      "unsigned_not_acknowledged": "Non è stato installato nulla. Controlla di nuovo il componente aggiuntivo e conferma che ti fidi.",
       "approval_stale": "Il pacchetto è cambiato da quando l'hai guardato. Controlla il nuovo elenco e approva di nuovo.",
       "blocked_by_policy": "La politica dell'amministratore blocca un'operazione necessaria a questo add-on. Non è cambiato nulla.",
       "locked_by_deployment": "L’accesso all’host è bloccato. Non puoi modificarlo qui.",
@@ -914,6 +923,7 @@
       "revision_conflict": "L'accesso all'host è cambiato altrove. La pagina è stata riletta. Controlla e riprova."
     },
     "family": {
+      "credentials": "Credenziali dei registri",
       "connector": "Connettori",
       "egress": "Controlli di rete",
       "finetune": "Fine-tuning",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "Installa da file",
     "checking": "Controllo del file…",
-    "pick": "Scegli un file zip di un componente",
+    "pick": "Scegli uno zip del componente o un bundle firmato",
     "rejected": "Il file non è stato accettato.",
     "gone": "Il file non c’è più. Un file resta per un’ora dopo il caricamento. Caricalo di nuovo.",
     "installTitle": "Installare {{name}} da un file?",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} ora esegue la versione {{version}}.",
     "unsignedTitle": "File locale, non firmato",
     "unsignedNotice": "Nessuno firma questo file, quindi LocalAI non può sapere chi l’ha creato. Installalo solo se ti fidi della sua origine.",
+    "unsignedControlAck": "Mi fido di questo file e voglio dargli questo controllo.",
+    "unsignedControlNotice": "Nessuno ha firmato questo file, quindi LocalAI non può sapere chi lo ha creato. Chiede il controllo di questa istanza, comprese le credenziali di download.",
     "unsignedShort": "File locale, non firmato",
     "badge": "File locale, non firmato",
     "sourceValue": "File locale, non firmato",
@@ -1060,7 +1072,16 @@
     },
     "progress": "Installazione di {{name}} da un file. Va avanti in background.",
     "failedTitle": "Installazione di {{name}} da un file non riuscita",
-    "failedHint": "Il file resta per un’ora. Scegli Riprova per usarlo di nuovo."
+    "failedHint": "Il file resta per un’ora. Scegli Riprova per usarlo di nuovo.",
+    "signed": {
+      "title": "File firmato",
+      "signer": "Firmatario",
+      "issuer": "Accesso tramite",
+      "library": "Indirizzo della libreria",
+      "official": "La libreria ufficiale di LocalAI",
+      "newLibrary": "La firma è stata verificata. Non copre l'indirizzo della libreria, che è quello dichiarato dal file. Questo server non ha la libreria {{library}}: un'installazione completata la aggiunge. La libreria fornisce poi solo i componenti aggiuntivi che installi dai suoi file, in questo caso i loro aggiornamenti, che devono venire da questo firmatario. Per sfogliarla, aggiungila tu: rimuovila dalle librerie e aggiungila di nuovo.",
+      "knownLibrary": "La firma è stata verificata. Questo server ha già la libreria {{library}}, da cui arrivano gli aggiornamenti successivi."
+    }
   },
   "notice": {
     "enableFailedTitle": "Impossibile attivare {{name}}",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} è aggiornato.",
       "unknown": "{{name}} non è ancora nell'elenco. La modifica potrebbe essere ancora in corso oppure non è riuscita: le tue notifiche dicono com'è finita."
     }
+  },
+  "required": {
+    "note": "Questo server richiede questo componente aggiuntivo, quindi non può essere disattivato né rimosso.",
+    "noPurge": "Questo server richiede questo componente aggiuntivo, quindi i suoi dati possono essere eliminati solo quando richiedono un ripristino.",
+    "restoreRestarts": "Il componente aggiuntivo si ferma per il ripristino e poi si riavvia."
+  },
+  "setupPage": {
+    "bar": "Questa è la pagina di configurazione di questo server {{appName}}. Puoi uscire e finire più tardi.",
+    "skip": "Salta per ora"
   }
 }

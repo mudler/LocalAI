@@ -161,7 +161,10 @@
     "unavailable": "Les modules ne sont pas disponibles pour le moment. Réessayez dans un instant.",
     "unknownOutcome": "Le résultat n'a pas pu être confirmé. Vérifiez l'état avant de réessayer.",
     "busy": "Le serveur de modules est occupé et n'a pas répondu à temps. Réessayez dans un instant.",
-    "needsNewerHost": "Cet add-on nécessite une version plus récente de LocalAI. Mettez LocalAI à jour, puis réessayez. Rien n'a été installé."
+    "needsNewerHost": "Cet add-on nécessite une version plus récente de LocalAI. Mettez LocalAI à jour, puis réessayez. Rien n'a été installé.",
+    "requiredByDeployment": "Ce serveur exige ce module complémentaire. Rien n'a été modifié.",
+    "identityChanged": "Ce fichier vient d'une autre bibliothèque, d'un autre canal ou d'un autre signataire que l'extension installée ou qui a des données sur ce serveur. Désinstallez-la et supprimez d'abord ses données.",
+    "incompatibleData": "Cette version ne peut pas lire les données que l'extension a sur ce serveur."
   },
   "installed": {
     "disabled": "Désactivé",
@@ -560,7 +563,8 @@
       "auth": "Reconnectez-vous.",
       "denied": "Seuls les administrateurs peuvent le faire, depuis leur propre session de navigateur.",
       "network": "Le service des modules est injoignable.",
-      "unavailable": "Le service des modules n’est pas disponible."
+      "unavailable": "Le service des modules n’est pas disponible.",
+      "required_by_deployment": "Ce serveur exige ce module complémentaire : ses données ne peuvent être purgées que lorsqu'elles ont besoin d'une récupération."
     }
   },
   "updates": {
@@ -824,6 +828,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "Ce module demande à définir le nom d’utilisateur et le mot de passe de ces registres :",
+      "title": "Mots de passe de registres"
+    },
     "addonsTitle": "Modules",
     "approve": {
       "action": "Approuver et mettre à jour",
@@ -909,6 +917,7 @@
     "emptyTitle": "Aucun module installé",
     "errors": {
       "approval_required": "Ce module a besoin d'un accès à l'hôte. Approuvez-le dans la fenêtre d'installation du navigateur.",
+      "unsigned_not_acknowledged": "Rien n’a été installé. Examinez à nouveau le module et confirmez que vous lui faites confiance.",
       "approval_stale": "Le paquet a changé depuis que vous l'avez consulté. Examinez la nouvelle liste et approuvez de nouveau.",
       "blocked_by_policy": "La politique de l'administrateur bloque une opération dont ce module a besoin. Rien n'a été modifié.",
       "locked_by_deployment": "L’accès à l’hôte est verrouillé. Vous ne pouvez pas le modifier ici.",
@@ -918,6 +927,7 @@
       "revision_conflict": "L'accès à l'hôte a changé ailleurs. La page a été relue. Vérifiez et réessayez."
     },
     "family": {
+      "credentials": "Identifiants de registres",
       "connector": "Connecteurs",
       "egress": "Contrôles réseau",
       "finetune": "Fine-tuning",
@@ -1033,7 +1043,7 @@
   "file": {
     "button": "Installer depuis un fichier",
     "checking": "Vérification du fichier…",
-    "pick": "Choisir un fichier zip de module",
+    "pick": "Choisissez un zip d'extension ou un bundle signé",
     "rejected": "Le fichier n’a pas été accepté.",
     "gone": "Le fichier n’est plus là. Un fichier est conservé une heure après l’envoi. Envoyez-le à nouveau.",
     "installTitle": "Installer {{name}} depuis un fichier ?",
@@ -1044,6 +1054,8 @@
     "upgraded": "{{name}} fonctionne maintenant en version {{version}}.",
     "unsignedTitle": "Fichier local, non signé",
     "unsignedNotice": "Personne ne signe ce fichier, donc LocalAI ne peut pas savoir qui l’a créé. Ne l’installez que si vous faites confiance à son origine.",
+    "unsignedControlAck": "Je fais confiance à ce fichier et je veux lui donner ce contrôle.",
+    "unsignedControlNotice": "Rien ne signe ce fichier, LocalAI ne peut donc pas savoir qui l’a créé. Il demande le contrôle de cette instance, y compris ses identifiants de téléchargement.",
     "unsignedShort": "Fichier local, non signé",
     "badge": "Fichier local, non signé",
     "sourceValue": "Fichier local, non signé",
@@ -1064,7 +1076,16 @@
     },
     "progress": "Installation de {{name}} à partir d’un fichier. Elle s’exécute en arrière-plan.",
     "failedTitle": "L’installation de {{name}} à partir d’un fichier a échoué",
-    "failedHint": "Le fichier est conservé une heure. Choisissez Réessayer pour l’utiliser à nouveau."
+    "failedHint": "Le fichier est conservé une heure. Choisissez Réessayer pour l’utiliser à nouveau.",
+    "signed": {
+      "title": "Fichier signé",
+      "signer": "Signataire",
+      "issuer": "Identifié via",
+      "library": "Adresse de la bibliothèque",
+      "official": "La bibliothèque officielle de LocalAI",
+      "newLibrary": "La signature a été vérifiée. Elle ne couvre pas l'adresse de la bibliothèque, qui est celle que le fichier déclare. Ce serveur n'a pas la bibliothèque {{library}} : une installation terminée l'ajoute. La bibliothèque ne sert alors que les modules que vous installez depuis ses fichiers, ici leurs mises à jour, qui devront venir de ce signataire. Pour la parcourir, ajoutez-la vous-même : retirez-la des bibliothèques puis ajoutez-la de nouveau.",
+      "knownLibrary": "La signature a été vérifiée. Ce serveur a déjà la bibliothèque {{library}}, qui fournit les mises à jour suivantes."
+    }
   },
   "notice": {
     "enableFailedTitle": "Impossible d'activer {{name}}",
@@ -1406,5 +1427,14 @@
       "updated": "{{name}} est mis à jour.",
       "unknown": "{{name}} n'est pas encore dans la liste. Le changement est peut-être toujours en cours, ou il a échoué : vos notifications indiquent comment il s'est terminé."
     }
+  },
+  "required": {
+    "note": "Ce serveur exige ce module complémentaire : il ne peut être ni désactivé ni supprimé.",
+    "noPurge": "Ce serveur exige ce module complémentaire : ses données ne peuvent être purgées que lorsqu'elles ont besoin d'une récupération.",
+    "restoreRestarts": "Le module s'arrête pour la restauration puis redémarre."
+  },
+  "setupPage": {
+    "bar": "Ceci est la page de configuration de ce serveur {{appName}}. Vous pouvez la quitter et terminer plus tard.",
+    "skip": "Ignorer pour l’instant"
   }
 }

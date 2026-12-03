@@ -22,13 +22,13 @@
     "nodesLabel": "Nós"
   },
   "assistant": {
-    "title": "Gerencie o LocalAI conversando",
-    "description": "Instale modelos, alterne backends, edite configurações e verifique o status conversando com o LocalAI.",
+    "title": "Gerencie o {{appName}} conversando",
+    "description": "Instale modelos, alterne backends, edite configurações e verifique o status conversando com o {{appName}}.",
     "open": "Abrir assistente",
-    "tooltip": "Gerencie o LocalAI conversando",
+    "tooltip": "Gerencie o {{appName}} conversando",
     "noModel": "Escolha primeiro um modelo de chat.",
     "startFailed": "Não foi possível iniciar o chat do assistente: {{message}}",
-    "chatTitle": "Assistente do LocalAI"
+    "chatTitle": "Assistente do {{appName}}"
   },
   "input": {
     "placeholder": "Mensagem...",
@@ -85,7 +85,7 @@
       "step3Body": "Converse com seu modelo direto do navegador ou use a API.",
       "step4Title": "Conecte seus agentes",
       "step4Body": "Crie uma chave de API e conecte um agente de programação: {{agents}}. O guia preenche o endereço e a chave para você.",
-      "step5Title": "Estenda o LocalAI com um add-on",
+      "step5Title": "Estenda o {{appName}} com um add-on",
       "step5Body": "Os add-ons trazem novos recursos. Instale-os pela biblioteca."
     },
     "browseGallery": "Explorar Galeria de Modelos",
@@ -137,7 +137,7 @@
   },
   "connect": {
     "title": "Um endpoint, toda API",
-    "subtitle": "O LocalAI oferece sua própria API completa — geração de imagem e vídeo, profundidade, detecção de objetos, reranking, áudio, reconhecimento facial e de voz, e voz em tempo real via WebRTC e WebSocket. Além disso, uma camada de compatibilidade permite que qualquer aplicativo criado para OpenAI, Anthropic, Ollama ou OpenAI Responses se comunique sem alterações.",
+    "subtitle": "O {{appName}} oferece sua própria API completa — geração de imagem e vídeo, profundidade, detecção de objetos, reranking, áudio, reconhecimento facial e de voz, e voz em tempo real via WebRTC e WebSocket. Além disso, uma camada de compatibilidade permite que qualquer aplicativo criado para OpenAI, Anthropic, Ollama ou OpenAI Responses se comunique sem alterações.",
     "nativeTitle": "API nativa",
     "compatTitle": "Compatibilidade total",
     "apiReference": "Referência completa da API",
@@ -185,7 +185,15 @@
     "appUnavailable": "O aplicativo não está mais disponível.",
     "addonsDownTitle": "Os complementos não estão respondendo agora",
     "addonsDownBody": "{{name}} é um complemento. Tente novamente em instantes.",
-    "addonsRetry": "Tentar novamente"
+    "addonsRetry": "Tentar novamente",
+    "setupDownTitle": "A configuração não está disponível agora",
+    "setupDownBody": "O {{appName}} não conseguiu abrir a página de configuração do complemento {{name}}. Você pode continuar usando o {{appName}}. A configuração fica incompleta até o complemento estar em execução.",
+    "setupOpenTitle": "A configuração não foi concluída",
+    "setupOpenBody": "O complemento {{name}} ainda precisa configurar este servidor {{appName}}.",
+    "setupRetry": "Tentar novamente",
+    "setupAddons": "Abrir complementos",
+    "setupContinue": "Continuar configuração",
+    "setupSkip": "Pular por enquanto"
   },
   "picker": {
     "aliasOf": "alias de {{target}}",
@@ -209,7 +217,7 @@
       "remoteNote": "Para modelos remotos, as verificações do modelo recomendado e do tamanho de contexto são ignoradas."
     },
     "step1Title": "Conecte um remoto",
-    "step1Body": "Escolha o tipo e verifique se o LocalAI consegue alcançá-lo.",
+    "step1Body": "Escolha o tipo e verifique se o {{appName}} consegue alcançá-lo.",
     "step2Title": "Escolha os modelos",
     "step2Body": "Cada modelo escolhido vira um modelo aqui.",
     "done": "{{name}} conectado. {{count}} modelo adicionado.",

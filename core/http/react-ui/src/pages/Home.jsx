@@ -73,6 +73,9 @@ import { resumeItems } from '../utils/homeConversations'
 import Skeleton from '../components/Skeleton'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, LoadError } from '../components/ui'
+import { useSetupPage } from '../hooks/useSetupPage'
+import { useHubAuth } from '../components/hub/useHubAuth'
+import { homeSetupAction, isSetupSkipped, rememberRedirect, skipSetup, wasRedirected } from '../utils/setupPage'
 import './home.css'
 import Icon from '../components/Icon'
 import { idsText, resultParts } from '../utils/remotes'
@@ -339,6 +342,26 @@ export default function Home() {
   }, [stateAddon, clearAddonState])
   useEffect(() => { checkAddons() }, [checkAddons])
   const dismissAddonNotice = () => { setAddonNotice(''); clearAddonState() }
+
+  // The setup page of an add-on (utils/setupPage.js). Only administrators are
+  // told of one, and only the home page sends them there.
+  const { features, featuresLoaded } = useHubAuth()
+  const setupPage = useSetupPage(!isAdmin ? false : !featuresLoaded ? null : features.addons !== false, i18n.language)
+  // Read once: Home clears its navigation state after it used it.
+  const [homeIntent] = useState(() => Boolean(location.search || location.state))
+  const [, setSetupSkips] = useState(0)
+  const setupAddon = setupPage.setup?.addonId || ''
+  const setupAction = homeSetupAction({
+    setup: setupPage.setup, intent: homeIntent,
+    redirected: wasRedirected(user?.id, setupAddon), skipped: isSetupSkipped(setupAddon),
+  })
+  useEffect(() => {
+    if (setupAction !== 'redirect') return
+    rememberRedirect(user?.id, setupAddon)
+    // Replaced, so Back does not land here and leave again.
+    navigate(setupPage.setup.path, { replace: true })
+  }, [setupAction, setupAddon, setupPage.setup, user?.id, navigate])
+  const skipSetupPage = () => { skipSetup(setupAddon); setSetupSkips(n => n + 1) }
 
   // Detect distributed mode.
   useEffect(() => {
@@ -933,6 +956,24 @@ export default function Home() {
         )}
 
         <div className="home-below">
+          {(setupAction === 'unavailable' || setupAction === 'unfinished') && (
+            <Callout
+              tone={setupAction === 'unavailable' ? 'warn' : 'info'} role="note" testId="home-setup-notice"
+              title={t(setupAction === 'unavailable' ? 'notice.setupDownTitle' : 'notice.setupOpenTitle')}
+              actions={(
+                <>
+                  {setupAction === 'unavailable'
+                    ? <Button size="sm" onClick={setupPage.refresh}>{t('notice.setupRetry')}</Button>
+                    : <Button size="sm" onClick={() => navigate(setupPage.setup.path)}>{t('notice.setupContinue')}</Button>}
+                  {setupAction === 'unavailable' && <Button size="sm" onClick={() => navigate('/app/addons')}>{t('notice.setupAddons')}</Button>}
+                  <Button size="sm" variant="ghost" onClick={skipSetupPage}>{t('notice.setupSkip')}</Button>
+                </>
+              )}
+            >
+              {t(setupAction === 'unavailable' ? 'notice.setupDownBody' : 'notice.setupOpenBody', { name: setupPage.name })}
+            </Callout>
+          )}
+
           {addonNotice && (
             <Callout
               tone="info" icon="puzzle" role="note" testId="home-addons-off"
@@ -1009,7 +1050,8 @@ export default function Home() {
           </div>
         )}
 
-        {firstRun && (
+        {/* The first-run guide waits to learn of a setup page, which takes its place. */}
+        {firstRun && !setupPage.checking && setupAction !== 'redirect' && (
           <div className="home-first">
             <HomeFirstRun
               addToast={addToast}

@@ -140,7 +140,7 @@
     "intro": "你添加的人会在自己的列表中看到它。",
     "disabled": {
       "title": "无法共享",
-      "text": "此 LocalAI 只供一位本地所有者使用，因此没有其他账户可以共享。"
+      "text": "此 {{appName}} 只供一位本地所有者使用，因此没有其他账户可以共享。"
     },
     "add": "添加人员",
     "search": "按名称查找人员",
@@ -154,7 +154,7 @@
     "granted": "{{name}} 现在可以访问。",
     "changed": "{{name}} 现在是 {{role}}。",
     "everyone": "所有人",
-    "everyoneHelp": "此 LocalAI 上的每个账户，包括新账户。",
+    "everyoneHelp": "此 {{appName}} 上的每个账户，包括新账户。",
     "everyoneAdd": "与所有人共享",
     "people": "有访问权限的人员",
     "loading": "正在加载访问权限",

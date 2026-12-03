@@ -31,6 +31,7 @@ const (
 	MaxDenyKeys       = 128
 	MaxDenyEntries    = 32
 	MaxHintsPerAddon  = 32
+	MaxCredentialHost = 32
 	MaxReceipts       = 256
 	maxDocumentBytes  = 4 << 20
 	maxTextLen        = 256
@@ -97,6 +98,12 @@ type OpGrant struct {
 	// once that operation completed, while the other operations of the entry
 	// keep working. Empty means the operation of the entry counts.
 	OperationID string `json:"operationId,omitempty"`
+	// Key is the grant key of the package a privileged operation was approved
+	// for. Without one it grants no privileged operation.
+	Key string `json:"key,omitempty"`
+	// Replaced is the grant of a privileged operation that a pending operation
+	// approved for another package. It returns if that operation fails.
+	Replaced *OpGrant `json:"replaced,omitempty"`
 }
 
 // AddonGrants is the UI-made grant entry of one add-on.
@@ -109,6 +116,21 @@ type AddonGrants struct {
 	// entry takes effect only once that operation completed.
 	OperationID string    `json:"operationId"`
 	Ops         []OpGrant `json:"ops"`
+	// CredentialHosts are the hosts the administrator approved for managed
+	// credentials, as normalised host or host:port names.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
+	// CredentialKey is the grant key of the package the hosts were approved for.
+	CredentialKey string `json:"credentialKey,omitempty"`
+	// CredentialOperationID is the lifecycle operation that approved these
+	// hosts, and CredentialPrevious what counts until it completed.
+	CredentialOperationID string              `json:"credentialOperationId,omitempty"`
+	CredentialPrevious    *CredentialApproval `json:"credentialPrevious,omitempty"`
+}
+
+// CredentialApproval is an earlier approval of credential hosts.
+type CredentialApproval struct {
+	Hosts []string `json:"hosts"`
+	Key   string   `json:"key"`
 }
 
 // Blanket is the blanket approval switch. Revision counts changes of Mode or
@@ -161,6 +183,7 @@ func (s Snapshot) Clone() Snapshot {
 	out.Grants = make(map[string]AddonGrants, len(s.Grants))
 	for id, g := range s.Grants {
 		g.Ops = slices.Clone(g.Ops)
+		g.CredentialHosts = slices.Clone(g.CredentialHosts)
 		out.Grants[id] = g
 	}
 	out.Deny = cloneLists(s.Deny)
@@ -220,6 +243,7 @@ func apply(base Snapshot, p Patch) (Snapshot, error) {
 		}
 		entry := *g
 		entry.Ops = slices.Clone(g.Ops)
+		entry.CredentialHosts = slices.Clone(g.CredentialHosts)
 		next.Grants[id] = entry
 	}
 	if p.Blanket != nil {
@@ -252,6 +276,7 @@ func apply(base Snapshot, p Patch) (Snapshot, error) {
 func normalize(s *Snapshot) {
 	for id, g := range s.Grants {
 		sort.Slice(g.Ops, func(i, j int) bool { return g.Ops[i].Name < g.Ops[j].Name })
+		sort.Strings(g.CredentialHosts)
 		s.Grants[id] = g
 	}
 	for id, ops := range s.Hints {
@@ -345,6 +370,25 @@ func validate(s Snapshot) error {
 		if len(g.Ops) == 0 || len(g.Ops) > MaxOpsPerAddon {
 			return invalid("%q must hold between 1 and %d operations", id, MaxOpsPerAddon)
 		}
+		if len(g.CredentialHosts) > MaxCredentialHost {
+			return invalid("%q holds more than %d credential hosts", id, MaxCredentialHost)
+		}
+		for i, h := range g.CredentialHosts {
+			// The value is not echoed: a pasted URL may hold a password.
+			if !validCredentialHost(h) || slices.Contains(g.CredentialHosts[:i], h) {
+				return invalid("credential host of %q", id)
+			}
+		}
+		if g.CredentialOperationID != "" && !validOperationID(g.CredentialOperationID) {
+			return invalid("credential operation of %q", id)
+		}
+		if p := g.CredentialPrevious; p != nil && (len(p.Hosts) > MaxCredentialHost || !validText(p.Key) ||
+			slices.ContainsFunc(p.Hosts, func(h string) bool { return !validCredentialHost(h) })) {
+			return invalid("earlier credential hosts of %q", id)
+		}
+		if !validText(g.CredentialKey) {
+			return invalid("credential key of %q", id)
+		}
 		seen := map[string]bool{}
 		for _, op := range g.Ops {
 			if !opNamePattern.MatchString(op.Name) || seen[op.Name] || !op.Source.valid() {
@@ -354,7 +398,11 @@ func validate(s Snapshot) error {
 			if op.OperationID != "" && !validOperationID(op.OperationID) {
 				return invalid("operation ID of %q for %q", op.Name, id)
 			}
-			if !validText(op.By) || !validText(op.Version) || !validTime(op.At) {
+			if old := op.Replaced; old != nil && (old.Name != op.Name || !old.Source.valid() || old.Replaced != nil ||
+				!validOperationID(old.OperationID) || !validText(old.Key) || !validText(old.By) || !validText(old.Version) || !validTime(old.At)) {
+				return invalid("replaced grant of %q for %q", op.Name, id)
+			}
+			if !validText(op.Key) || !validText(op.By) || !validText(op.Version) || !validTime(op.At) {
 				return invalid("metadata of %q for %q", op.Name, id)
 			}
 			if (op.Source == SourceBlanket) != (op.BlanketRevision != 0) || op.BlanketRevision > s.Blanket.Revision {

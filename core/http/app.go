@@ -677,6 +677,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := application.RegisterAddonWorkspace(application.StudioFiles()); err != nil {
 			return nil, err
 		}
+		application.SetAddonRecommendations(localai.AddonRecommendations(localai.NewRecommendedModelsService(application.ApplicationConfig(), nil)))
 		if err := application.RegisterAddonEgress(); err != nil {
 			return nil, err
 		}

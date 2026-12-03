@@ -562,7 +562,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Mach LocalAI zu deinem",
+      "title": "Mach {{appName}} zu deinem",
       "lede": "Sag es im Chat. Der Assistent speichert es, und du kannst es ändern oder rückgängig machen.",
       "hide": "Ausblenden",
       "hiddenToast": "Beispiele ausgeblendet.",
@@ -664,8 +664,8 @@
       "new": "Hinweise auf Neues",
       "newHint": "Ein kurzes „Neu“-Label in der Seitenleiste, wenn etwas zum ersten Mal erscheint.",
       "examples": "Beispiele auf Home",
-      "examplesShown": "Die Karten „Mach LocalAI zu deinem“ erscheinen auf Home, solange du noch etwas ausprobieren kannst.",
-      "examplesHidden": "Du hast die Karten „Mach LocalAI zu deinem“ ausgeblendet.",
+      "examplesShown": "Die Karten „Mach {{appName}} zu deinem“ erscheinen auf Home, solange du noch etwas ausprobieren kannst.",
+      "examplesHidden": "Du hast die Karten „Mach {{appName}} zu deinem“ ausgeblendet.",
       "showExamples": "Beispiele wieder anzeigen",
       "examplesBack": "Die Beispiele sind wieder auf Home.",
       "dismissed": "Was der Assistent gelernt hat",

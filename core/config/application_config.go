@@ -32,6 +32,9 @@ type AddonConfig struct {
 	// Frontend is set for the frontend role, also when add-ons are off. A
 	// frontend keeps no owner state, so it never opens the library store.
 	Frontend bool
+	// Unwritable is set when add-ons are off because LocalAI cannot write the
+	// add-on folder, not because the operator turned them off.
+	Unwritable bool
 	// DedicatedOwner has no implicit legacy policy source. Migration must name
 	// an explicitly selected owner configuration; frontend state is never imported.
 	DedicatedOwner bool
@@ -134,6 +137,9 @@ type ApplicationConfig struct {
 	// authentication is off. Without it they are locked in that mode, since
 	// anyone who can reach the port could change them.
 	AddonHostUIGrantsWithoutAuth bool `json:"-" yaml:"-"`
+	// AddonPreinstall lists the add-ons to install at start from signed
+	// bundle files. Read once from the deployment file.
+	AddonPreinstall AddonPreinstall `json:"-" yaml:"-"`
 
 	// DiagnosticsRecorder is startup-only and local to this frontend process.
 	DiagnosticsRecorder *diagnostics.Recorder `json:"-" yaml:"-"`
@@ -632,6 +638,11 @@ type ApplicationConfig struct {
 	// /api/branding/asset/:kind (binary uploads). All values optional; empty
 	// strings fall back to bundled LocalAI defaults.
 	Branding BrandingConfig
+
+	// BrandingLayer is what an add-on set under Branding; nil where add-ons
+	// cannot brand. Set once, before the HTTP server starts. See
+	// EffectiveBranding.
+	BrandingLayer BrandingLayerSource `json:"-" yaml:"-"`
 }
 
 const DefaultMaxConcurrentBackendRequests = 1024
@@ -640,7 +651,8 @@ const DefaultMaxConcurrentBackendRequests = 1024
 // Text fields are exposed via the public GET /api/branding endpoint so the
 // login page can read them before authentication. Binary asset filenames
 // (logo, horizontal logo, favicon) are stored as basenames; the actual files
-// live under {DynamicConfigsDir}/branding/.
+// live under {DynamicConfigsDir}/branding/. These are the administrator's
+// values; an add-on layer under them is merged by EffectiveBranding.
 type BrandingConfig struct {
 	InstanceName       string
 	InstanceTagline    string
@@ -1040,6 +1052,10 @@ func WithOfficialLibraries(v bool) AppOption {
 
 func WithAutoUpgradeBackends(v bool) AppOption {
 	return func(o *ApplicationConfig) { o.AutoUpgradeBackends = v }
+}
+
+func WithAddonPreinstall(p AddonPreinstall) AppOption {
+	return func(o *ApplicationConfig) { o.AddonPreinstall = p }
 }
 
 func WithAutoUpgradeAddons(v bool) AppOption {

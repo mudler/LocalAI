@@ -140,7 +140,7 @@
     "intro": "Les personnes que vous ajoutez le voient dans leur propre liste.",
     "disabled": {
       "title": "Le partage n'est pas disponible",
-      "text": "Ce LocalAI fonctionne pour un seul propriétaire local : il n'y a pas d'autres comptes avec qui partager."
+      "text": "Ce {{appName}} fonctionne pour un seul propriétaire local : il n'y a pas d'autres comptes avec qui partager."
     },
     "add": "Ajouter des personnes",
     "search": "Chercher une personne par son nom",
@@ -154,7 +154,7 @@
     "granted": "{{name}} a maintenant accès.",
     "changed": "{{name}} est maintenant {{role}}.",
     "everyone": "Tout le monde",
-    "everyoneHelp": "Tous les comptes de ce LocalAI, y compris les nouveaux.",
+    "everyoneHelp": "Tous les comptes de ce {{appName}}, y compris les nouveaux.",
     "everyoneAdd": "Partager avec tout le monde",
     "people": "Personnes ayant accès",
     "loading": "Chargement des accès",

@@ -10,7 +10,7 @@
     "toolCalls_other": "{{count}} 次工具调用"
   },
   "header": {
-    "manageModeTooltip": "此聊天可以通过与 LocalAI 对话来安装模型、编辑配置和管理后端。",
+    "manageModeTooltip": "此聊天可以通过与 {{appName}} 对话来安装模型、编辑配置和管理后端。",
     "modelInfo": "模型信息",
     "chatSettings": "聊天设置",
     "modelInfoTitle": "模型信息：{{model}}",
@@ -39,7 +39,7 @@
     "behaviour": "行为",
     "conversation": "当前对话",
     "serverKept": "服务器保存此对话。模型和智能体在开始时确定。",
-    "manageModeOn": "此对话拥有 LocalAI 管理工具。使用 /assistant 开始新的对话。",
+    "manageModeOn": "此对话拥有 {{appName}} 管理工具。使用 /assistant 开始新的对话。",
     "agent": "智能体",
     "agentHelp": "此对话使用智能体 {{name}}：它的指令以及它授予的工具。",
     "editAgent": "编辑智能体",
@@ -86,7 +86,7 @@
     }
   },
   "empty": {
-    "manageTitle": "通过聊天管理 LocalAI",
+    "manageTitle": "通过聊天管理 {{appName}}",
     "manageText": "可以请求安装模型、切换后端、编辑配置或检查状态。助手会总结操作并在更改任何内容前等待您确认。",
     "suggestionsManage": [
       "已经安装了什么？",
@@ -331,7 +331,7 @@
     },
     "assistant": {
       "label": "管理模式",
-      "desc": "开始一个可以管理 LocalAI 的对话"
+      "desc": "开始一个可以管理 {{appName}} 的对话"
     },
     "find": {
       "label": "在聊天中查找",
@@ -554,7 +554,7 @@
     "fixed": "此对话的智能体"
   },
   "assistant": {
-    "chatTitle": "LocalAI 助手"
+    "chatTitle": "{{appName}} 助手"
   },
   "browserImport": {
     "found_one": "此浏览器仍保留着旧聊天页面中的 {{count}} 个聊天。",
@@ -1085,7 +1085,7 @@
     },
     "setup": {
       "title": "设置 Live",
-      "description": "Live 需要一个把语音转成文字的模型和一个朗读的模型，两者都在此 LocalAI 实例上运行。",
+      "description": "Live 需要一个把语音转成文字的模型和一个朗读的模型，两者都在此 {{appName}} 实例上运行。",
       "part": {
         "stt": "语音转文字",
         "tts": "语音"
@@ -1151,7 +1151,7 @@
     "level": {
       "local": {
         "label": "仅限本地",
-        "summary": "本次聊天的所有内容都留在这台 LocalAI 服务器上。"
+        "summary": "本次聊天的所有内容都留在这台 {{appName}} 服务器上。"
       },
       "tools": {
         "label": "工具会连接外部",
@@ -1212,12 +1212,12 @@
       "mcpDetail": "它的工具可以把数据发送到其他服务。",
       "helperMedia": "图像和音频工具使用非本地模型",
       "helperCollections": "集合搜索使用非本地模型",
-      "clientTools": "LocalAI 客户端工具",
+      "clientTools": "{{appName}} 客户端工具",
       "clientToolsDetail_one": "它们可以调用 {{count}} 个经过代理的模型",
       "clientToolsDetail_other": "它们可以调用 {{count}} 个经过代理的模型",
       "savedAgents": "已保存的代理",
       "savedAgentsDetail": "它们使用自己的模型和工具。",
-      "adminTools": "LocalAI 管理工具",
+      "adminTools": "{{appName}} 管理工具",
       "adminToolsDetail": "它们可以下载模型和后端。",
       "unknownGroup": "工具：{{group}}",
       "unknownGroupDetail": "不知道这些工具连接到哪里。",

@@ -371,7 +371,7 @@ func (c Catalog) Search(ctx context.Context, q Query) (Page, error) {
 			}
 			// A user source wins over a shipped default; a tie between two
 			// user sources is refused, never resolved silently.
-			if err := own[entryKey{r.EntryKind(), r.ID}].check(entryKey{r.EntryKind(), r.ID}, src.Default); err != nil {
+			if err := own[entryKey{r.EntryKind(), r.ID}].check(entryKey{r.EntryKind(), r.ID}, src); err != nil {
 				if errors.Is(err, ErrConflict) {
 					return Page{}, err
 				}
@@ -447,7 +447,7 @@ func (c Catalog) ResolveKind(ctx context.Context, kind Kind, sourceID, addonID, 
 	if cache.failed {
 		return Release{}, ErrRefresh
 	}
-	if err := s.entryOwners()[entryKey{kind, addonID}].check(entryKey{kind, addonID}, src.Default); err != nil {
+	if err := s.entryOwners()[entryKey{kind, addonID}].check(entryKey{kind, addonID}, src); err != nil {
 		return Release{}, err
 	}
 	targetOS, targetArch := c.target()
@@ -498,6 +498,10 @@ func (c Catalog) KindReleases(ctx context.Context, kind Kind, sourceID, addonID 
 	}
 	if cache.failed {
 		return nil, ErrRefresh
+	}
+	// The update check reads this list, so it holds nothing Resolve refuses.
+	if !src.serves(kind, addonID) {
+		return nil, ErrNotFound
 	}
 	out := []Release{}
 	for _, r := range cache.releases {

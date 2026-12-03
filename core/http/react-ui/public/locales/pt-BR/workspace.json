@@ -562,7 +562,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Faça o LocalAI do seu jeito",
+      "title": "Faça o {{appName}} do seu jeito",
       "lede": "Diga em um chat. O assistente salva, e você pode alterar ou desfazer.",
       "hide": "Ocultar",
       "hiddenToast": "Exemplos ocultos.",
@@ -664,8 +664,8 @@
       "new": "Avisos sobre novidades",
       "newHint": "Uma etiqueta curta «Novo» na barra lateral na primeira vez que algo aparece.",
       "examples": "Exemplos em Home",
-      "examplesShown": "Os cartões «Faça o LocalAI do seu jeito» aparecem em Home enquanto você ainda tem algo para testar.",
-      "examplesHidden": "Você ocultou os cartões «Faça o LocalAI do seu jeito».",
+      "examplesShown": "Os cartões «Faça o {{appName}} do seu jeito» aparecem em Home enquanto você ainda tem algo para testar.",
+      "examplesHidden": "Você ocultou os cartões «Faça o {{appName}} do seu jeito».",
       "showExamples": "Mostrar os exemplos de novo",
       "examplesBack": "Os exemplos voltaram para Home.",
       "dismissed": "O que o assistente aprendeu",

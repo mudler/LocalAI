@@ -666,7 +666,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "打造你的 LocalAI",
+      "title": "打造你的 {{appName}}",
       "lede": "在聊天中说出来。助手会保存下来，你可以修改或撤销。",
       "hide": "隐藏这些",
       "hiddenToast": "示例已隐藏。",
@@ -768,8 +768,8 @@
       "new": "新功能提示",
       "newHint": "某项内容首次出现时，侧边栏会显示一个简短的“新”标签。",
       "examples": "主页上的示例",
-      "examplesShown": "只要还有可尝试的内容，“打造你的 LocalAI”卡片就会显示在主页上。",
-      "examplesHidden": "你已隐藏“打造你的 LocalAI”卡片。",
+      "examplesShown": "只要还有可尝试的内容，“打造你的 {{appName}}”卡片就会显示在主页上。",
+      "examplesHidden": "你已隐藏“打造你的 {{appName}}”卡片。",
       "showExamples": "重新显示示例",
       "examplesBack": "示例已回到主页。",
       "dismissed": "助手学到的内容",

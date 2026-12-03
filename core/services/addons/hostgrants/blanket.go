@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package hostgrants
 
+import "slices"
+
 // BlanketInput describes one install or upgrade to the blanket evaluator.
 type BlanketInput struct {
 	AddonID string
@@ -40,7 +42,7 @@ func (b Blanket) InScope(official bool) bool {
 
 // EvaluateBlanket decides what the blanket switch grants. It grants only
 // declared, registered names, required ones unless IncludeOptional is set,
-// and never an operation a deny rule blocks. The effective switch is the one
+// and never a privileged operation or one a deny rule blocks. The effective switch is the one
 // in doc, unless the deployment fixes the mode, which the caller passes as
 // override ("" keeps the document's mode).
 func (f Floor) EvaluateBlanket(doc Snapshot, c Context, override string, in BlanketInput) BlanketResult {
@@ -55,6 +57,7 @@ func (f Floor) EvaluateBlanket(doc Snapshot, c Context, override string, in Blan
 	if b.IncludeOptional {
 		wanted = append(wanted, in.Optional...)
 	}
+	wanted = slices.DeleteFunc(wanted, Privileged)
 	return BlanketResult{
 		Applies:  true,
 		Revision: b.Revision,
@@ -70,6 +73,10 @@ func (f Floor) EvaluateBlanket(doc Snapshot, c Context, override string, in Blan
 // of the entry become those of the new write.
 func MergeGrants(entry AddonGrants, identity string, generation uint64, operationID string, add []OpGrant) AddonGrants {
 	out := AddonGrants{Identity: identity, Generation: generation, OperationID: operationID}
+	if entry.Identity == identity {
+		out.CredentialHosts, out.CredentialKey = slices.Clone(entry.CredentialHosts), entry.CredentialKey
+		out.CredentialOperationID, out.CredentialPrevious = entry.CredentialOperationID, entry.CredentialPrevious
+	}
 	have := map[string]bool{}
 	// An entry for another identity is ineffective, so it is not carried over.
 	if entry.Identity == identity {

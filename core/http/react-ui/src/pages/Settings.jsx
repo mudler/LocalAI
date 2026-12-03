@@ -216,7 +216,8 @@ export default function Settings() {
   const assets = useMemo(() => ({
     state: (kind) => {
       const url = { logo: branding.logoUrl, logo_horizontal: branding.logoHorizontalUrl, favicon: branding.faviconUrl }[kind] || ''
-      return { url, custom: !!url && url.startsWith('/branding/asset/'), busy: busyAsset === kind }
+      // An image of an add-on is under the same route but cannot be reset here.
+      return { url, custom: !!url && url.startsWith('/branding/asset/') && !url.includes('?v=addon-'), busy: busyAsset === kind }
     },
     upload: async (kind, file) => {
       setBusyAsset(kind)

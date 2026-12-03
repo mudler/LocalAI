@@ -110,6 +110,7 @@ func newBlobRangeOpener(imageRef string, layer v1.Layer, auth *registrytypes.Aut
 	if base == nil {
 		base = http.DefaultTransport
 	}
+	base = credentials.Guard(base)
 	var authenticator authn.Authenticator
 	if auth != nil {
 		authenticator = staticAuth{auth}
@@ -494,7 +495,7 @@ func GetImage(targetImage, targetPlatform string, auth *registrytypes.AuthConfig
 		t = http.DefaultTransport
 	}
 
-	tr := transport.NewRetry(t,
+	tr := transport.NewRetry(credentials.Guard(t),
 		transport.WithRetryBackoff(defaultRetryBackoff),
 		transport.WithRetryPredicate(defaultRetryPredicate),
 	)
@@ -542,7 +543,7 @@ func GetImageDigest(targetImage, targetPlatform string, auth *registrytypes.Auth
 		t = http.DefaultTransport
 	}
 
-	tr := transport.NewRetry(t,
+	tr := transport.NewRetry(credentials.Guard(t),
 		transport.WithRetryBackoff(defaultRetryBackoff),
 		transport.WithRetryPredicate(defaultRetryPredicate),
 	)

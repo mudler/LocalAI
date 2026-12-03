@@ -122,11 +122,14 @@ The rules:
   the host is serving for that add-on at that moment. The host looks up the
   envelope it issued for that request. A call with no live request, with an
   expired authority or with a scope below the scope of the operation is
-  refused. An `apply` operation needs an `apply` request; a `read` operation
+  refused, except as [System operations](#system-operations) and
+  [inbound operations](#inbound-operations) say. An `apply` operation needs an `apply` request; a `read` operation
   runs under a `read`, `preview` or `apply` request. One `act` operation,
   `workspace.import`, also runs under the apply of a write tool that declares
   `chatFiles`, when a chat proposed the change, and only into that chat's
   folder (see [Workspace operations]({{% relref "/addons/contract-reference/first-party-packages#workspace-operations" %}})).
+  A System operation never runs under such an apply: it needs a person on an
+  add-on page, and LocalAI refuses to register an operation that is both.
 - The operation runs as the actor of that envelope, never as a user named in
   the arguments. The host refuses an argument with a name of identity or
   authority (for example `userId`, `scope` or `approved`).
@@ -140,7 +143,9 @@ The rules:
 
 The answer is `{"result": ...}` or `{"error": {"code", "message"}}`. The error
 codes are `no_live_operation`, `scope`, `feature`, `unknown_op`, `bad_request`,
-`too_large`, `not_found`, `conflict` and `unavailable`.
+`too_large`, `not_found`, `conflict`, `unavailable` and `not_committed` (only
+for [registry credentials](#registry-credentials) and the
+[instance operations](#instance-operations)).
 
 The channel itself ships with no operation. Each operation is added by its own
 change and documented with it.
@@ -168,6 +173,346 @@ scope (today `connector.inbound`):
 
 Every other operation keeps all its checks. An operation cannot become inbound by
 a field of the request: the scope is part of its registration.
+
+### System operations
+
+A System operation controls the instance itself, so it has a
+[privileged name]({{% relref "/addons/contract-reference/host-policy" %}}#privileged-operations)
+and the grant rules of that page. An add-on can call it in the background, with
+no user behind it. The System operations of this version are the
+[registry credential operations](#registry-credentials), the
+[instance operations](#instance-operations), the
+[branding operations](#branding) and the [setup operations](#setup-page).
+
+- **Background call.** The `operationId` is any ID, of at most 256 characters,
+  under which the host holds no request. The grant of the running package is
+  the whole authorization. The call has no actor, chat or resource. Without a
+  grant the answer is `unknown_op`.
+- **Call during a request.** The request must come from an add-on page in the
+  browser of an administrator, and the feature of a user is not asked. An API
+  key, a chat, a model's tool call, an automation or other unattended run, a
+  paired client and a background job are refused. A request that has expired is
+  refused with `no_live_operation`; it does not become a background call.
+- **What this does not limit.** The add-on chooses the ID it sends. An add-on
+  that holds the grant can make the background call at any time, also while it
+  serves a user who is not an administrator, and also after a request ended.
+  Grant such an operation only to an add-on that you trust with it. The add-on
+  must check who its user is before it calls.
+- **Rules for add-ons.** Do not make a System call from inside an action that a
+  model started: the host refuses it under that request, and a background call
+  would pass around the refusal.
+- **Rules for the host.** A System operation does not return secrets or the
+  data of a person, and it writes its audit entry also when the actor is empty.
+- **Sign-in off.** Every request is the local owner, who is the administrator.
+  With sign-in on and local-owner mode, the host cannot name the account, so
+  calls during a request are refused. Background calls still work.
+- **One node only.** In distributed mode, or with separate add-on owner and
+  frontend roles, a granted call is refused with `conflict` and a message that
+  says so.
+- **Background limit.** At most 4 background calls of one add-on that change
+  something run at once. A further one is refused with `conflict`.
+
+### Registry credentials
+
+An add-on can store the user name and password of a registry, so that this
+server downloads from it without a restart.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `credentials.set` | `host`, `username`, `password` | `host`, `present` |
+| `credentials.delete` | `host` | `host`, `present` |
+| `credentials.status` | none | `hosts`: `host`, `present`, `changedAt` |
+
+No result holds a user name or a password. All three are System operations. A
+repeated call runs again, and LocalAI keeps no argument or result of a call.
+Each change is written to the host audit with the add-on and the host, before it
+is made (`requested`), and again with how it ended (`done`, `refused` or
+`failed`).
+
+**Hosts.** A host is a `host` or `host:port` name, without scheme, path,
+wildcard or user. A call can set a credential only for an allowed host.
+Another host is refused with `not allowed`.
+
+- When the [policy file]({{% relref "/addons/contract-reference/host-policy" %}}) grants
+  `credentials.set` and the add-on has a preinstall entry with `credentialHosts`,
+  those are the allowed hosts. They apply only to the package that matches the
+  library and signer of the entry.
+- Otherwise they are the hosts that the manifest lists in
+  `capabilities.credentialHosts` and that an administrator approved in the
+  install or upgrade review. The approval belongs to the signer, or to the digest
+  of an unsigned file. A package of another signer gets nothing.
+- A new version that asks for one more host waits for a review.
+- Turning on `credentials.set` on the Host access page approves no host. Approve
+  the hosts in an install or upgrade review. For an add-on that is installed
+  already, there are three ways to get them:
+  - Wait for the next version that lists the hosts. It is held for a review on
+    the Add-ons page, also when it comes from an automatic upgrade. Approve it
+    there.
+  - Uninstall the add-on and keep its data, then install it again. Leave
+    `credentials.set` ticked in the install dialog, which shows the hosts.
+  - In a deployment, grant `credentials.set` in the policy file and list the
+    hosts as `credentialHosts` in the preinstall entry of the add-on.
+
+**During an upgrade.** The new version starts before the upgrade commits, and the
+same process keeps running after it. Until the commit it can change no
+credential, and the rules of the running version stay as they are.
+`credentials.set` and `credentials.delete` answer `not_committed` (HTTP 409) for
+a host the new version will be allowed, and `not allowed` for any other host.
+`credentials.status` works, and shows which hosts hold a credential for the new
+version.
+
+- Do not treat `not_committed` as a startup failure. An add-on that stops on it
+  makes the upgrade fail. Report ready, and retry with a pause until the call
+  succeeds.
+- When the upgrade changes the package key (another signer, or another digest for
+  an unsigned file), the commit removes the old rules. Set them again: use
+  `credentials.status` to see which hosts have none.
+
+**Token servers.** The user name and password of a rule are sent over `https`
+to its host and to the other allowed hosts of the add-on only. List the token
+server of a registry among them, or its pulls fail with an error that names that
+host. A host needs no credential of its own to be listed.
+
+A set that arrives after the add-on was uninstalled or disabled, or lost the
+host, is refused with `not allowed`.
+
+**Use.** LocalAI stores the rules in `addon-credentials.yaml` in the data folder,
+with mode `0600`. A rule is chosen for `https://` requests to that exact host. A docker login of
+the operator for a registry wins over it. A rule of a registry that is reached
+over plain HTTP is never used there, and its `present` is `false`. See
+[Private registries]({{% relref "/models/private-sources" %}}#credentials-set-by-add-ons).
+A host that another add-on holds is refused with `conflict`.
+
+**When a rule goes away.**
+
+- Uninstalling the add-on, disabling it, or replacing it with a package of
+  another signer or digest (for an unsigned file) **deletes** its rules. Set
+  them again afterwards.
+- Revoking the grant, a deny rule, locking UI grants or removing the host from the
+  preinstall entry stops LocalAI from **using** the rule. The rule stays in the
+  file until it is deleted.
+
+In distributed mode, or with separate owner and frontend roles, these operations
+are refused and no managed credentials are loaded.
+
+### Instance operations
+
+These System operations let an add-on set up the machine it runs on. No result
+holds a secret or the data of a person. An unknown argument is refused with
+`bad_request`.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `system.info` | none | `version`, `os`, `arch`, `cpus`, `ramBytes`, `gpus` (`vendor`, `name`, `vramBytes`), `vramBytes`, `capability` |
+| `models.recommend` | none | `tier`, `nothingFits`, `models` (`id`, `name`, `role`, `reason`, `license`, `contextSize`, `memoryBytes`, `sizeBytes`, `fit`, `installed`), best first |
+| `models.install` | `id` | `jobId` |
+| `models.status` | `jobId` | `state`, `progress` (0 to 100), `error` |
+| `backends.list` | none | `installDisabled`, `backends` (`name`, `installed`, `version`, `available`) |
+| `backends.install` | `name` | `jobId` |
+| `backends.upgrade` | `name` | `jobId` |
+| `backends.status` | `jobId` | `state`, `progress` (0 to 100), `error` |
+| `settings.updates.get` | none | `autoUpgradeBackends`, `autoUpgradeAddons`, `autoUpgradeBackendsLocked` |
+| `settings.updates.set` | `autoUpgradeBackends`, `autoUpgradeAddons` (one or both) | as `get` |
+
+`system.info` gives no host name, network address, user name, path,
+environment value or serial number. `capability` is the name that selects the
+backend builds for this machine. A figure that cannot be read is `0`.
+
+**Names.** An install takes the name of a gallery entry, as `name` or
+`gallery@name`, and nothing else. A URL, a path, a scheme such as `oci:` or an
+extra argument is refused with `bad_request`. A name that the configured
+galleries do not list is `not_found`.
+
+**Switches of the deployment.** The installs follow them and answer `conflict`
+with a message that says which:
+
+- `LOCALAI_DISABLE_GALLERY_ENDPOINT`: no model operation but the status works.
+- `LOCALAI_DISABLE_BACKEND_INSTALL`: a model whose backend is not installed is
+  not installed, as through the HTTP API.
+
+For backends, `LOCALAI_DISABLE_BACKEND_INSTALL` refuses install and upgrade,
+and `LOCALAI_DISABLE_GALLERY_ENDPOINT` refuses list, install and upgrade.
+
+**Nothing is replaced.** An install writes new things only. It answers
+`conflict` when it would write over what the administrator has:
+
+- `models.install`, when the model is installed, when a `.yaml` or `.yml`
+  file, a gallery file (which holds the hold flag) or a loaded model config has
+  its name, or when an operation on it is queued or running. This includes an
+  HTTP API install that asks for that name, in any case of letters. An install
+  by URL that gives no name is not seen before it writes. To get a newer
+  version of an installed model, use the model upgrade of LocalAI.
+- `backends.install`, when a backend or a directory of that name exists, when
+  an external backend has the name, or when an upgrade run is active. A meta
+  backend is also refused when the backend that it would install exists. A
+  broken install is for the administrator to repair.
+- `backends.upgrade`, when the backend was not installed from a gallery: one
+  placed by hand, installed from a library or from a URI, or a system backend.
+  It takes the installed name. `gallery@name` is refused with `conflict`.
+
+`backends.list` gives the backends that can run on this machine and the
+installed ones. `available` is set when an upgrade exists. An upgrade runs as
+an [upgrade run]({{% relref "/models/upgrade-runs" %}})
+where the server has them, so one that starts while another run is active is
+refused with `conflict`.
+
+**Jobs.** An install or upgrade returns at once. Poll the status: `state` is `queued`,
+`running`, `done`, `failed` or `cancelled`. An add-on reads only the jobs it
+started; any other ID is `not_found`, also after a restart of LocalAI. The
+same call repeated while its job runs gives the same `jobId`. At most 4 jobs
+of one add-on can be unfinished. The text of `error` has paths, URLs and
+addresses removed. An upgrade whose outcome LocalAI no longer knows, for
+example after a restart, is `failed`. Read `backends.list` to see the result.
+
+**Update settings.** `set` changes these two switches and no other setting. If
+one cannot be written, neither changes. The
+change applies at the next automatic pass and stays after a restart.
+
+- The backend switch is the `auto_upgrade_backends` runtime setting, kept in
+  `runtime_settings.json`. It is locked when
+  `LOCALAI_AUTO_UPGRADE_BACKENDS=true` (or the flag) is set, because the
+  deployment wins over the file at start, and when
+  `LOCALAI_DISABLE_RUNTIME_SETTINGS` is set. A locked switch is refused with
+  `conflict`, and then no switch changes. `LOCALAI_AUTO_UPGRADE_BACKENDS=false`
+  does not lock it: it is the default.
+- The add-on switch is the policy of the add-on owner.
+  `LOCALAI_AUTO_UPGRADE_ADDONS` gives only its first value, so it locks nothing.
+
+**Audit.** Each change is written to the host audit with the add-on and the
+name or the new values, before it is made (`requested`) and again with how it ended (`done`,
+`refused` or `failed`). For an install, `done` means that the job is queued.
+
+**During an upgrade.** The candidate of an upgrade can call the operations that
+only read. An operation that changes something answers `not_committed` (HTTP
+409) until the upgrade commits. Retry it with a pause.
+
+### Branding
+
+An add-on can set how the server looks. Its branding is a layer over the bundled
+look and under the administrator's own
+[branding settings]({{% relref "/administration/runtime-settings" %}}). The
+sign-in page shows it, so everybody who can reach the server sees it.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `branding.set` | `name`, `tagline`, `accentLight`, `accentDark`, `assets` | `present` |
+| `branding.clear` | none | `present` |
+
+Every argument of `branding.set` is optional, but one must be given. A call
+replaces the whole layer: what it does not name is not set any more.
+
+- `name`: at most 64 characters. `tagline`: at most 160. Both are plain text on
+  one line. Control characters, invisible format characters (the bidirectional
+  overrides and the zero width space among them) and line separators are
+  refused. The zero width joiner and non-joiner are accepted.
+- `accentLight`, `accentDark`: `#rrggbb`, for the light and the dark theme. The
+  UI darkens (light) or lightens (dark) a colour until text keeps a contrast of
+  4.5:1 with it.
+- `assets`: `logo`, `logo_horizontal` and `favicon`, each as
+  `{"mediaType": "image/png", "data": "<base64>"}`. The types are PNG, JPEG,
+  WebP, ICO and SVG. The content must be of the declared type. An image is at
+  most 5 MiB after decoding. The host chooses the file names.
+- The request of `branding.set` can be larger than that of other operations,
+  to hold three such images. Only an add-on that holds the grant can send such
+  a request, and the host handles one at a time. Others get HTTP 413.
+
+An SVG is served with a sandbox `Content-Security-Policy`, so scripts in it do
+not run.
+
+**Precedence.** For each field and image on its own: the administrator's value,
+then the layer, then the bundled one. There is no administrator setting for the
+accent colours. `GET /api/branding` answers the result, with `accent_light` and
+`accent_dark`.
+
+**One holder.** One add-on holds the branding at a time. Of the installed,
+enabled add-ons that hold the grant, it is the first in the preinstall file. An
+add-on that the file does not list comes after the listed ones, in the order of
+the add-on IDs. `branding.set` of another add-on is refused with `conflict`.
+When an add-on that comes first gets the grant, the layer of the other one is
+no longer shown.
+
+**During an upgrade.** Until the commit, both operations answer `not_committed`
+(HTTP 409) and change nothing. Retry with a pause.
+
+**When the layer goes away.** Uninstalling the add-on, disabling it, revoking
+the grant, a deny rule, or replacing it with a package of another signer or
+digest (for an unsigned file) **deletes** the layer. Set it again afterwards.
+For an unsigned file, every new version is another digest.
+
+A layer is only hidden, and its file kept, while the grant does not apply for
+another reason: the grants document cannot be read, UI grants are locked, or
+the package no longer matches the preinstall entry.
+
+LocalAI keeps the layer in `branding/addon/layer.json` under the dynamic
+configuration folder. If the file is damaged, LocalAI starts, logs a warning and
+shows no layer. The next `branding.set` replaces the file. Each change is written
+to the host audit with the names of the fields, never their values. In
+distributed mode, or with separate owner and frontend roles, the operations are
+refused.
+
+### Setup page
+
+An add-on can have one page that sets up the server, such as a page that asks for
+a key. Declare it as `ui.setup` in the manifest (feature level 18) and request
+the operations.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `setup.complete` | none | `pending: false` |
+| `setup.reopen` | none | `pending: true` |
+
+The setup is pending from the install on. Call `setup.complete` when the page has
+done its work, and `setup.reopen` to ask for it again, for example when a key
+stops working.
+
+**What administrators see.** While the setup is pending, an administrator who
+opens the home page is sent to the setup page. Nobody else is, and no other page
+redirects. Create the first account as usual; the redirect applies after that.
+
+The setup page also opens after an administrator approves an install or an
+upgrade of your add-on in the UI, as soon as the add-on holds the page and runs.
+No key is needed for this. The UI waits for that for 2 minutes, and only while
+the administrator stays on the page where they approved: another page, a reload
+or typing on that page ends the wait, and an open dialog delays the move. The
+home page then redirects as described above.
+
+- The page is opened once for each browser session of a tab, whichever of the two
+  ways opens it. A person who goes back to the home page, reloads it, or follows
+  a page of yours that sends them there before `setup.complete`, is not sent
+  again: the home page says that the setup is not finished and offers to
+  continue.
+- **Skip for now**, above the setup page and in that notice, stops both until the
+  browser session of the tab ends.
+- If the add-on is turned off, or its process does not run, the home page stays
+  as usual and says that the setup cannot open. LocalAI stays usable.
+
+An add-on that never calls `setup.complete` therefore cannot keep anybody out.
+The API is not affected.
+
+**One holder.** One add-on holds the setup page at a time. Of the installed
+add-ons that declare `ui.setup` and hold `setup.complete`, it is the first in
+the preinstall file. An add-on that the file does not list comes after the listed
+ones, by the time a person approved its operations, then by add-on ID. An add-on
+that is turned off is passed over while another one is on. A call of an add-on
+that does not hold the page is refused with `conflict`. `setup.reopen` alone
+does not give the page, because such an add-on could never finish it.
+
+**State.** LocalAI keeps it over restarts in `addon-setup.json` in the data
+folder, bound to the package that called `setup.complete`. It is pending again
+after an uninstall, after a revoke or a deny rule, and when a package of another
+signer, or another unsigned file, replaces the add-on. Each new version of an
+unsigned file is another package. An upgrade of a signed package keeps it, and
+turning the add-on off and on keeps it. While the grants cannot be read, nothing
+is shown and nothing is deleted.
+
+**Who can see it.** `GET /api/addons/apps` answers administrators with
+`setup: {addonId, path, pending, available}` when an add-on holds the page. Other
+callers get no `setup` field.
+
+**During an upgrade.** Until the commit, both operations answer `not_committed`
+(HTTP 409). Retry with a pause. Each change is written to the host audit. In
+distributed mode, or with separate owner and frontend roles, the operations are
+refused and there is no setup page.
 
 ### Events
 

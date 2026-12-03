@@ -22,14 +22,14 @@
     "nodesLabel": "节点"
   },
   "assistant": {
-    "title": "通过聊天管理 LocalAI",
-    "description": "通过与 LocalAI 对话来安装模型、切换后端、编辑配置和查看状态。",
+    "title": "通过聊天管理 {{appName}}",
+    "description": "通过与 {{appName}} 对话来安装模型、切换后端、编辑配置和查看状态。",
     "open": "打开助手",
-    "tooltip": "通过聊天管理 LocalAI",
+    "tooltip": "通过聊天管理 {{appName}}",
     "dismiss": "关闭",
     "noModel": "请先选择一个聊天模型。",
     "startFailed": "无法启动助手聊天：{{message}}",
-    "chatTitle": "LocalAI 助手"
+    "chatTitle": "{{appName}} 助手"
   },
   "input": {
     "placeholder": "消息...",
@@ -94,8 +94,8 @@
       "step3Body": "直接在浏览器中与模型聊天，或使用 API。",
       "step4Title": "接入你的智能体",
       "step4Body": "创建 API 密钥，然后连接编码智能体：{{agents}}。指南会为你填好地址和密钥。",
-      "step5Title": "用附加组件扩展 LocalAI",
-      "step5Body": "附加组件带来新能力。从库中安装即可。"
+      "step5Title": "用附加组件扩展 {{appName}}",
+      "step5Body": "附加组件为 {{appName}} 带来新能力。从库中安装即可。"
     },
     "browseGallery": "浏览模型库",
     "importModel": "导入模型",
@@ -147,7 +147,7 @@
   },
   "connect": {
     "title": "一个端点，所有 API",
-    "subtitle": "LocalAI 提供自己的完整 API——图像与视频生成、深度、目标检测、重排序、音频、人脸与声音识别，以及通过 WebRTC 和 WebSocket 的实时语音。在此之上，即插即用的兼容层让任何为 OpenAI、Anthropic、Ollama 或 OpenAI Responses 构建的应用无需改动即可使用。",
+    "subtitle": "{{appName}} 提供自己的完整 API——图像与视频生成、深度、目标检测、重排序、音频、人脸与声音识别，以及通过 WebRTC 和 WebSocket 的实时语音。在此之上，即插即用的兼容层让任何为 OpenAI、Anthropic、Ollama 或 OpenAI Responses 构建的应用无需改动即可使用。",
     "nativeTitle": "原生 API",
     "compatTitle": "即插即用兼容",
     "apiReference": "完整 API 参考",
@@ -260,7 +260,7 @@
     },
     "settings": {
       "label": "设置",
-      "desc": "更改 LocalAI 的运行方式"
+      "desc": "更改 {{appName}} 的运行方式"
     },
     "docs": {
       "label": "文档",
@@ -302,7 +302,7 @@
   },
   "notice": {
     "appUnavailable": "应用已不可用。",
-    "loadFailedTitle": "LocalAI 无法加载你的模型",
+    "loadFailedTitle": "{{appName}} 无法加载你的模型",
     "loadFailedBody": "服务器未响应。请检查服务是否运行，然后重试。",
     "retry": "重试",
     "stagingFailedTitle": "无法暂存 {{name}}",
@@ -311,14 +311,22 @@
     "openActivity": "打开活动",
     "details": "详情",
     "addonsOffTitle": "此服务器已关闭附加组件",
-    "addonsOffAdmin": "{{name}} 是附加组件。请在启动 LocalAI 时启用附加组件，再从「附加组件」中安装。",
+    "addonsOffAdmin": "{{name}} 是附加组件。请在启动 {{appName}} 时启用附加组件，再从「附加组件」中安装。",
     "addonsOffReader": "{{name}} 是附加组件。请联系管理员启用附加组件。",
     "addonsDownTitle": "插件暂时没有响应",
     "addonsDownBody": "{{name}} 是一个插件。请稍后再试。",
     "addonsRetry": "重试",
     "thisPage": "该页面",
     "addonsDocs": "如何启用附加组件",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "setupDownTitle": "设置目前不可用",
+    "setupDownBody": "{{appName}} 无法打开插件 {{name}} 的设置页面。您可以继续使用 {{appName}}。在插件运行之前，设置保持未完成。",
+    "setupOpenTitle": "设置尚未完成",
+    "setupOpenBody": "插件 {{name}} 还需要为此 {{appName}} 服务器完成设置。",
+    "setupRetry": "重试",
+    "setupAddons": "打开插件",
+    "setupContinue": "继续设置",
+    "setupSkip": "暂时跳过"
   },
   "library": {
     "label": "资源库"
@@ -332,7 +340,7 @@
       "remoteNote": "远程模型会跳过推荐模型和上下文大小的检查。"
     },
     "step1Title": "连接远程",
-    "step1Body": "选择类型，然后检查 LocalAI 能否连上。",
+    "step1Body": "选择类型，然后检查 {{appName}} 能否连上。",
     "step2Title": "选择模型",
     "step2Body": "你选的每个模型都会成为这里的一个模型。",
     "done": "已连接 {{name}}，添加了 {{count}} 个模型。",

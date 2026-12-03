@@ -489,6 +489,7 @@ export const S = {
     'addon-host-ops': { label: 'Operations allowed per add-on', help: 'addon=prefix pairs, comma separated.' },
     'addon-host-deny': { label: 'Operations never allowed', help: 'Deny always wins.' },
     'addon-host-policy': { label: 'Policy file', help: 'JSON, read once at start.' },
+    'addon-preinstall': { label: 'Preinstall file', help: 'Add-ons to install at start, from signed files.' },
     'addon-host-ui-grants-without-auth': { label: 'Change access without sign-in', help: 'The launcher turns this on while LocalAI is only on this computer.' },
     'official-libraries': { label: 'Use the official libraries', help: 'Add-ons, engines and models.' },
     'addons-official-library': { label: 'Add the official add-on library on first start', help: '' },

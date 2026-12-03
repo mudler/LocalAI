@@ -666,7 +666,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "LocalAI'yi kendine göre yap",
+      "title": "{{appName}}'yi kendine göre yap",
       "lede": "Bir sohbette söyle. Asistan kaydeder ve sen değiştirebilir veya geri alabilirsin.",
       "hide": "Bunları gizle",
       "hiddenToast": "Örnekler gizlendi.",
@@ -768,8 +768,8 @@
       "new": "Yeni şeyler hakkında notlar",
       "newHint": "Bir şey ilk kez göründüğünde kenar çubuğunda kısa bir \"Yeni\" etiketi.",
       "examples": "Ana sayfadaki örnekler",
-      "examplesShown": "\"LocalAI'yi kendine göre yap\" kartları, denemen gereken bir şey kaldığı sürece Ana sayfada görünür.",
-      "examplesHidden": "\"LocalAI'yi kendine göre yap\" kartlarını gizledin.",
+      "examplesShown": "\"{{appName}}'yi kendine göre yap\" kartları, denemen gereken bir şey kaldığı sürece Ana sayfada görünür.",
+      "examplesHidden": "\"{{appName}}'yi kendine göre yap\" kartlarını gizledin.",
       "showExamples": "Örnekleri yeniden göster",
       "examplesBack": "Örnekler Ana sayfaya geri döndü.",
       "dismissed": "Asistanın öğrendikleri",

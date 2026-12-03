@@ -43,13 +43,13 @@ LocalAI registers one library, `official`, on the first start. Which index it re
 - A release build reads the index attached to that release. Its add-ons are fixed versions, built and signed with that release.
 - Any other build, such as a source build or a development build, reads the index on the master branch. Those add-ons are in the `development` channel, and they change over time.
 
-The **Sources** tab shows all libraries. An administrator can add another library, turn one off or remove it. When two libraries list the same add-on, a library that you added wins over a default. Two that you added conflict, and LocalAI refuses to install that add-on until you resolve it.
+The **Sources** tab shows all libraries. An administrator can add another library, turn one off or remove it. When two libraries list the same add-on, a library that you added wins over a default. Two that you added conflict, and LocalAI refuses to install that add-on until you resolve it. A library that a signed file added serves only the add-ons installed from its files; to browse it, remove it and add it again.
 
 A library that cannot be read does not hide the others. **Find add-ons** lists the add-ons of every library that loaded and shows a notice with the name and the reason of each library that failed. The **Sources** tab shows the same reason on the row of that library, and the time of its last good refresh. Fix the address or the credential, then choose **Refresh** on the row. The add-ons of a library that failed are not listed until it loads again.
 
 ## Install from a file
 
-Choose **Install from file** and pick a zip. Nothing signs a local file, so LocalAI cannot tell who made it. The dialog shows the checksum, the version and the permissions the add-on asks for, and the note "Local file, unsigned". You can check a file first with `local-ai addons inspect <file>`.
+Choose **Install from file** and pick a file. For a [signed bundle]({{% relref "/addons/install-and-update#install-a-signed-file" %}}), LocalAI checks the signature and the dialog shows the signer and the library address. Nothing signs an add-on zip, so LocalAI cannot tell who made it. The dialog shows the checksum, the version and the permissions the add-on asks for, and the note "Local file, unsigned". You can check a file first with `local-ai addons inspect <file>`. An unsigned file that asks for control of the instance or its download credentials also needs a separate tick, [described here]({{% relref "/addons/install-and-update#unsigned-files-that-ask-for-control" %}}).
 
 ## Use an add-on in a chat
 
@@ -58,6 +58,17 @@ An installed add-on isn't on in every chat. Switch it on in the **Tools** menu o
 ## Settings and connections
 
 Open the details of an add-on to see what it can do, its settings and its connections. An add-on that talks to a service, such as Gmail or Telegram, needs a connection. Each catalogue page says what its connection holds. For a service that uses an OAuth login, an administrator saves the client ID and secret once, and registers the redirect address with the service. Then each person signs in with their own account. The host keeps the tokens. The add-on never stores them.
+
+## First-run setup by an add-on
+
+An add-on can hold the setup page of a server, for example to ask for a key.
+The install dialog lists the access it needs for that. Until the add-on says the
+setup is done, an administrator who opens the home page lands on its page
+instead of the first-run screen, and so does the administrator who has just
+approved its install or upgrade and has stayed on that page. This happens once for each browser session of a
+tab. Choose **Skip for now** to leave it until that session ends. If the add-on does not run, the home page says so and
+everything else works as usual. See
+[Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}).
 
 ## Update and remove
 

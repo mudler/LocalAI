@@ -147,6 +147,9 @@ const AddonRoute = page(null, () => import('./addons/AddonRoute'))
 // eslint-disable-next-line no-unused-vars
 const MCPConnectors = page('mcp-connectors', () => import('./pages/MCPConnectors'))
 
+// Only referenced from JSX below, which eslint cannot see.
+// eslint-disable-next-line no-unused-vars
+import SetupBar from './components/addons/SetupBar'
 import HubLayout from './components/hub/HubLayout'
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
@@ -292,7 +295,7 @@ const appChildren = [
     element: <AddonsShell />,
     children: [
       { path: 'addons', element: <DrawerGate><Addons /></DrawerGate> },
-      { path: 'addons/:addonId/*', element: <Feature feature="addons"><AddonRoute /></Feature> },
+      { path: 'addons/:addonId/*', element: <Feature feature="addons"><SetupBar /><AddonRoute /></Feature> },
     ],
   },
 

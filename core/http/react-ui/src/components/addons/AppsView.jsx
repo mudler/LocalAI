@@ -390,7 +390,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                           onPin={onPin}
                           onMove={nav.move}
                           onOpenDetail={openDetail}
-                          onRemove={isAdmin ? setRemoving : undefined}
+                          onRemove={isAdmin && !tile.app?.admin?.required ? setRemoving : undefined}
                           upgradeInline={Boolean(tile.app) && upgradeAvailability(rec, { isAdmin, pending: tile.app.update === 'update-pending' }).startable}
                           upgrade={tile.app ? (
                             <AddonUpgradeAction
@@ -422,7 +422,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
             onClose={() => { const id = detail.id; closeDetail(); requestAnimationFrame(() => document.querySelector(`[data-testid="addon-tile"][data-app="${CSS.escape(id)}"] .ao-tile__open`)?.focus()) }}
             actions={actions}
             onStartStop={startStop}
-            onRemove={isAdmin && detail.app ? () => setRemoving(detail) : undefined}
+            onRemove={isAdmin && detail.app && !detail.app.admin?.required ? () => setRemoving(detail) : undefined}
             isAdmin={isAdmin}
             source={installedInfo[detail.id]}
             links={detail.app ? navigationItems([detail.app], { language: i18n.language }) : []}

@@ -92,6 +92,10 @@ export function normalizePreview(payload) {
     added: list(p.added),
     requested,
     ops,
+    // The registry hosts the add-on asks to set credentials for.
+    credentialHosts: list(p.credentialHosts),
+    // An unsigned package that asks for control: its approval needs a tick of its own.
+    acknowledgeUnsignedRequired: p.acknowledgeUnsignedRequired === true,
     blockedRequired,
     canInstall: p.canInstall !== false && blockedRequired.length === 0,
   }
@@ -131,9 +135,10 @@ export function approvedOps(preview, ticked) {
 }
 
 // The body of the install or upgrade that carries the approval.
-export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade } = {}) {
+export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade, acknowledgeUnsigned } = {}) {
   const approve = { digest: preview.digest, ops: approvedOps(preview, ticked), revision: preview.revision, nonce: preview.nonce }
   if (!preview.locked && blanketAck) approve.blanketAck = true
+  if (!preview.locked && acknowledgeUnsigned) approve.acknowledgeUnsigned = true
   // Only an install from a file can be a downgrade, and only after a tick.
   return { operationId, action, sourceId, addonId, version, ...(downgrade ? { downgrade: true } : {}), approve }
 }
@@ -162,7 +167,8 @@ export function installBlock(preview) {
   if (unsupported.length > 0) return { kind: 'unsupported', ops: unsupported }
   const missing = preview.ops.filter(o => preview.locked && o.required && o.status === 'not_allowed').map(o => o.name)
   if (missing.length) return { kind: 'missing', ops: missing }
-  if (preview.canInstall === false) return { kind: 'refused', ops: [] }
+  // A locked unsigned package that asks for control says so by itself.
+  if (preview.canInstall === false && !(preview.locked && preview.acknowledgeUnsignedRequired)) return { kind: 'refused', ops: [] }
   return null
 }
 
@@ -175,7 +181,7 @@ export function installBlockWords(block, t) {
 export function hostErrorKey(error) {
   if (!error) return 'unavailable'
   const type = error.type || ''
-  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required'].includes(type)) return type
+  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged'].includes(type)) return type
   if (error.kind === 'unknown_outcome') return 'unknownOutcome'
   if (error.kind === 'denied') return 'denied'
   if (error.kind === 'auth') return 'auth'

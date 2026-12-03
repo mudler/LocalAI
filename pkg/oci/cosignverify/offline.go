@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+// Verification of a signature that travels with the artifact, as a file, for
+// hosts that cannot reach a registry or the sigstore services.
+
+package cosignverify
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/sigstore/sigstore-go/pkg/bundle"
+	"github.com/sigstore/sigstore-go/pkg/root"
+)
+
+// VerifyDigest checks that bundleJSON is a signature over the manifest digest
+// that satisfies p. It makes no network request: all trust comes from trusted,
+// which the host must provision itself. Never take it from the same place as
+// the bundle.
+func VerifyDigest(p Policy, trusted root.TrustedMaterial, digest v1.Hash, bundleJSON []byte) error {
+	if err := p.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrPolicyRejected, err)
+	}
+	if trusted == nil {
+		return fmt.Errorf("%w: missing host trust", ErrPolicyRejected)
+	}
+	bun := &bundle.Bundle{}
+	if err := bun.UnmarshalJSON(bundleJSON); err != nil {
+		return fmt.Errorf("cosignverify: parsing bundle JSON: %w: %w", ErrPolicyRejected, err)
+	}
+	return p.verifyBundle(trusted, digest, bun, digest.String())
+}
+
+// VerifyDigest is the package function VerifyDigest with the trust of v: the
+// material it was made with, or else the public Sigstore trust root. Trust that
+// cannot be loaded is an error, so nothing passes without a verification.
+func (v *Verifier) VerifyDigest(digest v1.Hash, bundleJSON []byte) error {
+	trusted, err := v.loadTrustedMaterial()
+	if err != nil {
+		return err
+	}
+	return VerifyDigest(v.policy, trusted, digest, bundleJSON)
+}
+
+// ExportBundle reads the Sigstore bundle that signs imageRef from its
+// registry, for a later VerifyDigest. It does not verify the bundle. rt may be
+// nil. Registry credentials come from the default keychain.
+func ExportBundle(ctx context.Context, imageRef string, rt http.RoundTripper) ([]byte, error) {
+	ref, err := name.ParseReference(imageRef)
+	if err != nil {
+		return nil, fmt.Errorf("cosignverify: parse image ref %q: %w", imageRef, err)
+	}
+	opts := (&Verifier{transport: rt}).remoteOptions(ctx)
+	digest, err := resolveDigest(ref, opts)
+	if err != nil {
+		return nil, err
+	}
+	bun, err := bundleFromOCISignature(ref, digest, opts)
+	if err != nil {
+		return nil, err
+	}
+	out, err := bun.MarshalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("cosignverify: encoding bundle: %w", err)
+	}
+	return out, nil
+}

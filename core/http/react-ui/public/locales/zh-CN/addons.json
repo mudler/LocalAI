@@ -158,7 +158,10 @@
     "unavailable": "附加组件暂时不可用，请稍后重试。",
     "unknownOutcome": "无法确认结果。请先检查状态,再重试。",
     "busy": "附加组件服务器正忙，未能及时响应。请稍后再试。",
-    "needsNewerHost": "此插件需要更新版本的 LocalAI。请更新 LocalAI 后重试。未安装任何内容。"
+    "needsNewerHost": "此插件需要更新版本的 LocalAI。请更新 LocalAI 后重试。未安装任何内容。",
+    "requiredByDeployment": "此服务器要求使用该扩展。未做任何更改。",
+    "identityChanged": "此文件的库、频道或签名者与本服务器上已安装或保留数据的插件不同。请先卸载并删除其数据。",
+    "incompatibleData": "此版本无法读取该插件在本服务器上的数据。"
   },
   "installed": {
     "disabled": "已关闭",
@@ -556,7 +559,8 @@
       "auth": "请重新登录。",
       "denied": "只有管理员才能在自己的浏览器会话中执行此操作。",
       "network": "无法连接到附加组件服务。",
-      "unavailable": "附加组件服务不可用。"
+      "unavailable": "附加组件服务不可用。",
+      "required_by_deployment": "此服务器要求使用该扩展，因此仅当其数据需要恢复时才能清除。"
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "此插件请求为以下镜像仓库设置用户名和密码：",
+      "title": "镜像仓库密码"
+    },
     "addonsTitle": "插件",
     "approve": {
       "action": "批准并更新",
@@ -905,6 +913,7 @@
     "emptyTitle": "尚未安装插件",
     "errors": {
       "approval_required": "此插件需要主机访问。请在浏览器的安装对话框中批准。",
+      "unsigned_not_acknowledged": "未安装任何内容。请重新检查该附加组件，并确认您信任它。",
       "approval_stale": "自你查看以来软件包已变化。请查看新列表并重新批准。",
       "blocked_by_policy": "管理员策略禁止此插件所需的某项操作。未做任何更改。",
       "locked_by_deployment": "主机访问权限已锁定，无法在此更改。",
@@ -914,6 +923,7 @@
       "revision_conflict": "主机访问已在别处更改。页面已重新读取。请检查后重试。"
     },
     "family": {
+      "credentials": "镜像仓库凭据",
       "connector": "连接器",
       "egress": "网络检查",
       "finetune": "微调",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "从文件安装",
     "checking": "正在检查文件…",
-    "pick": "选择附加组件的 zip 文件",
+    "pick": "选择插件 zip 或已签名的包文件",
     "rejected": "文件未被接受。",
     "gone": "文件已不存在。文件在上传后保留一小时。请重新上传。",
     "installTitle": "从文件安装 {{name}}？",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} 现在运行 {{version}} 版本。",
     "unsignedTitle": "本地文件，未签名",
     "unsignedNotice": "没有人为此文件签名，因此 LocalAI 无法确定它由谁制作。只有在你信任其来源时才安装。",
+    "unsignedControlAck": "我信任此文件，并愿意授予它这一控制权。",
+    "unsignedControlNotice": "此文件没有任何签名，因此 LocalAI 无法判断它由谁制作。它请求控制此实例，包括其下载凭据。",
     "unsignedShort": "本地文件，未签名",
     "badge": "本地文件，未签名",
     "sourceValue": "本地文件，未签名",
@@ -1060,7 +1072,16 @@
     },
     "progress": "正在从文件安装 {{name}}。它在后台运行。",
     "failedTitle": "从文件安装 {{name}} 失败",
-    "failedHint": "文件会保留一小时。选择“重试”即可再次使用它。"
+    "failedHint": "文件会保留一小时。选择“重试”即可再次使用它。",
+    "signed": {
+      "title": "已签名文件",
+      "signer": "签名者",
+      "issuer": "登录提供方",
+      "library": "库地址",
+      "official": "LocalAI 官方库",
+      "newLibrary": "签名已验证。签名不包含库地址，该地址仅为文件自述。本服务器没有库 {{library}}：安装完成后会添加它。之后该库只提供您从其文件安装的插件，此处即这些插件的更新（必须来自该签名者）。如需浏览该库，请自行添加：从库列表中移除后重新添加。",
+      "knownLibrary": "签名已验证。本服务器已有库 {{library}}，之后的更新来自该库。"
+    }
   },
   "notice": {
     "enableFailedTitle": "无法打开 {{name}}",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} 已更新。",
       "unknown": "{{name}} 还不在列表中。更改可能仍在进行,或已失败:你的通知会说明结果。"
     }
+  },
+  "required": {
+    "note": "此服务器要求使用该扩展，因此无法关闭或移除。",
+    "noPurge": "此服务器要求使用该扩展，因此仅当其数据需要恢复时才能清除。",
+    "restoreRestarts": "恢复期间扩展会停止，之后重新启动。"
+  },
+  "setupPage": {
+    "bar": "这是此 {{appName}} 服务器的设置页面。您可以离开，稍后再完成。",
+    "skip": "暂时跳过"
   }
 }

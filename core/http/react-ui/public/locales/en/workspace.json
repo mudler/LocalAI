@@ -666,7 +666,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Make LocalAI yours",
+      "title": "Make {{appName}} yours",
       "lede": "Say it in a chat. The assistant saves it, and you can change or undo it.",
       "hide": "Hide these",
       "hiddenToast": "Examples hidden.",
@@ -768,8 +768,8 @@
       "new": "Notes about new things",
       "newHint": "A short \"New\" label in the sidebar the first time something appears.",
       "examples": "Examples on Home",
-      "examplesShown": "The \"Make LocalAI yours\" cards show on Home while you have something left to try.",
-      "examplesHidden": "You hid the \"Make LocalAI yours\" cards.",
+      "examplesShown": "The \"Make {{appName}} yours\" cards show on Home while you have something left to try.",
+      "examplesHidden": "You hid the \"Make {{appName}} yours\" cards.",
       "showExamples": "Show the examples again",
       "examplesBack": "The examples are back on Home.",
       "dismissed": "What the assistant learned",

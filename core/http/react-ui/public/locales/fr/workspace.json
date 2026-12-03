@@ -562,7 +562,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Faites de LocalAI le vôtre",
+      "title": "Faites de {{appName}} le vôtre",
       "lede": "Dites-le dans un chat. L’assistant l’enregistre, et vous pouvez le modifier ou l’annuler.",
       "hide": "Masquer",
       "hiddenToast": "Exemples masqués.",
@@ -664,8 +664,8 @@
       "new": "Notes sur les nouveautés",
       "newHint": "Une courte étiquette « Nouveau » dans la barre latérale la première fois que quelque chose apparaît.",
       "examples": "Exemples sur Home",
-      "examplesShown": "Les cartes « Faites de LocalAI le vôtre » s’affichent sur Home tant qu’il vous reste quelque chose à essayer.",
-      "examplesHidden": "Vous avez masqué les cartes « Faites de LocalAI le vôtre ».",
+      "examplesShown": "Les cartes « Faites de {{appName}} le vôtre » s’affichent sur Home tant qu’il vous reste quelque chose à essayer.",
+      "examplesHidden": "Vous avez masqué les cartes « Faites de {{appName}} le vôtre ».",
       "showExamples": "Afficher de nouveau les exemples",
       "examplesBack": "Les exemples sont de retour sur Home.",
       "dismissed": "Ce que l’assistant a appris",

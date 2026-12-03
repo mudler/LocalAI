@@ -96,6 +96,9 @@ type nonceRecord struct {
 type previewReview struct {
 	sourceID, sourceFingerprint, version, signer string
 	official                                     bool
+	// signedFile holds the approval to the reviewed library and signer: for a
+	// file, sourceID is the library the file names.
+	signedFile bool
 	// refusal is why a locked owner cannot install the reviewed release.
 	refusal                              *HostGrantsError
 	fromIndex, unpinned, sandboxDefaults bool
@@ -317,8 +320,8 @@ func (o *HostGrantsOwner) invalid() error {
 
 func (o *HostGrantsOwner) registered(op string) bool { return slices.Contains(o.cfg.Supported, op) }
 
-func (o *HostGrantsOwner) context(identity string) hostgrants.Context {
-	return hostgrants.Context{Identity: identity, Completed: o.cfg.Completed, Registered: o.registered}
+func (o *HostGrantsOwner) context(identity, pkg, key string) hostgrants.Context {
+	return hostgrants.Context{Identity: identity, Package: pkg, Key: key, Completed: o.cfg.Completed, Registered: o.registered}
 }
 
 func (o *HostGrantsOwner) describe(v *HostOpView) {
@@ -366,7 +369,7 @@ func status(d hostgrants.Decision, registered bool) string {
 }
 
 func (o *HostGrantsOwner) addonView(doc hostgrants.Snapshot, in InstalledAccess) HostGrantsAddon {
-	c := o.context(in.Identity)
+	c := o.context(in.Identity, in.Package, in.Key)
 	declared := unique(in.Required, in.Optional)
 	req := map[string]bool{}
 	for _, r := range in.Required {
@@ -472,7 +475,9 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	}
 	rel, err := o.cfg.Manager.PreviewHostAccess(ctx, r.SourceID, r.AddonID, r.Version)
 	if err != nil {
-		return HostGrantsPreviewView{}, err
+		// A file that is gone or refused is the person's to fix, not an
+		// owner that is unavailable.
+		return HostGrantsPreviewView{}, o.fileError(err)
 	}
 	// The verified manifest of the staged package is the only truth. For an
 	// upgrade the identity of the installed package says what is held already;
@@ -490,7 +495,9 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 			}
 		}
 	}
-	c := o.context(identity)
+	// The package is the previewed one: the installed one may be bound while
+	// this one is not.
+	c := o.context(identity, rel.Package, rel.Key)
 	declared := unique(rel.Required, rel.Optional)
 	plan := o.cfg.Floor.Plan(doc, c, hostgrants.PlanInput{AddonID: rel.AddonID, Required: rel.Required, Optional: rel.Optional, Wanted: declared})
 	req := map[string]bool{}
@@ -503,7 +510,7 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 		digest = UnpinnedDigest
 	}
 	v := HostGrantsPreviewView{AddonID: rel.AddonID, Title: rel.Title, Digest: digest, Version: rel.Version, Installed: rel.Installed,
-		Official: rel.Official, Signer: rel.Signer, Revision: doc.Revision, Ops: []HostOpView{}, BlockedReq: xslices.NonNil(plan.BlockedRequired), Added: []string{},
+		Official: rel.Official, Signer: rel.Signer, Revision: doc.Revision, CredentialHosts: rel.CredentialHosts, AcknowledgeUnsignedRequired: rel.AcknowledgeUnsignedRequired, Ops: []HostOpView{}, BlockedReq: xslices.NonNil(plan.BlockedRequired), Added: []string{},
 		Requested: HostRequested{Required: xslices.NonNil(sorted(rel.Required)), Optional: xslices.NonNil(sorted(rel.Optional))}}
 	v.Locked, v.LockedReason = o.cfg.Locked, o.lockedReason()
 	var review previewReview
@@ -539,6 +546,9 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	b := o.cfg.Floor.EvaluateBlanket(doc, c, o.cfg.BlanketOverride, hostgrants.BlanketInput{AddonID: rel.AddonID, Official: rel.Official, Required: rel.Required, Optional: rel.Optional})
 	v.Blanket = HostBlanketPreview{Applies: !o.cfg.Locked && b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
 	review.sourceID, review.sourceFingerprint, review.version, review.signer, review.official = r.SourceID, rel.SourceFingerprint, r.Version, rel.Signer, rel.Official
+	if rel.SignedSourceID != "" {
+		review.sourceID, review.signedFile = rel.SignedSourceID, true
+	}
 	if o.cfg.Locked {
 		// A locked owner installs only under the access the add-on already
 		// has: every required operation must be allowed now.
@@ -553,6 +563,18 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 				review.refusal.Operation = op.Name
 				break
 			}
+		}
+	}
+	// Under a lock nobody can confirm. A library package whose privileged
+	// operations all stay off has nothing to confirm; one that holds any, and
+	// any file, is refused.
+	if o.cfg.Locked && r.SourceID != zipformat.SourceID && !slices.ContainsFunc(plan.Held, hostops.Privileged) {
+		v.AcknowledgeUnsignedRequired = false
+	}
+	if o.cfg.Locked && v.AcknowledgeUnsignedRequired {
+		v.CanInstall = false
+		if review.refusal == nil {
+			review.refusal = o.lockedError()
 		}
 	}
 	if rel.FromIndex {
@@ -655,16 +677,20 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 			ap.Ops = review.lockedDefaults
 		}
 	}
-	out := HostApproval{Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
+	out := HostApproval{AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
 		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
-	if o.cfg.Locked {
+	if o.cfg.Locked || review.signedFile {
 		// Bind the install to the reviewed source, so a package that differs
-		// from the review cannot use the existing grants.
+		// from the review cannot use the existing grants, nor a signed file
+		// be installed under another library or signer than the dialog showed.
 		out.ReviewedSourceFingerprint = review.sourceFingerprint
 		out.ReviewedSourceID, out.ReviewedSigner, out.ReviewedOfficial = review.sourceID, review.signer, review.official
 	}
 	if out.FromIndex && out.Reviewed == nil {
 		out.Reviewed = []string{}
+	}
+	if out.AcknowledgeUnsigned && !replay {
+		_ = o.cfg.Audit.Append(hostgrants.AuditEntry{Event: hostgrants.AuditAcknowledgeUnsigned, AddonID: addonID, Digest: ap.Digest, OperationID: operationID, By: a.UserID, Credential: credentialKind(a)})
 	}
 	return out, nil
 }
@@ -791,7 +817,11 @@ func (o *HostGrantsOwner) edit(ctx context.Context, a contract.Actor, id string,
 	}
 	have := map[string]hostgrants.OpGrant{}
 	for _, g := range entry.Ops {
-		have[g.Name] = g
+		// A privileged grant of another package is not held: ticking it again
+		// is a new approval of this one.
+		if !hostgrants.Privileged(g.Name) || (g.Key != "" && g.Key == in.Key) {
+			have[g.Name] = g
+		}
 	}
 	declared := unique(in.Required, in.Optional)
 	want := map[string]bool{}
@@ -815,7 +845,15 @@ func (o *HostGrantsOwner) edit(ctx context.Context, a contract.Actor, id string,
 		if denied, _ := o.cfg.Floor.Denied(doc, id, op); denied {
 			return nil, hgErr(403, HostGrantsBlockedByPolicy, "The administrator policy blocks "+op)
 		}
-		next.Ops = append(next.Ops, hostgrants.OpGrant{Name: op, Source: hostgrants.SourceEdit, At: o.now(), By: a.UserID, Version: in.Version})
+		grant := hostgrants.OpGrant{Name: op, Source: hostgrants.SourceEdit, At: o.now(), By: a.UserID, Version: in.Version}
+		if hostgrants.Privileged(op) {
+			// A package with nothing to name it by cannot hold one.
+			if in.Key == "" {
+				return nil, o.invalid()
+			}
+			grant.Key = in.Key
+		}
+		next.Ops = append(next.Ops, grant)
 		added = append(added, op)
 	}
 	for _, g := range entry.Ops {
@@ -831,8 +869,14 @@ func (o *HostGrantsOwner) edit(ctx context.Context, a contract.Actor, id string,
 		}
 		for i, g := range next.Ops {
 			if keep[g.Name] && g.Source == hostgrants.SourceBlanket {
-				next.Ops[i] = hostgrants.OpGrant{Name: g.Name, Source: hostgrants.SourceEdit, At: o.now(), By: a.UserID, Version: g.Version}
+				next.Ops[i] = hostgrants.OpGrant{Name: g.Name, Source: hostgrants.SourceEdit, At: o.now(), By: a.UserID, Version: g.Version, Key: g.Key}
 			}
+		}
+	}
+	// The approved hosts belong to the credential operations and go with them.
+	if slices.ContainsFunc(next.Ops, func(g hostgrants.OpGrant) bool { return strings.HasPrefix(g.Name, "credentials.") }) {
+		if hosts := entry.ApprovedCredentialHosts(in.Key); hosts != nil {
+			next.CredentialHosts, next.CredentialKey = hosts, in.Key
 		}
 	}
 	var patch hostgrants.Patch
@@ -972,7 +1016,7 @@ func (o *HostGrantsOwner) blanket(ctx context.Context, a contract.Actor, r HostG
 		sim.Blanket = next
 		patch.Addons = map[string]*hostgrants.AddonGrants{}
 		for _, in := range installed {
-			res := o.cfg.Floor.EvaluateBlanket(sim, o.context(in.Identity), "", hostgrants.BlanketInput{AddonID: in.AddonID, Official: in.Official, Required: in.Required, Optional: in.Optional})
+			res := o.cfg.Floor.EvaluateBlanket(sim, o.context(in.Identity, in.Package, in.Key), "", hostgrants.BlanketInput{AddonID: in.AddonID, Official: in.Official, Required: in.Required, Optional: in.Optional})
 			switch {
 			case !res.Applies:
 				out.Skipped = append(out.Skipped, HostBlanketSkip{ID: in.AddonID, Reason: "out_of_scope"})
@@ -1043,7 +1087,7 @@ func (o *HostGrantsOwner) deny(ctx context.Context, a contract.Actor, r HostGran
 	sim.Deny = r.Deny
 	affects := []HostDenyAffect{}
 	for _, in := range installed {
-		c := o.context(in.Identity)
+		c := o.context(in.Identity, in.Package, in.Key)
 		var loses []string
 		stop := false
 		for _, op := range unique(in.Required, in.Optional, opsOf(doc.Grants[in.AddonID])) {

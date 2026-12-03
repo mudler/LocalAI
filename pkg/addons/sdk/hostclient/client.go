@@ -71,7 +71,7 @@ func (c *Client) Do(ctx context.Context, operationID, op string, args, out any) 
 	if err != nil {
 		return err
 	}
-	if int64(len(body)) > c.max {
+	if int64(len(body)) > contract.HostRequestLimit(op, c.max) {
 		return &contract.HostError{Code: contract.HostTooLarge, Message: "request too large"}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+"/host", bytes.NewReader(body))

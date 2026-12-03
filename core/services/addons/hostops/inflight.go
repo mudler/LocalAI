@@ -5,6 +5,7 @@
 package hostops
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
@@ -32,9 +33,9 @@ type live struct {
 	observation *observation
 	binding     Binding
 	bound       bool
-	// chatFiles is set for the apply of a write tool that declares chatFiles,
-	// made for the chat of binding (see BeginRuntimeChatFiles).
-	chatFiles bool
+	// mark says who made the request: an add-on page, or the apply of a
+	// write tool that declares chatFiles.
+	mark callMark
 	// mixed is set when two requests share the operation ID with different
 	// bindings. Neither chat can be trusted, so the entry is not live.
 	mixed bool
@@ -63,31 +64,57 @@ func NewInFlight() *InFlight {
 	return &InFlight{entries: map[string]*live{}, observations: map[string]*observation{}, reserved: map[string]int{}}
 }
 
+// callMark is what the host knows of the origin of a request beyond its
+// chat. Two requests that share an operation ID with different marks make the
+// entry mixed, so neither mark can be borrowed by the other request.
+type callMark struct {
+	// page is set for a request a person made on an add-on page.
+	page bool
+	// chatFiles is set for the apply of a write tool that declares chatFiles,
+	// made for the chat of binding (see BeginRuntimeChatFiles).
+	chatFiles bool
+}
+
 func key(addonID, operationID string) string { return addonID + "/" + operationID }
 
 // Begin records the envelope of a request that no chat made. The returned
 // function removes it; it is safe to call more than once. Two requests with
 // the same operation ID share one entry until both end.
 func (f *InFlight) Begin(env contract.Envelope) (end func()) {
-	return f.begin(env, Binding{}, false, false, "")
+	return f.begin(env, Binding{}, false, "", callMark{})
+}
+
+// BeginCall records the envelope of a call the host sends to an incarnation,
+// with what ctx says of it: the chat (WithBinding), the add-on page
+// (WithPageCall) and the apply of a chat's write tool (WithChatFiles). The
+// chat-files mark is kept only for an apply request made for a valid chat, as
+// BeginRuntimeChatFiles keeps it.
+func (f *InFlight) BeginCall(ctx context.Context, env contract.Envelope, incarnation string) (end func()) {
+	b, bound := BindingOf(ctx)
+	m := callMark{page: PageCallOf(ctx), chatFiles: bound && ChatFilesOf(ctx) && chatFilesApply(env, b)}
+	return f.begin(env, b, bound, incarnation, m)
+}
+
+func chatFilesApply(env contract.Envelope, b Binding) bool {
+	return env.Authority.Scope == "apply" && b.Valid()
 }
 
 // BeginBound records the envelope of a request made for the chat b. The
 // binding stays on the host: the envelope the add-on receives is unchanged.
 func (f *InFlight) BeginBound(env contract.Envelope, b Binding) (end func()) {
-	return f.begin(env, b, true, false, "")
+	return f.begin(env, b, true, "", callMark{})
 }
 
-func (f *InFlight) begin(env contract.Envelope, b Binding, bound, chatFiles bool, incarnation string) (end func()) {
+func (f *InFlight) begin(env contract.Envelope, b Binding, bound bool, incarnation string, m callMark) (end func()) {
 	k := key(env.Request.AddonID, env.Request.OperationID)
 	f.mu.Lock()
 	if e := f.entries[k]; e != nil {
 		e.n++
-		if e.observation != nil || e.bound != bound || e.binding != b || e.chatFiles != chatFiles || e.incarnation != incarnation || e.env.Request.Generation != env.Request.Generation || e.env.Authority.Actor != env.Authority.Actor || e.env.Authority.Scope != env.Authority.Scope || e.env.Request.ResourceID != env.Request.ResourceID {
+		if e.observation != nil || e.mark != m || e.bound != bound || e.binding != b || e.incarnation != incarnation || e.env.Request.Generation != env.Request.Generation || e.env.Authority.Actor != env.Authority.Actor || e.env.Authority.Scope != env.Authority.Scope || e.env.Request.ResourceID != env.Request.ResourceID {
 			e.mixed = true
 		}
 	} else {
-		f.entries[k] = &live{env: env, binding: b, bound: bound, chatFiles: chatFiles, incarnation: incarnation, n: 1}
+		f.entries[k] = &live{env: env, binding: b, bound: bound, incarnation: incarnation, mark: m, n: 1}
 	}
 	f.mu.Unlock()
 	var once sync.Once
@@ -123,31 +150,53 @@ func (f *InFlight) LookupBound(addonID, operationID string) (contract.Envelope, 
 // entry live: the request that started the job has ended, so nobody waits on
 // a turn of the chat. A lease past its end is not live.
 func (f *InFlight) LookupLive(addonID, operationID string) (env contract.Envelope, b Binding, leased, ok bool) {
-	env, b, leased, _, ok = f.lookupLive(addonID, operationID)
-	return env, b, leased, ok
+	got := f.find(addonID, operationID)
+	return got.env, got.binding, got.leased, got.ok
 }
 
-// lookupLive is LookupLive that also says whether the request is the apply of
-// a write tool that declares chatFiles, for a chat. A leased entry never is:
-// its request has ended.
-func (f *InFlight) lookupLive(addonID, operationID string) (env contract.Envelope, b Binding, leased, chatFiles, ok bool) {
+// found is what find returns.
+type found struct {
+	env     contract.Envelope
+	binding Binding
+	// leased, ok: as LookupLive.
+	leased, ok bool
+	// known is set when the host holds anything under the ID, live or not.
+	known bool
+	// page is set when an add-on page made the request.
+	page bool
+	// chatFiles is set when the live request is the apply of a write tool
+	// that declares chatFiles, for a chat. A leased entry never is: its
+	// request has ended.
+	chatFiles bool
+}
+
+// find is LookupLive that also says whether the host holds anything under the
+// ID and what marked the request, in one step.
+func (f *InFlight) find(addonID, operationID string) found {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	e := f.entries[key(addonID, operationID)]
-	if e == nil || e.mixed {
-		return contract.Envelope{}, Binding{}, false, false, false
+	if e == nil {
+		return found{}
+	}
+	r := found{known: true, page: e.mark.page}
+	if e.mixed {
+		return r
 	}
 	now := time.Now()
 	if e.n > 0 {
 		if !e.env.Authority.ExpiresAt.After(now) {
-			return contract.Envelope{}, Binding{}, false, false, false
+			return r
 		}
-		return e.env, e.binding, false, e.chatFiles && e.bound && e.binding.Valid(), true
+		r.env, r.binding, r.ok = e.env, e.binding, true
+		r.chatFiles = e.mark.chatFiles && e.bound && e.binding.Valid()
+		return r
 	}
 	if e.lease == nil || !e.lease.until.After(now) {
-		return contract.Envelope{}, Binding{}, false, false, false
+		return r
 	}
-	return e.env, e.binding, true, false, true
+	r.env, r.binding, r.leased, r.ok = e.env, e.binding, true, true
+	return r
 }
 
 // Lease keeps the entry of a request that runs now live after the request
@@ -288,15 +337,14 @@ type observation struct {
 
 // BeginRuntime binds a live envelope to the authenticated runtime incarnation.
 func (f *InFlight) BeginRuntime(env contract.Envelope, b Binding, bound bool, incarnation string) func() {
-	return f.begin(env, b, bound, false, incarnation)
+	return f.begin(env, b, bound, incarnation, callMark{})
 }
 
 // BeginRuntimeChatFiles is BeginRuntime for the apply of a write tool that
 // declares chatFiles, made for the chat b. Only an apply request made for a
 // chat is marked; any other request is recorded as BeginRuntime records it.
 func (f *InFlight) BeginRuntimeChatFiles(env contract.Envelope, b Binding, incarnation string) func() {
-	files := env.Authority.Scope == "apply" && b.Valid()
-	return f.begin(env, b, true, files, incarnation)
+	return f.begin(env, b, true, incarnation, callMark{chatFiles: chatFilesApply(env, b)})
 }
 
 // BeginObservation reserves a unique operation for a host-owned observation.

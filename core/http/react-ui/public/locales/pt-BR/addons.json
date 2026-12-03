@@ -158,7 +158,10 @@
     "unavailable": "Os complementos não estão disponíveis agora. Tente de novo em instantes.",
     "unknownOutcome": "Não foi possível confirmar o resultado. Verifique o estado antes de tentar de novo.",
     "busy": "O servidor de complementos está ocupado e não respondeu a tempo. Tente de novo em instantes.",
-    "needsNewerHost": "Este add-on precisa de um LocalAI mais novo. Atualize o LocalAI e tente de novo. Nada foi instalado."
+    "needsNewerHost": "Este add-on precisa de um LocalAI mais novo. Atualize o LocalAI e tente de novo. Nada foi instalado.",
+    "requiredByDeployment": "Este servidor exige este complemento. Nada foi alterado.",
+    "identityChanged": "Este arquivo vem de outra biblioteca, canal ou signatário que o complemento instalado ou com dados neste servidor. Desinstale-o e apague os dados dele primeiro.",
+    "incompatibleData": "Esta versão não consegue ler os dados que o complemento tem neste servidor."
   },
   "installed": {
     "disabled": "Desativado",
@@ -556,7 +559,8 @@
       "auth": "Entre novamente.",
       "denied": "Somente administradores podem fazer isto, na própria sessão do navegador.",
       "network": "Não foi possível alcançar o serviço de complementos.",
-      "unavailable": "O serviço de complementos não está disponível."
+      "unavailable": "O serviço de complementos não está disponível.",
+      "required_by_deployment": "Este servidor exige este complemento, por isso os dados dele só podem ser apagados quando precisam de recuperação."
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "Este complemento pede para definir o usuário e a senha destes registros:",
+      "title": "Senhas de registros"
+    },
     "addonsTitle": "Add-ons",
     "approve": {
       "action": "Aprovar e atualizar",
@@ -905,6 +913,7 @@
     "emptyTitle": "Nenhum add-on instalado",
     "errors": {
       "approval_required": "Este add-on precisa de acesso ao host. Aprove na janela de instalação do navegador.",
+      "unsigned_not_acknowledged": "Nada foi instalado. Revise o complemento novamente e confirme que confia nele.",
       "approval_stale": "O pacote mudou desde que você o viu. Revise a nova lista e aprove de novo.",
       "blocked_by_policy": "A política do administrador bloqueia uma operação de que este add-on precisa. Nada foi alterado.",
       "locked_by_deployment": "O acesso ao host está bloqueado. Você não pode alterá-lo aqui.",
@@ -914,6 +923,7 @@
       "revision_conflict": "O acesso ao host mudou em outro lugar. A página foi lida de novo. Confira e tente de novo."
     },
     "family": {
+      "credentials": "Credenciais de registros",
       "connector": "Conectores",
       "egress": "Verificações de rede",
       "finetune": "Ajuste fino",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "Instalar de um arquivo",
     "checking": "Verificando o arquivo…",
-    "pick": "Escolher um arquivo zip de complemento",
+    "pick": "Escolha um zip de complemento ou um pacote assinado",
     "rejected": "O arquivo não foi aceito.",
     "gone": "O arquivo não está mais lá. Um arquivo fica por uma hora depois do envio. Envie de novo.",
     "installTitle": "Instalar {{name}} de um arquivo?",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} agora roda na versão {{version}}.",
     "unsignedTitle": "Arquivo local, sem assinatura",
     "unsignedNotice": "Ninguém assina este arquivo, então o LocalAI não sabe quem o criou. Instale só se confiar na origem.",
+    "unsignedControlAck": "Confio neste arquivo e quero dar a ele esse controle.",
+    "unsignedControlNotice": "Nada assina este arquivo, então o LocalAI não tem como saber quem o criou. Ele pede o controle desta instância, incluindo suas credenciais de download.",
     "unsignedShort": "Arquivo local, sem assinatura",
     "badge": "Arquivo local, sem assinatura",
     "sourceValue": "Arquivo local, sem assinatura",
@@ -1060,7 +1072,16 @@
     },
     "progress": "Instalando {{name}} a partir de um arquivo. Ele roda em segundo plano.",
     "failedTitle": "Falha ao instalar {{name}} a partir de um arquivo",
-    "failedHint": "O arquivo fica guardado por uma hora. Escolha Tentar de novo para usá-lo outra vez."
+    "failedHint": "O arquivo fica guardado por uma hora. Escolha Tentar de novo para usá-lo outra vez.",
+    "signed": {
+      "title": "Arquivo assinado",
+      "signer": "Signatário",
+      "issuer": "Identificado por",
+      "library": "Endereço da biblioteca",
+      "official": "A biblioteca oficial do LocalAI",
+      "newLibrary": "A assinatura foi verificada. Ela não cobre o endereço da biblioteca, que é o que o arquivo declara. Este servidor não tem a biblioteca {{library}}: uma instalação concluída a adiciona. A biblioteca então atende apenas os complementos que você instalar a partir dos arquivos dela, aqui as atualizações deles, que devem vir deste signatário. Para navegar nela, adicione-a você mesmo: remova-a das bibliotecas e adicione-a de novo.",
+      "knownLibrary": "A assinatura foi verificada. Este servidor já tem a biblioteca {{library}}, de onde vêm as próximas atualizações."
+    }
   },
   "notice": {
     "enableFailedTitle": "Não foi possível ativar {{name}}",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} está atualizado.",
       "unknown": "{{name}} ainda não está na lista. A mudança pode ainda estar em andamento ou ter falhado: suas notificações dizem como terminou."
     }
+  },
+  "required": {
+    "note": "Este servidor exige este complemento, por isso ele não pode ser desativado nem removido.",
+    "noPurge": "Este servidor exige este complemento, por isso os dados dele só podem ser apagados quando precisam de recuperação.",
+    "restoreRestarts": "O complemento para durante a restauração e inicia novamente."
+  },
+  "setupPage": {
+    "bar": "Esta é a página de configuração deste servidor {{appName}}. Você pode sair e terminar depois.",
+    "skip": "Pular por enquanto"
   }
 }

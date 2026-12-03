@@ -7,7 +7,7 @@
     "thinking": "Réflexion en cours..."
   },
   "header": {
-    "manageModeTooltip": "Ce chat peut installer des modèles, modifier la configuration et gérer les backends en dialoguant avec LocalAI.",
+    "manageModeTooltip": "Ce chat peut installer des modèles, modifier la configuration et gérer les backends en dialoguant avec {{appName}}.",
     "modelInfo": "Infos modèle",
     "chatSettings": "Paramètres du chat",
     "modelInfoTitle": "Infos modèle : {{model}}",
@@ -31,7 +31,7 @@
     "focusMode": "Mode concentration",
     "focusModeDesc": "Réduit la barre latérale et l'en-tête pendant une conversation. Échap les restaure temporairement ; désactivez cette option pour conserver la mise en page complète.",
     "serverKept": "Le serveur conserve ce chat. Son modèle et son agent sont fixés au début.",
-    "manageModeOn": "Ce chat a les outils de gestion de LocalAI. Utilisez /assistant pour en lancer un autre.",
+    "manageModeOn": "Ce chat a les outils de gestion de {{appName}}. Utilisez /assistant pour en lancer un autre.",
     "agent": "Agent",
     "agentHelp": "Ce chat utilise l'agent {{name}} : ses instructions et seulement les outils qu'il accorde.",
     "editAgent": "Modifier l'agent",
@@ -49,7 +49,7 @@
     }
   },
   "empty": {
-    "manageTitle": "Gérez LocalAI par la conversation",
+    "manageTitle": "Gérez {{appName}} par la conversation",
     "manageText": "Demandez d'installer des modèles, de changer de backend, de modifier la configuration ou de vérifier l'état. L'assistant résume les actions et attend votre confirmation avant de modifier quoi que ce soit.",
     "suggestionsManage": [
       "Qu'est-ce qui est installé ?",
@@ -238,7 +238,7 @@
     "fixed": "L'agent de ce chat"
   },
   "assistant": {
-    "chatTitle": "Assistant LocalAI"
+    "chatTitle": "Assistant {{appName}}"
   },
   "slash": {
     "delete": {
@@ -246,7 +246,7 @@
       "desc": "Supprimer cette conversation"
     },
     "assistant": {
-      "desc": "Lancer un chat qui peut gérer LocalAI"
+      "desc": "Lancer un chat qui peut gérer {{appName}}"
     },
     "settings": {
       "desc": "Mode focus, agent et infos du modèle"
@@ -928,7 +928,7 @@
     },
     "setup": {
       "title": "Configurer Live",
-      "description": "Live a besoin d'un modèle qui transforme votre voix en texte et d'un autre qui parle. Les deux s'exécutent sur cette instance LocalAI.",
+      "description": "Live a besoin d'un modèle qui transforme votre voix en texte et d'un autre qui parle. Les deux s'exécutent sur cette instance {{appName}}.",
       "part": {
         "stt": "Voix vers texte",
         "tts": "Voix"
@@ -1008,7 +1008,7 @@
     "level": {
       "local": {
         "label": "Local uniquement",
-        "summary": "Tout ce qui est dans ce chat reste sur ce serveur LocalAI."
+        "summary": "Tout ce qui est dans ce chat reste sur ce serveur {{appName}}."
       },
       "tools": {
         "label": "Outils vers l'extérieur",
@@ -1071,13 +1071,13 @@
       "mcpDetail": "Ses outils peuvent envoyer des données à d'autres services.",
       "helperMedia": "Les outils d'image et d'audio utilisent un modèle non local",
       "helperCollections": "La recherche dans les collections utilise un modèle non local",
-      "clientTools": "Outils client de LocalAI",
+      "clientTools": "Outils client de {{appName}}",
       "clientToolsDetail_one": "Ils peuvent appeler {{count}} modèle qui passe par un proxy",
       "clientToolsDetail_many": "Ils peuvent appeler {{count}} modèles qui passent par un proxy",
       "clientToolsDetail_other": "Ils peuvent appeler {{count}} modèles qui passent par un proxy",
       "savedAgents": "Agents enregistrés",
       "savedAgentsDetail": "Ils travaillent avec leur propre modèle et leurs propres outils.",
-      "adminTools": "Outils d'administration de LocalAI",
+      "adminTools": "Outils d'administration de {{appName}}",
       "adminToolsDetail": "Ils peuvent télécharger des modèles et des backends.",
       "unknownGroup": "Outils : {{group}}",
       "unknownGroupDetail": "On ne sait pas où se connectent ces outils.",

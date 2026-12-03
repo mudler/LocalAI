@@ -372,6 +372,19 @@ test.describe('Host access: held upgrade', () => {
     expect(state.installed.find(a => a.id === 'notes').version).toBe('1.3.0')
   })
 
+  test('an upgrade that nothing signs and that asks for control is approved only after the tick', async ({ page }) => {
+    const { host } = await open(page, { hostgrants: { overview: waiting(), preview: { ...upgradePreview, official: false, acknowledgeUnsignedRequired: true } } })
+    await page.goto('/app/addons')
+    await page.getByTestId('host-waiting').getByRole('button', { name: /Review and approve/ }).click()
+    const dialog = page.getByTestId('approve-dialog')
+    await expect(dialog.getByTestId('approve-unsigned-control')).toContainText('It asks for control of this instance, including its download credentials.')
+    await expect(dialog.getByTestId('approve-confirm')).toBeDisabled()
+    await dialog.getByRole('checkbox', { name: 'I trust this file and want to give it this control.' }).check()
+    await dialog.getByTestId('approve-confirm').click()
+    await expect.poll(() => queuedWrites(host).length).toBe(1)
+    expect(queuedWrites(host)[0].body.items[0].approve.acknowledgeUnsigned).toBe(true)
+  })
+
   // What the banner of the add-on says and offers once the approval is given.
   const expectNotAskingApproval = async (banner) => {
     await expect(banner).not.toContainText('waits for your approval')
@@ -835,5 +848,15 @@ test.describe('Host access: small screen and dark theme', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(toggle).toBeFocused()
+  })
+})
+
+test.describe('Host access: registry passwords', () => {
+  test('the install dialog names the registry hosts the add-on asks to set passwords for', async ({ page }) => {
+    await open(page, { installed: [], releases: [release('notes', { name: 'Notes' })], hostgrants: { preview: { ...PREVIEW, credentialHosts: ['registry.example'] } } })
+    await page.goto('/app/addons?tab=browse')
+    await page.locator('.cat-item', { hasText: 'Notes' }).getByRole('button', { name: /^Install / }).click()
+    await expect(page.getByTestId('install-dialog').getByTestId('hostaccess-credential-hosts')).toContainText('registry.example')
+    await shoot(page, 'install-credential-hosts')
   })
 })

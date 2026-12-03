@@ -15,6 +15,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	. "github.com/mudler/LocalAI/core/http/endpoints/localai"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -37,6 +38,10 @@ func multipartFile(filename, contentType string, data []byte) (*bytes.Buffer, st
 	Expect(w.Close()).To(Succeed())
 	return body, w.FormDataContentType()
 }
+
+type addonLayer struct{ view brandlayer.View }
+
+func (a addonLayer) BrandingLayer() (brandlayer.View, bool) { return a.view, true }
 
 var _ = Describe("Branding endpoints", func() {
 	var (
@@ -64,6 +69,55 @@ var _ = Describe("Branding endpoints", func() {
 
 	AfterEach(func() {
 		Expect(os.RemoveAll(dir)).To(Succeed())
+	})
+
+	Describe("with an add-on layer", func() {
+		const script = `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`
+		get := func(path string) *httptest.ResponseRecorder {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			return rec
+		}
+		BeforeEach(func() {
+			appCfg.Branding.InstanceTagline = ""
+			appCfg.BrandingLayer = addonLayer{brandlayer.View{InstanceName: "Example Box", InstanceTagline: "Local answers",
+				AccentLight: "#106b5c", AccentDark: "#4fd1b8",
+				Assets: map[string]brandlayer.ViewAsset{"logo": {ContentType: "image/svg+xml", Version: "abc", Data: []byte(script)}}}}
+		})
+
+		It("answers the layer under the administrator's values", func() {
+			var got BrandingResponse
+			Expect(json.Unmarshal(get("/api/branding").Body.Bytes(), &got)).To(Succeed())
+			Expect(got.InstanceName).To(Equal("Acme AI"))
+			Expect(got.InstanceTagline).To(Equal("Local answers"))
+			Expect(got.AccentLight).To(Equal("#106b5c"))
+			Expect(got.AccentDark).To(Equal("#4fd1b8"))
+			Expect(got.LogoURL).To(Equal("/branding/asset/logo?v=addon-abc"))
+		})
+
+		It("serves an SVG of the layer with the headers of an uploaded one", func() {
+			layered := get("/branding/asset/logo?v=addon-abc")
+			Expect(layered.Code).To(Equal(http.StatusOK))
+			Expect(layered.Body.String()).To(Equal(script))
+			Expect(layered.Header().Get("Content-Type")).To(Equal("image/svg+xml"))
+			Expect(layered.Header().Get("X-Content-Type-Options")).To(Equal("nosniff"))
+
+			body, contentType := multipartFile("logo.svg", "image/svg+xml", []byte(script))
+			req := httptest.NewRequest(http.MethodPost, "/api/branding/asset/logo", body)
+			req.Header.Set("Content-Type", contentType)
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			uploaded := get("/branding/asset/logo")
+			for _, h := range []string{"Content-Security-Policy", "Cross-Origin-Resource-Policy", "Cache-Control"} {
+				Expect(uploaded.Header().Get(h)).NotTo(BeEmpty())
+				Expect(layered.Header().Get(h)).To(Equal(uploaded.Header().Get(h)), h)
+			}
+		})
+
+		It("answers 404 for a slot neither of them filled", func() {
+			Expect(get("/branding/asset/favicon").Code).To(Equal(http.StatusNotFound))
+		})
 	})
 
 	decode := func(rec *httptest.ResponseRecorder) BrandingResponse {

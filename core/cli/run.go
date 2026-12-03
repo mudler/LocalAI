@@ -39,6 +39,7 @@ import (
 type RunCMD struct {
 	AddonHostPolicy              string `name:"addon-host-policy" env:"LOCALAI_ADDON_HOST_POLICY" help:"Absolute path to administrator host operation policy JSON, read once at startup. Empty disables environment policy" group:"addons"`
 	AddonHostOps                 string `name:"addon-host-ops" env:"LOCALAI_ADDON_HOST_OPS" help:"Add-ons that may call host operations, as a comma list of addon-id=operation-prefix. An add-on that is not listed gets no host operation channel. Empty gives none" group:"addons"`
+	AddonPreinstall              string `name:"addon-preinstall" env:"LOCALAI_ADDON_PREINSTALL" help:"Absolute path to a JSON file naming add-ons to install at start from signed bundle files, read once at startup. Single node only" group:"addons"`
 	AddonHostDeny                string `name:"addon-host-deny" env:"LOCALAI_ADDON_HOST_DENY" help:"Host operations no grant may enable, as a comma list of addon-id=operation (a prefix such as egress., an exact name or *). Use *=prefix for every add-on. Deny always wins over grants and is unioned with the deny rules of the policy file" group:"addons"`
 	AddonHostBlanket             string `name:"addon-host-blanket" env:"LOCALAI_ADDON_HOST_BLANKET" help:"Blanket approval of declared host operations at install and upgrade: off, official or any. When set, the UI shows it read-only. Unset leaves the choice to the administrator in the UI" group:"addons"`
 	AddonHostUIGrantsWithoutAuth bool   `name:"addon-host-ui-grants-without-auth" env:"LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH" default:"false" help:"Let the UI change host grants although authentication is off. By default they are locked then, because anyone who can reach this server could change them" group:"addons"`
@@ -418,6 +419,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		return err
 	}
 	logAddonHostOpsResolution(hostOps)
+	preinstall, err := config.ResolveAddonPreinstall(r.AddonPreinstall)
+	if err != nil {
+		return err
+	}
 	blanket, err := config.ParseAddonHostBlanket(r.AddonHostBlanket)
 	if err != nil {
 		return err
@@ -486,6 +491,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		config.WithAddonHostBlanket(blanket),
 		config.WithAddonHostUIGrantsLocked(!r.AddonHostUIGrants),
 		config.WithAddonHostUIGrantsWithoutAuth(r.AddonHostUIGrantsWithoutAuth),
+		config.WithAddonPreinstall(preinstall),
 		config.WithProxyAPIKeyEnvLookup(os.Getenv),
 		config.WithContext(runCtx),
 		config.WithArtifactDownloadConcurrency(r.ArtifactDownloadConcurrency),
@@ -900,9 +906,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		addonCfg.BackendMaxBytes = r.AddonsBackendMaxBytes
 		addonCfg.WSLDistro = r.AddonsWSLDistro
 		opts = append(opts, config.WithAddons(addonCfg))
-	} else if addonCfg.Frontend {
-		// Add-ons are off, but the role still forbids owner state.
-		opts = append(opts, config.WithAddons(config.AddonConfig{Frontend: true}))
+	} else if addonCfg.Frontend || addonCfg.Unwritable {
+		// Add-ons are off, but the role still forbids owner state, and the
+		// application must know why they are off.
+		opts = append(opts, config.WithAddons(config.AddonConfig{Frontend: addonCfg.Frontend, Unwritable: addonCfg.Unwritable}))
 	}
 	if authEnabled {
 		opts = append(opts, config.WithAuthEnabled(true))

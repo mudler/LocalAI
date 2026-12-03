@@ -158,7 +158,10 @@
     "unavailable": "Add-ons are not available right now. Try again in a moment.",
     "unknownOutcome": "The result could not be confirmed. Check the status before you try again.",
     "busy": "The add-on server is busy and did not answer in time. Try again in a moment.",
-    "needsNewerHost": "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed."
+    "needsNewerHost": "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed.",
+    "requiredByDeployment": "This server requires this add-on. Nothing was changed.",
+    "identityChanged": "This file comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall it and delete its data first.",
+    "incompatibleData": "This version cannot read the data that the add-on has on this server."
   },
   "installed": {
     "disabled": "Off",
@@ -556,7 +559,8 @@
       "auth": "Sign in again.",
       "denied": "Only administrators can do this, from their own browser session.",
       "network": "The add-on service could not be reached.",
-      "unavailable": "The add-on service is not available."
+      "unavailable": "The add-on service is not available.",
+      "required_by_deployment": "This server requires this add-on, so its data can be purged only when it needs recovery."
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "This add-on asks to set the user name and password for these registries:",
+      "title": "Registry passwords"
+    },
     "addonsTitle": "Add-ons",
     "approve": {
       "action": "Approve and update",
@@ -905,6 +913,7 @@
     "emptyTitle": "No add-on is installed",
     "errors": {
       "approval_required": "This add-on needs host access. Approve it in the install dialog in the browser.",
+      "unsigned_not_acknowledged": "Nothing was installed. Review the add-on again and confirm that you trust it.",
       "approval_stale": "The package changed since you looked at it. Review the new list and approve again.",
       "blocked_by_policy": "The administrator policy blocks an operation this add-on needs. Nothing was changed.",
       "locked_by_deployment": "Host access is locked. You cannot change it here.",
@@ -914,6 +923,7 @@
       "revision_conflict": "Host access changed elsewhere. The page was read again. Check it and try again."
     },
     "family": {
+      "credentials": "Registry credentials",
       "connector": "Connectors",
       "egress": "Network checks",
       "finetune": "Fine-tuning",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "Install from file",
     "checking": "Checking the file…",
-    "pick": "Choose an add-on zip file",
+    "pick": "Choose an add-on zip or signed bundle file",
     "rejected": "The file was not accepted.",
     "gone": "The file is gone. A file waits for one hour after the upload. Upload it again.",
     "installTitle": "Install {{name}} from a file?",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} now runs version {{version}}.",
     "unsignedTitle": "Local file, unsigned",
     "unsignedNotice": "Nothing signs this file, so LocalAI cannot tell who made it. Install it only if you trust where it came from.",
+    "unsignedControlAck": "I trust this file and want to give it this control.",
+    "unsignedControlNotice": "Nothing signs this file, so LocalAI cannot tell who made it. It asks for control of this instance, including its download credentials.",
     "unsignedShort": "Local file, unsigned",
     "badge": "Local file, unsigned",
     "sourceValue": "Local file, unsigned",
@@ -1060,7 +1072,16 @@
     },
     "progress": "Installing {{name}} from a file. It runs in the background.",
     "failedTitle": "Installing {{name}} from a file failed",
-    "failedHint": "The file is kept for one hour. Choose Try again to use it once more."
+    "failedHint": "The file is kept for one hour. Choose Try again to use it once more.",
+    "signed": {
+      "title": "Signed file",
+      "signer": "Signer",
+      "issuer": "Signed in through",
+      "library": "Library address",
+      "official": "The official LocalAI library",
+      "newLibrary": "The signature was checked. It does not cover the library address, which is what the file states. This server does not have the library {{library}}: a completed install adds it. The library then serves only the add-ons that you install from its files, here their updates, which must come from this signer. To browse it, add it yourself: remove it from the libraries and add it again.",
+      "knownLibrary": "The signature was checked. This server already has the library {{library}}, which gives the later updates."
+    }
   },
   "notice": {
     "enableFailedTitle": "Could not turn on {{name}}",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} is updated.",
       "unknown": "{{name}} is not in the list yet. The change may still run, or it failed: your notifications say how it ended."
     }
+  },
+  "required": {
+    "note": "This server requires this add-on, so it cannot be turned off or removed.",
+    "noPurge": "This server requires this add-on, so its data can be purged only when it needs recovery.",
+    "restoreRestarts": "The add-on stops for the restore and starts again."
+  },
+  "setupPage": {
+    "bar": "This is the setup page of this {{appName}} server. You can leave it and finish later.",
+    "skip": "Skip for now"
   }
 }

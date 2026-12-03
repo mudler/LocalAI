@@ -28,7 +28,10 @@ type GalleryService struct {
 	modelManager   ModelManager
 	backendManager BackendManager
 	statuses       map[string]*OpStatus
-	cancellations  map[string]cancellationActions
+	// requested is the install name a model operation asks for, by ID, when
+	// it is not the element: HasUnfinished reads it.
+	requested     map[string]string
+	cancellations map[string]cancellationActions
 	// modelUpgrader runs model upgrade operations; nil until wired.
 	modelUpgrader ModelUpgrader
 	// modelLock is the cluster-wide lock of one model, taken around the
@@ -97,6 +100,7 @@ func NewGalleryService(appConfig *config.ApplicationConfig, ml *model.ModelLoade
 		modelManager:          NewLocalModelManager(appConfig, ml),
 		backendManager:        NewLocalBackendManager(appConfig, ml),
 		statuses:              make(map[string]*OpStatus),
+		requested:             make(map[string]string),
 		cancellations:         make(map[string]cancellationActions),
 	}
 }
@@ -213,6 +217,11 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 			// Same for an upgrade: only admission knows it.
 			if !op.Upgrade {
 				op.Upgrade = prev.Upgrade
+			}
+			// Running reports can omit the name. HasUnfinished needs it for
+			// the whole life of the operation.
+			if op.GalleryElementName == "" {
+				op.GalleryElementName = prev.GalleryElementName
 			}
 		}
 	}
@@ -382,6 +391,23 @@ func (g *GalleryService) GetAllStatus() map[string]*OpStatus {
 	defer g.Unlock()
 
 	return g.statuses
+}
+
+// HasUnfinished reports whether an operation that is queued or running names,
+// as its element or its requested install name, one that match accepts. A name
+// that only the fetched config of an install by URL holds is not known here.
+func (g *GalleryService) HasUnfinished(match func(element string) bool) bool {
+	g.Lock()
+	defer g.Unlock()
+	for id, s := range g.statuses {
+		if s == nil || s.Processed {
+			continue
+		}
+		if name := g.requested[id]; match(s.GalleryElementName) || name != "" && match(name) {
+			return true
+		}
+	}
+	return false
 }
 
 // ReapStaleOperations marks abandoned in-progress operations (pending/

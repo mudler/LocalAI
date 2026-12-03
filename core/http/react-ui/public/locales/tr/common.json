@@ -140,7 +140,7 @@
     "intro": "Eklediğin kişiler bunu kendi listelerinde görür.",
     "disabled": {
       "title": "Paylaşım kullanılamıyor",
-      "text": "Bu LocalAI tek bir yerel sahip için çalışıyor, bu yüzden paylaşılacak başka hesap yok."
+      "text": "Bu {{appName}} tek bir yerel sahip için çalışıyor, bu yüzden paylaşılacak başka hesap yok."
     },
     "add": "Kişi ekle",
     "search": "Kişiyi adıyla bul",
@@ -154,7 +154,7 @@
     "granted": "{{name}} artık erişebilir.",
     "changed": "{{name}} artık {{role}}.",
     "everyone": "Herkes",
-    "everyoneHelp": "Bu LocalAI üzerindeki yeni hesaplar dahil her hesap.",
+    "everyoneHelp": "Bu {{appName}} üzerindeki yeni hesaplar dahil her hesap.",
     "everyoneAdd": "Herkesle paylaş",
     "people": "Erişimi olan kişiler",
     "loading": "Erişimi olanlar yükleniyor",

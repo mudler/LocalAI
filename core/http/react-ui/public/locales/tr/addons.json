@@ -158,7 +158,10 @@
     "unavailable": "Eklentiler şu an kullanılamıyor. Biraz sonra yeniden dene.",
     "unknownOutcome": "Sonuç doğrulanamadı. Yeniden denemeden önce durumu kontrol et.",
     "busy": "Eklenti sunucusu meşgul ve zamanında yanıt vermedi. Biraz sonra yeniden dene.",
-    "needsNewerHost": "Bu eklenti daha yeni bir LocalAI gerektiriyor. LocalAI'yi güncelle, ardından yeniden dene. Hiçbir şey kurulmadı."
+    "needsNewerHost": "Bu eklenti daha yeni bir LocalAI gerektiriyor. LocalAI'yi güncelle, ardından yeniden dene. Hiçbir şey kurulmadı.",
+    "requiredByDeployment": "Bu sunucu bu eklentiyi zorunlu tutuyor. Hiçbir şey değiştirilmedi.",
+    "identityChanged": "Bu dosya, bu sunucuda kurulu olan veya verisi bulunan eklentiden farklı bir kitaplık, kanal veya imzalayandan geliyor. Önce eklentiyi kaldırın ve verilerini silin.",
+    "incompatibleData": "Bu sürüm, eklentinin bu sunucudaki verilerini okuyamıyor."
   },
   "installed": {
     "disabled": "Kapalı",
@@ -556,7 +559,8 @@
       "auth": "Yeniden giriş yap.",
       "denied": "Bunu yalnızca yöneticiler, kendi tarayıcı oturumlarından yapabilir.",
       "network": "Eklenti hizmetine ulaşılamadı.",
-      "unavailable": "Eklenti hizmeti kullanılamıyor."
+      "unavailable": "Eklenti hizmeti kullanılamıyor.",
+      "required_by_deployment": "Bu sunucu bu eklentiyi zorunlu tutuyor; verileri yalnızca kurtarma gerektiğinde temizlenebilir."
     }
   },
   "updates": {
@@ -820,6 +824,10 @@
     }
   },
   "hostAccess": {
+    "credentialHosts": {
+      "body": "Bu eklenti şu kayıt depoları için kullanıcı adı ve parola belirlemek istiyor:",
+      "title": "Kayıt deposu parolaları"
+    },
     "addonsTitle": "Eklentiler",
     "approve": {
       "action": "Onayla ve güncelle",
@@ -905,6 +913,7 @@
     "emptyTitle": "Kurulu eklenti yok",
     "errors": {
       "approval_required": "Bu eklenti ana makine erişimi gerektiriyor. Tarayıcıdaki kurulum penceresinde onayla.",
+      "unsigned_not_acknowledged": "Hiçbir şey kurulmadı. Eklentiyi yeniden inceleyin ve güvendiğinizi onaylayın.",
       "approval_stale": "Paket, baktığından bu yana değişti. Yeni listeyi incele ve yeniden onayla.",
       "blocked_by_policy": "Yönetici politikası, bu eklentinin ihtiyaç duyduğu bir işlemi engelliyor. Hiçbir şey değişmedi.",
       "locked_by_deployment": "Ana makine erişimi kilitli. Buradan değiştiremezsiniz.",
@@ -914,6 +923,7 @@
       "revision_conflict": "Ana makine erişimi başka bir yerde değişti. Sayfa yeniden okundu. Kontrol et ve yeniden dene."
     },
     "family": {
+      "credentials": "Kayıt deposu kimlik bilgileri",
       "connector": "Bağlayıcılar",
       "egress": "Ağ denetimleri",
       "finetune": "İnce ayar (fine-tuning)",
@@ -1029,7 +1039,7 @@
   "file": {
     "button": "Dosyadan kur",
     "checking": "Dosya denetleniyor…",
-    "pick": "Bir eklenti zip dosyası seç",
+    "pick": "Bir eklenti zip dosyası veya imzalı paket seçin",
     "rejected": "Dosya kabul edilmedi.",
     "gone": "Dosya yok. Bir dosya yüklemeden sonra bir saat bekler. Yeniden yükle.",
     "installTitle": "{{name}} bir dosyadan kurulsun mu?",
@@ -1040,6 +1050,8 @@
     "upgraded": "{{name}} artık {{version}} sürümünü çalıştırıyor.",
     "unsignedTitle": "Yerel dosya, imzasız",
     "unsignedNotice": "Hiçbir şey bu dosyayı imzalamıyor, bu yüzden LocalAI kimin yaptığını söyleyemez. Yalnızca geldiği yere güveniyorsan kur.",
+    "unsignedControlAck": "Bu dosyaya güveniyorum ve ona bu denetimi vermek istiyorum.",
+    "unsignedControlNotice": "Bu dosyayı hiçbir şey imzalamıyor, bu yüzden LocalAI onu kimin yaptığını bilemez. Dosya, indirme kimlik bilgileri dahil bu örneğin denetimini istiyor.",
     "unsignedShort": "Yerel dosya, imzasız",
     "badge": "Yerel dosya, imzasız",
     "sourceValue": "Yerel dosya, imzasız",
@@ -1060,7 +1072,16 @@
     },
     "progress": "{{name}} bir dosyadan kuruluyor. Arka planda çalışır.",
     "failedTitle": "{{name}} bir dosyadan kurulamadı",
-    "failedHint": "Dosya bir saat saklanır. Bir kez daha kullanmak için Yeniden dene'yi seç."
+    "failedHint": "Dosya bir saat saklanır. Bir kez daha kullanmak için Yeniden dene'yi seç.",
+    "signed": {
+      "title": "İmzalı dosya",
+      "signer": "İmzalayan",
+      "issuer": "Oturum sağlayıcısı",
+      "library": "Kitaplık adresi",
+      "official": "Resmî LocalAI kitaplığı",
+      "newLibrary": "İmza denetlendi. İmza kitaplık adresini kapsamaz; bu, dosyanın beyanıdır. Bu sunucuda {{library}} kitaplığı yok: tamamlanan kurulum onu ekler. Kitaplık bundan sonra yalnızca dosyalarından kurduğunuz eklentileri sunar; burada bunların güncellemelerini, ki bunlar bu imzalayandan gelmelidir. Kitaplığa göz atmak için onu kendiniz ekleyin: kitaplıklardan kaldırıp yeniden ekleyin.",
+      "knownLibrary": "İmza denetlendi. Bu sunucuda {{library}} kitaplığı zaten var; sonraki güncellemeler oradan gelir."
+    }
   },
   "notice": {
     "enableFailedTitle": "{{name}} açılamadı",
@@ -1402,5 +1423,14 @@
       "updated": "{{name}} güncellendi.",
       "unknown": "{{name}} henüz listede yok. Değişiklik hâlâ sürüyor olabilir ya da başarısız oldu: nasıl bittiğini bildirimlerin söyler."
     }
+  },
+  "required": {
+    "note": "Bu sunucu bu eklentiyi zorunlu tutuyor; kapatılamaz veya kaldırılamaz.",
+    "noPurge": "Bu sunucu bu eklentiyi zorunlu tutuyor; verileri yalnızca kurtarma gerektiğinde temizlenebilir.",
+    "restoreRestarts": "Eklenti geri yükleme için durur ve yeniden başlar."
+  },
+  "setupPage": {
+    "bar": "Bu, bu {{appName}} sunucusunun kurulum sayfasıdır. Ayrılıp daha sonra bitirebilirsiniz.",
+    "skip": "Şimdilik atla"
   }
 }

@@ -10,7 +10,7 @@
     "toolCalls_other": "{{count}} tool calls"
   },
   "header": {
-    "manageModeTooltip": "This chat can install models, edit configs and manage backends by talking to LocalAI.",
+    "manageModeTooltip": "This chat can install models, edit configs and manage backends by talking to {{appName}}.",
     "modelInfo": "Model info",
     "chatSettings": "Chat settings",
     "modelInfoTitle": "Model Info: {{model}}",
@@ -39,7 +39,7 @@
     "behaviour": "Behaviour",
     "conversation": "This conversation",
     "serverKept": "The server keeps this chat and its settings. A new model or title needs the chat to be idle.",
-    "manageModeOn": "This chat has the LocalAI management tools. Use /assistant to start another one.",
+    "manageModeOn": "This chat has the {{appName}} management tools. Use /assistant to start another one.",
     "agent": "Agent",
     "agentHelp": "This chat runs with the agent {{name}}: its instructions and only the tools it grants.",
     "editAgent": "Edit agent",
@@ -86,7 +86,7 @@
     }
   },
   "empty": {
-    "manageTitle": "Manage LocalAI by chatting",
+    "manageTitle": "Manage {{appName}} by chatting",
     "manageText": "Ask to install models, switch backends, edit configs, or check status. The assistant will summarise actions and wait for your confirmation before changing anything.",
     "suggestionsManage": [
       "What is installed?",
@@ -331,7 +331,7 @@
     },
     "assistant": {
       "label": "Manage mode",
-      "desc": "Start a chat that can manage LocalAI"
+      "desc": "Start a chat that can manage {{appName}}"
     },
     "find": {
       "label": "Find in chat",
@@ -554,7 +554,7 @@
     "fixed": "The agent of this chat"
   },
   "assistant": {
-    "chatTitle": "LocalAI assistant"
+    "chatTitle": "{{appName}} assistant"
   },
   "browserImport": {
     "found_one": "This browser still has {{count}} chat from the old chat page.",
@@ -1085,7 +1085,7 @@
     },
     "setup": {
       "title": "Set up Live",
-      "description": "Live needs one model to turn your speech into text and one model to speak. Both run on this LocalAI instance.",
+      "description": "Live needs one model to turn your speech into text and one model to speak. Both run on this {{appName}} instance.",
       "part": {
         "stt": "Speech to text",
         "tts": "Voice"
@@ -1151,7 +1151,7 @@
     "level": {
       "local": {
         "label": "Local only",
-        "summary": "Everything in this chat stays on this LocalAI server."
+        "summary": "Everything in this chat stays on this {{appName}} server."
       },
       "tools": {
         "label": "Tools reach outside",
@@ -1212,12 +1212,12 @@
       "mcpDetail": "Its tools can send data to other services.",
       "helperMedia": "Image and audio tools use a model that is not local",
       "helperCollections": "Collection search uses a model that is not local",
-      "clientTools": "LocalAI client tools",
+      "clientTools": "{{appName}} client tools",
       "clientToolsDetail_one": "They can call {{count}} model that goes through a proxy",
       "clientToolsDetail_other": "They can call {{count}} models that go through a proxy",
       "savedAgents": "Saved agents",
       "savedAgentsDetail": "They run with their own model and tools.",
-      "adminTools": "LocalAI admin tools",
+      "adminTools": "{{appName}} admin tools",
       "adminToolsDetail": "They can download models and backends.",
       "unknownGroup": "Tools: {{group}}",
       "unknownGroupDetail": "Where these tools connect is not known.",

@@ -139,7 +139,7 @@
     "intro": "Las personas que añadas lo verán en su propia lista.",
     "disabled": {
       "title": "Compartir no está disponible",
-      "text": "Este LocalAI funciona para un único propietario local, así que no hay otras cuentas con las que compartir."
+      "text": "Este {{appName}} funciona para un único propietario local, así que no hay otras cuentas con las que compartir."
     },
     "add": "Añadir personas",
     "search": "Buscar una persona por nombre",
@@ -153,7 +153,7 @@
     "granted": "{{name}} ya tiene acceso.",
     "changed": "{{name}} ahora es {{role}}.",
     "everyone": "Todos",
-    "everyoneHelp": "Todas las cuentas de este LocalAI, incluidas las nuevas.",
+    "everyoneHelp": "Todas las cuentas de este {{appName}}, incluidas las nuevas.",
     "everyoneAdd": "Compartir con todos",
     "people": "Personas con acceso",
     "loading": "Cargando quién tiene acceso",

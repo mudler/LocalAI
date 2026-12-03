@@ -59,6 +59,11 @@ type Source struct {
 	// as a tombstone, so the default is not added again at the next start; a
 	// tombstone is never enabled and never listed by the management view.
 	Removed bool `json:"removed,omitempty"`
+	// FromFile marks a library that a signed file added. It serves only
+	// FileAddons: nobody chose it, so nothing else it lists is offered.
+	FromFile bool `json:"fromFile,omitempty"`
+	// FileAddons are the add-ons installed from a file of this library.
+	FileAddons []string `json:"fileAddons,omitempty"`
 	// Suspended is runtime state, never stored: the host-wide "official
 	// libraries" switch is off and this is a shipped default. The record keeps
 	// its own Enabled value, so turning the switch back on restores it.
@@ -365,6 +370,22 @@ func (s *Sources) State(sourceID string) (RefreshState, bool) {
 	return c.state(), true
 }
 
+// ValidSourceID reports whether id can name a library.
+func ValidSourceID(id string) bool { return idPattern.MatchString(id) }
+
+// Configured returns the library the host has under this ID, disabled and
+// suspended ones included; a removed one is not there. It has no administrator
+// check: it is for the owner to compare a claim with, never to answer a request.
+func (s *Sources) Configured(sourceID string) (Source, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	src, ok := s.sources[sourceID]
+	if !ok || src.Removed {
+		return Source{}, false
+	}
+	return src, true
+}
+
 // Get returns a value copy only after authoritative administrator validation.
 func (s *Sources) Get(ctx context.Context, actor contract.Actor, sourceID string) (Source, error) {
 	if e := ctx.Err(); e != nil {
@@ -429,6 +450,9 @@ func (s *Sources) apply(src Source) (map[string]Source, error) {
 		return next, nil
 	}
 	src.Default, src.Format = false, ""
+	// A save keeps a library from a file limited; removing it and adding it
+	// again makes it the administrator's own.
+	src.FromFile, src.FileAddons = old.FromFile, old.FileAddons
 	if had {
 		src.Suspended = old.Suspended
 		src.Default, src.Format = old.Default, old.Format

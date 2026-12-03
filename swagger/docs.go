@@ -1174,7 +1174,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/install": {
             "post": {
-                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
+                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1216,7 +1216,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Not a human surface (not_human_surface), locked_by_deployment, blocked_by_policy, approval_required, or administration denied",
+                        "description": "Not a human surface (not_human_surface), locked_by_deployment, blocked_by_policy, approval_required, unsigned_not_acknowledged, or administration denied",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -25928,6 +25928,14 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/apps.App"
                     }
+                },
+                "setup": {
+                    "description": "Setup is the first-run setup page that an add-on holds. It is present\nonly for administrators, and only where an add-on holds one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apps.Setup"
+                        }
+                    ]
                 }
             }
         },
@@ -26003,6 +26011,28 @@ const docTemplate = `{
                     "description": "Since is when the operation was accepted, RFC 3339 in UTC. It is absent\nfor an operation recorded before the owner kept the time.",
                     "type": "string",
                     "example": "2026-11-04T17:18:00Z"
+                }
+            }
+        },
+        "apps.Setup": {
+            "type": "object",
+            "properties": {
+                "addonId": {
+                    "type": "string",
+                    "example": "fixture-distro"
+                },
+                "available": {
+                    "description": "Available is true when the page can be opened now: the add-on is on, its\nprocess runs and its UI holds the page.",
+                    "type": "boolean"
+                },
+                "path": {
+                    "description": "Path is the page of that add-on in the UI, from its verified manifest.",
+                    "type": "string",
+                    "example": "/app/addons/fixture-distro/welcome"
+                },
+                "pending": {
+                    "description": "Pending is true until the add-on says that the setup is done.",
+                    "type": "boolean"
                 }
             }
         },
@@ -29094,6 +29124,10 @@ const docTemplate = `{
         "gateway.HostGrantsApprove": {
             "type": "object",
             "properties": {
+                "acknowledgeUnsigned": {
+                    "description": "Confirms trust in an unsigned package that asks for control of the instance.",
+                    "type": "boolean"
+                },
                 "digest": {
                     "type": "string"
                 },
@@ -29331,6 +29365,10 @@ const docTemplate = `{
         "gateway.HostGrantsPreviewView": {
             "type": "object",
             "properties": {
+                "acknowledgeUnsignedRequired": {
+                    "description": "True when the approval of this unsigned package must carry acknowledgeUnsigned.",
+                    "type": "boolean"
+                },
                 "added": {
                     "description": "Added are the operations this version asks for that the installed\nversion did not. Empty on an install.",
                     "type": "array",
@@ -30311,6 +30349,13 @@ const docTemplate = `{
         "localai.BrandingResponse": {
             "type": "object",
             "properties": {
+                "accent_dark": {
+                    "type": "string"
+                },
+                "accent_light": {
+                    "description": "The accent colours an add-on set, \"\" for the bundled theme.",
+                    "type": "string"
+                },
                 "default_language": {
                     "type": "string"
                 },

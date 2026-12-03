@@ -22,13 +22,13 @@
     "nodesLabel": "Nodes"
   },
   "assistant": {
-    "title": "LocalAI per Chat verwalten",
-    "description": "Modelle installieren, Backends wechseln, Konfigurationen bearbeiten und Status prüfen — durch Gespräche mit LocalAI.",
+    "title": "{{appName}} per Chat verwalten",
+    "description": "Modelle installieren, Backends wechseln, Konfigurationen bearbeiten und Status prüfen — durch Gespräche mit {{appName}}.",
     "open": "Assistent öffnen",
-    "tooltip": "LocalAI per Chat verwalten",
+    "tooltip": "{{appName}} per Chat verwalten",
     "noModel": "Wähle zuerst ein Chat-Modell.",
     "startFailed": "Der Assistenten-Chat konnte nicht gestartet werden: {{message}}",
-    "chatTitle": "LocalAI-Assistent"
+    "chatTitle": "{{appName}}-Assistent"
   },
   "input": {
     "placeholder": "Nachricht...",
@@ -85,7 +85,7 @@
       "step3Body": "Chatten Sie mit Ihrem Modell direkt im Browser oder nutzen Sie die API.",
       "step4Title": "Agents einrichten",
       "step4Body": "Erstelle einen API-Schlüssel und verbinde dann einen Coding-Agent: {{agents}}. Die Anleitung trägt Adresse und Schlüssel für dich ein.",
-      "step5Title": "LocalAI mit einem Add-on erweitern",
+      "step5Title": "{{appName}} mit einem Add-on erweitern",
       "step5Body": "Add-ons bringen neue Fähigkeiten. Installiere sie aus der Bibliothek."
     },
     "browseGallery": "Modellgalerie durchsuchen",
@@ -98,7 +98,7 @@
   },
   "connect": {
     "title": "Ein Endpunkt, jede API",
-    "subtitle": "LocalAI bietet eine eigene, vollständige API — Bild- und Videoerzeugung, Tiefe, Objekterkennung, Reranking, Audio, Gesichts- und Spracherkennung sowie Echtzeit-Sprache über WebRTC und WebSocket. Darüber hinaus sorgt eine Drop-in-Kompatibilitätsschicht dafür, dass jede für OpenAI, Anthropic, Ollama oder OpenAI Responses gebaute App unverändert funktioniert.",
+    "subtitle": "{{appName}} bietet eine eigene, vollständige API — Bild- und Videoerzeugung, Tiefe, Objekterkennung, Reranking, Audio, Gesichts- und Spracherkennung sowie Echtzeit-Sprache über WebRTC und WebSocket. Darüber hinaus sorgt eine Drop-in-Kompatibilitätsschicht dafür, dass jede für OpenAI, Anthropic, Ollama oder OpenAI Responses gebaute App unverändert funktioniert.",
     "nativeTitle": "Native API",
     "compatTitle": "Drop-in-Kompatibilität",
     "apiReference": "Vollständige API-Referenz",
@@ -146,7 +146,15 @@
     "appUnavailable": "Die App ist nicht mehr verfügbar.",
     "addonsDownTitle": "Add-ons antworten gerade nicht",
     "addonsDownBody": "{{name}} ist ein Add-on. Versuche es gleich noch einmal.",
-    "addonsRetry": "Erneut versuchen"
+    "addonsRetry": "Erneut versuchen",
+    "setupDownTitle": "Die Einrichtung ist gerade nicht verfügbar",
+    "setupDownBody": "{{appName}} konnte die Einrichtungsseite des Add-ons {{name}} nicht öffnen. Sie können {{appName}} weiter nutzen. Die Einrichtung bleibt unvollständig, bis das Add-on läuft.",
+    "setupOpenTitle": "Die Einrichtung ist nicht abgeschlossen",
+    "setupOpenBody": "Das Add-on {{name}} hat die Einrichtung dieses {{appName}}-Servers noch nicht abgeschlossen.",
+    "setupRetry": "Erneut versuchen",
+    "setupAddons": "Add-ons öffnen",
+    "setupContinue": "Einrichtung fortsetzen",
+    "setupSkip": "Vorerst überspringen"
   },
   "picker": {
     "aliasOf": "Alias von {{target}}",
@@ -209,7 +217,7 @@
       "remoteNote": "Für Remote-Modelle entfallen die Prüfungen zu empfohlenem Modell und Kontextgröße."
     },
     "step1Title": "Gegenstelle verbinden",
-    "step1Body": "Wählen Sie die Art und prüfen Sie, ob LocalAI sie erreicht.",
+    "step1Body": "Wählen Sie die Art und prüfen Sie, ob {{appName}} sie erreicht.",
     "step2Title": "Modelle wählen",
     "step2Body": "Jedes gewählte Modell wird hier zu einem Modell.",
     "done": "{{name}} verbunden. {{count}} Modell hinzugefügt.",

@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 16.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 18.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -101,6 +101,13 @@ level**: one integer that counts the additive manifest features it understands.
   `featureLevel: 15` or higher.
   `chatFiles` on a write tool definition (see
   [Save a file into the chat's files]({{% relref "/features/addon-sdk#save-a-file-into-the-chats-files" %}})) is level 16.
+- Level 17 adds `capabilities.credentialHosts`: the registry hosts for which the add-on
+  asks to set a username and password with `credentials.set`. Each is a `host` or
+  `host:port` name in lower case, without scheme, path, wildcard, user or the port 443.
+  The list holds at most 32 hosts and needs `credentials.set` in `hostOperations`.
+  See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}).
+- Level 18 adds `ui.setup`: the page of the add-on that sets up the server.
+  See [Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -139,6 +146,7 @@ needs none of them.
 |---|---|
 | `launchMode` (top level) | Absent or `always`: the owner runs the addon while it is enabled. `on-demand` is reserved and, like any other value, is rejected at install. |
 | `ui.mainPage` | The page the Open action navigates to. It must be one of `ui.pages`. Without it the addon has no Open action. `ui.entry` keeps its meaning: the packaged ES module. |
+| `ui.setup` | Optional, feature level 18. The page that administrators are sent to from the home page until the add-on calls `setup.complete`. It must be one of `ui.pages`, so it cannot name an address or a page of another add-on. It works only with a grant of `setup.complete`; `setup.reopen` alone is not enough. See [Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}). |
 | `ui.icon` | A packaged image: `.png`, `.webp`, `.jpg` or `.jpeg`, a normalized package-relative path of at most 256 bytes, at most 256 KiB. A remote URL, a `data:` URL, an absolute path and a traversal are rejected. It cannot also be the module or a stylesheet. |
 | `ui.glyph` | Optional, feature level 14. The mark of the icon alone: one colour on a transparent canvas, with the shape in the alpha channel. `.png` or `.webp` only (a JPEG has no alpha), under the same path and size rules as `ui.icon`, and a file of its own (not the icon, the module or a stylesheet). The host draws it as a mask in the text colour where a coloured tile would not fit, such as the chat composer buttons. Without it the host draws the first letter of the title there. |
 | `ui.title`, `ui.description` | Plain text: one string, or a map of BCP 47 language tag to string (at most 16 tags). At most 80 and 280 characters. Markup characters (`<`, `>`), control characters and direction overrides are rejected. |

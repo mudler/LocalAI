@@ -65,6 +65,18 @@ type Installed struct {
 	// needs-recovery is not started until an administrator restores a backup
 	// or purges its data. It is absent when the data is ready.
 	Recovery string `json:"recovery,omitempty" example:"needs-recovery"`
+	// Required is true when the running deployment requires the add-on: it
+	// cannot be turned off, removed or purged.
+	Required bool `json:"required,omitempty"`
+}
+
+// PreinstallFailure is why an add-on of the deployment's preinstall file was
+// not installed or upgraded at this start. Reason is fixed text that names no
+// file, address or credential; the owner log has the detail.
+type PreinstallFailure struct {
+	AddonID string `json:"addonId" example:"notes"`
+	Code    string `json:"code" example:"bundle_refused"`
+	Reason  string `json:"reason"`
 }
 
 // Platform is the operating system and architecture the package was built for.
@@ -126,6 +138,7 @@ func BuildInstalled(snaps []Snapshot) []Installed {
 			Platform:      Platform{OS: m.OS, Arch: m.Arch},
 			Compatibility: Compatibility{Host: m.Host, API: m.API, Protocol: m.Protocol, DataFormat: m.DataFormat},
 			Tools:         a.Tools, ToolCount: a.ToolCount, Shadows: a.Shadows, SkillShadows: a.SkillShadows, HasUI: a.HasUI, MainPage: a.MainPage, LaunchMode: a.LaunchMode, Operation: a.Operation,
+			Required: s.Required,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
