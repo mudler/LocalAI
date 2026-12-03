@@ -75,6 +75,7 @@ var allowed = []entry{
 	{"core/http/auth/models.go", `github`, "the id of the GitHub OAuth login provider"},
 	{"core/services/plugins/store/types.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
 	{"core/services/plugins/fetch/fetch.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
+	{"core/services/addons/hostops/instance.go", `github`, "the github: URI scheme of the model installers, refused in a gallery name: the service, not the add-on"},
 	{ui + "pages/Login.jsx", "github", "the GitHub OAuth login button: the service, not the add-on"},
 	{ui + "pages/Login.jsx", "'GitHub'", "the GitHub OAuth login button: the service, not the add-on"},
 	{ui + "App.jsx", `name="github"`, "the GitHub glyph of the footer link to the project"},
