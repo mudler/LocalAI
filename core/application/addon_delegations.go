@@ -106,7 +106,7 @@ func (a *Application) RegisterAddonDelegated() error {
 			}
 			out, err := svc.AddonChat(ctx, owner, body)
 			if r := (*studio.AddonChatRefusal)(nil); errors.As(err, &r) {
-				return nil, hostops.ChatRefusal(r.Status, r.Message)
+				return nil, hostops.ChatRefusal(r.Status, r.Message, r.Loading)
 			}
 			return out, err
 		},

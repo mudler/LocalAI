@@ -177,7 +177,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 				chats.Add(1)
 				chatBody.Store(string(body))
 				if owner != alice {
-					return nil, hostops.ChatRefusal(403, "not this owner")
+					return nil, hostops.ChatRefusal(403, "not this owner", false)
 				}
 				return []byte(`{"model":"m1","choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"record_decision","arguments":"{\"decision\":\"publish\"}"}}]}}],"usage":{"prompt_tokens":40,"completion_tokens":9,"total_tokens":49}}`), nil
 			},

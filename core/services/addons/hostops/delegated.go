@@ -381,21 +381,41 @@ func (h *DelegatedHost) chat(ctx context.Context, c Call) (json.RawMessage, erro
 	return json.Marshal(contract.ChatResult{Delegation: d.ID, Model: d.Model, Message: out.Choices[0].Message, FinishReason: out.Choices[0].FinishReason, Usage: out.Usage})
 }
 
-// ChatRefusal builds the error of Chat for a refusal of the chat route (the
-// model list, the quota, a request the model cannot take), which the add-on
-// may read. It keeps one line of the message, which the route builds without
-// a path or a secret. A request the add-on can fix is bad_request; anything
-// else, which the person must change, is conflict.
-func ChatRefusal(status int, message string) error {
+// ChatRefusal builds the error of Chat for a refusal of the chat route,
+// which the add-on may read. status is the route's status; message is one
+// line of the route's own words for a 4xx answer (the route builds it without
+// a path or a secret) and is not used for a server error. loading says that
+// the model is still loading.
+//
+//   - 400 and 422: a request the add-on can fix, bad_request with the words.
+//   - 401 and 403: the person may not use the model (an account that is off,
+//     a feature or model taken away), scope.
+//   - 429: the person's quota or rate limit, conflict that says so.
+//   - a model that is loading: conflict that says to try again.
+//   - 5xx: conflict with a fixed sentence; the detail stays in the host log.
+//   - any other 4xx: conflict with the words.
+func ChatRefusal(status int, message string, loading bool) error {
 	m := strings.TrimSpace(strings.SplitN(message, "\n", 2)[0])
 	if len(m) > 200 {
 		m = m[:200]
 	}
+	switch {
+	case loading:
+		return &refusal{"the model is loading; try again later"}
+	case status == 400 || status == 422:
+		if m == "" {
+			m = "the model cannot take this request"
+		}
+		return fmt.Errorf("%w: %s", ErrBadRequest, m)
+	case status == 401 || status == 403:
+		return fmt.Errorf("%w: the person may not use the model now", errNotAllowed)
+	case status == 429:
+		return &refusal{"the person's quota or rate limit for the model is spent; try again later"}
+	case status >= 500:
+		return &refusal{"the model failed to answer"}
+	}
 	if m == "" {
 		m = "the model refused the request"
-	}
-	if status == 400 || status == 422 {
-		return fmt.Errorf("%w: %s", ErrBadRequest, m)
 	}
 	return &refusal{m}
 }

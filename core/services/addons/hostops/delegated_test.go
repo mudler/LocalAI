@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -63,8 +64,12 @@ func newDelegatedFixture() *delegatedFixture {
 			f.mu.Lock()
 			f.bodies = append(f.bodies, body)
 			f.mu.Unlock()
-			if owner == "over-quota" {
-				return nil, ChatRefusal(429, "quota exceeded\n/internal/path")
+			if st, ok := strings.CutPrefix(owner, "status-"); ok {
+				if st == "loading" {
+					return nil, ChatRefusal(503, "", true)
+				}
+				code, _ := strconv.Atoi(st)
+				return nil, ChatRefusal(code, "the route words\n/internal/path", false)
 			}
 			return []byte(`{"model":"m1","choices":[{"message":{"role":"assistant","content":"{\"ok\":true}","tool_calls":[{"id":"t1","type":"function","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}`), nil
 		},
@@ -205,12 +210,23 @@ var _ = Describe("Delegated host operations", func() {
 			Expect(f.bodies).To(BeEmpty())
 		})
 
-		It("passes the refusal of the chat route on in one line", func() {
-			id := f.delegate("over-quota", "notes", "", "m1")
-			code, out := f.call("notes", "bg1", contract.ModelChatOp, map[string]any{"delegation": id, "messages": []any{map[string]string{"role": "user", "content": "hi"}}})
-			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
-			Expect(out.Error.Message).To(Equal("quota exceeded"))
-		})
+		DescribeTable("maps each refusal of the chat route to what the add-on can act on",
+			func(owner string, status int, code, words string) {
+				id := f.delegate(owner, "notes", "", "m1")
+				got, out := f.call("notes", "bg1", contract.ModelChatOp, map[string]any{"delegation": id, "messages": []any{map[string]string{"role": "user", "content": "hi"}}})
+				refusedWith(got, out, status, code)
+				Expect(out.Error.Message).To(ContainSubstring(words))
+				Expect(out.Error.Message).NotTo(ContainSubstring("/internal/path"))
+			},
+			Entry("a request the model cannot take", "status-400", http.StatusBadRequest, contract.HostBadRequest, "the route words"),
+			Entry("an invalid request", "status-422", http.StatusBadRequest, contract.HostBadRequest, "the route words"),
+			Entry("an account or model the person may not use", "status-403", http.StatusForbidden, contract.HostScope, "not allowed"),
+			Entry("no account", "status-401", http.StatusForbidden, contract.HostScope, "not allowed"),
+			Entry("a spent quota", "status-429", http.StatusConflict, contract.HostConflict, "quota"),
+			Entry("an unknown model", "status-404", http.StatusConflict, contract.HostConflict, "the route words"),
+			Entry("a model that is loading", "status-loading", http.StatusConflict, contract.HostConflict, "loading"),
+			Entry("a server error, whose text stays in the log", "status-500", http.StatusConflict, contract.HostConflict, "the model failed to answer"),
+		)
 
 		It("refuses model.chat where no model runs", func() {
 			f.host.ChatOff = "this add-on owner runs no models"
