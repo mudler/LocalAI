@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: MIT
+package addons
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"gorm.io/gorm"
+)
+
+// DelegationBindingOption is a connection of the caller that an add-on may
+// write to.
+type DelegationBindingOption struct {
+	ID   string `json:"id" example:"b-7f3a"`
+	Kind string `json:"kind" example:"telegram"`
+	Name string `json:"name" example:"My bot"`
+	// Enabled and NotifyChat say whether a message can go now: the connection
+	// is on and has a chat for notifications.
+	Enabled    bool `json:"enabled"`
+	NotifyChat bool `json:"notifyChat"`
+	// Buttons says whether the platform shows actions as buttons.
+	Buttons bool `json:"buttons"`
+}
+
+// DelegationResponse is what the caller delegated to one add-on.
+type DelegationResponse struct {
+	// Asks are the delegated host operations the add-on asks for.
+	Asks []string `json:"asks" example:"connector.notify,model.chat"`
+	// Delegation is the ID the add-on uses, or "" when the caller chose
+	// nothing.
+	Delegation string `json:"delegation"`
+	Binding    string `json:"binding"`
+	Model      string `json:"model"`
+	// Bindings are the caller's connections that the add-on may be given.
+	Bindings []DelegationBindingOption `json:"bindings"`
+}
+
+// DelegationRequest sets what the caller delegates. Each may be empty.
+type DelegationRequest struct {
+	Binding string `json:"binding" example:"b-7f3a"`
+	Model   string `json:"model" example:"qwen3-8b"`
+}
+
+// DelegationDeps is what the delegation routes need.
+type DelegationDeps struct {
+	// Asks returns the delegated operations the add-on asks for, and whether
+	// the caller can see the add-on.
+	Asks func(ctx context.Context, a contract.Actor, addonID string) ([]string, bool, error)
+	// Store keeps the delegations.
+	Store delegations.Store
+	// Owner maps the signed-in user to the owner name of the bindings.
+	Owner func(user string) string
+	// Bindings lists the connections of an owner.
+	Bindings func(ctx context.Context, owner string) ([]DelegationBindingOption, error)
+	// ModelAllowed says whether the user may use the model.
+	ModelAllowed func(ctx context.Context, user, model string) bool
+}
+
+// GatewayDelegationAsks reads the delegated operations that the verified
+// manifest asks for from the Apps list of the owner, so a frontend of a
+// cluster checks against the same manifest as the owner.
+func GatewayDelegationAsks(gw *gateway.Gateway) func(ctx context.Context, a contract.Actor, addonID string) ([]string, bool, error) {
+	return func(ctx context.Context, a contract.Actor, addonID string) ([]string, bool, error) {
+		if gw == nil {
+			return nil, false, errors.New("add-ons unavailable")
+		}
+		list, err := gw.Apps(ctx, a)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, app := range list.Apps {
+			if app.ID == addonID {
+				return app.Delegable, true, nil
+			}
+		}
+		return nil, false, nil
+	}
+}
+
+// delegationCall reads the caller and the add-on of a delegation route. It
+// writes the failure and reports false when the route cannot go on.
+func delegationCall(c echo.Context, deps DelegationDeps, db *gorm.DB, s settings) (user, owner, id string, a contract.Actor, asks []string, ok bool) {
+	privateHeaders(c)
+	user, ok = pinUser(c, db)
+	if !ok {
+		_ = failure(c, 401, "Authentication required")
+		return "", "", "", a, nil, false
+	}
+	id = c.Param("id")
+	if !addonIDParam.MatchString(id) {
+		_ = failure(c, 404, "No such add-on")
+		return "", "", "", a, nil, false
+	}
+	a, err := actor(c, db, s)
+	if err != nil {
+		_ = failure(c, 401, "Authentication required")
+		return "", "", "", a, nil, false
+	}
+	asks, found, err := deps.Asks(c.Request().Context(), a, id)
+	if err != nil {
+		_ = failure(c, 503, "Add-ons unavailable")
+		return "", "", "", a, nil, false
+	}
+	if !found || len(asks) == 0 {
+		// An add-on that asks for nothing has nothing to delegate.
+		_ = failure(c, 404, "No such add-on")
+		return "", "", "", a, nil, false
+	}
+	return user, deps.Owner(user), id, a, asks, true
+}
+
+func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asks []string) error {
+	ctx := c.Request().Context()
+	d, _, err := deps.Store.Get(ctx, owner, id)
+	if err != nil {
+		return failure(c, 503, "Delegations unavailable")
+	}
+	opts := []DelegationBindingOption{}
+	if deps.Bindings != nil {
+		if opts, err = deps.Bindings(ctx, owner); err != nil {
+			return failure(c, 503, "Connections unavailable")
+		}
+	}
+	return c.JSON(200, DelegationResponse{Asks: asks, Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts})
+}
+
+// GetDelegation returns what the caller delegated to one add-on.
+// @Summary Read what you delegated to an add-on
+// @Description Returns the connection and the model that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, delegation.get) and the person's connections that it may be given. An add-on that asks for none, or that the caller cannot see, is 404.
+// @Tags AddonNavigation
+// @Produce json
+// @Param id path string true "Add-on ID"
+// @Success 200 {object} DelegationResponse "What the caller delegated"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 404 {object} AddonErrorResponse "No such add-on, or it asks for nothing"
+// @Failure 503 {object} AddonErrorResponse "The store or the add-on owner is unavailable"
+// @Router /api/addons/{id}/delegation [get]
+func GetDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		_, owner, id, _, asks, ok := delegationCall(c, deps, db, s)
+		if !ok {
+			return nil
+		}
+		return delegationView(c, deps, owner, id, asks)
+	}
+}
+
+// PutDelegation sets what the caller delegates to an add-on.
+// @Summary Choose the connection and the model an add-on may use for you
+// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers) and one model (model.chat runs it as the person, against their usage and quota) to the add-on. Either may be empty. The connection must be the person's own, and the model one the person may use. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
+// @Tags AddonNavigation
+// @Accept json
+// @Produce json
+// @Param id path string true "Add-on ID"
+// @Param delegation body DelegationRequest true "The connection and the model"
+// @Success 200 {object} DelegationResponse "What the caller delegated after the write"
+// @Failure 400 {object} AddonErrorResponse "Not the caller's connection, a model the caller may not use, or something the add-on does not ask for"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 403 {object} AddonErrorResponse "Not the person's own browser session"
+// @Failure 404 {object} AddonErrorResponse "No such add-on, or it asks for nothing"
+// @Failure 503 {object} AddonErrorResponse "The store or the add-on owner is unavailable"
+// @Router /api/addons/{id}/delegation [put]
+func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		user, owner, id, a, asks, ok := delegationCall(c, deps, db, s)
+		if !ok {
+			return nil
+		}
+		if !humanSurface(c, s, a, id) {
+			return c.JSON(403, AddonErrorResponse{Error: AddonError{Type: gateway.HostGrantsNotHumanSurface, Code: 403, Message: "This action requires your own browser session"}})
+		}
+		var req DelegationRequest
+		if err := decode(c, &req); err != nil {
+			return failure(c, 400, "A connection and a model are expected")
+		}
+		ctx := c.Request().Context()
+		if req.Binding != "" {
+			if !slices.Contains(asks, contract.ConnectorNotifyOp) && !slices.Contains(asks, contract.ConnectorActionsOp) {
+				return failure(c, 400, "This add-on does not ask for a connection")
+			}
+			list, err := deps.Bindings(ctx, owner)
+			if err != nil {
+				return failure(c, 503, "Connections unavailable")
+			}
+			if !slices.ContainsFunc(list, func(b DelegationBindingOption) bool { return b.ID == req.Binding }) {
+				// Somebody else's connection and a missing one read the same.
+				return failure(c, 400, "That is not one of your connections")
+			}
+		}
+		if req.Model != "" {
+			if !slices.Contains(asks, contract.ModelChatOp) {
+				return failure(c, 400, "This add-on does not ask for a model")
+			}
+			if len(req.Model) > 255 || deps.ModelAllowed == nil || !deps.ModelAllowed(ctx, user, req.Model) {
+				return failure(c, 400, "You cannot use that model")
+			}
+		}
+		if req.Binding == "" && req.Model == "" {
+			if err := deps.Store.Delete(ctx, owner, id); err != nil {
+				return failure(c, 503, "Delegations unavailable")
+			}
+			return delegationView(c, deps, owner, id, asks)
+		}
+		if _, err := deps.Store.Put(ctx, owner, id, req.Binding, req.Model, time.Now()); err != nil {
+			return failure(c, 503, "Delegations unavailable")
+		}
+		return delegationView(c, deps, owner, id, asks)
+	}
+}
+
+// DeleteDelegation takes back everything the caller delegated to an add-on.
+// @Summary Take back what you delegated to an add-on
+// @Description Removes the delegation of the signed-in person for the add-on. The add-on can no longer message the person or run their model, and the ID it kept stops working; a new choice later gets a new ID. Like the write, it needs the person's own browser session.
+// @Tags AddonNavigation
+// @Produce json
+// @Param id path string true "Add-on ID"
+// @Success 200 {object} DelegationResponse "Nothing is delegated"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 403 {object} AddonErrorResponse "Not the person's own browser session"
+// @Failure 404 {object} AddonErrorResponse "No such add-on, or it asks for nothing"
+// @Failure 503 {object} AddonErrorResponse "The store or the add-on owner is unavailable"
+// @Router /api/addons/{id}/delegation [delete]
+func DeleteDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		_, owner, id, a, asks, ok := delegationCall(c, deps, db, s)
+		if !ok {
+			return nil
+		}
+		if !humanSurface(c, s, a, id) {
+			return c.JSON(403, AddonErrorResponse{Error: AddonError{Type: gateway.HostGrantsNotHumanSurface, Code: 403, Message: "This action requires your own browser session"}})
+		}
+		if err := deps.Store.Delete(c.Request().Context(), owner, id); err != nil {
+			return failure(c, 503, "Delegations unavailable")
+		}
+		return delegationView(c, deps, owner, id, asks)
+	}
+}

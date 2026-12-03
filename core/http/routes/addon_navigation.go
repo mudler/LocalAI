@@ -2,6 +2,8 @@
 package routes
 
 import (
+	"context"
+
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/http/auth"
@@ -66,4 +68,67 @@ func RegisterAddonPinRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, owne
 	mode := endpoints.WithOwnership(ownership)
 	e.GET("/api/addons/pins", endpoints.GetPins(gw, db, svc, mode), gate...)
 	e.PUT("/api/addons/pins", endpoints.PutPins(gw, db, svc, mode), append(gate, auth.CSRFMiddleware(), endpoints.BrowserProtection())...)
+}
+
+// RegisterAddonDelegationRoutesFor registers the routes with which a person
+// chooses what to delegate to an add-on: a connection it may message and a
+// model it may run for them. The store is the one the host operations read.
+// No MCP tool maps to them: a model must not be able to give an add-on access
+// to a person's connections or models.
+func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, gate ...echo.MiddlewareFunc) error {
+	store, err := a.AddonDelegationsStore()
+	if err != nil {
+		return err
+	}
+	db := a.AuthDB()
+	deps := endpoints.DelegationDeps{
+		Asks:  endpoints.GatewayDelegationAsks(a.AddonGateway()),
+		Store: store,
+		Owner: a.AddonDelegationOwner,
+		Bindings: func(ctx context.Context, owner string) ([]endpoints.DelegationBindingOption, error) {
+			c := a.StudioConnectors()
+			if c == nil {
+				return []endpoints.DelegationBindingOption{}, nil
+			}
+			list, err := c.OwnerAddonBindings(ctx, owner)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]endpoints.DelegationBindingOption, 0, len(list))
+			for _, ab := range list {
+				b := ab.Binding
+				out = append(out, endpoints.DelegationBindingOption{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: b.NotifyChat != "", Buttons: ab.Buttons})
+			}
+			return out, nil
+		},
+		ModelAllowed: func(_ context.Context, user, model string) bool {
+			if cl := a.ModelConfigLoader(); cl != nil {
+				if _, ok := cl.GetModelConfig(model); !ok {
+					return false
+				}
+			}
+			if db == nil {
+				return true
+			}
+			var u auth.User
+			if db.Where("id = ? AND status = ?", user, auth.StatusActive).First(&u).Error != nil {
+				return false
+			}
+			return auth.IsModelAllowed(db, &u, model)
+		},
+	}
+	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
+	return nil
+}
+
+// RegisterAddonDelegationRoutes registers the three delegation routes. A
+// read needs the addons feature; a change also needs the person's own browser
+// session, which the handler checks.
+func RegisterAddonDelegationRoutes(e *echo.Echo, deps endpoints.DelegationDeps, db *gorm.DB, ownership string, gate ...echo.MiddlewareFunc) {
+	mode := endpoints.WithOwnership(ownership)
+	read := append(append([]echo.MiddlewareFunc{}, gate...), auth.RequireFeature(db, auth.FeatureAddons))
+	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	e.GET("/api/addons/:id/delegation", endpoints.GetDelegation(deps, db, mode), read...)
+	e.PUT("/api/addons/:id/delegation", endpoints.PutDelegation(deps, db, mode), write...)
+	e.DELETE("/api/addons/:id/delegation", endpoints.DeleteDelegation(deps, db, mode), write...)
 }

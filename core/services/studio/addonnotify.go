@@ -130,3 +130,22 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	c.log.Info("studio: an add-on action was answered", "binding", b.ID, "addon", a.AddonID, "via", via)
 	return v.T("addon_action.sent", "label", a.Label)
 }
+
+// OwnerAddonBindings lists the bindings of an owner that can carry the
+// messages of add-ons: the ones that hold a conversation, not only a
+// credential. The owner picks one of them for an add-on.
+func (c *Connectors) OwnerAddonBindings(ctx context.Context, owner string) ([]AddonBinding, error) {
+	list, err := c.o.Store.ListBindings(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AddonBinding, 0, len(list))
+	for _, b := range list {
+		if b.CredentialsOnly() || b.Owner != owner {
+			continue
+		}
+		k := c.kindOf(ctx, b)
+		out = append(out, AddonBinding{Binding: b, Buttons: k != nil && k.Actions})
+	}
+	return out, nil
+}

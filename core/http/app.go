@@ -592,6 +592,9 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := routes.RegisterAddonUserSettingsRoutesFor(e, application, gate); err != nil {
 			return nil, fmt.Errorf("register the add-on user settings routes: %w", err)
 		}
+		if err := routes.RegisterAddonDelegationRoutesFor(e, application, gate); err != nil {
+			return nil, fmt.Errorf("register the add-on delegation routes: %w", err)
+		}
 	} else {
 		routes.RegisterAddonsUnavailable(e, "/api/addons")
 		// Sharing lives in the add-on owner's policy store, so it is off too.
