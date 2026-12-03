@@ -1,6 +1,12 @@
-import { useState } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../Icon'
+// eslint-disable-next-line no-unused-vars
+import Button from '../ui/Button'
+// eslint-disable-next-line no-unused-vars
+import SearchField from '../ui/SearchField'
+// eslint-disable-next-line no-unused-vars
+import MoreRows from './MoreRows'
 import { fileIcon, fileSize } from '../../utils/fileInfo'
 import { filesApi } from '../../utils/api'
 import { undrawnImages } from '../../utils/chatMedia'
@@ -57,24 +63,65 @@ function ImageTile({ file, onOpen }) {
   )
 }
 
+// How many chips (and thumbnails) an answer draws. A turn can touch thousands
+// of files, and one element each freezes the page: the rest is behind "+N more".
+const SHOWN = 6
+// How many chips the full list draws at a time.
+const PAGE = 100
+
+// Every file of an answer, in a box that scrolls, with a filter by name. Mounted
+// only while it is open.
+// eslint-disable-next-line no-unused-vars
+function AllFiles({ id, files, onOpen }) {
+  const { t } = useTranslation('chat')
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const needle = query.trim().toLowerCase()
+  const found = useMemo(() => (needle ? files.filter(f => f.name.toLowerCase().includes(needle)) : files), [files, needle])
+  return (
+    <li className="cx-fchips__all" id={id} data-testid="chat-files-all">
+      <SearchField value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} label={t('preview.chip.filter')} testId="chat-files-filter" />
+      {found.length === 0 && <p className="cx-fchips__none" role="status">{t('preview.chip.none')}</p>}
+      <ul className="cx-fchips__list" aria-label={t('preview.chip.row')}>
+        {found.slice(0, limit).map(f => <li key={f.path}><FileChip {...f} onOpen={onOpen} /></li>)}
+        {found.length > limit && (
+          <MoreRows count={limit} onMore={() => setLimit(n => n + PAGE)} label={t('preview.chip.showMore')} testId="chat-files-next" />
+        )}
+      </ul>
+    </li>
+  )
+}
+
 // The chips of one answer. files: [{ path, name, size, kind }]. An image the
 // answer does not draw itself (text is the answer's markdown) also shows as a
 // thumbnail above the chips, so an answer that only says "done" still shows
-// what it made.
-export function FileChipRow({ files, onOpen, text = '' }) {
+// what it made. Memoised: the page renders for every piece of a streamed
+// answer, and the chips of the answers before it do not change.
+export const FileChipRow = memo(function FileChipRow({ files, onOpen, text = '' }) {
   const { t } = useTranslation('chat')
+  const [all, setAll] = useState(false)
+  const allId = useId()
+  const tiles = useMemo(() => undrawnImages(files || [], text).slice(0, SHOWN), [files, text])
   if (!files || files.length === 0) return null
-  const tiles = new Set(undrawnImages(files, text).map(f => f.path))
+  // One file over the limit is drawn: "+1 more" would take its place.
+  const folded = files.length > SHOWN + 1
+  const shown = folded ? files.slice(0, SHOWN) : files
   return (
     <ul className="cx-fchips" aria-label={t('preview.chip.row')} data-testid="chat-file-chips">
-      {files.filter(f => tiles.has(f.path)).map(f => (
-        <ImageTile key={f.path} file={f} onOpen={onOpen} />
-      ))}
-      {files.map(f => (
+      {tiles.map(f => <ImageTile key={f.path} file={f} onOpen={onOpen} />)}
+      {!all && shown.map(f => (
         <li key={`c-${f.path}`}><FileChip {...f} onOpen={onOpen} /></li>
       ))}
+      {folded && all && <AllFiles id={allId} files={files} onOpen={onOpen} />}
+      {folded && (
+        <li>
+          <Button size="sm" variant="ghost" onClick={() => setAll(v => !v)} aria-expanded={all} aria-controls={all ? allId : undefined} data-testid="chat-files-more">
+            {all ? t('preview.chip.fewer') : t('preview.chip.more', { count: files.length - SHOWN })}
+          </Button>
+        </li>
+      )}
     </ul>
   )
-}
+})
 
 export default FileChip

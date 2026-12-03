@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { chatsApi } from '../utils/api'
 import { isWorkingFile } from '../utils/previewPane'
+import { keepIfSame } from '../utils/sameData'
 
 const EMPTY = { files: [], folder: '', folderPath: '', loaded: false, error: '' }
 
@@ -19,7 +20,8 @@ export function useChatFiles(chatId, tick) {
     chatsApi.files(chatId)
       .then((d) => {
         if (!current) return
-        setState({ files: d.files || [], folder: d.folder || '', folderPath: d.folder_path || '', loaded: true, error: '' })
+        // The same list again keeps the same object: nothing renders for it.
+        setState(prev => keepIfSame(prev, { files: d.files || [], folder: d.folder || '', folderPath: d.folder_path || '', loaded: true, error: '' }))
       })
       .catch((err) => { if (current) setState(s => ({ ...s, loaded: true, error: err?.message || 'error' })) })
     return () => { current = false }

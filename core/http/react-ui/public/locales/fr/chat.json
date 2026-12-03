@@ -636,7 +636,12 @@
       "created": "Créé",
       "changed": "Modifié",
       "label": "{{verb}} {{name}}, ouvrir l’aperçu",
-      "row": "Fichiers de cette réponse"
+      "row": "Fichiers de cette réponse",
+      "more": "+{{count}} de plus",
+      "fewer": "Afficher moins",
+      "filter": "Filtrer les fichiers",
+      "none": "Aucun fichier ne correspond.",
+      "showMore": "Afficher plus de fichiers"
     }
   },
   "meter": {

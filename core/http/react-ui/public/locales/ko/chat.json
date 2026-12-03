@@ -638,7 +638,12 @@
       "created": "만듦",
       "changed": "바꿈",
       "label": "{{verb}} {{name}}, 미리보기 열기",
-      "row": "이 답변의 파일"
+      "row": "이 답변의 파일",
+      "more": "+{{count}}개 더",
+      "fewer": "간략히 보기",
+      "filter": "파일 필터",
+      "none": "일치하는 파일이 없습니다.",
+      "showMore": "파일 더 보기"
     }
   },
   "meter": {

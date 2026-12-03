@@ -720,7 +720,12 @@
       "created": "Dibuat",
       "changed": "Diubah",
       "label": "{{verb}} {{name}}, buka pratinjau",
-      "row": "File dari jawaban ini"
+      "row": "File dari jawaban ini",
+      "more": "+{{count}} lagi",
+      "fewer": "Tampilkan lebih sedikit",
+      "filter": "Saring berkas",
+      "none": "Tidak ada berkas yang cocok.",
+      "showMore": "Tampilkan lebih banyak berkas"
     }
   },
   "meter": {

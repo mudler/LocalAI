@@ -238,6 +238,9 @@ test('an old chat opens nothing, and every type of file has its view', async ({ 
     chatFiles: names.map(n => file(n, 1, n === 'q1.csv' ? { origin: 'user' } : {})),
   })
   await open(page, state)
+  // A long row folds; "+N more" draws every file the assistant made.
+  await expect(page.getByTestId('chat-file-chip')).toHaveCount(6)
+  await page.getByTestId('chat-files-more').click()
   await expect(page.getByTestId('chat-file-chip')).toHaveCount(names.length - 1)
   await page.waitForTimeout(300)
   await expect(pane(page)).toHaveCount(0)

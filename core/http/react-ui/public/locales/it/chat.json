@@ -638,7 +638,12 @@
       "created": "Creato",
       "changed": "Modificato",
       "label": "{{verb}} {{name}}, apri anteprima",
-      "row": "File di questa risposta"
+      "row": "File di questa risposta",
+      "more": "+{{count}} altri",
+      "fewer": "Mostra meno",
+      "filter": "Filtra i file",
+      "none": "Nessun file corrisponde.",
+      "showMore": "Mostra altri file"
     }
   },
   "meter": {

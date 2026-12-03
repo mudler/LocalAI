@@ -641,7 +641,12 @@
       "created": "Criado",
       "changed": "Alterado",
       "label": "{{verb}} {{name}}, abrir prévia",
-      "row": "Arquivos desta resposta"
+      "row": "Arquivos desta resposta",
+      "more": "+{{count}} mais",
+      "fewer": "Mostrar menos",
+      "filter": "Filtrar arquivos",
+      "none": "Nenhum arquivo corresponde.",
+      "showMore": "Mostrar mais arquivos"
     }
   },
   "meter": {

@@ -53,6 +53,23 @@
     .cx-fchip { opacity: 0; transform: translateY(4px); }
   }
 }
+/* The full list of a long row: a filter over a box that scrolls. */
+.cx-fchips > li.cx-fchips__all { flex-basis: 100%; flex-direction: column; gap: var(--sp-2); }
+.cx-fchips__all .ui-search { flex: none; max-width: 360px; }
+.cx-fchips__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--sp-2);
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+}
+.cx-fchips__list > li { display: flex; min-width: 0; max-width: 100%; }
+.cx-fchips__none { margin: 0; color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-more-rows { display: flex; flex-basis: 100%; justify-content: center; list-style: none; }
 /* An image the turn made, drawn under the answer. */
 .cx-fimg {
   display: block;

@@ -803,7 +803,12 @@
       "created": "Oluşturuldu",
       "changed": "Değiştirildi",
       "label": "{{verb}}: {{name}}, önizlemeyi aç",
-      "row": "Bu yanıttaki dosyalar"
+      "row": "Bu yanıttaki dosyalar",
+      "more": "+{{count}} daha",
+      "fewer": "Daha az göster",
+      "filter": "Dosyaları filtrele",
+      "none": "Eşleşen dosya yok.",
+      "showMore": "Daha fazla dosya göster"
     }
   },
   "goal": {

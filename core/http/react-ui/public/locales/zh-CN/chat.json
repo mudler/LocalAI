@@ -803,7 +803,12 @@
       "created": "已创建",
       "changed": "已修改",
       "label": "{{verb}} {{name}}，打开预览",
-      "row": "本回答的文件"
+      "row": "本回答的文件",
+      "more": "还有 {{count}} 个",
+      "fewer": "收起",
+      "filter": "筛选文件",
+      "none": "没有匹配的文件。",
+      "showMore": "显示更多文件"
     }
   },
   "goal": {

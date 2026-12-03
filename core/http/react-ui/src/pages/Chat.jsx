@@ -1180,12 +1180,22 @@ function ChatPage() {
     return () => window.removeEventListener(OPEN_CHAT_FILE_EVENT, on)
   }, [filesOn, openFile])
   // The files an answer's turn created or changed: chips under its last answer.
+  // One list a turn, kept until the files change, so the memoised row does not
+  // render again for each piece of a streamed answer.
+  const filesByTurn = useMemo(() => {
+    const out = new Map()
+    for (const turn of noteKeyByTurn.keys()) out.set(turn, turnFiles(chatFiles.files, turn))
+    return out
+  }, [chatFiles.files, noteKeyByTurn])
   const fileChipsFor = (row) => {
     if (!filesOn || row.kind !== 'msg' || row.msg.role !== 'assistant' || noteKeyByTurn.get(row.msg.turn) !== row.key) return null
-    const list = turnFiles(chatFiles.files, row.msg.turn)
-    if (list.length === 0) return null
+    const list = filesByTurn.get(row.msg.turn)
+    if (!list?.length) return null
     return <FileChipRow key={`fc-${row.msg.turn}`} files={list} onOpen={openFile} text={row.msg.text} />
   }
+
+  const attachToMessage = composer.attach
+  const dropOnPane = useCallback((list) => attachToMessage('file', list), [attachToMessage])
 
   const streaming = streamingParts(chat.live)
   // The streamed Markdown is parsed and sanitised for the whole text on every
@@ -1824,7 +1834,7 @@ function ChatPage() {
           focus={pane.focus}
           blocks={pane.blocks}
           onClose={pane.close}
-          onDropFiles={(list) => composer.attach('file', list)}
+          onDropFiles={dropOnPane}
           addToast={addToast}
         />
       )}

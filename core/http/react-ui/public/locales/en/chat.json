@@ -803,7 +803,12 @@
       "created": "Created",
       "changed": "Changed",
       "label": "{{verb}} {{name}}, open preview",
-      "row": "Files from this answer"
+      "row": "Files from this answer",
+      "more": "+{{count}} more",
+      "fewer": "Show fewer",
+      "filter": "Filter files",
+      "none": "No file matches.",
+      "showMore": "Show more files"
     }
   },
   "goal": {
