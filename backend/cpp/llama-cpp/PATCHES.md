@@ -675,7 +675,9 @@ passthrough flag. Without any of them the mode is `auto` (`spec_auto`).
 `off` clears the drafter types. With `auto` and no `spec_n_max` set, LocalAI
 sets the limit (`serving_policy::auto_draft_ceiling`): 16 for a draft model,
 6 with `spec_p_min` 0.75 for MTP, 16 for the DFlash family (upstream clamps it
-to the block size minus 1); n-gram types keep their own limits. The decision
+to the block size minus 1); n-gram types keep their own limits. Unless the
+model sets `spec_max_streams`, automatic mode sets it to 1 for MTP and to 0
+(never pause) for the other drafters. The decision
 goes back to LocalAI as the `drafting` member of the load's engine defaults.
 The patch is not involved: the fields stay plain bools.
 
@@ -717,11 +719,36 @@ flapping in and out of rest.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
+MTP on GB10 (Ornith-1.5-35B-A3B Q8_0, embedded head, `spec_n_max` 6,
+`spec_p_min` 0.75, 8 slots, unified KV, one slot per client, 256 tokens per
+request, total tokens per second, median of 2 rounds, 3 or 4 at 4 streams,
+2026-12-03):
+
+| Prompts, streams | off | fixed | automatic, no cap | automatic, MTP at 1 stream |
+|---|---|---|---|---|
+| code, 1 | 52.0 | 66.4 | 66.5 | 66.7 |
+| code, 2 | 71.0 | 76.1 | - | 68.6 |
+| code, 4 | 88.7 | 78.4 | - | 84.8 |
+| code, 8 | 106.8 | - | - | 102.2 |
+| prose, 1 | 59.1 | 65.7 | 65.1 | 64.8 |
+| prose, 2 | 84.8 | 72.9 | - | 82.0 |
+| prose, 4 | 114.2 | 77.8 | - | 109.8 |
+| prose, 8 | 150.9 | 78.1 | 144.3 | 143.9 |
+
+(The column without a cap is from an earlier run with 8 non-pinned clients;
+a cap of 2 streams lost 12% on prose at 2 streams.) With the head loaded,
+plain decoding stays about 4% slower than without it and the time to the
+first token is longer (8 to 13% at one stream), also while the head rests.
+The likely cause is on the target side (it still exports hidden states for
+the head); not measured. Skipping the
+head's own pass over the prompt saved 2 to 4% of the time to the first token
+at one stream and cost 6% of the speed on code, so it is not done.
+
 | A1 | `spec_auto` in `common.h`, `--spec-auto` in `arg.cpp` | The field, off by default, and its flag (`LLAMA_ARG_SPEC_AUTO`). |
 | A2 | `spec_auto measures drafting against plain decoding` in `server-context.cpp` | At load: the policy in automatic mode, and whether the drafters can catch up. |
 | A3 | `spec_idle_step`, `spec_catch_up`, `spec_fill_gaps`, `spec_sync_seq` | Members and the catch-up of the draft memory (above `spec_paused_now`, so 0019's context is unchanged). |
 | A4 | `spec_auto, after idle steps` in `pre_decode()` | Catch up a slot's draft memory before it drafts. |
-| A5 | `spec_auto leaves the drafter idle` in `update_slots()` | Skip `common_speculative_process()` on an idle decode-only step; fill the gaps first otherwise (catch up, or restart a feature drafter's sequence). |
+| A5 | `spec_auto leaves the drafter idle` in `update_slots()` | Skip `common_speculative_process()` on a resting step, prompt tokens included (a resting drafter catches up or restarts anyway); fill the gaps first otherwise (catch up, or restart a feature drafter's sequence). |
 | A6 | `dp.n_max` in the MTP and EAGLE3 loops of `speculative.cpp` | Stop drafting at the per-sequence limit when `result_p` is set, so a shorter arm also costs less drafter time. |
 
 | Hook | Anchor (grep) | What it does |

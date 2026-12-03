@@ -362,6 +362,8 @@ static void test_spec_mode() {
     EXPECT(!resolve_spec_adaptive(no, no, {k::mtp}) && !resolve_spec_adaptive(no, no, {k::draft_model, k::block}),
            "MTP and block drafters count as not measured for spec_adaptive");
     EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
+    EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 1, "MTP drafts at one stream only");
+    EXPECT(auto_draft_ceiling({k::draft_model}).max_streams == 0, "a draft model is never paused by default");
     EXPECT(auto_draft_ceiling({k::block}).n_max == 16 && auto_draft_ceiling({k::block}).p_min < 0, "block ceiling");
     EXPECT(auto_draft_ceiling({k::ngram}).n_max == 0, "n-gram keeps its own limits");
     EXPECT(auto_draft_ceiling({k::draft_model, k::ngram}).n_max == 16, "chained: the draft model sets it");

@@ -2503,11 +2503,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 params.speculative.draft.p_min = c.p_min;
             }
 #if LOCALAI_HAS_SERVING_POLICY
-            // Automatic mode decides per number of streams, and a drafter it leaves resting
-            // costs nothing; a pause by stream count would keep the drafter processing every
-            // batch instead. An explicit spec_max_streams still applies.
+            // Automatic mode decides per number of streams, so it pauses only where the
+            // drafter needs it (MTP above one stream). An explicit spec_max_streams still applies.
             if (!spec_max_streams) {
-                params.spec_max_streams = 0;
+                params.spec_max_streams = c.max_streams;
             }
 #endif
         }

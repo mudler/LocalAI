@@ -337,8 +337,8 @@ Each mode shows only the fields that matter for it: the fewest and most draft
 tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 `spec_n_min` and `spec_n_max` for a draft model), the acceptance threshold
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
-never pauses; on Automatic it defaults to 0, since Automatic already decides
-per number of streams). The other drafting options are under **More drafting options**.
+never pauses; on Automatic it defaults to 1 for MTP and to 0 for the other
+drafters, since Automatic already decides per number of streams). The other drafting options are under **More drafting options**.
 
 **Draft vocabulary** (`spec_vocab_trim`) shows under MTP. The head that drafts
 scores every token of the vocabulary for each drafted token, which on a model
@@ -367,7 +367,9 @@ numbers for it.
 When the model does not set `spec_n_max`, Automatic picks the limit: 16 for a
 draft model, 6 for MTP (with `spec_p_min` 0.75), and 16 for DFlash-family
 drafters, but never more than their block size minus 1. N-gram drafting keeps
-its own limits.
+its own limits. MTP drafts only while one request decodes: with more, plain
+decoding was as fast or faster on a GB10, and the head costs time even when
+it does not draft.
 
 After the model loads, the editor shows what llama.cpp reported, for example
 **Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.

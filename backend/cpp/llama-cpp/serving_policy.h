@@ -397,6 +397,7 @@ inline const char * spec_mode_name(spec_mode m) {
 struct draft_ceiling {
     int   n_max = 0;
     float p_min = -1.0f; // < 0: keep llama.cpp's value
+    int   max_streams = 0; // spec_max_streams of automatic mode (0: never pause)
 };
 
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
@@ -407,8 +408,12 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
                 c.n_max = std::max(c.n_max, 16);
                 break;
             case drafter_kind::mtp:
+                // MTP drafts at one stream only: on GB10 (Ornith-35B-A3B) automatic mode
+                // without a cap was 6% slower than plain decoding on prose at 8 streams,
+                // with the cap within 5% at every count but code at 2 streams
                 c.n_max = std::max(c.n_max, 6);
                 c.p_min = 0.75f;
+                c.max_streams = 1;
                 break;
             case drafter_kind::block:
                 c.n_max = std::max(c.n_max, 16);

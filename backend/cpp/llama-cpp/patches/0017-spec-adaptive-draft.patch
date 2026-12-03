@@ -149,7 +149,7 @@ index 949114f35..1d9ea4ed9 100644
  
  common_speculative_draft_params & common_speculative_get_draft_params(common_speculative * spec, llama_seq_id seq_id);
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index cb9b98ef3..5ce4e7030 100644
+index cb9b98ef3..56fb70113 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,5 +1,6 @@
@@ -371,7 +371,7 @@ index cb9b98ef3..5ce4e7030 100644
          //       ref: https://github.com/ggml-org/llama.cpp/pull/22728#issuecomment-4400925384
          if (spec) {
              bool ok = true;
-+            if (!(spec_idle_step && batch.size() == spec_n_decode)) { // LocalAI: spec_auto leaves the drafter idle
++            if (!spec_idle_step) { // LocalAI: spec_auto leaves the drafter idle, prompt tokens included
 +            if (params_base.spec_auto) {
 +                spec_fill_gaps(batch.view); // LocalAI: spec_auto
 +            }
