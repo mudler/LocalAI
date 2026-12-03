@@ -31,15 +31,16 @@ test.describe('Home resident models', () => {
     expect(family).toMatch(/mono|consol|menlo/)
   })
 
-  test('each row keeps its stop control', async ({ page }) => {
+  test('each row keeps its stop control, in a menu that shows without hover', async ({ page }) => {
     await mockLoaded(page)
     await page.goto('/app')
     await openStrip(page)
     const row = page.locator('.home-loaded__row').first()
-    await expect(row.getByRole('button', { name: /stop/i })).toBeAttached()
-    // Hidden until the row is hovered or focused, but reachable by keyboard.
-    await row.hover()
-    await expect(row.getByRole('button', { name: /stop/i })).toBeVisible()
+    const menu = row.getByRole('button', { name: /^Actions for / })
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveCSS('opacity', '1')
+    await menu.click()
+    await expect(page.getByRole('menuitem', { name: 'Stop model' })).toBeVisible()
   })
 
   test('the strip reports how many are resident as a figure', async ({ page }) => {

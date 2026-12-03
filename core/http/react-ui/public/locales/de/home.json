@@ -60,7 +60,11 @@
     "count_other": "{{count}} Modelle geladen",
     "stop": "Modell stoppen",
     "stopAll": "Alle stoppen",
-    "serving": "Serving"
+    "serving": "Serving",
+    "menu": "Aktionen für {{name}}",
+    "edit": "Konfiguration bearbeiten",
+    "logs": "Protokolle",
+    "openLogs": "Protokolle für {{name}} öffnen"
   },
   "stopDialog": {
     "title": "Modell stoppen",
@@ -224,5 +228,9 @@
     "done_other": "{{name}} verbunden. {{count}} Modelle hinzugefügt.",
     "skipped": "{{count}} Modell wurde nicht hinzugefügt:",
     "skipped_other": "{{count}} Modelle wurden nicht hinzugefügt:"
+  },
+  "strip": {
+    "allNodes": "Alle Knoten",
+    "nodeDown": "Nicht fehlerfrei"
   }
 }

@@ -60,7 +60,11 @@
     "count_other": "{{count}} modelli caricati",
     "stop": "Ferma modello",
     "stopAll": "Ferma tutti",
-    "serving": "Serving"
+    "serving": "Serving",
+    "menu": "Azioni per {{name}}",
+    "edit": "Modifica configurazione",
+    "logs": "Log",
+    "openLogs": "Apri i log di {{name}}"
   },
   "stopDialog": {
     "title": "Ferma modello",
@@ -224,5 +228,9 @@
     "done_other": "{{name}} connesso. Aggiunti {{count}} modelli.",
     "skipped": "{{count}} modello non è stato aggiunto:",
     "skipped_other": "{{count}} modelli non sono stati aggiunti:"
+  },
+  "strip": {
+    "allNodes": "Tutti i nodi",
+    "nodeDown": "Non integro"
   }
 }

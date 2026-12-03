@@ -54,7 +54,11 @@
     "count_other": "{{count}} modèles chargés",
     "stop": "Arrêter le modèle",
     "stopAll": "Tout arrêter",
-    "serving": "En service"
+    "serving": "En service",
+    "menu": "Actions pour {{name}}",
+    "edit": "Modifier la configuration",
+    "logs": "Journaux",
+    "openLogs": "Ouvrir les journaux de {{name}}"
   },
   "stopDialog": {
     "title": "Arrêter le modèle",
@@ -212,5 +216,9 @@
     "done_other": "{{name}} connecté. {{count}} modèles ajoutés.",
     "skipped": "{{count}} modèle n'a pas été ajouté :",
     "skipped_other": "{{count}} modèles n'ont pas été ajoutés :"
+  },
+  "strip": {
+    "allNodes": "Tous les nœuds",
+    "nodeDown": "Défaillant"
   }
 }

@@ -34,6 +34,7 @@ const Button = (props) => {
 
 const Strip = load('components/home/HomeMemoryStrip.jsx', 'HomeMemoryStrip', {
   React, useTranslation, hostMemory, memoryFigure, fillStyle, percent, Icon, Button,
+  Link: ({ children }) => React.createElement('a', null, children), useNavigate: () => () => {}, ActionMenu: () => null,
 })
 const strip = (props) => renderToString(React.createElement(Strip, {
   open: true, onOpenChange() {}, resources: null, cluster: null, stagingOp: null, failedOp: null,

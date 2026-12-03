@@ -69,7 +69,11 @@
     "count_other": "已加载 {{count}} 个模型",
     "stop": "停止模型",
     "stopAll": "全部停止",
-    "serving": "服务中"
+    "serving": "服务中",
+    "menu": "{{name}} 的操作",
+    "edit": "编辑配置",
+    "logs": "日志",
+    "openLogs": "打开 {{name}} 的日志"
   },
   "stopDialog": {
     "title": "停止模型",
@@ -298,7 +302,9 @@
     "staging": "正在暂存 {{name}}",
     "stagingTo": "至 {{node}}",
     "failed": "无法暂存",
-    "firstRun": "没有运行中的模型。加载模型后会在此显示内存用量。"
+    "firstRun": "没有运行中的模型。加载模型后会在此显示内存用量。",
+    "allNodes": "所有节点",
+    "nodeDown": "状态异常"
   },
   "notice": {
     "appUnavailable": "应用已不可用。",

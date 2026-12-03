@@ -60,7 +60,11 @@
     "count_other": "모델 {{count}}개 로드됨",
     "stop": "모델 중지",
     "stopAll": "모두 중지",
-    "serving": "Serving"
+    "serving": "Serving",
+    "menu": "{{name}} 작업",
+    "edit": "구성 편집",
+    "logs": "로그",
+    "openLogs": "{{name}} 로그 열기"
   },
   "stopDialog": {
     "title": "모델 중지",
@@ -224,5 +228,9 @@
     "done_other": "{{name}}에 연결했습니다. 모델 {{count}}개를 추가했습니다.",
     "skipped": "모델 {{count}}개가 추가되지 않았습니다:",
     "skipped_other": "모델 {{count}}개가 추가되지 않았습니다:"
+  },
+  "strip": {
+    "allNodes": "모든 노드",
+    "nodeDown": "비정상"
   }
 }

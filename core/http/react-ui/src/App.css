@@ -3531,58 +3531,96 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
 .home-mini { display: flex; align-items: center; gap: 14px; margin-left: auto; margin-right: 10px; }
 .home-mini > span { display: flex; align-items: center; gap: 6px; color: var(--dk-muted); font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
 .home-mini .home-bar { width: 76px; flex: none; }
-.home-mini__name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
+.home-mini__name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-strip__body {
-  padding: 10px 14px 14px;
+  /* 6px here plus 8px in each row puts the dots under the dot of the head and
+     the row ends under its caret. */
+  --home-end: 32px;
+  --home-row: 44px;
+  padding: 6px 6px 10px;
   border-top: 1px solid var(--dk-edge);
   animation: homeRise var(--dk-dur-2) var(--dk-ease-out) both;
 }
+.home-section { margin-bottom: 6px; border-bottom: 1px solid var(--dk-edge); }
+.home-section__title { margin: 0; padding: 6px 8px 4px; color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 600; }
+
 .home-loaded { list-style: none; margin: 0; padding: 0; }
-.home-loaded__row {
+.home-loaded__row,
+.home-nodes__row { border-radius: var(--dk-radius-1); transition: background var(--dk-dur-1) var(--dk-ease-out); }
+.home-loaded__row { display: grid; grid-template-columns: minmax(0, 1fr) var(--home-end); align-items: center; }
+.home-loaded__row:has(.home-loaded__link:hover),
+.home-loaded__row:has(.action-menu__trigger.is-open),
+.home-nodes__row:hover { background: var(--dk-hover); }
+.home-loaded__row:has(.home-loaded__link:active),
+.home-nodes__row:active { background: var(--dk-inset); }
+.home-loaded__link,
+.home-nodes__row { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home-loaded__link {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) 28px;
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  margin: 0 -8px;
-  padding: 0 4px 0 8px;
+  column-gap: 10px;
+  align-self: stretch;
+  min-height: var(--home-row);
+  padding-block: 4px;
   border-radius: var(--dk-radius-1);
-  transition: background var(--dk-dur-1) var(--dk-ease-out);
 }
-.home-loaded__row:hover,
-.home-loaded__row:focus-within { background: var(--dk-hover); }
+.home-loaded__link > .home-dot,
+.home-nodes__row > .home-dot { margin-left: 8px; }
+.home-loaded__link:focus-visible,
+.home-nodes__row:focus-visible,
+.home-strip__more:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
 .home-loaded__name { min-width: 0; }
 .home-loaded__name code { display: block; padding: 0; background: none; font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-loaded__name small { display: block; font-family: var(--font-mono); font-size: 11px; line-height: 1.3; color: var(--dk-muted); }
-.home-loaded__stop {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
+.home-loaded__menu { display: grid; place-items: center; }
+/* The only way to a model's actions, so it does not wait for a hover. */
+.home-loaded__menu .action-menu__trigger { width: var(--home-end); height: var(--home-end); opacity: 1; }
+.home-loaded__empty { margin: 0; padding: 8px 8px 4px; color: var(--dk-muted); font-size: 14px; }
+
+/* One grid for the whole list, so bars and figures line up across nodes. */
+.home-nodes { display: grid; grid-template-columns: 20px fit-content(40%) minmax(48px, 1fr) auto var(--home-end); column-gap: 10px; list-style: none; margin: 0; padding: 0; }
+.home-nodes li,
+.home-nodes__row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.home-nodes__row { align-items: center; min-height: var(--home-row); }
+.home-nodes__row > .home-dot { grid-column: 1; grid-row: 1; }
+.home-nodes__name { grid-column: 2; grid-row: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-nodes__row[data-down] .home-nodes__name { color: var(--dk-muted); }
+.home-nodes__row > .home-bar,
+.home-nodes__state { grid-column: 3; grid-row: 1; }
+.home-nodes__state { color: var(--dk-muted); font-size: var(--fs-meta); line-height: 1; }
+.home-nodes__fig { grid-column: 4; grid-row: 1; justify-self: end; }
+.home-nodes__go { grid-column: 5; grid-row: 1; justify-self: center; color: var(--dk-muted); transition: transform var(--dk-dur-1) var(--dk-ease-out), color var(--dk-dur-1) var(--dk-ease-out); }
+.home-nodes__row:hover .home-nodes__go,
+.home-nodes__row:focus-visible .home-nodes__go { color: var(--dk-text); transform: translateX(2px); }
+.home-strip__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 2px 0 6px 22px;
+  padding: 0 8px;
   border-radius: var(--dk-radius-1);
-  background: none;
-  color: var(--dk-muted);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity var(--dk-dur-1) var(--dk-ease-out), background var(--dk-dur-1) var(--dk-ease-out), color var(--dk-dur-1) var(--dk-ease-out);
+  color: var(--dk-accent-text);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  text-decoration: none;
+  transition: background var(--dk-dur-1) var(--dk-ease-out);
 }
-.home-loaded__row:hover .home-loaded__stop,
-.home-loaded__row:focus-within .home-loaded__stop,
-.home-loaded__stop:focus-visible { opacity: 1; }
-.home-loaded__stop:hover { background: var(--dk-error-wash); color: var(--dk-error-text); }
-@media (hover: none) { .home-loaded__stop { opacity: 1; } }
-.home-loaded__empty { margin: 0; padding: 4px 0; color: var(--dk-muted); font-size: 14px; }
-.home-nodes { list-style: none; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid var(--dk-edge); }
-.home-nodes li { display: grid; grid-template-columns: 12px minmax(0, 8rem) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; }
-.home-nodes__name { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-strip__more:hover { background: var(--dk-hover); }
+.home-strip__more:active { background: var(--dk-inset); }
+@media (pointer: coarse) {
+  .home-strip__body { --home-end: 44px; --home-row: 48px; }
+  .home-strip__more { min-height: 44px; }
+}
 .home-ram {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
-  padding-top: 12px;
+  margin-top: 6px;
+  /* The figure ends where the figures of the rows end. */
+  padding: 12px calc(var(--home-end) + 10px) 0 8px;
   border-top: 1px solid var(--dk-edge);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
@@ -3926,11 +3964,20 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   .home-row:hover .home-row__count,
   .home-row:focus-within .home-row__count { display: inline; }
   .home-row__delete { opacity: 1; pointer-events: auto; top: 22px; margin-top: -16px; right: 6px; }
-  .home-nodes li { grid-template-columns: 12px minmax(0, 1fr) auto; }
-  .home-nodes .home-bar { display: none; }
+  /* The bar takes a line of its own under the name and the figure. */
+  .home-nodes { grid-template-columns: 20px minmax(0, 1fr) auto var(--home-end); }
+  .home-nodes__row { padding-block: 6px; row-gap: 4px; }
+  .home-nodes__row > .home-bar,
+  .home-nodes__state { grid-column: 2 / 4; grid-row: 2; }
+  .home-nodes__fig { grid-column: 3; }
+  .home-nodes__go { grid-column: 4; grid-row: 1 / -1; }
+  .home-strip__body .home-ram { padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dk-cmdlist.home-slash, .home-strip__body, .home-connect__body { animation: none; }
+  .home-nodes__go { transition: none; }
+  .home-nodes__row:hover .home-nodes__go,
+  .home-nodes__row:focus-visible .home-nodes__go { transform: none; }
   .home-row__open, .home-row--leaving .home-row__open { transition: background var(--dk-dur-1) var(--dk-ease-out); }
   .home-row--leaving .home-row__open { transform: none; }
   .home-send-btn:active:not(:disabled),

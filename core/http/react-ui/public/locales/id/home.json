@@ -60,7 +60,11 @@
     "count_other": "{{count}} model dimuat",
     "stop": "Hentikan model",
     "stopAll": "Hentikan semua",
-    "serving": "Serving"
+    "serving": "Serving",
+    "menu": "Tindakan untuk {{name}}",
+    "edit": "Edit konfigurasi",
+    "logs": "Log",
+    "openLogs": "Buka log {{name}}"
   },
   "stopDialog": {
     "title": "Hentikan Model",
@@ -224,5 +228,9 @@
     "done_other": "{{name}} terhubung. {{count}} model ditambahkan.",
     "skipped": "{{count}} model tidak ditambahkan:",
     "skipped_other": "{{count}} model tidak ditambahkan:"
+  },
+  "strip": {
+    "allNodes": "Semua node",
+    "nodeDown": "Tidak sehat"
   }
 }

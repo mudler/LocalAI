@@ -13,8 +13,12 @@ picture.
 
 Both are admin-only.
 
-To see models currently loaded for inference, open **Home** (`/app`) and scroll
-to **Loaded models**. That list includes each model’s backend and a stop control.
+To see models currently loaded for inference, open **Home** (`/app`) and open
+the memory strip under the message box. **Active models** lists each loaded model
+and its backend. Select a model to open its logs, or use the menu at the end of
+its row for **Edit configuration**, **Logs** and **Stop model**. In distributed
+mode the strip also lists the nodes: select a node to open its page, or **All
+nodes** to open the node list. Only an administrator gets the strip.
 A loaded model can be idle; Activity reports management jobs rather than whether
 a model is resident or generating output.
 

@@ -69,7 +69,11 @@
     "count_other": "{{count}} model yüklü",
     "stop": "Modeli durdur",
     "stopAll": "Tümünü durdur",
-    "serving": "Hizmet veriyor"
+    "serving": "Hizmet veriyor",
+    "menu": "{{name}} için işlemler",
+    "edit": "Yapılandırmayı düzenle",
+    "logs": "Günlükler",
+    "openLogs": "{{name}} günlüklerini aç"
   },
   "stopDialog": {
     "title": "Modeli Durdur",
@@ -298,7 +302,9 @@
     "staging": "{{name}} hazırlanıyor",
     "stagingTo": "hedef: {{node}}",
     "failed": "hazırlanamadı",
-    "firstRun": "Çalışan model yok. Bir model yüklendiğinde bellek kullanımı burada görünür."
+    "firstRun": "Çalışan model yok. Bir model yüklendiğinde bellek kullanımı burada görünür.",
+    "allNodes": "Tüm düğümler",
+    "nodeDown": "Sağlıklı değil"
   },
   "notice": {
     "appUnavailable": "Uygulama artık kullanılamıyor.",

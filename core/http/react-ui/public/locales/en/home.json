@@ -69,7 +69,11 @@
     "count_other": "{{count}} models loaded",
     "stop": "Stop model",
     "stopAll": "Stop all",
-    "serving": "Serving"
+    "serving": "Serving",
+    "menu": "Actions for {{name}}",
+    "edit": "Edit configuration",
+    "logs": "Logs",
+    "openLogs": "Open logs for {{name}}"
   },
   "stopDialog": {
     "title": "Stop Model",
@@ -298,7 +302,9 @@
     "staging": "Staging {{name}}",
     "stagingTo": "to {{node}}",
     "failed": "could not be staged",
-    "firstRun": "No models running. Memory use shows here once one loads."
+    "firstRun": "No models running. Memory use shows here once one loads.",
+    "allNodes": "All nodes",
+    "nodeDown": "Not healthy"
   },
   "notice": {
     "appUnavailable": "App is no longer available.",
