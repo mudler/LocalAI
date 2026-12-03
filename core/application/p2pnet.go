@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/mudler/xlog"
+	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
+	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
@@ -81,6 +83,10 @@ type p2pNet struct {
 	isLANAddr func(p2pnet.Multiaddr) bool
 	// nodeRegistry overrides the node registry of distributed mode in tests.
 	nodeRegistry splitNodeRegistry
+	// identityLockDB is the database on which a host holds the lock of its
+	// peer identity; nil uses the database of distributed mode, and no
+	// database (standalone) takes no lock.
+	identityLockDB func() *gorm.DB
 }
 
 // p2pHandlers are the HTTP handlers served over P2P.
@@ -116,6 +122,10 @@ type p2pRuntime struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// idLock is held while the host runs, in distributed mode, so that two
+	// frontends never run one peer identity (see lockIdentity).
+	idLock *advisorylock.HeldLock
 
 	// peers is the paired set as last loaded into the gate.
 	peersMu sync.Mutex
@@ -331,6 +341,12 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 		cancel()
 		return nil, mode, err
 	}
+	idLock, err := n.lockIdentity(ctx, host.ID().String(), idPath)
+	if err != nil {
+		_ = host.Close()
+		cancel()
+		return nil, mode, err
+	}
 	// Startup overrides shadow the managed setting without rewriting it.
 	// Never let the manager probe or sync relays from a shadowed source.
 	managed := appCfg.P2PRelayOverrides == nil && len(pc.StaticRelays) != 0
@@ -342,7 +358,7 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 	}
 	rt := &p2pRuntime{
 		manageRelays: managed,
-		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel,
+		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
 	}
 	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
@@ -480,6 +496,38 @@ func (rt *p2pRuntime) close() {
 		xlog.Debug("P2P host close", "error", err)
 	}
 	rt.wg.Wait()
+	if rt.idLock != nil {
+		rt.idLock.Close()
+	}
+}
+
+// lockIdentity takes, in distributed mode, a cluster-wide lock on the peer
+// ID of a host that just started. Every frontend must have its own identity:
+// two hosts with one peer ID (frontends that share a data path, so one
+// identity.key) answer for each other on the DHT and the relays, and a
+// paired device reaches either one at random. The second frontend refuses to
+// run P2P instead, and says why. In standalone mode there is no lock.
+func (n *p2pNet) lockIdentity(ctx context.Context, peerID, idPath string) (*advisorylock.HeldLock, error) {
+	var db *gorm.DB
+	if n.identityLockDB != nil {
+		db = n.identityLockDB()
+	} else {
+		db = n.app.distributedDB()
+	}
+	if db == nil {
+		return nil, nil
+	}
+	lock := advisorylock.NewHeldLock(db, advisorylock.KeyFromString("p2p-identity:"+peerID))
+	ok, err := lock.TryAcquire(ctx)
+	if err != nil {
+		lock.Close()
+		return nil, fmt.Errorf("p2p: checking that no other frontend runs peer %s: %w", peerID, err)
+	}
+	if !ok {
+		lock.Close()
+		return nil, fmt.Errorf("p2p: another frontend already runs peer %s: frontends share the identity in %s; give each frontend its own data path or --p2p-identity", peerID, idPath)
+	}
+	return lock, nil
 }
 
 // linkAddrs are the direct addresses an invite carries: the public ones.

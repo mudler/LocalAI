@@ -201,4 +201,39 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
 		Expect(a.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("off"))
 	})
+
+	It("starts and stops P2P on frontend B when p2p_mode changes on frontend A, each with its own identity", func() {
+		start := func() *frontend {
+			// Not GinkgoT().TempDir(): the P2P host may still write below
+			// the data path while the application shuts down.
+			data, err := os.MkdirTemp("", "settings-p2p-data-*")
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(func() { _ = os.RemoveAll(data) })
+			f := newFrontend(`{}`, config.WithDataPath(data))
+			DeferCleanup(f.app.Shutdown)
+			cfg := f.app.ApplicationConfig()
+			cfg.P2P.DisablePublicDHT = true
+			cfg.P2P.DisableMDNS = true
+			return f
+		}
+		a, b := start(), start()
+
+		rec := post(a, `{"p2p_mode": "connect"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+
+		sa, err := a.app.P2P().Status(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		sb, err := b.app.P2P().Status(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sa.Running).To(BeTrue(), "A: %+v", sa)
+		Expect(sb.Running).To(BeTrue(), "the mode saved on A did not start P2P on B: %+v", sb)
+		Expect(sb.Mode).To(Equal("connect"))
+		Expect(sb.PeerID).ToNot(Equal(sa.PeerID), "each frontend keeps its own identity")
+
+		Expect(post(a, `{"p2p_mode": "off"}`).Code).To(Equal(http.StatusOK))
+		sb, err = b.app.P2P().Status(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sb.Running).To(BeFalse(), "the mode turned off on A left P2P running on B")
+	})
 })
+

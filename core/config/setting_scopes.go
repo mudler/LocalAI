@@ -47,14 +47,11 @@ var instanceSettingReasons = map[string]string{
 	"vram_persistent_cache":             "a cache on this host's disk",
 	"collections_db_path":               "a path on this host's disk",
 	"mitm_listen":                       "the address of a listener on this host",
-	"p2p_mode":                          "each frontend runs its own P2P host",
-	"p2p_public_dht":                    "each frontend runs its own P2P host",
-	"p2p_bootstrap_peers":               "each frontend runs its own P2P host",
-	"p2p_relays":                        "each frontend runs its own P2P host",
-	"p2p_relay_paired":                  "each frontend runs its own P2P host",
-	"p2p_relay_mode":                    "each frontend runs its own P2P host",
-	"p2p_relay_rate_limit":              "each frontend runs its own P2P host",
-	"p2p_mdns":                          "each frontend runs its own P2P host",
+	"p2p_relays":                        "the relay manager of each frontend's P2P host probes and saves this list",
+	"p2p_relay_paired":                  "follows p2p_relays, which each frontend keeps",
+	"p2p_relay_mode":                    "whether this host serves as a relay depends on its own reachability and bandwidth",
+	"p2p_relay_rate_limit":              "the bandwidth this host gives to its relay",
+	"p2p_mdns":                          "announces this host on its own local network",
 }
 
 // clusterSettingKeys are the ScopeCluster settings: what users and clients
@@ -90,6 +87,9 @@ var clusterSettingKeys = []string{
 	"chats_extract_max_bytes", "chats_extract_max_entries", "chats_extract_7z_rar",
 	"chats_suggestions", "shared_pages_enabled", "user_page_shares_enabled", "home_page_area_enabled",
 	"chats_host_exec", "chats_tool_providers",
+	// P2P: whether every frontend runs a host, and how it is found. Each
+	// frontend still has its own identity and host.
+	"p2p_mode", "p2p_public_dht", "p2p_bootstrap_peers",
 	// Branding text.
 	"instance_name", "instance_tagline", "default_language",
 }
@@ -203,6 +203,10 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	"shared_pages_enabled":         func(s RuntimeSettings) int { return boolRank(!*s.SharedPagesEnabled) },
 	"user_page_shares_enabled":     func(s RuntimeSettings) int { return boolRank(!*s.UserPageSharesEnabled) },
 	"csrf":                         func(s RuntimeSettings) int { return boolRank(*s.CSRF) },
+	"p2p_mode": func(s RuntimeSettings) int {
+		return map[P2PMode]int{P2PModeShare: 0, P2PModeConnect: 1, P2PModeOff: 2}[P2PSettings{Mode: *s.P2PMode}.EffectiveMode()]
+	},
+	"p2p_public_dht": func(s RuntimeSettings) int { return boolRank(!*s.P2PPublicDHT) },
 }
 
 func boolRank(strict bool) int {

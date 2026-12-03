@@ -467,7 +467,24 @@ The LocalAI Assistant has the tools `get_p2p_status`, `list_p2p_devices`,
 ## Several frontends
 
 In [distributed mode]({{% relref "/administration/distributed-mode" %}}) each frontend
-has its own identity and its own P2P host. An invite names the frontend that
+has its own identity and its own P2P host.
+
+The mode (`p2p_mode`), `p2p_public_dht` and `p2p_bootstrap_peers` are cluster
+settings: a change through any frontend starts, stops or restarts the P2P host of
+every frontend. A frontend whose environment sets a stricter mode (for example
+`off`) or turns the public DHT off keeps that on its own host. The relays
+(`p2p_relays`, `p2p_relay_paired`), the relay service (`p2p_relay_mode`,
+`p2p_relay_rate_limit`) and `p2p_mdns` stay settings of each frontend.
+
+Each frontend needs its own identity key. The key is in
+`<data path>/p2p/identity.key` unless `--p2p-identity` names another file.
+Frontends that share a data path (one volume mounted by several replicas, which
+Files needs when there is no S3 storage) share that key and so one peer ID. A
+frontend that starts a host checks this in the database: when another frontend
+already runs that peer ID, it does not start P2P and the status of P2P says why.
+Only one frontend then runs P2P. To run P2P on every frontend, give each one its
+own `--p2p-identity`, on a disk of its own or at a path that differs per replica,
+and keep that file across restarts: paired devices know a frontend by its peer ID. An invite names the frontend that
 created it, so the device pairs with that frontend. Devices and invites are in the
 shared database, so every frontend lists them. When a frontend pairs or revokes a
 device, it tells the others over the message bus, and they reload their
