@@ -329,6 +329,15 @@ type Application struct {
 	// on this frontend, and startupClusterValues the values of all of them
 	// before runtime_settings.json: a key the cluster document does not
 	// hold takes that value, not the file's.
+	// clusterRuntimeReady is set once this frontend has seeded the cluster
+	// runtime document; until then a document is not applied or cached, so
+	// a failed seed leaves the frontend on its own settings and the next
+	// attempt offers them again. clusterRuntimeMu orders the applies.
+	clusterRuntimeReady atomic.Bool
+	clusterRuntimeMu    sync.Mutex
+	// seedRuntime replaces the seed of the cluster runtime document in
+	// tests; nil seeds the store.
+	seedRuntime          func(ctx context.Context, svc *clustersettings.Service, env, file config.RuntimeSettings) (bool, error)
 	startupClusterEnv    config.RuntimeSettings
 	startupClusterValues config.RuntimeSettings
 	// settingsHooks run with every settings change put into effect here.

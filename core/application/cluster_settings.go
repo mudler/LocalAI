@@ -98,6 +98,7 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 	firstJoin := !a.ApplicationConfig().HasClusterSettingsCache()
 	// What is in force now, so the first document applies only what it
 	// changes.
+	a.clusterRuntimeReady.Store(false)
 	a.clusterRuntimeApplied, _ = config.SplitClusterSettings(a.ApplicationConfig().ToRuntimeSettings())
 	a.clusterRuntimeApplied = a.withoutAddonOwnerSettings(a.clusterRuntimeApplied)
 	svc, err := clustersettings.New(ctx, clustersettings.Options{
@@ -114,7 +115,8 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		envCfg = a.ApplicationConfig()
 	}
 	if seeded, err := svc.Seed(ctx, config.EnvMemorySettings(envCfg), "env"); err != nil {
-		xlog.Warn("could not seed the cluster memory settings from the environment", "error", err)
+		_ = svc.Close()
+		return fmt.Errorf("seeding the cluster memory settings: %w", err)
 	} else if seeded {
 		xlog.Info("Stored this frontend's memory settings from the environment in the cluster settings")
 	}
@@ -122,12 +124,18 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		// No document yet: run the defaults, as every other frontend does.
 		a.applyClusterMemoryDocument(config.RuntimeSettings{})
 	}
-	a.seedClusterRuntimeSettings(ctx, svc, firstJoin)
-	if _, rev := svc.Runtime(); rev == 0 {
-		// No document yet: run the env values and defaults, as every
-		// other frontend does, not this frontend's file.
-		a.applyClusterRuntimeDocument(config.RuntimeSettings{})
+	if err := a.seedClusterRuntimeSettings(ctx, svc, firstJoin); err != nil {
+		// Nothing of the cluster document was applied or cached yet: the
+		// frontend keeps its own settings, and the next attempt offers
+		// them again.
+		_ = svc.Close()
+		return err
 	}
+	// Apply the document now (with no document yet, the env values and
+	// defaults, as every other frontend runs, not this frontend's file).
+	a.clusterRuntimeReady.Store(true)
+	doc, _ := svc.Runtime()
+	a.applyClusterRuntimeDocument(doc)
 	if ctx.Err() != nil {
 		// The frontend stopped while this attempt ran.
 		_ = svc.Close()
@@ -235,26 +243,47 @@ func (a *Application) UpdateMemorySettings(ctx context.Context, patch config.Run
 // to a version without cluster settings still finds them; in distributed
 // mode its cluster keys are ignored. A frontend has joined once it holds a
 // cache of the document: from then on the file is not offered again, or a
-// stricter value an administrator has since loosened in Settings would come
-// back at every restart.
-func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clustersettings.Service, firstJoin bool) {
+// stricter value an administrator has since loosened in Settings (or an API
+// key removed since) would come back at every restart. When the store holds
+// no document (a new or emptied database), a frontend that has joined
+// before offers its cache instead: the last document it applied.
+func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clustersettings.Service, firstJoin bool) error {
 	cfg := a.ApplicationConfig()
 	var file config.RuntimeSettings
-	if cfg.DynamicConfigsDir != "" && firstJoin {
+	switch {
+	case cfg.DynamicConfigsDir == "":
+	case firstJoin:
 		persisted, err := cfg.ReadPersistedSettings()
 		if err != nil {
-			xlog.Warn("could not read runtime_settings.json for the cluster settings", "error", err)
+			return fmt.Errorf("reading runtime_settings.json for the cluster settings: %w", err)
 		}
 		file, _ = config.SplitClusterSettings(persisted)
+	default:
+		if _, rev := svc.Runtime(); rev == 0 {
+			cached, err := cfg.ReadClusterSettingsCache()
+			if err != nil {
+				return fmt.Errorf("reading the cached cluster settings: %w", err)
+			}
+			file = cached
+			if !file.IsEmpty() {
+				xlog.Warn("The cluster settings are empty; offering the last cluster settings this frontend applied", "keys", file.SetKeys())
+			}
+		}
 	}
-	seeded, err := svc.SeedRuntime(ctx, a.withoutAddonOwnerSettings(a.startupClusterEnv), a.withoutAddonOwnerSettings(file), "frontend start")
+	seed := a.seedRuntime
+	if seed == nil {
+		seed = func(ctx context.Context, svc *clustersettings.Service, env, file config.RuntimeSettings) (bool, error) {
+			return svc.SeedRuntime(ctx, env, file, "frontend start")
+		}
+	}
+	seeded, err := seed(ctx, svc, a.withoutAddonOwnerSettings(a.startupClusterEnv), a.withoutAddonOwnerSettings(file))
 	if err != nil {
-		xlog.Warn("could not seed the cluster runtime settings", "error", err)
-		return
+		return fmt.Errorf("seeding the cluster runtime settings: %w", err)
 	}
 	if seeded {
 		xlog.Info("Stored this frontend's runtime settings in the cluster settings")
 	}
+	return nil
 }
 
 // applyClusterRuntimeDocument puts the cluster runtime document into effect
@@ -266,6 +295,12 @@ func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clust
 // value keeps that value here: the environment of a frontend is a floor the
 // cluster cannot lower.
 func (a *Application) applyClusterRuntimeDocument(doc config.RuntimeSettings) {
+	if !a.clusterRuntimeReady.Load() {
+		// Not seeded yet: StartClusterSettings applies the document then.
+		return
+	}
+	a.clusterRuntimeMu.Lock()
+	defer a.clusterRuntimeMu.Unlock()
 	effective := a.startupClusterValues
 	effective.MergeNonNil(doc)
 	effective = a.withoutAddonOwnerSettings(effective)

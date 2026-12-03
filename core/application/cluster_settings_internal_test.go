@@ -164,3 +164,85 @@ var _ = Describe("Cluster settings start", func() {
 		Expect(attempts.Load()).To(Equal(int32(3)))
 	})
 })
+
+// A seed that fails (the database goes away between the read and the
+// write) must not leave the frontend on the defaults: its file's API keys
+// would be dropped, and a cache written then would keep the file from being
+// offered again.
+var _ = Describe("Cluster settings seed", func() {
+	var (
+		ctx   context.Context
+		store *clustersettings.DBStore
+	)
+
+	BeforeEach(func() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(context.Background())
+		DeferCleanup(cancel)
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		store, err = clustersettings.NewDBStore(db)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	newApp := func(dir string) *Application {
+		st, err := system.GetSystemState(
+			system.WithModelPath(filepath.Join(dir, "models")),
+			system.WithBackendPath(filepath.Join(dir, "backends")),
+		)
+		Expect(err).ToNot(HaveOccurred())
+		app, err := New(config.WithContext(ctx), config.WithSystemState(st), config.WithDynamicConfigDir(dir))
+		Expect(err).ToNot(HaveOccurred())
+		app.ApplicationConfig().Distributed.Enabled = true
+		DeferCleanup(func() {
+			if cs := app.ClusterSettings(); cs != nil {
+				_ = cs.Close()
+			}
+		})
+		return app
+	}
+
+	It("keeps the file's settings and writes no cache when the seed fails, and seeds on the next attempt", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "runtime_settings.json"), []byte(`{"api_keys": ["sk-file"]}`), 0o600)).To(Succeed())
+		app := newApp(dir)
+		Expect(app.ApplicationConfig().ApiKeys).To(ContainElement("sk-file"))
+
+		var fail atomic.Bool
+		fail.Store(true)
+		app.seedRuntime = func(ctx context.Context, svc *clustersettings.Service, env, file config.RuntimeSettings) (bool, error) {
+			if fail.Load() {
+				return false, errors.New("the database went away")
+			}
+			return svc.SeedRuntime(ctx, env, file, "frontend start")
+		}
+		bus := testutil.NewFakeBus()
+		Expect(app.StartClusterSettings(ctx, bus, store)).ToNot(Succeed())
+		Expect(app.ClusterSettings()).To(BeNil())
+		Expect(app.ApplicationConfig().ApiKeys).To(ContainElement("sk-file"))
+		Expect(app.ApplicationConfig().HasClusterSettingsCache()).To(BeFalse())
+
+		fail.Store(false)
+		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
+		Expect(app.ApplicationConfig().ApiKeys).To(ContainElement("sk-file"))
+		doc, _ := app.ClusterSettings().Runtime()
+		Expect(*doc.ApiKeys).To(ConsistOf("sk-file"))
+	})
+
+	// A new or emptied store with a frontend that has joined before: the
+	// frontend offers its cache, the last document it applied, not its file
+	// (which may hold keys removed since).
+	It("seeds an empty store from the cache of a frontend that joined before", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "runtime_settings.json"), []byte(`{"api_keys": ["sk-revoked"]}`), 0o600)).To(Succeed())
+		cfg := config.NewApplicationConfig(config.WithDynamicConfigDir(dir))
+		Expect(cfg.WriteClusterSettingsCache(config.RuntimeSettings{ApiKeys: &[]string{"sk-cache"}, ChatsHostExec: new("off")})).To(Succeed())
+		app := newApp(dir)
+
+		Expect(app.StartClusterSettings(ctx, testutil.NewFakeBus(), store)).To(Succeed())
+		doc, _ := app.ClusterSettings().Runtime()
+		Expect(*doc.ApiKeys).To(ConsistOf("sk-cache"))
+		Expect(*doc.ChatsHostExec).To(Equal("off"))
+		Expect(app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-revoked"))
+	})
+})
