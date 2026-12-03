@@ -122,7 +122,7 @@ import { useHubAuth } from '../components/hub/useHubAuth'
 import { loadPhaseView, loadStatusPollEnabled } from '../utils/modelLoadPhase'
 import { formatDuration } from '../utils/uploadQueue'
 import { useLoadedModels } from '../hooks/useLoadedModels'
-import { withLoadedAliases } from '../utils/loadedAliases'
+import { servedModelId, withLoadedAliases } from '../utils/loadedAliases'
 import { copyToClipboard } from '../utils/clipboard'
 import { chatAddress, seqOfSearch } from '../utils/chatSearch'
 import Icon from '../components/Icon'
@@ -519,14 +519,16 @@ function ChatPage() {
         total: view.total,
       }
     }
-    const op = operations.find(o => o.taskType === 'staging' && o.name === model)
+    // Staging is listed under the model that serves the request.
+    const served = servedModelId(model, chatModels)
+    const op = operations.find(o => o.taskType === 'staging' && o.name === served)
     if (!op) return null
     return {
       label: op.nodeName ? t('streaming.transferringTo', { node: op.nodeName }) : t('streaming.transferring'),
       progress: op.progress || 0,
       detail: op.message || '',
     }
-  }, [operations, loadStatus, chat.running, model, t, i18n.language])
+  }, [operations, loadStatus, chat.running, model, chatModels, t, i18n.language])
 
   // Focus mode: once a conversation has a message we slim the surrounding
   // chrome (collapse the global app rail). Esc gives the user back the full
