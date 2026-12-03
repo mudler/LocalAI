@@ -70,15 +70,28 @@ var _ = Describe("Delegated host operations", func() {
 		}
 		Expect(part(`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}`).Validate()).To(Succeed())
 		Expect(part(`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}`).Validate()).To(Succeed())
+		// A shape the route cannot read is refused too.
+		Expect(part(`{"type":"image_url","image_url":"https://example.com/a.png"}`).Validate()).To(HaveOccurred())
+		// The content key in another case is the content too.
+		Expect(ChatRequest{Messages: []json.RawMessage{json.RawMessage(`{"role":"user","content":"hi","CONTENT":[{"type":"image_url","image_url":{"url":"https://example.com/a.png"}}]}`)}}.Validate()).To(HaveOccurred())
 		for _, p := range []string{
 			`{"type":"image_url","image_url":{"url":"https://example.com/a.png"}}`,
 			`{"type":"image_url","image_url":{"url":"http://10.0.0.1/a.png"}}`,
 			`{"type":"image","image_url":{"url":"HTTPS://example.com/a.png"}}`,
 			`{"type":"audio_url","audio_url":{"url":"http://example.com/a.wav"}}`,
 			`{"type":"video_url","video_url":{"url":"file:///etc/passwd"}}`,
-			`{"type":"image_url","image_url":"https://example.com/a.png"}`,
+			// Keys in another case, repeated keys, at each level: the
+			// route decodes them as encoding/json does.
+			`{"type":"image_url","IMAGE_URL":{"url":"https://example.com/a.png"}}`,
+			`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"},"Image_Url":{"url":"https://example.com/a.png"}}`,
+			`{"type":"image_url","Image_Url":{"url":"data:image/png;base64,AAAA"},"image_url":{"url":"https://example.com/a.png"}}`,
+			`{"type":"image_url","image_url":{"URL":"https://example.com/a.png"}}`,
+			`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","Url":"https://example.com/a.png"}}`,
+			`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"},"image_url":{"url":"https://example.com/a.png"}}`,
+			`{"TYPE":"Video_URL","Video_Url":{"uRl":"https://example.com/v.mp4"}}`,
+			`{"type":"text","audio_url":{"url":"https://example.com/a.wav"}}`,
 		} {
-			Expect(part(p).Validate()).To(MatchError(ContainSubstring("data:")), p)
+			Expect(part(p).Validate()).To(MatchError(Or(ContainSubstring("data:"), ContainSubstring("must be written"))), p)
 		}
 	})
 

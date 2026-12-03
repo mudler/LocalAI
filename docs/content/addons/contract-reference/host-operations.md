@@ -279,7 +279,9 @@ MCP prompts and resources, the assistant tools and the tools of add-ons stay
 off, whatever the request says. The `tools` of the request go to the model,
 and a tool call comes back to the add-on to run. An image, audio or video part
 must be a `data:` URL: the host fetches no address for an add-on, and any
-other URL is `bad_request`. A refusal of the route comes back as:
+other URL is `bad_request`. The host reads the parts as the chat route does,
+and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
+`video_url`, `url`) that is not written in lowercase. A refusal of the route comes back as:
 
 | The route answered | The add-on gets |
 |---|---|
