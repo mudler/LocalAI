@@ -59,6 +59,8 @@ An installed add-on isn't on in every chat. Switch it on in the **Tools** menu o
 
 Open the details of an add-on to see what it can do, its settings and its connections. An add-on that talks to a service, such as Gmail or Telegram, needs a connection. Each catalogue page says what its connection holds. For a service that uses an OAuth login, an administrator saves the client ID and secret once, and registers the redirect address with the service. Then each person signs in with their own account. The host keeps the tokens. The add-on never stores them.
 
+Some add-ons ask to act for you when you are not using them, for example to send you a message on one of your connections and read your answer, or to run a model for you. The details of such an add-on show **Your choices for this add-on**. Choose the connection and the model it may use, then **Save**. It sees only their names. Its model calls count against your usage and quota. **Stop** takes everything back at once. An add-on that asks for nothing does not show the section.
+
 ## First-run setup by an add-on
 
 An add-on can hold the setup page of a server, for example to ask for a key.

@@ -174,6 +174,123 @@ scope (today `connector.inbound`):
 Every other operation keeps all its checks. An operation cannot become inbound by
 a field of the request: the scope is part of its registration.
 
+### Delegated operations
+
+Some add-ons act for a person when nobody uses them: a nightly report that
+asks for approval, a watcher that summarizes what it found. Four operations
+let them do that for the person who chose to allow it. Their scope is
+`delegated`.
+
+| Operation | Risk word | Does |
+|---|---|---|
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, and the model. Needs a live request. |
+| `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection |
+| `connector.actions` | read | returns the answers to the actions of the add-on's messages, each once |
+| `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
+
+**The delegation.** The authority of a call is a record that the person makes
+in their own browser session: in the details of the add-on, under
+**Your choices for this add-on**, or with the routes below. It names one of
+the person's connections, one model, or both. The add-on never names the
+person, the connection or the owner. It names the delegation by an opaque ID
+(`dlg_` and 20 characters), which it learns with `delegation.get` while the
+person uses it, and stores for later.
+
+- **With a live request** of a person (a page or a tool call), the add-on may
+  leave out `delegation`: the host uses the caller's. An ID that is not the
+  caller's is refused.
+- **With no live request** the add-on must give the ID. The `operationId` is
+  any ID under which the host holds no request; a call of a paired client or
+  of a leased job counts as a background call too. At most 4 background calls
+  of one add-on run at once; a further one is refused with `conflict`.
+- **Each call checks again**: the grant of the operation, that the delegation
+  exists and was made for this add-on, and for `connector.notify` that its
+  owner is an active account that still holds the `connectors` feature and
+  that the delegated connection still belongs to that owner. `model.chat`
+  leaves the account checks to the chat route (below). `connector.actions`
+  names no delegation: it returns only the answers to this add-on's own
+  messages. An unknown
+  ID, the ID of another add-on or of another person, and a connection that
+  changed hands are all refused with `scope` (403) and the same words, so an
+  add-on cannot probe what exists.
+- **Revoke.** The person clears the choice (**Stop**, or
+  `DELETE /api/addons/{id}/delegation`): the ID stops working at the next
+  call, and a new choice gets a new ID. The administrator revokes the
+  operation on the Host access page, as for every operation.
+- An argument that names an owner, a user or an add-on is refused with
+  `bad_request` before the operation runs. There is no argument for the
+  connection, and `model`, when given, must equal the delegated model.
+
+**`connector.notify`** takes `text` (1 to 4000 characters, line breaks and
+tabs allowed, no other control character), `actions` (at most 4, each
+`{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
+differ as reply words) and `expiresInSeconds` (60 to 604800, default 86400). It
+answers `{delegation, notification, queued, buttons}`. `queued` is true when the
+connection was at its limit and the message waits. `buttons` says whether the
+platform shows the actions as buttons; otherwise the host adds one line with
+the words to reply. One delegation sends at most 30 messages an hour; the
+outbox limit of the connection applies on top. A connection that is off, has
+no notification chat, or was never chosen is refused with `conflict` and a
+message that says so.
+
+**`connector.actions`** takes `waitSeconds` (0 to 20, the call waits that long
+for a first answer) and `limit` (1 to 50, default 20). Each answer is
+`{notification, action, delegation, binding: {id, kind, name},
+sender: {id, name, username}, via, at}`, where `action` is the add-on's own ID
+of the action and `via` is `button` or `reply`. An answer is delivered once:
+a read marks it delivered, so a crash between the read and its use loses it.
+
+How an answer gets there: the host gives each action a button ID of its own,
+never the add-on's ID. A tap on it, or the reply word of its label, is taken
+only from a sender that the connection already accepts, only in the chat that
+got the message, and only before it expires. The first answer consumes the
+message, also when two frontends receive it. The host tells the sender
+"Got it: <label>"; a late or second answer hears that the action is no longer
+available. The host's own reply words (yes, cancel, the reminder words) win
+over an add-on's labels, and a reply word matches the newest open message of
+the add-on in that chat.
+
+**`model.chat`** takes `messages` (1 to 256, roles `system`, `user`,
+`assistant`, `tool`), and optionally `tools` (at most 64, of type `function`),
+`tool_choice`, `response_format` (`text`, `json_object` or `json_schema`),
+`max_tokens` (at most 32768), `temperature`, `top_p`, `stop` and `seed`, in the
+shapes of the OpenAI chat completion API. It answers
+`{delegation, model, message, finish_reason, usage}` with the first choice.
+The call goes through the chat route of the host as the person: their
+feature, model list, quota and usage log apply. A refusal of the route comes
+back as `bad_request` when the route answered 400 or 422, and as `conflict`
+with the route's words otherwise (an account that is off, a model the person
+may no longer use, a spent quota). No model chosen is `conflict`. Streaming is
+not offered.
+
+**Distributed mode.** The operations are registered where add-ons run, like
+`connector.inbound`. The delegations and the actions live in the account
+database that every frontend and the add-on owner share (without accounts,
+one file under the data path for the one local owner). A tap is handled by the
+frontend that receives it and is read by the add-on owner through the shared
+record, so no frontend-to-owner route is needed. The message goes through the
+connector manager that the owner keeps. On a dedicated add-on owner, which
+runs no models, `model.chat` is refused with `conflict`. The rate window of
+`connector.notify` is kept in memory on the process that runs the add-on: a
+restart starts it again.
+
+**Routes for the person.**
+
+| Route | Does |
+|---|---|
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings}`, where `asks` are the delegated operations the manifest asks for and `bindings` the caller's connections that can carry a message |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model}`; either may be empty, both empty clear it |
+| `DELETE /api/addons/{id}/delegation` | take everything back |
+
+A change needs the person's own browser session (`X-LocalAI-Confirm` set to the
+add-on ID), as for [user settings](#user-settings). The connection must be the
+caller's own and the model one the caller may use; an add-on that asks for none
+of the operations is `404`. No MCP tool maps to these routes. The apps list
+gives `delegable`, the delegated operations that the manifest asks for.
+
+The reference add-on `addons/internal/hostopsdemo` uses all four operations,
+and `tests/addons/delegatedflow` runs it end to end.
+
 ### System operations
 
 A System operation controls the instance itself, so it has a

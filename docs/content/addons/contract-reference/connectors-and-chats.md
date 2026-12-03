@@ -146,6 +146,14 @@ The host uses them today for reminders (snooze, later, skip, got it) and answers
 tap with no model turn. A tap on a button the host does not know gets a short
 answer and goes no further.
 
+An add-on can send a message with actions too, through
+[`connector.notify`]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}}).
+Its buttons carry IDs of the host, not of the add-on. The host takes a tap or a
+reply word on one of them, answers the sender with no model turn, and keeps the
+answer for the add-on that sent the message, which reads it with
+`connector.actions`. A connector add-on needs nothing new for this: it shows and
+reports the buttons as for the host's own.
+
 ### File abilities and limits
 
 The bytes of a file never travel inside the connector envelope: they move by a
