@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome, setTheme } from './home-fixtures.js'
+import { mockHome, noWellKnown, setTheme } from './home-fixtures.js'
 import { mockRecommended, recommendedAnswer } from './recommended-fixtures.js'
 
 // The product name is drawn with a coloured "AI" and the first-run guide shows
@@ -153,6 +153,9 @@ test.describe('Branding: an add-on layer', () => {
 
     test(`the sidebar has the name, logo and accent in ${theme}`, async ({ page }) => {
       await setTheme(page, theme)
+      // A theme in ui.json wins over the browser copy, and other specs write
+      // that file for the user all workers share.
+      await noWellKnown(page, 'ui')
       await brand(page, LAYER)
       await mockHome(page)
       await page.goto('/app')
