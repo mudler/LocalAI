@@ -588,6 +588,41 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(g.removed).To(Equal([]string{"sample"}))
 	})
 
+	It("deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rec := &recordSim{ids: map[string]bool{"sample": true}}
+		r.m.SetAddonRecords(rec)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+
+		rec.err = errors.New("store is down")
+		_, e = r.m.Submit(ctx, actor, LifecycleCommand{OperationID: "x1", AddonID: "sample", Action: "uninstall"})
+		Expect(e).To(HaveOccurred())
+		st, _ := r.m.Status(ctx, "sample")
+		Expect(st.Installed).To(BeTrue(), "the uninstall failed closed")
+
+		rec.err = nil
+		_, e = r.m.Submit(ctx, actor, LifecycleCommand{OperationID: "x2", AddonID: "sample", Action: "uninstall"})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(rec.deleted).To(Equal([]string{"sample"}))
+		Expect(rec.ids).To(BeEmpty())
+	})
+
+	It("deletes at reconcile the records of add-ons that are not installed", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		rec := &recordSim{ids: map[string]bool{"sample": true, "gone": true}}
+		r.m.SetAddonRecords(rec)
+		Expect(r.m.ReconcileGrants(ctx)).To(Succeed())
+		Expect(rec.deleted).To(Equal([]string{"gone"}))
+		Expect(rec.ids).To(HaveKey("sample"))
+	})
+
 	It("holds an upgrade that comes from another library or signer until it is approved", func() {
 		for _, change := range []string{"library", "signer"} {
 			r := newUpdateRig(false)
@@ -790,3 +825,27 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(e).NotTo(HaveOccurred(), "the add-on starts again once the operation is allowed")
 	})
 })
+
+// recordSim stands in for the host's records of add-ons.
+type recordSim struct {
+	ids     map[string]bool
+	deleted []string
+	err     error
+}
+
+func (r *recordSim) Addons(context.Context) ([]string, error) {
+	var out []string
+	for id := range r.ids {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func (r *recordSim) DeleteAddon(_ context.Context, id string) error {
+	if r.err != nil {
+		return r.err
+	}
+	delete(r.ids, id)
+	r.deleted = append(r.deleted, id)
+	return nil
+}

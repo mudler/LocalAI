@@ -202,6 +202,7 @@ type Manager struct {
 	grantsLocked atomic.Bool // set once at owner startup; never cleared
 	grantsMu     sync.Mutex
 	grants       GrantStore
+	records      AddonRecords
 	pending      map[string][]string
 	// completed holds the operations that completed; see OperationCompleted.
 	completed map[string]bool

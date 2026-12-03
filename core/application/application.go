@@ -1360,6 +1360,14 @@ func (a *Application) startAddons() error {
 	m.SetHostOps(a.applicationConfig.AddonHostOps)
 	m.SetAuthority(a.addonAuthority())
 	m.SetGrantStore(a.addonGrantStore)
+	// What people delegated to an add-on goes with its grants at uninstall.
+	if c.InstanceID == c.OwnerID {
+		if store, derr := a.AddonDelegationsStore(); derr == nil {
+			m.SetAddonRecords(store)
+		} else {
+			xlog.Warn("Add-on delegations are not removed at uninstall: the store cannot be opened", "error", derr)
+		}
+	}
 	a.openAddonCredentials(m, cat.Sources)
 	if c.InstanceID == c.OwnerID {
 		// Data recovery sits beside the manager: an upgrade of an add-on that
