@@ -59,7 +59,9 @@ An installed add-on isn't on in every chat. Switch it on in the **Tools** menu o
 
 Open the details of an add-on to see what it can do, its settings and its connections. An add-on that talks to a service, such as Gmail or Telegram, needs a connection. Each catalogue page says what its connection holds. For a service that uses an OAuth login, an administrator saves the client ID and secret once, and registers the redirect address with the service. Then each person signs in with their own account. The host keeps the tokens. The add-on never stores them.
 
-Some add-ons ask to act for you when you are not using them, for example to send you a message on one of your connections and read your answer, or to run a model for you. The details of such an add-on show **Your choices for this add-on**. Choose the connection and the model it may use, then **Save**. It sees only their names. Its model calls count against your usage and quota. **Stop** takes everything back at once. An add-on that asks for nothing does not show the section.
+Some add-ons ask to act for you when you are not using them, for example to send you a message on one of your connections and read your answer, or to run a model for you. The details of such an add-on show **Your choices for this add-on**. Choose the connection and the model it may use, then **Save**. It sees only their names. Its model calls count against your usage and quota.
+
+An add-on can also ask to run one of your saved agents. Choose the agent, then tick the tools its runs may use: only those run, and a tool you add to the agent later stays off until you tick it. The agent runs as you, with its own model and instructions, and treats what the add-on sends as data, not as your instructions. Its runs show in the agent's run history, where you can stop them. If you delete the agent, the add-on's runs are refused. **Stop** takes everything back at once. An add-on that asks for nothing does not show the section.
 
 ## First-run setup by an add-on
 

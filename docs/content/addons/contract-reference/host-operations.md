@@ -177,21 +177,24 @@ a field of the request: the scope is part of its registration.
 ### Delegated operations
 
 Some add-ons act for a person when nobody uses them: a nightly report that
-asks for approval, a watcher that summarizes what it found. Four operations
+asks for approval, a watcher that summarizes what it found. Six operations
 let them do that for the person who chose to allow it. Their scope is
 `delegated`.
 
 | Operation | Risk word | Does |
 |---|---|---|
-| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, and the model. Needs a live request. |
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, and the agent by name with the number of tools allowed. Needs a live request. |
 | `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
+| `agent.run` | runs jobs | starts a run of the delegated saved agent, as the person, with the tools the person allowed |
+| `agent.result` | read | reads the state and the final reply of a run that the delegation started |
 
 **The delegation.** The authority of a call is a record that the person makes
 in their own browser session: in the details of the add-on, under
 **Your choices for this add-on**, or with the routes below. It names one of
-the person's connections, one model, or both. The add-on never names the
+the person's connections, one model, one of the person's saved agents with
+the tools its runs may call, or any of them. The add-on never names the
 person, the connection or the owner. It names the delegation by an opaque ID
 (`dlg_` and 20 characters), which it learns with `delegation.get` while the
 person uses it, and stores for later.
@@ -218,7 +221,8 @@ person uses it, and stores for later.
   call, and a new choice gets a new ID. The administrator revokes the
   operation on the Host access page, as for every operation.
 - **Uninstall and deleted accounts.** An uninstall deletes the delegations of
-  the add-on and the answers it did not acknowledge, with its grants. If they
+  the add-on and the answers it did not acknowledge, with its grants. Runs
+  that are going end as usual and stay in the agent's run history. If they
   cannot be deleted, the uninstall fails and the add-on stays installed. A
   package installed later under the same ID starts with none. Deleting an
   account deletes its delegations and the actions of the messages sent to it.
@@ -293,6 +297,55 @@ and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
 
 No model chosen is `conflict`. Streaming is not offered.
 
+**`agent.run`** runs the saved agent that the person chose, with no live
+request. The run is an unattended run of the person, as a trigger run or an
+agent job: it uses the agent's own model, instructions, skills, tools and MCP
+servers, as in chat, and an edit of the agent applies to the next run. It
+shows in the agent's run history, where the person can read and stop it, and
+its model calls count against the person's usage and quota.
+
+- It takes `delegation`, `input` (text), `data` (a JSON object), `post` and
+  `waitSeconds` (0 to 20). `input` or `data` is required, and together they
+  are at most 8000 bytes. The agent gets them in a marked block that says they
+  are data from the add-on, not instructions from the person, as for the
+  payload of an event that starts a trigger.
+- It answers `{delegation, run, agent, status, reply, reason}`. `status` is
+  `running`, `done`, `failed` or `stopped`; `reply` is the final reply of the
+  agent; `reason` says why a run stopped. The call waits up to `waitSeconds`
+  for the end. A longer run is read with **`agent.result`**, which takes
+  `delegation`, `run` and `waitSeconds` and gives the same answer. A run of
+  another delegation, or a chat that is not such a run, is `scope`.
+- **Tools.** The person sees the agent's tools when they choose the agent,
+  and ticks the ones its runs may call. Only those are offered to the model,
+  and each one checks the delegation again when it is called, so a tool that
+  the person takes back does not run, also in a run that is going. A tool that
+  the agent gains later is off until the person ticks it. A tool the agent
+  itself does not have cannot be ticked. Sub-agents, loops and the tool
+  search are never offered in these runs; the tools the search would load are
+  listed one by one instead. The act policy of unattended runs still applies
+  on top: an allowed tool that spends, sends or changes something also needs
+  the agent's act grant, as for an agent job. A run cannot change the
+  delegation, the grants, the triggers or the agent.
+- **Post.** With `post: true` the host sends the final reply of a run that is
+  `done` to the notification chat of the delegated connection. The call is
+  refused with `conflict` when there is no such connection or it cannot carry
+  a message. The host reads the delegation again when the reply is ready, so
+  a delegation that was taken back or changed gets no message. The reply
+  counts against the 30 messages an hour of `connector.notify` and is cut to
+  4000 characters.
+- **Limits.** One delegation starts at most 20 runs an hour and has at most 2
+  running at once; a further start is `conflict`. A run is stopped at the run
+  limit of triggers (the runtime setting `chats_trigger_run_limit`, 15
+  minutes by default) and
+  its model steps are bounded as in chat.
+- **Refusals.** No agent chosen, an agent that was deleted or is no longer
+  the person's own, and a process that runs no chats are `conflict` with a
+  sentence that says which. An owner that no longer holds the `agents`
+  feature is `scope`.
+- **Not offered.** An add-on cannot give the run tools of its own: the tools
+  of a run are the agent's, and the tools of add-ons come from installed
+  manifests only. An add-on that needs a tool call back uses `model.chat`.
+
 **Distributed mode.** The operations are registered where add-ons run, like
 `connector.inbound`. The delegations and the actions live in the account
 database that every frontend and the add-on owner share (without accounts,
@@ -304,21 +357,30 @@ runs no models, `model.chat` is refused with `conflict`. The rate window of
 `connector.notify` is kept in memory on the process that runs the add-on: a
 restart starts it again.
 
+`agent.run` behaves as a trigger run: the process that handles the call
+creates the run, and a chat worker takes the turns, so any frontend can read
+it with `agent.result`. On a dedicated add-on owner, which runs no chats, it
+is refused with `conflict`. The 20 runs an hour and 2 at once are counted in
+memory on the process that runs the add-on, like the rate window of
+`connector.notify`.
+
 **Routes for the person.**
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings}`, where `asks` are the delegated operations the manifest asks for and `bindings` the caller's connections that can carry a message |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model}`; either may be empty, both empty clear it |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, agents, toolChoices, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent) |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools}`; each may be empty, all empty clear it. The write replaces the whole delegation |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 
 A change needs the person's own browser session (`X-LocalAI-Confirm` set to the
 add-on ID), as for [user settings](#user-settings). The connection must be the
-caller's own and the model one the caller may use; an add-on that asks for none
+caller's own, the model one the caller may use, the agent one of the caller's
+own saved agents (not one shared with them) and each tool one that the agent
+has; an add-on that asks for none
 of the operations is `404`. No MCP tool maps to these routes. The apps list
 gives `delegable`, the delegated operations that the manifest asks for.
 
-The reference add-on `addons/internal/hostopsdemo` uses all four operations,
+The reference add-on `addons/internal/hostopsdemo` uses all six operations,
 and `tests/addons/delegatedflow` runs it end to end.
 
 ### System operations
