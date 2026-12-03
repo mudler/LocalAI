@@ -95,8 +95,10 @@ type addonRuns struct {
 }
 
 func (s *Service) addonRunLimit() time.Duration {
-	if s.d.AddonRunLimit > 0 {
-		return s.d.AddonRunLimit
+	if s.d.AddonRunLimit != nil {
+		if d := s.d.AddonRunLimit(); d > 0 {
+			return d
+		}
 	}
 	return DefaultRunLimit
 }

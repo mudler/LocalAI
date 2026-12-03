@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import { apiUrl } from '../../utils/basePath'
 import { modelsApi } from '../../utils/api'
-import { asksFor, bindingNote, delegationRequest } from '../../addons/delegationCalls'
+import { allowedTools, asksFor, bindingNote, delegationRequest } from '../../addons/delegationCalls'
 
 async function send(call) {
   const r = delegationRequest(call)
@@ -24,26 +24,31 @@ async function send(call) {
 
 // The choices a person makes for an add-on that asks to act for them: one of
 // their connections, which the add-on may message and whose answers it may
-// read, and one model it may run for them. The server keeps the choice per
+// read, one model it may run for them, and one of their saved agents it may
+// run with the tools they allow. The server keeps the choice per
 // person and checks it at every call of the add-on; Stop takes it back.
 export default function AddonDelegation({ app }) {
   const { t } = useTranslation('addons')
   const asks = asksFor(app.delegable)
-  const bindingId = useId(), modelId = useId()
+  const bindingId = useId(), modelId = useId(), agentId = useId()
   const [view, setView] = useState(null)
   const [models, setModels] = useState([])
-  const [draft, setDraft] = useState({ binding: '', model: '' })
+  const [draft, setDraft] = useState({ binding: '', model: '', agent: '', agentTools: [] })
+  // The tools of the agent in the draft, read when the person picks another.
+  const [choices, setChoices] = useState({ agent: '', tools: [] })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
 
   const take = useCallback((v) => {
     setView(v)
-    setDraft({ binding: v?.binding || '', model: v?.model || '' })
+    const agent = v?.agentGone ? '' : (v?.agent || '')
+    setDraft({ binding: v?.binding || '', model: v?.model || '', agent, agentTools: agent ? allowedTools(v?.toolChoices, v?.agentTools) : [] })
+    setChoices({ agent, tools: agent ? (v?.toolChoices || []) : [] })
   }, [])
 
   useEffect(() => {
-    if (!asks.connection && !asks.model) return () => {}
+    if (!asks.connection && !asks.model && !asks.agent) return () => {}
     let live = true
     setError('')
     send({ op: 'get', addonId: app.id })
@@ -55,9 +60,24 @@ export default function AddonDelegation({ app }) {
         .catch(() => { if (live) setModels([]) })
     }
     return () => { live = false }
-  }, [app.id, asks.connection, asks.model, take, t])
+  }, [app.id, asks.connection, asks.model, asks.agent, take, t])
 
-  if (!asks.connection && !asks.model) return null
+  if (!asks.connection && !asks.model && !asks.agent) return null
+
+  const pickAgent = async (agent) => {
+    setDraft(d => ({ ...d, agent, agentTools: [] }))
+    setChoices({ agent, tools: [] })
+    if (!agent) return
+    try {
+      const v = await send({ op: 'get', addonId: app.id, agent })
+      setChoices(c => c.agent === agent ? { agent, tools: v?.toolChoices || [] } : c)
+    } catch (_e) {
+      setError(t('delegation.loadFailed'))
+    }
+  }
+  const toggleTool = (tool, on) => setDraft(d => ({
+    ...d, agentTools: on ? [...new Set([...d.agentTools, tool])].sort() : d.agentTools.filter(x => x !== tool),
+  }))
 
   const run = async (call) => {
     setBusy(true); setError(''); setSaved(false)
@@ -74,7 +94,11 @@ export default function AddonDelegation({ app }) {
   const bindings = view?.bindings || []
   const chosen = bindings.find(b => b.id === draft.binding)
   const note = bindingNote(chosen)
-  const changed = view && (draft.binding !== (view.binding || '') || draft.model !== (view.model || ''))
+  const agents = view?.agents || []
+  const keptTools = view?.agentGone ? [] : allowedTools(view?.toolChoices, view?.agentTools)
+  const changed = view && (draft.binding !== (view.binding || '') || draft.model !== (view.model || '') ||
+    draft.agent !== (view.agentGone ? '' : (view.agent || '')) || draft.agentTools.join('\n') !== keptTools.join('\n') ||
+    (view.agentTools || []).length !== keptTools.length)
   const modelChoices = draft.model && !models.includes(draft.model) ? [draft.model, ...models] : models
 
   return (
@@ -100,6 +124,31 @@ export default function AddonDelegation({ app }) {
             {modelChoices.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
           <p className="ao-quiet">{t('delegation.modelNote')}</p>
+        </div>
+      )}
+      {asks.agent && (
+        <div className="ao-field">
+          <label htmlFor={agentId}>{t('delegation.agent')}</label>
+          <select id={agentId} className="dk-select" value={draft.agent} disabled={busy || !view} onChange={(e) => pickAgent(e.target.value)} data-testid="delegation-agent">
+            <option value="">{t('delegation.none')}</option>
+            {agents.map(a => <option key={a.id} value={a.id}>{a.name || a.id}</option>)}
+          </select>
+          {view && agents.length === 0 && <p className="ao-quiet">{t('delegation.noAgents')}</p>}
+          {view?.agentGone && <p className="ao-quiet" data-testid="delegation-agent-gone">{t('delegation.agentGone')}</p>}
+          {draft.agent && (
+            <fieldset className="ao-field ao-tools" data-testid="delegation-agent-tools">
+              <legend>{t('delegation.agentTools')}</legend>
+              <p className="ao-quiet">{t('delegation.agentToolsNote')}</p>
+              {choices.agent === draft.agent && choices.tools.length === 0 && <p className="ao-quiet">{t('delegation.noTools')}</p>}
+              {choices.agent === draft.agent && choices.tools.map(tool => (
+                <label key={tool}>
+                  <input type="checkbox" className="dk-check" checked={draft.agentTools.includes(tool)} disabled={busy} onChange={(e) => toggleTool(tool, e.target.checked)} data-testid={`delegation-tool-${tool}`} />
+                  {' '}<code>{tool}</code>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <p className="ao-quiet">{t('delegation.agentNote')}</p>
         </div>
       )}
       {error && <Callout tone="error" role="alert" className="ao-callout" testId="delegation-error">{error}</Callout>}

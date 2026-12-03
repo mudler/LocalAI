@@ -43,7 +43,9 @@ var _ = Describe("an agent run that an add-on started", func() {
 				p.Tools = append([]string(nil), p.Tools...)
 				return p, true, nil
 			}
-			d.AddonRunLimit = limit
+			if limit > 0 {
+				d.AddonRunLimit = func() time.Duration { return limit }
+			}
 		}, lookupFn())
 		return x
 	}

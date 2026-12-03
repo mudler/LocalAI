@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { asksFor, bindingNote, delegationRequest } from '../../src/addons/delegationCalls.js'
+import { allowedTools, asksFor, bindingNote, delegationRequest } from '../../src/addons/delegationCalls.js'
 
 test('delegation: a read is a GET of the add-on\'s own route', () => {
   assert.deepEqual(delegationRequest({ op: 'get', addonId: 'notes' }), {
@@ -12,23 +12,24 @@ test('delegation: a change carries the own-session confirmation naming the add-o
   const r = delegationRequest({ op: 'set', addonId: 'notes', binding: 'b1', model: 'm1' })
   assert.equal(r.method, 'PUT')
   assert.equal(r.headers['X-LocalAI-Confirm'], 'notes')
-  assert.deepEqual(r.body, { binding: 'b1', model: 'm1' })
+  assert.deepEqual(r.body, { binding: 'b1', model: 'm1', agent: '', agentTools: [] })
   const c = delegationRequest({ op: 'clear', addonId: 'notes' })
   assert.equal(c.method, 'DELETE')
   assert.equal(c.headers['X-LocalAI-Confirm'], 'notes')
-  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes' }).body, { binding: '', model: '' })
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes' }).body, { binding: '', model: '', agent: '', agentTools: [] })
 })
 
 test('delegation: a malformed call is refused before it is sent', () => {
-  for (const call of [{ op: 'get', addonId: '../x' }, { op: 'get' }, { op: 'grant', addonId: 'notes' }, { op: 'set', addonId: 'notes', model: 'm'.repeat(256) }]) {
+  for (const call of [{ op: 'get', addonId: '../x' }, { op: 'get' }, { op: 'grant', addonId: 'notes' }, { op: 'set', addonId: 'notes', model: 'm'.repeat(256) }, { op: 'set', addonId: 'notes', agentTools: ['web_search'] }, { op: 'set', addonId: 'notes', agent: 'a', agentTools: [''] }]) {
     assert.throws(() => delegationRequest(call), TypeError, JSON.stringify(call))
   }
 })
 
 test('delegation: the choices follow what the manifest asks for', () => {
-  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false })
-  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true })
-  assert.deepEqual(asksFor(undefined), { connection: false, model: false })
+  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false })
+  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false })
+  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true })
+  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false })
 })
 
 test('delegation: a connection that cannot carry a message says why', () => {
@@ -36,4 +37,15 @@ test('delegation: a connection that cannot carry a message says why', () => {
   assert.equal(bindingNote({ enabled: true, notifyChat: false }), 'noChat')
   assert.equal(bindingNote({ enabled: true, notifyChat: true }), '')
   assert.equal(bindingNote(undefined), '')
+})
+
+test('delegation: an agent goes with only the tools chosen for it, sorted and once', () => {
+  const r = delegationRequest({ op: 'set', addonId: 'notes', agent: 'ag1', agentTools: ['web_search', 'crm_lookup', 'web_search'] })
+  assert.deepEqual(r.body, { binding: '', model: '', agent: 'ag1', agentTools: ['crm_lookup', 'web_search'] })
+  assert.equal(delegationRequest({ op: 'get', addonId: 'notes', agent: 'a b' }).path, '/api/addons/notes/delegation?agent=a%20b')
+})
+
+test('delegation: a tool the agent no longer has is not kept, and a new one is off', () => {
+  assert.deepEqual(allowedTools(['a', 'b', 'new'], ['b', 'gone', 'a']), ['a', 'b'])
+  assert.deepEqual(allowedTools(undefined, ['a']), [])
 })

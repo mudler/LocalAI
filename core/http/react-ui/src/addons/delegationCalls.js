@@ -1,12 +1,13 @@
 // The requests behind the "Your choices" section of an add-on's details: the
-// connection and the model that the person delegates to one add-on, for the
-// delegated host operations (connector.notify, connector.actions,
-// model.chat). A change carries the own-session confirmation header, which
+// connection, the model and the saved agent with its allowed tools that the
+// person delegates to one add-on, for the delegated host operations
+// (connector.notify, connector.actions, model.chat, agent.run). A change carries the own-session confirmation header, which
 // only a same-origin fetch of this page can set; a tool or an API key cannot.
 //
 // No React and no network: the node unit tests drive it directly.
 
 const ADDON = /^[a-z][a-z0-9-]{0,63}$/
+const MAX_TOOLS = 256
 
 const need = (ok, what) => { if (!ok) throw new TypeError(what) }
 const name = (v) => v === undefined || v === null ? '' : String(v)
@@ -20,12 +21,19 @@ export function delegationRequest(call) {
   const json = { Accept: 'application/json' }
   const confirm = { ...json, 'Content-Type': 'application/json', 'X-LocalAI-Confirm': addonId }
   switch (op) {
-    case 'get':
-      return { method: 'GET', path, headers: json }
+    case 'get': {
+      // agent asks for the tools of one of the person's agents.
+      const agent = name(call.agent)
+      need(agent.length <= 64, 'The choice is too long')
+      return { method: 'GET', path: agent ? `${path}?agent=${encodeURIComponent(agent)}` : path, headers: json }
+    }
     case 'set': {
-      const binding = name(call.binding), model = name(call.model)
-      need(binding.length <= 128 && model.length <= 255, 'The choice is too long')
-      return { method: 'PUT', path, headers: confirm, body: { binding, model } }
+      const binding = name(call.binding), model = name(call.model), agent = name(call.agent)
+      need(binding.length <= 128 && model.length <= 255 && agent.length <= 64, 'The choice is too long')
+      const tools = Array.isArray(call.agentTools) ? call.agentTools.map(name) : []
+      need(tools.length <= MAX_TOOLS && tools.every(x => x && x.length <= 128), 'The tools are not valid')
+      need(agent || tools.length === 0, 'Tools are chosen for an agent')
+      return { method: 'PUT', path, headers: confirm, body: { binding, model, agent, agentTools: agent ? [...new Set(tools)].sort() : [] } }
     }
     case 'clear':
       return { method: 'DELETE', path, headers: confirm }
@@ -34,13 +42,21 @@ export function delegationRequest(call) {
 }
 
 // asksFor tells which choices an add-on asks for: a connection (to message the
-// person and read the answers) and a model.
+// person and read the answers), a model and an agent.
 export function asksFor(delegable) {
   const list = Array.isArray(delegable) ? delegable : []
   return {
     connection: list.includes('connector.notify') || list.includes('connector.actions'),
     model: list.includes('model.chat'),
+    agent: list.includes('agent.run'),
   }
+}
+
+// allowedTools keeps the allowed tools that the agent still has, sorted: a
+// tool the agent lost cannot be allowed, and a tool it gained is off.
+export function allowedTools(choices, allowed) {
+  const have = new Set(Array.isArray(choices) ? choices : [])
+  return [...new Set((Array.isArray(allowed) ? allowed : []).filter(x => have.has(x)))].sort()
 }
 
 // bindingNote says why a chosen connection cannot carry a message now, or ''.

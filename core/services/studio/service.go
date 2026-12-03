@@ -103,9 +103,9 @@ type Deps struct {
 	// agent runs (see addonrun.go), by delegation ID. ok is false when the
 	// delegation is gone. Nil: an add-on run has no tool.
 	AddonRunPolicy func(ctx context.Context, owner, delegationID string) (AddonRunPolicy, bool, error)
-	// AddonRunLimit bounds an agent run that an add-on started. Zero:
-	// DefaultRunLimit.
-	AddonRunLimit time.Duration
+	// AddonRunLimit bounds an agent run that an add-on started, read at each
+	// run so a runtime change applies. Nil or zero: DefaultRunLimit.
+	AddonRunLimit func() time.Duration
 	// Connectors holds the MCP servers the users defined. Nil: none.
 	Connectors ConnectorTools
 	// MCPConnectors is the same service with its management calls, for the
