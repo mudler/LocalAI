@@ -55,6 +55,24 @@ func (s *LoadCancelService) Cancel(ctx context.Context, ref LoadJobRef) (LoadCan
 	return s.cancel(ctx, ref, "cancelled by an administrator", true)
 }
 
+// CancelListed cancels the attempt named by generation under whichever of
+// names it is listed. A caller that cannot tell which model serves a request,
+// as for a failover chain, passes every candidate. Only the attempt with that
+// generation is cancelled; when none of names has it, the result is gone.
+// names must not be empty.
+func (s *LoadCancelService) CancelListed(ctx context.Context, names []string, generation string) (LoadCancelResult, error) {
+	for _, name := range names {
+		job, err := s.Registry.GetLoadJobByRef(ctx, LoadJobRef{TrackingKey: name, Generation: generation})
+		if err != nil {
+			return LoadCancelResult{}, err
+		}
+		if job != nil {
+			return s.Cancel(ctx, job.Ref())
+		}
+	}
+	return s.Cancel(ctx, LoadJobRef{TrackingKey: names[0], Generation: generation})
+}
+
 func (s *LoadCancelService) cancel(ctx context.Context, ref LoadJobRef, reason string, byAdmin bool) (LoadCancelResult, error) {
 	outcome, job, err := s.Registry.cancelLoadJob(ctx, ref, reason, byAdmin)
 	if err != nil {

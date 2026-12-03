@@ -283,7 +283,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// exactly the client that needs it.
 	// Resolved per request, not at registration: distributed services are wired
 	// during startup and a snapshot taken here could be nil forever.
-	router.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(cl, func() nodes.LoadJobStore {
+	router.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(cl, app.FailoverManager(), func() nodes.LoadJobStore {
 		if d := app.Distributed(); d != nil && d.Registry != nil {
 			return d.Registry
 		}

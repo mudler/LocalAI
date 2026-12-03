@@ -162,6 +162,36 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 		Expect(post(e, "m:latest", cancelBody("no-such-job")).Code).To(Equal(http.StatusOK))
 	})
 
+	It("cancels the load of a failover chain's target", func() {
+		dir := GinkgoT().TempDir()
+		for name, yaml := range map[string]string{
+			"first":  "name: first\nbackend: llama-cpp\n",
+			"second": "name: second\nbackend: llama-cpp\n",
+			"chain":  "name: chain\nfailover:\n  targets:\n    - model: first\n    - model: second\n",
+		} {
+			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(yaml), 0o600)).To(Succeed())
+		}
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir)).To(Succeed())
+		e := echo.New()
+		e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(loader, service, known))
+		other := placed("first")
+		job := placed("second")
+
+		rec := post(e, "chain", cancelBody(job.Generation))
+
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var body schema.ModelLoadCancelResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		Expect(body.State).To(Equal("stopped"))
+		Expect(sender.stops).To(HaveLen(1))
+		Expect(sender.stops[0].ModelName).To(Equal("second"))
+		// The load of the other target is left alone.
+		current, err := registry.GetLoadJobByRef(ctx, other.Ref())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(current.CancelRequested).To(BeFalse())
+	})
+
 	It("answers the matrix: stopped, gone, unknown", func() {
 		e := serve(func(id string) bool { return id != "unknown" })
 		job := placed("m")
@@ -323,7 +353,7 @@ var _ = Describe("ModelLoadStatusEndpoint activity", func() {
 		Expect(err).ToNot(HaveOccurred())
 		ctx := context.Background()
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(nil, func() nodes.LoadJobStore { return registry }, nil))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(nil, nil, func() nodes.LoadJobStore { return registry }, nil))
 		get := func(model string) (int, schema.ModelLoadingStatus) {
 			rec := httptest.NewRecorder()
 			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/models/"+model+"/load-status", nil))
@@ -354,7 +384,7 @@ var _ = Describe("ModelLoadStatusEndpoint activity", func() {
 
 	It("fails closed with 503 when the job table cannot be read", func() {
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(nil, func() nodes.LoadJobStore { return brokenStore{} }, nil))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(nil, nil, func() nodes.LoadJobStore { return brokenStore{} }, nil))
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/models/m/load-status", nil))
 		Expect(rec.Code).To(Equal(http.StatusServiceUnavailable))

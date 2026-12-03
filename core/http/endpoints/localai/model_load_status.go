@@ -7,6 +7,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"gorm.io/gorm"
 )
@@ -27,11 +28,14 @@ import (
 // model that serves the request. The allowlist is checked against the
 // requested name, before the alias is resolved, as on the inference path. A
 // ":latest" suffix is ignored for the lookup but not for the allowlist, also as
-// on the inference path. cl may be nil, and then no name is treated as an
-// alias.
+// on the inference path. cl may be nil, and then no name is treated as an alias
+// or a chain.
+//
+// A failover chain reports the load of its targets, or of its pinned target.
+// fm may be nil, and then no chain is pinned.
 //
 // @Summary Report the progress of an in-flight model load.
-// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. For a model alias, the response is the load of the target model and `model` names the target; the allowlist applies to the requested name. A `:latest` suffix is ignored for the lookup, as for inference. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
+// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. For a model alias, the response is the load of the target model and `model` names the target; the allowlist applies to the requested name. For a failover chain, the response is the load of the chain target that is furthest along (of the pinned target when the chain is pinned) and `model` names it. A `:latest` suffix is ignored for the lookup, as for inference. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
 // @Tags models
 // @Produce json
 // @Param id path string true "Model ID"
@@ -39,7 +43,7 @@ import (
 // @Failure 404 {object} schema.ErrorResponse "No load is running for this model"
 // @Failure 503 {object} schema.ErrorResponse "The job table could not be read"
 // @Router /api/models/{id}/load-status [get]
-func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, loadJobs func() nodes.LoadJobStore, authDB func() *gorm.DB) echo.HandlerFunc {
+func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, fm *failover.Manager, loadJobs func() nodes.LoadJobStore, authDB func() *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		modelID := c.Param("id")
 		if modelID == "" {
@@ -72,11 +76,17 @@ func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, loadJobs func() nodes
 			return c.JSON(http.StatusNotFound, notLoading)
 		}
 
-		servedID := cl.ServedModelName(modelID)
-
-		// A model may load on several nodes at once; report the load that is
-		// furthest along.
-		jobs, err := store.ListLoadJobs(c.Request().Context(), servedID)
+		// A model may load on several nodes at once, and a failover chain on
+		// several targets; report the load that is furthest along.
+		var jobs []nodes.ModelLoadJob
+		var err error
+		for _, name := range loadStatusNames(cl, fm, modelID) {
+			var found []nodes.ModelLoadJob
+			if found, err = store.ListLoadJobs(c.Request().Context(), name); err != nil {
+				break
+			}
+			jobs = append(jobs, found...)
+		}
 		job := nodes.MostAdvancedLoadJob(jobs)
 		if err != nil {
 			// Fail closed: a database error must not read as "no load is
@@ -90,4 +100,21 @@ func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, loadJobs func() nodes
 		}
 		return c.JSON(http.StatusOK, nodes.LoadingStatus(job))
 	}
+}
+
+// loadStatusNames returns the models whose loads answer for modelID. A pinned
+// failover chain serves from its pinned target only. Otherwise any target of a
+// chain can take the request, so all of them count.
+func loadStatusNames(cl *config.ModelConfigLoader, fm *failover.Manager, modelID string) []string {
+	served := cl.ServedModelName(modelID)
+	if cl != nil && fm != nil {
+		// Ask the manager about chains only: for an unknown chain name it
+		// reads every config again, and this route is polled.
+		if cfg, ok := cl.GetModelConfig(served); ok && cfg.IsFailover() {
+			if st, ok := fm.ChainStatus(served); ok && st.Pinned != nil {
+				return cl.ServingModelNames(*st.Pinned)
+			}
+		}
+	}
+	return cl.ServingModelNames(served)
 }

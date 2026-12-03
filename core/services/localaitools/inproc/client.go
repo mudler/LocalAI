@@ -1941,7 +1941,7 @@ func (c *Client) CancelModelLoad(ctx context.Context, model, jobID string) (loca
 	svc := &nodes.LoadCancelService{Registry: c.NodeRegistry, Stopper: c.LoadStopper}
 	// Jobs are listed under the model that serves the request, as for the
 	// endpoint.
-	out, err := svc.Cancel(ctx, nodes.LoadJobRef{TrackingKey: c.ConfigLoader.ServedModelName(model), Generation: jobID})
+	out, err := svc.CancelListed(ctx, append(c.ConfigLoader.ServingModelNames(model), model), jobID)
 	if errors.Is(err, nodes.ErrLoadCancelConflict) {
 		return result, fmt.Errorf("a different load attempt is current (job_id %s); read load-status again", out.CurrentJobID)
 	}

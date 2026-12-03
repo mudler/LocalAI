@@ -25,11 +25,12 @@ import (
 // An alias cancels the load of its target, because jobs are listed under the
 // model that serves the request. job_id still has to match, so only the attempt
 // the caller saw is cancelled. The load is shared: every name that is served by
-// the target waits for it. cl may be nil, and then no name is treated as an
-// alias.
+// the target waits for it. For a failover chain, the attempt named by job_id is
+// cancelled under whichever target has it; the chain may then try its next
+// target. cl may be nil, and then no name is treated as an alias or a chain.
 //
 // @Summary Cancel one distributed model load.
-// @Description Cancels the load attempt named by `job_id` and stops its remote work. 200 means the attempt is gone or the worker confirmed the stop. 202 means the cancel is recorded and the stop is pending; the model is released after `retry_after` seconds regardless. 409 means a different attempt replaced it on its node and carries its `current_job_id`. For a model alias, the load of the target model is cancelled, also for requests that use the target or another alias of it. Repeating the call is safe and does not extend the hold.
+// @Description Cancels the load attempt named by `job_id` and stops its remote work. 200 means the attempt is gone or the worker confirmed the stop. 202 means the cancel is recorded and the stop is pending; the model is released after `retry_after` seconds regardless. 409 means a different attempt replaced it on its node and carries its `current_job_id`. For a model alias, the load of the target model is cancelled, also for requests that use the target or another alias of it. For a failover chain, the attempt is cancelled under whichever target has it. Repeating the call is safe and does not extend the hold.
 // @Tags models
 // @Accept json
 // @Produce json
@@ -65,9 +66,10 @@ func ModelLoadCancelEndpoint(cl *config.ModelConfigLoader, service func() *nodes
 			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "no distributed loads on this server"))
 		}
 
-		servedID := cl.ServedModelName(model)
-
-		result, err := svc.Cancel(c.Request().Context(), nodes.LoadJobRef{TrackingKey: servedID, Generation: req.JobID})
+		// The name as sent comes last: a load listed under it started before
+		// its config became an alias or a chain.
+		names := append(cl.ServingModelNames(model), model)
+		result, err := svc.CancelListed(c.Request().Context(), names, req.JobID)
 		if errors.Is(err, nodes.ErrLoadCancelConflict) {
 			return c.JSON(http.StatusConflict, schema.ModelLoadCancelResponse{Model: model, JobID: req.JobID, State: "conflict", CurrentJobID: result.CurrentJobID})
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"gorm.io/gorm"
@@ -32,6 +33,9 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			"big-model":      "name: big-model\nbackend: llama-cpp\n",
 			"big-alias":      "name: big-alias\nalias: big-model\n",
 			"dangling-alias": "name: dangling-alias\nalias: gone-model\n",
+			"small-model":    "name: small-model\nbackend: llama-cpp\n",
+			"chain":          "name: chain\nfailover:\n  targets:\n    - model: small-model\n    - model: big-alias\n",
+			"chain-alias":    "name: chain-alias\nalias: chain\n",
 		} {
 			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(body), 0o600)).To(Succeed())
 		}
@@ -41,7 +45,7 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 
 	get := func(store func() nodes.LoadJobStore, modelID string) *httptest.ResponseRecorder {
 		e := echo.New()
-		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(loader, store, nil))
+		e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(loader, nil, store, nil))
 		req := httptest.NewRequest(http.MethodGet, "/api/models/"+modelID+"/load-status", nil)
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, req)
@@ -119,6 +123,40 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			}
 		})
 
+		// A chain request is served, and loaded, under one of its targets.
+		It("reports the load of a failover chain's target", func() {
+			_, claimed, err := registry.ClaimLoadJobOn(context.Background(), "big-model", "", "replica-a")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(claimed).To(BeTrue())
+
+			for _, name := range []string{"chain", "chain-alias"} {
+				rec := get(store(registry), name)
+				Expect(rec.Code).To(Equal(http.StatusOK), name)
+				var status schema.ModelLoadingStatus
+				Expect(json.Unmarshal(rec.Body.Bytes(), &status)).To(Succeed())
+				Expect(status.Model).To(Equal("big-model"), name)
+			}
+		})
+
+		It("reports only the pinned target of a pinned chain", func() {
+			_, claimed, err := registry.ClaimLoadJobOn(context.Background(), "big-model", "", "replica-a")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(claimed).To(BeTrue())
+			fm := failover.New(loader)
+			Expect(fm.Pin("chain", "small-model")).To(Succeed())
+			e := echo.New()
+			e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(loader, fm, store(registry), nil))
+			serve := func() int {
+				rec := httptest.NewRecorder()
+				e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/models/chain/load-status", nil))
+				return rec.Code
+			}
+
+			Expect(serve()).To(Equal(http.StatusNotFound))
+			Expect(fm.Pin("chain", "big-alias")).To(Succeed())
+			Expect(serve()).To(Equal(http.StatusOK))
+		})
+
 		It("404s for an alias whose target does not exist", func() {
 			rec := get(store(registry), "dangling-alias")
 			Expect(rec.Code).To(Equal(http.StatusNotFound))
@@ -175,7 +213,7 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 				e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 					return func(c echo.Context) error { c.Set("auth_user", user); return next(c) }
 				})
-				e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(loader, store(registry), func() *gorm.DB { return authDB }))
+				e.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(loader, nil, store(registry), func() *gorm.DB { return authDB }))
 				req := httptest.NewRequest(http.MethodGet, "/api/models/"+modelID+"/load-status", nil)
 				rec := httptest.NewRecorder()
 				e.ServeHTTP(rec, req)
@@ -212,6 +250,15 @@ var _ = Describe("ModelLoadStatusEndpoint", func() {
 			It("checks the allowlist against the name with its tag", func() {
 				rec := getAs(newUser("untagged-only", "big-model"), "big-model:latest")
 				Expect(rec.Code).To(Equal(http.StatusNotFound))
+			})
+
+			// As on the inference path: the allowlist names the chain, not
+			// its targets.
+			It("applies the allowlist to the chain name", func() {
+				Expect(getAs(newUser("chain-allowed", "chain"), "chain").Code).To(Equal(http.StatusOK))
+				rec := getAs(newUser("member-only", "big-model"), "chain")
+				Expect(rec.Code).To(Equal(http.StatusNotFound))
+				Expect(rec.Body.String()).ToNot(ContainSubstring("big-model"))
 			})
 
 			It("answers a user not allowed to use the model as for an unknown model", func() {

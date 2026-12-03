@@ -680,6 +680,28 @@ func (bcl *ModelConfigLoader) ServedModelName(name string) string {
 	return served
 }
 
+// ServingModelNames returns every model that can serve a request for name:
+// ServedModelName or, when that is a failover chain, the chain's targets in
+// chain order with aliases resolved. Which target a request gets is decided
+// at run time, so per-model state of a chain request can be under any of them.
+// The result is never empty.
+func (bcl *ModelConfigLoader) ServingModelNames(name string) []string {
+	served := bcl.ServedModelName(name)
+	if bcl == nil {
+		return []string{served}
+	}
+	cfg, exists := bcl.GetModelConfig(served)
+	if !exists || !cfg.IsFailover() || len(cfg.Failover.Targets) == 0 {
+		return []string{served}
+	}
+	names := make([]string, 0, len(cfg.Failover.Targets))
+	for _, t := range cfg.Failover.Targets {
+		target, _ := bcl.ResolveAliasName(t.Model)
+		names = append(names, target)
+	}
+	return names
+}
+
 // ResolveAliasName maps a model name to the name of the model that actually
 // serves it: an alias resolves to its target, anything else resolves to
 // itself. The second return reports whether name was an alias.
