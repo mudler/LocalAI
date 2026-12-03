@@ -310,21 +310,34 @@ its model calls count against the person's usage and quota.
   are data from the add-on, not instructions from the person, as for the
   payload of an event that starts a trigger.
 - It answers `{delegation, run, agent, status, reply, reason}`. `status` is
-  `running`, `done`, `failed` or `stopped`; `reply` is the final reply of the
-  agent; `reason` says why a run stopped. The call waits up to `waitSeconds`
+  `running`, `done`, `failed` or `stopped`; `reply` is the last reply of the
+  agent in the run's own turn; `reason` says why a run stopped. The run is a
+  chat that the person can open and go on with: what the agent answers to the
+  person later is not part of the result, and once the person wrote, the run
+  reads as ended. The call waits up to `waitSeconds`
   for the end. A longer run is read with **`agent.result`**, which takes
   `delegation`, `run` and `waitSeconds` and gives the same answer. A run of
   another delegation, or a chat that is not such a run, is `scope`.
 - **Tools.** The person sees the agent's tools when they choose the agent,
-  and ticks the ones its runs may call. Only those are offered to the model,
-  and each one checks the delegation again when it is called, so a tool that
-  the person takes back does not run, also in a run that is going. A tool that
-  the agent gains later is off until the person ticks it. A tool the agent
+  and ticks the ones its runs may call. A tool that may write, send or spend
+  (any tool that is not known to only read) is marked and starts unticked.
+  Only the ticked tools are offered to the model, and each one checks the
+  delegation again when it is called, so a tool that the person takes back
+  does not run, also in a run that is going. A tool that the agent gains later
+  is off until the person ticks it. Each ticked tool is kept with who serves it
+  (the model's MCP servers and their configuration, an MCP connector, an
+  add-on or the host) and a digest of its name, description and schema. A tool
+  whose source or definition changed since, such as another server that now
+  serves the same name, is off until the person confirms the choice again. A tool the agent
   itself does not have cannot be ticked. Sub-agents, loops and the tool
   search are never offered in these runs; the tools the search would load are
   listed one by one instead. The act policy of unattended runs still applies
   on top: an allowed tool that spends, sends or changes something also needs
-  the agent's act grant, as for an agent job. A run cannot change the
+  the agent's act grant, as for an agent job. The grants are those the agent
+  held when the person chose, at most: a grant that the agent gains later is
+  not held in these runs until the person confirms again. The model calls of
+  a run run no server tool of their own: the MCP servers of a model with
+  `mcp.auto` are not contacted, so only the ticked tools run. A run cannot change the
   delegation, the grants, the triggers or the agent.
 - **Post.** With `post: true` the host sends the final reply of a run that is
   `done` to the notification chat of the delegated connection. The call is
@@ -334,7 +347,10 @@ its model calls count against the person's usage and quota.
   counts against the 30 messages an hour of `connector.notify` and is cut to
   4000 characters.
 - **Limits.** One delegation starts at most 20 runs an hour and has at most 2
-  running at once; a further start is `conflict`. A run is stopped at the run
+  running at once; a further start is `conflict`. The runs at once are counted
+  from the record of the runs, so a run keeps its place until it has ended,
+  also across a restart; when they cannot be counted, the start is
+  `conflict`. A run is stopped at the run
   limit of triggers (the runtime setting `chats_trigger_run_limit`, 15
   minutes by default) and
   its model steps are bounded as in chat.
@@ -360,15 +376,15 @@ restart starts it again.
 `agent.run` behaves as a trigger run: the process that handles the call
 creates the run, and a chat worker takes the turns, so any frontend can read
 it with `agent.result`. On a dedicated add-on owner, which runs no chats, it
-is refused with `conflict`. The 20 runs an hour and 2 at once are counted in
-memory on the process that runs the add-on, like the rate window of
-`connector.notify`.
+is refused with `conflict`. The 20 runs an hour are counted in memory on the
+process that runs the add-on, like the rate window of `connector.notify`; the
+2 at once are counted from the shared record of the runs.
 
 **Routes for the person.**
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, agents, toolChoices, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent) |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes}`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it |
 | `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools}`; each may be empty, all empty clear it. The write replaces the whole delegation |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 
