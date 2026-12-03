@@ -156,10 +156,14 @@ func notifyText(s string) bool {
 	return true
 }
 
-// ActionsRequest is the argument object of ConnectorActionsOp.
+// ActionsRequest is the argument object of ConnectorActionsOp. Ack names
+// the messages (their notification IDs) whose answers the add-on has handled:
+// those answers are not returned again. An answer that is not acknowledged is
+// returned by every call until it is.
 type ActionsRequest struct {
-	WaitSeconds int `json:"waitSeconds,omitempty"`
-	Limit       int `json:"limit,omitempty"`
+	WaitSeconds int      `json:"waitSeconds,omitempty"`
+	Limit       int      `json:"limit,omitempty"`
+	Ack         []string `json:"ack,omitempty"`
 }
 
 // Validate checks the request and fills the default limit.
@@ -172,6 +176,14 @@ func (r *ActionsRequest) Validate() error {
 		r.Limit = DefaultActionsLimit
 	case r.Limit < 1 || r.Limit > MaxActionsLimit:
 		return fmt.Errorf("limit must be 1 to %d", MaxActionsLimit)
+	}
+	if len(r.Ack) > MaxActionsLimit {
+		return fmt.Errorf("ack: at most %d", MaxActionsLimit)
+	}
+	for _, n := range r.Ack {
+		if n == "" || len(n) > 40 || !notifyActionID.MatchString(n) {
+			return errors.New("ack: each must be a notification ID")
+		}
 	}
 	return nil
 }

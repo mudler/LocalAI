@@ -65,11 +65,17 @@ func (s *FileStore) save() error {
 }
 
 // change runs f on a copy of the state and keeps it only when it was saved.
-func (s *FileStore) change(f func(st *fileState) error) error {
+// f reports whether it changed anything; the file is written only then, so a
+// poll that finds nothing does not rewrite it.
+func (s *FileStore) change(f func(st *fileState) (bool, error)) error {
 	prev := fileState{Delegations: slices.Clone(s.st.Delegations), Actions: slices.Clone(s.st.Actions)}
-	if err := f(&s.st); err != nil {
+	changed, err := f(&s.st)
+	if err != nil {
 		s.st = prev
 		return err
+	}
+	if !changed {
+		return nil
 	}
 	if err := s.save(); err != nil {
 		s.st = prev
@@ -104,7 +110,7 @@ func (s *FileStore) Put(_ context.Context, userID, addonID, binding, model strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out Delegation
-	err := s.change(func(st *fileState) error {
+	err := s.change(func(st *fileState) (bool, error) {
 		i := slices.IndexFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
 		if i < 0 {
 			st.Delegations = append(st.Delegations, Delegation{ID: NewID(), UserID: userID, AddonID: addonID})
@@ -113,7 +119,7 @@ func (s *FileStore) Put(_ context.Context, userID, addonID, binding, model strin
 		d := &st.Delegations[i]
 		d.Binding, d.Model, d.UpdatedAt = binding, model, now.UTC()
 		out = *d
-		return nil
+		return true, nil
 	})
 	return out, err
 }
@@ -121,18 +127,19 @@ func (s *FileStore) Put(_ context.Context, userID, addonID, binding, model strin
 func (s *FileStore) Delete(_ context.Context, userID, addonID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.change(func(st *fileState) error {
+	return s.change(func(st *fileState) (bool, error) {
+		n := len(st.Delegations)
 		st.Delegations = slices.DeleteFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
-		return nil
+		return len(st.Delegations) != n, nil
 	})
 }
 
 func (s *FileStore) AddActions(_ context.Context, actions []Action) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.change(func(st *fileState) error {
+	return s.change(func(st *fileState) (bool, error) {
 		st.Actions = append(st.Actions, actions...)
-		return nil
+		return len(actions) > 0, nil
 	})
 }
 
@@ -165,15 +172,15 @@ func (s *FileStore) Consume(_ context.Context, token string, who Sender, via str
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	won := false
-	err := s.change(func(st *fileState) error {
+	err := s.change(func(st *fileState) (bool, error) {
 		i := slices.IndexFunc(st.Actions, func(a Action) bool { return a.Token == token })
 		if i < 0 {
-			return nil
+			return false, nil
 		}
 		n := st.Actions[i].Notification
 		for _, a := range st.Actions {
 			if a.Notification == n && (a.ConsumedAt != nil || !a.ExpiresAt.After(now)) {
-				return nil
+				return false, nil
 			}
 		}
 		at := now.UTC()
@@ -185,47 +192,90 @@ func (s *FileStore) Consume(_ context.Context, token string, who Sender, via str
 		a := &st.Actions[i]
 		a.Via, a.SenderID, a.SenderName, a.SenderUsername = via, who.ID, who.Name, who.Username
 		won = true
-		return nil
+		return true, nil
 	})
 	return won, err
 }
 
-func (s *FileStore) Deliver(_ context.Context, addonID string, limit int, now time.Time) ([]Action, error) {
+func (s *FileStore) Pending(_ context.Context, addonID string, limit int) ([]Action, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []Action
-	err := s.change(func(st *fileState) error {
-		var idx []int
-		for i, a := range st.Actions {
-			if a.AddonID == addonID && a.Via != "" && a.DeliveredAt == nil {
-				idx = append(idx, i)
-			}
+	for _, a := range s.st.Actions {
+		if a.AddonID == addonID && a.Via != "" && a.DeliveredAt == nil {
+			out = append(out, a)
 		}
-		slices.SortFunc(idx, func(x, y int) int { return st.Actions[x].ConsumedAt.Compare(*st.Actions[y].ConsumedAt) })
-		at := now.UTC()
-		for _, i := range idx {
-			if len(out) == limit {
-				break
-			}
-			st.Actions[i].DeliveredAt = &at
-			out = append(out, st.Actions[i])
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+	}
+	slices.SortStableFunc(out, func(x, y Action) int { return x.ConsumedAt.Compare(*y.ConsumedAt) })
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
+}
+
+func (s *FileStore) Ack(_ context.Context, addonID string, notifications []string, now time.Time) error {
+	if len(notifications) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		at, changed := now.UTC(), false
+		for i := range st.Actions {
+			a := &st.Actions[i]
+			if a.AddonID == addonID && a.Via != "" && a.DeliveredAt == nil && slices.Contains(notifications, a.Notification) {
+				a.DeliveredAt, changed = &at, true
+			}
+		}
+		return changed, nil
+	})
+}
+
+func (s *FileStore) DeleteNotification(_ context.Context, notification string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		n := len(st.Actions)
+		st.Actions = slices.DeleteFunc(st.Actions, func(a Action) bool { return a.Notification == notification })
+		return len(st.Actions) != n, nil
+	})
+}
+
+func (s *FileStore) Addons(_ context.Context) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for _, d := range s.st.Delegations {
+		ids = append(ids, d.AddonID)
+	}
+	for _, a := range s.st.Actions {
+		ids = append(ids, a.AddonID)
+	}
+	return uniq(ids), nil
+}
+
+func (s *FileStore) DeleteAddon(_ context.Context, addonID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		n, m := len(st.Delegations), len(st.Actions)
+		st.Delegations = slices.DeleteFunc(st.Delegations, func(d Delegation) bool { return d.AddonID == addonID })
+		st.Actions = slices.DeleteFunc(st.Actions, func(a Action) bool { return a.AddonID == addonID })
+		return len(st.Delegations) != n || len(st.Actions) != m, nil
+	})
 }
 
 func (s *FileStore) Sweep(_ context.Context, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cut := now.Add(-sweepAfter)
-	return s.change(func(st *fileState) error {
+	cut, unread := now.Add(-sweepAfter), now.Add(-unreadAfter)
+	return s.change(func(st *fileState) (bool, error) {
+		n := len(st.Actions)
 		st.Actions = slices.DeleteFunc(st.Actions, func(a Action) bool {
-			return a.ExpiresAt.Before(cut) || (a.DeliveredAt != nil && a.DeliveredAt.Before(cut))
+			return (a.Via == "" && a.ExpiresAt.Before(cut)) ||
+				(a.DeliveredAt != nil && a.DeliveredAt.Before(cut)) ||
+				(a.Via != "" && a.ConsumedAt != nil && a.ConsumedAt.Before(unread))
 		})
-		return nil
+		return len(st.Actions) != n, nil
 	})
 }

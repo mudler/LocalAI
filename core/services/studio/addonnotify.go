@@ -43,8 +43,10 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 // PostAddonMessage sends the message of an add-on to the notification chat of
 // a binding, through the outbox, so the limit of the binding applies. The
 // actions are buttons on a kind that shows them; on any other kind the
-// message ends with the words to reply with, in the language of the binding.
-func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction) (queued bool, err error) {
+// message ends with the words to reply with, each a label and code, in the
+// language of the binding. onFail runs when a queued message could not be
+// sent in the end; it may be nil.
+func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, onFail func()) (queued bool, err error) {
 	b, err := c.o.Store.GetBinding(ctx, bindingID)
 	if err != nil || !b.Enabled || b.NotifyChat == "" || b.CredentialsOnly() {
 		return false, ErrBindingOff
@@ -53,12 +55,15 @@ func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text strin
 	if len(actions) > 0 {
 		words := make([]string, len(actions))
 		for i, a := range actions {
-			words[i] = a.Label
+			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
 		hint = c.voice(ctx, b, "", b.NotifyChat).T("addon_action.hint", "words", strings.Join(words, ", "))
 	}
 	return c.Post(ctx, Post{Binding: b.ID, Chat: b.NotifyChat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
 		c.log.Warn("studio: could not send a queued add-on message", "binding", b.ID, "error", err)
+		if onFail != nil {
+			onFail()
+		}
 	}})
 }
 
@@ -90,6 +95,11 @@ func (c *Connectors) answerAddonWord(ctx context.Context, b connectors.Binding, 
 	if store == nil || m.Action != "" {
 		return false
 	}
+	// A kind with buttons takes taps only: a reply there is a message to the
+	// agent.
+	if k := c.kindOf(ctx, b); k != nil && k.Actions {
+		return false
+	}
 	w := contract.ReplyWord(m.Text)
 	if w == "" || len(w) > 160 {
 		return false
@@ -111,7 +121,9 @@ func (c *Connectors) answerAddonWord(ctx context.Context, b connectors.Binding, 
 // already accepted by the allowlist of the binding.
 func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, a delegations.Action, via string, v hostmsg.Voice) string {
 	store := c.o.AddonActions
-	if a.Binding != b.ID || a.UserID != b.Owner {
+	// The answer must come from the chat that got the message, on the
+	// binding that sent it.
+	if a.Binding != b.ID || a.UserID != b.Owner || a.Chat != m.Chat {
 		return v.T("addon_action.gone")
 	}
 	// The person may have taken the binding away from the add-on, or cleared

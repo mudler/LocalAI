@@ -19,6 +19,7 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -39,7 +40,9 @@ func (Delegation) TableName() string { return "addon_delegations" }
 
 // Action is one action of a message an add-on sent. The actions of one
 // message share Notification, and one answer consumes them all. The answered
-// one gets Via and the sender; the add-on reads it once (DeliveredAt).
+// one gets Via and the sender. The add-on reads it until it acknowledges it
+// (DeliveredAt). Word is the reply that answers it on a kind without buttons:
+// the label and the code of the message. It is empty on a kind with buttons.
 type Action struct {
 	Token          string `gorm:"primaryKey;size:40"`
 	Notification   string `gorm:"size:40;index"`
@@ -99,16 +102,34 @@ type Store interface {
 	// the answer. It is false when the message was answered already or the
 	// action expired: only one answer counts, whichever frontend took it.
 	Consume(ctx context.Context, token string, s Sender, via string, now time.Time) (bool, error)
-	// Deliver returns the answered actions of an add-on that it has not read
-	// yet, oldest first, and marks them read. Each is returned once.
-	Deliver(ctx context.Context, addonID string, limit int, now time.Time) ([]Action, error)
-	// Sweep removes actions that expired a day ago, and read answers.
+	// Pending returns the answered actions of an add-on that it has not
+	// acknowledged, oldest first. It changes nothing: an answer is returned
+	// again until the add-on acknowledges it, so a read that never reached
+	// the add-on loses nothing.
+	Pending(ctx context.Context, addonID string, limit int) ([]Action, error)
+	// Ack marks the answers of these messages of the add-on as read. A
+	// message of another add-on, or one with no answer, is skipped.
+	Ack(ctx context.Context, addonID string, notifications []string, now time.Time) error
+	// DeleteNotification removes the actions of one message, such as one the
+	// connection could not take.
+	DeleteNotification(ctx context.Context, notification string) error
+	// Addons lists the add-ons that have a delegation or an action.
+	Addons(ctx context.Context) ([]string, error)
+	// DeleteAddon removes the delegations and the actions of an add-on, for
+	// an uninstall: a package installed later under the same ID gets none.
+	DeleteAddon(ctx context.Context, addonID string) error
+	// Sweep removes the actions that nobody chose a day after they expired,
+	// the acknowledged answers a day after, and an answer nobody acknowledged
+	// a week after it was given.
 	Sweep(ctx context.Context, now time.Time) error
 }
 
 // sweepAfter is how long an expired action stays, so that a late tap gets
 // "no longer available" instead of silence.
 const sweepAfter = 24 * time.Hour
+
+// unreadAfter is how long an answer the add-on never acknowledged stays.
+const unreadAfter = 7 * 24 * time.Hour
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 
@@ -123,3 +144,23 @@ func NewID() string { return "dlg_" + random(13)[:20] }
 
 // NewToken returns a new random token for an action or a message.
 func NewToken() string { return random(15) }
+
+// uniq sorts ids and drops repeats.
+func uniq(ids []string) []string {
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+// codeAlphabet leaves out the letters and digits that look alike.
+const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+// NewCode returns the reply code of a message: four characters that a person
+// types after the label, as for the host's own confirmations.
+func NewCode() string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	for i := range b {
+		b[i] = codeAlphabet[int(b[i])%len(codeAlphabet)]
+	}
+	return string(b)
+}

@@ -119,30 +119,65 @@ func (s *GormStore) Consume(ctx context.Context, token string, who Sender, via s
 	return won, err
 }
 
-func (s *GormStore) Deliver(ctx context.Context, addonID string, limit int, now time.Time) ([]Action, error) {
+func (s *GormStore) Pending(ctx context.Context, addonID string, limit int) ([]Action, error) {
 	var rows []Action
 	if err := s.db.WithContext(ctx).Where("addon_id = ? AND via <> '' AND delivered_at IS NULL", addonID).
 		Order("consumed_at ASC").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	at := now.UTC()
-	out := rows[:0]
-	for _, r := range rows {
-		res := s.db.WithContext(ctx).Model(&Action{}).Where("token = ? AND delivered_at IS NULL", r.Token).Update("delivered_at", at)
-		if res.Error != nil {
-			return out, fmt.Errorf("%w: %w", ErrUnavailable, res.Error)
-		}
-		if res.RowsAffected == 1 {
-			r.DeliveredAt = &at
-			out = append(out, r)
-		}
+	return rows, nil
+}
+
+func (s *GormStore) Ack(ctx context.Context, addonID string, notifications []string, now time.Time) error {
+	if len(notifications) == 0 {
+		return nil
 	}
-	return out, nil
+	// One statement: the answers are marked together or not at all.
+	if err := s.db.WithContext(ctx).Model(&Action{}).
+		Where("addon_id = ? AND notification IN ? AND via <> '' AND delivered_at IS NULL", addonID, notifications).
+		Update("delivered_at", now.UTC()).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
+
+func (s *GormStore) DeleteNotification(ctx context.Context, notification string) error {
+	if err := s.db.WithContext(ctx).Where("notification = ?", notification).Delete(&Action{}).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
+
+func (s *GormStore) Addons(ctx context.Context) ([]string, error) {
+	var a, b []string
+	db := s.db.WithContext(ctx)
+	if err := db.Model(&Delegation{}).Distinct().Pluck("addon_id", &a).Error; err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	if err := db.Model(&Action{}).Distinct().Pluck("addon_id", &b).Error; err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return uniq(append(a, b...)), nil
+}
+
+func (s *GormStore) DeleteAddon(ctx context.Context, addonID string) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("addon_id = ?", addonID).Delete(&Delegation{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("addon_id = ?", addonID).Delete(&Action{}).Error
+	})
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
 }
 
 func (s *GormStore) Sweep(ctx context.Context, now time.Time) error {
-	cut := now.UTC().Add(-sweepAfter)
-	if err := s.db.WithContext(ctx).Where("expires_at < ? OR (delivered_at IS NOT NULL AND delivered_at < ?)", cut, cut).Delete(&Action{}).Error; err != nil {
+	cut, unread := now.UTC().Add(-sweepAfter), now.UTC().Add(-unreadAfter)
+	if err := s.db.WithContext(ctx).Where(
+		"(via = '' AND expires_at < ?) OR (delivered_at IS NOT NULL AND delivered_at < ?) OR (via <> '' AND consumed_at < ?)",
+		cut, cut, unread).Delete(&Action{}).Error; err != nil {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	return nil

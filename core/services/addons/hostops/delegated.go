@@ -45,6 +45,13 @@ type NotifyPost struct {
 	// Actions carry the host's IDs (contract.DelegatedActionsPrefix and a
 	// token) and the add-on's labels. A kind without buttons gets the words.
 	Actions []contract.MessageAction
+	// Code is the reply code of the message on a kind without buttons: the
+	// person answers with a label and this code, such as "Publish K7Q2", so
+	// an ordinary message to the agent is never taken for an answer.
+	Code string
+	// Notification is the ID of the message. The poster removes its
+	// actions (Store.DeleteNotification) when a queued message fails.
+	Notification string
 }
 
 // DelegatedHost is what the delegated operations need from the host. Every
@@ -248,13 +255,22 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 	}
 	notification := delegations.NewToken()
-	post := NotifyPost{Binding: b, Text: req.Text}
+	post := NotifyPost{Binding: b, Text: req.Text, Notification: notification}
 	if len(req.Actions) > 0 {
+		if !b.Buttons {
+			post.Code = delegations.NewCode()
+		}
 		rows := make([]delegations.Action, 0, len(req.Actions))
 		for _, a := range req.Actions {
 			tok := delegations.NewToken()
+			// A kind with buttons takes taps only. Without buttons the
+			// answer is the label and the code of this message.
+			word := ""
+			if post.Code != "" {
+				word = contract.ReplyWord(a.Label + " " + post.Code)
+			}
 			rows = append(rows, delegations.Action{Token: tok, Notification: notification, AddonID: c.AddonID, Delegation: d.ID, UserID: d.UserID,
-				Binding: b.ID, Chat: b.NotifyChat, Action: a.ID, Label: a.Label, Word: contract.ReplyWord(a.Label),
+				Binding: b.ID, Chat: b.NotifyChat, Action: a.ID, Label: a.Label, Word: word,
 				CreatedAt: now.UTC(), ExpiresAt: now.UTC().Add(time.Duration(req.ExpiresInSeconds) * time.Second)})
 			post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + tok, Label: a.Label})
 		}
@@ -268,6 +284,12 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	}
 	queued, err := h.Post(ctx, post)
 	if err != nil {
+		if len(req.Actions) > 0 {
+			// Nobody saw the message: its actions must not take an answer.
+			if derr := h.Store.DeleteNotification(ctx, notification); derr != nil {
+				xlog.Warn("add-on actions: could not remove the actions of a message that was not sent", "error", derr)
+			}
+		}
 		return nil, err
 	}
 	xlog.Info("add-on notification sent", "addon", c.AddonID, "binding", b.ID, "actions", len(req.Actions), "queued", queued)
@@ -282,9 +304,13 @@ func (h *DelegatedHost) actions(ctx context.Context, c Call) (json.RawMessage, e
 	if err := req.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrBadRequest, err.Error())
 	}
+	// The acknowledged answers go first, so they are not returned again.
+	if err := h.Store.Ack(ctx, c.AddonID, req.Ack, h.now()); err != nil {
+		return nil, err
+	}
 	deadline := h.now().Add(time.Duration(req.WaitSeconds) * time.Second)
 	for {
-		rows, err := h.Store.Deliver(ctx, c.AddonID, req.Limit, h.now())
+		rows, err := h.Store.Pending(ctx, c.AddonID, req.Limit)
 		if err != nil {
 			return nil, err
 		}

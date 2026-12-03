@@ -90,7 +90,15 @@ func (a *Application) RegisterAddonDelegated() error {
 			if c == nil {
 				return false, hostops.Refusal("connectors are off on this server")
 			}
-			queued, err := c.PostAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions)
+			onFail := func() {
+				if len(p.Actions) == 0 {
+					return
+				}
+				if err := store.DeleteNotification(context.Background(), p.Notification); err != nil {
+					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
+				}
+			}
+			queued, err := c.PostAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, onFail)
 			switch {
 			case errors.Is(err, studio.ErrBindingOff):
 				return false, hostops.Refusal("the chosen connection is turned off")

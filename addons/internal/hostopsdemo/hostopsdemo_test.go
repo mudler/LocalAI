@@ -21,6 +21,7 @@ type fakeHost struct {
 	calls  []string
 	ops    map[string]string
 	refuse string
+	acks   [][]string
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -41,6 +42,10 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 	case contract.ConnectorNotifyOp:
 		res = contract.NotifyResult{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Notification: "n1"}
 	case contract.ConnectorActionsOp:
+		var req contract.ActionsRequest
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &req)
+		h.acks = append(h.acks, req.Ack)
 		res = contract.ActionsResult{Actions: []contract.ActionEvent{{Notification: "n1", Action: "hold", Via: "button"}}}
 	case contract.ModelChatOp:
 		var req contract.ChatRequest
@@ -86,7 +91,9 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		st := done(r)
 		Expect(st["refusals"]).To(BeNil())
 		Expect(st["chat"]).NotTo(BeNil())
-		Expect(h.calls).To(Equal([]string{contract.DelegationGetOp, contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.ModelChatOp}))
+		Expect(h.calls).To(Equal([]string{contract.DelegationGetOp, contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.ModelChatOp, contract.ConnectorActionsOp}))
+		// The answer is acknowledged only after the work it asked for.
+		Expect(h.acks).To(Equal([][]string{nil, {"n1"}}))
 		for _, op := range []string{contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.ModelChatOp} {
 			Expect(strings.HasPrefix(h.ops[op], "bg")).To(BeTrue(), op)
 		}

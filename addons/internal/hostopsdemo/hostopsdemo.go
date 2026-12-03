@@ -200,4 +200,11 @@ func (r *Runtime) cycle(delegation string) {
 	r.mu.Lock()
 	r.st.Chat = &chat
 	r.mu.Unlock()
+
+	// The answer is handled: acknowledge it, or the next read returns it
+	// again. An add-on that stops before this gets the answer again, so the
+	// work it does for an answer must be safe to repeat.
+	if err := r.host.Do(ctx, backgroundID(), contract.ConnectorActionsOp, contract.ActionsRequest{Ack: []string{answer.Notification}}, &contract.ActionsResult{}); err != nil {
+		r.refused(contract.ConnectorActionsOp, err)
+	}
 }

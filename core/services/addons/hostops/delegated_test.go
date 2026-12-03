@@ -28,6 +28,7 @@ type delegatedFixture struct {
 	denied   map[string]bool
 	mu       sync.Mutex
 	posts    []NotifyPost
+	failed   []NotifyPost
 	bodies   [][]byte
 }
 
@@ -38,6 +39,8 @@ func newDelegatedFixture() *delegatedFixture {
 			"b-bob":   {ID: "b-bob", Owner: "bob", Kind: "slack", Name: "Bob's bot", NotifyChat: "C1", Enabled: true},
 			"b-off":   {ID: "b-off", Owner: "ann", Kind: "telegram", Name: "Off", NotifyChat: "100"},
 			"b-quiet": {ID: "b-quiet", Owner: "ann", Kind: "telegram", Name: "No chat", Enabled: true},
+			"b-sms":   {ID: "b-sms", Owner: "ann", Kind: "sms", Name: "Phone", NotifyChat: "+1", Enabled: true},
+			"b-down":  {ID: "b-down", Owner: "ann", Kind: "sms", Name: "Down", NotifyChat: "+2", Enabled: true},
 		}}
 	var err error
 	f.store, err = delegations.NewFileStore("")
@@ -55,6 +58,12 @@ func newDelegatedFixture() *delegatedFixture {
 			return b, nil
 		},
 		Post: func(_ context.Context, p NotifyPost) (bool, error) {
+			if p.Binding.ID == "b-down" {
+				f.mu.Lock()
+				f.failed = append(f.failed, p)
+				f.mu.Unlock()
+				return false, Refusal("the chosen connection is turned off")
+			}
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.posts = append(f.posts, p)
@@ -305,10 +314,59 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(ev.Sender).To(Equal(contract.ActionSender{ID: "42", Name: "Ann"}))
 		Expect(ev.Via).To(Equal("button"))
 
+		// Not acknowledged: the next read returns it again, so an answer whose
+		// reply was lost on the way to the add-on is not lost.
 		code, out = f.call("notes", "bg3", contract.ConnectorActionsOp, map[string]any{})
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(json.Unmarshal(out.Result, &got)).To(Succeed())
-		Expect(got.Actions).To(BeEmpty())
+		Expect(got.Actions).To(HaveLen(1))
+		// Another add-on cannot acknowledge it.
+		code, _ = f.call("other", "bg4", contract.ConnectorActionsOp, map[string]any{"ack": []string{res.Notification}})
+		Expect(code).To(Equal(http.StatusOK))
+		code, out = f.call("notes", "bg5", contract.ConnectorActionsOp, map[string]any{"ack": []string{res.Notification}})
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(json.Unmarshal(out.Result, &got)).To(Succeed())
+		Expect(got.Actions).To(BeEmpty(), "acknowledged")
+		code, out = f.call("notes", "bg6", contract.ConnectorActionsOp, map[string]any{"ack": []string{"../x"}})
+		refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+	})
+
+	It("gives a message on a kind without buttons a reply code, and none with buttons", func() {
+		id := f.delegate("ann", "notes", "b-sms", "")
+		code, out := f.call("notes", "bg1", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "Deploy?", "actions": []map[string]string{{"id": "yes", "label": "Deploy"}}})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(f.posts).To(HaveLen(1))
+		c := f.posts[0].Code
+		Expect(c).To(MatchRegexp(`^[A-Z2-9]{4}$`))
+		_, ok, _ := f.store.LatestByWord(context.Background(), "b-sms", "+1", "deploy", time.Now())
+		Expect(ok).To(BeFalse(), "the label alone is not an answer")
+		_, ok, _ = f.store.LatestByWord(context.Background(), "b-sms", "+1", contract.ReplyWord("Deploy "+c), time.Now())
+		Expect(ok).To(BeTrue())
+
+		id = f.delegate("ann", "other", "b-ann", "")
+		code, _ = f.call("other", "bg2", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "Deploy?", "actions": []map[string]string{{"id": "yes", "label": "Deploy"}}})
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(f.posts[1].Code).To(BeEmpty(), "a kind with buttons takes taps only")
+		tok := strings.TrimPrefix(f.posts[1].Actions[0].ID, contract.DelegatedActionsPrefix)
+		a, ok, _ := f.store.ActionByToken(context.Background(), tok)
+		Expect(ok).To(BeTrue())
+		Expect(a.Word).To(BeEmpty())
+	})
+
+	It("removes the actions of a message the connection did not take", func() {
+		id := f.delegate("ann", "notes", "b-down", "")
+		code, out := f.call("notes", "bg1", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "Deploy?", "actions": []map[string]string{{"id": "yes", "label": "Deploy"}}})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		ids, err := f.store.Addons(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids).To(ConsistOf("notes"), "the delegation stays")
+		Expect(f.failed).To(HaveLen(1))
+		p := f.failed[0]
+		_, ok, _ := f.store.LatestByWord(context.Background(), "b-down", "+2", contract.ReplyWord("Deploy "+p.Code), time.Now())
+		Expect(ok).To(BeFalse(), "the reply word of the message nobody got")
+		_, ok, _ = f.store.ActionByToken(context.Background(), strings.TrimPrefix(p.Actions[0].ID, contract.DelegatedActionsPrefix))
+		Expect(ok).To(BeFalse(), "the action of the message nobody got")
+		Expect(f.store.Pending(context.Background(), "notes", 10)).To(BeEmpty())
 	})
 
 	It("runs the chosen model as the owner, with tools and structured output", func() {

@@ -4,6 +4,7 @@ package delegations_test
 import (
 	"context"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -86,14 +87,78 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(won).To(BeFalse(), "the second answer to the same message")
 
-		Expect(s.Deliver(ctx, "other", 10, now)).To(BeEmpty())
-		got, err := s.Deliver(ctx, "notes", 10, now)
+		Expect(s.Pending(ctx, "other", 10)).To(BeEmpty())
+		got, err := s.Pending(ctx, "notes", 10)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got).To(HaveLen(1))
 		Expect(got[0].Action).To(Equal("no"))
 		Expect(got[0].SenderID).To(Equal("42"))
 		Expect(got[0].Via).To(Equal("button"))
-		Expect(s.Deliver(ctx, "notes", 10, now)).To(BeEmpty())
+	})
+
+	It("keeps an answer until the add-on acknowledges it, and only its own add-on can", func() {
+		m := message("n1", "notes", "b1", "c1", "yes")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		won, err := s.Consume(ctx, m[0].Token, delegations.Sender{ID: "42"}, "reply", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(won).To(BeTrue())
+
+		// A read that never reached the add-on loses nothing.
+		Expect(s.Pending(ctx, "notes", 10)).To(HaveLen(1))
+		Expect(s.Pending(ctx, "notes", 10)).To(HaveLen(1))
+		Expect(s.Ack(ctx, "other", []string{"n1"}, now)).To(Succeed())
+		Expect(s.Pending(ctx, "notes", 10)).To(HaveLen(1), "another add-on cannot acknowledge it")
+		Expect(s.Ack(ctx, "notes", []string{"n1", "unknown"}, now)).To(Succeed())
+		Expect(s.Pending(ctx, "notes", 10)).To(BeEmpty())
+		Expect(s.Ack(ctx, "notes", nil, now)).To(Succeed())
+	})
+
+	It("keeps an answer that is not acknowledged past the expiry of its message", func() {
+		m := message("n1", "notes", "b1", "c1", "yes", "no")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		won, _ := s.Consume(ctx, m[0].Token, delegations.Sender{ID: "42"}, "button", now)
+		Expect(won).To(BeTrue())
+		Expect(s.Sweep(ctx, now.Add(3*24*time.Hour))).To(Succeed())
+		Expect(s.Pending(ctx, "notes", 10)).To(HaveLen(1))
+		_, ok, _ := s.ActionByToken(ctx, m[1].Token)
+		Expect(ok).To(BeFalse(), "the action nobody chose goes")
+		Expect(s.Ack(ctx, "notes", []string{"n1"}, now.Add(3*24*time.Hour))).To(Succeed())
+		Expect(s.Sweep(ctx, now.Add(5*24*time.Hour))).To(Succeed())
+		_, ok, _ = s.ActionByToken(ctx, m[0].Token)
+		Expect(ok).To(BeFalse(), "an acknowledged answer goes after a day")
+	})
+
+	It("drops a message whose post failed", func() {
+		Expect(s.AddActions(ctx, message("n1", "notes", "b1", "c1", "yes", "no"))).To(Succeed())
+		keep := message("n2", "notes", "b1", "c1", "yes")
+		Expect(s.AddActions(ctx, keep)).To(Succeed())
+		Expect(s.DeleteNotification(ctx, "n1")).To(Succeed())
+		_, ok, _ := s.LatestByWord(ctx, "b1", "c1", "no", now)
+		Expect(ok).To(BeFalse())
+		_, ok, _ = s.ActionByToken(ctx, keep[0].Token)
+		Expect(ok).To(BeTrue())
+	})
+
+	It("forgets an add-on: its delegations and its pending answers", func() {
+		d, _ := s.Put(ctx, "u1", "notes", "b1", "m", now)
+		other, _ := s.Put(ctx, "u1", "other", "b1", "m", now)
+		m := message("n1", "notes", "b1", "c1", "yes")
+		Expect(s.AddActions(ctx, m)).To(Succeed())
+		Expect(s.AddActions(ctx, message("n2", "other", "b1", "c1", "go"))).To(Succeed())
+		won, _ := s.Consume(ctx, m[0].Token, delegations.Sender{ID: "42"}, "button", now)
+		Expect(won).To(BeTrue())
+		ids, err := s.Addons(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids).To(ConsistOf("notes", "other"))
+
+		Expect(s.DeleteAddon(ctx, "notes")).To(Succeed())
+		_, ok, _ := s.ByID(ctx, d.ID)
+		Expect(ok).To(BeFalse())
+		Expect(s.Pending(ctx, "notes", 10)).To(BeEmpty())
+		_, ok, _ = s.ByID(ctx, other.ID)
+		Expect(ok).To(BeTrue())
+		ids, _ = s.Addons(ctx)
+		Expect(ids).To(ConsistOf("other"))
 	})
 
 	It("does not consume an expired action", func() {
@@ -161,6 +226,28 @@ var _ = Describe("file store", func() {
 		s, err := delegations.NewFileStore(filepath.Join(GinkgoT().TempDir(), "d.json"))
 		Expect(err).NotTo(HaveOccurred())
 		return s
+	})
+
+	It("writes the file only when something changed", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "d.json")
+		s, _ := delegations.NewFileStore(path)
+		ctx := context.Background()
+		now := time.Now()
+		_, err := s.Put(ctx, "u1", "notes", "b1", "m", now)
+		Expect(err).NotTo(HaveOccurred())
+		before, err := os.Stat(path)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(os.Chtimes(path, before.ModTime().Add(-time.Hour), before.ModTime().Add(-time.Hour))).To(Succeed())
+		old, _ := os.Stat(path)
+		for range 3 {
+			Expect(s.Pending(ctx, "notes", 10)).To(BeEmpty())
+			Expect(s.Ack(ctx, "notes", []string{"none"}, now)).To(Succeed())
+			Expect(s.Sweep(ctx, now)).To(Succeed())
+			Expect(s.Delete(ctx, "u9", "missing")).To(Succeed())
+			Expect(s.DeleteNotification(ctx, "none")).To(Succeed())
+		}
+		after, _ := os.Stat(path)
+		Expect(after.ModTime()).To(Equal(old.ModTime()), "a poll that changes nothing must not rewrite the file")
 	})
 
 	It("survives a restart", func() {

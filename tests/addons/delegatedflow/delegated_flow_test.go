@@ -231,7 +231,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(won).To(BeTrue())
 	}
 
-	It("messages the person, reads the answer once and runs the person's model", func() {
+	It("messages the person, reads and acknowledges the answer and runs the person's model", func() {
 		d, err := store.Put(context.Background(), alice, addonID, "b-alice", "m1", time.Now())
 		Expect(err).NotTo(HaveOccurred())
 
@@ -263,8 +263,9 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(s.Answer.Via).To(Equal("reply"))
 		Expect(s.Answer.Sender.ID).To(Equal("42"))
 		Expect(s.Answer.Binding.Name).To(Equal("Phone"))
-		// Delivered once: nothing is left for a second read.
-		left, err := store.Deliver(context.Background(), addonID, 10, time.Now())
+		// The add-on acknowledged the answer after its work: nothing is left
+		// for a second read.
+		left, err := store.Pending(context.Background(), addonID, 10)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(left).To(BeEmpty())
 
