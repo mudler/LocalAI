@@ -188,8 +188,10 @@ func EnvClusterSettings(o *ApplicationConfig) RuntimeSettings {
 // the cluster never silently loosens a frontend.
 var securityRank = map[string]func(RuntimeSettings) int{
 	"api_keys": func(s RuntimeSettings) int { return boolRank(len(*s.ApiKeys) > 0) },
+	// Empty is off with accounts and ask without: at least as strict as
+	// ask in both cases, and looser than off in one.
 	"chats_host_exec": func(s RuntimeSettings) int {
-		return map[string]int{"on": 0, "": 1, "ask": 1, "off": 2}[*s.ChatsHostExec]
+		return map[string]int{"on": 0, "ask": 1, "": 2, "off": 3}[*s.ChatsHostExec]
 	},
 	"chats_egress_ceiling":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressCeiling) },
 	"chats_egress_default":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressDefault) },
@@ -202,7 +204,8 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	"plugins_user_installs":        func(s RuntimeSettings) int { return boolRank(!*s.PluginsUserInstalls) },
 	"shared_pages_enabled":         func(s RuntimeSettings) int { return boolRank(!*s.SharedPagesEnabled) },
 	"user_page_shares_enabled":     func(s RuntimeSettings) int { return boolRank(!*s.UserPageSharesEnabled) },
-	"csrf":                         func(s RuntimeSettings) int { return boolRank(*s.CSRF) },
+	// The "csrf" setting carries DisableCSRF: false keeps the protection on.
+	"csrf": func(s RuntimeSettings) int { return boolRank(!*s.CSRF) },
 	"p2p_mode": func(s RuntimeSettings) int {
 		return map[P2PMode]int{P2PModeShare: 0, P2PModeConnect: 1, P2PModeOff: 2}[P2PSettings{Mode: *s.P2PMode}.EffectiveMode()]
 	},
@@ -216,7 +219,10 @@ func boolRank(strict bool) int {
 	return 0
 }
 
-func egressRank(v string) int { return map[string]int{"all": 0, "registries": 1, "off": 2}[v] }
+// egressRank ranks an egress preset; empty is the default, off.
+func egressRank(v string) int {
+	return map[string]int{"all": 0, "registries": 1, "off": 2, "": 2}[v]
+}
 
 // SecuritySettingKeys are the settings whose values have a strictness order.
 func SecuritySettingKeys() []string {

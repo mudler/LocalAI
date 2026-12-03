@@ -63,4 +63,30 @@ var _ = Describe("Setting scopes", func() {
 		Expect(StricterSettings(doc, local).SetKeys()).To(ConsistOf("chats_web_allow_private"))
 		Expect(DifferingSettings(local, doc)).To(ConsistOf("chats_host_exec", "chats_web_allow_private", "api_keys", "instance_name"))
 	})
+
+	// The "csrf" setting carries DisableCSRF: true turns the protection off.
+	It("ranks CSRF protection on as stricter than off", func() {
+		on := RuntimeSettings{CSRF: new(false)}
+		off := RuntimeSettings{CSRF: new(true)}
+		Expect(StricterSettings(on, off).SetKeys()).To(ConsistOf("csrf"))
+		Expect(StricterSettings(off, on).IsEmpty()).To(BeTrue())
+	})
+
+	// An empty value is a default, ranked as what it means: an empty egress
+	// preset is off, and an empty host bash is off with accounts and ask
+	// without, so it is stricter than ask and looser than off.
+	It("ranks empty values as their effective value", func() {
+		for _, v := range []string{"all", "registries"} {
+			Expect(StricterSettings(RuntimeSettings{ChatsEgressCeiling: new("")}, RuntimeSettings{ChatsEgressCeiling: new(v)}).SetKeys()).
+				To(ConsistOf("chats_egress_ceiling"), "empty (off) over %s", v)
+			Expect(StricterSettings(RuntimeSettings{ChatsEgressDefault: new(v)}, RuntimeSettings{ChatsEgressDefault: new("")}).IsEmpty()).
+				To(BeTrue(), "%s does not tighten empty (off)", v)
+		}
+		Expect(StricterSettings(RuntimeSettings{ChatsEgressCeiling: new("off")}, RuntimeSettings{ChatsEgressCeiling: new("")}).IsEmpty()).To(BeTrue())
+
+		exec := func(v string) RuntimeSettings { return RuntimeSettings{ChatsHostExec: new(v)} }
+		Expect(StricterSettings(exec(""), exec("ask")).SetKeys()).To(ConsistOf("chats_host_exec"))
+		Expect(StricterSettings(exec("off"), exec("")).SetKeys()).To(ConsistOf("chats_host_exec"))
+		Expect(StricterSettings(exec("ask"), exec("")).IsEmpty()).To(BeTrue())
+	})
 })
