@@ -1432,5 +1432,24 @@
   "setupPage": {
     "bar": "Bu, bu {{appName}} sunucusunun kurulum sayfasıdır. Ayrılıp daha sonra bitirebilirsiniz.",
     "skip": "Şimdilik atla"
+  },
+  "delegation": {
+    "title": "Bu eklenti için seçimleriniz",
+    "intro": "Bu eklenti, siz kullanmıyorken sizin adınıza işlem yapmak istiyor. Neleri kullanabileceğini seçin. Yalnızca adları görür ve istediğiniz zaman durdurabilirsiniz.",
+    "connection": "Size yazabileceği bağlantı",
+    "model": "Sizin için çalıştırabileceği model",
+    "none": "Yok",
+    "noConnections": "Henüz bağlantınız yok. Sohbetler > Bağlantılar bölümünden ekleyin.",
+    "modelNote": "Çağrıları kullanımınıza ve kotanıza sayılır.",
+    "save": "Kaydet",
+    "stop": "Durdur",
+    "saved": "Kaydedildi.",
+    "loadFailed": "Seçimleriniz yüklenemedi.",
+    "saveFailed": "Seçimleriniz kaydedilemedi.",
+    "ownSession": "Seçimlerinizi değiştirmek için bu sayfayı kendi tarayıcı oturumunuzda açın.",
+    "note": {
+      "off": "Bu bağlantı kapalı: mesajlar siz açana kadar bekler.",
+      "noChat": "Bu bağlantının henüz bildirim sohbeti yok: eklentinin size yazabilmesi için önce bir tane ayarlayın."
+    }
   }
 }

@@ -1432,5 +1432,24 @@
   "setupPage": {
     "bar": "Questa è la pagina di configurazione di questo server {{appName}}. Puoi uscire e finire più tardi.",
     "skip": "Salta per ora"
+  },
+  "delegation": {
+    "title": "Le tue scelte per questo add-on",
+    "intro": "Questo add-on chiede di agire per te quando non lo stai usando. Scegli cosa può usare. Vede solo i nomi, e puoi fermarlo in qualsiasi momento.",
+    "connection": "Connessione su cui può scriverti",
+    "model": "Modello che può usare per te",
+    "none": "Nessuno",
+    "noConnections": "Non hai ancora connessioni. Aggiungine una in Chat > Connessioni.",
+    "modelNote": "Le sue chiamate contano sul tuo uso e sulla tua quota.",
+    "save": "Salva",
+    "stop": "Ferma",
+    "saved": "Salvato.",
+    "loadFailed": "Impossibile caricare le tue scelte.",
+    "saveFailed": "Impossibile salvare le tue scelte.",
+    "ownSession": "Apri questa pagina nella tua sessione del browser per cambiare le tue scelte.",
+    "note": {
+      "off": "Questa connessione è spenta: i messaggi aspettano finché non la accendi.",
+      "noChat": "Questa connessione non ha ancora una chat per le notifiche: impostane una prima che l'add-on possa scriverti."
+    }
   }
 }

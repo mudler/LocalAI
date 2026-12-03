@@ -1432,5 +1432,24 @@
   "setupPage": {
     "bar": "Dies ist die Einrichtungsseite dieses {{appName}}-Servers. Sie können sie verlassen und später fertigstellen.",
     "skip": "Vorerst überspringen"
+  },
+  "delegation": {
+    "title": "Deine Auswahl für dieses Add-on",
+    "intro": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle, was es nutzen darf. Es sieht nur die Namen, und du kannst es jederzeit stoppen.",
+    "connection": "Verbindung, über die es dir schreiben darf",
+    "model": "Modell, das es für dich ausführen darf",
+    "none": "Keine",
+    "noConnections": "Du hast noch keine Verbindungen. Füge eine unter Chats > Verbindungen hinzu.",
+    "modelNote": "Seine Aufrufe zählen zu deiner Nutzung und deinem Kontingent.",
+    "save": "Speichern",
+    "stop": "Stoppen",
+    "saved": "Gespeichert.",
+    "loadFailed": "Deine Auswahl konnte nicht geladen werden.",
+    "saveFailed": "Deine Auswahl konnte nicht gespeichert werden.",
+    "ownSession": "Öffne diese Seite in deiner eigenen Browsersitzung, um deine Auswahl zu ändern.",
+    "note": {
+      "off": "Diese Verbindung ist aus: Nachrichten warten, bis du sie einschaltest.",
+      "noChat": "Diese Verbindung hat noch keinen Chat für Benachrichtigungen: lege einen fest, bevor das Add-on dir schreiben kann."
+    }
   }
 }

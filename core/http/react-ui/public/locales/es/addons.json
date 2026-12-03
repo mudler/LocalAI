@@ -1432,5 +1432,24 @@
   "setupPage": {
     "bar": "Esta es la página de configuración de este servidor {{appName}}. Puede salir y terminar más tarde.",
     "skip": "Omitir por ahora"
+  },
+  "delegation": {
+    "title": "Tus elecciones para este complemento",
+    "intro": "Este complemento pide actuar por ti cuando no lo usas. Elige qué puede usar. Solo ve los nombres, y puedes detenerlo en cualquier momento.",
+    "connection": "Conexión por la que puede escribirte",
+    "model": "Modelo que puede usar por ti",
+    "none": "Ninguno",
+    "noConnections": "Aún no tienes conexiones. Añade una en Chats > Conexiones.",
+    "modelNote": "Sus llamadas cuentan para tu uso y tu cuota.",
+    "save": "Guardar",
+    "stop": "Detener",
+    "saved": "Guardado.",
+    "loadFailed": "No se pudieron cargar tus elecciones.",
+    "saveFailed": "No se pudieron guardar tus elecciones.",
+    "ownSession": "Abre esta página en tu propia sesión del navegador para cambiar tus elecciones.",
+    "note": {
+      "off": "Esta conexión está apagada: los mensajes esperan hasta que la enciendas.",
+      "noChat": "Esta conexión aún no tiene un chat para notificaciones: configura uno antes de que el complemento pueda escribirte."
+    }
   }
 }

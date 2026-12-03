@@ -1432,5 +1432,24 @@
   "setupPage": {
     "bar": "This is the setup page of this {{appName}} server. You can leave it and finish later.",
     "skip": "Skip for now"
+  },
+  "delegation": {
+    "title": "Your choices for this add-on",
+    "intro": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees only the names, and you can stop it at any time.",
+    "connection": "Connection it may message you on",
+    "model": "Model it may run for you",
+    "none": "None",
+    "noConnections": "You have no connections yet. Add one in Chats > Connections.",
+    "modelNote": "Its calls count against your usage and quota.",
+    "save": "Save",
+    "stop": "Stop",
+    "saved": "Saved.",
+    "loadFailed": "Could not load your choices.",
+    "saveFailed": "Could not save your choices.",
+    "ownSession": "Open this page in your own browser session to change your choices.",
+    "note": {
+      "off": "This connection is off: messages wait until you turn it on.",
+      "noChat": "This connection has no chat for notifications yet: set one before the add-on can message you."
+    }
   }
 }

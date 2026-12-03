@@ -1436,5 +1436,24 @@
   "setupPage": {
     "bar": "Ceci est la page de configuration de ce serveur {{appName}}. Vous pouvez la quitter et terminer plus tard.",
     "skip": "Ignorer pour l’instant"
+  },
+  "delegation": {
+    "title": "Vos choix pour ce module",
+    "intro": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il ne voit que les noms, et vous pouvez l'arrêter à tout moment.",
+    "connection": "Connexion sur laquelle il peut vous écrire",
+    "model": "Modèle qu'il peut utiliser pour vous",
+    "none": "Aucun",
+    "noConnections": "Vous n'avez pas encore de connexion. Ajoutez-en une dans Discussions > Connexions.",
+    "modelNote": "Ses appels comptent dans votre usage et votre quota.",
+    "save": "Enregistrer",
+    "stop": "Arrêter",
+    "saved": "Enregistré.",
+    "loadFailed": "Impossible de charger vos choix.",
+    "saveFailed": "Impossible d'enregistrer vos choix.",
+    "ownSession": "Ouvrez cette page dans votre propre session de navigateur pour changer vos choix.",
+    "note": {
+      "off": "Cette connexion est désactivée : les messages attendent que vous l'activiez.",
+      "noChat": "Cette connexion n'a pas encore de discussion pour les notifications : choisissez-en une avant que le module puisse vous écrire."
+    }
   }
 }
