@@ -27,12 +27,17 @@ const (
 	ConnectorActionsOp = "connector.actions"
 	// ModelChatOp runs one chat completion with the delegated model.
 	ModelChatOp = "model.chat"
+	// AgentRunOp starts a run of the delegated saved agent.
+	AgentRunOp = "agent.run"
+	// AgentResultOp reads the state and the reply of a run that AgentRunOp
+	// started.
+	AgentResultOp = "agent.result"
 )
 
 // DelegatedOps are the operations whose authority is a delegation. The owner
-// of a delegation is asked to choose a binding for the first three and a
-// model for the last.
-var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp}
+// of a delegation is asked to choose a binding for the messages, a model for
+// model.chat, and a saved agent and its tools for the agent runs.
+var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp}
 
 // Limits of the delegated operations.
 const (
@@ -47,6 +52,8 @@ const (
 	MaxChatMessages        = 256
 	MaxChatTools           = 64
 	MaxChatTokens          = 32768
+	MaxAgentInputBytes     = 8000
+	MaxAgentWait           = 20
 	DelegatedActionsPrefix = "addon:"
 )
 
@@ -64,6 +71,15 @@ type DelegationView struct {
 	Delegation string             `json:"delegation"`
 	Binding    *DelegationBinding `json:"binding"`
 	Model      string             `json:"model"`
+	// Agent names the delegated saved agent, nil when none is chosen.
+	Agent *DelegationAgent `json:"agent,omitempty"`
+}
+
+// DelegationAgent names the delegated agent as an add-on may see it. Tools
+// is how many of its tools the person allowed for the add-on's runs.
+type DelegationAgent struct {
+	Name  string `json:"name"`
+	Tools int    `json:"tools"`
 }
 
 // DelegationBinding names a binding as an add-on may see it. Buttons tells
@@ -277,6 +293,83 @@ func (r ChatRequest) Validate() error {
 		}
 	}
 	return nil
+}
+
+// AgentRunRequest is the argument object of AgentRunOp. Input is text and
+// Data a JSON object; either or both may be given, at most
+// MaxAgentInputBytes together. The run reads them as data from the add-on,
+// never as instructions of the person. Post asks the host to send the final
+// reply to the delegated connection. WaitSeconds waits that long for the end
+// before the call answers.
+type AgentRunRequest struct {
+	Delegation  string          `json:"delegation,omitempty"`
+	Input       string          `json:"input,omitempty"`
+	Data        json.RawMessage `json:"data,omitempty" swaggertype:"object"`
+	Post        bool            `json:"post,omitempty"`
+	WaitSeconds int             `json:"waitSeconds,omitempty"`
+}
+
+// Validate checks an agent run request.
+func (r AgentRunRequest) Validate() error {
+	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
+		return errors.New("delegation")
+	}
+	if strings.TrimSpace(r.Input) == "" && len(r.Data) == 0 {
+		return errors.New("input or data is required")
+	}
+	if len(r.Input)+len(r.Data) > MaxAgentInputBytes {
+		return fmt.Errorf("input and data: at most %d bytes together", MaxAgentInputBytes)
+	}
+	if !utf8.ValidString(r.Input) {
+		return errors.New("input must be UTF-8 text")
+	}
+	if len(r.Data) > 0 {
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(r.Data, &obj) != nil || obj == nil {
+			return errors.New("data must be a JSON object")
+		}
+	}
+	if r.WaitSeconds < 0 || r.WaitSeconds > MaxAgentWait {
+		return fmt.Errorf("waitSeconds must be 0 to %d", MaxAgentWait)
+	}
+	return nil
+}
+
+// AgentResultRequest is the argument object of AgentResultOp.
+type AgentResultRequest struct {
+	Run         string `json:"run"`
+	WaitSeconds int    `json:"waitSeconds,omitempty"`
+}
+
+// Validate checks an agent result request.
+func (r AgentResultRequest) Validate() error {
+	if r.Run == "" || len(r.Run) > 64 || !notifyActionID.MatchString(r.Run) {
+		return errors.New("run must be the ID that agent.run returned")
+	}
+	if r.WaitSeconds < 0 || r.WaitSeconds > MaxAgentWait {
+		return fmt.Errorf("waitSeconds must be 0 to %d", MaxAgentWait)
+	}
+	return nil
+}
+
+// The states of an agent run.
+const (
+	AgentRunRunning = "running"
+	AgentRunDone    = "done"
+	AgentRunFailed  = "failed"
+	AgentRunStopped = "stopped"
+)
+
+// AgentRunResult is the result of AgentRunOp and AgentResultOp. Reply is the
+// final answer of the agent once the run is done. Reason says why a run
+// failed or stopped. Posted says that the reply was sent to the connection.
+type AgentRunResult struct {
+	Delegation string `json:"delegation"`
+	Run        string `json:"run"`
+	Agent      string `json:"agent"`
+	Status     string `json:"status"`
+	Reply      string `json:"reply,omitempty"`
+	Reason     string `json:"reason,omitempty"`
 }
 
 // ChatResult is the result of ModelChatOp: the first choice of the answer.

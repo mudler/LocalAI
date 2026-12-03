@@ -68,6 +68,8 @@ var descriptions = map[string]description{
 	"connector.notify":       {"Message you", "Send you messages, with buttons, on the connection you choose for the add-on, also when you are not using it.", RiskNetwork},
 	"connector.actions":      {"Read your answers", "Read which button of its messages you or an allowed sender tapped.", RiskRead},
 	"model.chat":             {"Use your model", "Run the model you choose for the add-on, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
+	"agent.run":              {"Run your agent", "Run the saved agent you choose for the add-on, with only the tools you allow, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
+	"agent.result":           {"Read your agent's runs", "Read the state and the reply of the agent runs that the add-on started.", RiskRead},
 }
 
 // DescribeOperation gives the short title, one plain sentence and the risk word of a

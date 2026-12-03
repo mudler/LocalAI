@@ -95,6 +95,23 @@ var _ = Describe("Delegated host operations", func() {
 		}
 	})
 
+	It("checks an agent run request and a poll", func() {
+		Expect(AgentRunRequest{Input: "summarize this"}.Validate()).To(Succeed())
+		Expect(AgentRunRequest{Data: json.RawMessage(`{"items":[1,2]}`), WaitSeconds: MaxAgentWait}.Validate()).To(Succeed())
+		Expect(AgentRunRequest{}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Input: "   "}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Input: strings.Repeat("x", MaxAgentInputBytes+1)}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Input: strings.Repeat("x", MaxAgentInputBytes-5), Data: json.RawMessage(`{"a":1}`)}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Data: json.RawMessage(`[1]`)}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Data: json.RawMessage(`null`)}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Input: "x", WaitSeconds: MaxAgentWait + 1}.Validate()).To(HaveOccurred())
+		Expect(AgentRunRequest{Input: "x", Delegation: "nope"}.Validate()).To(HaveOccurred())
+		Expect(AgentResultRequest{Run: "abc-123"}.Validate()).To(Succeed())
+		Expect(AgentResultRequest{}.Validate()).To(HaveOccurred())
+		Expect(AgentResultRequest{Run: "../x"}.Validate()).To(HaveOccurred())
+		Expect(AgentResultRequest{Run: "a", WaitSeconds: -1}.Validate()).To(HaveOccurred())
+	})
+
 	It("knows the shape of a delegation ID", func() {
 		Expect(ValidDelegationID("dlg_abcdefghijklmnopqrst")).To(BeTrue())
 		Expect(ValidDelegationID("dlg_ABCDEFGHIJKLMNOPQRST")).To(BeFalse())
