@@ -227,3 +227,89 @@ var _ = Describe("Cluster memory settings", func() {
 		Expect(*applied.ModelSwap).To(BeFalse())
 	})
 })
+
+var _ = Describe("Cluster runtime settings", func() {
+	var (
+		ctx   context.Context
+		bus   *testutil.FakeBus
+		store *clustersettings.DBStore
+	)
+
+	type replica struct {
+		mu      sync.Mutex
+		memory  []config.RuntimeSettings
+		runtime []config.RuntimeSettings
+		svc     *clustersettings.Service
+	}
+
+	start := func() *replica {
+		r := &replica{}
+		svc, err := clustersettings.New(ctx, clustersettings.Options{
+			Bus: bus, Store: store,
+			Apply: func(rs config.RuntimeSettings) {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				r.memory = append(r.memory, rs)
+			},
+			ApplyRuntime: func(rs config.RuntimeSettings) {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				r.runtime = append(r.runtime, rs)
+			},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(svc.Close)
+		r.svc = svc
+		return r
+	}
+
+	strp := func(s string) *string { return &s }
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		bus = testutil.NewFakeBus()
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		store, err = clustersettings.NewDBStore(db)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("keeps the runtime document apart from the memory document", func() {
+		a, b := start(), start()
+		_, _, err := a.svc.UpdateRuntime(ctx, config.RuntimeSettings{ChatsHostExec: strp("off"), ModelSwap: boolp(false)}, nil, "test")
+		Expect(err).ToNot(HaveOccurred())
+
+		doc, rev := b.svc.Runtime()
+		Expect(rev).To(Equal(int64(1)))
+		Expect(doc.SetKeys()).To(Equal([]string{"chats_host_exec"}), "a memory key never enters the runtime document")
+		_, memRev := b.svc.Memory()
+		Expect(memRev).To(BeZero())
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		Expect(b.memory).To(BeEmpty())
+		Expect(b.runtime).To(HaveLen(1))
+	})
+
+	It("stores the stricter security value of a joining frontend's file, but not of its env", func() {
+		a, b := start(), start()
+		_, err := a.svc.SeedRuntime(ctx, config.RuntimeSettings{}, config.RuntimeSettings{ChatsHostExec: strp("on"), InstanceName: strp("a")}, "a")
+		Expect(err).ToNot(HaveOccurred())
+
+		_, err = b.svc.SeedRuntime(ctx, config.RuntimeSettings{ChatsWebAllowPrivate: boolp(false)}, config.RuntimeSettings{InstanceName: strp("b")}, "b")
+		Expect(err).ToNot(HaveOccurred())
+		doc, _ := b.svc.Runtime()
+		Expect(*doc.ChatsHostExec).To(Equal("on"))
+		Expect(*doc.InstanceName).To(Equal("a"), "the first writer of a key wins")
+		Expect(*doc.ChatsWebAllowPrivate).To(BeFalse(), "env adds a key the document lacks")
+
+		_, err = b.svc.SeedRuntime(ctx, config.RuntimeSettings{ChatsHostExec: strp("off")}, config.RuntimeSettings{}, "b")
+		Expect(err).ToNot(HaveOccurred())
+		doc, _ = a.svc.Runtime()
+		Expect(*doc.ChatsHostExec).To(Equal("on"), "env does not change the cluster")
+
+		_, err = b.svc.SeedRuntime(ctx, config.RuntimeSettings{}, config.RuntimeSettings{ChatsHostExec: strp("off")}, "b")
+		Expect(err).ToNot(HaveOccurred())
+		doc, _ = a.svc.Runtime()
+		Expect(*doc.ChatsHostExec).To(Equal("off"), "a stricter file tightens the cluster")
+	})
+})

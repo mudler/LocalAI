@@ -203,9 +203,11 @@ func readRuntimeSettingsJson(startupAppConfig config.ApplicationConfig) fileHand
 		// baseline comparison, so a manual file edit of that field lands
 		// on the next restart instead of hot-applying.
 		if appConfig.Distributed.Enabled {
-			// The cluster store owns the memory settings in distributed
-			// mode; a stale copy in the file must not override it.
+			// The cluster store owns the memory settings and the other
+			// cluster-wide settings in distributed mode; a stale copy in the
+			// file must not override them.
 			_, settings = config.SplitMemorySettings(settings)
+			_, settings = config.SplitClusterSettings(settings)
 		}
 		prevGalleries, prevBackendGalleries := appConfig.Galleries, appConfig.BackendGalleries
 		appConfig.ApplyRuntimeSettingsAtStartup(&settings)

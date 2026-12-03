@@ -20,6 +20,12 @@ const (
 	MapName = "settings.memory"
 	// MemoryKey is the key of the memory settings document.
 	MemoryKey = "memory"
+	// RuntimeKey is the key of the document of the other cluster-wide
+	// runtime settings (config.ClusterSettingKeys): API keys, chat policy,
+	// galleries, branding text and the rest. It travels on the same map and
+	// table as the memory document, with its own revision. A frontend of an
+	// older version ignores it.
+	RuntimeKey = "runtime"
 
 	// DefaultResync is how often a frontend re-reads the store, to repair a
 	// missed delta.
@@ -39,6 +45,8 @@ type Options struct {
 	// (the local ApplicationConfig and the services that read it). It is
 	// called once per new revision, never concurrently.
 	Apply func(config.RuntimeSettings)
+	// ApplyRuntime does the same for the runtime settings document.
+	ApplyRuntime func(config.RuntimeSettings)
 	// Resync is the period of the store re-read; 0 uses DefaultResync.
 	Resync time.Duration
 }
@@ -51,7 +59,7 @@ type Service struct {
 	writeMu sync.Mutex // one local read-merge-write at a time
 
 	applyMu sync.Mutex // serialises Apply and guards current
-	current Entry
+	current map[string]Entry
 
 	stop chan struct{}
 	done chan struct{}
@@ -63,7 +71,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	if opts.Resync <= 0 {
 		opts.Resync = DefaultResync
 	}
-	s := &Service{opts: opts, stop: make(chan struct{}), done: make(chan struct{})}
+	s := &Service{opts: opts, current: map[string]Entry{}, stop: make(chan struct{}), done: make(chan struct{})}
 	cfg := syncstate.Config[string, Entry]{
 		Name:    MapName,
 		Key:     func(e Entry) string { return e.Key },
@@ -78,8 +86,10 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	if err := s.m.Start(ctx); err != nil {
 		return nil, fmt.Errorf("clustersettings: starting: %w", err)
 	}
-	if e, ok := s.m.Get(MemoryKey); ok {
-		s.applyEntry(e)
+	for _, key := range documents {
+		if e, ok := s.m.Get(key); ok {
+			s.applyEntry(e)
+		}
 	}
 	// A hydrate after a reconnect fires no OnApply. This callback runs after
 	// the map's own (registration order), so the map is fresh.
@@ -122,20 +132,32 @@ func (s *Service) resyncLoop() {
 	}
 }
 
-// Resync applies the newest stored document when this frontend missed it.
+// documents are the keys of the settings documents, in apply order.
+var documents = []string{MemoryKey, RuntimeKey}
+
+// filter keeps the settings that belong in the document key.
+func filter(key string, rs config.RuntimeSettings) config.RuntimeSettings {
+	switch key {
+	case MemoryKey:
+		mem, _ := config.SplitMemorySettings(rs)
+		return mem
+	case RuntimeKey:
+		cl, _ := config.SplitClusterSettings(rs)
+		return cl
+	}
+	return config.RuntimeSettings{}
+}
+
+// Resync applies the newest stored documents when this frontend missed them.
 func (s *Service) Resync(ctx context.Context) error {
-	if s.opts.Store != nil {
-		e, ok, err := s.opts.Store.Get(ctx, MemoryKey)
+	for _, key := range documents {
+		e, ok, err := s.read(ctx, key)
 		if err != nil {
 			return err
 		}
 		if ok {
 			s.applyEntry(e)
 		}
-		return nil
-	}
-	if e, ok := s.m.Get(MemoryKey); ok {
-		s.applyEntry(e)
 	}
 	return nil
 }
@@ -148,47 +170,58 @@ func decode(e Entry) (config.RuntimeSettings, error) {
 	if err := json.Unmarshal([]byte(e.Value), &rs); err != nil {
 		return rs, err
 	}
-	mem, _ := config.SplitMemorySettings(rs)
-	return mem, nil
+	return filter(e.Key, rs), nil
 }
 
 // applyEntry puts e into effect when it is newer than what this frontend
 // runs. Deltas can arrive out of order or twice; the revision orders them.
 func (s *Service) applyEntry(e Entry) {
-	if e.Key != MemoryKey {
+	var apply func(config.RuntimeSettings)
+	switch e.Key {
+	case MemoryKey:
+		apply = s.opts.Apply
+	case RuntimeKey:
+		apply = s.opts.ApplyRuntime
+	default:
 		return
 	}
 	s.applyMu.Lock()
 	defer s.applyMu.Unlock()
-	if e.Revision <= s.current.Revision {
+	if e.Revision <= s.current[e.Key].Revision {
 		return
 	}
 	rs, err := decode(e)
 	if err != nil {
-		xlog.Warn("clustersettings: ignoring an unreadable memory settings document", "revision", e.Revision, "error", err)
+		xlog.Warn("clustersettings: ignoring an unreadable settings document", "document", e.Key, "revision", e.Revision, "error", err)
 		return
 	}
-	s.current = e
-	if s.opts.Apply != nil {
-		s.opts.Apply(rs)
+	s.current[e.Key] = e
+	if apply != nil {
+		apply(rs)
 	}
 }
 
 // Memory returns the memory settings in force and their revision (0 when
 // none is stored).
-func (s *Service) Memory() (config.RuntimeSettings, int64) {
+func (s *Service) Memory() (config.RuntimeSettings, int64) { return s.document(MemoryKey) }
+
+// Runtime returns the cluster-wide runtime settings in force and their
+// revision (0 when none is stored).
+func (s *Service) Runtime() (config.RuntimeSettings, int64) { return s.document(RuntimeKey) }
+
+func (s *Service) document(key string) (config.RuntimeSettings, int64) {
 	s.applyMu.Lock()
-	e := s.current
+	e := s.current[key]
 	s.applyMu.Unlock()
 	rs, _ := decode(e)
 	return rs, e.Revision
 }
 
-func (s *Service) read(ctx context.Context) (Entry, bool, error) {
+func (s *Service) read(ctx context.Context, key string) (Entry, bool, error) {
 	if s.opts.Store != nil {
-		return s.opts.Store.Get(ctx, MemoryKey)
+		return s.opts.Store.Get(ctx, key)
 	}
-	e, ok := s.m.Get(MemoryKey)
+	e, ok := s.m.Get(key)
 	return e, ok, nil
 }
 
@@ -197,11 +230,21 @@ func (s *Service) read(ctx context.Context) (Entry, bool, error) {
 // update applies only to that revision and fails with ErrStaleRevision
 // otherwise; without it, a concurrent update is merged and retried.
 func (s *Service) UpdateMemory(ctx context.Context, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
-	patch, _ = config.SplitMemorySettings(patch)
+	return s.update(ctx, MemoryKey, patch, expected, by)
+}
+
+// UpdateRuntime is UpdateMemory for the cluster-wide runtime settings
+// (config.ClusterSettingKeys) of patch.
+func (s *Service) UpdateRuntime(ctx context.Context, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
+	return s.update(ctx, RuntimeKey, patch, expected, by)
+}
+
+func (s *Service) update(ctx context.Context, key string, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
+	patch = filter(key, patch)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	for range maxCASAttempts {
-		cur, _, err := s.read(ctx)
+		cur, _, err := s.read(ctx, key)
 		if err != nil {
 			return config.RuntimeSettings{}, 0, err
 		}
@@ -213,7 +256,7 @@ func (s *Service) UpdateMemory(ctx context.Context, patch config.RuntimeSettings
 			return config.RuntimeSettings{}, 0, fmt.Errorf("clustersettings: reading the stored document: %w", err)
 		}
 		doc.MergeNonNil(patch)
-		next, err := entry(doc, cur.Revision+1, by)
+		next, err := entry(key, doc, cur.Revision+1, by)
 		if err != nil {
 			return config.RuntimeSettings{}, 0, err
 		}
@@ -234,12 +277,12 @@ func (s *Service) UpdateMemory(ctx context.Context, patch config.RuntimeSettings
 	return config.RuntimeSettings{}, 0, fmt.Errorf("clustersettings: too many concurrent updates, retry")
 }
 
-func entry(doc config.RuntimeSettings, rev int64, by string) (Entry, error) {
-	b, err := json.Marshal(doc)
+func entry(key string, doc config.RuntimeSettings, rev int64, by string) (Entry, error) {
+	b, err := json.Marshal(doc) // #nosec G117 -- the cluster settings table holds the same fields as runtime_settings.json
 	if err != nil {
 		return Entry{}, err
 	}
-	return Entry{Key: MemoryKey, Value: string(b), Revision: rev, UpdatedBy: by, UpdatedAt: time.Now().UTC()}, nil
+	return Entry{Key: key, Value: string(b), Revision: rev, UpdatedBy: by, UpdatedAt: time.Now().UTC()}, nil
 }
 
 // Seed merges env (the memory settings that this frontend's env or flags
@@ -249,9 +292,26 @@ func entry(doc config.RuntimeSettings, rev int64, by string) (Entry, error) {
 // partial one takes the missing keys. A key whose env value differs from the
 // stored one is logged, and the stored value applies.
 func (s *Service) Seed(ctx context.Context, env config.RuntimeSettings, by string) (bool, error) {
-	env, _ = config.SplitMemorySettings(env)
+	return s.seed(ctx, MemoryKey, env, config.RuntimeSettings{}, by)
+}
+
+// SeedRuntime merges this frontend's cluster-wide runtime settings into the
+// stored runtime document, as Seed does, with one more rule for a frontend
+// that joins with settings of its own in runtime_settings.json (the first
+// start after an upgrade): for a security setting (config.SecuritySettingKeys)
+// where the file is stricter than the document, the stricter value is stored,
+// so an upgrade never loosens what one frontend enforced. env holds the
+// values of env and flags, file the cluster settings of the frontend's file.
+func (s *Service) SeedRuntime(ctx context.Context, env, file config.RuntimeSettings, by string) (bool, error) {
+	local := filter(RuntimeKey, file)
+	local.MergeNonNil(filter(RuntimeKey, env))
+	return s.seed(ctx, RuntimeKey, local, filter(RuntimeKey, file), by)
+}
+
+func (s *Service) seed(ctx context.Context, key string, local, tighten config.RuntimeSettings, by string) (bool, error) {
+	local = filter(key, local)
 	for range maxCASAttempts {
-		cur, ok, err := s.read(ctx)
+		cur, ok, err := s.read(ctx, key)
 		if err != nil {
 			return false, err
 		}
@@ -261,18 +321,25 @@ func (s *Service) Seed(ctx context.Context, env config.RuntimeSettings, by strin
 				return false, fmt.Errorf("clustersettings: reading the stored document: %w", err)
 			}
 		}
-		if diff := differing(env, stored); len(diff) > 0 {
-			xlog.Warn("The memory settings of the cluster differ from this frontend's environment; the cluster value applies. Change them in Settings, not in the environment.", "keys", diff)
+		stricter := config.StricterSettings(tighten, stored)
+		if diff := slices.DeleteFunc(differing(local, stored), func(k string) bool {
+			return slices.Contains(stricter.SetKeys(), k)
+		}); len(diff) > 0 {
+			xlog.Warn("The cluster settings differ from this frontend's environment or settings file; the cluster value applies. Change them in Settings.", "document", key, "keys", diff)
 		}
-		merged := env
+		if keys := stricter.SetKeys(); len(keys) > 0 {
+			xlog.Warn("This frontend's settings file is stricter than the cluster settings; storing the stricter value for the whole cluster", "document", key, "keys", keys)
+		}
+		merged := local
 		merged.MergeNonNil(stored)
-		if len(merged.SetKeys()) == len(stored.SetKeys()) {
+		merged.MergeNonNil(stricter)
+		if len(merged.SetKeys()) == len(stored.SetKeys()) && stricter.IsEmpty() {
 			if ok {
 				s.applyEntry(cur)
 			}
 			return false, nil
 		}
-		next, err := entry(merged, cur.Revision+1, by)
+		next, err := entry(key, merged, cur.Revision+1, by)
 		if err != nil {
 			return false, err
 		}

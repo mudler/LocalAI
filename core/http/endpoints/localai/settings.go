@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -16,15 +15,11 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
-	"github.com/mudler/LocalAI/core/gallery"
-	"github.com/mudler/LocalAI/core/http/endpoints/openresponses"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
 	"github.com/mudler/LocalAI/core/services/studio/hostexec"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
-	"github.com/mudler/LocalAI/pkg/vram"
 	"github.com/mudler/LocalAI/pkg/vrambudget"
-	"github.com/mudler/xlog"
 )
 
 // These keys belong to the add-on owner, not the local runtime settings file.
@@ -49,12 +44,17 @@ func GetSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			// The memory settings are the cluster's: report the stored
 			// revision, which a save may send back as memory_revision.
 			_, rev := cs.Memory()
+			_, settingsRev := cs.Runtime()
 			projection, err := settingsProjection(settings)
 			if err != nil {
 				return err
 			}
 			projection["memory_scope"] = json.RawMessage(`"cluster"`)
 			projection["memory_revision"] = json.RawMessage(strconv.FormatInt(rev, 10))
+			// The cluster-wide settings are the cluster's too; a save may
+			// send this back as settings_revision.
+			projection["settings_scope"] = json.RawMessage(`"cluster"`)
+			projection["settings_revision"] = json.RawMessage(strconv.FormatInt(settingsRev, 10))
 			if appConfig.Addons.Enabled {
 				for _, key := range addonHostSettingsKeys {
 					delete(projection, key)
@@ -111,6 +111,36 @@ func memoryRevision(body []byte) (*int64, error) {
 		return nil, err
 	}
 	return probe.MemoryRevision, nil
+}
+
+// settingsRevision reads the optional settings_revision of a settings body:
+// the revision of the cluster runtime settings the client read.
+func settingsRevision(body []byte) (*int64, error) {
+	var probe struct {
+		SettingsRevision *int64 `json:"settings_revision"`
+	}
+	if err := json.Unmarshal(body, &probe); err != nil {
+		return nil, err
+	}
+	return probe.SettingsRevision, nil
+}
+
+// stripEnvAPIKeys removes from the posted key list the keys that come from
+// the environment. The UI reads ApiKeys from GET /api/settings, which
+// returns the merged env+runtime list, and sends the same list back on Save;
+// storing it would duplicate the env keys on every save (#9071) and would
+// copy them into the cluster settings of the database.
+func stripEnvAPIKeys(settings *config.RuntimeSettings, envKeys []string) {
+	if settings.ApiKeys == nil {
+		return
+	}
+	runtimeOnly := make([]string, 0, len(*settings.ApiKeys))
+	for _, k := range *settings.ApiKeys {
+		if !slices.Contains(envKeys, k) {
+			runtimeOnly = append(runtimeOnly, k)
+		}
+	}
+	settings.ApiKeys = &runtimeOnly
 }
 
 // UpdateSettingsEndpoint updates settings, saves to file, and applies immediately
@@ -300,18 +330,29 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: msg})
 		}
 
-		// In distributed mode the memory settings are stored once for the
-		// cluster and applied on every frontend by the cluster settings
-		// service; they never reach this frontend's file.
-		var memoryRev int64
+		stripEnvAPIKeys(&settings, startupConfig.ApiKeys)
+
+		// In distributed mode the memory settings and the other cluster-wide
+		// settings (config.ClusterSettingKeys) are stored once for the
+		// cluster and applied on every frontend, this one included, by the
+		// cluster settings service; they never reach this frontend's file.
+		var memoryRev, settingsRev int64
 		if cs := app.ClusterSettings(); cs != nil {
 			memory, rest := config.SplitMemorySettings(settings)
+			cluster, local := config.SplitClusterSettings(rest)
+			var memoryExpected, settingsExpected *int64
 			if !memory.IsEmpty() {
-				expected, err := memoryRevision(body)
-				if err != nil {
+				if memoryExpected, err = memoryRevision(body); err != nil {
 					return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid memory_revision: " + err.Error()})
 				}
-				_, rev, err := cs.UpdateMemory(c.Request().Context(), memory, expected, actor(c))
+			}
+			if !cluster.IsEmpty() {
+				if settingsExpected, err = settingsRevision(body); err != nil {
+					return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid settings_revision: " + err.Error()})
+				}
+			}
+			if !memory.IsEmpty() {
+				_, rev, err := cs.UpdateMemory(c.Request().Context(), memory, memoryExpected, actor(c))
 				if errors.Is(err, clustersettings.ErrStaleRevision) {
 					return c.JSON(http.StatusConflict, schema.SettingsResponse{
 						Success:        false,
@@ -324,9 +365,24 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 				}
 				memoryRev = rev
 			}
-			settings = rest
-			if rest.IsEmpty() {
-				return c.JSON(http.StatusOK, schema.SettingsResponse{Success: true, Message: "Settings updated successfully", MemoryRevision: memoryRev})
+			if !cluster.IsEmpty() {
+				_, rev, err := cs.UpdateRuntime(c.Request().Context(), cluster, settingsExpected, actor(c))
+				if errors.Is(err, clustersettings.ErrStaleRevision) {
+					return c.JSON(http.StatusConflict, schema.SettingsResponse{
+						Success:          false,
+						Error:            "The settings were changed by someone else. Reload the settings and apply again.",
+						MemoryRevision:   memoryRev,
+						SettingsRevision: rev,
+					})
+				}
+				if err != nil {
+					return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{Success: false, Error: "Failed to store the cluster settings: " + err.Error()})
+				}
+				settingsRev = rev
+			}
+			settings = local
+			if local.IsEmpty() {
+				return c.JSON(http.StatusOK, schema.SettingsResponse{Success: true, Message: "Settings updated successfully", MemoryRevision: memoryRev, SettingsRevision: settingsRev})
 			}
 		}
 
@@ -362,27 +418,6 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 		settings.LogoHorizontalFile = persisted.LogoHorizontalFile
 		settings.FaviconFile = persisted.FaviconFile
 
-		// The UI reads ApiKeys from GET /api/settings, which already returns the
-		// merged env+runtime list. When the user clicks Save, the same merged
-		// list comes back in the POST body. Strip the env-supplied keys from
-		// the incoming list before we persist or re-merge, otherwise each save
-		// duplicates the env keys on top of the previous merge (#9071).
-		if settings.ApiKeys != nil {
-			envKeys := startupConfig.ApiKeys
-			envSet := make(map[string]struct{}, len(envKeys))
-			for _, k := range envKeys {
-				envSet[k] = struct{}{}
-			}
-			runtimeOnly := make([]string, 0, len(*settings.ApiKeys))
-			for _, k := range *settings.ApiKeys {
-				if _, fromEnv := envSet[k]; fromEnv {
-					continue
-				}
-				runtimeOnly = append(runtimeOnly, k)
-			}
-			settings.ApiKeys = &runtimeOnly
-		}
-
 		// Persist as a partial update: overlay only the fields this request set
 		// onto the settings already on disk. Focused admin pages POST just the
 		// keys they own (the Middleware proxy tab sends only mitm_listen; the
@@ -394,14 +429,11 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 		toPersist := persisted
 		toPersist.MergeNonNil(settings)
 
-		// Snapshot what the side effects below compare against before the
-		// file is written. The config watcher applies the new file to
-		// appConfig on its own goroutine, so a later snapshot can already
-		// hold the new values and hide the change.
-		prevGalleries, prevBackendGalleries := appConfig.Galleries, appConfig.BackendGalleries
-		prevDevelopmentPreference := appConfig.PreferDevelopmentBackends
-		prevP2P := appConfig.P2P
-
+		// Snapshot what the side effects compare against before the file is
+		// written. The config watcher applies the new file to appConfig on
+		// its own goroutine, so a later snapshot can already hold the new
+		// values and hide the change.
+		base := app.CaptureLiveSettingsBaseline()
 		if err := appConfig.WritePersistedSettings(toPersist); err != nil {
 			return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
 				Success: false,
@@ -410,146 +442,20 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 		}
 		settingsPersisted(appConfig)
 
-		// Apply settings using centralized method
-		// The legacy ApplyRuntimeSettings result drives live watchdog
-		// reconfiguration, not a server restart. Resolver preference changes
-		// take effect only at startup and must not cycle that unrelated service.
-		watchdogChanged := appConfig.ApplyRuntimeSettings(&settings)
-		restartRequired := prevDevelopmentPreference != appConfig.PreferDevelopmentBackends
-		gallery.ResetGalleryModelCacheIfChanged(prevGalleries, prevBackendGalleries, appConfig)
-		if settings.OfficialLibraries != nil {
-			// The shipped default sources of every kind follow the switch now.
-			if err := app.ApplyLibraries(); err != nil {
-				xlog.Warn("could not apply the official libraries setting", "error", err)
-			}
-		}
-		if settings.VRAMPersistentCache != nil || settings.AutoloadGalleries != nil {
-			if appConfig.VRAMPersistentCache && appConfig.AutoloadGalleries {
-				vram.ConfigurePersistentCache(filepath.Join(appConfig.SystemState.Model.ModelsPath, "..", "cache", "vram"), 24*time.Hour)
-			} else {
-				vram.DisablePersistentCache()
-			}
-		}
-
-		// Handle API keys specially (merge with startup keys)
-		if settings.ApiKeys != nil {
-			appConfig.ApiKeys = config.MergeAPIKeys(startupConfig.ApiKeys, *settings.ApiKeys)
-		}
-
-		// Update backend logging dynamically
-		if settings.EnableBackendLogging != nil {
-			app.ModelLoader().SetBackendLoggingEnabled(*settings.EnableBackendLogging)
-			xlog.Info("Updated backend logging setting", "enableBackendLogging", *settings.EnableBackendLogging)
-		}
-
-		// Update watchdog dynamically for settings that don't require restart
-		if settings.ForceEvictionWhenBusy != nil {
-			currentWD := app.ModelLoader().GetWatchDog()
-			if currentWD != nil {
-				currentWD.SetForceEvictionWhenBusy(*settings.ForceEvictionWhenBusy)
-				xlog.Info("Updated watchdog force eviction when busy setting", "forceEvictionWhenBusy", *settings.ForceEvictionWhenBusy)
-			}
-		}
-
-		// Update ModelLoader LRU eviction retry settings dynamically
-		maxRetries := appConfig.LRUEvictionMaxRetries
-		retryInterval := appConfig.LRUEvictionRetryInterval
-		if settings.LRUEvictionMaxRetries != nil {
-			maxRetries = *settings.LRUEvictionMaxRetries
-		}
-		if settings.LRUEvictionRetryInterval != nil {
-			if dur, err := time.ParseDuration(*settings.LRUEvictionRetryInterval); err == nil {
-				retryInterval = dur
-			}
-		}
-		if settings.LRUEvictionMaxRetries != nil || settings.LRUEvictionRetryInterval != nil {
-			app.ModelLoader().SetLRUEvictionRetrySettings(maxRetries, retryInterval)
-			xlog.Info("Updated LRU eviction retry settings", "maxRetries", maxRetries, "retryInterval", retryInterval)
-		}
-
-		if settings.ModelSwap != nil {
-			app.ModelLoader().SetModelSwap(appConfig.ModelSwapEnabled())
-			xlog.Info("Updated model swap setting", "modelSwap", appConfig.ModelSwapEnabled())
-		}
-
-		// Update Open Responses store TTL dynamically
-		if settings.OpenResponsesStoreTTL != nil {
-			ttl := time.Duration(0)
-			if *settings.OpenResponsesStoreTTL != "0" && *settings.OpenResponsesStoreTTL != "" {
-				if dur, err := time.ParseDuration(*settings.OpenResponsesStoreTTL); err == nil {
-					ttl = dur
-				} else {
-					xlog.Warn("Invalid Open Responses store TTL format", "ttl", *settings.OpenResponsesStoreTTL, "error", err)
-				}
-			}
-			// Import the store package
-			store := openresponses.GetGlobalStore()
-			store.SetTTL(ttl)
-			xlog.Info("Updated Open Responses store TTL", "ttl", ttl)
-		}
-
-		// Restart watchdog if settings changed.
-		//
-		// The live start/stop decision derives from the post-apply config
-		// (WatchdogShouldRun) rather than the raw watchdog_enabled request
-		// field: the React master toggle only ever writes the idle/busy flags,
-		// so keying off watchdog_enabled left the live watchdog stopped on a
-		// cold enable until the next restart (#9125). WatchdogShouldRun mirrors
-		// the gating in startWatchdog, so a cold enable starts it immediately
-		// and a full disable (both checks off, no LRU / memory reclaimer) stops
-		// it.
-		if watchdogChanged {
-			if !appConfig.WatchdogShouldRun() {
-				if err := app.StopWatchdog(); err != nil {
-					xlog.Error("Failed to stop watchdog", "error", err)
-					return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
-						Success: false,
-						Error:   "Settings saved but failed to stop watchdog: " + err.Error(),
-					})
-				}
-			} else {
-				if err := app.RestartWatchdog(); err != nil {
-					xlog.Error("Failed to restart watchdog", "error", err)
-					return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
-						Success: false,
-						Error:   "Settings saved but failed to restart watchdog: " + err.Error(),
-					})
-				}
-			}
-		}
-
-		// Rebuild the MITM listener when its address OR the instance-wide
-		// default detectors change. The per-host detector map is resolved once
-		// at listener start (startMITMLocked → ResolvePIIPolicy), so a
-		// default-detector change is otherwise invisible to cloud-proxy traffic
-		// until the next restart — an admin toggling a default detector would
-		// see no redaction. RestartMITM is a no-op when the listener is
-		// disabled (empty address).
-		if settings.MITMListen != nil || settings.PIIDefaultDetectors != nil {
-			if err := app.RestartMITM(); err != nil {
-				xlog.Error("Failed to restart MITM proxy", "error", err)
-				return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
-					Success: false,
-					Error:   "Settings saved but failed to restart MITM proxy: " + err.Error(),
-				})
-			}
-		}
-
-		// A change of the P2P layer's settings restarts its host.
-		if !p2pSettingsEqual(prevP2P, appConfig.P2P) {
-			if err := app.RestartP2PNet(); err != nil {
-				return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
-					Success: false,
-					Error:   "Settings saved but P2P did not start: " + err.Error(),
-				})
-			}
+		restartRequired, err := app.ApplyLiveSettings(settings, base)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{
+				Success: false,
+				Error:   "Settings saved but " + err.Error(),
+			})
 		}
 
 		return c.JSON(http.StatusOK, schema.SettingsResponse{
-			Success:         true,
-			Message:         "Settings updated successfully",
-			RestartRequired: restartRequired,
-			MemoryRevision:  memoryRev,
+			Success:          true,
+			Message:          "Settings updated successfully",
+			RestartRequired:  restartRequired,
+			MemoryRevision:   memoryRev,
+			SettingsRevision: settingsRev,
 		})
 	}
 }
@@ -584,16 +490,6 @@ func validateP2PSettings(app *application.Application, s config.RuntimeSettings)
 		return "Invalid p2p_relay_rate_limit: use 0 (no limit) or a number of bytes per second"
 	}
 	return ""
-}
-
-// p2pSettingsEqual compares the P2P settings before and after a request, so
-// that a save of the whole settings page restarts the P2P host only when one
-// of them changed.
-func p2pSettingsEqual(a, b config.P2PSettings) bool {
-	return a.EffectiveMode() == b.EffectiveMode() && a.DisablePublicDHT == b.DisablePublicDHT &&
-		slices.Equal(a.BootstrapPeers, b.BootstrapPeers) && config.P2PRelaysEqual(a.Relays, b.Relays) &&
-		a.NoRelayPaired == b.NoRelayPaired && a.EffectiveRelayMode() == b.EffectiveRelayMode() &&
-		a.RelayRateLimit == b.RelayRateLimit && a.DisableMDNS == b.DisableMDNS
 }
 
 var addonIDShape = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

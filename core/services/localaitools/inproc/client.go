@@ -97,6 +97,11 @@ type Client struct {
 	// runtime_settings.json otherwise. nil makes set_model_memory_policy
 	// report it unavailable.
 	MemorySettings func(ctx context.Context, patch config.RuntimeSettings, by string) error
+	// RuntimeSettings stores and applies other runtime settings the same
+	// way: the cluster-wide ones to the cluster store in distributed mode,
+	// the rest to runtime_settings.json. nil: the tools write the file and
+	// the config of this process themselves.
+	RuntimeSettings func(ctx context.Context, patch config.RuntimeSettings, by string) error
 
 	// FallbackUser is the identity of a call whose context carries no user
 	// (see localaitools.WithUser), and only when SingleUser is set. With
@@ -1301,7 +1306,13 @@ func (c *Client) GetBranding(_ context.Context) (*localaitools.Branding, error) 
 	return c.currentBranding(), nil
 }
 
-func (c *Client) SetBranding(_ context.Context, req localaitools.SetBrandingRequest) (*localaitools.Branding, error) {
+func (c *Client) SetBranding(ctx context.Context, req localaitools.SetBrandingRequest) (*localaitools.Branding, error) {
+	if c.RuntimeSettings != nil {
+		if err := c.RuntimeSettings(ctx, config.RuntimeSettings{InstanceName: req.InstanceName, InstanceTagline: req.InstanceTagline}, "assistant"); err != nil {
+			return nil, err
+		}
+		return c.currentBranding(), nil
+	}
 	settings, err := c.AppConfig.ReadPersistedSettings()
 	if err != nil {
 		return nil, err
@@ -2160,6 +2171,12 @@ func (c *Client) SetChatEgressCeiling(ctx context.Context, ceiling string) (*loc
 	}
 	if c.AppConfig == nil {
 		return nil, errors.New("settings are unavailable")
+	}
+	if c.RuntimeSettings != nil {
+		if err := c.RuntimeSettings(ctx, config.RuntimeSettings{ChatsEgressCeiling: &ceiling}, "assistant"); err != nil {
+			return nil, err
+		}
+		return c.GetChatEgress(ctx)
 	}
 	settings, err := c.AppConfig.ReadPersistedSettings()
 	if err != nil {

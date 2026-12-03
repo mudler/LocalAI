@@ -244,6 +244,8 @@ The settings of the [plugins]({{% relref "/features/plugins" %}}) compatible wit
 
 All settings are automatically saved to `runtime_settings.json` in the `LOCALAI_CONFIG_DIR` directory (default: `BASEPATH/configuration`, where `BASEPATH` is the current folder on Linux and macOS, `%LOCALAPPDATA%\LocalAI` on Windows, or `LOCALAI_BASE_PATH` when it is set). This file is watched for changes, so modifications made directly to the file will also be applied at runtime.
 
+In distributed mode most settings are stored once for the cluster instead, and each frontend keeps only its own process settings in this file. See [Other settings across frontends]({{%relref "/administration/distributed-mode#other-settings-across-frontends" %}}).
+
 ## Settings Precedence
 
 Every runtime setting follows a single precedence rule:

@@ -740,7 +740,7 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 	// ReadPersistedSettings treats a missing file as zero settings, so probe
 	// for it here only to keep the log honest: "loaded" must mean a file was
 	// actually read, not that we merged an all-nil struct.
-	if _, err := os.Stat(filepath.Join(options.DynamicConfigsDir, "runtime_settings.json")); os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(options.DynamicConfigsDir, "runtime_settings.json")); os.IsNotExist(err) && !options.Distributed.Enabled {
 		xlog.Debug("runtime_settings.json not found, using defaults")
 		return
 	}
@@ -758,6 +758,18 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 		memory, settings = config.SplitMemorySettings(settings)
 		if keys := memory.SetKeys(); len(keys) > 0 {
 			xlog.Warn("Ignoring the memory settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
+		}
+		// Until the cluster settings are applied, and if the database
+		// cannot be reached, run with the last cluster runtime document
+		// this frontend applied, over its file: falling back to built-in
+		// defaults could loosen it (no API keys, for one).
+		cached, err := options.ReadClusterSettingsCache()
+		if err != nil {
+			xlog.Warn("failed to read the cached cluster settings", "error", err)
+		}
+		settings.MergeNonNil(cached)
+		if settings.ApiKeys != nil {
+			options.ApiKeys = config.MergeAPIKeys(options.ApiKeys, *settings.ApiKeys)
 		}
 	}
 	options.ApplyRuntimeSettingsAtStartup(&settings)

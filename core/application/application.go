@@ -318,9 +318,15 @@ type Application struct {
 	// for; nil when failoverSync is nil.
 	failoverLock *advisorylock.HeldLock
 
-	// clusterSettings holds the memory settings every frontend shares in
-	// distributed mode; nil in standalone mode.
+	// clusterSettings holds the memory and runtime settings every frontend
+	// shares in distributed mode; nil in standalone mode.
 	clusterSettings *clustersettings.Service
+	// clusterRuntimeApplied is the cluster runtime document this frontend
+	// last put into effect, so a new revision applies only what changed.
+	// Guarded by the service's apply serialisation.
+	clusterRuntimeApplied config.RuntimeSettings
+	// settingsHooks run with every settings change put into effect here.
+	settingsHooks settingsHooks
 	// watchdogReady is set once the boot watchdog exists, so a cluster
 	// settings change before it only updates the config.
 	watchdogReady atomic.Bool
@@ -1125,6 +1131,7 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterVectorStore = a.VectorStore
 	// The memory settings go where POST /api/settings sends them.
 	assistantClient.MemorySettings = a.UpdateMemorySettings
+	assistantClient.RuntimeSettings = a.UpdateRuntimeSettings
 	// Failover chains: failoverManager does not exist yet at this point
 	// in startup (New() in startup.go builds it after start() returns),
 	// so it can't be wired here like the fields above. New() sets

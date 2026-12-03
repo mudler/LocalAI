@@ -775,6 +775,9 @@ type SettingsResponse struct {
 	// MemoryRevision is the revision of the cluster memory settings after a
 	// save (distributed mode), or the current one on a 409.
 	MemoryRevision int64 `json:"memory_revision,omitempty"`
+	// SettingsRevision is the revision of the cluster-wide runtime settings
+	// after a save (distributed mode), or the current one on a 409.
+	SettingsRevision int64 `json:"settings_revision,omitempty"`
 }
 
 // RouterDecideRequest is the input for POST /api/router/decide — the

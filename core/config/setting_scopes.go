@@ -1,0 +1,368 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+)
+
+// SettingScope says where a runtime setting lives when several frontends
+// serve one cluster (distributed mode). In standalone mode every setting
+// lives in runtime_settings.json, as before.
+type SettingScope int
+
+const (
+	// ScopeClusterMemory: one value for the cluster, in the memory settings
+	// document of the cluster settings (MemorySettingKeys).
+	ScopeClusterMemory SettingScope = iota + 1
+	// ScopeCluster: one value for the cluster, in the runtime settings
+	// document of the cluster settings. A save through any frontend is in
+	// force on every frontend.
+	ScopeCluster
+	// ScopeInstance: each frontend keeps its own value in its own
+	// runtime_settings.json. The reason is in instanceSettingReasons.
+	ScopeInstance
+	// ScopeAssetOwned: not set through /api/settings at all; another
+	// endpoint owns the value (the branding asset file names).
+	ScopeAssetOwned
+)
+
+// instanceSettingReasons are the settings each frontend keeps for itself,
+// with the reason. They describe the process or the host it runs on, not
+// what a user of the cluster may do.
+var instanceSettingReasons = map[string]string{
+	"threads":                           "the default thread count follows the cores of the host",
+	"artifact_download_concurrency":     "limits this process's own downloads",
+	"max_concurrent_backend_operations": "limits this process's own backend operations",
+	"max_concurrent_model_operations":   "limits this process's own model operations",
+	"prefer_development_backends":       "read once at the start of the process by its backend resolver",
+	"debug":                             "the log level of this process",
+	"enable_backend_logging":            "captures the output of the backends this process starts",
+	"enable_tracing":                    "each frontend keeps its own in-memory trace buffer",
+	"tracing_max_items":                 "the size of this frontend's trace buffer",
+	"tracing_max_body_bytes":            "the size of this frontend's trace buffer",
+	"vram_persistent_cache":             "a cache on this host's disk",
+	"collections_db_path":               "a path on this host's disk",
+	"mitm_listen":                       "the address of a listener on this host",
+	"p2p_mode":                          "each frontend runs its own P2P host",
+	"p2p_public_dht":                    "each frontend runs its own P2P host",
+	"p2p_bootstrap_peers":               "each frontend runs its own P2P host",
+	"p2p_relays":                        "each frontend runs its own P2P host",
+	"p2p_relay_paired":                  "each frontend runs its own P2P host",
+	"p2p_relay_mode":                    "each frontend runs its own P2P host",
+	"p2p_relay_rate_limit":              "each frontend runs its own P2P host",
+	"p2p_mdns":                          "each frontend runs its own P2P host",
+}
+
+// clusterSettingKeys are the ScopeCluster settings: what users and clients
+// of the cluster may do or see, the same whichever frontend serves them.
+var clusterSettingKeys = []string{
+	// Who may call the API, and from which origins.
+	"api_keys", "cors", "csrf", "cors_allow_origins",
+	// Model sources and defaults.
+	"official_libraries", "auto_upgrade_backends", "auto_upgrade_addons",
+	"galleries", "backend_galleries", "autoload_galleries", "autoload_backend_galleries",
+	"context_size", "f16", "open_responses_store_ttl",
+	"distributed_disk_headroom_check", "pii_default_detectors",
+	// Collections.
+	"collections_enabled", "collections_default_model", "collections_embedding_model",
+	"collections_max_chunking_size", "collections_chunk_overlap",
+	"collections_vector_engine", "collections_database_url",
+	// Chats: models, tools, network, limits and sharing.
+	"chats_vision_model", "chats_transcription_model",
+	"mcp_connectors_allow_private",
+	"chats_web_search", "chats_web_fetch", "chats_web_searxng_url", "chats_web_search_providers",
+	"chats_web_allow_private", "chats_web_ports",
+	"chats_localai_client", "chats_localai_admin", "chats_tool_search",
+	"incognito", "incognito_max_level", "client_jobs_allow_all_tools", "automations_skip_approvals",
+	"chats_egress_ceiling", "chats_egress_default", "chats_egress_allow_private", "chats_egress_ports",
+	"chats_egress_extra_registries", "chats_egress_allowed_hosts", "chats_egress_audit_days",
+	"chats_max_iterations", "chats_addon_tool_limit", "chats_goal_max_turns", "chats_goal_max_steps",
+	"chats_loop_min_interval", "chats_loop_max_runs", "chats_loop_max_per_chat", "chats_loop_max_per_user",
+	"chats_loop_daily_runs", "chats_loop_daily_script_checks",
+	"chats_trigger_run_limit", "chats_trigger_max_per_user", "chats_trigger_max_daily_cap",
+	"chats_saved_agents", "plugins_user_installs", "plugins_model_tiers",
+	"plugins_hook_timeout_seconds", "plugins_max_bytes",
+	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",
+	"chats_extract_max_bytes", "chats_extract_max_entries", "chats_extract_7z_rar",
+	"chats_suggestions", "shared_pages_enabled", "user_page_shares_enabled", "home_page_area_enabled",
+	"chats_host_exec", "chats_tool_providers",
+	// Branding text.
+	"instance_name", "instance_tagline", "default_language",
+}
+
+// assetOwnedSettings are written only by /api/branding/asset/{kind}.
+var assetOwnedSettings = []string{"logo_file", "logo_horizontal_file", "favicon_file"}
+
+// SettingScopeOf returns the scope of the runtime setting with JSON name key,
+// and false for a name that is not a runtime setting or is not classified.
+func SettingScopeOf(key string) (SettingScope, bool) {
+	if !slices.Contains(runtimeSettingNames(), key) {
+		return 0, false
+	}
+	switch {
+	case slices.Contains(MemorySettingKeys, key):
+		return ScopeClusterMemory, true
+	case slices.Contains(assetOwnedSettings, key):
+		return ScopeAssetOwned, true
+	case instanceSettingReasons[key] != "":
+		return ScopeInstance, true
+	case slices.Contains(clusterSettingKeys, key):
+		return ScopeCluster, true
+	}
+	// Not classified: the guard test fails. Until then it stays on the
+	// frontend, as every setting did before the cluster settings.
+	return 0, false
+}
+
+// InstanceSettingReason is why a ScopeInstance setting is per frontend.
+func InstanceSettingReason(key string) string { return instanceSettingReasons[key] }
+
+// runtimeSettingNames lists the JSON names of the RuntimeSettings fields.
+func runtimeSettingNames() []string {
+	t := reflect.TypeFor[RuntimeSettings]()
+	out := make([]string, 0, t.NumField())
+	for i := range t.NumField() {
+		out = append(out, jsonName(t.Field(i)))
+	}
+	return out
+}
+
+// ClusterSettingKeys are the ScopeCluster settings.
+func ClusterSettingKeys() []string {
+	var out []string
+	for _, k := range runtimeSettingNames() {
+		if s, _ := SettingScopeOf(k); s == ScopeCluster {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// SplitClusterSettings splits s into its ScopeCluster settings and the rest
+// (memory, instance and asset-owned settings). Both keep only the fields
+// that s sets.
+func SplitClusterSettings(s RuntimeSettings) (cluster, rest RuntimeSettings) {
+	keys := ClusterSettingKeys()
+	src := reflect.ValueOf(s)
+	cl := reflect.ValueOf(&cluster).Elem()
+	oth := reflect.ValueOf(&rest).Elem()
+	t := src.Type()
+	for i := range t.NumField() {
+		if slices.Contains(keys, jsonName(t.Field(i))) {
+			cl.Field(i).Set(src.Field(i))
+		} else {
+			oth.Field(i).Set(src.Field(i))
+		}
+	}
+	return cluster, rest
+}
+
+// EnvClusterSettings returns the ScopeCluster settings that env or CLI flags
+// set on o (the ones that differ from an option-less run). In distributed
+// mode they seed the cluster document. API keys from the environment are
+// not among them: they stay on the frontend that has them and are merged
+// with the cluster's keys there, so they never reach the database.
+func EnvClusterSettings(o *ApplicationConfig) RuntimeSettings {
+	baseline := DefaultRuntimeBaseline()
+	keys := ClusterSettingKeys()
+	var out RuntimeSettings
+	for _, f := range runtimeSettingsFields {
+		if f.snapshotOnly || !slices.ContainsFunc(f.jsonNames, func(n string) bool { return slices.Contains(keys, n) }) {
+			continue
+		}
+		if f.envSet(o, baseline) {
+			f.snapshot(o, &out)
+		}
+	}
+	return out
+}
+
+// securityRank orders the values of the settings that guard the instance: a
+// higher rank is stricter. When two sources disagree on one of these (two
+// frontends' files at the first start in a cluster, or the environment of a
+// frontend and the cluster document), the stricter value wins, so joining
+// the cluster never silently loosens a frontend.
+var securityRank = map[string]func(RuntimeSettings) int{
+	"api_keys": func(s RuntimeSettings) int { return boolRank(len(*s.ApiKeys) > 0) },
+	"chats_host_exec": func(s RuntimeSettings) int {
+		return map[string]int{"on": 0, "": 1, "ask": 1, "off": 2}[*s.ChatsHostExec]
+	},
+	"chats_egress_ceiling":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressCeiling) },
+	"chats_egress_default":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressDefault) },
+	"chats_egress_allow_private":   func(s RuntimeSettings) int { return boolRank(!*s.ChatsEgressAllowPrivate) },
+	"chats_web_allow_private":      func(s RuntimeSettings) int { return boolRank(!*s.ChatsWebAllowPrivate) },
+	"mcp_connectors_allow_private": func(s RuntimeSettings) int { return boolRank(!*s.MCPConnectorsAllowPrivate) },
+	"chats_localai_admin":          func(s RuntimeSettings) int { return boolRank(!*s.ChatsLocalAIAdmin) },
+	"client_jobs_allow_all_tools":  func(s RuntimeSettings) int { return boolRank(!*s.ClientJobsAllowAllTools) },
+	"automations_skip_approvals":   func(s RuntimeSettings) int { return boolRank(!*s.AutomationsSkipApprovals) },
+	"plugins_user_installs":        func(s RuntimeSettings) int { return boolRank(!*s.PluginsUserInstalls) },
+	"shared_pages_enabled":         func(s RuntimeSettings) int { return boolRank(!*s.SharedPagesEnabled) },
+	"user_page_shares_enabled":     func(s RuntimeSettings) int { return boolRank(!*s.UserPageSharesEnabled) },
+	"csrf":                         func(s RuntimeSettings) int { return boolRank(*s.CSRF) },
+}
+
+func boolRank(strict bool) int {
+	if strict {
+		return 1
+	}
+	return 0
+}
+
+func egressRank(v string) int { return map[string]int{"all": 0, "registries": 1, "off": 2}[v] }
+
+// SecuritySettingKeys are the settings whose values have a strictness order.
+func SecuritySettingKeys() []string {
+	out := make([]string, 0, len(securityRank))
+	for _, k := range runtimeSettingNames() {
+		if securityRank[k] != nil {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// StricterSettings returns the security settings that local sets to a value
+// stricter than the one in doc, for the keys both set. Applied over doc they
+// tighten it to local.
+func StricterSettings(local, doc RuntimeSettings) RuntimeSettings {
+	var out RuntimeSettings
+	lv, dv := reflect.ValueOf(local), reflect.ValueOf(doc)
+	ov := reflect.ValueOf(&out).Elem()
+	t := lv.Type()
+	for i := range t.NumField() {
+		rank := securityRank[jsonName(t.Field(i))]
+		if rank == nil || lv.Field(i).IsNil() || dv.Field(i).IsNil() {
+			continue
+		}
+		if rank(onlyField(local, i)) > rank(onlyField(doc, i)) {
+			ov.Field(i).Set(lv.Field(i))
+		}
+	}
+	return out
+}
+
+// onlyField is s with only its field i set, for a rank function.
+func onlyField(s RuntimeSettings, i int) RuntimeSettings {
+	var out RuntimeSettings
+	reflect.ValueOf(&out).Elem().Field(i).Set(reflect.ValueOf(s).Field(i))
+	return out
+}
+
+// DifferingSettings lists the keys that a and b both set to different values.
+func DifferingSettings(a, b RuntimeSettings) []string {
+	var out []string
+	av, bv := reflect.ValueOf(a), reflect.ValueOf(b)
+	t := av.Type()
+	for i := range t.NumField() {
+		if av.Field(i).IsNil() || bv.Field(i).IsNil() {
+			continue
+		}
+		x, _ := json.Marshal(av.Field(i).Interface())
+		y, _ := json.Marshal(bv.Field(i).Interface())
+		if string(x) != string(y) {
+			out = append(out, jsonName(t.Field(i)))
+		}
+	}
+	return out
+}
+
+// ChangedSettings returns the fields of next that prev does not set or sets
+// to another value. A frontend applies a new cluster document through it, so
+// a revision that changes one setting does not restart the services of the
+// others.
+func ChangedSettings(prev, next RuntimeSettings) RuntimeSettings {
+	var out RuntimeSettings
+	pv, nv := reflect.ValueOf(prev), reflect.ValueOf(next)
+	ov := reflect.ValueOf(&out).Elem()
+	for i := range nv.NumField() {
+		if nv.Field(i).IsNil() {
+			continue
+		}
+		if !pv.Field(i).IsNil() {
+			x, _ := json.Marshal(pv.Field(i).Interface())
+			y, _ := json.Marshal(nv.Field(i).Interface())
+			if string(x) == string(y) {
+				continue
+			}
+		}
+		ov.Field(i).Set(nv.Field(i))
+	}
+	return out
+}
+
+// clusterSettingsCacheFile holds, on each frontend of a cluster, the last
+// cluster runtime document it applied. A frontend that starts while the
+// database is unreachable runs with it rather than with built-in defaults,
+// which could be looser (no API keys, for one).
+const clusterSettingsCacheFile = "cluster_settings_cache.json"
+
+// clusterSettingsBackupFile keeps a frontend's runtime_settings.json as it
+// was before its cluster-wide settings moved to the cluster document.
+const clusterSettingsBackupFile = "runtime_settings.json.pre-cluster"
+
+// ReadClusterSettingsCache returns the cached cluster runtime document, or
+// the zero value when there is none.
+func (o *ApplicationConfig) ReadClusterSettingsCache() (RuntimeSettings, error) {
+	var s RuntimeSettings
+	if o.DynamicConfigsDir == "" {
+		return s, nil
+	}
+	data, err := os.ReadFile(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal(data, &s); err != nil {
+		return s, err
+	}
+	cluster, _ := SplitClusterSettings(s)
+	return cluster, nil
+}
+
+// WriteClusterSettingsCache stores the cluster runtime document this
+// frontend applied. It can hold API keys, so only the owner may read it.
+func (o *ApplicationConfig) WriteClusterSettingsCache(doc RuntimeSettings) error {
+	if o.DynamicConfigsDir == "" {
+		return nil
+	}
+	cluster, _ := SplitClusterSettings(doc)
+	data, err := json.MarshalIndent(cluster, "", "  ") // #nosec G117 -- same content and mode as runtime_settings.json
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile), data, 0o600)
+}
+
+// RetireClusterSettingsFromFile removes the cluster-wide settings from
+// runtime_settings.json once the cluster document holds them, after it
+// keeps the original file as runtime_settings.json.pre-cluster (once). From
+// then on the file holds this frontend's own settings only, and a later
+// start does not offer its old values to the cluster again.
+func (o *ApplicationConfig) RetireClusterSettingsFromFile() error {
+	persisted, err := o.ReadPersistedSettings()
+	if err != nil {
+		return err
+	}
+	cluster, rest := SplitClusterSettings(persisted)
+	if cluster.IsEmpty() {
+		return nil
+	}
+	src := filepath.Join(o.DynamicConfigsDir, runtimeSettingsFile)
+	backup := filepath.Join(o.DynamicConfigsDir, clusterSettingsBackupFile)
+	if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(backup, data, 0o600); err != nil {
+			return err
+		}
+	}
+	return o.WritePersistedSettings(rest)
+}

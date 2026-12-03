@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -472,7 +473,17 @@ func (h addonInstance) SetUpdateSettings(ctx context.Context, p hostops.UpdateSe
 	}
 	c := h.a.applicationConfig
 	undo := func() error { return nil }
-	if p.AutoUpgradeBackends != nil {
+	if p.AutoUpgradeBackends != nil && h.a.clusterSettings != nil {
+		// A cluster-wide setting: stored once for every frontend.
+		running, value := c.AutoUpgradeBackends, *p.AutoUpgradeBackends
+		if _, err := h.a.UpdateClusterSettings(ctx, config.RuntimeSettings{AutoUpgradeBackends: &value}, nil, "addon host"); err != nil {
+			return none, err
+		}
+		undo = func() error {
+			_, err := h.a.UpdateClusterSettings(context.Background(), config.RuntimeSettings{AutoUpgradeBackends: &running}, nil, "addon host")
+			return err
+		}
+	} else if p.AutoUpgradeBackends != nil {
 		// An unreadable file must not be written over.
 		settings, err := c.ReadPersistedSettings()
 		if err != nil {

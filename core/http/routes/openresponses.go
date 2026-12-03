@@ -29,6 +29,17 @@ func RegisterOpenResponsesRoutes(app *echo.Echo,
 		}
 	}
 
+	// The store's TTL follows the setting, from a save on this frontend or
+	// from the cluster settings.
+	application.AddSettingsHook(func(s config.RuntimeSettings) {
+		if s.OpenResponsesStoreTTL == nil {
+			return
+		}
+		ttl := application.ApplicationConfig().OpenResponsesStoreTTL
+		openresponses.GetGlobalStore().SetTTL(ttl)
+		xlog.Info("Updated Open Responses store TTL", "ttl", ttl)
+	})
+
 	// Agent control for distributed MCP tool routing (nil when not in distributed mode)
 	var agentControl mcpTools.AgentControl
 	if d := application.Distributed(); d != nil {
