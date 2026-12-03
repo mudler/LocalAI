@@ -91,8 +91,13 @@ type profileCatalog struct {
 	customErr error
 }
 
-func (s *Service) catalogOf(ctx context.Context, d AddonTool) profileCatalog {
+func (s *Service) catalogOf(ctx context.Context, user string, d AddonTool) profileCatalog {
 	exec, list, err := s.sandboxExecution(ctx, d.Execution)
+	// The list stays whole either way: the add-on drops every definition that
+	// is not live, so a change of backend must not empty it.
+	if exec != d.Execution && !s.runsImages(ctx, user, d.AddonID) {
+		exec = d.Execution
+	}
 	return profileCatalog{Addon: d.AddonID, Exec: exec, declared: d.Execution, custom: list, customErr: err}
 }
 
@@ -119,7 +124,7 @@ func (s *Service) profileCatalogOf(ctx context.Context, user string) (profileCat
 	}
 	for _, d := range defs {
 		if d.AddonID == addon && d.Shadows == commandTool && d.Execution != nil && len(d.Execution.Profiles) > 0 {
-			return s.catalogOf(ctx, d), true
+			return s.catalogOf(ctx, user, d), true
 		}
 	}
 	return profileCatalog{}, false
@@ -207,7 +212,7 @@ func profileExecution(e *contract.ExecutionDescriptor, id string) *contract.Exec
 // The profile is chosen again at each call, so a switch applies to the next one.
 func (s *Service) withSandboxProfile(ctx context.Context, a workspace.Actor, rec session.ChatRecord, d AddonTool, t session.Tool) session.Tool {
 	id := contract.FallbackProfile
-	cat := s.catalogOf(ctx, d)
+	cat := s.catalogOf(ctx, a.Principal, d)
 	// Without the policy the open default would let in a profile an
 	// administrator closed, so a call that cannot read it runs base. The same
 	// holds for the custom profiles: the chosen one may be among them.
@@ -248,7 +253,7 @@ func (s *Service) withWorkDir(a workspace.Actor, t session.Tool) session.Tool {
 func (s *Service) callOptions(ctx context.Context, user, chat string, d AddonTool) contract.ExecutionCall {
 	rec, err := s.getChatEffective(ctx, user, chat)
 	pol, perr := s.sandboxPolicy(ctx)
-	cat := s.catalogOf(ctx, d)
+	cat := s.catalogOf(ctx, user, d)
 	if err != nil || perr != nil || cat.customErr != nil {
 		// Custom stays nil: the add-on then keeps the definitions it has.
 		return contract.ExecutionCall{Profile: contract.FallbackProfile}
@@ -272,7 +277,10 @@ type addonImageStatus struct {
 		// Rev names the image of a custom profile the state is about.
 		Rev string `json:"rev"`
 	} `json:"profiles"`
-	Chat *struct {
+	// Setting and Active are the backend the add-on has chosen and runs.
+	Setting string `json:"setting"`
+	Active  string `json:"active"`
+	Chat    *struct {
 		Profile    string `json:"profile"`
 		NewerImage bool   `json:"newerImage"`
 	} `json:"chat"`
@@ -281,10 +289,10 @@ type addonImageStatus struct {
 // imageStatus asks the add-on for the state of its images. An add-on that does
 // not answer leaves the states unknown: the picker still works, without
 // progress.
-func (s *Service) imageStatus(ctx context.Context, user, conv string, cat profileCatalog) addonImageStatus {
+func (s *Service) imageStatus(ctx context.Context, user, conv, addon string) addonImageStatus {
 	var out addonImageStatus
 	args, _ := json.Marshal(map[string]string{"conversation": conv})
-	text, err := s.d.AddonTools.Call(ctx, user, conv, roleToolName(cat.Addon, "status"), args)
+	text, err := s.d.AddonTools.Call(ctx, user, conv, roleToolName(addon, "status"), args)
 	if err != nil {
 		return out
 	}
@@ -335,6 +343,8 @@ func infoOf(cat profileCatalog, pol sandboxpolicy.Policy, user, role string, st 
 // of another user is session.ErrNotFound.
 func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (SandboxProfileView, error) {
 	p := principal(user)
+	ctx, done := s.executionScope(ctx, p, conv)
+	defer done()
 	rec, err := s.getChatEffective(ctx, p, conv)
 	if err != nil {
 		return SandboxProfileView{}, err
@@ -351,8 +361,12 @@ func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (Sandb
 	if err != nil {
 		return SandboxProfileView{}, err
 	}
-	st := s.imageStatus(ctx, p, conv, cat)
+	st := s.imageStatus(ctx, p, conv, cat.Addon)
 	id, source := s.resolveProfile(ctx, rec, cat, pol)
+	if cat.customErr != nil {
+		// The calls run base then (see callOptions), so the view says so.
+		id, source = contract.FallbackProfile, ProfileFromDefault
+	}
 	role := s.profileRole(ctx, p)
 	v := SandboxProfileView{Applies: true, Addon: cat.Addon, Profile: id, Source: source, Default: effectiveDefault(cat, pol),
 		Selected: s.chatForProfile(ctx, rec).Egress.Profile, Profiles: infoOf(cat, pol, p, role, st)}
@@ -365,6 +379,9 @@ func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (Sandb
 				v.FallbackReason = "this release has no image for it"
 			}
 		}
+	}
+	if cat.customErr != nil {
+		v.Fallback, v.FallbackReason = true, customUnreadable
 	}
 	v.NewerImage = st.Chat != nil && st.Chat.Profile == id && st.Chat.NewerImage
 	return v, nil
@@ -380,6 +397,8 @@ type AddonProfilePreparer interface {
 // files stay, running processes and installed packages are lost.
 func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile string) error {
 	p := principal(user)
+	ctx, done := s.executionScope(ctx, p, conv)
+	defer done()
 	rec, err := s.getChatEffective(ctx, p, conv)
 	if err != nil {
 		return err
@@ -466,7 +485,7 @@ func (s *Service) AdminSandboxProfiles(ctx context.Context, user string) (addon 
 	if err != nil {
 		return "", nil, err
 	}
-	st := s.imageStatus(ctx, p, "", cat)
+	st := s.imageStatus(ctx, p, "", cat.Addon)
 	return cat.Addon, infoOf(cat, pol, p, sandboxpolicy.RoleAdmin, st), nil
 }
 
@@ -483,6 +502,8 @@ func (s *Service) sandboxHint(a workspace.Actor) func(context.Context, skills.Sk
 		if err != nil {
 			return ""
 		}
+		ctx, done := s.executionScope(ctx, a.Principal, a.ChatID)
+		defer done()
 		cat, ok := s.profileCatalogOf(ctx, a.Principal)
 		if !ok {
 			return ""
@@ -492,6 +513,9 @@ func (s *Service) sandboxHint(a workspace.Actor) func(context.Context, skills.Sk
 			return ""
 		}
 		id, _ := s.resolveProfile(ctx, rec, cat, pol)
+		if cat.customErr != nil {
+			id = contract.FallbackProfile
+		}
 		known := make([]string, len(cat.Exec.Profiles))
 		for i, p := range cat.Exec.Profiles {
 			known[i] = p.ID

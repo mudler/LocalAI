@@ -179,7 +179,7 @@ The picker, the note for the model and the results of `sandbox_profile` do not s
 - On the gVisor backend, the unpacked files of the image can be at most 16 GiB.
 - The programs you name in `tools` are not checked. The model is told they are there.
 
-The `host` backend runs no images, so it runs no custom profiles: a command that asks for one runs in `base` and says so.
+The `host` backend runs no images, and `off` runs no commands. While the add-on uses one of them, custom profiles are not offered, and the list is kept. If the server cannot tell which backend runs, it offers them, and a command that cannot run one runs in `base` and says so.
 
 **Build one.** The base image of a release has the tag of the release, for example `quay.io/go-skynet/sandbox-guest:v<version>`. Read its digest with:
 
@@ -205,7 +205,7 @@ Other tools that download during a build may read the proxy variables of the ima
 
 **Failure and removal.** If the image cannot be prepared, commands run in `base` and say so; an older prepared copy is not run. A chat or an agent that names a removed profile gets the profile it would get for an unknown one. The add-on learns of a removed or changed profile at the next command or preparation that reaches it, and then deletes the old image once no sandbox runs it.
 
-**Shared state.** The list is part of the owner's host policy: every frontend reads it from the owner each time it needs it, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`. When a frontend cannot read the list, it offers no custom profile and commands run in `base`.
+**Shared state.** The list is part of the owner's host policy: every frontend reads it from the owner each time it needs it, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`. When a frontend cannot read the list, it offers no custom profile, commands run in `base`, and the chat shows `base` with the reason.
 
 A LocalAI older than the release that added this key cannot read the host settings document once the key is set. Setting the list to `[]` does not undo this: the document also keeps the earlier states of the policy, for the replay of repeated writes. If you may need to downgrade, copy the host settings document before you first set this key. Restoring that copy also reverts every other owner setting changed since the copy.
 

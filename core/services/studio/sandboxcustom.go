@@ -30,6 +30,35 @@ func (s *Service) sandboxExecution(ctx context.Context, e *contract.ExecutionDes
 	return sandboxpolicy.Merge(e, list), list, nil
 }
 
+// customUnreadable is why a chat runs base while the list cannot be read.
+const customUnreadable = "the custom profiles cannot be read now"
+
+// runsImages says whether the backend of the add-on can run an image of a
+// custom profile: the host backend runs none, and off runs nothing. A backend
+// that cannot be told counts as one that can, because the add-on falls back to
+// base with a notice.
+func (s *Service) runsImages(ctx context.Context, user, addon string) bool {
+	if iso, ok := s.d.AddonTools.(CommandIsolation); ok {
+		// The status of a turn or a request is reused. Without one there is no
+		// chat, and the read must still happen inside a scope.
+		if _, scoped := ctx.Value(executionObservationKey{}).(*executionObservation); !scoped {
+			var done func()
+			ctx, done = s.executionScope(ctx, user, "")
+			defer done()
+		}
+		switch iso.Isolation(ctx, user, addon) {
+		case "isolated":
+			return true
+		case "host":
+			return false
+		}
+	}
+	// The execution status is per chat, so without one (the agent editor, the
+	// administrator's view) the add-on's own status names its backend.
+	st := s.imageStatus(ctx, user, "", addon)
+	return st.Active != "host" && st.Setting != "off"
+}
+
 // customOf returns the definition of id when it is a custom profile. A profile
 // the provider ships wins over a custom one with its ID.
 func customOf(declared *contract.ExecutionDescriptor, list []sandboxpolicy.CustomProfile, id string) (sandboxpolicy.CustomProfile, bool) {

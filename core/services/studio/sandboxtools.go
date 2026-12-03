@@ -79,6 +79,9 @@ func (s *Service) listSandboxProfiles(ctx context.Context, user, chat string) (s
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "This chat runs the %s profile.\n", v.Profile)
+	if v.FallbackReason == customUnreadable {
+		b.WriteString("Commands run in it because " + customUnreadable + ".\n")
+	}
 	for _, p := range v.Profiles {
 		line := fmt.Sprintf("- %s: %s Programs: %s.", p.ID, p.Description, strings.Join(p.Tools, ", "))
 		switch {
@@ -125,7 +128,10 @@ func (s *Service) useSandboxProfile(ctx context.Context, user, chat, profile str
 			}
 		}
 	}
-	if v.Fallback {
+	switch {
+	case v.FallbackReason == customUnreadable:
+		out += " Commands run in it because " + customUnreadable + ". Tell the user."
+	case v.Fallback:
 		out += " Its image is not available (" + v.FallbackReason + "), so commands run in base. Tell the user."
 	}
 	return out, nil

@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -241,4 +242,71 @@ var _ = Describe("custom sandbox profiles", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(v.FallbackReason).To(Equal("pull the image (the image): GET the image denied"))
 	})
+	for name, backend := range map[string]struct{ mode, status string }{
+		"the host backend":                        {"host", `{"ok":true}`},
+		"the host backend, known from its status": {"", `{"ok":true,"setting":"host","active":"host"}`},
+		"a backend that is off":                   {"", `{"ok":true,"setting":"off","active":""}`},
+	} {
+		It("offers no custom profile on "+name+", and still names the live ones", func() {
+			r := rig(true, nil)
+			r.fa.mode, r.fa.status = backend.mode, backend.status
+			r.setPolicy(sandboxpolicy.Policy{Default: "golang"})
+			_, list, def, err := r.svc.SandboxProfileChoices(ctx, alice)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ids(list)).To(Equal([]string{"base", "media", "heavy"}))
+			Expect(def).To(Equal("base"))
+			_, list, err = r.svc.AdminSandboxProfiles(ctx, "root")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ids(list)).To(Equal([]string{"base", "media", "heavy"}))
+			id := create(r.svc, alice)
+			Expect(r.svc.SetSandboxProfile(ctx, alice, id, "golang")).To(MatchError(studio.ErrSandboxProfileUnknown))
+			prompt := turnPrompt(r.svc, r.h, id)
+			Expect(prompt).NotTo(ContainSubstring("golang"))
+			Expect(r.h.LastToolDescription("bash")).NotTo(ContainSubstring("golang"))
+			Expect(r.fa.lastOpts().Profile).To(Equal("base"))
+			Expect(r.fa.lastOpts().Custom).To(Equal(&contract.CustomProfiles{Live: []string{"golang"}}))
+		})
+	}
+
+	It("still offers custom profiles when the isolation is not known", func() {
+		r := rig(true, nil)
+		r.fa.mode = ""
+		_, list, _, err := r.svc.SandboxProfileChoices(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids(list)).To(ContainElement("golang"))
+	})
+
+	It("shows base, with the reason, while the list cannot be read", func() {
+		r := rig(true, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Tool: "sandbox_profile", Args: `{"action":"list"}`},
+				{Tool: "sandbox_profile", Args: `{"action":"use","profile":"media"}`},
+				{Tool: "load_skill", Args: `{"name":"cut"}`}, {Say: "ok"}}
+		})
+		Expect(r.f.EnsureShared(ctx)).To(Succeed())
+		_, err := r.f.Store().Put(ctx, workspace.Actor{Principal: files.AdminPrincipal}, "/skills/cut/SKILL.md",
+			strings.NewReader("---\nname: cut\ndescription: Cut video.\nsandbox: media\n---\nRun ffmpeg.\n"), workspace.PutOptions{Overwrite: true})
+		Expect(err).NotTo(HaveOccurred())
+		id := create(r.svc, alice)
+		pick(r, id, "media")
+		owner.set(errors.New("owner down"))
+		v, err := r.svc.SandboxProfiles(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v.Profile).To(Equal("base"))
+		Expect(v.Selected).To(Equal("media"))
+		Expect(v.Source).To(Equal(studio.ProfileFromDefault))
+		Expect(v.Fallback).To(BeTrue())
+		Expect(v.FallbackReason).To(Equal("the custom profiles cannot be read now"))
+		r.run(alice, id)
+		res := r.h.ResultsFor("sandbox_profile")
+		Expect(res).To(HaveLen(2))
+		Expect(res[0].Out).To(ContainSubstring("This chat runs the base profile."))
+		Expect(res[0].Out).To(ContainSubstring("the custom profiles cannot be read now"))
+		Expect(res[1].Out).To(ContainSubstring("The sandbox profile is base now."))
+		Expect(res[1].Out).To(ContainSubstring("the custom profiles cannot be read now"))
+		Expect(res[1].Out).NotTo(ContainSubstring("image is not available"))
+		skill := r.h.ResultsFor("load_skill")
+		Expect(skill).To(HaveLen(1))
+		Expect(skill[0].Out).To(ContainSubstring("this chat runs base."))
+	})
+
 })
