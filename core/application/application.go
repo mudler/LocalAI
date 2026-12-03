@@ -31,6 +31,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/backendlib"
 	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
@@ -195,6 +196,12 @@ type Application struct {
 	modelSearchHost       *modelsearch.Host
 	addonUserSettings     usersettings.Store
 	addonUserSettingsErr  error
+
+	// The delegations of add-ons are built once: the routes, the host
+	// operations and the connector manager share the store.
+	addonDelegationsOnce sync.Once
+	addonDelegations     delegations.Store
+	addonDelegationsErr  error
 
 	// The pin store is built once so the routes and the retention sweep share it.
 	addonPinStoreOnce    sync.Once

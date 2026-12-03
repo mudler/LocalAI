@@ -399,3 +399,7 @@ func ChatRefusal(status int, message string) error {
 	}
 	return &refusal{m}
 }
+
+// Refusal is a conflict that tells the add-on why, in a sentence with no
+// path or secret: the host refuses because of a state the person can change.
+func Refusal(message string) error { return &refusal{message} }

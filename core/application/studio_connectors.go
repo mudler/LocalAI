@@ -174,6 +174,11 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 	// refused at once instead of switching the binding off later.
 	opts := studio.ConnectorOptions{Store: a.studioConnStore, Transport: tr, Poll: contract.MaxPollSeconds, VerifyToken: studio.VerifyTokenWithMe(tr), FileCeiling: a.studioConnectorFilesCeiling,
 		OAuthDescriptor: a.addonOAuthDescriptor, Shares: connectionShares{a}}
+	if store, err := a.AddonDelegationsStore(); err == nil {
+		opts.AddonActions = store
+	} else {
+		xlog.Warn("Connectors: the actions of add-on messages are unavailable", "error", err)
+	}
 	if a.Distributed() != nil && a.authDB != nil {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsConnectors, "Connectors")
 	}

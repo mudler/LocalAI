@@ -285,6 +285,11 @@ type App struct {
 	// UserSettings are the per-person choices the add-on declares, from the
 	// verified manifest. The host keeps the answers; the add-on is not called.
 	UserSettings []contract.UserSetting `json:"userSettings,omitempty"`
+	// Delegable lists the delegated host operations that the verified
+	// manifest asks for (contract.DelegatedOps). Each person chooses what to
+	// delegate to the add-on; the list says that it asks, never that it holds
+	// a grant.
+	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
@@ -475,6 +480,13 @@ func build(s Snapshot, admin bool) App {
 	for _, us := range m.Capabilities.UserSettings {
 		us.Values = slices.Clone(us.Values)
 		a.UserSettings = append(a.UserSettings, us)
+	}
+	if h := m.Capabilities.HostOperations; h != nil {
+		for _, op := range contract.DelegatedOps {
+			if slices.Contains(h.Required, op) || slices.Contains(h.Optional, op) {
+				a.Delegable = append(a.Delegable, op)
+			}
+		}
 	}
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
