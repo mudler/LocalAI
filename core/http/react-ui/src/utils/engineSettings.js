@@ -333,7 +333,7 @@ function normalizeDrafting(raw, byName, aliases, items) {
     }
     for (const n of item.names) aliases.set(n, item.names)
     item.drafting = true
-    streams = { option, names: item.names, default: String(raw.streams.default ?? ''), doc: String(raw.streams.doc ?? ''), item }
+    streams = { option, names: item.names, default: String(raw.streams.default ?? ''), fixedDefault: String(raw.streams.fixed_default ?? ''), doc: String(raw.streams.doc ?? ''), item }
   }
   typeItem.drafting = true
   modelItem.drafting = true

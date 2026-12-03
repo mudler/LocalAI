@@ -76,6 +76,22 @@ export function automaticDraft(report) {
   return { kind: 'other', mode: report.mode, flag: report.setBy === 'flag' }
 }
 
+/** The acceptance threshold Automatic picked for the loaded model's drafter, or null. */
+export function automaticPMin(report) {
+  if (report?.mode !== 'auto' || report.pMinSetBy !== 'auto') return null
+  return report.pMin
+}
+
+/**
+ * The stream count above which Automatic pauses drafting for the loaded model
+ * (0 never pauses), or null when the report does not say: the backend picks
+ * it per drafter (1 for MTP, 0 for the others) when spec_max_streams is unset.
+ */
+export function automaticStreams(report) {
+  if (report?.mode !== 'auto' || report.maxStreamsSetBy !== 'auto') return null
+  return report.maxStreams
+}
+
 /** Whether the model has what a mode needs. `facts` is { mtpLayers }. */
 export function modeAvailable(mode, facts) {
   if (!mode.needs) return true

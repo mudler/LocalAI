@@ -499,7 +499,9 @@
             },
             "streams": {
                 "label": "Pausar el borrador con más de N flujos",
-                "hint": "El borrador se pausa mientras generan a la vez más solicitudes que este número, y se reanuda cuando baja la carga. 0 nunca pausa."
+                "hint": "El borrador se pausa mientras generan a la vez más solicitudes que este número, y se reanuda cuando baja la carga. 0 nunca pausa.",
+                "autoDefault": "1 con MTP, 0 con otros borradores",
+                "autoHint": "En Automática, MTP hace borradores para una solicitud a la vez: para que más solicitudes usen borradores, pon un número mayor (0 nunca pausa), o elige Desactivado para dejar de usarlos. Los otros borradores no se pausan: Automática solo los mantiene donde son más rápidos."
             },
             "picker": {
                 "label": "Modelo borrador",

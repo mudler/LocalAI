@@ -1216,8 +1216,8 @@
       "option": "spec_max_streams",
       "type": "int",
       "min": 0,
-      "default": "4",
-      "doc": "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses.",
+      "default": "on Automatic 1 for MTP and 0 for other drafters, else 4",
+      "doc": "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
       "group": "speculative",
       "localai_only": true
     },
@@ -2550,8 +2550,9 @@
     "off_type": "none",
     "streams": {
       "option": "spec_max_streams",
-      "default": "4 in builds with paged serving",
-      "doc": "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses."
+      "default": "on Automatic 1 for MTP and 0 for other drafters, else 4",
+      "fixed_default": "4",
+      "doc": "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses. Set a higher number to let more requests draft, or set spec_mode to off to stop drafting."
     },
     "length": {
       "key": "spec_mode",

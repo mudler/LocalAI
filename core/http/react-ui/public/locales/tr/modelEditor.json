@@ -396,7 +396,9 @@
             },
             "streams": {
                 "label": "N akışın üstünde taslağı duraklat",
-                "hint": "Aynı anda bundan fazla istek üretirken taslak duraklar, yük düşünce devam eder. 0 hiç duraklatmaz."
+                "hint": "Aynı anda bundan fazla istek üretirken taslak duraklar, yük düşünce devam eder. 0 hiç duraklatmaz.",
+                "autoDefault": "MTP ile 1, diğer taslakçılarla 0",
+                "autoHint": "Otomatik modda MTP aynı anda yalnızca bir istek için taslak üretir: daha fazla isteğin taslak kullanması için daha büyük bir sayı girin (0 hiç duraklatmaz) ya da taslağı durdurmak için Kapalı'yı seçin. Diğer taslakçılar duraklamaz: Otomatik, taslağı yalnızca daha hızlı olduğu yerde tutar."
             },
             "picker": {
                 "label": "Taslak model",

@@ -178,9 +178,12 @@ var drafting = &es.Drafting{
 	// spec_max_streams is read by builds with paged serving and ignored by
 	// the others, so it is a plain option here.
 	Streams: &es.DraftStreams{
-		Option:  "spec_max_streams",
-		Default: "4 in builds with paged serving",
-		Doc:     "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses.",
+		Option: "spec_max_streams",
+		// Automatic (spec_mode auto, the default) picks it per drafter; the
+		// editor shows what the loaded model reported (engine_defaults).
+		Default:      "on Automatic 1 for MTP and 0 for other drafters, else 4",
+		FixedDefault: "4",
+		Doc:          "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses. Set a higher number to let more requests draft, or set spec_mode to off to stop drafting.",
 	},
 	// Drawn under every mode, not among the rarely used flags: it changes
 	// the speed of drafting more than any other flag.

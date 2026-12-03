@@ -227,11 +227,12 @@ var _ = Describe("SystemInformations engine defaults", func() {
 
 	It("carries the draft mode of a model with a drafter", func() {
 		local := model.NewModel("local", "", &process.Process{})
-		local.SetEngineDefaults([]byte(`{"devices":[],"switches":[],"drafting":{"mode":"auto","set_by":"default","types":["draft-mtp"],"n_max":6,"n_max_set_by":"auto"}}`))
+		local.SetEngineDefaults([]byte(`{"devices":[],"switches":[],"drafting":{"mode":"auto","set_by":"default","types":["draft-mtp"],"n_max":6,"n_max_set_by":"auto","p_min":0.75,"p_min_set_by":"auto","max_streams":1,"max_streams_set_by":"auto"}}`))
 		got := defaults(nil, local)["local"]
 		Expect(got["drafting"]).To(Equal(map[string]any{
 			"mode": "auto", "set_by": "default", "types": []any{"draft-mtp"},
-			"n_max": float64(6), "n_max_set_by": "auto",
+			"n_max": float64(6), "n_max_set_by": "auto", "p_min": 0.75, "p_min_set_by": "auto",
+			"max_streams": float64(1), "max_streams_set_by": "auto",
 		}))
 	})
 

@@ -100,7 +100,7 @@ export const THOR_DEFAULTS = {
 }
 
 // The drafting member the report has only for a model with a drafter.
-export const MTP_DRAFTING = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto' }
+export const MTP_DRAFTING = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto', p_min: 0.75, p_min_set_by: 'auto', max_streams: 1, max_streams_set_by: 'auto' }
 export const loadedModel = (defaults, extra = {}) => [{ id: MODEL, backend: 'llama-cpp', ...(defaults ? { engine_defaults: defaults } : {}), ...extra }]
 
 // A stand-in for the preview handler: the flags of the keys it gets, so a

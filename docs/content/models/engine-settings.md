@@ -338,7 +338,10 @@ tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 `spec_n_min` and `spec_n_max` for a draft model), the acceptance threshold
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
 never pauses; on Automatic it defaults to 1 for MTP and to 0 for the other
-drafters, since Automatic already decides per number of streams). The other drafting options are under **More drafting options**.
+drafters, since Automatic already decides per number of streams; on Adaptive
+and Fixed it defaults to 4). On Automatic, the field shows the value the loaded
+model reports. To let more requests draft with MTP, type a higher number, or 0
+to never pause. To stop drafting, choose **Off**. The other drafting options are under **More drafting options**.
 
 **Draft vocabulary** (`spec_vocab_trim`) shows under MTP. The head that drafts
 scores every token of the vocabulary for each drafted token, which on a model

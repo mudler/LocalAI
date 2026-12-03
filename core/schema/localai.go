@@ -247,6 +247,18 @@ type EngineDrafting struct {
 	// NMaxSetBy is "auto" (automatic mode chose NMax), "model" (spec_n_max)
 	// or "default" (llama.cpp's value).
 	NMaxSetBy string `json:"n_max_set_by"`
+	// PMin is the acceptance threshold: the drafter stops a draft when it is
+	// less sure than this. Absent from older backends.
+	PMin *float64 `json:"p_min,omitempty"`
+	// PMinSetBy is "auto" (automatic mode chose PMin for the drafter),
+	// "model" (spec_p_min) or "default" (llama.cpp's value).
+	PMinSetBy string `json:"p_min_set_by,omitempty"`
+	// MaxStreams is the number of generating requests above which drafting
+	// pauses; 0 never pauses. Absent in builds without paged serving.
+	MaxStreams *int `json:"max_streams,omitempty"`
+	// MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
+	// chose it for the drafter: 1 for MTP, 0 for the others) or "default".
+	MaxStreamsSetBy string `json:"max_streams_set_by,omitempty"`
 }
 
 // EngineDevice is one device of an EngineDefaults report.

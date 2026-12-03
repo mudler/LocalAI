@@ -123,6 +123,10 @@ follow the rule in the table of `localai_*` switches in
 | `drafting.types` | `array` | The drafting types of the load, for example `["draft-mtp"]` |
 | `drafting.n_max` | `integer` | The longest draft, in tokens |
 | `drafting.n_max_set_by` | `string` | `auto`: Automatic picked `n_max`. `model`: the `spec_n_max` setting. `default`: llama.cpp's value |
+| `drafting.p_min` | `float` | The acceptance threshold: the drafter stops a draft when it is less sure than this |
+| `drafting.p_min_set_by` | `string` | `auto`: Automatic picked `p_min` for the drafter (0.75 for MTP). `model`: the `spec_p_min` setting. `default`: llama.cpp's value |
+| `drafting.max_streams` | `int` | Drafting pauses while more requests than this generate. `0` never pauses. Absent in builds without paged serving |
+| `drafting.max_streams_set_by` | `string` | `auto`: Automatic picked `max_streams` for the drafter (1 for MTP, 0 for the others). `model`: the `spec_max_streams` setting. `default`: LocalAI's value for the Adaptive and Fixed modes |
 
 `drafting` is the decision at load time. In `auto` mode the choice between
 drafting and plain decoding changes with the load, and only the backend log
@@ -172,7 +176,7 @@ curl http://localhost:8080/system
           {"option": "localai_moe_group_small", "state": "on", "set_by": "default", "detail": "q5_0,mxfp4"},
           {"option": "localai_metal_fa_gqa", "state": "not_used", "set_by": "default"}
         ],
-        "drafting": {"mode": "auto", "set_by": "default", "types": ["draft-mtp"], "n_max": 6, "n_max_set_by": "auto"}
+        "drafting": {"mode": "auto", "set_by": "default", "types": ["draft-mtp"], "n_max": 6, "n_max_set_by": "auto", "p_min": 0.75, "p_min_set_by": "auto", "max_streams": 1, "max_streams_set_by": "auto"}
       },
       "process": {
         "pid": 48213,

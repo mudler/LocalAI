@@ -499,7 +499,9 @@
             },
             "streams": {
                 "label": "Suspendre le brouillon au-delà de N flux",
-                "hint": "Le brouillon se met en pause tant que plus de requêtes que ce nombre génèrent en même temps, et reprend quand la charge baisse. 0 ne met jamais en pause."
+                "hint": "Le brouillon se met en pause tant que plus de requêtes que ce nombre génèrent en même temps, et reprend quand la charge baisse. 0 ne met jamais en pause.",
+                "autoDefault": "1 avec MTP, 0 avec les autres brouillons",
+                "autoHint": "En Automatique, MTP fait des brouillons pour une requête à la fois : pour que plus de requêtes en utilisent, indiquez un nombre plus élevé (0 ne met jamais en pause), ou choisissez Désactivé pour arrêter les brouillons. Les autres brouillons ne se mettent pas en pause : Automatique ne les garde que là où ils sont plus rapides."
             },
             "picker": {
                 "label": "Modèle brouillon",

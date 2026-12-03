@@ -6,7 +6,7 @@ import Icon from '../../Icon'
 import { useRuntimeEstimates } from '../../../hooks/useRuntimeEstimates'
 import { modelFileOf, useDraftCandidates } from '../../../hooks/useDraftCandidates'
 import {
-  CUSTOM_MODE, automaticDraft, readDraftLength, draftEstimateBody, draftFit, draftMemory, modelFacts, offeredModes, readDraftMode, writeDraftMode,
+  CUSTOM_MODE, automaticDraft, automaticPMin, automaticStreams, readDraftLength, draftEstimateBody, draftFit, draftMemory, modelFacts, offeredModes, readDraftMode, writeDraftMode,
 } from '../../../utils/drafting'
 // eslint-disable-next-line no-unused-vars
 import DraftLength from './DraftLength'
@@ -110,12 +110,30 @@ export default function DraftingSection({ schema, engine, model, values, more, p
       const report = automaticDraft(defaults?.drafting)
       fallback = report?.kind === 'auto' && report.count ? String(report.count) : undefined
     }
+    // The same for the acceptance threshold Automatic picks for the drafter.
+    if (!auto && keyOf(id) === 'options_spec_p_min' && readDraftLength(schema, values).value === d.length?.auto) {
+      const p = automaticPMin(defaults?.drafting)
+      if (p !== null) fallback = String(Math.round(p * 100) / 100)
+    }
     return { ...item, label: label || undefined, doc: doc || item.doc, default: fallback }
   }
+  // On Automatic the backend picks the pause per drafter, so the schema's
+  // default (the Adaptive and Fixed one) would be wrong: show what the loaded
+  // model reported, or the rule.
+  const lengthValue = d.length ? readDraftLength(schema, values).value : ''
+  const autoStreams = Boolean(d.length) && lengthValue === d.length.auto
+  const fixedStreams = Boolean(d.streams?.fixedDefault) && Boolean(d.length) && !autoStreams && lengthValue !== d.length.off
+  const reportedStreams = autoStreams ? automaticStreams(defaults?.drafting) : null
   const streamsItem = d.streams && {
     ...d.streams.item,
     label: t('engineSettings.drafting.streams.label'),
-    doc: t('engineSettings.drafting.streams.hint', { defaultValue: d.streams.doc }),
+    doc: autoStreams
+      ? t('engineSettings.drafting.streams.autoHint')
+      : t('engineSettings.drafting.streams.hint', { defaultValue: d.streams.doc }),
+    ...(autoStreams && (reportedStreams === null
+      ? { defaultText: t('engineSettings.drafting.streams.autoDefault') }
+      : { default: String(reportedStreams) })),
+    ...(fixedStreams && { default: d.streams.fixedDefault }),
   }
   const active = Boolean(mode) && shown !== d.modes[0].id
   const fields = active ? [...mode.fields.map(fieldOf).filter(Boolean), ...(streamsItem ? [streamsItem] : [])] : []

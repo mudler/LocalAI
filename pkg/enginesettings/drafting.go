@@ -74,7 +74,11 @@ type DraftLength struct {
 type DraftStreams struct {
 	Option  string `json:"option"`
 	Default string `json:"default"`
-	Doc     string `json:"doc"`
+	// FixedDefault is the value that applies when the draft length is not
+	// automatic (Adaptive, Fixed), where Default may depend on the drafter.
+	// Optional.
+	FixedDefault string `json:"fixed_default,omitempty"`
+	Doc          string `json:"doc"`
 }
 
 // DraftMode is one choice of the drafting capability.

@@ -2493,6 +2493,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #endif
         const bool by_default = !spec_mode_opt && !spec_adaptive && !spec_mode_flag;
         bool ceiling = false;
+        bool p_min_auto = false;
         if (mode == serving_policy::spec_mode::automatic) {
             const auto c = serving_policy::auto_draft_ceiling(drafters);
             if (!spec_n_max_set && c.n_max > 0) {
@@ -2501,6 +2502,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             }
             if (!spec_p_min_set && c.p_min >= 0.0f) {
                 params.speculative.draft.p_min = c.p_min;
+                p_min_auto = true;
             }
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the
@@ -2532,7 +2534,17 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 {"types", type_names},
                 {"n_max", params.speculative.draft.n_max},
                 {"n_max_set_by", ceiling ? "auto" : (spec_n_max_set ? "model" : "default")},
+                {"p_min", params.speculative.draft.p_min},
+                {"p_min_set_by", p_min_auto ? "auto" : (spec_p_min_set ? "model" : "default")},
             };
+#if LOCALAI_HAS_SERVING_POLICY
+            // The stream count above which drafting pauses (0 never pauses):
+            // "model" (spec_max_streams), "auto" (automatic mode chose it for
+            // the drafter) or "default".
+            draft_mode_report["max_streams"]        = params.spec_max_streams;
+            draft_mode_report["max_streams_set_by"] = spec_max_streams ? "model"
+                : (mode == serving_policy::spec_mode::automatic ? "auto" : "default");
+#endif
         }
     }
 #else
