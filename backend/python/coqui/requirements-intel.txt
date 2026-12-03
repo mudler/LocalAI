@@ -3,6 +3,6 @@ torch==2.8.0+xpu
 torchaudio==2.8.0+xpu
 optimum[openvino]
 setuptools
-transformers==5.22.1
+transformers==5.24.1
 accelerate
 coqui-tts
