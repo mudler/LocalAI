@@ -605,7 +605,7 @@
         },
         "more": "Daha fazla",
         "groupLeads": {
-            "localai_patches": "LocalAI'nin llama.cpp'ye eklediği ek hızlandırmalar. Otomatik'te her biri yalnızca işe yaradığı yerde kullanılır. Hepsini kapatıp karşılaştırmak için Upstream llama.cpp'yi seçin. Değişiklik, modelin bir sonraki yüklenişinde geçerli olur."
+            "localai_patches": "LocalAI'nin llama.cpp'ye eklediği ek hızlandırmalar. Otomatik'te her biri yalnızca işe yaradığı yerde kullanılır. Birini yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın. Hepsini kapatıp karşılaştırmak için Upstream llama.cpp'yi seçin. Değişiklik, modelin bir sonraki yüklenişinde geçerli olur."
         },
         "fieldDetails": {
             "options_localai_mmq_stream_k_order": "İstem işleme: nicemlenmiş bir matmul'da GPU bloklarından çok döşeme olduğunda sütun döşemeleri en dış döngüde gezilir; böylece aynı ağırlık satırlarını okuyan bloklar bu satırları L2'de paylaşır. Açık bir llama.cpp pull request'inin backport'udur. Otomatik yalnızca GB10'da çalıştırır; orada istem işleme 256 ve 512 micro-batch ile %2 ila %13 daha hızlıydı. Açık, her NVIDIA GPU'da çalıştırır; ayrık kartlarda yayımlanan ölçümler kayıp gösteriyor. Kapalı, upstream kodunu çalıştırır. İki sıranın sonuçları biraz farklıdır.",
@@ -625,17 +625,17 @@
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Model uzun istemlere biraz daha erken yanıt vermeye başlar; Otomatik bunu yalnızca NVIDIA GB10 (DGX Spark) üzerinde kullanır. Sonuçlar çok az değişebildiği için, onsuz halle birebir aynı olmaları gerekiyorsa kapatın.",
             "options_localai_fa_ncols2": "Qwen3-14B gibi bazı modeller isteminizi daha erken okur; Otomatik bunu yalnızca NVIDIA GB10 (DGX Spark) üzerinde kullanır. Diğer NVIDIA kartlarında olabileceği gibi istemler yavaşlarsa kapatın.",
-            "options_localai_pdl_stage": "Yanıtlar aynı sonuçlarla daha hızlı yazılır. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_mmq_few_start": "NVIDIA GB10 veya Thor'da birkaç istek birlikte çalışırken yanıtlar hızlanır. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_moe_group_small": "gpt-oss gibi bazı mixture-of-experts modelleri aynı anda gelen istekleri daha hızlı yanıtlar. Otomatik'te bırakın: Açık her yerde zorlar ve yavaşlatabilir, Kapalı devre dışı bırakır.",
+            "options_localai_pdl_stage": "Yanıtlar aynı sonuçlarla daha hızlı yazılır.",
+            "options_localai_mmq_few_start": "NVIDIA GB10 veya Thor'da birkaç istek birlikte çalışırken yanıtlar hızlanır.",
+            "options_localai_moe_group_small": "gpt-oss gibi mixture-of-experts modelleri, birkaç istek aynı anda çalıştığında daha hızlı yanıt verir. Otomatik'te bırakın: yalnızca daha hızlı ölçüldüğü yerde kullanılır, Açık ise başka yerlerde yavaşlatabilir.",
             "options_localai_drop_page_cache": "İşlemci ile GPU'nun belleği paylaştığı yerlerde daha büyük bir model veya bağlam sığar. Aynı modeli sık sık yeniden yüklüyor ve daha çabuk açılmasını istiyorsanız kapatın.",
-            "options_localai_fast_sample": "Yanıtlar aynı kelimelerle biraz daha hızlı yazılır. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_graph_arenas": "Yanıtlar, özellikle bir taslak modelle, biraz daha hızlı gelir. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_rdna35_q6k_mmq": "Strix Halo gibi AMD RDNA3.5 grafiklerinde Q6_K dosyalarıyla istemler daha erken okunur. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_rdna35_fa_wmma_nogqa": "OLMoE gibi bazı modeller AMD RDNA3.5 grafiklerinde istemleri biraz daha erken okur. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_metal_moe_fewrow": "Q8_0 biçimindeki mixture-of-experts modelleri Apple GPU'larda çok sayıda isteği daha hızlı yanıtlar. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_metal_fa_gqa": "Apple GPU'larda sohbet veya belge uzadığında yanıtlar daha hızlı yazılır. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
-            "options_localai_moe_stream": "Kısmen diskten çalışan mixture-of-experts modelleri istemleri daha erken okur ve daha az bellek kullanır. Yalnızca hız karşılaştırmak veya bir sorunu aramak için kapatın.",
+            "options_localai_fast_sample": "Yanıtlar aynı kelimelerle biraz daha hızlı yazılır.",
+            "options_localai_graph_arenas": "Yanıtlar, özellikle bir taslak modelle, biraz daha hızlı gelir.",
+            "options_localai_rdna35_q6k_mmq": "Strix Halo gibi AMD RDNA3.5 grafiklerinde Q6_K dosyalarıyla istemler daha erken okunur.",
+            "options_localai_rdna35_fa_wmma_nogqa": "OLMoE gibi bazı modeller AMD RDNA3.5 grafiklerinde istemleri biraz daha erken okur.",
+            "options_localai_metal_moe_fewrow": "Q8_0 biçimindeki mixture-of-experts modelleri Apple GPU'larda çok sayıda isteği daha hızlı yanıtlar.",
+            "options_localai_metal_fa_gqa": "Apple GPU'larda sohbet veya belge uzadığında yanıtlar daha hızlı yazılır.",
+            "options_localai_moe_stream": "Kısmen diskten çalışan mixture-of-experts modelleri istemleri daha erken okur ve daha az bellek kullanır.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
         },
         "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz.",
@@ -651,9 +651,9 @@
             },
             "auto": {
               "plain": "Otomatik",
-              "unused": "Otomatik: bu donanımda kullanılmıyor",
+              "unused": "Otomatik: burada kullanılmıyor",
               "unusedMmap": "Otomatik: mmap ile kullanılmıyor",
-              "onTypes": "Otomatik: {{types}} uzmanları için açık",
+              "onTypes": "Otomatik: {{types}} için açık",
               "offHardware": "Otomatik: bu donanım için kapalı",
               "onHardware": "Otomatik: bu donanım için açık",
               "offGpu": "Otomatik: bu GPU için kapalı",

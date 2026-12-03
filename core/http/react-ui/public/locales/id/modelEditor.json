@@ -605,7 +605,7 @@
         },
         "more": "Selengkapnya",
         "groupLeads": {
-            "localai_patches": "Percepatan tambahan dari LocalAI untuk llama.cpp. Pada Otomatis, masing-masing dipakai hanya jika membantu. Pilih llama.cpp upstream untuk mematikan semuanya dan membandingkan. Perubahan berlaku saat model dimuat berikutnya."
+            "localai_patches": "Percepatan tambahan dari LocalAI untuk llama.cpp. Pada Otomatis, masing-masing dipakai hanya jika membantu. Matikan salah satunya hanya untuk membandingkan kecepatan atau mencari masalah. Pilih llama.cpp upstream untuk mematikan semuanya dan membandingkan. Perubahan berlaku saat model dimuat berikutnya."
         },
         "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Pemrosesan prompt: saat matmul terkuantisasi memiliki lebih banyak tile daripada blok GPU, tile kolom ditelusuri di loop terluar, sehingga blok yang membaca baris bobot yang sama berbagi baris itu di L2. Backport dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di GB10, tempat pemrosesan prompt 2% hingga 13% lebih cepat pada micro-batch 256 dan 512. Aktif menjalankannya di setiap GPU NVIDIA, padahal pengukuran yang dipublikasikan pada kartu diskret menunjukkan penurunan. Nonaktif menjalankan kode upstream. Hasil kedua urutan sedikit berbeda.",
@@ -625,17 +625,17 @@
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Model mulai menjawab prompt panjang sedikit lebih awal; Otomatis hanya memakainya di NVIDIA GB10 (DGX Spark). Matikan jika hasil harus persis sama seperti tanpanya, karena bisa sedikit berbeda.",
             "options_localai_fa_ncols2": "Beberapa model, seperti Qwen3-14B, membaca prompt lebih cepat; Otomatis hanya memakainya di NVIDIA GB10 (DGX Spark). Matikan jika prompt menjadi lambat, yang bisa terjadi di kartu NVIDIA lain.",
-            "options_localai_pdl_stage": "Jawaban ditulis lebih cepat, dengan hasil yang identik. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_mmq_few_start": "Jawaban lebih cepat saat beberapa permintaan berjalan bersamaan di NVIDIA GB10 atau Thor. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_moe_group_small": "Beberapa model mixture-of-experts, seperti gpt-oss, menjawab beberapa permintaan sekaligus lebih cepat. Biarkan Otomatis: Aktif memaksanya di mana saja dan bisa lebih lambat, Nonaktif mematikannya.",
+            "options_localai_pdl_stage": "Jawaban ditulis lebih cepat, dengan hasil yang identik.",
+            "options_localai_mmq_few_start": "Jawaban lebih cepat saat beberapa permintaan berjalan bersamaan di NVIDIA GB10 atau Thor.",
+            "options_localai_moe_group_small": "Model mixture-of-experts seperti gpt-oss menjawab lebih cepat saat beberapa permintaan berjalan bersamaan. Biarkan Otomatis: hanya dipakai di tempat yang terukur lebih cepat, dan Aktif bisa lebih lambat di tempat lain.",
             "options_localai_drop_page_cache": "Jika prosesor dan GPU berbagi memori, model atau konteks yang lebih besar bisa muat. Matikan jika Anda sering memuat ulang model yang sama dan ingin lebih cepat siap.",
-            "options_localai_fast_sample": "Jawaban ditulis sedikit lebih cepat, dengan kata yang sama. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_graph_arenas": "Jawaban datang sedikit lebih cepat, terutama dengan model draf. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_rdna35_q6k_mmq": "Prompt dibaca lebih cepat dengan berkas Q6_K di grafis AMD RDNA3.5, seperti Strix Halo. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_rdna35_fa_wmma_nogqa": "Beberapa model, seperti OLMoE, membaca prompt sedikit lebih cepat di grafis AMD RDNA3.5. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_metal_moe_fewrow": "Model mixture-of-experts berformat Q8_0 menjawab banyak permintaan lebih cepat di GPU Apple. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_metal_fa_gqa": "Di GPU Apple, jawaban lebih cepat saat obrolan atau dokumen sudah panjang. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
-            "options_localai_moe_stream": "Model mixture-of-experts yang sebagian berjalan dari disk membaca prompt lebih cepat dan memakai lebih sedikit memori. Matikan hanya untuk membandingkan kecepatan atau mencari masalah.",
+            "options_localai_fast_sample": "Jawaban ditulis sedikit lebih cepat, dengan kata yang sama.",
+            "options_localai_graph_arenas": "Jawaban datang sedikit lebih cepat, terutama dengan model draf.",
+            "options_localai_rdna35_q6k_mmq": "Prompt dibaca lebih cepat dengan berkas Q6_K di grafis AMD RDNA3.5, seperti Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Beberapa model, seperti OLMoE, membaca prompt sedikit lebih cepat di grafis AMD RDNA3.5.",
+            "options_localai_metal_moe_fewrow": "Model mixture-of-experts berformat Q8_0 menjawab banyak permintaan lebih cepat di GPU Apple.",
+            "options_localai_metal_fa_gqa": "Di GPU Apple, jawaban lebih cepat saat obrolan atau dokumen sudah panjang.",
+            "options_localai_moe_stream": "Model mixture-of-experts yang sebagian berjalan dari disk membaca prompt lebih cepat dan memakai lebih sedikit memori.",
             "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
         },
         "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh.",
@@ -651,9 +651,9 @@
             },
             "auto": {
               "plain": "Otomatis",
-              "unused": "Otomatis: tidak dipakai di perangkat keras ini",
+              "unused": "Otomatis: tidak dipakai di sini",
               "unusedMmap": "Otomatis: tidak dipakai dengan mmap",
-              "onTypes": "Otomatis: aktif untuk expert {{types}}",
+              "onTypes": "Otomatis: aktif untuk {{types}}",
               "offHardware": "Otomatis: nonaktif untuk perangkat keras ini",
               "onHardware": "Otomatis: aktif untuk perangkat keras ini",
               "offGpu": "Otomatis: nonaktif untuk GPU ini",

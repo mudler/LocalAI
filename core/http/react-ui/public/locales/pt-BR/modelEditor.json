@@ -605,7 +605,7 @@
     },
     "more": "Mais",
     "groupLeads": {
-      "localai_patches": "Acelerações que o LocalAI adiciona ao llama.cpp. No Automático, cada uma só é usada onde ajuda. Escolha llama.cpp original para desligar todas e comparar. Uma mudança vale no próximo carregamento do modelo."
+      "localai_patches": "Acelerações que o LocalAI adiciona ao llama.cpp. No Automático, cada uma só é usada onde ajuda. Desative uma só para comparar velocidades ou investigar um problema. Escolha llama.cpp original para desligar todas e comparar. Uma mudança vale no próximo carregamento do modelo."
     },
     "fieldDetails": {
       "options_localai_mmq_stream_k_order": "Processamento do prompt: quando uma matmul quantizada tem mais tiles do que blocos da GPU, os tiles de coluna são percorridos no laço externo, para que os blocos que leem as mesmas linhas de pesos as compartilhem na L2. Backport de um pull request aberto do llama.cpp. Automático usa só no GB10, onde o processamento do prompt ficou de 2% a 13% mais rápido com micro-batch 256 e 512. Ligado usa em qualquer GPU NVIDIA, onde medições publicadas em placas dedicadas mostram perdas. Desligado executa o código original. Os resultados diferem levemente entre as duas ordens.",
@@ -625,17 +625,17 @@
     "fieldHints": {
       "options_localai_mmq_stream_k_order": "O modelo começa a responder um pouco antes em prompts longos; no Automático, só na NVIDIA GB10 (DGX Spark). Desative se precisar de resultados idênticos aos de sem ela, pois podem diferir muito pouco.",
       "options_localai_fa_ncols2": "Alguns modelos, como o Qwen3-14B, leem seu prompt antes; no Automático, só na NVIDIA GB10 (DGX Spark). Desative se os prompts ficarem mais lentos, o que pode ocorrer em outras placas NVIDIA.",
-      "options_localai_pdl_stage": "As respostas são escritas mais rápido, com resultados idênticos. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_mmq_few_start": "As respostas ficam mais rápidas quando algumas requisições rodam juntas na NVIDIA GB10 ou Thor. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_moe_group_small": "Alguns modelos mixture-of-experts, como o gpt-oss, respondem mais rápido a várias requisições ao mesmo tempo. Deixe no Automático: Ligado força em todo lugar e pode ficar mais lento, Desligado desativa.",
+      "options_localai_pdl_stage": "As respostas são escritas mais rápido, com resultados idênticos.",
+      "options_localai_mmq_few_start": "As respostas ficam mais rápidas quando algumas requisições rodam juntas na NVIDIA GB10 ou Thor.",
+      "options_localai_moe_group_small": "Modelos mixture-of-experts como o gpt-oss respondem mais rápido quando várias requisições rodam ao mesmo tempo. Deixe no Automático: só é usado onde mediu mais rápido, e Ligado pode ficar mais lento em outros lugares.",
             "options_localai_drop_page_cache": "Onde o processador e a GPU compartilham a memória, cabe um modelo ou contexto maior. Desative se você recarrega o mesmo modelo com frequência e quer que ele inicie antes.",
-            "options_localai_fast_sample": "As respostas ficam um pouco mais rápidas, com as mesmas palavras escolhidas. Desative só para comparar velocidades ou investigar um problema.",
-            "options_localai_graph_arenas": "As respostas chegam um pouco antes, principalmente com um modelo de rascunho. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_rdna35_q6k_mmq": "Os prompts são lidos antes com arquivos Q6_K em gráficos AMD RDNA3.5, como o Strix Halo. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_rdna35_fa_wmma_nogqa": "Alguns modelos, como o OLMoE, leem prompts um pouco antes em gráficos AMD RDNA3.5. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts no formato Q8_0 respondem mais rápido a muitas requisições em GPUs Apple. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_metal_fa_gqa": "Em GPUs Apple, as respostas ficam mais rápidas quando a conversa ou o documento é longo. Desative só para comparar velocidades ou investigar um problema.",
-      "options_localai_moe_stream": "Modelos mixture-of-experts que rodam em parte do disco leem prompts antes e usam menos memória. Desative só para comparar velocidades ou investigar um problema.",
+            "options_localai_fast_sample": "As respostas ficam um pouco mais rápidas, com as mesmas palavras escolhidas.",
+            "options_localai_graph_arenas": "As respostas chegam um pouco antes, principalmente com um modelo de rascunho.",
+      "options_localai_rdna35_q6k_mmq": "Os prompts são lidos antes com arquivos Q6_K em gráficos AMD RDNA3.5, como o Strix Halo.",
+      "options_localai_rdna35_fa_wmma_nogqa": "Alguns modelos, como o OLMoE, leem prompts um pouco antes em gráficos AMD RDNA3.5.",
+      "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts no formato Q8_0 respondem mais rápido a muitas requisições em GPUs Apple.",
+      "options_localai_metal_fa_gqa": "Em GPUs Apple, as respostas ficam mais rápidas quando a conversa ou o documento é longo.",
+      "options_localai_moe_stream": "Modelos mixture-of-experts que rodam em parte do disco leem prompts antes e usam menos memória.",
       "options_fit_stream": "O que fazer quando o modelo não cabe na memória do sistema. Automático lê os especialistas do SSD apenas quando o modelo não cabe na memória. Ligado sempre os lê do SSD. Desligado recusa carregar esse modelo, com um erro claro, em vez de ler do SSD. O padrão da instância inteira é a variável de ambiente LOCALAI_FIT_STREAM, e esta configuração tem prioridade sobre ela. O streaming só lê do SSD e nunca grava nele."
     },
     "hardware": "Muda apenas {{hardware}}. Em outro hardware esta configuração não faz nada.",
@@ -651,9 +651,9 @@
       },
       "auto": {
         "plain": "Automático",
-        "unused": "Automático: sem uso neste hardware",
+        "unused": "Automático: não usado aqui",
         "unusedMmap": "Automático: não usado com mmap",
-        "onTypes": "Automático: ligado para especialistas {{types}}",
+        "onTypes": "Automático: ligado para {{types}}",
         "offHardware": "Automático: desligado neste hardware",
         "onHardware": "Automático: ligado neste hardware",
         "offGpu": "Automático: desligado nesta GPU",

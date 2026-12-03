@@ -325,11 +325,11 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await expect(page.getByTestId('rt-switches-unused-toggle')).toHaveText('Not used on this hardware (4)')
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Automatic: on for this GPU')
-    await expect(label(page, 'moe_group_small')).toHaveText('Automatic: on for MXFP4 and Q5_0 experts')
+    await expect(label(page, 'moe_group_small')).toHaveText('Automatic: on for MXFP4, Q5_0')
     await expect(field(page, 'options-localai_pdl_stage-hardware')).toHaveCount(0)
     await expect(field(page, 'options-localai_metal_fa_gqa-field')).toBeHidden()
     await page.getByTestId('rt-switches-unused-toggle').click()
-    await expect(label(page, 'metal_fa_gqa')).toHaveText('Automatic: not used on this hardware')
+    await expect(label(page, 'metal_fa_gqa')).toHaveText('Automatic: not used here')
     await expect(field(page, 'options-localai_metal_fa_gqa-hardware')).toHaveText('Apple Metal')
   })
 

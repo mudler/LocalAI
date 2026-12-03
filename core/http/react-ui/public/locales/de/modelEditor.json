@@ -569,7 +569,7 @@
         },
         "more": "Mehr",
         "groupLeads": {
-            "localai_patches": "Zusätzliche Beschleunigungen, die LocalAI zu llama.cpp hinzufügt. Auf Automatisch wird jede nur dort genutzt, wo sie hilft. Mit Upstream llama.cpp werden alle zum Vergleich ausgeschaltet. Eine Änderung gilt beim nächsten Laden des Modells."
+            "localai_patches": "Zusätzliche Beschleunigungen, die LocalAI zu llama.cpp hinzufügt. Auf Automatisch wird jede nur dort genutzt, wo sie hilft. Einzelne nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten. Mit Upstream llama.cpp werden alle zum Vergleich ausgeschaltet. Eine Änderung gilt beim nächsten Laden des Modells."
         },
         "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Prompt-Verarbeitung: Hat eine quantisierte Matmul mehr Kacheln als GPU-Blöcke, werden die Spaltenkacheln in der äußersten Schleife durchlaufen, sodass Blöcke, die dieselben Gewichtszeilen lesen, sie im L2 teilen. Backport eines offenen llama.cpp-Pull-Requests. Auto nutzt es nur auf GB10, wo die Prompt-Verarbeitung bei Micro-Batch 256 und 512 um 2% bis 13% schneller war. An nutzt es auf jeder NVIDIA-GPU, wo veröffentlichte Messungen auf dedizierten Karten Verluste zeigen. Aus führt den Upstream-Code aus. Die Ergebnisse beider Reihenfolgen weichen leicht voneinander ab.",
@@ -589,17 +589,17 @@
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Bei langen Prompts beginnt die Antwort etwas früher; Automatisch nutzt dies nur auf NVIDIA GB10 (DGX Spark). Ausschalten, wenn die Ergebnisse genau wie ohne sein müssen, denn sie können minimal abweichen.",
             "options_localai_fa_ncols2": "Manche Modelle wie Qwen3-14B lesen den Prompt früher; Automatisch nutzt dies nur auf NVIDIA GB10 (DGX Spark). Ausschalten, wenn Prompts langsamer werden, was auf anderen NVIDIA-Karten vorkommen kann.",
-            "options_localai_pdl_stage": "Antworten werden schneller geschrieben, mit identischen Ergebnissen. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_mmq_few_start": "Antworten sind schneller, wenn auf NVIDIA GB10 oder Thor einige Anfragen gleichzeitig laufen. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_moe_group_small": "Manche Mixture-of-Experts-Modelle wie gpt-oss beantworten mehrere Anfragen gleichzeitig schneller. Am besten auf Automatisch lassen: An erzwingt es überall und kann langsamer sein, Aus schaltet es ab.",
+            "options_localai_pdl_stage": "Antworten werden schneller geschrieben, mit identischen Ergebnissen.",
+            "options_localai_mmq_few_start": "Antworten sind schneller, wenn auf NVIDIA GB10 oder Thor einige Anfragen gleichzeitig laufen.",
+            "options_localai_moe_group_small": "Mixture-of-Experts-Modelle wie gpt-oss antworten schneller, wenn mehrere Anfragen gleichzeitig laufen. Auf Automatisch lassen: Es läuft nur dort, wo es messbar schneller war, und An kann anderswo langsamer sein.",
             "options_localai_drop_page_cache": "Wo Prozessor und GPU den Speicher teilen, passt ein größeres Modell oder ein größerer Kontext. Ausschalten, wenn dasselbe Modell oft neu geladen wird und schneller starten soll.",
-            "options_localai_fast_sample": "Antworten werden etwas schneller geschrieben, mit denselben Wörtern. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_graph_arenas": "Antworten kommen etwas schneller, vor allem mit einem Draft-Modell. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_rdna35_q6k_mmq": "Mit Q6_K-Modelldateien werden Prompts auf AMD-RDNA3.5-Grafik wie Strix Halo früher gelesen. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_rdna35_fa_wmma_nogqa": "Manche Modelle wie OLMoE lesen Prompts auf AMD-RDNA3.5-Grafik etwas früher. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle im Format Q8_0 beantworten auf Apple-GPUs viele Anfragen gleichzeitig schneller. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_metal_fa_gqa": "Auf Apple-GPUs werden Antworten schneller, sobald Chat oder Dokument lang sind. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
-            "options_localai_moe_stream": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher und brauchen weniger Speicher. Nur zum Geschwindigkeitsvergleich oder zur Fehlersuche ausschalten.",
+            "options_localai_fast_sample": "Antworten werden etwas schneller geschrieben, mit denselben Wörtern.",
+            "options_localai_graph_arenas": "Antworten kommen etwas schneller, vor allem mit einem Draft-Modell.",
+            "options_localai_rdna35_q6k_mmq": "Mit Q6_K-Modelldateien werden Prompts auf AMD-RDNA3.5-Grafik wie Strix Halo früher gelesen.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Manche Modelle wie OLMoE lesen Prompts auf AMD-RDNA3.5-Grafik etwas früher.",
+            "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle im Format Q8_0 beantworten auf Apple-GPUs viele Anfragen gleichzeitig schneller.",
+            "options_localai_metal_fa_gqa": "Auf Apple-GPUs werden Antworten schneller, sobald Chat oder Dokument lang sind.",
+            "options_localai_moe_stream": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher und brauchen weniger Speicher.",
             "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."
         },
         "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung.",
@@ -615,9 +615,9 @@
             },
             "auto": {
               "plain": "Automatisch",
-              "unused": "Automatisch: auf dieser Hardware ungenutzt",
+              "unused": "Automatisch: hier nicht genutzt",
               "unusedMmap": "Automatisch: bei mmap nicht genutzt",
-              "onTypes": "Automatisch: an für {{types}}-Experten",
+              "onTypes": "Automatisch: an für {{types}}",
               "offHardware": "Automatisch: aus für diese Hardware",
               "onHardware": "Automatisch: an für diese Hardware",
               "offGpu": "Automatisch: aus für diese GPU",

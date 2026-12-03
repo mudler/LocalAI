@@ -605,7 +605,7 @@
     },
     "more": "更多",
     "groupLeads": {
-      "localai_patches": "LocalAI 为 llama.cpp 增加的额外提速功能。设为自动时，每项只在有帮助的地方使用。选择上游 llama.cpp 可全部关闭以便对比。更改在下次加载模型时生效。"
+      "localai_patches": "LocalAI 为 llama.cpp 增加的额外提速功能。设为自动时，每项只在有帮助的地方使用。仅在比较速度或排查问题时关闭某一项。选择上游 llama.cpp 可全部关闭以便对比。更改在下次加载模型时生效。"
     },
     "fieldDetails": {
       "options_localai_mmq_stream_k_order": "提示词处理：当量化矩阵乘法的分块多于 GPU 块时，列分块放在最外层循环遍历，使读取相同权重行的 GPU 块在 L2 中共享这些行。移植自 llama.cpp 尚未合并的 pull request。自动仅在 GB10 上启用，micro-batch 为 256 和 512 时提示词处理快 2% 到 13%。开对所有 NVIDIA GPU 启用，而公开的独立显卡测试显示性能下降。关运行上游代码。两种顺序的结果略有差异。",
@@ -625,17 +625,17 @@
     "fieldHints": {
       "options_localai_mmq_stream_k_order": "长提示词能稍早开始回答；自动模式仅在 NVIDIA GB10（DGX Spark）上使用。如果需要与不使用时完全一致的结果，请关闭，因为结果可能有极小差异。",
       "options_localai_fa_ncols2": "Qwen3-14B 等部分模型能更早读完提示词；自动模式仅在 NVIDIA GB10（DGX Spark）上使用。如果提示词处理变慢（其他 NVIDIA 显卡可能出现），请关闭。",
-      "options_localai_pdl_stage": "回答生成更快，结果完全相同。仅在比较速度或排查问题时关闭。",
-      "options_localai_mmq_few_start": "在 NVIDIA GB10 或 Thor 上同时处理几个请求时，回答更快。仅在比较速度或排查问题时关闭。",
-      "options_localai_moe_group_small": "gpt-oss 等部分混合专家模型能更快地同时回答多个请求。建议保持自动：开会在所有情况下强制使用，可能更慢；关则停用。",
+      "options_localai_pdl_stage": "回答生成更快，结果完全相同。",
+      "options_localai_mmq_few_start": "在 NVIDIA GB10 或 Thor 上同时处理几个请求时，回答更快。",
+      "options_localai_moe_group_small": "gpt-oss 等混合专家模型在多个请求同时运行时回答更快。建议保持自动：只在测得更快的地方使用，设为开在其他地方可能更慢。",
             "options_localai_drop_page_cache": "在处理器与 GPU 共享内存的设备上，可容纳更大的模型或上下文。如果经常重新加载同一模型并希望更快启动，请关闭。",
-            "options_localai_fast_sample": "回答生成略快，选出的词相同。仅在比较速度或排查问题时关闭。",
-            "options_localai_graph_arenas": "回答略快，主要在使用草稿模型时。仅在比较速度或排查问题时关闭。",
-      "options_localai_rdna35_q6k_mmq": "在 Strix Halo 等 AMD RDNA3.5 显卡上，使用 Q6_K 模型文件时更早读完提示词。仅在比较速度或排查问题时关闭。",
-      "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 等部分模型在 AMD RDNA3.5 显卡上稍早读完提示词。仅在比较速度或排查问题时关闭。",
-      "options_localai_metal_moe_fewrow": "Q8_0 格式的混合专家模型在 Apple GPU 上能更快地回答大量请求。仅在比较速度或排查问题时关闭。",
-      "options_localai_metal_fa_gqa": "在 Apple GPU 上，当对话或文档较长时回答更快。仅在比较速度或排查问题时关闭。",
-      "options_localai_moe_stream": "部分从磁盘运行的混合专家模型能更早读完提示词，且占用内存更少。仅在比较速度或排查问题时关闭。",
+            "options_localai_fast_sample": "回答生成略快，选出的词相同。",
+            "options_localai_graph_arenas": "回答略快，主要在使用草稿模型时。",
+      "options_localai_rdna35_q6k_mmq": "在 Strix Halo 等 AMD RDNA3.5 显卡上，使用 Q6_K 模型文件时更早读完提示词。",
+      "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 等部分模型在 AMD RDNA3.5 显卡上稍早读完提示词。",
+      "options_localai_metal_moe_fewrow": "Q8_0 格式的混合专家模型在 Apple GPU 上能更快地回答大量请求。",
+      "options_localai_metal_fa_gqa": "在 Apple GPU 上，当对话或文档较长时回答更快。",
+      "options_localai_moe_stream": "部分从磁盘运行的混合专家模型能更早读完提示词，且占用内存更少。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },
     "hardware": "只改变 {{hardware}}。在其他硬件上此设置不起作用。",
@@ -651,9 +651,9 @@
       },
       "auto": {
         "plain": "自动",
-        "unused": "自动：此硬件上不使用",
+        "unused": "自动：此处未使用",
         "unusedMmap": "自动：mmap 下不使用",
-        "onTypes": "自动：对 {{types}} 专家开启",
+        "onTypes": "自动：对 {{types}} 开启",
         "offHardware": "自动：此硬件上关闭",
         "onHardware": "自动：此硬件上开启",
         "offGpu": "自动：此 GPU 上关闭",

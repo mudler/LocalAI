@@ -569,7 +569,7 @@
         },
         "more": "Plus",
         "groupLeads": {
-            "localai_patches": "Accélérations que LocalAI ajoute à llama.cpp. Sur Automatique, chacune n'est utilisée que là où elle aide. Choisissez llama.cpp d'origine pour toutes les désactiver et comparer. Un changement s'applique au prochain chargement du modèle."
+            "localai_patches": "Accélérations que LocalAI ajoute à llama.cpp. Sur Automatique, chacune n'est utilisée que là où elle aide. Désactivez-en une seulement pour comparer les vitesses ou chercher un problème. Choisissez llama.cpp d'origine pour toutes les désactiver et comparer. Un changement s'applique au prochain chargement du modèle."
         },
         "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Traitement du prompt : quand une matmul quantifiée a plus de tuiles que de blocs GPU, les tuiles de colonnes sont parcourues dans la boucle externe, de sorte que les blocs qui lisent les mêmes lignes de poids les partagent dans le L2. Backport d'une pull request ouverte de llama.cpp. Auto ne l'active que sur GB10, où le traitement du prompt a été de 2% à 13% plus rapide avec des micro-batchs de 256 et 512. Activé l'utilise sur tout GPU NVIDIA, où des mesures publiées sur des cartes dédiées montrent des pertes. Désactivé exécute le code d'origine. Les résultats diffèrent légèrement entre les deux ordres.",
@@ -589,17 +589,17 @@
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Le modèle commence à répondre un peu plus tôt aux longs prompts ; en Automatique, uniquement sur NVIDIA GB10 (DGX Spark). Désactivez-le s'il vous faut des résultats identiques à ceux sans lui, car ils peuvent différer très légèrement.",
             "options_localai_fa_ncols2": "Certains modèles, comme Qwen3-14B, lisent votre prompt plus tôt ; en Automatique, uniquement sur NVIDIA GB10 (DGX Spark). Désactivez-le si les prompts ralentissent, ce qui peut arriver sur d'autres cartes NVIDIA.",
-            "options_localai_pdl_stage": "Les réponses s'écrivent plus vite, avec des résultats identiques. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_mmq_few_start": "Les réponses sont plus rapides quand quelques requêtes tournent ensemble sur NVIDIA GB10 ou Thor. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_moe_group_small": "Certains modèles mixture-of-experts, comme gpt-oss, répondent plus vite à plusieurs requêtes à la fois. Laissez sur Automatique : Activé le force partout et peut ralentir, Désactivé le coupe.",
+            "options_localai_pdl_stage": "Les réponses s'écrivent plus vite, avec des résultats identiques.",
+            "options_localai_mmq_few_start": "Les réponses sont plus rapides quand quelques requêtes tournent ensemble sur NVIDIA GB10 ou Thor.",
+            "options_localai_moe_group_small": "Les modèles mixture-of-experts comme gpt-oss répondent plus vite quand plusieurs requêtes tournent en même temps. Laissez sur Automatique : il n'est utilisé que là où il s'est montré plus rapide, et Activé peut ralentir ailleurs.",
             "options_localai_drop_page_cache": "Quand le processeur et le GPU partagent la mémoire, un modèle ou un contexte plus grand tient. Désactivez-le si vous rechargez souvent le même modèle et voulez qu'il démarre plus tôt.",
-            "options_localai_fast_sample": "Les réponses s'écrivent un peu plus vite, avec les mêmes mots choisis. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_graph_arenas": "Les réponses arrivent un peu plus vite, surtout avec un modèle brouillon. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_rdna35_q6k_mmq": "Les prompts sont lus plus tôt avec les fichiers Q6_K sur les puces graphiques AMD RDNA3.5, comme Strix Halo. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_rdna35_fa_wmma_nogqa": "Certains modèles, comme OLMoE, lisent les prompts un peu plus tôt sur AMD RDNA3.5. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_metal_moe_fewrow": "Les modèles mixture-of-experts au format Q8_0 répondent plus vite à de nombreuses requêtes sur les GPU Apple. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_metal_fa_gqa": "Sur les GPU Apple, les réponses sont plus rapides quand le chat ou le document est long. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
-            "options_localai_moe_stream": "Les modèles mixture-of-experts exécutés en partie depuis le disque lisent les prompts plus tôt et utilisent moins de mémoire. Désactivez-le seulement pour comparer les vitesses ou chercher un problème.",
+            "options_localai_fast_sample": "Les réponses s'écrivent un peu plus vite, avec les mêmes mots choisis.",
+            "options_localai_graph_arenas": "Les réponses arrivent un peu plus vite, surtout avec un modèle brouillon.",
+            "options_localai_rdna35_q6k_mmq": "Les prompts sont lus plus tôt avec les fichiers Q6_K sur les puces graphiques AMD RDNA3.5, comme Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Certains modèles, comme OLMoE, lisent les prompts un peu plus tôt sur AMD RDNA3.5.",
+            "options_localai_metal_moe_fewrow": "Les modèles mixture-of-experts au format Q8_0 répondent plus vite à de nombreuses requêtes sur les GPU Apple.",
+            "options_localai_metal_fa_gqa": "Sur les GPU Apple, les réponses sont plus rapides quand le chat ou le document est long.",
+            "options_localai_moe_stream": "Les modèles mixture-of-experts exécutés en partie depuis le disque lisent les prompts plus tôt et utilisent moins de mémoire.",
             "options_fit_stream": "Que faire quand le modèle ne tient pas dans la mémoire système. Automatique lit les experts depuis le SSD seulement quand le modèle ne tient pas en mémoire. Activé les lit toujours depuis le SSD. Désactivé refuse de charger un tel modèle, avec une erreur claire, au lieu de lire depuis le SSD. La valeur par défaut de toute l'instance est la variable d'environnement LOCALAI_FIT_STREAM, et ce réglage l'emporte sur elle. Le streaming lit seulement depuis le SSD et n'écrit jamais."
         },
         "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien.",
@@ -615,9 +615,9 @@
             },
             "auto": {
               "plain": "Automatique",
-              "unused": "Automatique : sans effet sur ce matériel",
+              "unused": "Automatique : non utilisé ici",
               "unusedMmap": "Automatique : non utilisé avec mmap",
-              "onTypes": "Automatique : activé pour les experts {{types}}",
+              "onTypes": "Automatique : activé pour {{types}}",
               "offHardware": "Automatique : désactivé sur ce matériel",
               "onHardware": "Automatique : activé sur ce matériel",
               "offGpu": "Automatique : désactivé pour ce GPU",

@@ -404,7 +404,8 @@ switch in the **LocalAI speed patches** group. A switch works only on the
 hardware of the table below: elsewhere it does nothing, so a Metal switch has
 no effect on CUDA, and a ROCm switch has no effect on any other GPU.
 
-You do not have to set anything. While the model is loaded, the group shows what
+You do not have to set anything: turn a switch off only to compare speeds or
+to track down a problem. While the model is loaded, the group shows what
 llama.cpp detected (for example "Detected: NVIDIA GB10, shared memory
 (sm_121)") and the first choice of each switch says what happens on that
 hardware:
@@ -413,8 +414,8 @@ hardware:
 |---|---|
 | **Automatic: on for this GPU** | No switch is set, and the patch runs for this load. |
 | **Automatic: off for this GPU** | No switch is set, and the upstream code runs. |
-| **Automatic: on for MXFP4 and Q5_0 experts** | The patch runs only for these weight types. |
-| **Automatic: not used on this hardware** | This hardware has nothing that the patch changes. |
+| **Automatic: on for MXFP4, Q5_0** | The patch runs only for experts of these weight types. |
+| **Automatic: not used here** | This hardware has nothing that the patch changes. |
 | **Automatic: not used with mmap** | The model file is memory-mapped (`mmap`), so there is no extra copy to free. The switch frees memory only when the model is read into memory. |
 | **Automatic** | The model set the switch when it loaded, so the load did not report what Automatic does. |
 

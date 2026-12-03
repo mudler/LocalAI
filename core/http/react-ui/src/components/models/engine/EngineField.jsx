@@ -27,13 +27,14 @@ function defaultLabel(t, item) {
 
 // The words of the unset choice of a speed patch switch, from what the loaded
 // model reported. Null keeps the schema's default words.
-function automaticLabel(t, language, patch) {
+function automaticLabel(t, patch) {
   const r = patch.report
   if (!r) return null
   if (r.kind === 'unused') return t(`engineSettings.patches.auto.${r.reason === 'mmap' ? 'unusedMmap' : 'unused'}`)
   if (r.kind !== 'auto') return t('engineSettings.patches.auto.plain')
   if (r.state === 'on' && r.types.length) {
-    const types = new Intl.ListFormat(language, { type: 'conjunction' }).format(r.types)
+    // Weight type names are codes: a comma list reads the same in every language and stays short.
+    const types = r.types.join(', ')
     return t('engineSettings.patches.auto.onTypes', { types })
   }
   return t(`engineSettings.patches.auto.${r.state}${patch.gpu ? 'Gpu' : 'Hardware'}`)
@@ -50,7 +51,7 @@ function automaticLabel(t, language, patch) {
 //   patch       for a speed patch switch: { report, gpu }, where report is
 //               what the loaded model said (utils/engineDefaults switchReport)
 export default function RuntimeField({ item, values, onWrite, onValidity, readOnly, patch = null }) {
-  const { t, i18n } = useTranslation('modelEditor')
+  const { t } = useTranslation('modelEditor')
   const value = readItem(values, item)
   const id = `rt-${item.id.replace(/\./g, '-')}`
   const label = fieldLabel(t, item)
@@ -112,7 +113,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
     </Tag>
   )
   const environment = patch?.report?.kind === 'environment' ? patch.report : null
-  const automatic = patch ? automaticLabel(t, i18n.language, patch) : null
+  const automatic = patch ? automaticLabel(t, patch) : null
   const describedBy = error ? `${hintId} ${errorId}` : hintId
 
   const numberBox = (extra = {}) => (

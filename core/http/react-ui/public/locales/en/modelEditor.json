@@ -605,7 +605,7 @@
         },
         "more": "More",
         "groupLeads": {
-            "localai_patches": "Extra speed-ups that LocalAI adds to llama.cpp. On Automatic, each one is used only where it helps. Choose Upstream llama.cpp to turn them all off and compare. A change applies the next time the model loads."
+            "localai_patches": "Extra speed-ups that LocalAI adds to llama.cpp. On Automatic, each one is used only where it helps. Turn one off only to compare speeds or to track down a problem. Choose Upstream llama.cpp to turn them all off and compare. A change applies the next time the model loads."
         },
         "fieldDetails": {
             "options_localai_mmq_stream_k_order": "Prompt processing: when a quantized matmul has more tiles than GPU blocks, the column tiles are walked outermost, so blocks that read the same weight rows share them in L2. Backport of an open llama.cpp pull request. Auto runs it only on GB10, where prompt processing was 2% to 13% faster at micro-batch 256 and 512. On runs it on every NVIDIA GPU, where published runs on discrete cards show losses. Off runs the upstream code. Results differ slightly between the two orders.",
@@ -625,17 +625,17 @@
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "The model starts answering long prompts a bit sooner; Automatic uses this only on NVIDIA GB10 (DGX Spark). Turn it off if you need exactly the same results as without it, because they can differ very slightly.",
             "options_localai_fa_ncols2": "Some models, such as Qwen3-14B, read your prompt sooner; Automatic uses this only on NVIDIA GB10 (DGX Spark). Turn it off if prompts get slower, which can happen on other NVIDIA cards.",
-            "options_localai_pdl_stage": "Replies are written faster, with identical results. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_mmq_few_start": "Replies are written faster when a few requests run together on NVIDIA GB10 or Thor. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_moe_group_small": "Some mixture-of-experts models, such as gpt-oss, answer several requests at once faster. Leave it on Automatic: On forces it everywhere and can be slower, and Off disables it.",
+            "options_localai_pdl_stage": "Replies are written faster, with identical results.",
+            "options_localai_mmq_few_start": "Replies are written faster when a few requests run together on NVIDIA GB10 or Thor.",
+            "options_localai_moe_group_small": "Mixture-of-experts models such as gpt-oss answer faster when several requests run at the same time. Keep it on Automatic: it runs only where it was measured faster, and On can be slower elsewhere.",
             "options_localai_drop_page_cache": "Where the processor and the GPU share memory, a bigger model or context fits. Turn it off if you reload the same model often and want it to start sooner.",
-            "options_localai_fast_sample": "Replies are written a little faster, with the same words chosen. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_graph_arenas": "Replies come a bit faster, mostly when you use a draft model. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_rdna35_q6k_mmq": "Prompts are read sooner with Q6_K model files on AMD RDNA3.5 graphics, such as Strix Halo. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_rdna35_fa_wmma_nogqa": "Some models, such as OLMoE, read prompts a little sooner on AMD RDNA3.5 graphics. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_metal_moe_fewrow": "Mixture-of-experts models in the Q8_0 format answer many requests at once faster on Apple GPUs. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_metal_fa_gqa": "Replies are written faster on Apple GPUs once the chat or document is long. Turn it off only to compare speeds or to track down a problem.",
-            "options_localai_moe_stream": "Mixture-of-experts models that run partly from disk read prompts sooner and need less memory. Turn it off only to compare speeds or to track down a problem.",
+            "options_localai_fast_sample": "Replies are written a little faster, with the same words chosen.",
+            "options_localai_graph_arenas": "Replies come a bit faster, mostly when you use a draft model.",
+            "options_localai_rdna35_q6k_mmq": "Prompts are read sooner with Q6_K model files on AMD RDNA3.5 graphics, such as Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Some models, such as OLMoE, read prompts a little sooner on AMD RDNA3.5 graphics.",
+            "options_localai_metal_moe_fewrow": "Mixture-of-experts models in the Q8_0 format answer many requests at once faster on Apple GPUs.",
+            "options_localai_metal_fa_gqa": "Replies are written faster on Apple GPUs once the chat or document is long.",
+            "options_localai_moe_stream": "Mixture-of-experts models that run partly from disk read prompts sooner and need less memory.",
             "options_fit_stream": "What to do when the model does not fit in system memory. Auto reads the experts from the SSD only when the model does not fit in memory. On always reads them from the SSD. Off refuses to load such a model, with a clear error, instead of reading from the SSD. The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. Streaming only reads from the SSD and never writes to it."
         },
         "hardware": "Changes only {{hardware}}. Elsewhere this setting does nothing.",
@@ -651,9 +651,9 @@
             },
             "auto": {
               "plain": "Automatic",
-              "unused": "Automatic: not used on this hardware",
+              "unused": "Automatic: not used here",
               "unusedMmap": "Automatic: not used with mmap",
-              "onTypes": "Automatic: on for {{types}} experts",
+              "onTypes": "Automatic: on for {{types}}",
               "offHardware": "Automatic: off for this hardware",
               "onHardware": "Automatic: on for this hardware",
               "offGpu": "Automatic: off for this GPU",
