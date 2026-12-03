@@ -128,6 +128,33 @@ var _ = Describe("the reason of an add-on's refusal", func() {
 	})
 })
 
+// longReasonRuntime refuses every read with a sentence as long as the runtime
+// client keeps.
+type longReasonRuntime struct{ contract.Runtime }
+
+var longReason = "pattern needs one {0000} number: " + strings.Repeat("x", 167)
+
+func (longReasonRuntime) Read(context.Context, contract.Envelope) (contract.Result, error) {
+	return contract.Result{}, &addonruntime.Refusal{Status: 400, Reason: longReason}
+}
+
+var _ = Describe("a long reason of an add-on's refusal", func() {
+	It("reaches a forwarding frontend whole", func() {
+		actor := contract.Actor{UserID: "u", CredentialID: "key:k", Mode: "named-user"}
+		read := contract.Request{AddonID: "sample", Generation: 1, OperationID: "long-reason-read", Action: "read", Arguments: []byte(`{}`)}
+		g := &Gateway{Revalidate: func(context.Context, contract.Actor) error { return nil }, Admission: &admitted{}, Resolver: resolved{}, Runtime: currentFixture{longReasonRuntime{}}}
+		_, cs := carrierFixture(func(c *Carrier) http.Handler {
+			h, e := c.OwnerHandler(g)
+			Expect(e).NotTo(HaveOccurred())
+			return h
+		})
+		_, e := cs["front-a"].Dispatch(context.Background(), actor, read)
+		var r *addonruntime.Refusal
+		Expect(errors.As(e, &r)).To(BeTrue(), "%v", e)
+		Expect(r.Reason).To(Equal(longReason))
+	})
+})
+
 // denyingRuntime answers every read as the add-on's own denial of the person,
 // the way the runtime client reports the 403 "forbidden" of an add-on.
 type denyingRuntime struct{ contract.Runtime }

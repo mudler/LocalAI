@@ -239,24 +239,24 @@ func (c *Client) send(ctx context.Context, path string, in any) (*http.Response,
 	return resp, nil
 }
 
-// maxReason bounds the reason a refusal carries.
-const maxReason = 64
+// MaxRefusalReason bounds the reason a refusal carries, in bytes. A host that
+// takes a reason from another host applies the same bound.
+const MaxRefusalReason = 200
 
-// refusalReason reads a short printable class from an error answer. Only
-// ASCII letters, digits, space and a few marks survive, so the reason never
-// carries control bytes or a long echo of the request.
+// refusalReason reads the first line of an error answer. The model reads it to
+// correct its call, so all printable ASCII survives: an add-on names the
+// pattern or the field it expects. Control bytes and non-ASCII are dropped and
+// the length is bounded, so the reason cannot forge a log line or echo a whole
+// request.
 func refusalReason(body io.Reader) string {
-	b, _ := io.ReadAll(io.LimitReader(body, maxReason*4))
-	out := make([]byte, 0, maxReason)
+	b, _ := io.ReadAll(io.LimitReader(body, MaxRefusalReason*4))
+	out := make([]byte, 0, MaxRefusalReason)
 	for _, c := range b {
-		if len(out) == maxReason {
+		if c == '\n' || len(out) == MaxRefusalReason {
 			break
 		}
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == ' ', c == '_', c == '-', c == '.':
+		if c >= ' ' && c <= '~' {
 			out = append(out, c)
-		case c == '\n':
-			return string(out)
 		}
 	}
 	return strings.TrimSpace(string(out))

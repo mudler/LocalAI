@@ -482,7 +482,8 @@ people or conversations, not part of the chat history and not sent to the model.
   `select_resource`: no operation runs and the model is told to ask the person to choose.
 - A refusal the model can act on is a result of kind `error`, never a raw error string.
   The codes are `invalid_request` (the add-on refused the call; a `message` carries its
-  short reason when it gave one, such as a missing training engine), `not_permitted` (the
+  reason when it gave one, such as a missing training engine: the first line of the add-on's
+  answer, printable ASCII only, at most 200 bytes), `not_permitted` (the
   person lacks a permission), `resource_unreachable` (no such resource, or no access; a read
   and a change are denied the same way, and the result does not tell a missing resource from
   one the person may not use) and

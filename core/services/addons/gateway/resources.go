@@ -701,8 +701,8 @@ type resourceWire struct {
 
 // refusalWire carries what the add-on said about an invalid-request refusal,
 // so a frontend that forwards the call to the owner shows the model the same
-// reason as the owner does. Reason is the short, printable class the owner
-// already bounded; Upstream and Hint are set when the service behind the
+// reason as the owner does. Reason is the printable line the owner already
+// bounded; Upstream and Hint are set when the service behind the
 // add-on refused. None holds a token or text the service sent.
 type refusalWire struct {
 	Reason   string `json:"reason,omitempty"`
@@ -727,8 +727,8 @@ func refusalWireOf(e error) refusalWire {
 // bounded again here, because it crossed a wire.
 func (w refusalWire) err() error {
 	r := &addonruntime.Refusal{Status: http.StatusBadRequest, Reason: contract.CleanHint(w.Reason)}
-	if len(r.Reason) > 64 {
-		r.Reason = r.Reason[:64]
+	if len(r.Reason) > addonruntime.MaxRefusalReason {
+		r.Reason = r.Reason[:addonruntime.MaxRefusalReason]
 	}
 	if contract.ValidUpstreamStatus(w.Upstream) {
 		r.Upstream, r.Hint = w.Upstream, contract.CleanHint(w.Hint)

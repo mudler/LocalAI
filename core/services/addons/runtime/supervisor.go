@@ -61,8 +61,10 @@ var ErrDenied = fmt.Errorf("addon denied the request: %w", contract.ErrDenied)
 // another reason keeps its old meaning.
 var ErrCredentialRejected = fmt.Errorf("addon reported the credential as rejected: %w", contract.ErrCredentialRejected)
 
-// Refusal is the typed form of ErrRefused. Reason is a short printable class
-// taken from the add-on's answer and bounded, so it is safe to log.
+// Refusal is the typed form of ErrRefused. Reason is the first line of the
+// add-on's answer, reduced to printable ASCII and bounded by MaxRefusalReason.
+// It holds no control bytes, but it is the add-on's text: it can quote the
+// request, and a sink that gives characters a meaning must escape it.
 type Refusal struct {
 	Status int
 	Reason string
