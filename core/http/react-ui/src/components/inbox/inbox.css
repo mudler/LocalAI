@@ -19,7 +19,9 @@
   /* InboxPanel.jsx sets these from the entry that opened the panel. */
   bottom: var(--nx-bottom, var(--sp-2));
   left: var(--nx-left, var(--sp-2));
-  z-index: var(--dk-z-popover);
+  /* Under the dialog veil: a dialog opened from the panel (the approval of a
+     waiting add-on change) must come on top of it, not behind it. */
+  z-index: calc(var(--dk-z-veil) - 1);
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - var(--sp-8)));
@@ -322,7 +324,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: var(--dk-z-veil);
+    z-index: calc(var(--dk-z-veil) - 2);
     background: var(--dk-scrim);
   }
   .nx-panel {
@@ -330,7 +332,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: var(--dk-z-dialog);
+    z-index: calc(var(--dk-z-veil) - 1);
     width: auto;
     max-height: 88dvh;
     border-width: 1px 0 0;

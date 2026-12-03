@@ -151,4 +151,23 @@ test.describe('Inbox: add-on changes that wait for a confirmation', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
+
+  test('on a phone pressing review opens the approval frame on top', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await serve(page, { list: [pending()] })
+    await page.goto('/app/chats/c1')
+    await inboxButton(page).click()
+    await page.getByTestId('inbox-addon-waiting-row').getByTestId('addon-change-review').click()
+    const frame = page.getByTestId('approval-frame')
+    await expect(frame).toBeVisible()
+    // On top: the confirm button is the element under its own centre, not the inbox sheet.
+    const confirm = frame.getByTestId('approval-confirm')
+    await expect(confirm).toBeVisible()
+    const onTop = await confirm.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return hit === el || el.contains(hit)
+    })
+    expect(onTop).toBe(true)
+  })
 })
