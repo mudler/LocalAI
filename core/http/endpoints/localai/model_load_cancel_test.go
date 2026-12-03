@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -13,6 +15,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/schema"
@@ -82,7 +85,7 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 	}
 	serve := func(known func(string) bool) *echo.Echo {
 		e := echo.New()
-		e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(service, known))
+		e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(nil, service, known))
 		return e
 	}
 	post := func(e *echo.Echo, model, body string) *httptest.ResponseRecorder {
@@ -114,6 +117,34 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 		for _, body := range []string{`{}`, `{"job_id":""}`, `{"job_id":"x","other":true}`, `{"job_id":"x"} {}`, `null`, `nope`} {
 			Expect(post(e, "m", body).Code).To(Equal(http.StatusBadRequest), body)
 		}
+	})
+
+	It("cancels the load of the target when asked by an alias", func() {
+		dir := GinkgoT().TempDir()
+		for name, yaml := range map[string]string{
+			"big-model": "name: big-model\nbackend: llama-cpp\n",
+			"big-alias": "name: big-alias\nalias: big-model\n",
+		} {
+			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(yaml), 0o600)).To(Succeed())
+		}
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir)).To(Succeed())
+		e := echo.New()
+		e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(loader, service, known))
+		job := placed("big-model")
+
+		rec := post(e, "big-alias", cancelBody(job.Generation))
+
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var body schema.ModelLoadCancelResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		Expect(body.State).To(Equal("stopped"))
+		Expect(body.Model).To(Equal("big-alias"))
+		Expect(sender.stops).To(HaveLen(1))
+		Expect(sender.stops[0].ModelName).To(Equal("big-model"))
+		current, err := registry.GetLoadJob(ctx, "big-model")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(current.CancelRequested).To(BeTrue())
 	})
 
 	It("answers the matrix: stopped, gone, unknown", func() {
@@ -152,7 +183,7 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 
 		// A server that is not distributed has no loads to cancel.
 		plain := echo.New()
-		plain.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(func() *nodes.LoadCancelService { return nil }, known))
+		plain.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(nil, func() *nodes.LoadCancelService { return nil }, known))
 		Expect(post(plain, "m", cancelBody("x")).Code).To(Equal(http.StatusNotFound))
 	})
 
@@ -212,7 +243,7 @@ var _ = Describe("ModelLoadCancelEndpoint", func() {
 					return next(c)
 				}
 			})
-			e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(service, known), auth.RequireAdmin())
+			e.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(nil, service, known), auth.RequireAdmin())
 			Expect(post(e, "m", `{}`).Code).To(Equal(tc.code), tc.role)
 		}
 		for _, entry := range auth.RouteFeatureRegistry {

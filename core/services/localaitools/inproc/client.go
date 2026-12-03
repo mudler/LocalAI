@@ -1939,7 +1939,13 @@ func (c *Client) CancelModelLoad(ctx context.Context, model, jobID string) (loca
 		return result, errors.New("load cancellation is only available in distributed mode")
 	}
 	svc := &nodes.LoadCancelService{Registry: c.NodeRegistry, Stopper: c.LoadStopper}
-	out, err := svc.Cancel(ctx, nodes.LoadJobRef{TrackingKey: model, Generation: jobID})
+	// Jobs are listed under the model that serves the request, as for the
+	// endpoint.
+	servedID := model
+	if c.ConfigLoader != nil {
+		servedID, _ = c.ConfigLoader.ResolveAliasName(model)
+	}
+	out, err := svc.Cancel(ctx, nodes.LoadJobRef{TrackingKey: servedID, Generation: jobID})
 	if errors.Is(err, nodes.ErrLoadCancelConflict) {
 		return result, fmt.Errorf("a different load attempt is current (job_id %s); read load-status again", out.CurrentJobID)
 	}

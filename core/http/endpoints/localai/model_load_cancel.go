@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/nodes"
 )
@@ -21,8 +22,14 @@ import (
 // the caller looked. The call is idempotent, and repeating it never extends the
 // time the model is held.
 //
+// An alias cancels the load of its target, because jobs are listed under the
+// model that serves the request. job_id still has to match, so only the attempt
+// the caller saw is cancelled. The load is shared: every name that is served by
+// the target waits for it. cl may be nil, and then no name is treated as an
+// alias.
+//
 // @Summary Cancel one distributed model load.
-// @Description Cancels the load attempt named by `job_id` and stops its remote work. 200 means the attempt is gone or the worker confirmed the stop. 202 means the cancel is recorded and the stop is pending; the model is released after `retry_after` seconds regardless. 409 means a different attempt replaced it on its node and carries its `current_job_id`. Repeating the call is safe and does not extend the hold.
+// @Description Cancels the load attempt named by `job_id` and stops its remote work. 200 means the attempt is gone or the worker confirmed the stop. 202 means the cancel is recorded and the stop is pending; the model is released after `retry_after` seconds regardless. 409 means a different attempt replaced it on its node and carries its `current_job_id`. For a model alias, the load of the target model is cancelled, also for requests that use the target or another alias of it. Repeating the call is safe and does not extend the hold.
 // @Tags models
 // @Accept json
 // @Produce json
@@ -36,7 +43,7 @@ import (
 // @Failure 404 {object} schema.ErrorResponse "Unknown model"
 // @Failure 409 {object} schema.ModelLoadCancelResponse "A different attempt is current"
 // @Router /api/models/{id}/load-cancel [post]
-func ModelLoadCancelEndpoint(service func() *nodes.LoadCancelService, modelKnown func(id string) bool) echo.HandlerFunc {
+func ModelLoadCancelEndpoint(cl *config.ModelConfigLoader, service func() *nodes.LoadCancelService, modelKnown func(id string) bool) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req schema.ModelLoadCancelRequest
 		dec := json.NewDecoder(http.MaxBytesReader(c.Response(), c.Request().Body, 4096))
@@ -58,7 +65,12 @@ func ModelLoadCancelEndpoint(service func() *nodes.LoadCancelService, modelKnown
 			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "no distributed loads on this server"))
 		}
 
-		result, err := svc.Cancel(c.Request().Context(), nodes.LoadJobRef{TrackingKey: model, Generation: req.JobID})
+		servedID := model
+		if cl != nil {
+			servedID, _ = cl.ResolveAliasName(model)
+		}
+
+		result, err := svc.Cancel(c.Request().Context(), nodes.LoadJobRef{TrackingKey: servedID, Generation: req.JobID})
 		if errors.Is(err, nodes.ErrLoadCancelConflict) {
 			return c.JSON(http.StatusConflict, schema.ModelLoadCancelResponse{Model: model, JobID: req.JobID, State: "conflict", CurrentJobID: result.CurrentJobID})
 		}

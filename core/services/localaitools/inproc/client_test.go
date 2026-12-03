@@ -19,6 +19,7 @@ import (
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/nodes"
+	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -399,5 +400,34 @@ var _ = Describe("Model updates", func() {
 			Origin: &gallery.Origin{Gallery: "g", EntryName: "held", EntryDigest: "sha256:a"}})).To(Succeed())
 		_, err = c.UpgradeModel(ctx, "held", false, nil)
 		Expect(err).To(MatchError(modelupdates.ErrHeld))
+	})
+})
+
+var _ = Describe("inproc.Client load cancel", func() {
+	It("cancels the load of the target when asked by an alias", func() {
+		ctx := context.Background()
+		registry, err := nodes.NewNodeRegistry(testutil.SetupTestDB())
+		Expect(err).ToNot(HaveOccurred())
+		dir := GinkgoT().TempDir()
+		for name, yaml := range map[string]string{
+			"big-model": "name: big-model\nbackend: llama-cpp\n",
+			"big-alias": "name: big-alias\nalias: big-model\n",
+		} {
+			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(yaml), 0o600)).To(Succeed())
+		}
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir)).To(Succeed())
+		job, claimed, err := registry.ClaimLoadJobOn(ctx, "big-model", "", "frontend-a")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(claimed).To(BeTrue())
+		c := &Client{ConfigLoader: loader, NodeRegistry: registry}
+
+		out, err := c.CancelModelLoad(ctx, "big-alias", job.Generation)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out.State).ToNot(Equal(string(nodes.LoadCancelGone)))
+		current, err := registry.GetLoadJob(ctx, "big-model")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(current.CancelRequested).To(BeTrue())
 	})
 })

@@ -293,7 +293,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Cancel one load attempt. Admin only. It is deliberately not in the auth
 	// RouteFeatureRegistry: that registry meters modality use, and a cancel is
 	// management, not inference.
-	router.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(func() *nodes.LoadCancelService {
+	router.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(cl, func() *nodes.LoadCancelService {
 		if d := app.Distributed(); d != nil && d.Registry != nil {
 			return &nodes.LoadCancelService{Registry: d.Registry, Stopper: d.Unloader}
 		}
