@@ -169,6 +169,32 @@ var _ = Describe("layer verification", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
+	// An overlay reads two images, so the digests of both must be compared.
+	overlayOf := func(tamperBase, tamperCustom bool) string {
+		push := func(entries []te, tamper bool) string {
+			var bad []byte
+			if tamper {
+				bad = tarBytes(append(entries[:len(entries):len(entries)], file("evil", "x")))
+			}
+			return pushTampered(tarBytes(entries), bad)
+		}
+		return OverlayRef(push(baseEntries(), tamperBase), push(customEntries(), tamperCustom))
+	}
+	DescribeTable("refuses an overlay when a registry serves other content for one input",
+		func(tamperBase, tamperCustom bool) {
+			_, _, cache, err := prepareTree(overlayOf(tamperBase, tamperCustom))
+			Expect(err).To(MatchError(ContainSubstring("error verifying sha256 checksum")))
+			assertNoCacheEntry(cache)
+		},
+		Entry("the base", true, false),
+		Entry("the custom image", false, true),
+	)
+
+	It("accepts an overlay from an honest registry", func() {
+		_, _, _, err := prepareTree(overlayOf(false, false))
+		Expect(err).NotTo(HaveOccurred())
+	})
+
 	// A reader of a tar stream takes io.EOF as the end of a complete archive.
 	It("never ends a failed stream with an error that reads as the end", func() {
 		rc := Extract(failingImage{err: fmt.Errorf("connection closed: %w", io.EOF)})

@@ -196,9 +196,8 @@ func PrepareTar(ctx context.Context, cacheDir, ref string, build func(tar io.Rea
 	})
 }
 
-// drain reads the rest of a stream from Extract. When a layer fails,
-// mutate.Extract still closes its tar writer, so a tar reader can see a clean
-// end of archive; the error only shows to a caller that reads past it.
+// drain reads the rest of a stream from Extract, so that a build that stopped
+// before the end of the stream does not hide a failure of it.
 func drain(r io.Reader) error {
 	_, err := io.Copy(io.Discard, r)
 	return err

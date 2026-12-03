@@ -140,7 +140,7 @@ func (l overlayLayer) Uncompressed() (io.ReadCloser, error) {
 		if err == nil {
 			err = tw.Close()
 		}
-		pw.CloseWithError(err)
+		closeStream(pw, err)
 	}()
 	return pr, nil
 }
@@ -153,7 +153,7 @@ func eachEntry(img v1.Image, fn func(h *tar.Header, body io.Reader) error) error
 	tr := tar.NewReader(rc)
 	for {
 		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
+		if err == io.EOF { //nolint:errorlint // a wrapped io.EOF is a failed read, not the end
 			return drain(rc)
 		}
 		if err != nil {

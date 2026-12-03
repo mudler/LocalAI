@@ -200,8 +200,8 @@ var _ = Describe("an overlay image", func() {
 		Entry("helpers", "usr/local/lib/localai", "usr/local/lib/localai"),
 	)
 
-	// A layer that fails after some entries: mutate.Extract still ends the
-	// archive, so only a reader that goes past the end sees the error.
+	// A layer that fails after some entries must not leave an archive that
+	// reads as complete.
 	DescribeTable("fails when a layer of an input breaks",
 		func(breakBase bool) {
 			broken := func(es []te) string {
