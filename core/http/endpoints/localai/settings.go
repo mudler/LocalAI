@@ -22,13 +22,10 @@ import (
 	"github.com/mudler/LocalAI/pkg/vrambudget"
 )
 
-// These keys belong to the add-on owner, not the local runtime settings file.
-// Keep GET filtering and presence-aware POST rejection on the same list.
-var addonHostSettingsKeys = [...]string{
-	"chats_egress_ceiling", "chats_egress_default", "chats_egress_allow_private",
-	"chats_egress_ports", "chats_egress_extra_registries", "chats_egress_allowed_hosts",
-	"chats_tool_providers", "auto_upgrade_addons",
-}
+// These keys belong to the add-on owner, not the local runtime settings file
+// or the cluster settings. Keep GET filtering and presence-aware POST
+// rejection on the same list.
+var addonHostSettingsKeys = config.AddonOwnerSettingKeys
 
 // settingsPersisted runs as soon as a save has written the settings file, the
 // point from which the config watcher may apply it. Specs replace it to run the

@@ -174,11 +174,74 @@ func EnvClusterSettings(o *ApplicationConfig) RuntimeSettings {
 		if f.snapshotOnly || !slices.ContainsFunc(f.jsonNames, func(n string) bool { return slices.Contains(keys, n) }) {
 			continue
 		}
-		if f.envSet(o, baseline) {
+		if f.envSet(o, baseline) || slices.ContainsFunc(f.jsonNames, func(n string) bool { return slices.Contains(o.ExplicitSettings, n) }) {
 			f.snapshot(o, &out)
 		}
 	}
 	return out
+}
+
+// UnsafeSeeds returns the security settings of s (a frontend's file or env
+// offered to a cluster document that does not hold them yet) whose value is
+// not stricter than the default. One frontend must not turn such a value on
+// for the whole cluster: the cluster keeps the default until an
+// administrator changes it in Settings. A value equal to the default is
+// returned too: storing it changes nothing but would keep out the stricter
+// value of a frontend that starts later.
+func UnsafeSeeds(s RuntimeSettings) RuntimeSettings {
+	def := DefaultRuntimeBaseline().ToRuntimeSettings()
+	var out RuntimeSettings
+	sv, dv := reflect.ValueOf(s), reflect.ValueOf(def)
+	ov := reflect.ValueOf(&out).Elem()
+	t := sv.Type()
+	for i := range t.NumField() {
+		rank := securityRank[jsonName(t.Field(i))]
+		if rank == nil || sv.Field(i).IsNil() || dv.Field(i).IsNil() {
+			continue
+		}
+		if rank(onlyField(s, i)) <= rank(onlyField(def, i)) {
+			ov.Field(i).Set(sv.Field(i))
+		}
+	}
+	return out
+}
+
+// AddonOwnerSettingKeys are the settings that the add-on owner holds when
+// add-ons are enabled: its host settings store is their only authority, in
+// combined and in distributed mode. They never go through a frontend's
+// runtime_settings.json or the cluster settings then.
+var AddonOwnerSettingKeys = []string{
+	"chats_egress_ceiling", "chats_egress_default", "chats_egress_allow_private",
+	"chats_egress_ports", "chats_egress_extra_registries", "chats_egress_allowed_hosts",
+	"chats_tool_providers", "auto_upgrade_addons",
+}
+
+// SplitAddonOwnerSettings splits s into the settings of the add-on owner
+// (AddonOwnerSettingKeys) and the rest.
+func SplitAddonOwnerSettings(s RuntimeSettings) (owner, rest RuntimeSettings) {
+	sv := reflect.ValueOf(s)
+	ov, rv := reflect.ValueOf(&owner).Elem(), reflect.ValueOf(&rest).Elem()
+	t := sv.Type()
+	for i := range t.NumField() {
+		if slices.Contains(AddonOwnerSettingKeys, jsonName(t.Field(i))) {
+			ov.Field(i).Set(sv.Field(i))
+		} else {
+			rv.Field(i).Set(sv.Field(i))
+		}
+	}
+	return owner, rest
+}
+
+// WithoutSettings returns s without the fields that drop sets.
+func WithoutSettings(s, drop RuntimeSettings) RuntimeSettings {
+	sv := reflect.ValueOf(&s).Elem()
+	dv := reflect.ValueOf(drop)
+	for i := range dv.NumField() {
+		if !dv.Field(i).IsNil() {
+			sv.Field(i).Set(reflect.Zero(sv.Field(i).Type()))
+		}
+	}
+	return s
 }
 
 // securityRank orders the values of the settings that guard the instance: a
@@ -310,9 +373,15 @@ func ChangedSettings(prev, next RuntimeSettings) RuntimeSettings {
 // which could be looser (no API keys, for one).
 const clusterSettingsCacheFile = "cluster_settings_cache.json"
 
-// clusterSettingsBackupFile keeps a frontend's runtime_settings.json as it
-// was before its cluster-wide settings moved to the cluster document.
-const clusterSettingsBackupFile = "runtime_settings.json.pre-cluster"
+// HasClusterSettingsCache reports whether this frontend holds a cache of the
+// cluster document, that is whether it has started in a cluster before.
+func (o *ApplicationConfig) HasClusterSettingsCache() bool {
+	if o.DynamicConfigsDir == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile))
+	return err == nil
+}
 
 // ReadClusterSettingsCache returns the cached cluster runtime document, or
 // the zero value when there is none.
@@ -347,32 +416,4 @@ func (o *ApplicationConfig) WriteClusterSettingsCache(doc RuntimeSettings) error
 		return err
 	}
 	return os.WriteFile(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile), data, 0o600)
-}
-
-// RetireClusterSettingsFromFile removes the cluster-wide settings from
-// runtime_settings.json once the cluster document holds them, after it
-// keeps the original file as runtime_settings.json.pre-cluster (once). From
-// then on the file holds this frontend's own settings only, and a later
-// start does not offer its old values to the cluster again.
-func (o *ApplicationConfig) RetireClusterSettingsFromFile() error {
-	persisted, err := o.ReadPersistedSettings()
-	if err != nil {
-		return err
-	}
-	cluster, rest := SplitClusterSettings(persisted)
-	if cluster.IsEmpty() {
-		return nil
-	}
-	src := filepath.Join(o.DynamicConfigsDir, runtimeSettingsFile)
-	backup := filepath.Join(o.DynamicConfigsDir, clusterSettingsBackupFile)
-	if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist) {
-		data, err := os.ReadFile(src)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(backup, data, 0o600); err != nil {
-			return err
-		}
-	}
-	return o.WritePersistedSettings(rest)
 }

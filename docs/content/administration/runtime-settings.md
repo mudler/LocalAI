@@ -260,6 +260,8 @@ The same rule is applied identically in all three places where settings can chan
 - **On `POST /api/settings`** (the web UI Settings page): if a setting is controlled by an environment variable, it cannot be modified through the web interface. The settings page will indicate when a setting is controlled by an environment variable.
 - **On manual file edits**: the configuration watcher hot-applies edits to `runtime_settings.json` with the same env-over-file semantics as boot, so editing the file by hand behaves like restarting with that file. For example, hand-editing `vram_budget` installs the new VRAM allocation cap live, without a restart.
 
+In distributed mode this rule holds only for the settings of each frontend. For the cluster settings the environment does not win: the stored cluster value applies on every frontend, and the environment only fills in keys the cluster does not hold yet, or keeps a stricter security value on its own frontend. See [Other settings across frontends]({{%relref "/administration/distributed-mode#other-settings-across-frontends" %}}).
+
 ### Known Limitations
 
 - An environment variable explicitly set to its default value is indistinguishable from an unset one, so the value from `runtime_settings.json` wins in that case. In particular, an explicit `LOCALAI_THREADS=0` behaves like an unset `LOCALAI_THREADS`.

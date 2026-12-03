@@ -598,6 +598,13 @@ type ApplicationConfig struct {
 	// at startup or in a later runtime settings change, does not override it.
 	AdminOffByDeprecatedOption bool
 
+	// ExplicitSettings are the runtime settings (by JSON name) that the
+	// environment or a flag set, even to the default value. In distributed
+	// mode a security setting set there is a floor the cluster settings
+	// cannot lower on this frontend (see EnvClusterSettings); a value equal
+	// to the default cannot be told apart from an unset one otherwise.
+	ExplicitSettings []string
+
 	// Incognito is the setting incognito: allow (empty) or forbid. It decides
 	// whether web UI sessions may start incognito conversations. Read at each
 	// request, see IncognitoPolicy.
@@ -825,6 +832,14 @@ func WithMachineTag(tag string) AppOption {
 func WithCors(b bool) AppOption {
 	return func(o *ApplicationConfig) {
 		o.CORS = b
+	}
+}
+
+// WithExplicitSettings records runtime settings (by JSON name) that the
+// environment or a flag set explicitly.
+func WithExplicitSettings(keys ...string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.ExplicitSettings = append(o.ExplicitSettings, keys...)
 	}
 }
 

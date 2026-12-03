@@ -2,7 +2,13 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
@@ -41,6 +47,13 @@ func (a *Application) startClusterSettings(ctx context.Context) {
 // once), and from then on routes the cluster keys of POST /api/settings to
 // the store. Distributed startup calls it; tests call it with a fake bus.
 func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Broadcaster, store *clustersettings.DBStore) error {
+	// Decide before the stored document is applied (and cached) whether
+	// this is the frontend's first start in the cluster.
+	firstJoin := !a.ApplicationConfig().HasClusterSettingsCache()
+	// What is in force now, so the first document applies only what it
+	// changes.
+	a.clusterRuntimeApplied, _ = config.SplitClusterSettings(a.ApplicationConfig().ToRuntimeSettings())
+	a.clusterRuntimeApplied = a.withoutAddonOwnerSettings(a.clusterRuntimeApplied)
 	svc, err := clustersettings.New(ctx, clustersettings.Options{
 		Bus:          bus,
 		Store:        store,
@@ -63,7 +76,12 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		// No document yet: run the defaults, as every other frontend does.
 		a.applyClusterMemoryDocument(config.RuntimeSettings{})
 	}
-	a.seedClusterRuntimeSettings(ctx, svc, envCfg)
+	a.seedClusterRuntimeSettings(ctx, svc, firstJoin)
+	if _, rev := svc.Runtime(); rev == 0 {
+		// No document yet: run the env values and defaults, as every
+		// other frontend does, not this frontend's file.
+		a.applyClusterRuntimeDocument(config.RuntimeSettings{})
+	}
 	a.clusterSettings = svc
 	if a.distributed != nil && a.distributed.Registry != nil {
 		a.distributed.Registry.SetMemoryPolicy(a.ClusterMemoryPolicy)
@@ -157,20 +175,25 @@ func (a *Application) UpdateMemorySettings(ctx context.Context, patch config.Run
 	return nil
 }
 
-// seedClusterRuntimeSettings offers this frontend's env and the cluster-wide
-// settings of its runtime_settings.json to the cluster runtime document, and
-// then takes those settings out of the file: the document is their home.
-func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clustersettings.Service, envCfg *config.ApplicationConfig) {
+// seedClusterRuntimeSettings offers this frontend's env, and at its first
+// start in a cluster the cluster-wide settings of its runtime_settings.json,
+// to the cluster runtime document. The file is left as it is, so a rollback
+// to a version without cluster settings still finds them; in distributed
+// mode its cluster keys are ignored. A frontend has joined once it holds a
+// cache of the document: from then on the file is not offered again, or a
+// stricter value an administrator has since loosened in Settings would come
+// back at every restart.
+func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clustersettings.Service, firstJoin bool) {
 	cfg := a.ApplicationConfig()
 	var file config.RuntimeSettings
-	if cfg.DynamicConfigsDir != "" {
+	if cfg.DynamicConfigsDir != "" && firstJoin {
 		persisted, err := cfg.ReadPersistedSettings()
 		if err != nil {
 			xlog.Warn("could not read runtime_settings.json for the cluster settings", "error", err)
 		}
 		file, _ = config.SplitClusterSettings(persisted)
 	}
-	seeded, err := svc.SeedRuntime(ctx, config.EnvClusterSettings(envCfg), file, "frontend start")
+	seeded, err := svc.SeedRuntime(ctx, a.withoutAddonOwnerSettings(a.startupClusterEnv), a.withoutAddonOwnerSettings(file), "frontend start")
 	if err != nil {
 		xlog.Warn("could not seed the cluster runtime settings", "error", err)
 		return
@@ -178,42 +201,77 @@ func (a *Application) seedClusterRuntimeSettings(ctx context.Context, svc *clust
 	if seeded {
 		xlog.Info("Stored this frontend's runtime settings in the cluster settings")
 	}
-	if _, rev := svc.Runtime(); rev == 0 || file.IsEmpty() {
-		return
-	}
-	if err := cfg.RetireClusterSettingsFromFile(); err != nil {
-		xlog.Warn("could not move the cluster-wide settings out of runtime_settings.json", "error", err)
-		return
-	}
-	xlog.Info("Moved the cluster-wide settings of runtime_settings.json to the cluster settings; the old file is kept as runtime_settings.json.pre-cluster", "keys", file.SetKeys())
 }
 
 // applyClusterRuntimeDocument puts the cluster runtime document into effect
-// on this frontend. Only the settings that changed since the last document
-// are applied, so their services restart only when they must. A security
-// setting that this frontend's env or flags set to a stricter value keeps
-// that value here: the environment of a frontend is a floor the cluster
-// cannot lower.
+// on this frontend. A cluster-wide setting the document does not hold takes
+// the value of this frontend's env, flags or default, never the value of its
+// runtime_settings.json. Only the settings that changed since the last
+// document are applied, so their services restart only when they must. A
+// security setting that this frontend's env or flags set to a stricter
+// value keeps that value here: the environment of a frontend is a floor the
+// cluster cannot lower.
 func (a *Application) applyClusterRuntimeDocument(doc config.RuntimeSettings) {
-	envCfg := a.startupConfig
-	if envCfg == nil {
-		envCfg = a.ApplicationConfig()
-	}
-	if floor := config.StricterSettings(config.EnvClusterSettings(envCfg), doc); !floor.IsEmpty() {
+	effective := a.startupClusterValues
+	effective.MergeNonNil(doc)
+	effective = a.withoutAddonOwnerSettings(effective)
+	if floor := config.StricterSettings(a.startupClusterEnv, effective); !floor.IsEmpty() {
 		xlog.Warn("This frontend's environment is stricter than the cluster settings; the environment applies here", "keys", floor.SetKeys())
-		doc.MergeNonNil(floor)
+		effective.MergeNonNil(floor)
 	}
-	changed := config.ChangedSettings(a.clusterRuntimeApplied, doc)
-	a.clusterRuntimeApplied = doc
 	if err := a.ApplicationConfig().WriteClusterSettingsCache(doc); err != nil {
 		xlog.Warn("could not cache the cluster settings", "error", err)
 	}
+	changed := config.ChangedSettings(a.clusterRuntimeApplied, effective)
+	a.clusterRuntimeApplied = effective
 	if changed.IsEmpty() {
 		return
 	}
 	if _, err := a.applyLiveSettings(changed, a.CaptureLiveSettingsBaseline(), a.watchdogReady.Load()); err != nil {
 		xlog.Error("applying the cluster settings", "error", err)
 	}
+}
+
+// withoutAddonOwnerSettings drops the settings of the add-on owner
+// (config.AddonOwnerSettingKeys) from s when add-ons are enabled: the
+// owner's host settings store is their authority then, so they are neither
+// stored in the cluster settings nor applied from them.
+func (a *Application) withoutAddonOwnerSettings(s config.RuntimeSettings) config.RuntimeSettings {
+	if !a.ApplicationConfig().Addons.Enabled {
+		return s
+	}
+	_, rest := config.SplitAddonOwnerSettings(s)
+	return rest
+}
+
+// updateAddonOwnerSettings changes settings of the add-on owner through its
+// host settings store, which is open only on the owner. A frontend whose
+// owner runs elsewhere refuses them, as POST /api/settings does.
+func (a *Application) updateAddonOwnerSettings(ctx context.Context, patch config.RuntimeSettings) error {
+	store := a.addonHostSettings
+	if store == nil {
+		return fmt.Errorf("%s: set on the add-on owner, not through the runtime settings of this frontend", strings.Join(patch.SetKeys(), ", "))
+	}
+	b, err := json.Marshal(patch)
+	if err != nil {
+		return err
+	}
+	var hp hostsettings.Patch
+	if err := json.Unmarshal(b, &hp); err != nil {
+		return err
+	}
+	// Another writer can move the revision between the read and the write.
+	for range 3 {
+		var s hostsettings.Snapshot
+		if s, err = store.Snapshot(ctx); err != nil {
+			return err
+		}
+		_, err = store.Update(ctx, hp, s.Revision, uuid.NewString())
+		if !errors.Is(err, hostsettings.ErrConflict) {
+			return err
+		}
+	}
+	return err
 }
 
 // UpdateClusterSettings stores the cluster-wide runtime settings of patch
@@ -233,6 +291,18 @@ func (a *Application) UpdateClusterSettings(ctx context.Context, patch config.Ru
 // its cluster-wide settings go to the cluster document in distributed mode,
 // the rest to this frontend's runtime_settings.json.
 func (a *Application) UpdateRuntimeSettings(ctx context.Context, patch config.RuntimeSettings, by string) error {
+	if a.ApplicationConfig().Addons.Enabled {
+		owner, rest := config.SplitAddonOwnerSettings(patch)
+		if !owner.IsEmpty() {
+			if err := a.updateAddonOwnerSettings(ctx, owner); err != nil {
+				return err
+			}
+		}
+		patch = rest
+		if patch.IsEmpty() {
+			return nil
+		}
+	}
 	if a.clusterSettings != nil {
 		memory, rest := config.SplitMemorySettings(patch)
 		if !memory.IsEmpty() {

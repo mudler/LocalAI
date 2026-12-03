@@ -325,6 +325,12 @@ type Application struct {
 	// last put into effect, so a new revision applies only what changed.
 	// Guarded by the service's apply serialisation.
 	clusterRuntimeApplied config.RuntimeSettings
+	// startupClusterEnv are the cluster-wide settings that env or flags set
+	// on this frontend, and startupClusterValues the values of all of them
+	// before runtime_settings.json: a key the cluster document does not
+	// hold takes that value, not the file's.
+	startupClusterEnv    config.RuntimeSettings
+	startupClusterValues config.RuntimeSettings
 	// settingsHooks run with every settings change put into effect here.
 	settingsHooks settingsHooks
 	// watchdogReady is set once the boot watchdog exists, so a cluster

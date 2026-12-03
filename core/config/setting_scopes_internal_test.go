@@ -64,6 +64,19 @@ var _ = Describe("Setting scopes", func() {
 		Expect(DifferingSettings(local, doc)).To(ConsistOf("chats_host_exec", "chats_web_allow_private", "api_keys", "instance_name"))
 	})
 
+	It("counts a setting set explicitly to its default as set by the environment", func() {
+		o := NewApplicationConfig(WithExplicitSettings("csrf"))
+		Expect(EnvClusterSettings(o).SetKeys()).To(ContainElement("csrf"))
+		Expect(EnvClusterSettings(NewApplicationConfig()).SetKeys()).ToNot(ContainElement("csrf"))
+	})
+
+	It("finds the security values that are not stricter than the default", func() {
+		s := RuntimeSettings{ChatsHostExec: new("on"), ApiKeys: &[]string{}, CSRF: new(false), ClientJobsAllowAllTools: new(true), InstanceName: new("x"), AutomationsSkipApprovals: new(false)}
+		Expect(UnsafeSeeds(s).SetKeys()).To(ConsistOf("chats_host_exec", "api_keys", "csrf", "client_jobs_allow_all_tools", "automations_skip_approvals"))
+		Expect(UnsafeSeeds(RuntimeSettings{ChatsHostExec: new("off"), ApiKeys: &[]string{"k"}, CSRF: new(true)}).SetKeys()).To(ConsistOf("csrf"))
+		Expect(WithoutSettings(s, UnsafeSeeds(s)).SetKeys()).To(ConsistOf("instance_name"))
+	})
+
 	// The "csrf" setting carries DisableCSRF: true turns the protection off.
 	It("ranks CSRF protection on as stricter than off", func() {
 		on := RuntimeSettings{CSRF: new(false)}

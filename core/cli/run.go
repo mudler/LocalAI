@@ -487,6 +487,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		defer cancelRun(nil)
 	}
 	opts := []config.AppOption{
+		config.WithExplicitSettings(osExplicitRuntimeSettings()...),
 		config.WithAddonHostOps(hostOps.Grants),
 		config.WithAddonHostOpsSource(hostOps.Source),
 		config.WithAddonHostDeny(hostOps.Deny),

@@ -56,6 +56,14 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// loading): the settings endpoint uses it to tell env-provided API
 	// keys apart from runtime-managed ones.
 	startupConfigCopy := *options
+	// The copy shares state behind pointers (the chat selection) with the
+	// live configuration, so take the env values of the cluster settings
+	// now, before the file or the cluster changes them.
+	startupClusterEnv := config.EnvClusterSettings(options)
+	startupClusterValues, _ := config.SplitClusterSettings(options.ToRuntimeSettings())
+	// The runtime API keys start empty; the keys of the environment are a
+	// source of their own.
+	startupClusterValues.ApiKeys = &[]string{}
 
 	// Merge persisted runtime settings BEFORE anything consumes options:
 	// model-config defaults (ToConfigLoaderOptions), gallery services, the
@@ -79,6 +87,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 	trace.ConfigureBackendTracePersistence(options.DataPath)
 	application := newApplication(options)
 	application.startupConfig = &startupConfigCopy
+	application.startupClusterEnv = startupClusterEnv
+	application.startupClusterValues = startupClusterValues
 	startupComplete := false
 	defer func() {
 		if !startupComplete {
@@ -759,10 +769,16 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 		if keys := memory.SetKeys(); len(keys) > 0 {
 			xlog.Warn("Ignoring the memory settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
 		}
-		// Until the cluster settings are applied, and if the database
-		// cannot be reached, run with the last cluster runtime document
-		// this frontend applied, over its file: falling back to built-in
-		// defaults could loosen it (no API keys, for one).
+		// The cluster-wide settings of the file are ignored too: the file
+		// keeps them only for a rollback, and the first start in the cluster
+		// offers them to the cluster document. Until the cluster settings
+		// are applied, and if the database cannot be reached, run with the
+		// last cluster runtime document this frontend applied.
+		var cluster config.RuntimeSettings
+		cluster, settings = config.SplitClusterSettings(settings)
+		if keys := cluster.SetKeys(); len(keys) > 0 && options.HasClusterSettingsCache() {
+			xlog.Info("Ignoring the cluster-wide settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
+		}
 		cached, err := options.ReadClusterSettingsCache()
 		if err != nil {
 			xlog.Warn("failed to read the cached cluster settings", "error", err)

@@ -50,10 +50,12 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	// newFrontend starts a frontend whose runtime_settings.json holds file.
-	newFrontend := func(file string, opts ...config.AppOption) *frontend {
-		dir := GinkgoT().TempDir()
-		Expect(os.WriteFile(filepath.Join(dir, "runtime_settings.json"), []byte(file), 0o600)).To(Succeed())
+	// addons enables add-ons on the frontends the spec starts.
+	var addons bool
+	BeforeEach(func() { addons = false })
+
+	// startIn starts a frontend on the configuration directory dir.
+	startIn := func(dir string, opts ...config.AppOption) *frontend {
 		st, err := system.GetSystemState(
 			system.WithModelPath(filepath.Join(dir, "models")),
 			system.WithBackendPath(filepath.Join(dir, "backends")),
@@ -65,12 +67,27 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		app, err := application.New(all...)
 		Expect(err).ToNot(HaveOccurred())
 		app.ApplicationConfig().Distributed.Enabled = true
+		app.ApplicationConfig().Addons.Enabled = addons
 		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
 		DeferCleanup(func() { _ = app.ClusterSettings().Close() })
 		e := echo.New()
 		e.GET("/api/settings", GetSettingsEndpoint(app))
 		e.POST("/api/settings", UpdateSettingsEndpoint(app))
 		return &frontend{app: app, dir: dir, e: e}
+	}
+
+	// newFrontend starts a frontend whose runtime_settings.json holds file.
+	newFrontend := func(file string, opts ...config.AppOption) *frontend {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "runtime_settings.json"), []byte(file), 0o600)).To(Succeed())
+		return startIn(dir, opts...)
+	}
+
+	// restart stops f and starts it again on its directory, as after a pod
+	// restart.
+	restart := func(f *frontend, opts ...config.AppOption) *frontend {
+		Expect(f.app.ClusterSettings().Close()).To(Succeed())
+		return startIn(f.dir, opts...)
 	}
 
 	post := func(f *frontend, body string) *httptest.ResponseRecorder {
@@ -104,9 +121,10 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 	})
 
 	It("turns the chats' host bash off on frontend B when it is turned off on frontend A", func() {
-		a := newFrontend(`{"chats_host_exec": "on"}`)
-		b := newFrontend(`{"chats_host_exec": "on"}`)
-		Expect(b.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("on"))
+		a := newFrontend(`{}`)
+		b := newFrontend(`{}`)
+		Expect(post(b, `{"chats_host_exec": "on"}`).Code).To(Equal(http.StatusOK))
+		Expect(a.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("on"))
 
 		rec := post(a, `{"chats_host_exec": "off"}`)
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
@@ -129,40 +147,91 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 			Expect(cfg.ApiKeys).To(ContainElement("sk-b"), "a key only one file held is kept")
 		}
 
-		// The cluster settings left the file, which is kept as a backup.
+		// The file is left as it is, so a rollback to a version without
+		// cluster settings still finds its settings there.
 		persisted, err := os.ReadFile(filepath.Join(b.dir, "runtime_settings.json"))
 		Expect(err).ToNot(HaveOccurred())
-		Expect(string(persisted)).ToNot(ContainSubstring("chats_host_exec"))
-		Expect(string(persisted)).ToNot(ContainSubstring("sk-b"))
-		backup, err := os.ReadFile(filepath.Join(b.dir, "runtime_settings.json.pre-cluster"))
+		Expect(string(persisted)).To(ContainSubstring("chats_host_exec"))
+		Expect(string(persisted)).To(ContainSubstring("sk-b"))
+	})
+
+	It("does not bring back a revoked API key with a frontend that joins later", func() {
+		a := newFrontend(`{"api_keys": ["sk-old"]}`)
+		Expect(post(a, `{"api_keys": []}`).Code).To(Equal(http.StatusOK))
+
+		c := newFrontend(`{"api_keys": ["sk-old"]}`)
+		Expect(a.app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-old"))
+		Expect(c.app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-old"))
+	})
+
+	It("does not loosen a security setting for the cluster from one frontend's file", func() {
+		a := newFrontend(`{"chats_host_exec": "on", "client_jobs_allow_all_tools": true}`)
+		b := newFrontend(`{}`)
+
+		doc, _ := a.app.ClusterSettings().Runtime()
+		Expect(doc.ChatsHostExec).To(BeNil())
+		Expect(doc.ClientJobsAllowAllTools).To(BeNil())
+		for _, f := range []*frontend{a, b} {
+			cfg := f.app.ApplicationConfig()
+			Expect(cfg.ChatSelectionSnapshot().HostExec).ToNot(Equal("on"))
+			Expect(cfg.ClientJobsAllowAllTools).To(BeFalse())
+		}
+	})
+
+	It("keeps a change made in Settings when a frontend with a stricter file restarts", func() {
+		a := newFrontend(`{"chats_host_exec": "off"}`)
+		Expect(post(a, `{"chats_host_exec": "ask"}`).Code).To(Equal(http.StatusOK))
+
+		a = restart(a)
+		Expect(a.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("ask"))
+		doc, _ := a.app.ClusterSettings().Runtime()
+		Expect(*doc.ChatsHostExec).To(Equal("ask"))
+	})
+
+	It("keeps the add-on owner's settings out of the cluster settings when add-ons are enabled", func() {
+		addons = true
+		a := newFrontend(`{"auto_upgrade_addons": true, "chats_egress_extra_registries": "a.example", "instance_name": "a"}`)
+		doc, _ := a.app.ClusterSettings().Runtime()
+		Expect(doc.AutoUpgradeAddons).To(BeNil())
+		Expect(doc.ChatsEgressExtraRegistries).To(BeNil())
+		Expect(*doc.InstanceName).To(Equal("a"))
+
+		// A value in the document (from a frontend without add-ons) does
+		// not reach a frontend with add-ons: the owner is its authority.
+		before := a.app.ApplicationConfig().ChatsEgressExtraRegistries
+		_, _, err := a.app.ClusterSettings().UpdateRuntime(ctx, config.RuntimeSettings{ChatsEgressExtraRegistries: new("b.example")}, nil, "other")
 		Expect(err).ToNot(HaveOccurred())
-		Expect(string(backup)).To(ContainSubstring("chats_host_exec"))
+		Expect(a.app.ApplicationConfig().ChatsEgressExtraRegistries).To(Equal(before))
+
+		// The assistant cannot set them past the owner either.
+		Expect(a.app.UpdateRuntimeSettings(ctx, config.RuntimeSettings{ChatsEgressCeiling: new("all")}, "assistant")).
+			To(MatchError(ContainSubstring("add-on owner")))
+		doc, _ = a.app.ClusterSettings().Runtime()
+		Expect(doc.ChatsEgressCeiling).To(BeNil())
+	})
+
+	It("keeps a security value that the environment sets explicitly, even to the default", func() {
+		a := newFrontend(`{}`)
+		b := newFrontend(`{}`, config.WithExplicitSettings("automations_skip_approvals"))
+
+		Expect(post(a, `{"automations_skip_approvals": true}`).Code).To(Equal(http.StatusOK))
+		Expect(a.app.ApplicationConfig().AutomationsSkipApprovals).To(BeTrue())
+		Expect(b.app.ApplicationConfig().AutomationsSkipApprovals).To(BeFalse())
 	})
 
 	It("does not bring a removed key back when a frontend restarts", func() {
 		a := newFrontend(`{"api_keys": ["sk-shared"]}`)
 		b := newFrontend(`{"api_keys": ["sk-shared"]}`)
 		Expect(post(a, `{"api_keys": []}`).Code).To(Equal(http.StatusOK))
-		Expect(b.app.ClusterSettings().Close()).To(Succeed())
 
-		// B starts again on its own directory, as after a pod restart.
-		st, err := system.GetSystemState(
-			system.WithModelPath(filepath.Join(b.dir, "models")),
-			system.WithBackendPath(filepath.Join(b.dir, "backends")),
-		)
-		Expect(err).ToNot(HaveOccurred())
-		app, err := application.New(config.WithContext(ctx), config.WithSystemState(st), config.WithDynamicConfigDir(b.dir))
-		Expect(err).ToNot(HaveOccurred())
-		app.ApplicationConfig().Distributed.Enabled = true
-		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
-		DeferCleanup(func() { _ = app.ClusterSettings().Close() })
-
-		Expect(app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-shared"))
+		b = restart(b)
+		Expect(b.app.ApplicationConfig().ApiKeys).ToNot(ContainElement("sk-shared"))
 	})
 
 	It("keeps a stricter value from a frontend's environment on that frontend", func() {
-		a := newFrontend(`{"chats_host_exec": "on"}`)
+		a := newFrontend(`{}`)
 		b := newFrontend(`{}`, config.WithChatsHostExec("off"))
+		Expect(post(a, `{"chats_host_exec": "on"}`).Code).To(Equal(http.StatusOK))
 
 		Expect(a.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("on"))
 		Expect(b.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("off"))

@@ -296,16 +296,31 @@ func (s *Service) Seed(ctx context.Context, env config.RuntimeSettings, by strin
 }
 
 // SeedRuntime merges this frontend's cluster-wide runtime settings into the
-// stored runtime document, as Seed does, with one more rule for a frontend
-// that joins with settings of its own in runtime_settings.json (the first
-// start after an upgrade): for a security setting (config.SecuritySettingKeys)
-// where the file is stricter than the document, the stricter value is stored,
-// so an upgrade never loosens what one frontend enforced. env holds the
-// values of env and flags, file the cluster settings of the frontend's file.
+// stored runtime document, as Seed does, with two more rules for the
+// security settings (config.SecuritySettingKeys):
+//
+//   - A security value that is not stricter than the default is never
+//     added: one frontend must not loosen the whole cluster. The cluster
+//     keeps the default until an administrator changes it in Settings.
+//   - When the frontend joins with settings of its own in
+//     runtime_settings.json (file, empty after the first start), a file
+//     value stricter than the stored one replaces it, so an upgrade never
+//     loosens what one frontend enforced. The API keys are the exception:
+//     a stored list may hold keys an administrator removed, so a file never
+//     adds keys to it.
+//
+// env holds the values of env and flags, file the cluster settings of the
+// frontend's file.
 func (s *Service) SeedRuntime(ctx context.Context, env, file config.RuntimeSettings, by string) (bool, error) {
 	local := filter(RuntimeKey, file)
 	local.MergeNonNil(filter(RuntimeKey, env))
-	return s.seed(ctx, RuntimeKey, local, filter(RuntimeKey, file), by)
+	if unsafe := config.UnsafeSeeds(local); !unsafe.IsEmpty() {
+		xlog.Warn("Not storing security settings of this frontend that are not stricter than the default; the cluster keeps its value. Change them in Settings.", "keys", unsafe.SetKeys())
+		local = config.WithoutSettings(local, unsafe)
+	}
+	tighten := filter(RuntimeKey, file)
+	tighten.ApiKeys = nil
+	return s.seed(ctx, RuntimeKey, local, tighten, by)
 }
 
 func (s *Service) seed(ctx context.Context, key string, local, tighten config.RuntimeSettings, by string) (bool, error) {
