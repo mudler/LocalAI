@@ -164,6 +164,8 @@ export function trackInstall(t: InstallTrack, v: InstallStateView, server: Serve
 
 export type BaseScreen =
   | 'web'
+  /** A remote default answers, but its page did not load in the view, or the view crashed. */
+  | 'page-failed'
   | 'install'
   | 'installing'
   | 'start-failed'
@@ -189,7 +191,7 @@ export function baseScreen(i: ShellInput): BaseScreen {
   if (i.install?.kind === 'failed' && i.install.reason !== 'cancelled' && !i.installFailureSeen) return 'installing'
   if (i.install?.kind === 'done' && state === 'not-installed') return 'installing'
   // A remote default: its page, or the recovery screen. The local server is not part of this.
-  if (isRemote(i)) return i.webui?.remote ? 'remote-unreachable' : 'web'
+  if (isRemote(i)) return remoteScreen(i)
   if (state === 'not-installed') return i.servers?.firstRun ? 'first-choose' : 'install'
   if (state === 'failed') return 'start-failed'
   // The view is up and stays up when the server stops or starts again: a banner says so.
@@ -206,12 +208,22 @@ export function baseScreen(i: ShellInput): BaseScreen {
 }
 
 /**
+ * A remote default. The model hides the view after a failed load or a crash,
+ * so the shell must show something in its place.
+ */
+function remoteScreen(i: ShellInput): BaseScreen {
+  if (i.webui?.remote) return 'remote-unreachable'
+  const p = i.webui?.problem?.kind
+  return p === 'load-failed' || p === 'crashed' ? 'page-failed' : 'web'
+}
+
+/**
  * Without a local server only a saved default can be shown. A default id that
  * names no saved row (the core sends `local` then) asks for a server, so the
  * area is never blank.
  */
 function clientScreen(i: ShellInput): BaseScreen {
-  if (isRemote(i)) return i.webui?.remote ? 'remote-unreachable' : 'web'
+  if (isRemote(i)) return remoteScreen(i)
   // A switch from the first screen: it stays under the switching card.
   if (i.servers?.switching) return 'first-connect'
   const v = i.servers

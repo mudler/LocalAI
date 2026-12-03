@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ShellInsets, ShellScreen } from '../shared/types'
 import { Button, Callout, Icon } from '@localai/ui-kit'
-import { FirstChooseScreen, FirstConnectScreen, RemoteUnreachableScreen, SwitchFailedCard, SwitchingCard } from './screens/ServerScreens'
+import { FirstChooseScreen, FirstConnectScreen, PageFailedScreen, RemoteUnreachableScreen, SwitchFailedCard, SwitchingCard } from './screens/ServerScreens'
 import { InviteForm } from './InviteForm'
 import { cleanInviteText, inviteScanner, isInviteText, scanErrorMessage } from './invitePreview'
 import { ServerForm } from './ServerForm'
@@ -418,6 +418,12 @@ export function Shell({ now }: { now?: number }) {
               if (cur) setServersOpen({ kind: 'edit', id: cur.id })
             }}
           />
+        ) : null
+      }
+      case 'page-failed': {
+        const problem = data.webui?.problem
+        return problem?.kind === 'load-failed' || problem?.kind === 'crashed' ? (
+          <PageFailedScreen server={currentRow(data)} problem={problem} />
         ) : null
       }
       case 'worker':

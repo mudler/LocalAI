@@ -2,7 +2,7 @@
 // a remote that does not answer, and the card that shows a switch under way.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Icon } from '@localai/ui-kit'
-import type { RemoteStatusView, ServerRowView, SwitchingView } from '../../shared/types'
+import type { RemoteStatusView, ServerRowView, SwitchingView, WebuiProblem } from '../../shared/types'
 import { useBridge } from '../bridge'
 import { tunnelLine } from '../serversUi'
 import { S } from '../strings'
@@ -79,6 +79,35 @@ export function FirstConnectScreen({ p2p, onAddress, onInvite, onScan }: { p2p: 
  * launcher retries by itself. Without a local server (`onChooseOther` set) the
  * second path opens the server switcher instead of switching to This computer.
  */
+export function PageFailedScreen({
+  server,
+  problem,
+}: {
+  server?: ServerRowView
+  problem: Extract<WebuiProblem, { kind: 'load-failed' | 'crashed' }>
+}) {
+  const b = useBridge()
+  const name = server?.name ?? S.chip.remote
+  const crashed = problem.kind === 'crashed'
+  return (
+    <div className="lnr-center lnr-center--unreach" data-screen="page-failed">
+      <div className="lnr-banner lnr-banner--error" role="alert">
+        <Icon name="alert-circle" />
+        <div>
+          <strong>{(crashed ? S.pageFailed.crashedTitle : S.pageFailed.title)(name)}</strong>
+          <p className="lnr-banner__p">{S.pageFailed.body}</p>
+          <p className="lnr-banner__p dk-mono">
+            {problem.kind === 'crashed' ? S.pageFailed.reason(problem.reason) : S.pageFailed.reason(problem.description, problem.code)}
+          </p>
+        </div>
+      </div>
+      <Button variant="primary" autoFocus onClick={() => void b.reloadWebui?.()}>
+        {S.pageFailed.retry}
+      </Button>
+    </div>
+  )
+}
+
 export function RemoteUnreachableScreen({
   server,
   status,

@@ -156,8 +156,15 @@ export class ClientCore {
     const w = this.p.webui
     this.handles.push(
       w.addListener('loaded', () => void this.webuiDispatch({ type: 'view-loaded' })),
-      w.addListener('loadFailed', (x) => void this.webuiDispatch({ type: 'view-load-failed', code: x.code, description: x.description })),
-      w.addListener('crashed', (x) => void this.webuiDispatch({ type: 'view-crashed', reason: x.reason })),
+      w.addListener('loadFailed', (x) => {
+        // Logcat is the only record of why a page on a phone did not load.
+        this.log(`webui: the page did not load: ${x.description} (${x.code})`, 'warn')
+        this.webuiDispatch({ type: 'view-load-failed', code: x.code, description: x.description })
+      }),
+      w.addListener('crashed', (x) => {
+        this.log(`webui: the page crashed: ${x.reason}`, 'warn')
+        this.webuiDispatch({ type: 'view-crashed', reason: x.reason })
+      }),
       w.addListener('unresponsive', () => void this.webuiDispatch({ type: 'view-unresponsive' })),
       w.addListener('responsive', () => void this.webuiDispatch({ type: 'view-responsive' })),
       w.addListener('permissionChoice', (x) => void this.onPermissionChoice(x.origin, x.choice, x.remember)),

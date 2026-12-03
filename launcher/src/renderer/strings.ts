@@ -1088,6 +1088,14 @@ export const S = {
     nextTry: (s: number) => `Next try in ${s} s`,
   },
 
+  pageFailed: {
+    title: (n: string) => `The page of ${n} did not load`,
+    crashedTitle: (n: string) => `The page of ${n} stopped working`,
+    body: 'The server answers, but this app could not show its page.',
+    reason: (r: string, code?: number) => (code === undefined ? `Reason: ${r}` : `Reason: ${r} (code ${code})`),
+    retry: 'Try again',
+  },
+
   channel: {
     title: 'Update channel',
     sub: 'Which builds the launcher installs for LocalAI on this computer.',
