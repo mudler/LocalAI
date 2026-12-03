@@ -22,6 +22,8 @@ type fakeHost struct {
 	ops    map[string]string
 	refuse string
 	acks   [][]string
+	polls  int
+	run    contract.AgentRunRequest
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -55,6 +57,25 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
 		}
 		res = contract.ChatResult{Model: "m1", Message: json.RawMessage(`{"role":"assistant","content":"{\"decision\":\"hold\"}"}`), FinishReason: "stop"}
+	case contract.AgentRunOp:
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &h.run)
+		if err := h.run.Validate(); err != nil {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
+		}
+		res = contract.AgentRunResult{Delegation: h.run.Delegation, Run: "r1", Agent: "Researcher", Status: contract.AgentRunRunning}
+	case contract.AgentResultOp:
+		var req contract.AgentResultRequest
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &req)
+		if err := req.Validate(); err != nil || req.Run != "r1" {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: "run"}
+		}
+		h.polls++
+		res = contract.AgentRunResult{Delegation: req.Delegation, Run: "r1", Agent: "Researcher", Status: contract.AgentRunRunning}
+		if h.polls >= 2 {
+			res = contract.AgentRunResult{Delegation: req.Delegation, Run: "r1", Agent: "Researcher", Status: contract.AgentRunDone, Reply: "4 items"}
+		}
 	}
 	b, _ := json.Marshal(res)
 	return json.Unmarshal(b, out)
@@ -106,6 +127,31 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		st := done(r)
 		Expect(st["refusals"]).To(Equal([]any{"connector.notify: " + contract.HostScope}))
 		Expect(h.calls).To(Equal([]string{contract.ConnectorNotifyOp}))
+	})
+
+	It("runs the person's agent in the background and follows it to its end", func() {
+		h := &fakeHost{}
+		r := hostopsdemo.New(h)
+		read(r, "link", nil)
+		read(r, "run", map[string]any{"input": "two orders", "post": true})
+		st := done(r)
+		Expect(st["refusals"]).To(BeNil())
+		run := st["run"].(map[string]any)
+		Expect(run["status"]).To(Equal(contract.AgentRunDone))
+		Expect(run["reply"]).To(Equal("4 items"))
+		Expect(h.calls).To(Equal([]string{contract.DelegationGetOp, contract.AgentRunOp, contract.AgentResultOp, contract.AgentResultOp}))
+		Expect(h.run.Delegation).To(Equal("dlg_aaaaaaaaaaaaaaaaaaaa"))
+		Expect(h.run.Input).To(Equal("two orders"))
+		Expect(h.run.Post).To(BeTrue())
+		Expect(strings.HasPrefix(h.ops[contract.AgentRunOp], "bg")).To(BeTrue())
+	})
+
+	It("reports a refused agent run", func() {
+		h := &fakeHost{refuse: contract.AgentRunOp}
+		r := hostopsdemo.New(h)
+		read(r, "run", nil)
+		st := done(r)
+		Expect(st["refusals"]).To(Equal([]any{"agent.run: " + contract.HostScope}))
 	})
 
 	It("answers an unknown tool as not found", func() {

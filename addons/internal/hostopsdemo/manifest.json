@@ -12,7 +12,7 @@
   "capabilities": {
     "service": true,
     "hostOperations": {
-      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat"]
+      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"]
     }
   }
 }

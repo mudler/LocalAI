@@ -7,14 +7,17 @@
 // makes a delegation, the add-on learns its ID in a live request, then with
 // no request in progress it sends the person a message with two actions,
 // reads the answer and runs the person's model with a tool and a JSON
-// schema.
+// schema. It also runs the person's saved agent (agent.run), follows the run
+// (agent.result) and has the reply sent to the person's connection.
 //
 // What is real: the runtime supervisor and client, the add-on executable, the
 // host operation broker and its loopback channel, the delegated operations and
 // their store in the account database. What is not: the connector platform
 // (a recorder stands in for the outbox of the binding; the routing of a tap
-// has its own tests in core/services/studio) and the model (a fake chat
-// route that checks the request).
+// has its own tests in core/services/studio), the model (a fake chat
+// route that checks the request) and the agent runs (a fake runner; the runs
+// themselves and the tools they may call have their own tests in
+// core/services/studio).
 package delegatedflow_test
 
 import (
@@ -67,7 +70,7 @@ type revocable struct {
 }
 
 func (r *revocable) Allows(addon, op string) (bool, hostops.Reason) {
-	if r.revoked.Load() && strings.HasPrefix(op, "model.") {
+	if r.revoked.Load() && (strings.HasPrefix(op, "model.") || strings.HasPrefix(op, "agent.")) {
 		return false, hostops.ReasonNotGranted
 	}
 	return r.Authority.Allows(addon, op)
@@ -92,6 +95,49 @@ func (o *outbox) all() []hostops.NotifyPost {
 	return slices.Clone(o.sent)
 }
 
+// runner stands for the host's unattended runs of saved agents: a run of
+// "ag1" ends after a short time with a reply.
+type runner struct {
+	mu      sync.Mutex
+	gone    atomic.Bool
+	starts  []hostops.AgentRunStart
+	owners  []string
+	started map[string]time.Time
+}
+
+func (r *runner) Start(_ context.Context, owner string, in hostops.AgentRunStart) (string, error) {
+	if r.gone.Load() || in.AgentID != "ag1" {
+		return "", hostops.ErrAgentGone
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.starts = append(r.starts, in)
+	r.owners = append(r.owners, owner)
+	id := "run" + string(rune('a'+len(r.starts)))
+	r.started[id+"|"+in.Delegation] = time.Now()
+	return id, nil
+}
+
+func (r *runner) State(_ context.Context, _, delegation, run string) (hostops.AgentRunState, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at, ok := r.started[run+"|"+delegation]
+	if !ok {
+		return hostops.AgentRunState{}, hostops.ErrRunNotFound
+	}
+	if time.Since(at) < 1500*time.Millisecond {
+		return hostops.AgentRunState{Running: true}, nil
+	}
+	return hostops.AgentRunState{Status: contract.AgentRunDone, Reply: "3 orders and 1 refund."}, nil
+}
+
+func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
+	if r.gone.Load() || agentID != "ag1" {
+		return "", false
+	}
+	return "Researcher", true
+}
+
 type status struct {
 	Delegation   string                      `json:"delegation"`
 	Binding      *contract.DelegationBinding `json:"binding"`
@@ -100,6 +146,8 @@ type status struct {
 	Buttons      bool                        `json:"buttons"`
 	Answer       *contract.ActionEvent       `json:"answer"`
 	Chat         *contract.ChatResult        `json:"chat"`
+	Agent        *contract.DelegationAgent   `json:"agent"`
+	Run          *contract.AgentRunResult    `json:"run"`
 	Refusals     []string                    `json:"refusals"`
 	Done         bool                        `json:"done"`
 }
@@ -111,6 +159,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		inst     addonruntime.Instance
 		box      *outbox
 		grant    *revocable
+		agents   *runner
 		chats    atomic.Int32
 		chatBody atomic.Value
 		opSeq    int
@@ -154,6 +203,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		store, err = delegations.NewGormStore(db)
 		Expect(err).NotTo(HaveOccurred())
 		box = &outbox{}
+		agents = &runner{started: map[string]time.Time{}}
 		chats.Store(0)
 
 		limits := contract.DefaultLimits()
@@ -181,8 +231,9 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 				}
 				return []byte(`{"model":"m1","choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"record_decision","arguments":"{\"decision\":\"publish\"}"}}]}}],"usage":{"prompt_tokens":40,"completion_tokens":9,"total_tokens":49}}`), nil
 			},
+			Agents: agents,
 		})).To(Succeed())
-		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model."}})}
+		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent."}})}
 		sup, err := addonruntime.NewSupervisor(addonruntime.Config{
 			StateRoot: GinkgoT().TempDir(), DataRoot: GinkgoT().TempDir(), Limits: limits, ReadyTimeout: 10 * time.Second, StableHealth: time.Second,
 			HostOps: &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: grant},
@@ -335,6 +386,62 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(err).NotTo(HaveOccurred())
 		s := waitDone()
 		Expect(s.Refusals).To(Equal([]string{"connector.notify: " + contract.HostScope}))
+		Expect(box.all()).To(BeEmpty())
+	})
+
+	It("runs the person's agent, follows the run and sends the reply to the person's connection", func() {
+		_, err := store.Put(context.Background(), alice, addonID, "b-alice", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		d, err := store.SetAgent(context.Background(), alice, addonID, "ag1", []string{"web_search"}, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := call("link", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		var v contract.DelegationView
+		Expect(json.Unmarshal(raw, &v)).To(Succeed())
+		Expect(v.Agent).To(Equal(&contract.DelegationAgent{Name: "Researcher", Tools: 1}))
+
+		_, err = call("run", alice, map[string]any{"input": "Summarize the orders.", "post": true})
+		Expect(err).NotTo(HaveOccurred())
+		s := waitDone()
+		Expect(s.Refusals).To(BeEmpty())
+		Expect(s.Run).NotTo(BeNil())
+		Expect(s.Run.Status).To(Equal(contract.AgentRunDone))
+		Expect(s.Run.Reply).To(Equal("3 orders and 1 refund."))
+		Expect(s.Run.Agent).To(Equal("Researcher"))
+		Expect(agents.owners).To(Equal([]string{alice}))
+		Expect(agents.starts[0].Delegation).To(Equal(d.ID))
+		Expect(agents.starts[0].Input).To(Equal("Summarize the orders."))
+		Eventually(box.all, 10*time.Second, 100*time.Millisecond).Should(HaveLen(1))
+		Expect(box.all()[0].Text).To(Equal("3 orders and 1 refund."))
+		Expect(box.all()[0].Binding.ID).To(Equal("b-alice"))
+	})
+
+	It("refuses a run when no agent is chosen, the agent is gone or the grant does not cover it", func() {
+		_, err := store.Put(context.Background(), alice, addonID, "b-alice", "m1", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = call("link", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = call("run", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		s := waitDone()
+		Expect(s.Refusals).To(Equal([]string{"agent.run: " + contract.HostConflict}))
+
+		_, err = store.SetAgent(context.Background(), alice, addonID, "ag1", nil, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		grant.revoked.Store(true)
+		_, err = call("run", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		s = waitDone()
+		Expect(s.Refusals).To(HaveLen(1))
+		Expect(s.Refusals[0]).To(HavePrefix("agent.run: "))
+		grant.revoked.Store(false)
+
+		agents.gone.Store(true)
+		_, err = call("run", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		s = waitDone()
+		Expect(s.Refusals).To(Equal([]string{"agent.run: " + contract.HostConflict}))
+		Expect(agents.starts).To(BeEmpty())
 		Expect(box.all()).To(BeEmpty())
 	})
 })

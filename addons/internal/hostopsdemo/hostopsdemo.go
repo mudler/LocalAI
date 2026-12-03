@@ -12,7 +12,10 @@
 //     chose (connector.notify), waits for the answer (connector.actions),
 //     and asks the model they chose to turn the answer into a small JSON
 //     record with a tool definition and a JSON schema (model.chat).
-//  3. The tool "status" reports each step and every refusal of the host.
+//  3. The tool "run" starts the saved agent the person chose (agent.run),
+//     with the add-on's input as data, and follows it to its end
+//     (agent.result). The agent runs with the tools the person allowed.
+//  4. The tool "status" reports each step and every refusal of the host.
 package hostopsdemo
 
 import (
@@ -46,6 +49,8 @@ type Status struct {
 	Buttons      bool                        `json:"buttons,omitempty"`
 	Answer       *contract.ActionEvent       `json:"answer,omitempty"`
 	Chat         *contract.ChatResult        `json:"chat,omitempty"`
+	Agent        *contract.DelegationAgent   `json:"agent,omitempty"`
+	Run          *contract.AgentRunResult    `json:"run,omitempty"`
 	// Refusals are the host errors of the background cycle, as "op: code".
 	Refusals []string `json:"refusals,omitempty"`
 	Done     bool     `json:"done"`
@@ -81,6 +86,8 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 	var args struct {
 		Tool       string `json:"tool"`
 		Delegation string `json:"delegation"`
+		Input      string `json:"input"`
+		Post       bool   `json:"post"`
 	}
 	if json.Unmarshal(e.Request.Arguments, &args) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -92,7 +99,7 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 			return contract.Result{}, err
 		}
 		r.mu.Lock()
-		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model}
+		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model, Agent: v.Agent}
 		r.mu.Unlock()
 		return result(v)
 	case "start":
@@ -106,6 +113,15 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 			r.running = true
 			r.st.Done, r.st.Refusals, r.st.Answer, r.st.Chat, r.st.Notification = false, nil, nil, nil, ""
 			go r.cycle(r.st.Delegation)
+		}
+		r.mu.Unlock()
+		return result(map[string]bool{"started": true})
+	case "run":
+		r.mu.Lock()
+		if !r.running {
+			r.running = true
+			r.st.Done, r.st.Refusals, r.st.Run = false, nil, nil
+			go r.agentRun(r.st.Delegation, args.Input, args.Post)
 		}
 		r.mu.Unlock()
 		return result(map[string]bool{"started": true})
@@ -207,4 +223,43 @@ func (r *Runtime) cycle(delegation string) {
 	if err := r.host.Do(ctx, backgroundID(), contract.ConnectorActionsOp, contract.ActionsRequest{Ack: []string{answer.Notification}}, &contract.ActionsResult{}); err != nil {
 		r.refused(contract.ConnectorActionsOp, err)
 	}
+}
+
+// agentRun runs the person's agent with no request of the person in progress
+// and follows the run to its end. The input is data for the agent; the host
+// tells the agent so.
+func (r *Runtime) agentRun(delegation, input string, post bool) {
+	defer r.finish()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+	defer cancel()
+	if input == "" {
+		input = "Items: 3 new orders, 1 refund."
+	}
+	var run contract.AgentRunResult
+	err := r.host.Do(ctx, backgroundID(), contract.AgentRunOp, contract.AgentRunRequest{
+		Delegation:  delegation,
+		Input:       input,
+		Data:        json.RawMessage(`{"source":"reference add-on"}`),
+		Post:        post,
+		WaitSeconds: 5,
+	}, &run)
+	if err != nil {
+		r.refused(contract.AgentRunOp, err)
+		return
+	}
+	for run.Status == contract.AgentRunRunning {
+		r.mu.Lock()
+		got := run
+		r.st.Run = &got
+		r.mu.Unlock()
+		if err := r.host.Do(ctx, backgroundID(), contract.AgentResultOp, contract.AgentResultRequest{
+			Delegation: delegation, Run: run.Run, WaitSeconds: contract.MaxAgentWait,
+		}, &run); err != nil {
+			r.refused(contract.AgentResultOp, err)
+			return
+		}
+	}
+	r.mu.Lock()
+	r.st.Run = &run
+	r.mu.Unlock()
 }
