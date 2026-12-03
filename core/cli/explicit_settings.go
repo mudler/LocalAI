@@ -21,6 +21,7 @@ type explicitSecuritySetting struct {
 // (LOCALAI_P2P_MODE=off, LOCALAI_DISABLE_CSRF=false) is a floor too, so the
 // flag must be known as set even when its value cannot show it.
 var explicitSecuritySettings = []explicitSecuritySetting{
+	{"cors", "cors", []string{"LOCALAI_CORS", "CORS"}},
 	{"csrf", "disable-csrf", []string{"LOCALAI_DISABLE_CSRF"}},
 	{"p2p_mode", "p2p-mode", []string{"LOCALAI_P2P_MODE"}},
 	{"chats_host_exec", "chats-host-exec", []string{"LOCALAI_CHATS_HOST_EXEC"}},

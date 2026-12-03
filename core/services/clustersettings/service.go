@@ -239,10 +239,48 @@ func (s *Service) UpdateRuntime(ctx context.Context, patch config.RuntimeSetting
 	return s.update(ctx, RuntimeKey, patch, expected, by)
 }
 
-func (s *Service) update(ctx context.Context, key string, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
-	patch = filter(key, patch)
+// UpdateDocuments updates the memory document and the runtime document in
+// one save, as UpdateMemory and UpdateRuntime do, for the patches that are
+// not empty. Both expected revisions are checked before either document is
+// written, so a save refused with ErrStaleRevision changes neither. It
+// returns the new revisions, or on ErrStaleRevision the current ones.
+func (s *Service) UpdateDocuments(ctx context.Context, memory config.RuntimeSettings, memoryExpected *int64, runtime config.RuntimeSettings, runtimeExpected *int64, by string) (memoryRev, runtimeRev int64, err error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	mem, _, err := s.read(ctx, MemoryKey)
+	if err != nil {
+		return 0, 0, err
+	}
+	rt, _, err := s.read(ctx, RuntimeKey)
+	if err != nil {
+		return 0, 0, err
+	}
+	if memoryExpected != nil && !memory.IsEmpty() && *memoryExpected != mem.Revision ||
+		runtimeExpected != nil && !runtime.IsEmpty() && *runtimeExpected != rt.Revision {
+		return mem.Revision, rt.Revision, fmt.Errorf("%w: memory revision %d, settings revision %d", ErrStaleRevision, mem.Revision, rt.Revision)
+	}
+	memoryRev, runtimeRev = mem.Revision, rt.Revision
+	if !memory.IsEmpty() {
+		if _, memoryRev, err = s.updateLocked(ctx, MemoryKey, memory, memoryExpected, by); err != nil {
+			return memoryRev, runtimeRev, err
+		}
+	}
+	if !runtime.IsEmpty() {
+		if _, runtimeRev, err = s.updateLocked(ctx, RuntimeKey, runtime, runtimeExpected, by); err != nil {
+			return memoryRev, runtimeRev, err
+		}
+	}
+	return memoryRev, runtimeRev, nil
+}
+
+func (s *Service) update(ctx context.Context, key string, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.updateLocked(ctx, key, patch, expected, by)
+}
+
+func (s *Service) updateLocked(ctx context.Context, key string, patch config.RuntimeSettings, expected *int64, by string) (config.RuntimeSettings, int64, error) {
+	patch = filter(key, patch)
 	for range maxCASAttempts {
 		cur, _, err := s.read(ctx, key)
 		if err != nil {

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+
+	"github.com/mudler/LocalAI/pkg/atomicfile"
 )
 
 // SettingScope says where a runtime setting lives when several frontends
@@ -267,6 +269,9 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	"plugins_user_installs":        func(s RuntimeSettings) int { return boolRank(!*s.PluginsUserInstalls) },
 	"shared_pages_enabled":         func(s RuntimeSettings) int { return boolRank(!*s.SharedPagesEnabled) },
 	"user_page_shares_enabled":     func(s RuntimeSettings) int { return boolRank(!*s.UserPageSharesEnabled) },
+	// cors on registers only the allowlist of cors_allow_origins (or no
+	// CORS middleware when it is empty); off allows every origin.
+	"cors": func(s RuntimeSettings) int { return boolRank(*s.CORS) },
 	// The "csrf" setting carries DisableCSRF: false keeps the protection on.
 	"csrf": func(s RuntimeSettings) int { return boolRank(!*s.CSRF) },
 	"p2p_mode": func(s RuntimeSettings) int {
@@ -415,5 +420,7 @@ func (o *ApplicationConfig) WriteClusterSettingsCache(doc RuntimeSettings) error
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile), data, 0o600)
+	// Replace the file, so a reader never sees half of it and a file left
+	// with a wider mode becomes private.
+	return atomicfile.Write(filepath.Join(o.DynamicConfigsDir, clusterSettingsCacheFile), data, 0o600)
 }

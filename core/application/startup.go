@@ -769,15 +769,20 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 		if keys := memory.SetKeys(); len(keys) > 0 {
 			xlog.Warn("Ignoring the memory settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
 		}
-		// The cluster-wide settings of the file are ignored too: the file
-		// keeps them only for a rollback, and the first start in the cluster
-		// offers them to the cluster document. Until the cluster settings
-		// are applied, and if the database cannot be reached, run with the
-		// last cluster runtime document this frontend applied.
-		var cluster config.RuntimeSettings
-		cluster, settings = config.SplitClusterSettings(settings)
-		if keys := cluster.SetKeys(); len(keys) > 0 && options.HasClusterSettingsCache() {
-			xlog.Info("Ignoring the cluster-wide settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
+		// Once the frontend has joined the cluster (it holds a cache of the
+		// cluster document), the cluster-wide settings of the file are
+		// ignored too: the file keeps them only for a rollback. Until the
+		// cluster settings are applied, and if the database cannot be
+		// reached, run with the last cluster runtime document this frontend
+		// applied. Before the first join the file's values apply until
+		// then, as before the upgrade: the defaults could be looser (no API
+		// keys, for one).
+		if options.HasClusterSettingsCache() {
+			var cluster config.RuntimeSettings
+			cluster, settings = config.SplitClusterSettings(settings)
+			if keys := cluster.SetKeys(); len(keys) > 0 {
+				xlog.Info("Ignoring the cluster-wide settings in runtime_settings.json: in distributed mode they are cluster settings. Change them in Settings.", "keys", keys)
+			}
 		}
 		cached, err := options.ReadClusterSettingsCache()
 		if err != nil {

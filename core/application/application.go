@@ -320,7 +320,7 @@ type Application struct {
 
 	// clusterSettings holds the memory and runtime settings every frontend
 	// shares in distributed mode; nil in standalone mode.
-	clusterSettings *clustersettings.Service
+	clusterSettings atomic.Pointer[clustersettings.Service]
 	// clusterRuntimeApplied is the cluster runtime document this frontend
 	// last put into effect, so a new revision applies only what changed.
 	// Guarded by the service's apply serialisation.

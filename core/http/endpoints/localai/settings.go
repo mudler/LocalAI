@@ -334,6 +334,16 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 		// cluster and applied on every frontend, this one included, by the
 		// cluster settings service; they never reach this frontend's file.
 		var memoryRev, settingsRev int64
+		if app.ClusterSettingsPending() {
+			// The database was not reachable at start: a cluster setting
+			// saved to this frontend's file would apply here only.
+			memory, rest := config.SplitMemorySettings(settings)
+			if cluster, _ := config.SplitClusterSettings(rest); !memory.IsEmpty() || !cluster.IsEmpty() {
+				return c.JSON(http.StatusServiceUnavailable, schema.SettingsResponse{
+					Success: false, Error: application.ErrClusterSettingsUnavailable.Error(),
+				})
+			}
+		}
 		if cs := app.ClusterSettings(); cs != nil {
 			memory, rest := config.SplitMemorySettings(settings)
 			cluster, local := config.SplitClusterSettings(rest)
@@ -348,34 +358,27 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 					return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid settings_revision: " + err.Error()})
 				}
 			}
-			if !memory.IsEmpty() {
-				_, rev, err := cs.UpdateMemory(c.Request().Context(), memory, memoryExpected, actor(c))
-				if errors.Is(err, clustersettings.ErrStaleRevision) {
-					return c.JSON(http.StatusConflict, schema.SettingsResponse{
-						Success:        false,
-						Error:          "The memory settings were changed by someone else. Reload the settings and apply again.",
-						MemoryRevision: rev,
-					})
-				}
-				if err != nil {
-					return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{Success: false, Error: "Failed to store the cluster memory settings: " + err.Error()})
-				}
-				memoryRev = rev
-			}
-			if !cluster.IsEmpty() {
-				_, rev, err := cs.UpdateRuntime(c.Request().Context(), cluster, settingsExpected, actor(c))
+			if !memory.IsEmpty() || !cluster.IsEmpty() {
+				// Both documents in one save: a stale revision refuses the
+				// whole save, so it never stores half of it.
+				mRev, sRev, err := cs.UpdateDocuments(c.Request().Context(), memory, memoryExpected, cluster, settingsExpected, actor(c))
 				if errors.Is(err, clustersettings.ErrStaleRevision) {
 					return c.JSON(http.StatusConflict, schema.SettingsResponse{
 						Success:          false,
 						Error:            "The settings were changed by someone else. Reload the settings and apply again.",
-						MemoryRevision:   memoryRev,
-						SettingsRevision: rev,
+						MemoryRevision:   mRev,
+						SettingsRevision: sRev,
 					})
 				}
 				if err != nil {
 					return c.JSON(http.StatusInternalServerError, schema.SettingsResponse{Success: false, Error: "Failed to store the cluster settings: " + err.Error()})
 				}
-				settingsRev = rev
+				if !memory.IsEmpty() {
+					memoryRev = mRev
+				}
+				if !cluster.IsEmpty() {
+					settingsRev = sRev
+				}
 			}
 			settings = local
 			if local.IsEmpty() {

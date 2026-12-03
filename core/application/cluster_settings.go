@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
@@ -21,8 +22,25 @@ import (
 // memory settings and the other cluster-wide runtime settings), or nil in
 // standalone mode (where runtime_settings.json holds them).
 func (a *Application) ClusterSettings() *clustersettings.Service {
-	return a.clusterSettings
+	return a.clusterSettings.Load()
 }
+
+// ErrClusterSettingsUnavailable is returned for a change of a cluster
+// setting in distributed mode while this frontend has not attached the
+// cluster settings yet (the database was not reachable at start): a change
+// saved to the frontend's own file would apply to this frontend only.
+var ErrClusterSettingsUnavailable = errors.New("the cluster settings are not available yet; retry when the database is reachable")
+
+// ClusterSettingsPending reports whether this frontend runs in distributed
+// mode without its cluster settings attached yet.
+func (a *Application) ClusterSettingsPending() bool {
+	return a.ApplicationConfig().Distributed.Enabled && a.ClusterSettings() == nil
+}
+
+const (
+	clusterSettingsRetryBase = time.Second
+	clusterSettingsRetryMax  = time.Minute
+)
 
 // startClusterSettings makes the memory settings and the cluster-wide runtime
 // settings (config.ClusterSettingKeys) shared: stored in the database,
@@ -31,14 +49,42 @@ func (a *Application) ClusterSettings() *clustersettings.Service {
 // Without it the frontend keeps its local settings, as in standalone mode,
 // and says so.
 func (a *Application) startClusterSettings(ctx context.Context) {
-	store, err := clustersettings.NewDBStore(a.distributedDB())
-	if err != nil {
-		xlog.Error("settings will not be shared between frontends: could not prepare the store", "error", err)
+	a.retryClusterSettings(ctx, func(ctx context.Context) error {
+		store, err := clustersettings.NewDBStore(a.distributedDB())
+		if err != nil {
+			return fmt.Errorf("preparing the store: %w", err)
+		}
+		return a.StartClusterSettings(ctx, a.distributed.Broadcaster, store)
+	}, clusterSettingsRetryBase)
+}
+
+// retryClusterSettings runs attempt now and, while it fails, again in the
+// background with a growing delay (from base up to a minute) until it
+// succeeds or ctx ends. Until then the frontend runs with its cached
+// cluster settings and refuses changes of cluster settings.
+func (a *Application) retryClusterSettings(ctx context.Context, attempt func(context.Context) error, base time.Duration) {
+	err := attempt(ctx)
+	if err == nil {
 		return
 	}
-	if err := a.StartClusterSettings(ctx, a.distributed.Broadcaster, store); err != nil {
-		xlog.Error("settings will not be shared between frontends", "error", err)
-	}
+	xlog.Error("settings are not shared between frontends yet; retrying", "error", err)
+	go func() {
+		delay := base
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(delay):
+			}
+			err := attempt(ctx)
+			if err == nil {
+				xlog.Info("settings are shared between frontends now")
+				return
+			}
+			xlog.Warn("settings are not shared between frontends yet; retrying", "error", err, "in", delay)
+			delay = min(2*delay, clusterSettingsRetryMax)
+		}
+	}()
 }
 
 // StartClusterSettings attaches the shared settings on bus and store to this
@@ -82,7 +128,12 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 		// other frontend does, not this frontend's file.
 		a.applyClusterRuntimeDocument(config.RuntimeSettings{})
 	}
-	a.clusterSettings = svc
+	if ctx.Err() != nil {
+		// The frontend stopped while this attempt ran.
+		_ = svc.Close()
+		return ctx.Err()
+	}
+	a.clusterSettings.Store(svc)
 	if a.distributed != nil && a.distributed.Registry != nil {
 		a.distributed.Registry.SetMemoryPolicy(a.ClusterMemoryPolicy)
 	}
@@ -94,16 +145,16 @@ func (a *Application) StartClusterSettings(ctx context.Context, bus messaging.Br
 // frontend, which in distributed mode are the stored cluster settings.
 func (a *Application) ClusterMemoryPolicy() nodes.MemoryPolicy {
 	var stated []string
-	if a.clusterSettings != nil {
-		doc, _ := a.clusterSettings.Memory()
+	if cs := a.ClusterSettings(); cs != nil {
+		doc, _ := cs.Memory()
 		stated = doc.SetKeys()
 	}
 	return nodes.MemoryPolicyFromConfig(a.ApplicationConfig(), stated)
 }
 
 func (a *Application) stopClusterSettings() {
-	if a.clusterSettings != nil {
-		if err := a.clusterSettings.Close(); err != nil {
+	if cs := a.ClusterSettings(); cs != nil {
+		if err := cs.Close(); err != nil {
 			xlog.Warn("closing the cluster memory settings", "error", err)
 		}
 	}
@@ -156,9 +207,12 @@ func (a *Application) UpdateMemorySettings(ctx context.Context, patch config.Run
 	if err := config.ValidateMemorySettings(patch); err != nil {
 		return err
 	}
-	if a.clusterSettings != nil {
-		_, _, err := a.clusterSettings.UpdateMemory(ctx, patch, nil, by)
+	if cs := a.ClusterSettings(); cs != nil {
+		_, _, err := cs.UpdateMemory(ctx, patch, nil, by)
 		return err
+	}
+	if a.ClusterSettingsPending() {
+		return ErrClusterSettingsUnavailable
 	}
 	cfg := a.ApplicationConfig()
 	if cfg.DynamicConfigsDir != "" {
@@ -279,10 +333,11 @@ func (a *Application) updateAddonOwnerSettings(ctx context.Context, patch config
 // it is set. It returns the new revision. Only for distributed mode; in
 // standalone mode the caller writes runtime_settings.json.
 func (a *Application) UpdateClusterSettings(ctx context.Context, patch config.RuntimeSettings, expected *int64, by string) (int64, error) {
-	if a.clusterSettings == nil {
-		return 0, errors.New("the cluster settings are not available")
+	cs := a.ClusterSettings()
+	if cs == nil {
+		return 0, ErrClusterSettingsUnavailable
 	}
-	_, rev, err := a.clusterSettings.UpdateRuntime(ctx, patch, expected, by)
+	_, rev, err := cs.UpdateRuntime(ctx, patch, expected, by)
 	return rev, err
 }
 
@@ -303,7 +358,13 @@ func (a *Application) UpdateRuntimeSettings(ctx context.Context, patch config.Ru
 			return nil
 		}
 	}
-	if a.clusterSettings != nil {
+	if a.ClusterSettingsPending() {
+		memory, rest := config.SplitMemorySettings(patch)
+		if cluster, _ := config.SplitClusterSettings(rest); !memory.IsEmpty() || !cluster.IsEmpty() {
+			return ErrClusterSettingsUnavailable
+		}
+	}
+	if a.ClusterSettings() != nil {
 		memory, rest := config.SplitMemorySettings(patch)
 		if !memory.IsEmpty() {
 			if err := a.UpdateMemorySettings(ctx, memory, by); err != nil {

@@ -2,8 +2,11 @@ package application
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -101,5 +104,63 @@ var _ = Describe("Startup settings in distributed mode", func() {
 		Expect(opts.MaxActiveBackends).To(Equal(0))
 		Expect(opts.ModelSwapEnabled()).To(BeTrue())
 		Expect(opts.Threads).To(Equal(3), "the other settings still load from the file")
+	})
+
+	// Before its first join a frontend keeps the cluster-wide settings of
+	// its file until the cluster settings attach: the defaults could be
+	// looser. Once it has joined it runs the cached cluster document.
+	It("takes the cluster-wide settings from the file only before the first join", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "runtime_settings.json"),
+			[]byte(`{"api_keys": ["sk-file"], "chats_host_exec": "off"}`), 0o600)).To(Succeed())
+		opts := config.NewApplicationConfig(config.WithDynamicConfigDir(dir))
+		opts.Distributed.Enabled = true
+		loadRuntimeSettingsFromFile(opts)
+		Expect(opts.ApiKeys).To(ContainElement("sk-file"))
+		Expect(opts.ChatSelectionSnapshot().HostExec).To(Equal("off"))
+
+		Expect(opts.WriteClusterSettingsCache(config.RuntimeSettings{ApiKeys: &[]string{"sk-cluster"}})).To(Succeed())
+		opts = config.NewApplicationConfig(config.WithDynamicConfigDir(dir))
+		opts.Distributed.Enabled = true
+		loadRuntimeSettingsFromFile(opts)
+		Expect(opts.ApiKeys).To(ConsistOf("sk-cluster"))
+		Expect(opts.ChatSelectionSnapshot().HostExec).ToNot(Equal("off"))
+	})
+})
+
+// A frontend whose cluster settings cannot start (the database is not
+// reachable yet) must try again, or it runs on its own settings for good.
+var _ = Describe("Cluster settings start", func() {
+	It("tries again until it attaches", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		DeferCleanup(cancel)
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		store, err := clustersettings.NewDBStore(db)
+		Expect(err).ToNot(HaveOccurred())
+		dir := GinkgoT().TempDir()
+		st, err := system.GetSystemState(
+			system.WithModelPath(filepath.Join(dir, "models")),
+			system.WithBackendPath(filepath.Join(dir, "backends")),
+		)
+		Expect(err).ToNot(HaveOccurred())
+		app, err := New(config.WithContext(ctx), config.WithSystemState(st), config.WithDynamicConfigDir(dir))
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func() {
+			if cs := app.ClusterSettings(); cs != nil {
+				_ = cs.Close()
+			}
+		})
+
+		var attempts atomic.Int32
+		app.retryClusterSettings(ctx, func(ctx context.Context) error {
+			if attempts.Add(1) < 3 {
+				return errors.New("the database is not reachable")
+			}
+			return app.StartClusterSettings(ctx, testutil.NewFakeBus(), store)
+		}, 10*time.Millisecond)
+
+		Eventually(app.ClusterSettings, 5*time.Second, 10*time.Millisecond).ShouldNot(BeNil())
+		Expect(attempts.Load()).To(Equal(int32(3)))
 	})
 })

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -77,12 +79,36 @@ var _ = Describe("Setting scopes", func() {
 		Expect(WithoutSettings(s, UnsafeSeeds(s)).SetKeys()).To(ConsistOf("instance_name"))
 	})
 
+	// The cache can hold API keys: a file left readable by others from an
+	// earlier write must become private.
+	It("replaces the cluster settings cache with a private file", func() {
+		dir := GinkgoT().TempDir()
+		path := filepath.Join(dir, clusterSettingsCacheFile)
+		Expect(os.WriteFile(path, []byte("{not json"), 0o644)).To(Succeed())
+		Expect(os.Chmod(path, 0o644)).To(Succeed())
+		o := NewApplicationConfig(WithDynamicConfigDir(dir))
+		Expect(o.WriteClusterSettingsCache(RuntimeSettings{ApiKeys: &[]string{"k"}})).To(Succeed())
+
+		info, err := os.Stat(path)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o600)))
+		cached, err := o.ReadClusterSettingsCache()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(*cached.ApiKeys).To(ConsistOf("k"))
+	})
+
 	// The "csrf" setting carries DisableCSRF: true turns the protection off.
 	It("ranks CSRF protection on as stricter than off", func() {
 		on := RuntimeSettings{CSRF: new(false)}
 		off := RuntimeSettings{CSRF: new(true)}
 		Expect(StricterSettings(on, off).SetKeys()).To(ConsistOf("csrf"))
 		Expect(StricterSettings(off, on).IsEmpty()).To(BeTrue())
+	})
+
+	// cors on registers only the allowlist (or no CORS at all); off lets
+	// every origin in.
+	It("ranks CORS on as stricter than off", func() {
+		Expect(StricterSettings(RuntimeSettings{CORS: new(true)}, RuntimeSettings{CORS: new(false)}).SetKeys()).To(ConsistOf("cors"))
 	})
 
 	// An empty value is a default, ranked as what it means: an empty egress

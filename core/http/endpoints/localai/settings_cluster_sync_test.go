@@ -50,9 +50,11 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	// addons enables add-ons on the frontends the spec starts.
-	var addons bool
-	BeforeEach(func() { addons = false })
+	// addons enables add-ons on the frontends the spec starts; detached
+	// leaves their cluster settings unattached, as when the database is not
+	// reachable at start.
+	var addons, detached bool
+	BeforeEach(func() { addons, detached = false, false })
 
 	// startIn starts a frontend on the configuration directory dir.
 	startIn := func(dir string, opts ...config.AppOption) *frontend {
@@ -68,8 +70,10 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(err).ToNot(HaveOccurred())
 		app.ApplicationConfig().Distributed.Enabled = true
 		app.ApplicationConfig().Addons.Enabled = addons
-		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
-		DeferCleanup(func() { _ = app.ClusterSettings().Close() })
+		if !detached {
+			Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
+			DeferCleanup(func() { _ = app.ClusterSettings().Close() })
+		}
 		e := echo.New()
 		e.GET("/api/settings", GetSettingsEndpoint(app))
 		e.POST("/api/settings", UpdateSettingsEndpoint(app))
@@ -210,6 +214,26 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		Expect(doc.ChatsEgressCeiling).To(BeNil())
 	})
 
+	It("refuses a cluster settings save with 503 until the cluster settings are attached", func() {
+		detached = true
+		a := newFrontend(`{}`)
+		rec := post(a, `{"chats_host_exec": "off"}`)
+		Expect(rec.Code).To(Equal(http.StatusServiceUnavailable), rec.Body.String())
+		Expect(post(a, `{"model_swap": false}`).Code).To(Equal(http.StatusServiceUnavailable))
+		Expect(a.app.UpdateRuntimeSettings(ctx, config.RuntimeSettings{ChatsHostExec: new("off")}, "assistant")).ToNot(Succeed())
+		persisted, err := os.ReadFile(filepath.Join(a.dir, "runtime_settings.json"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(persisted)).ToNot(ContainSubstring("chats_host_exec"))
+
+		threads := a.app.ApplicationConfig().Threads + 1
+		body, _ := json.Marshal(map[string]any{"threads": threads})
+		Expect(post(a, string(body)).Code).To(Equal(http.StatusOK), "a setting of the frontend is saved")
+
+		Expect(a.app.StartClusterSettings(ctx, bus, store)).To(Succeed())
+		DeferCleanup(func() { _ = a.app.ClusterSettings().Close() })
+		Expect(post(a, `{"chats_host_exec": "off"}`).Code).To(Equal(http.StatusOK))
+	})
+
 	It("keeps a security value that the environment sets explicitly, even to the default", func() {
 		a := newFrontend(`{}`)
 		b := newFrontend(`{}`, config.WithExplicitSettings("automations_skip_approvals"))
@@ -269,6 +293,23 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		rec := post(b, string(body))
 		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
 		Expect(a.app.ApplicationConfig().ChatSelectionSnapshot().HostExec).To(Equal("off"))
+	})
+
+	It("saves neither the memory nor the other cluster settings when one revision is stale", func() {
+		a := newFrontend(`{}`)
+		b := newFrontend(`{}`)
+		before := get(b)
+		Expect(post(a, `{"chats_host_exec": "off"}`).Code).To(Equal(http.StatusOK))
+
+		body, _ := json.Marshal(map[string]any{
+			"model_swap": false, "memory_revision": before["memory_revision"],
+			"chats_host_exec": "on", "settings_revision": before["settings_revision"],
+		})
+		rec := post(b, string(body))
+		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
+		doc, rev := a.app.ClusterSettings().Memory()
+		Expect(doc.ModelSwap).To(BeNil(), "the memory settings were saved although the save was refused")
+		Expect(float64(rev)).To(Equal(before["memory_revision"]))
 	})
 
 	It("starts and stops P2P on frontend B when p2p_mode changes on frontend A, each with its own identity", func() {
