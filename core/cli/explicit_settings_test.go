@@ -24,6 +24,24 @@ var _ = Describe("explicitly set security settings", func() {
 		Expect(explicitRuntimeSettings([]string{"--p2p-modes=off", "--", "--p2p-mode=off"}, noEnv)).To(BeEmpty())
 	})
 
+	// Every security setting is either in the table or named as one with
+	// no flag, so a new security flag cannot be left out of the floor.
+	It("covers every security setting", func() {
+		covered := map[string]bool{}
+		for _, s := range explicitSecuritySettings {
+			covered[s.key] = true
+		}
+		for key, reason := range securitySettingsWithoutFlag {
+			Expect(covered).ToNot(HaveKey(key), "%s is in both lists", key)
+			Expect(reason).ToNot(BeEmpty())
+			covered[key] = true
+		}
+		Expect(covered).To(HaveLen(len(config.SecuritySettingKeys())))
+		for _, key := range config.SecuritySettingKeys() {
+			Expect(covered).To(HaveKey(key), "security setting %s has no entry: add its flag, or say why it has none", key)
+		}
+	})
+
 	// The table names real flags and variables of local-ai run, and only
 	// security settings.
 	It("names flags and variables of local-ai run", func() {

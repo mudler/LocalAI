@@ -31,6 +31,21 @@ var explicitSecuritySettings = []explicitSecuritySetting{
 	{"chats_localai_admin", "disable-local-ai-assistant", []string{"LOCALAI_DISABLE_ASSISTANT"}},
 }
 
+// securitySettingsWithoutFlag are the security settings that no flag or
+// variable of local-ai run sets, with the reason; with the table above they
+// cover config.SecuritySettingKeys.
+var securitySettingsWithoutFlag = map[string]string{
+	"api_keys":                     "the keys of --api-keys are a source of their own, merged with the cluster's keys",
+	"chats_egress_ceiling":         "set in Settings or on the add-on owner only",
+	"chats_egress_default":         "set in Settings or on the add-on owner only",
+	"chats_egress_allow_private":   "set in Settings or on the add-on owner only",
+	"chats_web_allow_private":      "set in Settings only",
+	"mcp_connectors_allow_private": "set in Settings only",
+	"client_jobs_allow_all_tools":  "set in Settings only",
+	"plugins_user_installs":        "set in Settings only",
+	"p2p_public_dht":               "set in Settings only",
+}
+
 // explicitRuntimeSettings returns the security settings that args (the
 // command line after the program name) or the environment set.
 func explicitRuntimeSettings(args []string, lookupEnv func(string) (string, bool)) []string {

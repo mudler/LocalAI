@@ -126,6 +126,19 @@ var _ = Describe("Startup settings in distributed mode", func() {
 		Expect(opts.ApiKeys).To(ConsistOf("sk-cluster"))
 		Expect(opts.ChatSelectionSnapshot().HostExec).ToNot(Equal("off"))
 	})
+
+	// A flag or variable given explicitly, even at the default value, is a
+	// floor the cached cluster document cannot lower either.
+	It("keeps an explicit stricter value over the cache", func() {
+		dir := GinkgoT().TempDir()
+		opts := config.NewApplicationConfig(config.WithDynamicConfigDir(dir),
+			config.WithExplicitSettings("csrf", "automations_skip_approvals"))
+		Expect(opts.WriteClusterSettingsCache(config.RuntimeSettings{CSRF: new(true), AutomationsSkipApprovals: new(true)})).To(Succeed())
+		opts.Distributed.Enabled = true
+		loadRuntimeSettingsFromFile(opts)
+		Expect(opts.DisableCSRF).To(BeFalse())
+		Expect(opts.AutomationsSkipApprovals).To(BeFalse())
+	})
 })
 
 // A frontend whose cluster settings cannot start (the database is not

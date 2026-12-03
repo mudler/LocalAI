@@ -788,6 +788,12 @@ func loadRuntimeSettingsFromFile(options *config.ApplicationConfig) {
 		if err != nil {
 			xlog.Warn("failed to read the cached cluster settings", "error", err)
 		}
+		// The env and flags of this frontend are a floor the cached
+		// document cannot lower, as for the live one (a value given
+		// explicitly at its default included).
+		if floor := config.StricterSettings(config.EnvClusterSettings(options), cached); !floor.IsEmpty() {
+			cached.MergeNonNil(floor)
+		}
 		settings.MergeNonNil(cached)
 		if settings.ApiKeys != nil {
 			options.SetAPIKeys(config.APIKeysFromRuntime, *settings.ApiKeys)
