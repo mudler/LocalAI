@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/nodes"
@@ -22,8 +23,13 @@ import (
 // answer as for a model with no load, so the route does not tell which models
 // exist or load. authDB may be nil, or return nil, when auth is disabled.
 //
+// An alias reports the load of its target, because jobs are listed under the
+// model that serves the request. The allowlist is checked against the
+// requested name, before the alias is resolved, as on the inference path. cl
+// may be nil, and then no name is treated as an alias.
+//
 // @Summary Report the progress of an in-flight model load.
-// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
+// @Description Returns the live state of a distributed cold load (when the model loads on several nodes, the load that is furthest along): job id, phase, node, byte progress, ETA, lease freshness, and for a failed attempt the cause, whether the stop is pending and when the model is released. For a model alias, the response is the load of the target model and `model` names the target; the allowlist applies to the requested name. 404 means no load exists for the model, or the user's model allowlist does not include it. A database error is 503, never an empty answer. This is the same `loading` object the 503 response carries while a model is still staging.
 // @Tags models
 // @Produce json
 // @Param id path string true "Model ID"
@@ -31,7 +37,7 @@ import (
 // @Failure 404 {object} schema.ErrorResponse "No load is running for this model"
 // @Failure 503 {object} schema.ErrorResponse "The job table could not be read"
 // @Router /api/models/{id}/load-status [get]
-func ModelLoadStatusEndpoint(loadJobs func() nodes.LoadJobStore, authDB func() *gorm.DB) echo.HandlerFunc {
+func ModelLoadStatusEndpoint(cl *config.ModelConfigLoader, loadJobs func() nodes.LoadJobStore, authDB func() *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		modelID := c.Param("id")
 		if modelID == "" {
@@ -64,9 +70,14 @@ func ModelLoadStatusEndpoint(loadJobs func() nodes.LoadJobStore, authDB func() *
 			return c.JSON(http.StatusNotFound, notLoading)
 		}
 
+		servedID := modelID
+		if cl != nil {
+			servedID, _ = cl.ResolveAliasName(modelID)
+		}
+
 		// A model may load on several nodes at once; report the load that is
 		// furthest along.
-		jobs, err := store.ListLoadJobs(c.Request().Context(), modelID)
+		jobs, err := store.ListLoadJobs(c.Request().Context(), servedID)
 		job := nodes.MostAdvancedLoadJob(jobs)
 		if err != nil {
 			// Fail closed: a database error must not read as "no load is
