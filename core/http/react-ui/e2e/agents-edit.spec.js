@@ -700,33 +700,37 @@ test('create can pick an alias, shows what it stands for, and saves the alias na
 })
 
 test('edit retains the stored alias while capabilities load and through unrelated saves, then can change or clear it', async ({ page }) => {
+  // Four page loads and three saves take about half of the default budget on
+  // two idle cores, and a loaded CI runner with coverage needs more.
+  test.slow()
+  const wait = { timeout: 15_000 }
   const s = await installAgents(page, { models: aliasModels, agents: [{ ...AGENTS[0], model: 'production' }] })
   let release
   const loading = new Promise(resolve => { release = resolve })
   await page.route('**/api/models/capabilities', async route => { await loading; await route.fulfill({ json: { data: aliasModels } }) })
   await page.goto('/app/agents/a1/edit')
   const chip = await openModel(page)
-  await expect(chip).toContainText('production')
+  await expect(chip).toContainText('production', wait)
   release()
   await page.getByLabel('Description').fill('Unrelated edit')
   await page.getByRole('button', { name: 'Save Changes' }).first().click()
-  await expect(page).toHaveURL(/\/app\/agents$/)
+  await expect(page).toHaveURL(/\/app\/agents$/, wait)
   expect(s.calls.find(c => c.method === 'PUT').body.model).toBe('production')
   await page.goto('/app/agents/a1/edit')
   await (await openModel(page)).click()
   await page.getByRole('listbox').getByRole('option').filter({ has: page.getByText('alternate', { exact: true }) }).click()
   await page.getByRole('button', { name: 'Save Changes' }).first().click()
-  await expect(page).toHaveURL(/\/app\/agents$/)
+  await expect(page).toHaveURL(/\/app\/agents$/, wait)
   expect(s.agents[0].model).toBe('alternate')
   await page.goto('/app/agents/a1/edit')
-  await expect(await openModel(page)).toContainText('alternate')
+  await expect(await openModel(page)).toContainText('alternate', wait)
   await page.getByTestId('home-model-chip').click()
   await page.getByRole('option', { name: 'Any model (the chat picks one)', exact: true }).click()
   await page.getByRole('button', { name: 'Save Changes' }).first().click()
-  await expect(page).toHaveURL(/\/app\/agents$/)
+  await expect(page).toHaveURL(/\/app\/agents$/, wait)
   expect(s.agents[0].model).toBe('')
   await page.goto('/app/agents/a1/edit')
-  await expect(await openModel(page)).toContainText('Any model')
+  await expect(await openModel(page)).toContainText('Any model', wait)
 })
 
 test('an unavailable stored alias is not silently replaced', async ({ page }) => {

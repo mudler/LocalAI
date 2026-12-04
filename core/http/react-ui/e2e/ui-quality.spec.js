@@ -91,13 +91,16 @@ test.describe('Theme and language', () => {
   })
 
   test('switching the language to Italian changes the sidebar and leaves no raw key behind', async ({ page }) => {
+    // Five full page loads: too many for the default budget on a loaded CI
+    // runner with coverage.
+    test.slow()
     await page.goto('/app')
     await page.getByRole('button', { name: 'Change language' }).click()
     await page.getByRole('option', { name: /Italiano/ }).click()
     await expect(page.getByRole('link', { name: 'File', exact: true })).toBeVisible()
     for (const route of ['/app/chats/all', '/app/agents', '/app/files', '/app/skills']) {
       await page.goto(route)
-      await expect(page.getByRole('heading').first()).toBeVisible()
+      await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 15_000 })
       const body = await page.locator('body').innerText()
       expect(body, route).not.toMatch(/\b(?:errors|composer|list|attach|agentsPage|skillsPage|triggersPage)\.[a-zA-Z]+\b/)
     }
