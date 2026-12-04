@@ -372,8 +372,12 @@ var _ = Describe("an agent run that an add-on started", func() {
 		allow(x, ag.ID)
 		start(x, ag.ID)
 		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1))
-		// Later than any run can last, the chat is past the end of the read.
+		// A lower run limit does not drop a run that is going: the read goes
+		// back further than any limit.
 		ahead.Store(int64(time.Hour))
+		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1))
+		// Later than any run can last, the chat is past the end of the read.
+		ahead.Store(int64(49 * time.Hour))
 		Expect(x.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(0))
 	})
 

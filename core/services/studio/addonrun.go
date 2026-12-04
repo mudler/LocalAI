@@ -339,16 +339,23 @@ func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRec
 // (the process ended between the two) and holds no place.
 var addonRunStartGrace = newWaitKnob(time.Minute)
 
+// addonRunScanWindow bounds how far back AddonRunsGoing reads the chats: twice
+// the longest run limit that the server takes (24 hours), whatever the limit
+// is now, so a run that started under a longer limit is still counted after
+// the limit was lowered.
+const addonRunScanWindow = 2 * 24 * time.Hour
+
 // AddonRunsGoing counts the runs of a delegation that have not ended, from
 // the store: the runs that any process started, also before a restart. The
 // chats are read newest first, and the read stops at chats that were last
-// changed longer ago than any run lasts: twice the run limit and the start
-// grace. A run is stopped at the run limit, so an older chat holds no place.
+// changed longer ago than any run lasts: the scan window and the start grace,
+// or twice the run limit when it is longer. A run is stopped at the run limit
+// and is not resumed, so an older chat holds no place.
 func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) (int, error) {
 	p := principal(owner)
 	now := s.now()
 	grace := addonRunStartGrace.get()
-	oldest := now.Add(-(2*s.addonRunLimit() + grace))
+	oldest := now.Add(-(max(addonRunScanWindow, 2*s.addonRunLimit()) + grace))
 	var (
 		n      int
 		cursor session.ChatCursor

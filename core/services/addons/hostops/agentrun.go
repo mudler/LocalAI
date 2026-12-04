@@ -113,25 +113,28 @@ func (h *DelegatedHost) lockAdmission(id string) func() {
 	}
 }
 
-// admitRun counts one start of the delegation, or refuses it. The runs at
-// once are counted from the record of the runs, so a run holds its place
-// until it has ended, whatever this process knows of it. The count, the
-// admission and the start are one step per delegation: admitRun takes the
-// lock of the delegation's starts, and the caller calls done when the start
-// returned, so the next count sees the run. done is nil with an error.
-func (h *DelegatedHost) admitRun(ctx context.Context, owner, id string, now time.Time) (done func(), err error) {
+// startRun counts the runs of the delegation, admits one start against the
+// limits and starts it, or refuses it. The runs at once are counted from the
+// record of the runs, so a run holds its place until it has ended, whatever
+// this process knows of it. The count, the admission and the start are one
+// step per delegation: they run under the lock of the delegation's starts,
+// so the next count sees the run.
+func (h *DelegatedHost) startRun(ctx context.Context, owner, id string, now time.Time, start func() (string, error)) (string, error) {
 	unlock := h.lockAdmission(id)
+	defer unlock()
 	going, err := h.Agents.Going(ctx, owner, id)
 	if err != nil {
-		unlock()
 		// Fail closed: a run that cannot be counted does not start.
-		return nil, &refusal{"the runs of this add-on cannot be counted now; try again later"}
+		return "", &refusal{"the runs of this add-on cannot be counted now; try again later"}
 	}
 	if err := h.countStart(id, going, now); err != nil {
-		unlock()
-		return nil, err
+		return "", err
 	}
-	return unlock, nil
+	run, err := start()
+	if err != nil {
+		return "", agentErr(err)
+	}
+	return run, nil
 }
 
 // countStart admits one start against the limits, or refuses it.
@@ -208,14 +211,11 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 			return nil, err
 		}
 	}
-	done, err := h.admitRun(ctx, d.UserID, d.ID, h.now())
+	run, err := h.startRun(ctx, d.UserID, d.ID, h.now(), func() (string, error) {
+		return h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: d.Agent, Input: req.Input, Data: req.Data})
+	})
 	if err != nil {
 		return nil, err
-	}
-	run, err := h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: d.Agent, Input: req.Input, Data: req.Data})
-	done()
-	if err != nil {
-		return nil, agentErr(err)
 	}
 	if req.Post {
 		go h.watchRun(d.ID, d.UserID, c.AddonID, run)

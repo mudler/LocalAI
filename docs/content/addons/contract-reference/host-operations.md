@@ -351,7 +351,9 @@ its model calls count against the person's usage and quota.
   running at once; a further start is `conflict`. The runs at once are counted
   from the record of the runs, so a run keeps its place until it has ended,
   also across a restart; when they cannot be counted, the start is
-  `conflict`. A run is stopped at the run
+  `conflict`. A run that a restart interrupts is not resumed: it ends. A run
+  whose start did not finish (the process ended before the first message)
+  frees its place after a minute. A run is stopped at the run
   limit of triggers (the runtime setting `chats_trigger_run_limit`, 15
   minutes by default) and
   its model steps are bounded as in chat.

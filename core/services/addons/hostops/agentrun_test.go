@@ -265,6 +265,19 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(fr.starts).To(HaveLen(AgentRunsAtOnce))
 	})
 
+	It("gives the lock of a delegation's starts back when a start panics", func() {
+		func() {
+			defer func() { _ = recover() }()
+			_, _ = f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { panic("start failed") })
+		}()
+		done := make(chan error, 1)
+		go func() {
+			_, err := f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { return "run-x", nil })
+			done <- err
+		}()
+		Eventually(done, 2*time.Second).Should(Receive(BeNil()), "the next start of the delegation is not blocked")
+	})
+
 	It("keeps the place of a run whose state cannot be read, and of runs another process started", func() {
 		id := withAgent("ann", "notes", "", "ag1")
 		for i := 0; i < AgentRunsAtOnce; i++ {
