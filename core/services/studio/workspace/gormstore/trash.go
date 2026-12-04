@@ -93,7 +93,7 @@ func (s *Workspace) TrashEntries(ctx context.Context, a ws.Actor, home string, b
 			args = append(args, before)
 		}
 		args = append(args, limit, scope)
-		rows, err := t.QueryContext(ctx, `WITH page AS (SELECT DISTINCT rev FROM studio_ws_trash WHERE `+where+cursor+` ORDER BY rev DESC LIMIT ?) SELECT s.rev,s.actor,s.chat_id,s.title,s.kind,s.created_at,x.node_id,x.path FROM page JOIN studio_ws_changesets s ON s.rev=page.rev JOIN studio_ws_trash x ON x.rev=page.rev WHERE `+where+` ORDER BY s.rev DESC,x.path`, args...)
+		rows, err := t.QueryContext(ctx, trashPageQuery(where, cursor), args...)
 		if err != nil {
 			return err
 		}
@@ -107,14 +107,22 @@ func (s *Workspace) TrashEntries(ctx context.Context, a ws.Actor, home string, b
 			}
 			if len(out) == 0 || out[len(out)-1].Rev != cs.Rev {
 				cs.CreatedAt = time.UnixMilli(ms).UTC()
-				cs.Title = ws.GenericTitle(cs)
-				out = append(out, cs)
+				entry := cs
+				entry.Title = ws.GenericTitle(cs)
+				out = append(out, entry)
 			}
 			op.NewPath = op.OldPath
 			entry := &out[len(out)-1]
+			if cs.Title == "Delete "+op.OldPath {
+				entry.Title = cs.Title
+			}
 			entry.Ops = append(entry.Ops, op)
 		}
 		return rows.Err()
 	})
 	return out, err
+}
+
+func trashPageQuery(where, cursor string) string {
+	return `WITH page AS (SELECT DISTINCT rev FROM studio_ws_trash WHERE ` + where + cursor + ` ORDER BY rev DESC LIMIT ?) SELECT s.rev,s.actor,s.chat_id,s.title,s.kind,s.created_at,x.node_id,x.path FROM page JOIN studio_ws_changesets s ON s.rev=page.rev JOIN studio_ws_trash x ON x.rev=page.rev WHERE ` + where + ` ORDER BY s.rev DESC,x.path`
 }

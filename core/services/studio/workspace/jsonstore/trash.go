@@ -3,11 +3,12 @@ package jsonstore
 
 import (
 	"context"
-	ws "github.com/mudler/LocalAI/core/services/studio/workspace"
 	"maps"
 	"path"
 	"slices"
 	"strings"
+
+	ws "github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
 // Keep only roots: a recursive delete journals every descendant, but the
@@ -106,19 +107,22 @@ func (s *Store) trashRead(ctx context.Context, a ws.Actor, home string, before i
 			}
 			rec := d.sets[rev]
 			cs := ws.ChangeSet{Rev: rev, Actor: rec.Actor, ChatID: rec.ChatID, Kind: rec.Kind, Title: rec.Title, CreatedAt: msTime(rec.CreatedAt)}
+			storedTitle := cs.Title
 			cs.Title = ws.GenericTitle(cs)
 			for _, i := range sets[rev] {
 				r := d.journal[i]
-				current := d.pathOf(r.Old.Parent)
 				if !slices.Contains(d.ancestors(r.Old.Parent), h.ID) {
 					continue
 				}
-				if ws.HasFence(a) && current != path.Dir(r.Old.Path) {
+				if ws.HasFence(a) && d.pathOf(r.Old.Parent) != path.Dir(r.Old.Path) {
 					continue
 				}
 				if !list {
 					count++
 					return nil
+				}
+				if storedTitle == "Delete "+r.Old.Path {
+					cs.Title = storedTitle
 				}
 				cs.Ops = append(cs.Ops, ws.Op{Kind: ws.OpDelete, NodeID: r.Node, OldPath: r.Old.Path, NewPath: r.Old.Path})
 			}

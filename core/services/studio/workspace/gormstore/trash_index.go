@@ -3,7 +3,6 @@ package gormstore
 
 import (
 	"context"
-
 	"path"
 	"strconv"
 	"strings"
