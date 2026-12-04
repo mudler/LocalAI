@@ -335,7 +335,8 @@
     "setupSkip": "Skip for now"
   },
   "library": {
-    "label": "Library"
+    "label": "Library",
+    "connect": "Connect apps"
   },
   "remoteSetup": {
     "where": {

@@ -22,32 +22,27 @@ test.describe('Editorial design system', () => {
     expect(bg).not.toBe('transparent')
   })
 
-  test('the current sidebar row carries an accent dot, other rows do not', async ({ page }) => {
+  test('the current sidebar row is marked by its fill, with no dot', async ({ page }) => {
     await page.goto('/app/settings')
     await expect(page.locator('.page-title, .st-title').first()).toBeVisible({ timeout: 15_000 })
-    const dot = (loc) => loc.evaluate((el) => {
-      const cs = getComputedStyle(el, '::after')
-      return { content: cs.content, width: cs.width, radius: cs.borderTopLeftRadius, bg: cs.backgroundColor }
-    })
-    const active = await dot(page.locator('.sidebar-nav .nav-item.active').first())
-    expect(active.content).not.toBe('none')
-    expect(active.width).toBe('6px')
+    const look = (loc) => loc.evaluate((el) => ({
+      dot: getComputedStyle(el, '::after').content,
+      bg: getComputedStyle(el).backgroundColor,
+    }))
+    const active = await look(page.locator('.sidebar-nav .nav-item.active').first())
+    expect(active.dot).toBe('none')
     expect(active.bg).not.toBe('rgba(0, 0, 0, 0)')
-    const idle = await dot(page.locator('.sidebar-nav .nav-item:not(.active)').first())
-    expect(idle.content).toBe('none')
+    const idle = await look(page.locator('.sidebar-nav .nav-item:not(.active)').first())
+    expect(idle.bg).toBe('rgba(0, 0, 0, 0)')
   })
 
-  test('the collapsed sidebar shows the icon mark and hides the dot', async ({ page }) => {
+  test('the sidebar draws no logo, open or collapsed', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('localai_sidebar_collapsed', 'true'))
     await page.goto('/app')
     const sidebar = page.locator('.sidebar.collapsed')
     await expect(sidebar).toBeVisible({ timeout: 15_000 })
     expect((await sidebar.boundingBox()).width).toBe(64)
-    await expect(page.locator('.sidebar-logo-icon-img')).toBeVisible()
-    await expect(page.locator('.sidebar-logo-img')).toBeHidden()
-    const display = await page.locator('.sidebar-nav .nav-item.active').first()
-      .evaluate((el) => getComputedStyle(el, '::after').display)
-    expect(display).toBe('none')
+    await expect(sidebar.locator('img')).toHaveCount(0)
   })
 
   test('settings stacks its group list above the form on a phone', async ({ page }) => {
@@ -88,8 +83,7 @@ test.describe('reduced motion', () => {
     // coverage `page` fixture, so set it on the page directly.)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/app') // Home renders .reveal-stagger children
-    // .home-below is staggerStyle(2) -> 120ms delay without the fix.
-    const child = page.locator('.home-below').first()
+    const child = page.locator('.home-compose').first()
     await expect(child).toBeVisible({ timeout: 15_000 })
     const delay = await child.evaluate(el => getComputedStyle(el).animationDelay)
     // Under reduced motion the per-child delay must be ~0 (not 60ms+).
@@ -131,11 +125,11 @@ test.describe('Shared UI kit theme', () => {
     expect(duration).toBe('0.18s')
   })
 
-  test('the current sidebar row lifts onto a card', async ({ page }) => {
+  test('the current sidebar row is filled and flat', async ({ page }) => {
     await page.goto('/app/settings')
     await expect(page.locator('.page-title, .st-title').first()).toBeVisible({ timeout: 15_000 })
     const active = page.locator('.sidebar-nav .nav-item.active').first()
     const shadow = await active.evaluate((el) => getComputedStyle(el).boxShadow)
-    expect(shadow).not.toBe('none')
+    expect(shadow).toBe('none')
   })
 })

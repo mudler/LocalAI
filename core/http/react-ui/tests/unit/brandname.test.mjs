@@ -46,13 +46,13 @@ test('brand name: only the bundled name gets the span', () => {
   assert.match(ctx, /isDefaultName = \(name\) => name === DEFAULT_BRANDING\.instanceName/)
 })
 
-test('brand name: the sidebar, login and mobile title use it, the tile and favicon code is untouched', () => {
-  assert.match(read('src/components/Sidebar.jsx'), /sidebar-wordmark"><BrandName \/>/)
+test('brand name: Home, login and mobile title use it, the tile and favicon code is untouched', () => {
+  const home = read('src/pages/Home.jsx')
+  assert.match(home, /home-brand__name"><BrandName \/>/)
   assert.match(read('src/pages/Login.jsx'), /lg-brand__name"><BrandName \/>/)
   assert.match(read('src/App.jsx'), /mobile-title"><BrandName \/>/)
-  const sb = read('src/components/Sidebar.jsx')
-  assert.match(sb, /branding\.logoHorizontalUrl === DEFAULT_BRANDING\.logoHorizontalUrl/)
-  assert.match(sb, /src=\{apiUrl\(branding\.logoUrl\)\}/)
+  assert.match(home, /branding\.logoHorizontalUrl !== DEFAULT_BRANDING\.logoHorizontalUrl/)
+  assert.match(home, /src=\{apiUrl\(branding\.logoUrl\)\}/)
   assert.match(read('src/contexts/BrandingContext.jsx'), /link\.href = href/)
 })
 

@@ -174,5 +174,10 @@
       "active": "已设置 {{count}} 项",
       "sort": "排序"
     }
+  },
+  "groups": {
+    "workspace": "工作区",
+    "build": "构建",
+    "recent": "最近"
   }
 }

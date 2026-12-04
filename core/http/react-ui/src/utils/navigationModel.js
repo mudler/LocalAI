@@ -37,6 +37,14 @@ export const primaryDestinations = Object.freeze([
   { id: 'addons', path: '/app/addons', icon: 'puzzle', labelKey: 'items.addons', addonsEntry: true },
 ])
 
+// The groups of the sidebar when the user has no nav.json of their own. An
+// entry in no group and not at the bottom stays above the groups (Home).
+export const sidebarGroups = Object.freeze([
+  { id: 'workspace', labelKey: 'groups.workspace', ids: ['projects', 'files', 'pages', 'memory'] },
+  { id: 'build', labelKey: 'groups.build', ids: ['agents', 'skills', 'connections', 'addons'] },
+])
+export const SIDEBAR_BOTTOM_IDS = Object.freeze(['models'])
+
 // Home is the first entry of the sidebar and of nav.json. Its path is the one
 // of destinations.js; it is here so the ids of nav.json are all in one place.
 export const homeDestination = Object.freeze({ id: 'home', path: '/app', icon: 'home', labelKey: 'items.home' })

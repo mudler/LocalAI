@@ -1036,7 +1036,9 @@
     "remove": "删除",
     "removeConfirm": "删除“{{name}}”？",
     "removeYes": "删除",
-    "noModel": "无模型"
+    "noModel": "无模型",
+    "more": "更多配置",
+    "modelMissingShort": "模型未安装"
   },
   "live": {
     "button": "Live",

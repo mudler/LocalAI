@@ -27,7 +27,7 @@ test.describe('Recent chats in the sidebar', () => {
     await row.click()
     await expect(page).toHaveURL(new RegExp(`/app/chats/${id}$`))
     await expect(row).toHaveAttribute('aria-current', 'page')
-    await recent.getByRole('button', { name: 'New chat' }).click()
+    await page.getByTestId('sidebar-new-chat').click()
     await expect(page).toHaveURL(/\/app$/)
     await expect(page.locator('.home-page')).toBeVisible()
   })
@@ -124,7 +124,7 @@ test('recent chat groups keep duplicate projects distinct and navigate to the tr
   state.listChats = true
   await page.goto('/app')
   const sidebar = page.getByTestId('sidebar-chats')
-  await expect(sidebar).toHaveAccessibleName('Recent chats')
+  await expect(sidebar).toHaveAccessibleName('Recent')
   await expect(sidebar.getByRole('heading')).toHaveText([projects[0].name, projects[0].name, 'No project'])
   const groups = sidebar.locator('div').filter({ has: page.getByRole('heading') })
   for (const [index, rows] of [[0, [0, 4]], [1, [1, 5, 7]], [2, [2, 3, 6]]]) {

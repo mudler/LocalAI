@@ -335,7 +335,8 @@
     "setupSkip": "Şimdilik atla"
   },
   "library": {
-    "label": "Kitaplık"
+    "label": "Kitaplık",
+    "connect": "Uygulama bağla"
   },
   "remoteSetup": {
     "where": {

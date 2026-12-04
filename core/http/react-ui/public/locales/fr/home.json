@@ -220,5 +220,8 @@
   "strip": {
     "allNodes": "Tous les nœuds",
     "nodeDown": "Défaillant"
+  },
+  "library": {
+    "connect": "Connecter des applications"
   }
 }

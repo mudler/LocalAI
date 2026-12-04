@@ -7,7 +7,9 @@
 
 /* ---- Sidebar ------------------------------------------------------------- */
 
-.admin-header { min-height: 56px; }
+.admin-header { gap: var(--sp-1); }
+.admin-header .admin-back { flex: 1; min-width: 0; }
+.sidebar.collapsed .admin-header { flex-direction: column; }
 .admin-back {
   display: flex;
   align-items: center;

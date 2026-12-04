@@ -232,5 +232,8 @@
   "strip": {
     "allNodes": "모든 노드",
     "nodeDown": "비정상"
+  },
+  "library": {
+    "connect": "앱 연결"
   }
 }

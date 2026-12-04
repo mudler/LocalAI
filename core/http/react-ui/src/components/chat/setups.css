@@ -1,7 +1,31 @@
-/* Setups: the chip of the composer, its status line and the Manage sheet.
-   The chip, the menu rows and every control come from the kit and the Tools
-   menu; this file only places them. */
-.setup-chip__name { max-width: 12rem; }
+/* Setups: the tabs on the composer, the status line and the Manage sheet.
+   The menu rows and every control come from the kit and the Tools menu. */
+.setup-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.setup-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--ctl-h);
+  max-width: 14rem;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+.setup-tab:hover:not(:disabled) { background: var(--dk-hover); color: var(--dk-text); }
+.setup-tab[aria-pressed="true"] { background: var(--dk-card); box-shadow: inset 0 0 0 1px var(--dk-edge); color: var(--dk-text); font-weight: 600; }
+.setup-tab:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.setup-tab:disabled { opacity: .6; cursor: default; }
+.setup-tab__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-tab__warn { color: var(--dk-warn-text); }
+.setup-tabs .home-chip { background: none; box-shadow: none; color: var(--color-text-secondary); }
+.setup-tabs .home-chip:hover:not(:disabled) { background: var(--dk-hover); color: var(--dk-text); }
+@media (pointer: coarse) { .setup-tab { height: 44px; } }
 .setup-menu__foot { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--dk-edge); }
 
 .setup-line { flex-wrap: wrap; row-gap: var(--sp-1); }

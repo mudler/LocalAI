@@ -1,5 +1,6 @@
-/* Home: the console. One command bar first, the memory strip, the widgets
-   and the conversations worth resuming. Flat surfaces; colours are the kit
+/* Home: the brand and greeting, the composer with its setup tabs, the
+   shortcuts, then one grid (jump back in, the machine, the user's widgets) and
+   the library line. Flat surfaces with neutral hairlines; colours are the kit
    roles (--dk-*). The command bar itself is in components/home/composer.css. */
 .home-page {
   display: flex;
@@ -10,7 +11,7 @@
 }
 .home-col {
   width: 100%;
-  max-width: 880px;
+  max-width: 820px;
   margin: 0 auto;
   min-width: 0;
 }
@@ -18,31 +19,90 @@
 .home-col a:focus-visible,
 .home-col summary:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 2px; }
 
-/* The greeting is the one display line of the app; the date is meta text,
-   not code. */
+/* The brand (or the persona) over the greeting, both centred. The greeting is
+   the one display line of the app; the date is meta text, not code. */
 .home-header {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--sp-1) var(--sp-3);
-  padding: 0 0 var(--sp-5);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) 0 var(--sp-6);
+  text-align: center;
 }
+.home-brand { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
+.home-brand--persona { flex-direction: column; gap: var(--sp-2); }
+.home-brand__mark { display: block; flex: none; width: 40px; height: 40px; object-fit: contain; }
+.home-brand__wide { display: block; max-width: min(240px, 100%); max-height: 64px; object-fit: contain; }
+.home-brand__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-text); font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; }
+/* An operator-set logo may be drawn for a light page: in dark a thin light
+   edge follows its shape. The product tile has its own ground. */
+[data-theme="dark"] .home-brand__wide,
+[data-theme="dark"] .home-brand__mark:not([data-brand-default]) {
+  --logo-edge: color-mix(in srgb, var(--dk-text) 34%, transparent);
+  filter: drop-shadow(0 0 0.5px var(--logo-edge)) drop-shadow(0 0 0.5px var(--logo-edge)) drop-shadow(0 0 1px var(--logo-edge));
+}
+.home-header__line { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
 .home-greeting {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-title);
+  font-size: var(--fs-lead);
   line-height: var(--lh-title);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  color: var(--color-text-secondary);
 }
+.home-header__line[data-persona] .home-greeting { color: var(--dk-text); font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.02em; }
 .home-date {
   font-size: var(--fs-small);
   line-height: var(--lh-small);
   color: var(--dk-muted);
 }
 
-/* Under the command bar: notices (Callout), the memory strip. */
+/* Shortcuts: quiet chips under the composer, Edit at the end. */
+.home-col > .wk-shortcuts { justify-content: center; margin: var(--sp-3) 0 0; }
+.home-col > .wk-shortcuts > .wk-shortcuts__chips { flex: 0 1 auto; justify-content: center; }
+.home-col > .wk-shortcuts > .wk-shortcuts__note { margin-left: 0; }
+.wk-shortcuts--quiet .wk-linkbtn[data-invalid] { color: var(--dk-warn-text); }
+@media (max-width: 640px) {
+  .home-col > .wk-shortcuts > .wk-shortcuts__chips { justify-content: flex-start; flex: 1 1 100%; }
+}
+
+/* The grid under the composer: jump back in and the machine side by side,
+   then the user's widgets and the examples. The layout bar heads it. */
+.home-gridarea { margin-top: var(--sp-8); }
+.home-gridarea__bar > .wk-layoutbar { justify-content: flex-end; margin: 0 0 var(--sp-2); }
+.home-gridarea__bar > .wk-layout { margin-bottom: var(--sp-3); }
+.home-bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--sp-3); }
+.home-bento:empty { display: none; }
+.home-bento > :only-child { grid-column: 1 / -1; }
+.home-bento__machine { min-width: 0; }
+.home-gridarea .wk-home { margin-top: var(--sp-3); }
+.home-gridarea .wk-ex { margin-top: var(--sp-6); }
+.home-bento > .home-resume {
+  container-type: inline-size;
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--dk-card);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+}
+.home-bento > .home-resume .home-day__card { background: none; border-radius: var(--r-md); box-shadow: none; }
+.home-bento > .home-resume .home-day__label { padding-top: var(--sp-3); }
+.home-bento .home-strip { border-radius: var(--r-lg); }
+.home-strip--idle { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); margin: 0; color: var(--dk-muted); font-size: var(--fs-small); }
+/* In half the column a chat row keeps its time and title. */
+@container (max-width: 520px) {
+  .home-resume__keys { display: none; }
+  .home-bento .home-row__open { grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-2); min-height: 52px; }
+  .home-bento .home-row__model, .home-bento .home-row__end { display: none; }
+}
+@media (max-width: 860px) {
+  .home-bento { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Under the command bar: notices (Callout). */
 .home-below { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
+.home-below:empty { display: none; }
 .home-staging__details { margin-top: var(--sp-2); font-size: var(--fs-small); color: var(--color-text-secondary); }
 .home-staging__details summary { width: max-content; border-radius: var(--r-xs); cursor: pointer; }
 .home-staging__details pre {
@@ -59,7 +119,7 @@
 
 @media (max-width: 640px) {
   .home-page { padding: var(--sp-2) var(--sp-4) 64px; }
-  .home-header { padding-bottom: var(--sp-4); }
+  .home-header { padding: var(--sp-3) 0 var(--sp-4); }
   .home-cmd { padding: 10px; }
   /* Home's bar has the chat chips (model, Tools, Skills, agent): on a phone
      they wrap to a second row instead of squeezing the model chip away. */
@@ -86,4 +146,3 @@
 /* The background of ui.json (homeBackground) is a layer under the page's
    content; its rules are in components/wellknown/wellKnown.css. */
 .home-page { position: relative; isolation: isolate; }
-.home-header .wk-avatar { align-self: center; }

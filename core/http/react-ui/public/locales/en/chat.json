@@ -1036,7 +1036,9 @@
     "remove": "Delete",
     "removeConfirm": "Delete “{{name}}”?",
     "removeYes": "Delete",
-    "noModel": "No model"
+    "noModel": "No model",
+    "more": "More setups",
+    "modelMissingShort": "Model not installed"
   },
   "live": {
     "button": "Live",

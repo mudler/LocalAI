@@ -879,7 +879,9 @@
     "remove": "삭제",
     "removeConfirm": "“{{name}}”을(를) 삭제할까요?",
     "removeYes": "삭제",
-    "noModel": "모델 없음"
+    "noModel": "모델 없음",
+    "more": "설정 더 보기",
+    "modelMissingShort": "모델이 설치되지 않음"
   },
   "live": {
     "button": "Live",

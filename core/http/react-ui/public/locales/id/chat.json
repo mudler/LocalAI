@@ -1003,7 +1003,9 @@
     "remove": "Hapus",
     "removeConfirm": "Hapus “{{name}}”?",
     "removeYes": "Hapus",
-    "noModel": "Tanpa model"
+    "noModel": "Tanpa model",
+    "more": "Setup lainnya",
+    "modelMissingShort": "Model belum terpasang"
   },
   "live": {
     "button": "Live",

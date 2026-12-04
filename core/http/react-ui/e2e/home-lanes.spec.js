@@ -13,7 +13,6 @@ async function mockLoaded(page) {
 }
 
 async function openStrip(page) {
-  await page.locator('.home-strip__head').click()
   await expect(page.locator('.home-loaded')).toBeVisible()
 }
 
@@ -85,7 +84,6 @@ test.describe('Home resident models', () => {
     await mockHome(page, { loaded: [], models: ['a-model'], chatModels: ['a-model'] })
     await page.goto('/app')
     await expect(page.locator('[data-testid="home-stat-loaded-none"]')).toBeVisible()
-    await page.locator('.home-strip__head').click()
     await expect(page.locator('.home-loaded__empty')).toBeVisible()
     await expect(page.locator('.home-loaded__row')).toHaveCount(0)
   })

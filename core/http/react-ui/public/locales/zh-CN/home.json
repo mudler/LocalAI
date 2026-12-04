@@ -335,7 +335,8 @@
     "setupSkip": "暂时跳过"
   },
   "library": {
-    "label": "资源库"
+    "label": "资源库",
+    "connect": "连接应用"
   },
   "remoteSetup": {
     "where": {

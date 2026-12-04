@@ -19,7 +19,7 @@ The same tools are published as a Go package and can also be served over **stdio
 The assistant starts from the **Home** page, not from the chats page. Sign in as an **admin**, pick a chat model with the model chip in the command bar, and use either entry:
 
 - Type `/assistant` in the command bar.
-- Click **Manage LocalAI by chatting** in the library row.
+- Click **Manage LocalAI by chatting** in the line of links at the bottom of Home.
 
 Home creates a new chat named "LocalAI Assistant" and opens it. It then appears in the chats list like any other chat, and you can come back to it later. Assistant mode is a shortcut: it switches the **LocalAI admin** tool group on for that chat and adds the assistant's system prompt. The admin tools are a built-in tool group like the others (see [Tool groups]({{% relref "/features/chats-and-agents/localai-client-tools#tool-groups" %}})), so any chat of an administrator can switch them on in its Tools menu. Sub-agents never get them.
 

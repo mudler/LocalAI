@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import Icon from '../Icon'
@@ -354,7 +355,9 @@ function LayoutEditor({ wk, onDone, cols, eligible, byKey, areaPages, areaOn, un
 //   onAsk          opens a chat with a prompt about the layout
 //   editRequest    a number that, when it grows, opens Edit layout (the
 //                  "Customise Home" link of the library line)
-export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRequest = 0 }) {
+//   barSlot        an element above Home's grid that takes the layout bar and
+//                  its editor, so they head the built-in widgets too
+export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRequest = 0, barSlot = null }) {
   const { t } = useTranslation('workspace')
   const [editing, setEditing] = useState(false)
   const own = usePages()
@@ -372,14 +375,16 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
   const [boxEl, setBoxEl] = useState(null)
   const holdBox = useCallback((n) => { box.current = n; setBoxEl(n) }, [])
   const cols = useGridColumns(boxEl)
+  // The editor sits in the bar above the grid when Home gives one.
+  const reveal = () => (barSlot || box.current)?.scrollIntoView?.({ block: 'nearest' })
   const fix = () => {
     setEditing(true)
-    box.current?.scrollIntoView?.({ block: 'nearest' })
+    reveal()
   }
   useEffect(() => {
     if (editRequest <= 0) return
     setEditing(true)
-    box.current?.scrollIntoView?.({ block: 'nearest' })
+    reveal()
   }, [editRequest])
   const widgets = useMemo(() => widgetList(wk.doc), [wk.doc])
   // The content height of each list and metric, as each reports it.
@@ -390,6 +395,16 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
   if (!wk.doc) return null
   const sizes = widgets.map(w => widgetSize(w, byKey.get(refKey(tileRef(w)))?.page))
   const scheduled = scheduledCount(widgets.filter(w => w.type !== 'chats' && w.type !== 'page'), triggers.triggers)
+
+  const bar = editing ? (
+        <LayoutEditor wk={wk} onDone={() => setEditing(false)} cols={cols} eligible={eligible} byKey={byKey} areaPages={areaPages} areaOn={own.pageAreaOn} unitsOf={unitsOf} />
+      ) : (
+        <div className="wk-layoutbar">
+          <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm" onClick={() => setEditing(true)} data-testid="home-edit-layout"><Icon name="pencil" /> {t('wellKnown.home.editLayout')}</button>
+          <button type="button" className="wk-linkbtn" onClick={onAsk} data-testid="home-ask-layout"><Icon name="sparkles" /> {t('wellKnown.home.ask')}</button>
+          {scheduled > 0 && <span className="wk-src" data-testid="home-schedule-note"><Icon name="clock" /> {t('wellKnown.home.footer.scheduleNote', { count: scheduled })}</span>}
+        </div>
+      )
 
   return (
     <div className="wk-home" data-testid="home-widgets" ref={holdBox}>
@@ -405,15 +420,7 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
               : <DataWidget key={w.id} w={w} triggers={triggers} onUnits={onUnits} />))}
         </PackedGrid>
       )}
-      {editing ? (
-        <LayoutEditor wk={wk} onDone={() => setEditing(false)} cols={cols} eligible={eligible} byKey={byKey} areaPages={areaPages} areaOn={own.pageAreaOn} unitsOf={unitsOf} />
-      ) : (
-        <div className="wk-layoutbar">
-          <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm" onClick={() => setEditing(true)} data-testid="home-edit-layout"><Icon name="pencil" /> {t('wellKnown.home.editLayout')}</button>
-          <button type="button" className="wk-linkbtn" onClick={onAsk} data-testid="home-ask-layout"><Icon name="sparkles" /> {t('wellKnown.home.ask')}</button>
-          {scheduled > 0 && <span className="wk-src" data-testid="home-schedule-note"><Icon name="clock" /> {t('wellKnown.home.footer.scheduleNote', { count: scheduled })}</span>}
-        </div>
-      )}
+      {barSlot ? createPortal(bar, barSlot) : bar}
     </div>
   )
 }

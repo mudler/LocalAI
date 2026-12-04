@@ -175,5 +175,10 @@
       "active": "{{count}} gesetzt",
       "sort": "Sortieren"
     }
+  },
+  "groups": {
+    "workspace": "Arbeitsbereich",
+    "build": "Erstellen",
+    "recent": "Zuletzt"
   }
 }

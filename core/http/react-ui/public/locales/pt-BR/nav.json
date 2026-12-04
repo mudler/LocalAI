@@ -175,5 +175,10 @@
       "active": "{{count}} definido(s)",
       "sort": "Ordenar"
     }
+  },
+  "groups": {
+    "workspace": "Espaço de trabalho",
+    "build": "Criar",
+    "recent": "Recentes"
   }
 }

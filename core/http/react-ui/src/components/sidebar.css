@@ -1,67 +1,6 @@
-/* The sidebar's own rules that the polish pass touched: the logo and the
-   pinned links. The rest of the sidebar still lives in App.css. */
-
-.sidebar-logo-link {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  /* Line the mark up with the nav icons: row margin plus row padding. */
-  padding-left: var(--spacing-sm);
-  border-radius: var(--r-md);
-}
-
-.sidebar-logo-img {
-  display: block;
-  width: 136px;
-  max-width: 100%;
-  height: auto;
-  max-height: 64px;
-  object-fit: contain;
-}
-
-.sidebar-logo-icon {
-  display: none;
-}
-
-.sidebar-logo-icon-img {
-  display: block;
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-}
-
-/* The product mark is a tile with its own ground, 32 px beside the name when
-   the sidebar is open and 20 px in the rail, level with the nav icons. An
-   operator-set horizontal logo keeps the wide box above. */
-.sidebar-logo-img--tile {
-  width: 32px;
-  height: 32px;
-  max-height: none;
-  flex: none;
-}
-
-.sidebar-wordmark {
-  margin-left: var(--sp-3);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--dk-text);
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* An operator-set logo may be drawn for a light page, so its dark parts can
-   vanish on the dark sidebar. In dark, a thin light edge follows the shape of
-   the image, so the mark keeps its outline without a plate behind it. The
-   product tile has its own ground and needs none. The edge colour is a token
-   of the theme. */
-[data-theme="dark"] .sidebar-logo-img:not(.sidebar-logo-img--tile),
-[data-theme="dark"] .sidebar-logo-icon-img:not([data-brand-default]) {
-  --logo-edge: color-mix(in srgb, var(--dk-text) 34%, transparent);
-  filter: drop-shadow(0 0 0.5px var(--logo-edge)) drop-shadow(0 0 0.5px var(--logo-edge)) drop-shadow(0 0 1px var(--logo-edge));
-}
+/* The sidebar's own rules that the polish pass touched: the pinned links,
+   the recent chats and the link entries. The rest of the sidebar still lives
+   in App.css. */
 
 /* A pinned page or app enters at its slot: the row opens from no height and
    fades in, and an accent wash fades over 3 s when it arrived while the
@@ -94,33 +33,20 @@
   .nav-pin[data-fresh] > .nav-item::before { opacity: 1; }
 }
 
-/* Recent chats (SidebarChats.jsx): a title with a New chat button, one row per
-   chat with no icon (its text lines up with the labels above), then All
-   chats. The rows are nav-item--sub, which the collapsed rail already hides. */
-.sidebar-chats__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-xs);
-  padding-right: var(--spacing-sm);
+/* Recent chats (SidebarChats.jsx): a heading, one row per chat with no icon
+   (its text lines up with the labels above), then All chats. The rows are
+   nav-item--sub, which the collapsed rail already hides. */
+/* A block, so the heading keeps the space the other group headings have. */
+.sidebar-chats__head .sidebar-section-title { display: block; min-width: 0; }
+/* A project heading is a row of the list: the same pitch, on the column of
+   the chat titles under it. */
+.sidebar-nav .sidebar-chats h3.sidebar-section-title {
+  height: 32px;
+  margin: 0 var(--spacing-sm) 2px;
+  padding: 0 var(--spacing-sm) 0 36px;
+  line-height: 32px;
+  font-weight: 400;
 }
-.sidebar-chats__head .sidebar-section-title { flex: 1; min-width: 0; }
-.sidebar-chats__new {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--ctl-h-sm);
-  height: var(--ctl-h-sm);
-  margin-top: var(--spacing-sm);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-.sidebar-chats__new:hover { background: var(--dk-hover); color: var(--dk-text); }
-.sidebar-chats__new:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 1px; }
 .nav-start { flex: none; margin-left: auto; padding: 1px var(--sp-2); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--dk-accent-text); background: var(--color-bg-tertiary); white-space: nowrap; }
 .sidebar.collapsed .nav-start { display: none; }
 .nav-chat .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -163,13 +89,8 @@
 }
 .nav-chat__busy { flex: none; margin-left: auto; color: var(--color-text-muted); }
 
-.sidebar.collapsed .sidebar-chats__head { display: none; }
-@media (max-width: 1023px) and (min-width: 640px) {
-  .sidebar:not(.open) .sidebar-chats__head { display: none; }
-}
 /* The phone drawer always shows the whole list. */
 @media (max-width: 639px) {
-  .sidebar.collapsed .sidebar-chats__head { display: flex; }
   .sidebar.collapsed .nav-item--sub.nav-chat { display: flex; }
 }
 

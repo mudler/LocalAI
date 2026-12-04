@@ -879,7 +879,9 @@
     "remove": "Supprimer",
     "removeConfirm": "Supprimer « {{name}} » ?",
     "removeYes": "Supprimer",
-    "noModel": "Aucun modèle"
+    "noModel": "Aucun modèle",
+    "more": "Autres configurations",
+    "modelMissingShort": "Modèle non installé"
   },
   "live": {
     "button": "Live",

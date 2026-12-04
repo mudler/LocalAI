@@ -37,7 +37,7 @@ function itemHref(item) {
 // of hubConfig.js (the one place that says which page exists when). The group
 // of the current page is open; a folded group (Traffic) opens only for one of
 // its pages or by hand.
-export default function AdminSidebar({ auth, collapsed, onClose, closeBtnRef }) {
+export default function AdminSidebar({ auth, collapsed, onClose, closeBtnRef, collapseButton }) {
   const { t } = useTranslation('nav')
   const location = useLocation()
   const branding = useBranding()
@@ -61,6 +61,7 @@ export default function AdminSidebar({ auth, collapsed, onClose, closeBtnRef }) 
           <Icon name="arrow-left" className="nav-icon" aria-hidden="true" />
           <span className="nav-label">{branding.instanceName}</span>
         </NavLink>
+        {collapseButton}
         <button ref={closeBtnRef} className="sidebar-close-btn" onClick={onClose} aria-label={t('closeMenu')}>
           <Icon name="close" />
         </button>

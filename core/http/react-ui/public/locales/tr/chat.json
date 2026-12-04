@@ -1036,7 +1036,9 @@
     "remove": "Sil",
     "removeConfirm": "“{{name}}” silinsin mi?",
     "removeYes": "Sil",
-    "noModel": "Model yok"
+    "noModel": "Model yok",
+    "more": "Diğer kurulumlar",
+    "modelMissingShort": "Model yüklü değil"
   },
   "live": {
     "button": "Canlı",

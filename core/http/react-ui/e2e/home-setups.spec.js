@@ -186,6 +186,16 @@ test.describe('Home setups', () => {
     await expect(page.getByTestId('setup-option-coding')).toBeVisible()
   })
 
+  test('a tab applies its setup and says which one is in use', async ({ page }) => {
+    await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
+    await open(page)
+    await expect(page.getByTestId('setup-tab-coding')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId(`setup-tab-${WRITING.id}`).click()
+    await expect(page.getByTestId(`setup-tab-${WRITING.id}`)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('setup-tab-coding')).toHaveAttribute('aria-pressed', 'false')
+    await expect(chipName(page)).toHaveText(WRITING.name)
+  })
+
   test('the setup menu is a ListPicker: arrows and Enter apply a setup, Tab reaches its footer', async ({ page }) => {
     await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
     await open(page)

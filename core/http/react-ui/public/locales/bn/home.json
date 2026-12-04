@@ -335,7 +335,8 @@
     "setupSkip": "আপাতত বাদ দিন"
   },
   "library": {
-    "label": "গ্রন্থাগার"
+    "label": "গ্রন্থাগার",
+    "connect": "অ্যাপ সংযুক্ত করুন"
   },
   "remoteSetup": {
     "where": {

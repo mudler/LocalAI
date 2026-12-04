@@ -1036,7 +1036,9 @@
     "remove": "মুছুন",
     "removeConfirm": "\"{{name}}\" মুছে ফেলুন?",
     "removeYes": "মুছুন",
-    "noModel": "কোনও মডেল নেই"
+    "noModel": "কোনও মডেল নেই",
+    "more": "আরও সেটআপ",
+    "modelMissingShort": "মডেল ইনস্টল করা নেই"
   },
   "live": {
     "button": "লাইভ",

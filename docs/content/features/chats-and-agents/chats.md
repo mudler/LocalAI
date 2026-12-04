@@ -65,9 +65,9 @@ and opens again from any browser.
   `/app/chats/<id>`. If the message cannot be sent, the new chat is removed and
   the text and files stay on Home. Home also lists your newest chats under
   **Jump back in**.
-- **The sidebar** lists your most recent chats under the main entries, with
-  **New chat** (the `+` beside **Recent chats**, which opens Home) and **All
-  chats**. When the sidebar is collapsed, only the **All chats** icon shows.
+- **The sidebar** has **New chat** at the top, which opens Home, and lists your
+  most recent chats under **Recent**, with **All chats**. When the sidebar is
+  collapsed, the **New chat** and **All chats** icons show.
   There is no separate Chats entry: Home is where a chat starts.
 - **All chats** (`/app/chats/all`) is your chat history: open it from the
   sidebar or from **All chats** next to **Jump back in** on Home. Press `Ctrl+K`

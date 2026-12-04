@@ -175,5 +175,10 @@
       "active": "{{count}} impostati",
       "sort": "Ordina"
     }
+  },
+  "groups": {
+    "workspace": "Area di lavoro",
+    "build": "Crea",
+    "recent": "Recenti"
   }
 }

@@ -157,7 +157,6 @@ test('home background: opening the memory strip of a cluster does not resize the
   const before = await art.boundingBox()
   expect(Math.round(before.height)).toBe(800)
 
-  await page.locator('.home-strip__head').click()
   await expect(page.locator('.home-nodes li')).toHaveCount(6)
   expect(await art.boundingBox()).toEqual(before)
 

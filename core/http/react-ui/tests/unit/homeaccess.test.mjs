@@ -32,33 +32,39 @@ const Button = (props) => {
   return React.createElement('button', { 'data-testid': props['data-testid'], disabled: props.disabled }, props.children)
 }
 
-const Strip = load('components/home/HomeMemoryStrip.jsx', 'HomeMemoryStrip', {
+const Strip = load('components/home/HomeMachine.jsx', 'HomeMachine', {
   React, useTranslation, hostMemory, memoryFigure, fillStyle, percent, Icon, Button,
   Link: ({ children }) => React.createElement('a', null, children), useNavigate: () => () => {}, ActionMenu: () => null,
 })
 const strip = (props) => renderToString(React.createElement(Strip, {
-  open: true, onOpenChange() {}, resources: null, cluster: null, stagingOp: null, failedOp: null,
+  resources: null, cluster: null, stagingOp: null, failedOp: null,
   onStop() {}, onStopAll() {}, ...props,
 }))
 
-test('home strip: unknown loaded models (no administrator, /system refused) claim nothing', () => {
+test('home machine: unknown loaded models (no administrator, /system refused) claim nothing', () => {
   const html = strip({ models: null })
   assert.doesNotMatch(html, /strip\.noneLoaded/)
   assert.doesNotMatch(html, /statusLine\.noModelsLoaded/)
   assert.doesNotMatch(html, /home-stat-loaded-none/)
 })
 
-test('home strip: an administrator with nothing loaded still reads "No models loaded"', () => {
+test('home machine: an administrator with nothing loaded still reads "No models loaded"', () => {
   const html = strip({ models: [] })
   assert.match(html, /home-stat-loaded-none/)
   assert.match(html, /strip\.noneLoaded/)
 })
 
-test('home strip: loaded models are counted and listed', () => {
+test('home machine: loaded models are counted and listed', () => {
   const html = strip({ models: [{ id: 'qwen3-8b', backend: 'llama-cpp' }] })
   assert.match(html, /home-stat-loaded/)
   assert.match(html, /qwen3-8b/)
   assert.doesNotMatch(html, /strip\.noneLoaded/)
+})
+
+test('home machine: a loaded model names its node only when the server says where it is', () => {
+  const models = [{ id: 'qwen3-8b' }]
+  assert.match(strip({ models, loadedOn: { 'qwen3-8b': ['gpu-a'] } }), /gpu-a/)
+  assert.doesNotMatch(strip({ models, loadedOn: null }), /home-loaded-node/)
 })
 
 const { SetupReason } = load('components/chat/SetupStatusLine.jsx', '{ SetupStatusLine, SetupReason }', {
@@ -87,16 +93,25 @@ test('setup reason: without setups to manage there is no button', () => {
   assert.equal(buttons.length, 0)
 })
 
-// The chip itself stays off while the agent decides the chat: a setup can be
-// neither applied nor saved from it.
+// The tabs and their menu stay off while the agent decides the chat: a setup
+// can be neither applied nor saved from them.
 const ListPicker = React.forwardRef(({ disabled, triggerProps, triggerContent }, _ref) =>
   React.createElement('button', { 'data-testid': triggerProps['data-testid'], disabled }, triggerContent))
-const SetupChip = load('components/chat/SetupChip.jsx', 'SetupChip', {
+const SetupTabs = load('components/chat/SetupTabs.jsx', 'SetupTabs', {
   React, useMemo: React.useMemo, useRef: React.useRef, useTranslation, Icon, Button, ListPicker, setupSummary: () => '',
 })
+const tabProps = { list: [{ id: 'a', name: 'A' }], activeId: 'a', edited: false, reasonId: 'r', onPick() {}, onSaveAs() {}, onManage() {} }
 
-test('setup chip: a picked saved agent keeps applying and saving off', () => {
-  const props = { list: [{ id: 'a', name: 'A' }], activeId: 'a', edited: false, reasonId: 'r', onPick() {}, onSaveAs() {}, onManage() {} }
-  assert.match(renderToString(React.createElement(SetupChip, { ...props, inactiveReason: 'setup.agentReason' })), /disabled=""/)
-  assert.doesNotMatch(renderToString(React.createElement(SetupChip, props)), /disabled=""/)
+test('setup tabs: a picked saved agent keeps applying and saving off', () => {
+  const off = renderToString(React.createElement(SetupTabs, { ...tabProps, inactiveReason: 'setup.agentReason' }))
+  assert.equal((off.match(/disabled=""/g) || []).length, 2, 'the tab and the menu')
+  assert.doesNotMatch(renderToString(React.createElement(SetupTabs, tabProps)), /disabled=""/)
+})
+
+test('setup tabs: the active setup keeps a tab when it is past the first four', () => {
+  const list = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }))
+  const html = renderToString(React.createElement(SetupTabs, { ...tabProps, list, activeId: 'f', edited: true }))
+  assert.equal((html.match(/data-testid="setup-tab-/g) || []).length, 4)
+  assert.match(html, /data-testid="setup-tab-f"/)
+  assert.match(html, /setup-chip-edited/)
 })

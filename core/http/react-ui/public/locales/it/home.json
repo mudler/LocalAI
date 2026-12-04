@@ -232,5 +232,8 @@
   "strip": {
     "allNodes": "Tutti i nodi",
     "nodeDown": "Non integro"
+  },
+  "library": {
+    "connect": "Collega app"
   }
 }

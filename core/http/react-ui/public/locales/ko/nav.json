@@ -175,5 +175,10 @@
       "active": "{{count}}개 설정됨",
       "sort": "정렬"
     }
+  },
+  "groups": {
+    "workspace": "작업 공간",
+    "build": "만들기",
+    "recent": "최근"
   }
 }

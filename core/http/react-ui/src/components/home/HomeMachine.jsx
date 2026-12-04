@@ -25,23 +25,23 @@ function Figure({ used, total }) {
   return <span className="home-fig">{f.used} <span>/ {f.total} {f.unit}</span></span>
 }
 
-// One line about memory that opens into the list of loaded models. It opens by
-// itself while a model is being staged and after a failure, because memory and
-// models are the message then.
+// The machine widget of Home: memory, the loaded models with their actions,
+// and in a cluster the nodes. A staging in progress and a failed one show at
+// the top.
 //
 // The bar is the memory in use on the device, drawn as one solid fill. The API
-// reports no per-model figure, so the list carries the model and its engine and
-// no size.
+// reports no per-model figure, so the list carries the model, its engine and
+// (in a cluster) the nodes that hold it, and no size.
 //
 // Every row leads somewhere: a node to its page, a model to its logs. Those
 // are administrator pages, and no extra guard is needed for them: models is
-// null for everyone else, so they get no strip at all.
+// null for everyone else, so they get no widget at all.
 //
 // models is null while the server has not said which models are loaded: GET
 // /system is for administrators, so for anyone else it stays unknown, and the
-// strip is left out rather than claiming that nothing is loaded.
-export default function HomeMemoryStrip({
-  open, onOpenChange, models, resources, cluster, stagingOp, failedOp, onStop, onStopAll,
+// widget is left out rather than claiming that nothing is loaded.
+export default function HomeMachine({
+  models, loadedOn, resources, cluster, stagingOp, failedOp, onStop, onStopAll,
 }) {
   const { t } = useTranslation('home')
   const navigate = useNavigate()
@@ -49,7 +49,6 @@ export default function HomeMemoryStrip({
   const count = models.length
   const host = hostMemory(resources)
   const clustered = !!cluster
-  const body = clustered || count > 0 || host || stagingOp || failedOp
 
   let lead
   let text
@@ -87,15 +86,8 @@ export default function HomeMemoryStrip({
   const showMem = !failedOp && memTotal > 0
 
   return (
-    <section className="home-strip" data-open={open ? 'true' : undefined} data-mode={mode || undefined} aria-label={t('strip.label')}>
-      <button
-        type="button"
-        className="home-strip__head"
-        aria-expanded={open}
-        aria-controls="home-strip-body"
-        onClick={() => onOpenChange(!open)}
-        disabled={!body}
-      >
+    <section className="home-strip" data-mode={mode || undefined} aria-label={t('strip.label')}>
+      <div className="home-strip__head">
         {lead}
         {text}
         {stagingOp && stagingOp.progress > 0 && !failedOp && (
@@ -106,7 +98,7 @@ export default function HomeMemoryStrip({
         )}
         {showMem && !(stagingOp && stagingOp.progress > 0) && (
           <>
-            {!clustered && <Bar pct={memPct} label={t('strip.memoryLabel')} />}
+            <Bar pct={memPct} label={t('strip.memoryLabel')} />
             <Figure used={memUsed} total={memTotal} />
           </>
         )}
@@ -115,21 +107,9 @@ export default function HomeMemoryStrip({
             {host.isGpu ? (host.gpuCount > 1 ? t('strip.gpus', { count: host.gpuCount }) : (host.device || t('resourceGpu'))) : t('resourceRam')}
           </span>
         )}
-        {clustered && !failedOp && !stagingOp && cluster.nodes.length > 0 && (
-          <span className="home-mini">
-            {cluster.nodes.slice(0, 3).map(n => (
-              <span key={n.id} title={n.name}>
-                <span className="home-mini__name">{n.name}</span>
-                <Bar thin pct={percent(n.used, n.total)} label={`${n.name}: ${t('strip.memoryLabel')}`} />
-              </span>
-            ))}
-          </span>
-        )}
-        <Icon name="chevron-down" className="home-strip__caret" />
-      </button>
+      </div>
 
-      {open && body && (
-        <div className="home-strip__body" id="home-strip-body">
+      <div className="home-strip__body">
           {clustered && cluster.nodes.length > 0 && (
             <div className="home-section">
               <p className="home-section__title" aria-hidden="true">{t('strip.nodesLabel')}</p>
@@ -139,9 +119,9 @@ export default function HomeMemoryStrip({
                     <Link className="home-nodes__row" to={`/app/nodes/${encodeURIComponent(n.id)}`} data-down={n.healthy ? undefined : 'true'}>
                       <span className={`home-dot${n.healthy ? '' : ' home-dot--cold'}`} aria-hidden="true" />
                       <span className="home-nodes__name" title={n.name}>{n.name}</span>
-                      {n.total > 0
-                        ? <Bar thin pct={percent(n.used, n.total)} label={`${n.name}: ${t('strip.memoryLabel')}`} />
-                        : !n.healthy && <span className="home-nodes__state" aria-hidden="true">{t('strip.nodeDown')}</span>}
+                      {n.healthy
+                        ? n.total > 0 && <Bar thin pct={percent(n.used, n.total)} label={`${n.name}: ${t('strip.memoryLabel')}`} />
+                        : <span className="home-nodes__state" aria-hidden="true">{t('strip.nodeDown')}</span>}
                       {!n.healthy && <span className="sr-only">{t('strip.nodeDown')}</span>}
                       <span className="home-nodes__fig"><Figure used={n.used} total={n.total} /></span>
                       <Icon name="chevron-right" className="home-nodes__go" />
@@ -173,7 +153,13 @@ export default function HomeMemoryStrip({
                         <code>{m.id}</code>
                         {/* The engine is shown when the model has a config to read it
                             from, and left out otherwise. */}
-                        {m.backend && <small>{m.backend}</small>}
+                        {(m.backend || loadedOn?.[m.id]) && (
+                          <small>
+                            {m.backend}
+                            {m.backend && loadedOn?.[m.id] && ' · '}
+                            {loadedOn?.[m.id] && <span data-testid="home-loaded-node">{loadedOn[m.id].join(', ')}</span>}
+                          </small>
+                        )}
                       </span>
                     </Link>
                     <span className="home-loaded__menu">
@@ -206,11 +192,10 @@ export default function HomeMemoryStrip({
 
           {count > 1 && (
             <div className="home-strip__foot">
-              <Button size="sm" variant="ghost" onClick={onStopAll}>{t('loadedModels.stopAll')}</Button>
+              <Button size="sm" variant="ghost" data-stop onClick={onStopAll}>{t('loadedModels.stopAll')}</Button>
             </div>
           )}
-        </div>
-      )}
+      </div>
     </section>
   )
 }

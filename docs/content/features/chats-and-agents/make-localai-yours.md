@@ -204,13 +204,14 @@ chat starts from the defaults.
 
 ### Starting a chat from a setup
 
-On Home, the Setup chip is the first chip of the message box. Its menu lists
-your setups with the model and a short summary of each one. Pick one to load
-its model, tool switches and effort into the new chat. A line under the box
-shows what is loaded. When you change the model, a switch or the effort, the
-chip says "edited" and the line offers `Update "name"`, `Save as new…` and
-`Reset`. "Save current setup as…" and "Manage setups" are at the bottom of the
-menu. Manage lets you rename, reorder and delete setups and choose the default.
+On Home, your setups are tabs on top of the message box. The first four have a
+tab of their own, and the setup in use always has one. The menu at the end of
+the tabs lists every setup with its model and a short summary, with "Save
+current setup as…" and "Manage setups" at the bottom. Pick one to load its
+model, tool switches and effort into the new chat. A line under the box shows
+what is loaded. When you change the model, a switch or the effort, the tab says
+"edited" and the line offers `Update "name"`, `Save as new…` and `Reset`.
+Manage lets you rename, reorder and delete setups and choose the default.
 
 A new chat starts from the default setup. The default is the saved setup that
 was in use when you sent your last message. Sending with no setup in use
@@ -219,7 +220,7 @@ default; use Update to keep your edits. The first time you send a message with
 no setups, LocalAI saves the box as "My default" and offers a Rename action. If
 the model of a setup is not installed, the chat keeps the model it has and the line says so;
 the setup is not changed. A saved agent decides the model and tools of its
-chat, so the chip is off while you have one chosen. The line under the box
+chat, so the tabs are off while you have one chosen. The line under the box
 then says why and keeps "Manage setups" at hand.
 
 ## Default models
@@ -605,7 +606,11 @@ address. Ask the assistant ("move Models under a group called Tools and hide
 Agents") or use the tab: drag a row or use the arrows, rename it in place, hide
 it with the eye, press **Add group** or **Add link**. A live copy of the sidebar
 on the right shows the result as you edit. **Reset to default** is always there.
-Without the file the sidebar is the default one.
+Without the file the sidebar is the default one: New chat and Home, a
+**Workspace** group (Projects, Files, Pages, Knowledge), a **Build** group
+(Agents, Skills, Connections, Add-ons), the recent chats, and Models,
+Notifications and Administration at the bottom. With the file, the sidebar
+follows your order and your groups only.
 
 ```json
 {
@@ -758,7 +763,7 @@ in three places of the app, left to right:
 |---|---|---|
 | `chatHeader` | The bar over a chat, before find and settings | at most 4 |
 | `sidebarFooter` | The foot of the sidebar, on every screen (hidden while the sidebar is collapsed) | at most 3 |
-| `composerToolbar` | Beside the attach button of the message box of a chat | at most 6 |
+| `composerToolbar` | The toolbar of the message box of a chat, after the attach button and the add-on buttons | at most 6 |
 
 ```json
 {

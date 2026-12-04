@@ -59,12 +59,16 @@
 .wk-shortcuts__chips { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
 .wk-shortcuts__chips > .wk-chip {
   display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h-sm); max-width: 100%; padding: 0 10px;
-  border-radius: var(--r-md); border: 0; box-shadow: inset 0 0 0 1px var(--dk-control-edge); background: var(--dk-card);
+  border-radius: var(--r-md); border: 0; box-shadow: inset 0 0 0 1px var(--dk-edge); background: none;
   color: var(--color-text-primary); font: inherit; font-size: var(--fs-small); font-weight: var(--font-weight-medium); white-space: nowrap; cursor: pointer;
   transition: background var(--dur-instant) var(--ease-out), transform var(--dur-instant) var(--ease-out);
 }
+/* Secondary controls beside the composer and over Home's grid are neutral:
+   the accent is for Send, focus and selection. */
+.wk-shortcuts .wk-linkbtn, .wk-layoutbar .wk-linkbtn { color: var(--color-text-secondary); }
+.wk-shortcuts .wk-linkbtn:hover:not(:disabled), .wk-layoutbar .wk-linkbtn:hover:not(:disabled) { color: var(--dk-text); }
 .wk-shortcuts__chips > .wk-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-shortcuts__chips > .wk-chip .lai-icon { width: 14px; height: 14px; color: var(--dk-accent-text); flex-shrink: 0; }
+.wk-shortcuts__chips > .wk-chip .lai-icon { width: 14px; height: 14px; color: var(--dk-muted); flex-shrink: 0; }
 .wk-shortcuts__chips > .wk-chip:hover { background: var(--dk-hover); }
 .wk-shortcuts__chips > .wk-chip:active { transform: scale(0.98); }
 .wk-shortcuts__chips > .wk-chip:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
@@ -165,11 +169,11 @@
 .wk-ex__item { display: flex; min-width: 0; }
 .wk-ex__card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; min-height: 144px; padding: var(--sp-4); border: 1px solid var(--color-border-card); border-radius: var(--r-lg); background: var(--color-bg-secondary); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur-instant) var(--ease-out), background-color var(--dur-instant) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .wk-ex__card:not(.wk-ex__card--done):active { transform: scale(0.99); }
-.wk-ex__card:not(.wk-ex__card--done):hover { border-color: var(--dk-control-edge); background: color-mix(in srgb, var(--dk-hover) 40%, var(--color-bg-secondary)); }
+.wk-ex__card:not(.wk-ex__card--done):hover { border-color: var(--color-border-emphasis); background: color-mix(in srgb, var(--dk-hover) 40%, var(--color-bg-secondary)); }
 .wk-ex__card--picked { border-color: var(--dk-accent-text); box-shadow: 0 0 0 1px var(--dk-accent-text); }
 .wk-ex__card--done { cursor: default; }
 .wk-ex__kicker { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--color-text-muted); }
-.wk-ex__chip { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-full); background: var(--color-bg-tertiary); color: var(--dk-accent-text); }
+.wk-ex__chip { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-full); background: var(--color-bg-tertiary); color: var(--color-text-secondary); }
 .wk-ex__chip .lai-icon { width: 14px; height: 14px; }
 .wk-ex__quote { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--font-weight-semibold); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .wk-ex__what { display: inline-flex; align-items: flex-start; gap: 6px; margin-top: auto; font-size: var(--text-xs); color: var(--color-text-muted); }
@@ -259,10 +263,10 @@
 .wk-ptile { padding: 0; overflow: hidden; }
 .wk-widget h2.wk-ptile__bar { margin: 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); align-items: center; min-height: 40px; border-bottom: 1px solid var(--color-border-card); }
 .wk-ptile__name { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-.wk-ptile__icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--dk-accent-text); }
+.wk-ptile__icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-text-secondary); }
 .wk-ptile__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-ptile__tools { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; font-weight: var(--font-weight-regular); }
-.wk-ptile__open { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--text-xs); color: var(--dk-accent-text); text-decoration: none; white-space: nowrap; border-radius: var(--r-sm); }
+.wk-ptile__open { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--text-xs); color: var(--color-text-secondary); text-decoration: none; white-space: nowrap; border-radius: var(--r-sm); }
 .wk-ptile__open:hover { text-decoration: underline; }
 .wk-ptile__open:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .wk-ptile__open .lai-icon { width: 12px; height: 12px; }
@@ -329,7 +333,7 @@
 .bg-layer__video--contain { object-fit: contain; }
 .bg-layer__scrim { position: absolute; inset: 0; background: var(--dk-canvas); }
 /* Home scrolls with the document and its height follows its content: open the
-   memory strip and the page grows. Art sized to the whole page would stretch
+   machine widget and the page grows. Art sized to the whole page would stretch
    and move each time. On Home the art is one screen high and stays in view
    while the page scrolls. clip instead of hidden: a box that hides its
    overflow is a scroll container, and sticky would hold to it instead of to

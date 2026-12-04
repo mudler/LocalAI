@@ -48,7 +48,9 @@ const fixedStay = async (page) => {
 test('nav.json: without nav.json the sidebar is the default one', async ({ page }) => {
   await page.goto('/app')
   await expect(rail(page).getByTestId('nav-section')).toHaveCount(0)
-  await expect(entries(page).first()).toHaveText('Home')
+  await expect(entries(page).first()).toHaveText('New chat')
+  await expect(entries(page).nth(1)).toHaveText('Home')
+  await expect(rail(page).locator('.sidebar-section-title')).toContainText(['Workspace', 'Build'])
   await fixedStay(page)
 })
 
@@ -86,7 +88,8 @@ test('nav.json: every fixed entry stays when the file hides everything', async (
   await writeNav(request, [{ id: 'home' }, ...['pages', 'files', 'agents', 'connections', 'memory', 'skills', 'models', 'addons', 'new-chat', 'chats', 'settings', 'palette'].map(id => ({ id, hidden: true }))])
   await page.goto('/app')
   await expect(rail(page).getByTestId('nav-section')).toHaveCount(1)
-  await expect(entries(page).first()).toHaveText('Home')
+  await expect(entries(page).first()).toHaveText('New chat')
+  await expect(entries(page).nth(1)).toHaveText('Home')
   await fixedStay(page)
   await expect(rail(page).getByTestId('operate-updates-badge').or(rail(page).getByRole('link', { name: /administration/i }))).toBeVisible()
 })

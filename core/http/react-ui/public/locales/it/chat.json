@@ -881,7 +881,9 @@
     "remove": "Elimina",
     "removeConfirm": "Eliminare “{{name}}”?",
     "removeYes": "Elimina",
-    "noModel": "Nessun modello"
+    "noModel": "Nessun modello",
+    "more": "Altre configurazioni",
+    "modelMissingShort": "Modello non installato"
   },
   "live": {
     "button": "Live",

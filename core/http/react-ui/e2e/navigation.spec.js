@@ -33,11 +33,11 @@ test.describe('Navigation', () => {
     for (const href of ['/app/files', '/app/agents', '/app/chats/connectors', '/app/collections', '/app/skills', '/app/models', '/app/addons']) {
       await expect(page.locator(`.sidebar-nav a.nav-item[href="${href}"]`).first()).toBeVisible()
     }
-    // One item for accounts, messaging and MCP servers, right after Agents.
+    // One item for accounts, messaging and MCP servers, in Build after Skills.
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/mcp-connectors"]')).toHaveCount(0)
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/chats/connectors"] .nav-label')).toHaveText('Connections')
     const hrefs = await page.locator('.sidebar-nav a.nav-item').evaluateAll(els => els.map(e => e.getAttribute('href')))
-    expect(hrefs.indexOf('/app/chats/connectors')).toBe(hrefs.indexOf('/app/agents') + 1)
+    expect(hrefs.indexOf('/app/chats/connectors')).toBe(hrefs.indexOf('/app/skills') + 1)
     // Settings lives under the Operate hub, not in the sidebar.
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/settings"]')).toHaveCount(0)
     await page.locator('.sidebar-nav a.nav-item', { hasText: 'Administration' }).click()
@@ -55,8 +55,7 @@ test.describe('Navigation', () => {
 
   test('Administration is pinned at the bottom, outside any section, and there is no Build entry', async ({ page }) => {
     await page.goto('/app')
-    // It is no longer an item of the Workspace section.
-    await expect(page.locator('.sidebar-section-title', { hasText: 'Workspace' })).toHaveCount(0)
+    // It is not an item of any group.
     const admin = page.locator('.sidebar-nav--pinned a.nav-item', { hasText: 'Administration' })
     await expect(admin).toBeVisible()
     await expect(page.locator('.sidebar-section a.nav-item', { hasText: 'Administration' })).toHaveCount(0)

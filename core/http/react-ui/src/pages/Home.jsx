@@ -3,11 +3,13 @@ import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'rea
 import { useTranslation } from 'react-i18next'
 import { apiUrl } from '../utils/basePath'
 import { useAuth } from '../context/AuthContext'
-import { useBranding } from '../contexts/BrandingContext'
+import { useBranding, DEFAULT_BRANDING } from '../contexts/BrandingContext'
 // eslint-disable-next-line no-unused-vars
 import ConfirmDialog from '../components/ConfirmDialog'
 // eslint-disable-next-line no-unused-vars
-import HomeConnect from '../components/HomeConnect'
+import HomeConnect, { connectBaseUrl, isConnectDismissed } from '../components/HomeConnect'
+// eslint-disable-next-line no-unused-vars
+import BrandName from '../components/BrandName'
 // eslint-disable-next-line no-unused-vars
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
@@ -27,7 +29,7 @@ import { useSetups } from '../hooks/useSetups'
 import { captureSetup, cleanName, isEdited } from '../utils/setups'
 import { toolsOnLabels } from '../utils/setupSummary'
 // eslint-disable-next-line no-unused-vars
-import SetupChip from '../components/chat/SetupChip'
+import SetupTabs from '../components/chat/SetupTabs'
 // eslint-disable-next-line no-unused-vars
 import SetupStatusLine, { SetupReason } from '../components/chat/SetupStatusLine'
 // eslint-disable-next-line no-unused-vars
@@ -39,7 +41,7 @@ import { liveBlockedReason } from '../hooks/useLive'
 import LiveButton from '../components/chat/LiveButton'
 import { useComposerDeparture } from '../hooks/useComposerTransition'
 // eslint-disable-next-line no-unused-vars
-import HomeMemoryStrip from '../components/home/HomeMemoryStrip'
+import HomeMachine from '../components/home/HomeMachine'
 // eslint-disable-next-line no-unused-vars
 import HomeResume from '../components/home/HomeResume'
 // eslint-disable-next-line no-unused-vars
@@ -303,7 +305,11 @@ export default function Home() {
   const [assistantOn, setAssistantOn] = useState(false)
   const [collectionsOn, setCollectionsOn] = useState(false)
   const [clusterData, setClusterData] = useState(null)
-  const [stripOpen, setStripOpen] = useState(false)
+  const [loadedOn, setLoadedOn] = useState(null)
+  // The element above the grid that takes the layout bar of the widgets.
+  const [barSlot, setBarSlot] = useState(null)
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [connectGone, setConnectGone] = useState(isConnectDismissed)
   const [conversations, setConversations] = useState([])
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
@@ -418,6 +424,20 @@ export default function Home() {
     } catch { /* one failed poll keeps the last good value on screen */ }
   }, [])
   usePolling(fetchCluster, 5000, { enabled: distributedMode })
+
+  // Which nodes hold each loaded model: loaded_on of the installed models.
+  const fetchLoadedOn = useCallback(async () => {
+    try {
+      const data = await modelsApi.listCapabilities()
+      const next = {}
+      for (const m of data?.data || []) {
+        const names = [...new Set((m.loaded_on || []).map(n => n.node_name).filter(Boolean))]
+        if (names.length) next[m.id] = names
+      }
+      setLoadedOn(prev => keepIfSame(prev, next))
+    } catch { /* the rows show no node */ }
+  }, [])
+  usePolling(fetchLoadedOn, 5000, { enabled: distributedMode && isAdmin })
 
   // Fetch configured models (to know if any exist) and loaded models (currently running)
   const fetchSystemInfo = useCallback(async () => {
@@ -699,8 +719,6 @@ export default function Home() {
   // operations list reports it. An OOM on a single host surfaces in the chat.
   const stagingOp = operations.find(op => op.taskType === 'staging' && !op.error && !op.isQueued && !op.isDeletion)
   const failedOp = operations.find(op => op.taskType === 'staging' && op.error)
-  const stripBusy = !!stagingOp || !!failedOp
-  useEffect(() => { if (stripBusy) setStripOpen(true) }, [stripBusy])
 
   const addonRegistry = useAddonHomeCommands()
   const addonOptions = { nativeNames: reservedNames(), skillNames: usableSkills(switches.skills).map(s => s.name), language: addonRegistry.language }
@@ -736,8 +754,8 @@ export default function Home() {
       case 'installed': navigate('/app/models?view=installed'); break
       case 'import': navigate('/app/import-model'); break
       case 'stop':
-        setStripOpen(true)
         stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+        stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
         break
       case 'agents': navigate('/app/agents'); break
       case 'mcp': navigate('/app/mcp-connectors'); break
@@ -808,24 +826,69 @@ export default function Home() {
     )
   }
 
+  // A persona (avatar, name or headline) takes the place of the product mark;
+  // the operator's own branding is drawn instead of LocalAI's.
+  const ownAvatar = !agentPicked && (identity.avatar || identity.name)
+  const persona = ownAvatar || identity.headline
+  const horizontal = branding.logoHorizontalUrl !== DEFAULT_BRANDING.logoHorizontalUrl
+  const machineShown = !firstRun && !!loadedModels && (!modelsFailed || configuredModels !== null)
+  const machineSkeleton = modelsLoading && isAdmin
+  const resumeShown = !chatsWidget && (!firstRun || conversations.length > 0)
+  const resumeList = resumeShown && (
+    <HomeResume
+      items={conversations}
+      onResume={resumeConversation}
+      onAll={() => navigate('/app/chats/all')}
+      emptyHint={(
+        <div className="home-examples" aria-label={t('jump.examples')}>
+          {(isAdmin ? ['/gallery', '/import'] : []).concat(addonExamples).map(c => (
+            <code key={c}>{c}</code>
+          ))}
+        </div>
+      )}
+    />
+  )
+
   return (
     <div className="home-page" data-depart={depart || undefined}>
       {chatsOn && <BackgroundLayer bgKey="homeBackground" testId="home-bg" />}
       <div className="home-col">
         <header className="home-header">
-          {!agentPicked && (identity.avatar || identity.name) && (
-            <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
+          {persona ? (ownAvatar && (
+            <div className="home-brand home-brand--persona">
+              <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
+              {identity.name && <span className="home-brand__name">{identity.name}</span>}
+            </div>
+          )) : (
+            <div className="home-brand" data-testid="home-brand">
+              {horizontal ? (
+                <img className="home-brand__wide" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
+              ) : (
+                <>
+                  <img className="home-brand__mark" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
+                  <span className="home-brand__name"><BrandName /></span>
+                </>
+              )}
+            </div>
           )}
-          <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
-          <span className="home-date">{dateLabel}</span>
+          <div className="home-header__line" data-persona={persona ? 'true' : undefined}>
+            <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
+            <span className="home-date">{dateLabel}</span>
+          </div>
         </header>
 
         <div className="home-compose" ref={composeRef}>
-          {chatsOn && !firstRun && (
-            <ShortcutsRow
-              filesOn={chatServer.files}
-              onPick={pickShortcut}
-              onEditWithAssistant={() => { setMessage(tw('wellKnown.shortcuts.assistantPrompt')); textareaRef.current?.focus() }}
+          {setupsShown && (
+            <SetupTabs
+              list={setups.list}
+              activeId={activeSetup?.id || ''}
+              edited={setupEdited}
+              missing={keptMissing}
+              inactiveReason={agentPicked ? tch('setup.agentReason') : ''}
+              reasonId="setup-chip-reason"
+              onPick={(s) => { setNaming(false); applySetup(s) }}
+              onSaveAs={() => setNaming(true)}
+              onManage={() => setManageOpen(true)}
             />
           )}
           {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
@@ -838,18 +901,6 @@ export default function Home() {
             loadedIds={loadedIds}
             imageModel={chatServer.imageModel}
             pickerRef={pickerRef}
-            lead={setupsShown && (
-              <SetupChip
-                list={setups.list}
-                activeId={activeSetup?.id || ''}
-                edited={setupEdited}
-                inactiveReason={agentPicked ? tch('setup.agentReason') : ''}
-                reasonId="setup-chip-reason"
-                onPick={(s) => { setNaming(false); applySetup(s) }}
-                onSaveAs={() => setNaming(true)}
-                onManage={() => setManageOpen(true)}
-              />
-            )}
             chips={<ReasoningChips effort={draftEffort} onEffort={setDraftEffort} />}
             incognito={incognito}
             pickerDisabled={firstRun}
@@ -932,27 +983,13 @@ export default function Home() {
           <span className="sr-only" aria-live="polite">{liveNote}</span>
         </div>
 
-        {/* The page area of home.json: a page below the composer, under a strip
-            the shell draws. A failure of the page replaces only this area. */}
         {chatsOn && !firstRun && (
-          <Suspense fallback={null}>
-            <PageAreaHost wk={homeFile} />
-          </Suspense>
-        )}
-
-        {/* The examples and the widgets read the pages strings, which load
-            when they first show. Their own boundary keeps that wait to them:
-            without it the route's boundary hides all of Home, and the
-            composer loses the focus and what was typed meanwhile. */}
-        {examplesOn && (
-          <Suspense fallback={null}>
-            <HomeExamples
-              enabled={examplesOn}
-              name={userFile.doc?.data?.name || user?.name || ''}
-              onPick={pickExample}
-              addToast={addToast}
-            />
-          </Suspense>
+          <ShortcutsRow
+            quiet
+            filesOn={chatServer.files}
+            onPick={pickShortcut}
+            onEditWithAssistant={() => { setMessage(tw('wellKnown.shortcuts.assistantPrompt')); textareaRef.current?.focus() }}
+          />
         )}
 
         <div className="home-below">
@@ -1013,42 +1050,68 @@ export default function Home() {
             </Callout>
           )}
 
-          <div ref={stripRef}>
-            {modelsLoading ? (
-              <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
-                <Skeleton variant="line" width="60%" />
-              </div>
-            ) : firstRun ? (
-              <div className="home-strip home-strip--idle" data-testid="home-strip-idle">
-                <div className="home-strip__head home-strip__head--static">
-                  <span className="home-dot home-dot--cold" aria-hidden="true" />
-                  <span>{t('strip.firstRun')}</span>
-                </div>
-              </div>
-            ) : !modelsFailed || configuredModels !== null ? (
-              <HomeMemoryStrip
-                open={stripOpen}
-                onOpenChange={setStripOpen}
-                models={loadedModels}
-                resources={resources}
-                cluster={cluster}
-                stagingOp={stagingOp}
-                failedOp={failedOp}
-                onStop={handleStopModel}
-                onStopAll={handleStopAll}
-              />
-            ) : null}
-          </div>
-
         </div>
 
+        {/* The page area of home.json: a page below the composer, under a strip
+            the shell draws. A failure of the page replaces only this area. */}
         {chatsOn && !firstRun && (
-          <div>
-            <Suspense fallback={null}>
-              <HomeWidgets wk={homeFile} conversations={conversations} onResume={resumeConversation} onAsk={askLayout} editRequest={editLayout} />
-            </Suspense>
-          </div>
+          <Suspense fallback={null}>
+            <PageAreaHost wk={homeFile} />
+          </Suspense>
         )}
+
+        {/* The grid: jump back in, the machine, the user's widgets, then the
+            examples. The first-run guide takes its place. */}
+        <div className="home-gridarea">
+          <div ref={setBarSlot} className="home-gridarea__bar" />
+          <div className="home-bento">
+            {!firstRun && resumeList}
+            {(machineShown || machineSkeleton || firstRun) && (
+              <div ref={stripRef} className="home-bento__machine">
+                {machineSkeleton ? (
+                  <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
+                    <Skeleton variant="line" width="60%" />
+                  </div>
+                ) : firstRun ? (
+                  <p className="home-strip--idle" data-testid="home-strip-idle">
+                    <span className="home-dot home-dot--cold" aria-hidden="true" />
+                    <span>{t('strip.firstRun')}</span>
+                  </p>
+                ) : (
+                  <HomeMachine
+                    models={loadedModels}
+                    loadedOn={loadedOn}
+                    resources={resources}
+                    cluster={cluster}
+                    stagingOp={stagingOp}
+                    failedOp={failedOp}
+                    onStop={handleStopModel}
+                    onStopAll={handleStopAll}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+          {chatsOn && !firstRun && (
+            <Suspense fallback={null}>
+              <HomeWidgets wk={homeFile} conversations={conversations} onResume={resumeConversation} onAsk={askLayout} editRequest={editLayout} barSlot={barSlot} />
+            </Suspense>
+          )}
+          {/* The examples read the pages strings, which load when they first
+              show. Their own boundary keeps that wait to them: without it the
+              route's boundary hides all of Home, and the composer loses the
+              focus and what was typed meanwhile. */}
+          {examplesOn && (
+            <Suspense fallback={null}>
+              <HomeExamples
+                enabled={examplesOn}
+                name={userFile.doc?.data?.name || user?.name || ''}
+                onPick={pickExample}
+                addToast={addToast}
+              />
+            </Suspense>
+          )}
+        </div>
 
         {/* The first-run guide waits to learn of a setup page, which takes its place. */}
         {firstRun && !setupPage.checking && setupAction !== 'redirect' && (
@@ -1070,20 +1133,7 @@ export default function Home() {
           </div>
         )}
 
-        {!chatsWidget && <div>
-          <HomeResume
-            items={conversations}
-            onResume={resumeConversation}
-            onAll={() => navigate('/app/chats/all')}
-            emptyHint={(
-              <div className="home-examples" aria-label={t('jump.examples')}>
-                {(isAdmin ? ['/gallery', '/import'] : []).concat(addonExamples).map(c => (
-                  <code key={c}>{c}</code>
-                ))}
-              </div>
-            )}
-          />
-        </div>}
+        {firstRun && resumeList}
 
         <div className="home-libline" data-testid="home-library">
           <span>{t('library.label')}</span>
@@ -1116,12 +1166,20 @@ export default function Home() {
               </button>
             </>
           )}
+          {!connectGone && (
+            <button
+              type="button" className="home-ghost" data-testid="home-connect-toggle" aria-expanded={connectOpen} aria-controls="home-connect"
+              title={connectBaseUrl()} onClick={() => setConnectOpen(v => !v)}
+            >
+              {t('library.connect')}
+            </button>
+          )}
           <a className="home-ghost" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
             {t('quickLinks.documentation')} <code>/docs</code>
           </a>
         </div>
 
-        <HomeConnect />
+        {connectOpen && !connectGone && <HomeConnect embedded onDismiss={() => setConnectGone(true)} />}
       </div>
 
       <ConfirmDialog

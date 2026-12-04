@@ -13,12 +13,14 @@ picture.
 
 Both are admin-only.
 
-To see models currently loaded for inference, open **Home** (`/app`) and open
-the memory strip under the message box. **Active models** lists each loaded model
-and its backend. Select a model to open its logs, or use the menu at the end of
-its row for **Edit configuration**, **Logs** and **Stop model**. In distributed
-mode the strip also lists the nodes: select a node to open its page, or **All
-nodes** to open the node list. Only an administrator gets the strip.
+To see models currently loaded for inference, open **Home** (`/app`) and find
+the machine widget under the message box. It shows the memory in use and lists
+each loaded model and its backend, with **Stop all** under the list. Select a
+model to open its logs, or use the menu at the end of its row for **Edit
+configuration**, **Logs** and **Stop model**. In distributed mode the widget
+shows the healthy and total nodes and the memory of each node, and each loaded
+model names the nodes that hold it: select a node to open its page, or **All
+nodes** to open the node list. Only an administrator gets the widget.
 A loaded model can be idle; Activity reports management jobs rather than whether
 a model is resident or generating output.
 
