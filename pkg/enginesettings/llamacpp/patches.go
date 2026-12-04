@@ -135,6 +135,15 @@ var PatchSwitches = []PatchSwitch{
 			"prompts read each expert once per 4096 tokens with several threads instead of one page fault at a time. " +
 			"On GB10 prompts ran 1.6x to 1.7x faster than experts on the CPU from the mapping and 2.5x to 5x faster than off, with the same output and half the peak RAM. Off streams the whole mapping as before.",
 	},
+	{
+		Option: "localai_moe_prefetch", Env: "LLAMA_LOCALAI_MOE_PREFETCH",
+		Patch: "0084-moe-stream-prompt-prefetch.patch", Default: PatchAuto, Hardware: "Any GPU, for mixture-of-experts models that run partly from disk",
+		Doc: "While a layer of a streamed MoE model reads a prompt, the experts of the next layer that it used most are read from the disk, " +
+			"as many as the disk reads in that time, into 384 MiB of host memory taken from the device tier. " +
+			"On GB10, Jetson Thor and a 16 GB Apple M4, prompts read from the disk or under the memory fit ran 1.09x to 1.20x faster, " +
+			"and 0.99x to 1.06x with the model in the page cache, with the same output and decode within 2%. " +
+			"Auto reads ahead when the timing pays; true reads ahead always; false reads on demand.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

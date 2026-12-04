@@ -82,6 +82,7 @@ int main() {
         EXPECT(state_of(r, "localai_mmq_stream_k_order") == "on");
         EXPECT(state_of(r, "localai_fa_ncols2") == "off");
         EXPECT(state_of(r, "localai_moe_stream") == "on");
+        EXPECT(state_of(r, "localai_moe_prefetch") == "on");
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
     }
 
@@ -158,6 +159,7 @@ int main() {
         EXPECT(state_of(r, "localai_graph_arenas") == "on");
         EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
+        EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");
         EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
     }
 

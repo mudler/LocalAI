@@ -148,6 +148,7 @@
             "options_localai_metal_moe_fewrow": "Modelos mixture-of-experts más rápidos en Apple",
             "options_localai_metal_fa_gqa": "Respuestas más rápidas en chats largos en Apple",
             "options_localai_moe_stream": "Prompts rápidos con modelos que no caben en memoria",
+            "options_localai_moe_prefetch": "Leer antes los siguientes expertos en modelos que no caben en memoria",
             "options_spec_adaptive": "Longitud adaptativa (opción anterior)",
             "options_spec_mode": "Longitud del borrador"
         },
@@ -615,7 +616,8 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Los modelos sin atención de consulta agrupada (GQA), como OLMoE, ejecutan la atención del prompt en el kernel WMMA de atención flash. Procesamiento del prompt de un 2 % a un 6 % más rápido con OLMoE en Strix Halo.",
             "options_localai_metal_moe_fewrow": "Modelos MoE con expertos Q8_0: de 8 a 31 tokens enviados al mismo experto comparten una sola lectura de sus pesos. OLMoE decodificó de 1,5 a 1,7 veces más rápido con 8 a 16 secuencias.",
             "options_localai_metal_fa_gqa": "La atención de decodificación lee cada elemento K/V una vez para todas las cabezas de consulta de un grupo GQA, desde una KV de 4096 tokens. Hasta 1,10 veces más rápido con un contexto de 32K.",
-            "options_localai_moe_stream": "Cuando un modelo MoE no cabe en memoria, sus expertos se quedan en el archivo del modelo y la caché MoE guarda los que están en uso. Los prompts leen cada experto una vez cada 4096 tokens con varios hilos, en lugar de un fallo de página a la vez. En GB10 los prompts fueron de 1,6 a 1,7 veces más rápidos que con los expertos en la CPU desde el mapeo y de 2,5 a 5 veces más rápidos que desactivado, con la misma salida y la mitad de la RAM máxima. Desactivado lee todo el mapeo como antes."
+            "options_localai_moe_stream": "Cuando un modelo MoE no cabe en memoria, sus expertos se quedan en el archivo del modelo y la caché MoE guarda los que están en uso. Los prompts leen cada experto una vez cada 4096 tokens con varios hilos, en lugar de un fallo de página a la vez. En GB10 los prompts fueron de 1,6 a 1,7 veces más rápidos que con los expertos en la CPU desde el mapeo y de 2,5 a 5 veces más rápidos que desactivado, con la misma salida y la mitad de la RAM máxima. Desactivado lee todo el mapeo como antes.",
+            "options_localai_moe_prefetch": "Mientras una capa de un modelo MoE que funciona en parte desde disco lee un prompt, los expertos de la capa siguiente que más usó se leen del disco, tantos como el disco lee en ese tiempo, en 384 MiB de memoria del host tomados del nivel del dispositivo de la caché MoE. En GB10, Jetson Thor y un Apple M4 de 16 GB los prompts leídos del disco fueron de 1,09x a 1,20x más rápidos, y de 0,99x a 1,06x con el modelo en la caché de páginas, con la misma salida y la generación dentro del 2 %. Off lee cada experto cuando la capa lo necesita."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "El modelo empieza a responder algo antes con prompts largos; en Automático solo se usa en NVIDIA GB10 (DGX Spark). Desactívalo si necesitas resultados idénticos a los de no usarlo, porque pueden variar muy poco.",
@@ -633,6 +635,7 @@
             "options_localai_metal_moe_fewrow": "Los modelos mixture-of-experts en formato Q8_0 responden antes a muchas peticiones en GPU Apple.",
             "options_localai_metal_fa_gqa": "En GPU Apple las respuestas son más rápidas cuando el chat o documento es largo.",
             "options_localai_moe_stream": "Los modelos mixture-of-experts que funcionan en parte desde disco leen antes los prompts y usan menos memoria.",
+            "options_localai_moe_prefetch": "Los modelos mixture-of-experts que funcionan en parte desde disco leen antes los prompts, con la misma memoria.",
             "options_fit_stream": "Qué hacer cuando el modelo no cabe en la memoria del sistema. Automático lee los expertos del SSD solo cuando el modelo no cabe en la memoria. Activado los lee siempre del SSD. Desactivado se niega a cargar un modelo así, con un error claro, en lugar de leer del SSD. El valor predeterminado de toda la instancia es la variable de entorno LOCALAI_FIT_STREAM, y este ajuste tiene prioridad. El streaming solo lee del SSD y nunca escribe en él."
         },
         "hardware": "Solo cambia {{hardware}}. En otro hardware este ajuste no hace nada.",

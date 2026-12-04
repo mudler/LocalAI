@@ -58,6 +58,7 @@ description. `patch` ignores all of it.
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
 | `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload and turns off 0083. Rules below. |
 | `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
+| `0084-moe-stream-prompt-prefetch.patch` | MoE streaming engine, read-ahead: while a layer computes a prompt ubatch, `src/localai-moe-stream.cpp` reads experts of the next layer into one slot per expert tensor kind (the ones that layer read most, as many as the disk reads in the measured compute time, 384 MiB in all); the copy callback of the next layer copies the experts the slot holds and reads the others. fit_stream (0083) takes the slots out of the device tier. Same bytes, same result. Auto by default: on when the timing pays and the tier has room. `LLAMA_LOCALAI_MOE_PREFETCH=0`, or the model option `localai_moe_prefetch:false`, reads on demand as before; `LLAMA_LOCALAI_MOE_PREFETCH=1` (`localai_moe_prefetch:true`) reads ahead without the timing rule. Rules below. |
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 
 ## Runtime switches
@@ -626,6 +627,157 @@ processes.
 - Engine on, the fit and the hand-set arm give the same text.
 - `fit_stream: off` still refuses a model that does not fit, with the memory
   it needs and the memory available in the message.
+
+## Rules for 0084 (MoE streaming read-ahead)
+
+With 0082 a prompt ubatch reads the experts of a layer in the copy callback
+of that layer, and the GPU waits for the read. 0084 overlaps the read with
+the compute of the layer before: while layer l computes, a background reader
+fills one slot per expert tensor kind (gate, up, down) with experts of layer
+l + 1. The router of layer l + 1 has not run yet, so the reader guesses: it
+takes the experts that layer read most often in earlier ubatches. The copy
+callback of layer l + 1 copies the experts the slot holds and reads the
+others as before. The slots hold the same file bytes, so the result is the
+same.
+
+### What runs where
+
+| Piece | File | What it does |
+|---|---|---|
+| Read-ahead | `src/localai-moe-stream.cpp` (`prefetcher`, `serve_from_slot`, `prefetch_next`, `note_uses`) | Counts the experts each layer reads, measures the compute time between two layers and the read speed, queues the read of the next layer once the last expert tensor of this layer is in, serves the copy callback from the slot. Own reader thread and pool (`_THREADS`, 6). |
+| Fit (0083) | `common/localai-moe-stream-fit.cpp` | After the tiers are sized, takes the slots (`localai_moe_stream_prefetch_bytes()`) out of the device tier, so the memory stays as fitted. With no room above the smallest device tier it turns the read-ahead off (`localai_moe_stream_set_prefetch_bytes(0)`) and says so in the fit line. |
+
+### Hooks
+
+| # | File and function | Hook |
+|---|---|---|
+| P1 | `src/llama-context.cpp`, `~llama_context` | `localai_moe_stream_drain()` after `synchronize()`: waits for the reads and forgets the slots, since the model may be freed next. |
+
+The other changes are in the LocalAI files of 0082 and 0083: the flush of
+0082 serves from the slot before it reads, and the fit of 0083 takes the
+slots from the device tier.
+
+### Decisions
+
+- Reading the whole next layer is what Strata does for a prompt chunk, and it
+  is slower here. On the 16 GB M4 at a 1024-token ubatch a layer computes for
+  0.1 to 0.15 s and uses about half of its routed experts (the device tier
+  holds part of the rest); the disk needs about 0.4 s for all 708 MB of a
+  layer. A whole-layer read made prompts 0.89x to 0.98x of off and a short
+  prompt 2.8x slower (every ubatch above 32 tokens read the whole layer).
+- So `auto` reads at most what the disk reads in the measured compute time
+  (0.9 of it), the most used experts first, and at most
+  `LLAMA_LOCALAI_MOE_PREFETCH_MIB` (384) for all slots. Nothing is read
+  before one layer has gone by (the number of expert tensors per layer and
+  the compute time are not known yet). `on` drops the timing rule and keeps
+  the memory cap.
+- The reads start once the last expert tensor of layer l is in: a read-ahead
+  that starts after the first tensor of layer l slows the on-demand reads of
+  the other tensors of layer l. A layer that ends without its last tensor
+  (all its experts were in the device tier) releases the held reads when the
+  next layer waits for them.
+- The slots take memory. On the M4 the 708 MB whole-layer slots on top of
+  hand-set tiers at ubatch 4096 pushed macOS into memory pressure (one ubatch
+  took 342 s). The fit therefore takes the slots out of the device tier; with
+  hand-set tiers (`moe_cache_mib`) they come on top, and the slot size is
+  `LLAMA_LOCALAI_MOE_PREFETCH_MIB`.
+- On Metal the slots are plain CPU memory (Metal has no host buffer type),
+  on CUDA pinned host memory.
+
+### Invariants
+
+- The invariants of 0082 hold. In addition, an expert tensor is named
+  `blk.<layer>.<kind>`, and the next layer's tensor of the same kind with a
+  `moe_cache_source()` stride equal to `nb[2]` is found by name (up to 4
+  layers ahead, for models with dense layers in between).
+- Only the thread of the copy callback queues reads into a slot, and it waits
+  for a running read of that slot before it serves or refills it.
+
+### Variables
+
+`LLAMA_LOCALAI_MOE_PREFETCH` (`auto`, `on`, `off`, `1`, `0`) is the switch.
+`_MIB` (384, all slots, 0 turns it off) and `_THREADS` (6) are for tuning, in
+`notSwitches`. `LLAMA_LOCALAI_MOE_STREAM_LOG=1` adds how many MiB of each
+upload came from the slot; the read-ahead totals are logged at exit.
+
+### Measurements
+
+Model and harness as for 0082 and 0083. Prompt tokens per second as the
+server reports them, medians of 3 with the range. Exact: the tokens and the
+top-20 probabilities of 16 greedy tokens are identical with the read-ahead
+off, on and auto (M4: after the 4K prompt and the 6K document; GB10 and
+Thor: after the 4K prompt, with and without direct I/O), and the harness
+found the same text in every arm on every device.
+
+16 GB M4, Q2_0, cold by construction (the experts do not fit in RAM), hand
+tiers so that the memory is the same: host tier 512 MiB, ubatch 1024, device
+tier 4096 MiB (off) or 3712 MiB plus 384 MiB of slots (auto).
+
+| Arm | doc6k prompt | prefill4k prompt | Decode, short / doc6k | Peak footprint |
+|---|---|---|---|---|
+| off, 4096 MiB tier | 61.8 (61.6-61.8) | 58.6 (58.3-59.0) | 5.11 / 4.67 | 5.96 GiB |
+| auto, 3712 + 384 MiB | 71.0 (70.3-71.5) | 70.6 (67.5-71.5) | 5.23 / 4.73 | 5.91 GiB |
+| auto, 3328 + 768 MiB | 71.8 (71.6-72.5) | 71.7 (71.2-71.9) | 5.07 / 4.56 | 5.56 GiB |
+
+- 1.15x and 1.20x on prompts at the same memory; decode does not change.
+  768 MiB gains 1% more on prompts and loses 2% to 4% decode (a smaller
+  device tier), so the default is 384 MiB.
+- 79% of the bytes read ahead were used, and no read of the next layer was
+  waited for.
+
+The same at ubatch 4096 (`-b 4096 -ub 4096`, same tiers), with Strata
+v0.2.24 on the same model and box in the same session for reference
+(Strata's speed as the client measured it):
+
+| Arm | doc6k prompt | prefill4k prompt | Decode, short / doc6k | Peak footprint |
+|---|---|---|---|---|
+| off, 4096 MiB tier | 76.0 (69.7-76.1) | 74.2 (68.7-76.3) | 5.21 / 4.45 | 6.15 GiB |
+| auto, 3712 + 384 MiB | 83.8 (76.8-85.8) | 83.9 (59.9-84.7) | 5.20 / 4.68 | 6.13 GiB |
+| Strata | 85.2 (83.8-86.3) | 86.8 (84.4-87.5) | 4.30 / 4.00 | 15.4 GiB (process tree) |
+
+- 1.10x and 1.13x; with it the prompt speed is at 0.97x to 0.98x of Strata.
+- With no flags, fit_stream picks the ubatch from the RAM that macOS
+  reports at load, and it moved between 512, 1024 and 2048 from run to run
+  in the same session. At the same ubatch the read-ahead was 1.15x faster
+  at 512 and 1.15x to 1.20x at 1024.
+
+GB10 and Thor, IQ3_XXS. `warm`: `--moe-cache-mib 8192 --moe-cache-host-mib
+768 -ub 4096`, page cache warm, the slots on top of the tiers. `direct I/O`:
+the same with `LLAMA_LOCALAI_MOE_STREAM_DIRECT=on`, which stands in for a
+disk without the model in the page cache. `fit`: no flags, 24 GiB RAM budget
+(`LLAMA_LOCALAI_RAM_MIB=24576`): fit_stream picks a 768 MiB host tier, a 14848
+MiB device tier (off) or 14464 MiB plus 384 MiB of slots (auto), ubatch 4096.
+
+| Device | Arm | doc6k off | doc6k auto | prefill4k off | prefill4k auto | Decode doc6k off / auto |
+|---|---|---|---|---|---|---|
+| GB10 | warm | 599.8 (596.1-602.1) | 594.8 (590.5-599.7) | 760.2 (747.6-763.3) | 784.0 (779.5-794.1) | 18.1 / 18.3 |
+| GB10 | direct I/O | 428.4 (428.3-428.5) | 466.4 (465.5-466.6) | 444.6 (442.6-445.9) | 489.3 (487.7-489.4) | 15.5 / 15.5 |
+| GB10 | fit, 24 GiB | 463.0 (460.7-463.9) | 514.2 (513.1-514.6) | 481.1 (478.7-484.0) | 542.6 (541.0-543.0) | 24.0 / 23.7 |
+| Thor | warm | 404.2 (404.2-404.8) | 427.7 (427.4-428.2) | 511.5 (507.1-511.9) | 531.0 (529.4-533.6) | 16.6 / 16.7 |
+| Thor | direct I/O | 307.9 (305.9-308.5) | 349.8 (349.7-350.5) | 321.2 (320.6-323.9) | 382.6 (380.8-383.6) | 14.1 / 14.1 |
+| Thor | fit, 24 GiB | 339.3 (338.8-339.8) | 379.3 (378.6-379.6) | 357.8 (355.6-358.6) | 414.9 (414.1-415.5) | 18.6 / 19.0 |
+
+- GB10: 1.09x to 1.10x from the disk and 1.11x to 1.13x under the fit.
+  Warm, prefill4k is 1.03x and doc6k 0.99x (the ranges overlap): with the
+  model in the page cache the reads are short and there is little to hide.
+- Thor: 1.04x to 1.06x warm, 1.14x to 1.19x from the disk, 1.12x to 1.16x
+  under the fit.
+- Decode: within 1% on both, except GB10 fit doc6k at 0.99x (23.7 against
+  24.0, 1.3% slower): the device tier is 384 MiB smaller.
+
+Memory. Under the fit the total stays the same, but the slots move memory
+from the device tier to pinned host memory, so it shows in the process RSS:
+
+- GB10 fit: peak RSS 7.9 to 8.3 GiB (doc6k) and 8.4 to 8.8 GiB (prefill4k),
+  +0.4 GiB, the slots. GPU memory 20.69 to 20.31 GiB, -0.38 GiB, the device
+  tier. The drop of MemAvailable from before the load is 24.12-24.23 GiB off
+  and 24.14-24.26 GiB auto, so the system memory in use is the same.
+- Thor fit: the same, RSS +0.4 GiB, GPU memory 20.68 to 20.29 GiB, system
+  memory 24.13-24.19 GiB off and 24.11-24.15 GiB auto.
+- M4: Metal has no pinned host buffer type, the slots are plain CPU memory;
+  the peak footprint that macOS charges is the same or lower (table above).
+- With hand-set tiers (the `warm` and `direct I/O` arms) the fit does not
+  run, the slots come on top of the tiers: +0.4 GiB of system memory.
 
 ## Rules for 0017
 
@@ -2303,6 +2455,7 @@ the switches without a GPU test:
 | 0021, 0022 | every backend |
 | 0070, 0071 | a Metal device |
 | 0082 `localai_moe_stream` | any GPU (it acts only when a MoE model is streamed) |
+| 0084 `localai_moe_prefetch` | any GPU (it acts only when a MoE model is streamed) |
 
 A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
 so those switches are left out and the editor shows the plain default.

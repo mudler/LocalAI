@@ -1,0 +1,665 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI MoE streaming: read the next layer's experts while a layer computes.
+
+With the MoE streaming engine (patches/0082) a prompt ubatch reads the
+experts it uses from the model file in the scheduler copy callback, and the
+GPU waits for the read. src/localai-moe-stream.cpp now also reads experts of
+layer l + 1 while layer l computes: one slot per expert tensor kind (gate,
+up, down), filled by a background reader with its own threads. The copy
+callback of layer l + 1 copies the experts it needs that the slot holds and
+reads the others as before. The bytes are the same, so the result is the
+same.
+
+The router of layer l + 1 has not run yet, so the reader guesses: it takes
+the experts that layer read most often in earlier ubatches, as many as the
+disk reads in the compute time between two layers (measured), and at most
+LLAMA_LOCALAI_MOE_PREFETCH_MIB for all slots (384). The reads start once
+the last expert tensor of layer l is in, so they do not slow the reads of
+layer l. Reading the whole next layer is slower on a small machine: at a
+1024-token ubatch a layer computes for 0.1 to 0.15 s and uses about half
+of its experts, and the disk needs 0.4 s for all of them.
+
+fit_stream (patches/0083) takes the slots out of the device tier, so the
+memory stays as fitted; with no room above the smallest device tier the
+read-ahead stays off. ~llama_context waits for the reads and forgets the
+slots (one hook in src/llama-context.cpp), since the model may be freed
+next.
+
+Switch: LLAMA_LOCALAI_MOE_PREFETCH=auto|on|off (auto by default; on skips
+the timing rule; 0 or off reads on demand as before). Tuning:
+LLAMA_LOCALAI_MOE_PREFETCH_MIB, LLAMA_LOCALAI_MOE_PREFETCH_THREADS (6).
+See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
+index d4e3ec654..57de98826 100644
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -345,6 +345,22 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+         apply(dev_tier, b);
+     }
+ 
++    // patches/0084: the prefetch slots come out of the device tier, so the memory stays as fitted
++    // (the tier fit_auto reserved included: on Apple silicon 16 GB a 3712 MiB tier with 384 MiB
++    // of slots read prompts 1.14x to 1.21x faster than a 4096 MiB tier without)
++    std::string pf_reason;
++    if (const int64_t pf = int64_t(localai_moe_stream_prefetch_bytes()); pf > 0 && u.n_dev == 1) {
++        const int64_t t = dev_tier - pf;
++        if (t >= lms::min_device_tier(f)) {
++            dev_tier = t;
++            apply(dev_tier, b);
++            pf_reason = ", prompt read-ahead " + std::to_string(pf / lms::MiB) + " MiB";
++        } else {
++            localai_moe_stream_set_prefetch_bytes(0);
++            pf_reason = ", prompt read-ahead off (no room in the device tier)";
++        }
++    }
++
+     params.n_batch  = (int32_t) cparams.n_batch;
+     params.n_ubatch = (int32_t) cparams.n_ubatch;
+ 
+@@ -353,7 +369,8 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     r.n_ubatch           = (int32_t) cparams.n_ubatch;
+     r.reasons.push_back("experts stay in the model file: host tier " + std::to_string(r.moe_cache_host_mib) + " MiB (" + host.reason +
+         "), device tier " + std::to_string(int64_t(cparams.moe_cache_size) / lms::MiB) + " MiB" +
+-        (params.n_ubatch != saved_ubatch || params.n_batch != saved_batch ? ", prompt ubatch " + std::to_string(params.n_ubatch) : std::string()));
++        (params.n_ubatch != saved_ubatch || params.n_batch != saved_batch ? ", prompt ubatch " + std::to_string(params.n_ubatch) : std::string()) +
++        pf_reason);
+     LOG_INF("%s: %s\n", __func__, r.reasons.back().c_str());
+     return true;
+ }
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 39d9a32e3..5986fd70e 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -654,6 +654,7 @@ llama_context::llama_context(
+ llama_context::~llama_context() {
+     // wait for any pending asynchronous copies into the output buffers before they are freed
+     synchronize();
++    localai_moe_stream_drain(); // LocalAI: stop reading ahead into this model's experts (patches/0084)
+ 
+     // when training, ggml_opt allocates extra buffers through the scheduler, so the sizes no longer match the expectation
+     if (!model.no_alloc() && !opt_ctx) {
+diff --git a/src/localai-moe-stream.cpp b/src/localai-moe-stream.cpp
+index e76e89687..b4351c42e 100644
+--- a/src/localai-moe-stream.cpp
++++ b/src/localai-moe-stream.cpp
+@@ -11,6 +11,8 @@
+ #include <atomic>
+ #include <chrono>
+ #include <condition_variable>
++#include <cstdio>
++#include <deque>
+ #include <cstdint>
+ #include <cstdlib>
+ #include <cstring>
+@@ -40,6 +42,10 @@ struct config {
+     size_t staging   = 64u << 20;
+     size_t piece     = 4u << 20;
+     bool   log       = false;
++    // patches/0084: read the next layer's experts while the current layer computes
++    mode   prefetch     = mode::automatic;
++    int    pf_threads   = 6;
++    size_t pf_bytes     = 384u << 20; // all prefetch slots together; fit_stream takes it from the tiers
+ };
+ 
+ long env_long(const char * value, long def, long lo, long hi) {
+@@ -73,6 +79,16 @@ const config & cfg() {
+         c.staging   = (size_t) env_long(getenv("LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB"), (long) (c.staging >> 20), 1, 4096) << 20;
+         c.piece     = (size_t) env_long(getenv("LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB"), (long) (c.piece >> 10), 64, 1 << 20) << 10;
+         c.log       = env_long(getenv("LLAMA_LOCALAI_MOE_STREAM_LOG"), 0, 0, 1) != 0;
++        if (const char * e = getenv("LLAMA_LOCALAI_MOE_PREFETCH")) {
++            const mode m = parse_mode(e);
++            if (m == mode::invalid) {
++                LLAMA_LOG_WARN("localai_moe_stream: ignoring invalid prefetch mode '%s'\n", e);
++            } else {
++                c.prefetch = m;
++            }
++        }
++        c.pf_threads = (int) env_long(getenv("LLAMA_LOCALAI_MOE_PREFETCH_THREADS"), c.pf_threads, 1, 64);
++        c.pf_bytes   = (size_t) env_long(getenv("LLAMA_LOCALAI_MOE_PREFETCH_MIB"), (long) (c.pf_bytes >> 20), 0, 1 << 20) << 20;
+         return c;
+     }();
+     return c;
+@@ -287,6 +303,168 @@ struct staging {
+     size_t size = 0;
+ };
+ 
++// patches/0084: one slot per expert tensor kind (gate, up, down, ...). While layer l
++// computes, a background reader fills the slot with experts of layer l + 1: all of
++// them, or (auto) as many as the disk reads in the compute time, the ones the layer
++// read most often first. The copy callback of layer l + 1 copies the experts it needs
++// from the slot and reads the others. The slot holds the same file bytes, so the
++// result is the same.
++struct pf_slot {
++    const ggml_tensor * src = nullptr; // the tensor whose experts the slot holds or is reading
++    ggml_backend_buffer_t buf = nullptr;
++    uint8_t * data  = nullptr;
++    size_t    cap   = 0;
++    uint64_t  stride = 0;
++    std::vector<int64_t> pos; // per expert: its offset in data, -1 when not in the slot
++    bool      busy  = false; // a read is queued or running
++    bool      ready = false; // the experts in pos are in data
++};
++
++struct pf_job {
++    pf_slot * slot = nullptr;
++    uint64_t  bytes = 0;
++    std::vector<file_entry>   files;
++    std::vector<staged_piece> pieces;
++};
++
++struct prefetcher {
++    std::mutex mutex;
++    std::condition_variable cv;
++    std::deque<pf_job> queue;
++    std::vector<pf_job> held; // jobs of the next layer, queued once the last tensor of this layer is in
++    std::map<const ggml_tensor *, std::vector<uint32_t>> uses; // per tensor: how often each expert was read
++    std::map<std::string, pf_slot> slots;
++    std::map<const ggml_tensor *, const ggml_tensor *> next_of; // cache of next_tensor()
++    std::unique_ptr<io_pool> pool;
++    std::thread thread;
++    bool stop = false;
++    // stats
++    uint64_t issued = 0, served = 0, waited = 0, bytes = 0, served_bytes = 0, skipped = 0;
++    double   wait_s = 0.0, read_s = 0.0;
++    // what the auto rule learns, on the thread of the copy callback: the compute time
++    // between two layers (from the end of the last upload of layer l to the first of
++    // layer l + 1) and the read speed of the disk
++    double compute_s = 0.0;  // moving average, 0 until measured
++    double read_bps  = 0.0;  // moving average, 0 until measured
++    double last_end  = 0.0;
++    int    last_il   = -1;
++    int    kinds     = 1;    // expert tensors per layer
++    int    cur_kinds = 0;
++    bool   kinds_known = false; // a whole layer went by
++
++    ~prefetcher() {
++        {
++            std::lock_guard<std::mutex> lock(mutex);
++            stop = true;
++        }
++        cv.notify_all();
++        if (thread.joinable()) {
++            thread.join();
++        }
++        if (issued > 0) {
++            LLAMA_LOG_INFO("localai_moe_stream: prefetch: %llu tensors read ahead (%.2f GiB, %.2f s reading), %llu served (%.2f GiB), %llu waited %.2f s, %llu skipped by the auto rule\n",
++                (unsigned long long) issued, bytes / 1073741824.0, read_s, (unsigned long long) served, served_bytes / 1073741824.0,
++                (unsigned long long) waited, wait_s, (unsigned long long) skipped);
++        }
++    }
++
++    void start() {
++        if (!thread.joinable()) {
++            pool   = std::make_unique<io_pool>(cfg().pf_threads);
++            thread = std::thread([this] { loop(); });
++        }
++    }
++
++    void loop() {
++        for (;;) {
++            pf_job job;
++            {
++                std::unique_lock<std::mutex> lock(mutex);
++                cv.wait(lock, [this] { return stop || !queue.empty(); });
++                if (stop) {
++                    return;
++                }
++                job = std::move(queue.front());
++                queue.pop_front();
++            }
++            const auto t0 = std::chrono::steady_clock::now();
++            bool ok = true;
++            try {
++                pool->run(job.files, job.pieces, job.slot->data);
++            } catch (const std::exception & err) {
++                LLAMA_LOG_WARN("localai_moe_stream: prefetch failed, reading on demand: %s\n", err.what());
++                ok = false;
++            }
++            const double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++            {
++                std::lock_guard<std::mutex> lock(mutex);
++                job.slot->busy  = false;
++                job.slot->ready = ok;
++                read_s += dt;
++                if (ok && dt > 0.0) {
++                    note_read(job.bytes, dt);
++                }
++            }
++            cv.notify_all();
++        }
++    }
++
++    void note_read(uint64_t n, double dt) {
++        if (n >= (8u << 20)) {
++            const double bps = n / dt;
++            read_bps = read_bps > 0.0 ? 0.7 * read_bps + 0.3 * bps : bps;
++        }
++    }
++
++    // queues the held reads (a layer may end without its last expert tensor: its
++    // experts were all in the device tier)
++    void release_held() {
++        if (!held.empty()) {
++            for (pf_job & j : held) {
++                queue.push_back(std::move(j));
++            }
++            held.clear();
++            cv.notify_all();
++        }
++    }
++
++    // waits until no read runs into the slot
++    void wait_idle(pf_slot & s, std::unique_lock<std::mutex> & lock) {
++        if (s.busy) {
++            release_held();
++        }
++        cv.wait(lock, [&] { return !s.busy; });
++    }
++
++    // waits for all reads and forgets what the slots hold (the tensors may be freed)
++    void drain() {
++        std::unique_lock<std::mutex> lock(mutex);
++        for (auto & it : slots) {
++            wait_idle(it.second, lock);
++            it.second.src   = nullptr;
++            it.second.ready = false;
++        }
++        next_of.clear();
++        held.clear();
++        uses.clear();
++    }
++};
++
++prefetcher & pf() {
++    static prefetcher p;
++    return p;
++}
++
++// "blk.<il>.<kind>" -> il and kind; false for other names
++bool split_layer_name(const char * name, int & il, std::string & kind) {
++    int n = 0;
++    if (std::sscanf(name, "blk.%d.%n", &il, &n) != 1 || n == 0) {
++        return false;
++    }
++    kind = name + n;
++    return !kind.empty();
++}
++
+ struct stats {
+     uint64_t uploads = 0;
+     uint64_t bytes   = 0;
+@@ -364,6 +542,8 @@ engine & eng() {
+ struct pending_upload {
+     ggml_backend_t backend = nullptr;
+     ggml_tensor * dst = nullptr;
++    const ggml_tensor * src = nullptr; // patches/0084
++    const llama_model * model = nullptr;
+     std::vector<const llama_file *> files;
+     std::vector<read_req> reqs;
+ };
+@@ -380,6 +560,263 @@ int file_index(pending_upload & p, const llama_file * file) {
+     return (int) p.files.size() - 1;
+ }
+ 
++// patches/0084 ---------------------------------------------------------------
++
++// fit_stream turns the read-ahead off when the device tier has no room for the slots
++std::atomic<int64_t> g_pf_bytes{ -1 };
++
++size_t pf_bytes() {
++    const int64_t v = g_pf_bytes.load();
++    return v >= 0 ? (size_t) v : cfg().pf_bytes;
++}
++
++bool prefetch_on() {
++    return cfg().enabled && cfg().prefetch != mode::off && pf_bytes() > 0;
++}
++
++double now_s() {
++    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++// measures the compute between two layers: the time from the end of the last upload
++// of layer l to the first upload of layer l + 1
++void note_layer_start(const pending_upload & p) {
++    int il = 0;
++    std::string kind;
++    if (!split_layer_name(p.src->name, il, kind)) {
++        return;
++    }
++    prefetcher & P = pf();
++    std::lock_guard<std::mutex> lock(P.mutex);
++    if (il == P.last_il) {
++        P.cur_kinds++;
++        P.kinds = std::max(P.kinds, P.cur_kinds);
++        return;
++    }
++    if (P.last_il >= 0) {
++        P.kinds_known = true;
++    }
++    if (P.last_il >= 0 && il > P.last_il && P.last_end > 0.0) {
++        const double c = now_s() - P.last_end;
++        P.compute_s = P.compute_s > 0.0 ? 0.7 * P.compute_s + 0.3 * c : c;
++    }
++    P.last_il   = il;
++    P.cur_kinds = 1;
++}
++
++// the same kind of expert tensor in the next layer that has one, if it is file-backed
++const ggml_tensor * next_tensor(prefetcher & P, const llama_model & model, const ggml_tensor * src) {
++    auto it = P.next_of.find(src);
++    if (it != P.next_of.end()) {
++        return it->second;
++    }
++    const ggml_tensor * next = nullptr;
++    int il = 0;
++    std::string kind;
++    if (split_layer_name(src->name, il, kind)) {
++        for (int d = 1; d <= 4 && next == nullptr; ++d) {
++            const std::string name = "blk." + std::to_string(il + d) + "." + kind;
++            const ggml_tensor * t = model.get_tensor(name.c_str());
++            const llama_moe_cache_source * so = t ? model.moe_cache_source(t) : nullptr;
++            if (so != nullptr && so->file != nullptr && so->stride == t->nb[2]) {
++                next = t;
++            }
++        }
++    }
++    P.next_of[src] = next;
++    return next;
++}
++
++// counts the experts a layer read (the ones it used that are not in the device tier of
++// the cache), to pick what to read ahead next time
++void note_uses(const pending_upload & p, const std::vector<read_req> & reqs) {
++    const uint64_t stride = p.src->nb[2];
++    const int64_t  n      = p.src->ne[2];
++    prefetcher & P = pf();
++    std::lock_guard<std::mutex> lock(P.mutex);
++    std::vector<uint32_t> & u = P.uses[p.src];
++    u.resize(n, 0);
++    for (const read_req & r : reqs) {
++        for (int64_t e = r.dst_off / stride; e < n && (uint64_t) e * stride < r.dst_off + r.size; ++e) {
++            const uint64_t a = std::max<uint64_t>(r.dst_off, e * stride), b = std::min<uint64_t>(r.dst_off + r.size, (e + 1) * stride);
++            if (b - a >= stride / 2) {
++                u[e]++;
++            }
++        }
++    }
++}
++
++// copies the parts of the ranges that the slot holds; returns the parts the caller
++// must read (all of reqs when the slot does not hold src)
++std::vector<read_req> serve_from_slot(const pending_upload & p, const std::vector<read_req> & reqs, uint64_t & bytes, bool & served) {
++    served = false;
++    int il = 0;
++    std::string kind;
++    if (!split_layer_name(p.src->name, il, kind)) {
++        return reqs;
++    }
++    prefetcher & P = pf();
++    std::unique_lock<std::mutex> lock(P.mutex);
++    auto it = P.slots.find(kind);
++    if (it == P.slots.end() || it->second.src != p.src) {
++        return reqs;
++    }
++    pf_slot & s = it->second;
++    if (s.busy) {
++        const auto t0 = std::chrono::steady_clock::now();
++        P.wait_idle(s, lock);
++        P.waited++;
++        P.wait_s += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++    }
++    if (!s.ready || s.src != p.src) {
++        return reqs;
++    }
++    // only this thread queues reads into the slot, so it stays as it is below
++    lock.unlock();
++    const bool host = ggml_backend_buffer_is_host(p.dst->buffer);
++    const uint64_t stride = s.stride;
++    const int64_t  n      = (int64_t) s.pos.size();
++    std::vector<read_req> rest;
++    uint64_t from_slot = 0;
++    for (const read_req & r : reqs) {
++        uint64_t off = r.dst_off;
++        const uint64_t end = r.dst_off + r.size;
++        while (off < end) {
++            const int64_t  e   = (int64_t) (off / stride);
++            const uint64_t seg = std::min<uint64_t>(end, (uint64_t) (e + 1) * stride) - off;
++            if (e < n && s.pos[e] >= 0) {
++                const uint8_t * from = s.data + s.pos[e] + (off - (uint64_t) e * stride);
++                if (host) {
++                    std::memcpy((uint8_t *) p.dst->data + off, from, seg);
++                } else {
++                    ggml_backend_tensor_set_async(p.backend, p.dst, from, off, seg);
++                }
++                from_slot += seg;
++            } else if (!rest.empty() && rest.back().file == r.file && rest.back().dst_off + rest.back().size == off &&
++                       rest.back().file_off + rest.back().size == r.file_off + (off - r.dst_off)) {
++                rest.back().size += seg;
++            } else {
++                rest.push_back({ r.file, r.file_off + (off - r.dst_off), off, seg });
++            }
++            off += seg;
++        }
++    }
++    if (!host && from_slot > 0) {
++        // the slot is refilled right after this
++        ggml_backend_synchronize(p.backend);
++    }
++    bytes += from_slot;
++    lock.lock();
++    if (from_slot > 0) {
++        served = true;
++        P.served++;
++        P.served_bytes += from_slot;
++    }
++    return rest;
++}
++
++// prepares the read of the next layer's tensor of the same kind into the slot; the read
++// starts once the last expert tensor of this layer is in, so that it does not slow the
++// reads of this layer
++void prefetch_next(engine & e, const pending_upload & p) {
++    if (p.model == nullptr) {
++        return;
++    }
++    int il = 0;
++    std::string kind;
++    if (!split_layer_name(p.src->name, il, kind)) {
++        return;
++    }
++    prefetcher & P = pf();
++    P.start();
++    std::unique_lock<std::mutex> lock(P.mutex);
++    const bool last = P.cur_kinds >= P.kinds;
++    const ggml_tensor * next = next_tensor(P, *p.model, p.src);
++    if (next != nullptr) {
++        const uint64_t stride = next->nb[2];
++        const int64_t  n      = next->ne[2];
++        // the slots share LLAMA_LOCALAI_MOE_PREFETCH_MIB; nothing before the number of
++        // expert tensors per layer is known
++        uint64_t budget = P.kinds_known ? std::min<uint64_t>(ggml_nbytes(next), pf_bytes() / std::max(1, P.kinds)) : 0;
++        if (budget > 0 && cfg().prefetch == mode::automatic) {
++            // as much as the disk reads while the layer computes: what is read on top
++            // waits for the disk anyway
++            if (P.compute_s <= 0.0 || P.read_bps <= 0.0) {
++                P.skipped++;
++                budget = 0;
++            } else {
++                budget = std::min<uint64_t>(budget, (uint64_t) (0.9 * P.compute_s * P.read_bps / std::max(1, P.kinds)));
++            }
++        }
++        const int64_t n_pick = (int64_t) (budget / stride);
++        if (n_pick > 0) {
++            // the experts this layer read most often first
++            std::vector<int64_t> order(n);
++            for (int64_t i = 0; i < n; ++i) {
++                order[i] = i;
++            }
++            auto ut = P.uses.find(next);
++            if (ut != P.uses.end() && n_pick < n) {
++                const std::vector<uint32_t> & u = ut->second;
++                std::stable_sort(order.begin(), order.end(), [&](int64_t a, int64_t b) {
++                    return (a < (int64_t) u.size() ? u[a] : 0) > (b < (int64_t) u.size() ? u[b] : 0);
++                });
++            }
++            order.resize(n_pick);
++            std::sort(order.begin(), order.end());
++            const size_t need = (size_t) n_pick * stride;
++
++            pf_slot & s = P.slots[kind];
++            P.wait_idle(s, lock);
++            if (s.cap < need) {
++                ggml_backend_dev_t dev = ggml_backend_get_device(p.backend);
++                ggml_backend_buffer_type_t buft = dev ? ggml_backend_dev_host_buffer_type(dev) : nullptr;
++                if (buft == nullptr) {
++                    buft = ggml_backend_cpu_buffer_type();
++                }
++                ggml_backend_buffer_t b = ggml_backend_buft_alloc_buffer(buft, need);
++                if (b == nullptr) {
++                    LLAMA_LOG_WARN("localai_moe_stream: cannot allocate a %.1f MiB prefetch buffer, reading on demand\n", need / 1048576.0);
++                    return;
++                }
++                if (s.buf != nullptr) {
++                    ggml_backend_buffer_free(s.buf);
++                }
++                s.buf  = b;
++                s.data = (uint8_t *) ggml_backend_buffer_get_base(b);
++                s.cap  = need;
++            }
++            const llama_moe_cache_source * so = p.model->moe_cache_source(next);
++            s.stride = stride;
++            s.pos.assign(n, -1);
++            std::vector<read_req> rr;
++            for (int64_t i = 0; i < n_pick; ++i) {
++                s.pos[order[i]] = (int64_t) (i * stride);
++                rr.push_back({ 0, so->offset + order[i] * stride, i * stride, stride });
++            }
++            pf_job job;
++            job.slot  = &s;
++            job.bytes = need;
++            job.files.push_back(e.entry(so->file));
++            for (const chunk & c : plan_chunks(coalesce(rr), UINT64_MAX, cfg().piece, 1)) {
++                for (staged_piece pc : c.pieces) {
++                    pc.staging_off = pc.dst_off;
++                    job.pieces.push_back(pc);
++                }
++            }
++            s.src   = next;
++            s.ready = false;
++            s.busy  = true;
++            P.held.push_back(std::move(job));
++            P.issued++;
++            P.bytes += need;
++        }
++    }
++    if (last) {
++        P.release_held();
++    }
++}
++
+ } // namespace
+ 
+ bool localai_moe_stream_enabled(void) {
+@@ -411,6 +848,8 @@ bool localai_moe_stream_defer(const llama_model & model, ggml_backend_t backend,
+     }
+     p.backend = backend;
+     p.dst     = dst;
++    p.src     = src;    // patches/0084
++    p.model   = &model;
+     p.reqs.push_back({ file_index(p, source->file), source->offset + offset, offset, size });
+     return true;
+ }
+@@ -454,9 +893,22 @@ void localai_moe_stream_flush(ggml_backend_t backend) {
+     ggml_tensor * dst = p.dst;
+     // the device may still read the destination or the staging buffers of an earlier upload
+     ggml_backend_synchronize(backend);
+-    if (ggml_backend_buffer_is_host(dst->buffer)) {
++    if (prefetch_on()) {
++        note_layer_start(p);
++    }
++    bool served = false;
++    std::vector<read_req> reqs_left;
++    if (prefetch_on()) {
++        note_uses(p, reqs);
++        reqs_left = serve_from_slot(p, reqs, bytes, served); // patches/0084
++    }
++    const std::vector<read_req> & to_read = prefetch_on() ? reqs_left : reqs;
++    const uint64_t slot_bytes = bytes;
++    if (to_read.empty()) {
++        // all copied from the prefetch slot
++    } else if (ggml_backend_buffer_is_host(dst->buffer)) {
+         // the destination is host memory: read straight into it
+-        for (const chunk & c : plan_chunks(reqs, UINT64_MAX, cfg().piece, 1)) {
++        for (const chunk & c : plan_chunks(to_read, UINT64_MAX, cfg().piece, 1)) {
+             std::vector<staged_piece> pieces = c.pieces;
+             for (auto & pc : pieces) {
+                 pc.staging_off = pc.dst_off;
+@@ -465,7 +917,7 @@ void localai_moe_stream_flush(ggml_backend_t backend) {
+         }
+     } else {
+         staging & s = e.stage(ggml_backend_get_device(backend));
+-        const std::vector<chunk> chunks = plan_chunks(reqs, s.size, cfg().piece, direct_align);
++        const std::vector<chunk> chunks = plan_chunks(to_read, s.size, cfg().piece, direct_align);
+         for (size_t i = 0; i < chunks.size(); ++i) {
+             if (i >= 2) {
+                 // the upload of chunk i - 2 reads this buffer
+@@ -495,11 +947,36 @@ void localai_moe_stream_flush(ggml_backend_t backend) {
+     e.st.read_s  += read_s;
+     e.st.total_s += total_s;
+     if (cfg().log) {
+-        LLAMA_LOG_INFO("localai_moe_stream: %s: %.1f MiB in %zu pieces, read %.1f ms, total %.1f ms (%.0f MiB/s)\n",
+-            dst->name, bytes / 1048576.0, n_pieces, read_s * 1e3, total_s * 1e3, total_s > 0 ? bytes / 1048576.0 / total_s : 0.0);
++        LLAMA_LOG_INFO("localai_moe_stream: %s: %.1f MiB in %zu pieces, read %.1f ms, total %.1f ms (%.0f MiB/s)%s\n",
++            dst->name, bytes / 1048576.0, n_pieces, read_s * 1e3, total_s * 1e3, total_s > 0 ? bytes / 1048576.0 / total_s : 0.0,
++            served ? (", " + std::to_string((int) (slot_bytes / 1048576)) + " MiB from the prefetch slot").c_str() : "");
++    }
++    if (prefetch_on()) {
++        if (read_s > 0.0) {
++            std::lock_guard<std::mutex> l(pf().mutex);
++            pf().note_read(bytes - slot_bytes, read_s);
++        }
++        prefetch_next(e, p); // patches/0084
++        pf().last_end = now_s();
+     }
+     p.reqs.clear();
+     p.files.clear();
+     p.dst = nullptr;
++    p.src = nullptr;
++    p.model = nullptr;
+     p.backend = nullptr;
+ }
++
++size_t localai_moe_stream_prefetch_bytes(void) {
++    return prefetch_on() ? pf_bytes() : 0;
++}
++
++void localai_moe_stream_set_prefetch_bytes(size_t n) {
++    g_pf_bytes.store((int64_t) n);
++}
++
++void localai_moe_stream_drain(void) {
++    if (prefetch_on()) {
++        pf().drain();
++    }
++}
+diff --git a/src/localai-moe-stream.h b/src/localai-moe-stream.h
+index 641ce3121..818674fc8 100644
+--- a/src/localai-moe-stream.h
++++ b/src/localai-moe-stream.h
+@@ -45,3 +45,13 @@ bool localai_moe_stream_defer(const llama_model & model, ggml_backend_t backend,
+ // Reads the ranges taken by localai_moe_stream_defer() since the last flush
+ // and queues their upload on backend. Returns once the uploads are queued.
+ void localai_moe_stream_flush(ggml_backend_t backend);
++
++// patches/0084: waits for the reads of the next layer's experts and forgets the
++// prefetch slots. Called when a context is freed: the model may go next.
++// Switch: LLAMA_LOCALAI_MOE_PREFETCH (auto|on|off).
++void localai_moe_stream_drain(void);
++
++// patches/0084: the memory the prefetch slots may take (LLAMA_LOCALAI_MOE_PREFETCH_MIB),
++// 0 when the read-ahead is off. fit_stream takes it from the tiers of the MoE cache.
++LLAMA_API size_t localai_moe_stream_prefetch_bytes(void);
++LLAMA_API void   localai_moe_stream_set_prefetch_bytes(size_t n);

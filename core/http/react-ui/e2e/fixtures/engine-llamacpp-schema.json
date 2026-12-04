@@ -2068,6 +2068,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_STREAM",
       "hardware": "Any GPU, for mixture-of-experts models that run partly from disk"
+    },
+    {
+      "key": "localai_moe_prefetch",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_prefetch",
+      "type": "bool",
+      "default": "auto",
+      "doc": "While a layer of a streamed MoE model reads a prompt, the experts of the next layer that it used most are read from the disk, as many as the disk reads in that time, into 384 MiB of host memory taken from the device tier. On GB10, Jetson Thor and a 16 GB Apple M4, prompts read from the disk or under the memory fit ran 1.09x to 1.20x faster, and 0.99x to 1.06x with the model in the page cache, with the same output and decode within 2%. Auto reads ahead when the timing pays; true reads ahead always; false reads on demand.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_PREFETCH",
+      "hardware": "Any GPU, for mixture-of-experts models that run partly from disk"
     }
   ],
   "groups": [
@@ -2438,6 +2451,7 @@
         "localai_mmq_few_start": null,
         "localai_mmq_stream_k_order": null,
         "localai_moe_group_small": null,
+        "localai_moe_prefetch": null,
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
         "localai_rdna35_fa_wmma_nogqa": null,
@@ -2463,6 +2477,7 @@
         "localai_mmq_few_start": false,
         "localai_mmq_stream_k_order": false,
         "localai_moe_group_small": false,
+        "localai_moe_prefetch": false,
         "localai_moe_stream": false,
         "localai_pdl_stage": false,
         "localai_rdna35_fa_wmma_nogqa": false,

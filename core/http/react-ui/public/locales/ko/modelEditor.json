@@ -148,6 +148,7 @@
             "options_localai_metal_moe_fewrow": "Apple에서 더 빠른 mixture-of-experts 모델",
             "options_localai_metal_fa_gqa": "Apple에서 긴 대화의 답변 가속",
             "options_localai_moe_stream": "메모리에 다 안 들어가는 모델의 프롬프트 가속",
+            "options_localai_moe_prefetch": "메모리에 다 안 들어가는 모델의 다음 전문가 미리 읽기",
             "options_spec_adaptive": "적응형 초안 길이(이전 옵션)",
             "options_spec_mode": "초안 길이"
         },
@@ -615,7 +616,8 @@
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE처럼 그룹 쿼리 어텐션(GQA)이 없는 모델은 프롬프트 어텐션을 WMMA 플래시 어텐션 커널에서 실행합니다. Strix Halo에서 OLMoE의 프롬프트 처리가 2~6% 빨라집니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 전문가를 쓰는 MoE 모델: 같은 전문가로 보내진 8~31개 토큰이 그 가중치를 한 번만 읽어 공유합니다. OLMoE는 8~16개 시퀀스에서 1.5~1.7배 빠르게 디코드했습니다.",
             "options_localai_metal_fa_gqa": "디코드 어텐션이 KV가 4096 토큰 이상일 때 GQA 그룹의 모든 쿼리 헤드를 위해 각 K/V 요소를 한 번만 읽습니다. 32K 컨텍스트에서 최대 1.10배 빠릅니다.",
-            "options_localai_moe_stream": "MoE 모델이 메모리에 들어가지 않으면 전문가 가중치는 모델 파일에 남고 MoE 캐시가 사용 중인 것을 보관합니다. 프롬프트는 페이지 폴트를 하나씩 기다리는 대신 여러 스레드로 4096 토큰마다 각 전문가를 한 번 읽습니다. GB10에서 프롬프트는 매핑에서 CPU로 전문가를 계산할 때보다 1.6~1.7배, 끈 상태보다 2.5~5배 빨랐고, 출력은 같았으며 최대 RAM 사용량은 절반이었습니다. 끄면 이전처럼 전체 매핑을 스트리밍합니다."
+            "options_localai_moe_stream": "MoE 모델이 메모리에 들어가지 않으면 전문가 가중치는 모델 파일에 남고 MoE 캐시가 사용 중인 것을 보관합니다. 프롬프트는 페이지 폴트를 하나씩 기다리는 대신 여러 스레드로 4096 토큰마다 각 전문가를 한 번 읽습니다. GB10에서 프롬프트는 매핑에서 CPU로 전문가를 계산할 때보다 1.6~1.7배, 끈 상태보다 2.5~5배 빨랐고, 출력은 같았으며 최대 RAM 사용량은 절반이었습니다. 끄면 이전처럼 전체 매핑을 스트리밍합니다.",
+            "options_localai_moe_prefetch": "일부를 디스크에서 실행하는 MoE 모델의 한 레이어가 프롬프트를 읽는 동안, 다음 레이어가 가장 많이 쓴 전문가를 그 시간에 디스크가 읽을 수 있는 만큼 MoE 캐시의 디바이스 계층에서 떼어 낸 384 MiB 호스트 메모리로 미리 읽습니다. GB10, Jetson Thor, 16 GB Apple M4에서 디스크에서 읽는 프롬프트는 1.09배에서 1.20배 빨랐고, 모델이 페이지 캐시에 있을 때는 0.99배에서 1.06배였으며, 출력은 같고 생성 속도는 2% 이내였습니다. 끄면 레이어가 필요할 때 각 전문가를 읽습니다."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "긴 프롬프트에 조금 더 일찍 답하기 시작하며, 자동은 NVIDIA GB10(DGX Spark)에서만 사용합니다. 결과가 아주 조금 달라질 수 있으니 사용하지 않을 때와 똑같아야 하면 끄세요.",
@@ -633,6 +635,7 @@
             "options_localai_metal_moe_fewrow": "Q8_0 형식의 mixture-of-experts 모델이 Apple GPU에서 많은 요청에 더 빨리 답합니다.",
             "options_localai_metal_fa_gqa": "Apple GPU에서 대화나 문서가 길어졌을 때 답변이 더 빨리 작성됩니다.",
             "options_localai_moe_stream": "일부를 디스크에서 실행하는 mixture-of-experts 모델이 프롬프트를 더 일찍 읽고 메모리를 덜 씁니다.",
+            "options_localai_moe_prefetch": "일부를 디스크에서 실행하는 mixture-of-experts 모델이 같은 메모리로 프롬프트를 더 일찍 읽습니다.",
             "options_fit_stream": "모델이 시스템 메모리에 들어가지 않을 때의 동작입니다. 자동은 모델이 메모리에 들어가지 않을 때만 SSD에서 전문가를 읽습니다. 켜기는 항상 SSD에서 읽습니다. 끄기는 SSD에서 읽는 대신 그런 모델의 로드를 명확한 오류와 함께 거부합니다. 인스턴스 전체의 기본값은 환경 변수 LOCALAI_FIT_STREAM이며, 이 설정이 우선합니다. 스트리밍은 SSD에서 읽기만 하고 쓰지는 않습니다."
         },
         "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다.",

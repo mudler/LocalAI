@@ -148,6 +148,7 @@
             "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle schneller auf Apple",
             "options_localai_metal_fa_gqa": "Schnellere Antworten in langen Chats auf Apple",
             "options_localai_moe_stream": "Schnellere Prompts bei zu großen Modellen",
+            "options_localai_moe_prefetch": "Nächste Experten früher lesen bei zu großen Modellen",
             "options_spec_adaptive": "Adaptive Entwurfslänge (ältere Option)",
             "options_spec_mode": "Entwurfslänge"
         },
@@ -615,7 +616,8 @@
             "options_localai_rdna35_fa_wmma_nogqa": "Modelle ohne Grouped-Query-Attention, etwa OLMoE, führen die Prompt-Attention auf dem WMMA-Flash-Attention-Kernel aus. Prompt-Verarbeitung für OLMoE auf Strix Halo 2 bis 6 % schneller.",
             "options_localai_metal_moe_fewrow": "MoE-Modelle mit Q8_0-Experten: 8 bis 31 Tokens, die zum selben Experten geleitet werden, teilen sich ein Lesen seiner Gewichte. OLMoE dekodierte bei 8 bis 16 Sequenzen 1,5- bis 1,7-mal schneller.",
             "options_localai_metal_fa_gqa": "Die Decode-Attention liest jedes K/V-Element einmal für alle Query-Heads einer GQA-Gruppe, ab einem KV von 4096 Tokens. Bis zu 1,10-mal schneller bei 32K Kontext.",
-            "options_localai_moe_stream": "Passt ein MoE-Modell nicht in den Speicher, bleiben seine Experten in der Modelldatei und der MoE-Cache hält die benutzten. Prompts lesen jeden Experten einmal pro 4096 Token mit mehreren Threads statt einen Page Fault nach dem anderen. Auf GB10 liefen Prompts 1,6- bis 1,7-mal schneller als mit den Experten auf der CPU aus der Abbildung und 2,5- bis 5-mal schneller als mit Aus, bei gleicher Ausgabe und halbem RAM-Spitzenverbrauch. Aus streamt wie bisher die ganze Abbildung."
+            "options_localai_moe_stream": "Passt ein MoE-Modell nicht in den Speicher, bleiben seine Experten in der Modelldatei und der MoE-Cache hält die benutzten. Prompts lesen jeden Experten einmal pro 4096 Token mit mehreren Threads statt einen Page Fault nach dem anderen. Auf GB10 liefen Prompts 1,6- bis 1,7-mal schneller als mit den Experten auf der CPU aus der Abbildung und 2,5- bis 5-mal schneller als mit Aus, bei gleicher Ausgabe und halbem RAM-Spitzenverbrauch. Aus streamt wie bisher die ganze Abbildung.",
+            "options_localai_moe_prefetch": "Während eine Schicht eines MoE-Modells, das teils von der Festplatte läuft, einen Prompt liest, werden die Experten der nächsten Schicht, die sie am meisten nutzte, von der Festplatte gelesen, so viele wie die Festplatte in dieser Zeit schafft, in 384 MiB Hostspeicher aus der Geräteebene des MoE-Caches. Auf GB10, Jetson Thor und einem Apple M4 mit 16 GB liefen Prompts von der Festplatte 1,09x bis 1,20x schneller und mit dem Modell im Page Cache 0,99x bis 1,06x, mit derselben Ausgabe und der Generierung innerhalb von 2 %. Aus liest jeden Experten, wenn die Schicht ihn braucht."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Bei langen Prompts beginnt die Antwort etwas früher; Automatisch nutzt dies nur auf NVIDIA GB10 (DGX Spark). Ausschalten, wenn die Ergebnisse genau wie ohne sein müssen, denn sie können minimal abweichen.",
@@ -633,6 +635,7 @@
             "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle im Format Q8_0 beantworten auf Apple-GPUs viele Anfragen gleichzeitig schneller.",
             "options_localai_metal_fa_gqa": "Auf Apple-GPUs werden Antworten schneller, sobald Chat oder Dokument lang sind.",
             "options_localai_moe_stream": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher und brauchen weniger Speicher.",
+            "options_localai_moe_prefetch": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher, im selben Speicher.",
             "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."
         },
         "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung.",

@@ -184,6 +184,7 @@
             "options_localai_metal_moe_fewrow": "Apple'da daha hızlı mixture-of-experts modelleri",
             "options_localai_metal_fa_gqa": "Apple'da uzun sohbetlerde daha hızlı yanıtlar",
             "options_localai_moe_stream": "Belleğe sığmayan modellerde hızlı istemler",
+            "options_localai_moe_prefetch": "Belleğe sığmayan modellerde sonraki uzmanları erken oku",
             "options_spec_adaptive": "Uyarlanabilir uzunluk (eski seçenek)",
             "options_spec_mode": "Taslak uzunluğu"
         },
@@ -651,7 +652,8 @@
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE gibi gruplanmış sorgu dikkati (GQA) olmayan modeller, istem dikkatini WMMA flash attention çekirdeğinde çalıştırır. Strix Halo'da OLMoE için istem işleme %2 ile %6 arasında daha hızlı.",
             "options_localai_metal_moe_fewrow": "Q8_0 uzmanlı MoE modelleri: aynı uzmana yönlendirilen 8 ila 31 token, ağırlıklarının tek bir okumasını paylaşır. OLMoE, 8 ila 16 dizide 1,5 ila 1,7 kat daha hızlı çözümledi.",
             "options_localai_metal_fa_gqa": "Çözümleme dikkati, 4096 tokenlık KV'den itibaren her K/V öğesini bir GQA grubunun tüm sorgu başlıkları için bir kez okur. 32K bağlamda 1,10 kata kadar daha hızlı.",
-            "options_localai_moe_stream": "Bir MoE modeli belleğe sığmadığında uzmanları model dosyasında kalır ve MoE önbelleği kullanılanları tutar. İstemler her uzmanı 4096 tokende bir kez, tek tek sayfa hatası yerine birkaç iş parçacığıyla okur. GB10'da istemler, uzmanların eşlemeden CPU'da çalıştığı duruma göre 1,6 ila 1,7 kat, kapalıya göre 2,5 ila 5 kat daha hızlı çalıştı; çıktı aynı kaldı, en yüksek RAM kullanımı yarıya indi. Kapalı, önceki gibi tüm eşlemeyi okur."
+            "options_localai_moe_stream": "Bir MoE modeli belleğe sığmadığında uzmanları model dosyasında kalır ve MoE önbelleği kullanılanları tutar. İstemler her uzmanı 4096 tokende bir kez, tek tek sayfa hatası yerine birkaç iş parçacığıyla okur. GB10'da istemler, uzmanların eşlemeden CPU'da çalıştığı duruma göre 1,6 ila 1,7 kat, kapalıya göre 2,5 ila 5 kat daha hızlı çalıştı; çıktı aynı kaldı, en yüksek RAM kullanımı yarıya indi. Kapalı, önceki gibi tüm eşlemeyi okur.",
+            "options_localai_moe_prefetch": "Kısmen diskten çalışan bir MoE modelinin bir katmanı istemi okurken, sonraki katmanın en çok kullandığı uzmanlar, diskin o sürede okuyabildiği kadar, MoE önbelleğinin cihaz katmanından alınan 384 MiB ana bellek alanına diskten okunur. GB10, Jetson Thor ve 16 GB Apple M4 üzerinde diskten okunan istemler 1,09x ile 1,20x daha hızlı, model sayfa önbelleğindeyken 0,99x ile 1,06x oldu; çıktı aynı, üretim hızı %2 içinde. Kapalı, her uzmanı katman ihtiyaç duyduğunda okur."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Model uzun istemlere biraz daha erken yanıt vermeye başlar; Otomatik bunu yalnızca NVIDIA GB10 (DGX Spark) üzerinde kullanır. Sonuçlar çok az değişebildiği için, onsuz halle birebir aynı olmaları gerekiyorsa kapatın.",
@@ -669,6 +671,7 @@
             "options_localai_metal_moe_fewrow": "Q8_0 biçimindeki mixture-of-experts modelleri Apple GPU'larda çok sayıda isteği daha hızlı yanıtlar.",
             "options_localai_metal_fa_gqa": "Apple GPU'larda sohbet veya belge uzadığında yanıtlar daha hızlı yazılır.",
             "options_localai_moe_stream": "Kısmen diskten çalışan mixture-of-experts modelleri istemleri daha erken okur ve daha az bellek kullanır.",
+            "options_localai_moe_prefetch": "Kısmen diskten çalışan mixture-of-experts modelleri istemleri aynı bellekle daha erken okur.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
         },
         "hardware": "Yalnızca {{hardware}} üzerinde değişiklik yapar. Başka yerde bu ayar hiçbir şey yapmaz.",

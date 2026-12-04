@@ -81,6 +81,7 @@ decides that a model does not fit and streams it.
 |---|---|---|---|---|
 | `fit_stream` | model option, or `LOCALAI_FIT_STREAM` for the whole instance | `auto`, `on`, `off` | `auto` | `auto` streams a model that does not fit. `on` always streams. `off` refuses to load a model that does not fit. |
 | `localai_moe_stream` | model option, or `LLAMA_LOCALAI_MOE_STREAM` | `true`, `false` | `true` | The MoE streaming engine: the prompt reader, and the tier sizes that `fit_stream` picks. `false` streams the whole model file through the memory mapping, as before. |
+| `localai_moe_prefetch` | model option, or `LLAMA_LOCALAI_MOE_PREFETCH` | `true`, `false` | auto | While one layer reads a prompt, read the experts of the next layer that it used most. `fit_stream` takes the 384 MiB it uses from the device tier. Auto reads ahead when the disk can do it in the time the layer computes; `false` reads each expert when the layer needs it. |
 | `moe_cache_mib` | model option | MiB | set by `fit_stream` | Size of the device tier. |
 | `moe_cache_host_mib` | model option | MiB | set by `fit_stream` | Size of the host tier. When you set it, `fit_stream` does not size the tiers. |
 
@@ -155,6 +156,21 @@ The streaming columns use a prompt batch of 4096 tokens. On the Mac mini, the
 When `fit_stream` picks the tiers by itself under a small budget, the tiers can
 be smaller than in this table, and the speed is lower.
 
+The read-ahead of the next layer (`localai_moe_prefetch`) adds to this. On the
+Mac mini, with the same memory and a prompt batch of 1024 tokens, prompts ran
+at 71.0 / 70.6 tokens per second with it (a 3712 MiB device tier and 384 MiB
+for the read-ahead) and at 61.8 / 58.6 without it (a 4096 MiB device tier).
+With a prompt batch of 4096 tokens: 83.8 / 83.9 against 76.0 / 74.2. With
+direct I/O it was 1.09x to 1.10x faster on the DGX Spark and 1.14x to 1.19x
+on the Jetson AGX Thor, and 1.11x to 1.16x under `fit_stream` with a 24 GiB
+budget on both. With the model in the page cache it was 0.99x to 1.06x.
+Generation ran within 2% of the speed without it, and the text was the same.
+
+Under `fit_stream` the read-ahead does not add memory: the 384 MiB come out
+of the device tier. On the DGX Spark and the Thor they are pinned host
+memory, so the process RSS grows by 0.4 GiB while the GPU memory drops by the
+same amount. With tiers set by hand (`moe_cache_mib`), the 384 MiB come on top.
+
 ## Limits
 
 - MoE streaming needs a GPU. On a host without a GPU, `fit_stream` streams the
@@ -163,7 +179,9 @@ be smaller than in this table, and the speed is lower.
   device, a draft model or MTP. Such a model streams through the memory
   mapping.
 - Generation reads the missing experts when it needs them, and waits for the
-  read. It does not read the experts of the next layer ahead.
+  read. Only prompts read the experts of the next layer ahead, and only the
+  ones that the layer used most in earlier prompt batches: the router of the
+  next layer has not run yet.
 - An expert can be in the host tier and the device tier at the same time.
 - The Metal backend uses the same code as the other GPUs. It has no special
   read path.
