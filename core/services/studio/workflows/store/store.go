@@ -117,9 +117,7 @@ type Store interface {
 }
 
 func utc(t time.Time) time.Time {
-	if t.IsZero() {
-		return t
-	}
+	// PostgreSQL can return even the zero instant with a non-UTC location.
 	return t.UTC()
 }
 
