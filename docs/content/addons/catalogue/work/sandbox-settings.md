@@ -209,6 +209,8 @@ Other tools that download during a build may read the proxy variables of the ima
 
 **Shared state.** The list is part of the owner's host policy: every frontend reads it from the owner each time it needs it, and only an administrator can change it. One change can set both `sandbox_custom_profiles` and the access rules in `sandbox_profiles`. When a frontend cannot read the list, it offers no custom profile, commands run in `base`, and the chat shows `base` with the reason.
 
+**Upgrade first.** This release of the Sandbox needs a LocalAI with add-on feature level 22: an older LocalAI refuses to install it. When you run several frontends, upgrade every one of them before you first set `sandbox_custom_profiles`. A frontend that is not yet upgraded cannot read the owner's host policy once the key is set, so its network rules for commands, its tool provider pins and its sandbox profile policy fail closed.
+
 A LocalAI older than the release that added this key cannot read the host settings document once the key is set. Setting the list to `[]` does not undo this: the document also keeps the earlier states of the policy, for the replay of repeated writes. If you may need to downgrade, copy the host settings document before you first set this key. Restoring that copy also reverts every other owner setting changed since the copy.
 
 ### Network access
