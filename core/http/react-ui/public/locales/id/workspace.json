@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "Muat lebih banyak",
     "previewFailed": "Pratinjau penghapusan tidak dapat dimuat.",
-    "empty": "Tempat sampah kosong.",
+    "empty": "Tidak ada item untuk dipulihkan.",
+    "nothingToPurge": "Tidak ada yang perlu dihapus secara permanen.",
     "restore": "Pulihkan",
     "emptyAll": "Kosongkan tempat sampah",
     "purge": "Hapus permanen",

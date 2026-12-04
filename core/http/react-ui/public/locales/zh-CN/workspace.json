@@ -21,7 +21,8 @@
   "trash": {
     "loadMore": "加载更多",
     "previewFailed": "无法加载删除预览。",
-    "empty": "回收站是空的。",
+    "empty": "没有可还原的项目。",
+    "nothingToPurge": "没有可永久删除的项目。",
     "restore": "恢复",
     "emptyAll": "清空回收站",
     "purge": "永久删除",

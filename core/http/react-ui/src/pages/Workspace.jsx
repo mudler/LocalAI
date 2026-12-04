@@ -124,7 +124,7 @@ function TrashList({ ws, t, onPurge }) {
           {!page.loaded ? (page.loading && t('common:status.loading')) : empty ? t('trash.empty')
             : ws.trashCount != null && t('tabs.trashCount', { count: ws.trashCount })}
         </p>
-        <Button variant="danger" size="sm" icon="trash" data-testid="ws-empty-trash" disabled={empty} onClick={() => onPurge({ all: true })}>
+        <Button variant="danger" size="sm" icon="trash" data-testid="ws-empty-trash" onClick={() => onPurge({ all: true })}>
           {t('trash.emptyAll')}
         </Button>
       </div>
@@ -181,17 +181,19 @@ function PurgeDialog({ target, t, onConfirm, onCancel }) {
     return () => { live = false }
   }, [rev, attempt, t])
 
+  // Undoing a creation can leave purgeable nodes without a restorable entry.
+  const canPurge = preview && (preview.files > 0 || preview.folders > 0)
   const message = error ? <>
     <p role="alert">{error.message}</p>
     <Button size="sm" onClick={() => { setError(null); setAttempt(n => n + 1) }}>{t('common:actions.retry')}</Button>
-  </> : !preview ? <span role="status">{t('common:status.loading')}</span> : target.all
+  </> : !preview ? <span role="status">{t('common:status.loading')}</span> : !canPurge ? t('trash.nothingToPurge') : target.all
     ? t('trash.confirmAll.message', { what: whatText(preview, t) })
     : t('trash.confirmOne.message', { path: target.entry.paths.join(', '), what: whatText(preview, t) })
 
   return <ConfirmDialog open danger
     title={target.all ? t('trash.confirmAll.title') : t('trash.confirmOne.title')}
     confirmLabel={target.all ? t('trash.emptyAll') : t('trash.purge')}
-    message={message} confirmDisabled={!preview || !!error} onConfirm={onConfirm} onCancel={onCancel}
+    message={message} confirmDisabled={!canPurge || !!error} onConfirm={onConfirm} onCancel={onCancel}
   />
 }
 

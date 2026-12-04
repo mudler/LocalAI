@@ -21,7 +21,8 @@
   "trash": {
     "loadMore": "Daha fazla yükle",
     "previewFailed": "Silme önizlemesi yüklenemedi.",
-    "empty": "Çöp Kutusu boş.",
+    "empty": "Geri yüklenecek öğe yok.",
+    "nothingToPurge": "Kalıcı olarak silinecek öğe yok.",
     "restore": "Geri yükle",
     "emptyAll": "Çöp Kutusu'nu boşalt",
     "purge": "Kalıcı olarak sil",

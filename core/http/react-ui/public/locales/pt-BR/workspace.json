@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "Carregar mais",
     "previewFailed": "Não foi possível carregar a prévia da exclusão.",
-    "empty": "A lixeira está vazia.",
+    "empty": "Não há itens para restaurar.",
+    "nothingToPurge": "Não há nada para excluir permanentemente.",
     "restore": "Restaurar",
     "emptyAll": "Esvaziar a lixeira",
     "purge": "Excluir permanentemente",

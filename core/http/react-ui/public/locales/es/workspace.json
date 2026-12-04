@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "Cargar más",
     "previewFailed": "No se pudo cargar la vista previa de la eliminación.",
-    "empty": "La papelera está vacía.",
+    "empty": "No hay elementos para restaurar.",
+    "nothingToPurge": "No hay nada que eliminar permanentemente.",
     "restore": "Restaurar",
     "emptyAll": "Vaciar la papelera",
     "purge": "Eliminar definitivamente",

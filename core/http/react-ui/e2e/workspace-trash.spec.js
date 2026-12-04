@@ -63,7 +63,7 @@ test.describe('Deleting from the Trash for good', () => {
     await expect(page.getByTestId('ws-row').filter({ hasText: kept })).toBeVisible()
   })
 
-  test('empties the whole Trash, counts it first, and then disables the button', async ({ page }) => {
+  test('previews the whole Trash before emptying it', async ({ page }) => {
     const stamp = Date.now()
     for (const [i, body] of ['aa', 'bbbb'].entries()) {
       const name = `bulk-${stamp}-${i}.txt`
@@ -81,8 +81,8 @@ test.describe('Deleting from the Trash for good', () => {
     await dialog.getByRole('button', { name: 'Empty Trash' }).click()
 
     await expect(trashRows(page)).toHaveCount(0)
-    await expect(page.getByTestId('ws-trash-summary')).toHaveText('The Trash is empty.')
-    await expect(empty).toBeDisabled()
+    await expect(page.getByTestId('ws-trash-summary')).toHaveText('No items to restore.')
+    await expect(empty).toBeEnabled()
     await expect(page.getByTestId('ws-trash-done')).toContainText('Deleted permanently:')
     // Nothing comes back after a reload: not in the Trash, not in Files. The
     // Trash itself is the one of the test server's single user, which the

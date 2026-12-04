@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "더 보기",
     "previewFailed": "삭제 미리보기를 불러올 수 없습니다.",
-    "empty": "휴지통이 비어 있습니다.",
+    "empty": "복원할 항목이 없습니다.",
+    "nothingToPurge": "영구적으로 삭제할 항목이 없습니다.",
     "restore": "복원",
     "emptyAll": "휴지통 비우기",
     "purge": "영구 삭제",

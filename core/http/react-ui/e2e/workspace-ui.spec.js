@@ -75,6 +75,40 @@ test.describe('Files page with a stubbed API', () => {
     await expect(confirm).toBeEnabled()
   })
 
+  test('an empty entries page can preview and purge zero-byte tombstones on demand', async ({ page }) => {
+    let files = 1, previews = 0, deletes = 0
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
+    await page.route('**/files/trash/preview*', route => {
+      expect(new URL(route.request().url()).search).toBe('')
+      previews++
+      return route.fulfill({ json: { files, folders: 0, bytes: 0 } })
+    })
+    await page.route('**/files/trash', route => {
+      expect(route.request().method()).toBe('DELETE')
+      deletes++
+      files = 0
+      return route.fulfill({ json: { files: 1, folders: 0, bytes: 0 } })
+    })
+    await page.goto('/app/files')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await expect(page.getByTestId('ws-trash-summary')).toHaveText('No items to restore.')
+    expect(previews).toBe(0)
+    const open = page.getByTestId('ws-empty-trash')
+    await expect(open).toBeEnabled()
+    await open.click()
+    const dialog = page.getByRole('alertdialog')
+    const confirm = dialog.getByRole('button', { name: 'Empty Trash' })
+    await expect(dialog).toContainText('1 file, 0 B')
+    expect(deletes).toBe(0)
+    await confirm.click()
+    await expect(page.getByTestId('ws-trash-done')).toBeVisible()
+    expect(previews).toBe(1)
+    await open.click()
+    await expect(dialog).toContainText('Nothing to delete permanently.')
+    await expect(confirm).toBeDisabled()
+    expect(deletes).toBe(1)
+  })
+
   test('a late Trash page cannot replace the page opened after a tab switch', async ({ page }) => {
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     await page.route('**/files/trash/count', route => route.fulfill({ json: { count: 40 } }))

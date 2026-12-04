@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "Charger plus",
     "previewFailed": "Impossible de charger l’aperçu de la suppression.",
-    "empty": "La corbeille est vide.",
+    "empty": "Aucun élément à restaurer.",
+    "nothingToPurge": "Aucun élément à supprimer définitivement.",
     "restore": "Restaurer",
     "emptyAll": "Vider la corbeille",
     "purge": "Supprimer définitivement",

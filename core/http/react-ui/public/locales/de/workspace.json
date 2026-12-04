@@ -703,7 +703,8 @@
   "trash": {
     "loadMore": "Mehr laden",
     "previewFailed": "Die Löschvorschau konnte nicht geladen werden.",
-    "empty": "Der Papierkorb ist leer.",
+    "empty": "Keine Elemente zum Wiederherstellen.",
+    "nothingToPurge": "Keine Elemente zum endgültigen Löschen.",
     "restore": "Wiederherstellen",
     "emptyAll": "Papierkorb leeren",
     "purge": "Endgültig löschen",

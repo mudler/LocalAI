@@ -21,7 +21,8 @@
   "trash": {
     "loadMore": "Load more",
     "previewFailed": "Could not read the deletion preview.",
-    "empty": "The Trash is empty.",
+    "empty": "No items to restore.",
+    "nothingToPurge": "Nothing to delete permanently.",
     "restore": "Restore",
     "emptyAll": "Empty Trash",
     "purge": "Delete permanently",
