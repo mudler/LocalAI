@@ -125,6 +125,7 @@ func waitNoProcs(needle string) {
 // customImage is the guest image plus one layer with a marker file, as an
 // administrator's image built FROM it, in a new OCI layout.
 func customImage(base string) string {
+	GinkgoHelper()
 	_, load, err := ociimage.Resolve(bg(), base)
 	Expect(err).ToNot(HaveOccurred())
 	img, err := load()
