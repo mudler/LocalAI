@@ -108,6 +108,8 @@ type p2pNet struct {
 	clusterSubs []messaging.Subscription
 	// owner caches which frontend runs the identity of this one.
 	owner p2pOwnerCache
+	// owned is the identity this frontend is recorded to run.
+	owned atomic.Pointer[p2pnet.ID]
 	// waitingForIdentity is set while another frontend holds the identity.
 	waitingForIdentity bool
 }
@@ -417,18 +419,15 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 	if err != nil {
 		return nil, mode, err
 	}
-	pc, gate, err := p2pHostConfig(mode, s, idPath, appCfg.P2PRelayOverrides)
-	if err != nil {
-		return nil, mode, err
-	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(appContext(appCfg)))
 	// Take the lock of the identity before the host starts: a host that
 	// starts announces itself on the DHT and the relays at once, and two
 	// hosts of one identity answer for each other.
 	var id heldIdentity
+	kept := false
 	if held != nil {
 		if p, perr := p2pnet.IdentityPeerID(idPath); perr == nil && p == held.peer {
-			id, held = *held, nil
+			id, held, kept = *held, nil, true
 		} else {
 			// Another key: release before the lock of the new one is taken.
 			n.releaseIdentity(held)
@@ -440,8 +439,19 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 			cancel()
 			return nil, mode, &identityLockError{err}
 		}
+		// Before the host configuration, which reads the relays.
+		if id.lock != nil {
+			n.adoptRelays(id.peer)
+			s.Relays = slices.Clone(appCfg.P2P.Relays)
+		}
 	}
 	idLock, peerID := id.lock, id.peer
+	pc, gate, err := p2pHostConfig(mode, s, idPath, appCfg.P2PRelayOverrides)
+	if err != nil {
+		n.releaseIdentity(&id)
+		cancel()
+		return nil, mode, err
+	}
 	host, err := n.newHost(ctx, pc)
 	if err != nil {
 		n.releaseIdentity(&id)
@@ -469,7 +479,7 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
 	}
-	rt.peer = peerID
+	rt.peer, rt.kept = peerID, kept
 	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
 		rt.openCarriers = pc.StaticRelays
 	}
@@ -1240,7 +1250,12 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 		return err
 	}
 	cfg := a.ApplicationConfig()
+	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, relays)
 	cfg.P2P.Relays = slices.Clone(relays)
+	// Only a change: an empty list that was always empty records nothing.
+	if changed {
+		a.recordRelays(relays)
+	}
 	if cfg.DynamicConfigsDir == "" {
 		return nil
 	}

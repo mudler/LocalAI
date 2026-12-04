@@ -49,7 +49,7 @@ var instanceSettingReasons = map[string]string{
 	"vram_persistent_cache":             "a cache on this host's disk",
 	"collections_db_path":               "a path on this host's disk",
 	"mitm_listen":                       "the address of a listener on this host",
-	"p2p_relays":                        "the relay manager of each frontend's P2P host probes and saves this list",
+	"p2p_relays":                        "the relay manager of each frontend's P2P host probes and saves this list; a shared peer identity takes it to the frontend that takes it over",
 	"p2p_relay_paired":                  "follows p2p_relays, which each frontend keeps",
 	"p2p_relay_mode":                    "whether this host serves as a relay depends on its own reachability and bandwidth",
 	"p2p_relay_rate_limit":              "the bandwidth this host gives to its relay",

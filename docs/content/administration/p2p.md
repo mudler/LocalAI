@@ -504,6 +504,14 @@ Nothing needs to be configured for this:
   the sign-in devices of that user.
 - The frontend that runs P2P keeps the identity when its host restarts after a
   change of settings.
+- The relays go with the identity. The frontend that runs P2P records its
+  `p2p_relays` list (addresses and labels, no secret) in the database, and a
+  frontend that takes the identity over uses that list and saves it as its own,
+  an empty list included once relays were removed. A change of `p2p_relays` on a
+  frontend that does not run P2P is replaced at the next takeover: change relays
+  on the **Relays** page, which any frontend forwards. A frontend started with a
+  relay override from its flags or environment uses the override and records
+  nothing.
 - The relay pass of an invite and the counts of wrong invite codes and device
   credentials are kept in the memory of the frontend that runs P2P, so the limits
   apply to the whole cluster. They are lost when another frontend takes over: it

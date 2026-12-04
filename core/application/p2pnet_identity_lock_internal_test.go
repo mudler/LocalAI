@@ -291,4 +291,50 @@ var _ = Describe("P2P identity of frontends", func() {
 		again()
 		Expect(delay()).To(BeNumerically(">", time.Minute))
 	})
+
+	// The relays hold what paired devices were told about, so they go with
+	// the identity to the frontend that takes it over.
+	It("takes over the relays of the identity with the identity", func() {
+		relay := func(label string) config.P2PRelay {
+			return config.P2PRelay{
+				ID: "12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm", Label: label,
+				Addr: "/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm",
+			}
+		}
+		bus := testutil.NewFakeBus()
+		a, b := startCluster("a", bus), startCluster("b", bus)
+		relays := func(app *Application) []config.P2PRelay { return app.ApplicationConfig().P2P.Relays }
+		move := func(from, to *Application) {
+			from.ApplicationConfig().P2P.Mode = string(config.P2PModeOff)
+			Expect(from.RestartP2PNet()).To(Succeed())
+			to.ApplicationConfig().P2P.Mode = string(config.P2PModeConnect)
+			Expect(to.RestartP2PNet()).To(Succeed())
+		}
+		Expect(a.RestartP2PNet()).To(Succeed())
+		Expect(a.saveP2PRelays([]config.P2PRelay{relay("one")})).To(Succeed())
+		move(a, b)
+		Expect(relays(b)).To(Equal([]config.P2PRelay{relay("one")}))
+
+		// A removal moves too: the relay does not come back.
+		Expect(b.saveP2PRelays(nil)).To(Succeed())
+		Expect(relays(a)).ToNot(BeEmpty())
+		move(b, a)
+		Expect(relays(a)).To(BeEmpty())
+
+		// The frontend that ran it last keeps what was changed since.
+		a.ApplicationConfig().P2P.Mode = string(config.P2PModeOff)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		a.ApplicationConfig().P2P.Relays = []config.P2PRelay{relay("two")}
+		a.ApplicationConfig().P2P.Mode = string(config.P2PModeConnect)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		Expect(relays(a)).To(Equal([]config.P2PRelay{relay("two")}))
+
+		// A startup override wins, and does not replace the stored list.
+		b.ApplicationConfig().P2PRelayOverrides = []string{"none"}
+		move(a, b)
+		Expect(relays(b)).To(BeEmpty())
+		b.ApplicationConfig().P2PRelayOverrides = nil
+		move(b, a)
+		Expect(relays(a)).To(Equal([]config.P2PRelay{relay("two")}))
+	})
 })

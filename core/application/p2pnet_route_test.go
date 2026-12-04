@@ -245,7 +245,7 @@ var _ = Describe("P2P of frontends that share an identity", func() {
 
 	It("looks again, once, when the recorded frontend answers that it is not the owner", func() {
 		_, _ = c.frontend("idle", "")
-		Expect(newP2POwnerStore(c.db).Claim(ctx, server.host.ID().String(), "idle")).To(Succeed())
+		Expect(newP2POwnerStore(c.db).Claim(ctx, server.host.ID().String(), "idle", nil, false)).To(Succeed())
 		b.p2p().owner.invalidate()
 		_, err := b.P2P().ListInvites(ctx)
 		Expect(err).To(MatchError(p2papi.ErrUnavailable))

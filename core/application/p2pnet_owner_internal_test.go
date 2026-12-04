@@ -8,6 +8,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
+
+	"github.com/mudler/LocalAI/core/config"
 )
 
 var _ = Describe("P2P owner record", func() {
@@ -35,14 +37,14 @@ var _ = Describe("P2P owner record", func() {
 	})
 
 	It("names the last frontend that claimed the identity", func() {
-		Expect(s.Claim(ctx, "peer", "a")).To(Succeed())
+		Expect(s.Claim(ctx, "peer", "a", nil, false)).To(Succeed())
 		Expect(holder("peer")).To(Equal("a"))
-		Expect(s.Claim(ctx, "peer", "b")).To(Succeed())
+		Expect(s.Claim(ctx, "peer", "b", nil, false)).To(Succeed())
 		Expect(holder("peer")).To(Equal("b"))
 	})
 
 	It("keeps the row of a released identity, held by nobody", func() {
-		Expect(s.Claim(ctx, "peer", "a")).To(Succeed())
+		Expect(s.Claim(ctx, "peer", "a", nil, false)).To(Succeed())
 		released, err := s.Release(ctx, "peer", "a")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(released).To(BeTrue())
@@ -50,11 +52,33 @@ var _ = Describe("P2P owner record", func() {
 	})
 
 	It("ignores a release by a frontend that no longer holds the identity", func() {
-		Expect(s.Claim(ctx, "peer", "a")).To(Succeed())
-		Expect(s.Claim(ctx, "peer", "b")).To(Succeed())
+		Expect(s.Claim(ctx, "peer", "a", nil, false)).To(Succeed())
+		Expect(s.Claim(ctx, "peer", "b", nil, false)).To(Succeed())
 		released, err := s.Release(ctx, "peer", "a")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(released).To(BeFalse())
 		Expect(holder("peer")).To(Equal("b"))
+	})
+
+	It("keeps the relays of the identity, which only its holder changes", func() {
+		list := []config.P2PRelay{{ID: "r", Label: "mine", Addr: "/ip4/192.0.2.1/tcp/4001"}}
+		get := func() p2pOwnerRecord {
+			rec, _, err := s.Lookup(ctx, "peer")
+			Expect(err).ToNot(HaveOccurred())
+			return rec
+		}
+		Expect(s.Claim(ctx, "peer", "a", nil, false)).To(Succeed())
+		Expect(get().HasRelays).To(BeFalse())
+		Expect(s.SaveRelays(ctx, "peer", "a", list)).To(Succeed())
+		Expect(s.SaveRelays(ctx, "peer", "b", nil)).To(Succeed())
+		Expect(get().Relays).To(Equal(list))
+		_, err := s.Release(ctx, "peer", "a")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(get().Holder).To(Equal("a"))
+		Expect(s.Claim(ctx, "peer", "b", nil, false)).To(Succeed())
+		Expect(get().Relays).To(Equal(list))
+		Expect(s.Claim(ctx, "peer", "b", nil, true)).To(Succeed())
+		Expect(get().HasRelays).To(BeTrue())
+		Expect(get().Relays).To(BeEmpty())
 	})
 })
