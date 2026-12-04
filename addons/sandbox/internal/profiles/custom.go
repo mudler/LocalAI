@@ -33,10 +33,28 @@ var (
 // that no longer exist, remembers the selected definition and deletes the
 // images nothing needs. A nil set says nothing, so nothing is deleted.
 func (d *Delivery) Sync(ctx context.Context, set *contract.CustomProfiles) {
+	if d.apply(set) {
+		d.sweepActive(ctx)
+	}
+}
+
+// SyncLater is Sync for a caller that must not wait: the definitions are taken
+// in before it returns, and the images are deleted in the background. The
+// sweep claims each entry it deletes, so a later call of that image waits.
+func (d *Delivery) SyncLater(ctx context.Context, set *contract.CustomProfiles) {
+	if d.apply(set) {
+		go d.sweepActive(context.WithoutCancel(ctx))
+	}
+}
+
+// apply records what the host says about the custom profiles and reports
+// whether it said something.
+func (d *Delivery) apply(set *contract.CustomProfiles) bool {
 	if set == nil {
-		return
+		return false
 	}
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	// Removals come first, so that they make room under the limit.
 	for id, r := range d.rec {
 		if r.Custom != nil && !slices.Contains(set.Live, id) {
@@ -46,7 +64,12 @@ func (d *Delivery) Sync(ctx context.Context, set *contract.CustomProfiles) {
 	if s := set.Selected; s != nil && slices.Contains(set.Live, s.ID) {
 		d.takeLocked(*s)
 	}
-	d.mu.Unlock()
+	d.saveLocked()
+	return true
+}
+
+// sweepActive sweeps with the cache of the active backend.
+func (d *Delivery) sweepActive(ctx context.Context) {
 	// Without a cache the old references stay pending until there is one.
 	cache, err := d.o.Cache()
 	if err != nil {
@@ -239,6 +262,9 @@ func (d *Delivery) sweep(ctx context.Context, cache sandbox.ImageCache) {
 	}
 	d.saveLocked()
 	d.mu.Unlock()
+	// The entries to delete are no longer pending: a caller that stops (a
+	// cancelled turn) must not leave their images behind for good.
+	ctx = context.WithoutCancel(ctx)
 	for key, old := range drop {
 		if d.o.ForgetOld != nil {
 			d.o.ForgetOld(ctx, old)

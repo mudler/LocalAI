@@ -498,3 +498,46 @@ func TestSyncKeepsAtMostFiveCustomProfiles(t *testing.T) {
 	g.Expect(d.Current("p6")).NotTo(BeEmpty())
 	g.Expect(d.Current("p1")).To(BeEmpty())
 }
+
+func TestSyncLaterTakesTheDefinitionsBeforeItDeletes(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	entered, gate := make(chan context.Context, 1), make(chan struct{})
+	images := profiles.Images{"base": ref("base1")}
+	d := newDelivery(t, h.c, images, func(o *profiles.Options) {
+		o.ForgetOld = func(ctx context.Context, _ string) {
+			entered <- ctx
+			<-gate
+		}
+	})
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	ran(t, d, "tools")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // a turn that was cancelled
+	returned := make(chan struct{})
+	go func() {
+		d.SyncLater(ctx, selected(custom("next", "custom2")))
+		close(returned)
+	}()
+	g.Eventually(returned).Should(BeClosed(), "it waited for the deletion")
+	g.Expect(d.Current("tools")).To(BeEmpty())
+	g.Expect(d.Current("next")).To(Equal(overlay("base1", "custom2")))
+
+	var deleting context.Context
+	g.Eventually(entered).Should(Receive(&deleting))
+	g.Expect(deleting.Err()).NotTo(HaveOccurred(), "the entry is no longer pending, so the deletion must run")
+
+	// The deletion still holds its entry: the same image waits for it.
+	d.Sync(context.Background(), selected(custom("tools", "custom1"), "next"))
+	resolved := make(chan profiles.Choice, 1)
+	go func() {
+		c, _ := d.Resolve(context.Background(), "tools", false, profiles.Caps{})
+		resolved <- c
+	}()
+	g.Consistently(resolved, 100*time.Millisecond).ShouldNot(Receive(), "it ran an image under its deletion")
+	close(gate)
+	var c profiles.Choice
+	g.Eventually(resolved).Should(Receive(&c))
+	g.Expect(c.Fallback).To(BeFalse())
+}

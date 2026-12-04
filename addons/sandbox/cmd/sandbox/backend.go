@@ -307,16 +307,20 @@ func (s settingsAdapter) PrepareProfile(ctx context.Context, profile string) {
 	}
 }
 
-// PrepareCustom takes in the custom profiles and warms the selected one. A
-// person who selects a profile again should not wait for the pull backoff.
-func (s settingsAdapter) PrepareCustom(ctx context.Context, set contract.CustomProfiles) {
-	if s.d == nil {
-		return
+// SyncCustom takes in the custom profiles. Old images are deleted later: a
+// large one takes long.
+func (s settingsAdapter) SyncCustom(ctx context.Context, set contract.CustomProfiles) {
+	if s.d != nil {
+		s.d.SyncLater(ctx, &set)
 	}
-	s.d.Sync(ctx, &set)
-	if sel := set.Selected; sel != nil {
-		s.d.Retry(sel.ID)
-		s.d.Prepare(ctx, sel.ID)
+}
+
+// PrepareCustom warms a custom profile. A person who selects a profile again
+// should not wait for the pull backoff.
+func (s settingsAdapter) PrepareCustom(ctx context.Context, profile string) {
+	if s.d != nil {
+		s.d.Retry(profile)
+		s.d.Prepare(ctx, profile)
 	}
 }
 

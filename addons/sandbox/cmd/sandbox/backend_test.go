@@ -36,11 +36,20 @@ var _ = Describe("preparing a custom profile", func() {
 		a := settingsAdapter{d: d}
 		def := contract.ImageProfile{ID: "tools", Title: "Tools", Image: "reg.example/tools" + digest, Tools: []string{"bash"}}
 		set := contract.CustomProfiles{Selected: &def, Live: []string{"tools"}}
-		a.PrepareCustom(context.Background(), set)
+		a.SyncCustom(context.Background(), set)
 		Expect(d.Current("tools")).NotTo(BeEmpty())
+		a.PrepareCustom(context.Background(), "tools")
 		Expect(cache.pulls.Load()).To(BeEquivalentTo(1))
 		// The person selected it again: no wait for the backoff.
-		a.PrepareCustom(context.Background(), set)
+		a.PrepareCustom(context.Background(), "tools")
 		Expect(cache.pulls.Load()).To(BeEquivalentTo(2))
+
+		// A preparation that ends late takes in no set of its own, so it
+		// cannot drop a profile that came after it was asked for.
+		next := def
+		next.ID = "next"
+		a.SyncCustom(context.Background(), contract.CustomProfiles{Selected: &next, Live: []string{"tools", "next"}})
+		a.PrepareCustom(context.Background(), "tools")
+		Expect(d.Current("next")).NotTo(BeEmpty())
 	})
 })

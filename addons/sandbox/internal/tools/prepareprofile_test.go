@@ -108,17 +108,20 @@ func TestStatusSeesPreparationBeforeWorkerPulls(t *testing.T) {
 
 type customPreparation struct {
 	fakeSettings
-	sets     chan contract.CustomProfiles
-	declared chan string
+	sets             chan contract.CustomProfiles
+	declared, custom chan string
+	syncCtx          context.Context
 }
 
 func newCustomPreparation() *customPreparation {
-	return &customPreparation{sets: make(chan contract.CustomProfiles, 8), declared: make(chan string, 8)}
+	return &customPreparation{sets: make(chan contract.CustomProfiles, 8), declared: make(chan string, 8), custom: make(chan string, 8)}
 }
 
-func (s *customPreparation) PrepareCustom(_ context.Context, set contract.CustomProfiles) {
+func (s *customPreparation) SyncCustom(ctx context.Context, set contract.CustomProfiles) {
+	s.syncCtx = ctx
 	s.sets <- set
 }
+func (s *customPreparation) PrepareCustom(_ context.Context, id string)  { s.custom <- id }
 func (s *customPreparation) PrepareProfile(_ context.Context, id string) { s.declared <- id }
 
 const customImage = "reg.example/tools@sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -141,7 +144,11 @@ func TestPrepareOfACustomKeySchedulesItsDefinition(t *testing.T) {
 	p := newCustomPreparation()
 	g.Expect(prepare(p, map[string]any{"key": "tools", "execution": customSet("tools", customImage)})).To(Succeed())
 	var set contract.CustomProfiles
-	g.Eventually(p.sets).Should(Receive(&set))
+	// Taken in before the action returns: a late worker must not bring back
+	// the set of an earlier request.
+	g.Expect(p.sets).To(Receive(&set))
+	g.Expect(p.syncCtx.Done()).To(BeNil(), "not tied to the request")
+	g.Eventually(p.custom).Should(Receive(Equal("tools")))
 	g.Expect(set.Selected).NotTo(BeNil())
 	g.Expect(set.Selected.Image).To(Equal(customImage))
 	g.Expect(set.Live).To(Equal([]string{"tools"}))
@@ -153,10 +160,11 @@ func TestPrepareOfADeclaredKeySyncsTheCustomSet(t *testing.T) {
 	p := newCustomPreparation()
 	g.Expect(prepare(p, map[string]any{"key": "media", "execution": customSet("tools", customImage)})).To(Succeed())
 	var set contract.CustomProfiles
-	g.Eventually(p.sets).Should(Receive(&set))
+	g.Expect(p.sets).To(Receive(&set))
 	g.Expect(set.Live).To(Equal([]string{"tools"}))
 	g.Expect(set.Selected).To(BeNil(), "only the key of the call is prepared")
 	g.Eventually(p.declared).Should(Receive(Equal("media")))
+	g.Consistently(p.custom, 50*time.Millisecond).ShouldNot(Receive())
 }
 
 func TestPrepareRefusesWhatTheHostWouldNotSend(t *testing.T) {

@@ -19,9 +19,12 @@ type ProfilePreparer interface {
 }
 
 // CustomPreparer takes in the custom profiles the host sends and warms the
-// image of the selected one, when there is one.
+// image of one of them.
 type CustomPreparer interface {
-	PrepareCustom(ctx context.Context, set contract.CustomProfiles)
+	// SyncCustom takes in the set. It does not wait for slow work: it runs
+	// within the action, so that the sets apply in the order they came.
+	SyncCustom(ctx context.Context, set contract.CustomProfiles)
+	PrepareCustom(ctx context.Context, profile string)
 }
 
 // preparation identifies a running background preparation. Requests that
@@ -72,6 +75,14 @@ func (r *runtime) prepareProfile(env contract.Envelope, args map[string]json.Raw
 		}
 		work.custom = string(raw)
 	}
+	if custom != nil {
+		// Not in the background: a late worker would bring back an older set,
+		// which drops a newer profile and deletes its image.
+		custom.SyncCustom(context.Background(), *set)
+		if set.Selected == nil {
+			custom = nil // nothing of the set to warm
+		}
+	}
 	if release != nil || custom != nil {
 		// Coalesce repeated selections without adding waiters to Delivery. The
 		// actual digest and cache are resolved by Delivery on the add-on host.
@@ -79,7 +90,7 @@ func (r *runtime) prepareProfile(env contract.Envelope, args map[string]json.Raw
 			go func() {
 				defer r.preparing.Delete(work)
 				if custom != nil {
-					custom.PrepareCustom(context.Background(), *set)
+					custom.PrepareCustom(context.Background(), id)
 				}
 				if release != nil {
 					release.PrepareProfile(context.Background(), id)
