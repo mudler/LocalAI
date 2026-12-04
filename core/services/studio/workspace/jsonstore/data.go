@@ -99,6 +99,9 @@ type mark struct{ undo, journal int }
 // and the grants. The store guards it with one lock. Inside an open change set
 // every change is logged, so it can be undone.
 type data struct {
+	trash     map[string]map[int64]map[int64]int // historical scope -> revision -> root node -> journal position
+	trashNode map[int64]int
+
 	nodes   map[int64]*nodeRow
 	kids    map[int64]map[int64]struct{} // parent to the IDs of its children in any state
 	live    map[liveKey]int64            // the live child of a folder by folded name
@@ -139,6 +142,7 @@ func (d *data) putGrant(g grantRec) {
 
 func newData() *data {
 	d := &data{
+		trash: map[string]map[int64]map[int64]int{}, trashNode: map[int64]int{},
 		nodes:  map[int64]*nodeRow{},
 		kids:   map[int64]map[int64]struct{}{},
 		live:   map[liveKey]int64{},

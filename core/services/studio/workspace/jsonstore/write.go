@@ -70,6 +70,7 @@ func (w *writer) commit() (workspace.ChangeSet, error) {
 		return workspace.ChangeSet{}, err
 	}
 	d.addSet(set)
+	d.updateTrash(rec)
 	w.s.maybeCompact()
 	cs := d.changeSet(w.rev)
 	w.done = true

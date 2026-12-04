@@ -322,6 +322,11 @@ func (d *data) restore(snap snapshot) {
 	for i := range snap.Sets {
 		d.addSet(snap.Sets[i])
 	}
+	for id, n := range d.nodes {
+		if n.Deleted {
+			d.refreshTrash(id)
+		}
+	}
 	for _, g := range snap.Grants {
 		d.putGrant(g)
 	}
@@ -367,6 +372,7 @@ func (d *data) apply(rec record) {
 	}
 	if rec.Set != nil {
 		d.addSet(*rec.Set)
+		d.updateTrash(rec)
 	}
 	for _, g := range rec.Grants {
 		d.putGrant(g)

@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+package wstest
+
+import (
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+func describeTrash(newStore NewStore) {
+	It("indexes remaining Trash members across purge, pagination and restore", func() {
+		s := newStore()
+		r := s.(workspace.TrashReader)
+		ctx := Ctx()
+		MustPut(s, AdminActor, "/alice/zero", "")
+		MustPut(s, AdminActor, "/bob/b", "b")
+		MustPut(s, AdminActor, "/alice/sub/n", "n")
+		Expect(s.Grant(ctx, AdminActor, Alice.Principal, "/alice", workspace.ModeWrite)).To(Succeed())
+		both := commit(s, AdminActor, func(tx workspace.Tx) error {
+			if err := tx.Delete(ctx, "/alice/zero"); err != nil {
+				return err
+			}
+			return tx.Delete(ctx, "/bob/b")
+		})
+		folder := deleteAt(s, AdminActor, "/alice/sub")
+		Expect(r.TrashCount(ctx, Alice, "/alice")).To(Equal(int64(2)))
+		_, err := r.TrashCount(ctx, Alice, "/bob")
+		Expect(err).To(MatchError(workspace.ErrNotFound))
+		page, err := r.TrashEntries(ctx, Alice, "/alice", 0, 1)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(page).To(HaveLen(1))
+		Expect(page[0].Rev).To(Equal(folder.Rev))
+		Expect(page[0].Ops).To(HaveLen(1))
+		Expect(page[0].Ops[0].OldPath).To(Equal("/alice/sub"))
+		page, err = r.TrashEntries(ctx, Alice, "/alice", folder.Rev, 1)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(page).To(HaveLen(1))
+		Expect(page[0].Ops).To(HaveLen(1))
+		Expect(page[0].Ops[0].OldPath).To(Equal("/alice/zero"))
+		for range 2 {
+			_, err = purger(s).Purge(ctx, AdminActor, "/alice", []int64{both.Rev}, false)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		Expect(r.TrashCount(ctx, AdminActor, "/bob")).To(Equal(int64(1)))
+		_, _, err = s.Undo(ctx, AdminActor, folder.Rev, workspace.UndoOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r.TrashCount(ctx, Alice, "/alice")).To(BeZero())
+	})
+}
