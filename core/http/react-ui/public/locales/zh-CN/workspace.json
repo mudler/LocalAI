@@ -19,6 +19,8 @@
     "trashCount_other": "回收站中有 {{count}} 项"
   },
   "trash": {
+    "loadMore": "加载更多",
+    "previewFailed": "无法加载删除预览。",
     "empty": "回收站是空的。",
     "restore": "恢复",
     "emptyAll": "清空回收站",

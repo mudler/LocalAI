@@ -701,6 +701,8 @@
     "trashCount_other": "{{count}} itens na Lixeira"
   },
   "trash": {
+    "loadMore": "Carregar mais",
+    "previewFailed": "Não foi possível carregar a prévia da exclusão.",
     "empty": "A lixeira está vazia.",
     "restore": "Restaurar",
     "emptyAll": "Esvaziar a lixeira",

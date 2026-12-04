@@ -701,6 +701,8 @@
     "trashCount_other": "{{count}} elementos en la papelera"
   },
   "trash": {
+    "loadMore": "Cargar más",
+    "previewFailed": "No se pudo cargar la vista previa de la eliminación.",
     "empty": "La papelera está vacía.",
     "restore": "Restaurar",
     "emptyAll": "Vaciar la papelera",

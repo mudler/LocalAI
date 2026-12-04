@@ -701,6 +701,8 @@
     "trashCount_other": "{{count}} éléments dans la Corbeille"
   },
   "trash": {
+    "loadMore": "Charger plus",
+    "previewFailed": "Impossible de charger l’aperçu de la suppression.",
     "empty": "La corbeille est vide.",
     "restore": "Restaurer",
     "emptyAll": "Vider la corbeille",

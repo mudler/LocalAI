@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { filesApi } from '../utils/api'
+import { useTrashReads } from './useTrashReads'
 import { invalidate, useWorkspaceFeed } from './useWorkspaceFeed'
-import { deleteEntries, trashTotalsWithout, undoAll, visibleEntries, visibleTrash, withPaths } from '../utils/workspaceOps'
+import { deleteEntries, undoAll, visibleEntries, visibleTrash, withPaths } from '../utils/workspaceOps'
 
 // The parent of a path inside the home: "/a/b" -> "/a", "/a" -> "/".
 export const parentOf = (path) => {
@@ -15,7 +16,7 @@ export const joinPath = (dir, name) => (dir === '/' ? `/${name}` : `${dir}/${nam
 // State of the workspace page: the open folder, its entries, the Trash, the
 // history of the folder and the search results. A 409 answer means files are
 // off on this server; `off` then holds the reason.
-export function useWorkspace(initialPath = '/') {
+export function useWorkspace(initialPath = '/', tab) {
   const [path, setPath] = useState(initialPath)
   const [allEntries, setEntries] = useState([])
   // Paths of entries that a delete or a move is still working on. The list
@@ -28,8 +29,8 @@ export function useWorkspace(initialPath = '/') {
   const [maxFileSize, setMaxFileSize] = useState(0)
   const [error, setError] = useState('')
   const [off, setOff] = useState('')
-  const [allTrash, setTrash] = useState([])
-  const [allTotals, setTrashTotals] = useState({ files: 0, folders: 0, bytes: 0 })
+  const { count: trashCount, page: trashPage, loadPage, revalidate, forget } = useTrashReads(tab)
+  const allTrash = trashPage.entries
   // Revisions of Trash entries that a permanent delete is working on: hidden.
   const [hiddenRevs, setHiddenRevs] = useState(() => new Set())
   // Revisions that an undo or a restore is working on: shown with a marker.
@@ -37,7 +38,6 @@ export function useWorkspace(initialPath = '/') {
   // Paths of archives that an extract is working on: shown with a marker.
   const [extracting, setExtracting] = useState(() => new Set())
   const trash = useMemo(() => visibleTrash(allTrash, hiddenRevs), [allTrash, hiddenRevs])
-  const trashTotals = useMemo(() => trashTotalsWithout(allTotals, allTrash, hiddenRevs), [allTotals, allTrash, hiddenRevs])
   // What the last permanent delete removed: { files, folders, bytes } or null.
   const [purged, setPurged] = useState(null)
   const [history, setHistory] = useState([])
@@ -47,6 +47,9 @@ export function useWorkspace(initialPath = '/') {
   const [indexing, setIndexing] = useState(0)
   const [limited, setLimited] = useState(false)
   const [busy, setBusy] = useState(false)
+  const loadedRef = useRef(false)
+  const folderRequest = useRef(null)
+  const live = useRef(true)
   const pathRef = useRef(path)
   pathRef.current = path
 
@@ -62,24 +65,26 @@ export function useWorkspace(initialPath = '/') {
   // quiet skips the loading state: a refresh that the change feed starts must
   // not blank the list the user is looking at.
   const refresh = useCallback(async (at = pathRef.current, { quiet = false } = {}) => {
+    if (!live.current) return
+    const request = Symbol()
+    folderRequest.current = request
     if (!quiet) setLoading(true)
     try {
-      const [list, tr] = await Promise.all([filesApi.list(at), filesApi.trash()])
-      if (pathRef.current !== at) return
+      const list = await filesApi.list(at)
+      if (request !== folderRequest.current || pathRef.current !== at) return
       setEntries(list.entries || [])
       setMaxFileSize(list.max_file_size || 0)
-      setTrash(tr.entries || [])
-      setTrashTotals(tr.totals || { files: 0, folders: 0, bytes: 0 })
       setOff('')
       setLoadError(null)
+      loadedRef.current = true
       setLoaded(true)
     } catch (e) {
-      if (pathRef.current !== at) return
+      if (request !== folderRequest.current || pathRef.current !== at) return
       if (e?.status === 409 && e.body?.error?.type === 'files_off') fail(e)
       // A quiet refresh that fails keeps the list on screen.
-      else if (!quiet) setLoadError(e)
+      else if (!quiet || !loadedRef.current) setLoadError(e)
     } finally {
-      if (pathRef.current === at) setLoading(false)
+      if (request === folderRequest.current) setLoading(false)
     }
   }, [fail])
 
@@ -95,6 +100,8 @@ export function useWorkspace(initialPath = '/') {
   const open = useCallback((next) => {
     if (next !== pathRef.current) {
       setEntries([])
+      setLoadError(null)
+      loadedRef.current = false
       setLoaded(false)
     }
     setPath(next)
@@ -103,14 +110,18 @@ export function useWorkspace(initialPath = '/') {
     refresh(next)
   }, [refresh])
 
-  useEffect(() => { refresh(initialPath) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    live.current = true
+    refresh(initialPath)
+    return () => { live.current = false; folderRequest.current = null }
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // A change to the open folder, from another tab, a chat, a trigger or another
   // client, reads it again. The feed's paths have no leading slash.
   const folderGlob = path === '/' ? '*' : `${path.slice(1)}/*`
   useWorkspaceFeed([folderGlob], () => { refresh(pathRef.current, { quiet: true }) })
 
-  // Runs a change, then reads the folder and the Trash again.
+  // Runs a change, then reads the folder again.
   const act = useCallback(async (fn) => {
     setBusy(true)
     setError('')
@@ -135,25 +146,27 @@ export function useWorkspace(initialPath = '/') {
 
   const mkdir = useCallback((name) => act(() => filesApi.mkdir(joinPath(pathRef.current, name))), [act])
   const rename = useCallback((entry, name) => act(() => filesApi.move(entry.path, joinPath(parentOf(entry.path), name))), [act])
-  const remove = useCallback((entry) => act(() => filesApi.remove(entry.path)), [act])
 
   // track puts keys in a set state while fn runs, without the busy state of
-  // the page, and takes them out once the folder and the Trash were read again
+  // the page, and takes them out once the folder was read again
   // quietly. It returns what fn returns, or null when fn failed (the error
   // shows).
-  const track = useCallback(async (setSet, keys, fn) => {
+  const track = useCallback(async (setSet, keys, fn, changesTrash = false) => {
+    if (!live.current) return null
     setSet(p => withPaths(p, keys, true))
     setError('')
     try {
-      return await fn()
+      const out = await fn()
+      return live.current ? out : null
     } catch (e) {
       fail(e)
       return null
     } finally {
+      if (changesTrash) revalidate()
       await refresh(pathRef.current, { quiet: true })
       setSet(p => withPaths(p, keys, false))
     }
-  }, [refresh, fail])
+  }, [refresh, fail, revalidate])
 
   // runHidden hides paths while fn runs: the list stays usable while the
   // server works, and a failure brings the entries back.
@@ -170,6 +183,7 @@ export function useWorkspace(initialPath = '/') {
   const move = useCallback((list, dest) => runHidden(list.map(e => e.path), async () => {
     const revs = []
     for (const e of list) {
+      if (!live.current) return null
       const node = await filesApi.move(e.path, joinPath(dest, e.name))
       if (node?.rev) revs.push(node.rev)
     }
@@ -179,26 +193,32 @@ export function useWorkspace(initialPath = '/') {
   // removeMany moves entries to the Trash and returns the revisions that undo
   // restores, newest first. A big folder takes long to delete on the server, so
   // the entries leave the list at once and the page stays usable meanwhile.
-  const removeMany = useCallback((list) => runHidden(list.map(e => e.path), () => deleteEntries(filesApi, list)), [runHidden])
+  const removeMany = useCallback((list) => track(setPending, list.map(e => e.path), () => deleteEntries(filesApi, list, () => live.current), true), [track])
 
   // undoRevs reverts change sets, newest first, as Undo of a toast does. A
   // Trash entry stays in the Trash, with a marker, until the server answers:
   // what comes back does not show in the list before it exists.
-  const undoRevs = useCallback((revs) => track(setRestoring, revs, () => undoAll(filesApi, revs)), [track])
-  const restore = useCallback((rev) => track(setRestoring, [rev], () => filesApi.undo(rev)), [track])
+  const undoRevs = useCallback((revs) => track(setRestoring, revs, () => undoAll(filesApi, revs, () => live.current), true), [track])
+  const restore = useCallback((rev) => track(setRestoring, [rev], async () => {
+    const out = await filesApi.undo(rev)
+    forget([rev])
+    return out
+  }, true), [track, forget])
 
   // Permanent deletes. The server counts what it removed; the page says so.
   // The Trash rows leave at once, and come back when the request fails.
   const purge = useCallback((rev) => track(setHiddenRevs, [rev], async () => {
     const res = await filesApi.purgeTrash(rev)
+    forget([rev])
     setPurged(res)
     return res
-  }), [track])
+  }, true), [track, forget])
   const emptyTrash = useCallback(() => track(setHiddenRevs, allTrash.map(e => e.rev), async () => {
     const res = await filesApi.emptyTrash()
+    forget(allTrash.map(e => e.rev))
     setPurged(res)
     return res
-  }), [track, allTrash])
+  }, true), [track, allTrash, forget])
 
   const search = useCallback(async (text) => {
     if (!text.trim()) { setHits(null); return }
@@ -213,8 +233,8 @@ export function useWorkspace(initialPath = '/') {
   }, [fail])
 
   return {
-    path, entries, loading, loaded, loadError, maxFileSize, error, off, trash, trashTotals, purged, history, hits, indexing, limited, busy, restoring, extracting,
-    open, refresh, loadHistory, touch, mkdir, rename, extract, remove, move, removeMany, undoRevs, restore, purge, emptyTrash, search,
+    path, entries, loading, loaded, loadError, maxFileSize, error, off, trash, trashCount, trashPage, loadPage, purged, history, hits, indexing, limited, busy, restoring, extracting,
+    open, refresh, loadHistory, touch, mkdir, rename, extract, move, removeMany, undoRevs, restore, purge, emptyTrash, search,
     clearPurged: () => setPurged(null),
     clearError: () => setError(''), clearSearch: () => setHits(null),
   }

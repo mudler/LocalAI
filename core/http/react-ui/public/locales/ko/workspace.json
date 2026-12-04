@@ -701,6 +701,8 @@
     "trashCount_other": "휴지통에 항목 {{count}}개"
   },
   "trash": {
+    "loadMore": "더 보기",
+    "previewFailed": "삭제 미리보기를 불러올 수 없습니다.",
     "empty": "휴지통이 비어 있습니다.",
     "restore": "복원",
     "emptyAll": "휴지통 비우기",

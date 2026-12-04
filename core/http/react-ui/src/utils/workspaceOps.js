@@ -18,23 +18,31 @@ export function withPaths(set, paths, add) {
   return next
 }
 
-// deleteEntries moves the entries to the Trash one by one, then reads the
-// Trash and returns the revisions that undo the deletes, newest first. api is
-// the files API (remove, trash). A failed delete throws; the entries before it
-// stay deleted.
-export async function deleteEntries(api, list) {
-  for (const e of list) await api.remove(e.path)
-  const tr = await api.trash()
-  const gone = new Set(list.map(e => e.path))
-  const revs = []
-  for (const entry of tr.entries || []) {
-    if ((entry.paths || []).some(p => gone.has(p))) {
-      revs.push(entry.rev)
-      for (const p of entry.paths || []) gone.delete(p)
-    }
-    if (gone.size === 0) break
+// DELETE returns {deleted}, not a revision. Resolve Undo from the containing
+// folder's recent history after a selection is deleted, without reading Trash.
+// This lookup is best effort; failed lookups do not undo a successful delete.
+export async function deleteEntries(api, list, live = () => true) {
+  const gone = new Set()
+  for (const e of list) {
+    if (!live()) return []
+    await api.remove(e.path)
+    gone.add(e.path)
   }
-  return revs
+  if (!gone.size || !live()) return []
+  const parent = list[0].path.slice(0, list[0].path.lastIndexOf('/')) || '/'
+  try {
+    const history = await api.history(parent, Math.min(200, Math.max(50, list.length)))
+    const revs = []
+    for (const entry of history.entries) {
+      if (entry.ops.some(op => op.kind === 'delete' && gone.has(op.path))) {
+        revs.push(entry.rev)
+        for (const op of entry.ops) gone.delete(op.path)
+      }
+      if (!gone.size) break
+    }
+    // Never offer a single Undo for only part of the selection.
+    return gone.size ? [] : revs
+  } catch { return [] }
 }
 
 // visibleTrash returns the Trash entries without the ones whose revision is
@@ -44,22 +52,11 @@ export function visibleTrash(trash, hidden) {
   return trash.filter(e => !hidden.has(e.rev))
 }
 
-// trashTotalsWithout takes the hidden entries off the totals of the Trash, so
-// the summary agrees with the rows that show. Counts never go below zero.
-export function trashTotalsWithout(totals, trash, hidden) {
-  if (!hidden || hidden.size === 0) return totals
-  const out = { ...totals }
-  for (const e of trash) {
-    if (!hidden.has(e.rev)) continue
-    out.files = Math.max(0, (out.files || 0) - (e.files || 0))
-    out.folders = Math.max(0, (out.folders || 0) - (e.folders || 0))
-    out.bytes = Math.max(0, (out.bytes || 0) - (e.bytes || 0))
-  }
-  return out
-}
-
 // undoAll reverts change sets, newest first, with api.undo.
-export async function undoAll(api, revs) {
-  for (const rev of [...revs].sort((a, b) => b - a)) await api.undo(rev)
+export async function undoAll(api, revs, live = () => true) {
+  for (const rev of [...revs].sort((a, b) => b - a)) {
+    if (!live()) return false
+    await api.undo(rev)
+  }
   return true
 }
