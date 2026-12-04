@@ -6,6 +6,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -25,7 +26,8 @@ import (
 
 func main() {
 	mockBackend := flag.String("mock-backend", "", "path to mock-backend binary")
-	port := flag.Int("port", 8089, "port to listen on")
+	port := flag.Int("port", 8089, "port to listen on (0 selects an available port)")
+	portFile := flag.String("port-file", "", "file to receive the bound TCP port")
 	host := flag.String("host", "127.0.0.1", "host/address to bind on (use 0.0.0.0 to expose on the network)")
 	// piiYAML lets a test inject a per-model `pii:` block into the
 	// auto-generated mock-model.yaml. Used by the middleware end-to-end
@@ -272,6 +274,20 @@ func main() {
 
 	// Start server
 	addr := fmt.Sprintf("%s:%d", *host, *port)
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		xlog.Error("server error", "error", err)
+		os.Exit(1)
+	}
+	// Echo serves the same socket whose port the fixture receives.
+	e.Listener = listener
+	if *portFile != "" {
+		portLine := fmt.Sprintf("%d\n", listener.Addr().(*net.TCPAddr).Port)
+		if err := os.WriteFile(*portFile, []byte(portLine), 0o600); err != nil {
+			xlog.Error("writing bound port", "error", err)
+			os.Exit(1)
+		}
+	}
 	go func() {
 		if err := e.Start(addr); err != nil && err != http.ErrServerClosed {
 			xlog.Error("server error", "error", err)
@@ -279,7 +295,7 @@ func main() {
 		}
 	}()
 
-	fmt.Printf("UI test server listening on http://%s\n", addr)
+	fmt.Printf("UI test server listening on http://%s\n", listener.Addr())
 
 	// Wait for signal
 	sigCh := make(chan os.Signal, 1)
