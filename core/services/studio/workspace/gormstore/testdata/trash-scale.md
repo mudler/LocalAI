@@ -12,13 +12,23 @@ active writer continuously overwrites `/writer` through the other store.
 
 | Operation | Idle p50 / p95 (ms) | Active p50 / p95 (ms) |
 | --- | ---: | ---: |
-| Count | 0.73 / 1.28 | 0.67 / 0.86 |
-| First 50 entries | 1.11 / 1.76 | 1.23 / 9.58 |
+| Indexed count | 0.62 / 0.88 | 0.46 / 1.20 |
+| Indexed first 50 entries | 1.08 / 1.72 | 1.27 / 5.50 |
+| Legacy first 50 entries, including sizes | 4,378 / 14,295 | 5,845 / 7,361 |
+| Read-only whole-home preview | 76.52 / 115.42 | 78.85 / 109.44 |
 
-On the same fixture the pre-index `files.Service.Trash(ctx,"alice",50)` took
-4.46 s idle and 6.82 s with the writer (one sample each, **not percentiles**).
-This included per-entry sizing, not the HTTP handler's additional home total.
-There was no old independent exact-count endpoint.
+The extended run took 1,241 seconds on one disposable PG16 fixture. It used
+one warm-up followed by 100 sequential calls per operation and condition;
+p50 and p95 are sorted samples 50 and 95. Idle means no fixture writer,
+not exclusive host use. The legacy call was the pre-index
+`files.Service.Trash(ctx,"alice",50)` from the store lane, including per-entry
+sizing but excluding the HTTP handler's additional home total. There was no
+independent legacy exact-count endpoint. Preview used the separate preview
+lane's read-only `preview(ctx,actor,home,nil,true)` at `a17069c00b`; all calls
+returned 10,999 files. These are service/store timings, not browser timings.
+The checked-in scale test exercises the indexed operations; to repeat the
+extended comparison, time the legacy and preview implementations above in
+its `run` callback, outside the indexed operations' 100 ms p95 assertion.
 
 For this two-component home, each indexed call makes five SELECTs (two path
 lookups, one inherited grant check, one watermark check, one count/page),
