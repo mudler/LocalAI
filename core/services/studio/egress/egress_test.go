@@ -206,8 +206,8 @@ var _ = Describe("ChatState", func() {
 		r, ok := s.Rule("a.example", 443)
 		Expect(ok).To(BeTrue())
 		Expect(r.Allow).To(BeFalse())
-		Expect(s.DeleteRule("a.example", 443, false)).To(BeTrue())
-		Expect(s.DeleteRule("a.example", 443, false)).To(BeFalse())
+		Expect(s.DeleteRule("a.example", 443, "")).To(BeTrue())
+		Expect(s.DeleteRule("a.example", 443, "")).To(BeFalse())
 	})
 
 	It("counts both scopes against the shared rule limit", func() {
@@ -215,9 +215,9 @@ var _ = Describe("ChatState", func() {
 		for i := 1; i <= egress.MaxRules; i++ {
 			Expect(state.PutRule(egress.Rule{Host: "full.example", Port: i})).To(Succeed())
 		}
-		dest := egress.Rule{Host: "full.example", Port: 1, DestinationDeny: true}
+		dest := egress.Rule{Host: "full.example", Port: 1, Provider: "sandbox", DestinationDeny: true}
 		Expect(state.PutRule(dest)).To(MatchError(egress.ErrRulesFull))
-		Expect(state.DeleteRule(dest.Host, 2, false)).To(BeTrue())
+		Expect(state.DeleteRule(dest.Host, 2, "")).To(BeTrue())
 		Expect(state.PutRule(dest)).To(Succeed())
 		Expect(state.PutRule(dest)).To(Succeed())
 		Expect(state.Rules).To(HaveLen(egress.MaxRules))
@@ -273,7 +273,7 @@ var _ = Describe("the registries list", func() {
 
 	Describe("the line under the registries preset", func() {
 		It("keeps the registries-only sentence without extra domains", func() {
-			got := egress.DescribeFor(egress.Settings{}, egress.PresetRegistries, reg, true, "Runbox")
+			got := egress.DescribeFor(egress.Settings{}, egress.PresetRegistries, reg, true, "Runbox", "sandbox")
 			Expect(got).To(Equal(egress.Describe(egress.PresetRegistries, reg, true, "Runbox")))
 			Expect(got).To(HavePrefix("Network for commands: package registries only ("))
 		})
@@ -282,12 +282,12 @@ var _ = Describe("the registries list", func() {
 			hosts, err := egresspolicy.ParseEgressAllowedHosts("*.corp.example", false)
 			Expect(err).NotTo(HaveOccurred())
 			s := egress.Settings{ExtraRegistries: []string{"mirror.example.com", "api.example.org"}, AllowedHosts: hosts}
-			got := egress.DescribeFor(s, egress.PresetRegistries, reg, true, "Runbox")
+			got := egress.DescribeFor(s, egress.PresetRegistries, reg, true, "Runbox", "sandbox")
 			Expect(got).To(ContainSubstring("and the domains an administrator added (mirror.example.com, api.example.org, *.corp.example)."))
 			Expect(got).To(ContainSubstring("Python (PyPI)"))
 			Expect(got).NotTo(ContainSubstring("and 0 more"))
-			Expect(egress.DescribeFor(s, egress.PresetAll, reg, true, "Runbox")).NotTo(ContainSubstring("mirror.example.com"))
-			Expect(egress.DescribeFor(s, egress.PresetOff, reg, true, "Runbox")).NotTo(ContainSubstring("mirror.example.com"))
+			Expect(egress.DescribeFor(s, egress.PresetAll, reg, true, "Runbox", "sandbox")).NotTo(ContainSubstring("mirror.example.com"))
+			Expect(egress.DescribeFor(s, egress.PresetOff, reg, true, "Runbox", "sandbox")).NotTo(ContainSubstring("mirror.example.com"))
 		})
 
 		It("caps the named domains and counts the rest", func() {
@@ -295,14 +295,14 @@ var _ = Describe("the registries list", func() {
 			for i := 0; i < 23; i++ {
 				extra = append(extra, fmt.Sprintf("h%02d.example.com", i))
 			}
-			got := egress.DescribeFor(egress.Settings{ExtraRegistries: extra}, egress.PresetRegistries, reg, true, "Runbox")
+			got := egress.DescribeFor(egress.Settings{ExtraRegistries: extra}, egress.PresetRegistries, reg, true, "Runbox", "sandbox")
 			Expect(got).To(ContainSubstring("h19.example.com, and 3 more)"))
 			Expect(got).NotTo(ContainSubstring("h20.example.com"))
 		})
 
 		It("lists them in the limited line too", func() {
 			s := egress.Settings{ExtraRegistries: []string{"mirror.example.com"}}
-			got := egress.DescribeLimitFor(s, egress.PresetRegistries, egress.PresetRegistries, reg, false, "Runbox")
+			got := egress.DescribeLimitFor(s, egress.PresetRegistries, egress.PresetRegistries, reg, false, "Runbox", "sandbox")
 			Expect(got).To(SatisfyAll(ContainSubstring("mirror.example.com"), ContainSubstring("not by a missing approval")))
 		})
 	})
@@ -362,8 +362,8 @@ var _ = Describe("destination decisions", func() {
 	decide := func() egress.Verdict { return egress.Decide(s, c, r, reg) }
 	blocked := func(reason string) { Expect(decide()).To(Equal(egress.Verdict{Action: egress.Block, Reason: reason})) }
 	BeforeEach(func() {
-		r = egress.Request{AddonID: "sandbox", Host: "git.example", Port: 22, Kind: egress.KindConnect}
-		s = egress.Settings{Ceiling: egress.PresetAll, AllowPrivate: true, AllowedHosts: []egress.AllowedHost{{Host: "*"}, {Host: r.Host}}, AllowedDestinations: []egress.AllowedHost{{Host: r.Host, Port: 22}}}
+		r = egress.Request{ExactDestinations: true, AddonID: "sandbox", Host: "git.example", Port: 22, Kind: egress.KindConnect}
+		s = egress.Settings{Ceiling: egress.PresetAll, AllowPrivate: true, AllowedHosts: []egress.AllowedHost{{Host: "*"}, {Host: r.Host}}, AllowedDestinations: map[string][]egress.AllowedHost{"sandbox": {{Host: r.Host, Port: 22}}}}
 		c = egress.Chat{Preset: egress.PresetRegistries, Attended: true, Rules: []egress.Rule{{Host: r.Host, Port: 22, Allow: true, Admin: true}}, Once: []egress.Grant{{Host: r.Host, Port: 22, Admin: true}}}
 	})
 	It("denies the same grant to a different or unidentified caller", func() {
@@ -377,14 +377,14 @@ var _ = Describe("destination decisions", func() {
 		r.AddonID = "other-provider"
 		c.Preset = egress.PresetAll
 		s.AllowedHosts = nil
-		c.Rules = []egress.Rule{{Host: r.Host, Port: r.Port, DestinationDeny: true}}
+		c.Rules = []egress.Rule{{Host: r.Host, Port: r.Port, Provider: "sandbox", DestinationDeny: true}}
 		Expect(decide()).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonPreset}))
 		c.Rules[0].DestinationDeny = false
 		blocked(egress.ReasonDenied)
 	})
 	It("describes endpoints in Custom even without extra registries", func() {
 		s.AllowedHosts = nil
-		note := egress.DescribeFor(s, c.Preset, reg, false, "Sandbox")
+		note := egress.DescribeFor(s, c.Preset, reg, false, "Sandbox", "sandbox")
 		Expect(note).To(ContainSubstring("git.example:22"))
 		Expect(note).NotTo(ContainSubstring("registries only"))
 	})
@@ -408,7 +408,7 @@ var _ = Describe("destination decisions", func() {
 		blocked(egress.ReasonPort)
 	})
 	It("revokes only one port on the same host, for HTTP and CONNECT", func() {
-		s.AllowedDestinations = append(s.AllowedDestinations, egress.AllowedHost{Host: r.Host, Port: 25}, egress.AllowedHost{Host: r.Host, Port: 8443})
+		s.AllowedDestinations["sandbox"] = append(s.AllowedDestinations["sandbox"], egress.AllowedHost{Host: r.Host, Port: 25}, egress.AllowedHost{Host: r.Host, Port: 8443})
 		r.Port = 8443
 		for _, kind := range []string{egress.KindHTTP, egress.KindConnect} {
 			r.Kind = kind
@@ -420,8 +420,8 @@ var _ = Describe("destination decisions", func() {
 		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
 		r.AddonID = "other"
 		blocked(egress.ReasonPort)
-		r.AddonID = egress.SandboxAddonID
-		s.AllowedDestinations = s.AllowedDestinations[:1]
+		r.AddonID = "sandbox"
+		s.AllowedDestinations["sandbox"] = s.AllowedDestinations["sandbox"][:1]
 		blocked(egress.ReasonPort)
 		r.Port = 22
 		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
@@ -429,11 +429,11 @@ var _ = Describe("destination decisions", func() {
 	It("leaves independently permitted ports and providers usable", func() {
 		r.Port = 8443
 		s.Ports = []int{8443}
-		s.AllowedDestinations = []egress.AllowedHost{{Host: r.Host, Port: r.Port}}
+		s.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: r.Host, Port: r.Port}}}
 		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
 		r.AddonID = "other"
 		Expect(decide().Reason).To(Equal(egress.ReasonAllowedHost))
-		r.AddonID = egress.SandboxAddonID
+		r.AddonID = "sandbox"
 		c.Rules = append(c.Rules, egress.Rule{Host: r.Host, Port: r.Port})
 		blocked(egress.ReasonDenied)
 		c.Rules = nil

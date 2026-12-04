@@ -28,6 +28,7 @@
       ]
     },
     "network": {
+      "exactDestinations": true,
       "kind": "egress-check",
       "title": "Sandbox"
     },

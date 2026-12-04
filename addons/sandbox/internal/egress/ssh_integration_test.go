@@ -149,7 +149,7 @@ func gitOverSSH(client func(map[int]sandbox.PortHandler) gitClient) {
 	sshOnly, httpOnly := "git.test:22", "git.test:25"
 	both := sshOnly + "," + httpOnly
 	update := func(dest *string) error {
-		return owner.update(owner.admin, hostsettings.Patch{AllowedDestinations: dest})
+		return owner.update(owner.admin, hostsettings.Patch{AllowedDestinations: &map[string]string{"sandbox": *dest}})
 	}
 	denied := func(command, diagnostic, reason string) {
 		fail(command, diagnostic)
@@ -171,7 +171,7 @@ func gitOverSSH(client func(map[int]sandbox.PortHandler) gitClient) {
 	for _, bad := range []string{"*.test:25", "git.test", "git.test:22-25"} {
 		Expect(update(&bad)).To(MatchError(hostsettings.ErrInvalid))
 	}
-	Expect(owner.update(contract.Actor{UserID: "reader"}, hostsettings.Patch{AllowedDestinations: &both})).To(MatchError(gateway.ErrForbidden))
+	Expect(owner.update(contract.Actor{UserID: "reader"}, hostsettings.Patch{AllowedDestinations: &map[string]string{"sandbox": both}})).To(MatchError(gateway.ErrForbidden))
 	sshDenied(policy.ReasonPort)
 	httpDenied(policy.ReasonPort)
 	Expect(update(&both)).To(Succeed())
@@ -186,7 +186,7 @@ func gitOverSSH(client func(map[int]sandbox.PortHandler) gitClient) {
 	owner.caller.Store("another-addon")
 	sshDenied(policy.ReasonPort)
 	httpDenied(policy.ReasonPort)
-	owner.caller.Store(policy.SandboxAddonID)
+	owner.caller.Store("sandbox")
 	owner.chat.Store(policy.Chat{Preset: policy.PresetAll, Rules: []policy.Rule{{Host: "git.test", Port: 25, Allow: false}}})
 	httpDenied(policy.ReasonDenied)
 	cloneOK()

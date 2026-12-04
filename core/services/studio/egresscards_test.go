@@ -99,6 +99,7 @@ var _ = Describe("the network cards of a chat", func() {
 	)
 	newSvc := func(bus studio.Bus) *studio.Service {
 		return newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.AddonTools = exactNetworkFixture()
 			d.EgressSettings = settings.get
 			d.IsAdmin = func(_ context.Context, user string) bool { return user == alice }
 			d.EgressCardWait = 3 * time.Second
@@ -121,11 +122,11 @@ var _ = Describe("the network cards of a chat", func() {
 		card := egress.Card{ID: "old", Host: host, Port: port, Kind: egress.KindConnect, State: egress.CardExpired}
 		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error { state.PutCard(card); return nil })).To(Succeed())
 		settings.mu.Lock()
-		settings.s.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: port}}
+		settings.s.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: host, Port: port}}}
 		settings.s.AllowedHosts = []egress.AllowedHost{{Host: host}}
 		settings.mu.Unlock()
 		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
-		Expect(svc.DenyDestination(ctx, alice, id, host, port)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, host, port, "sandbox")).To(Succeed())
 		settings.mu.Lock()
 		settings.s.AllowedDestinations = nil
 		settings.mu.Unlock()
@@ -140,20 +141,20 @@ var _ = Describe("the network cards of a chat", func() {
 		Expect(ordinary.Allow).To(Equal(decision == studio.EgressChat))
 		Expect(rec.Egress.Rules).To(HaveLen(2))
 		r := tlsTo(host)
-		r.AddonID = egress.SandboxAddonID
+		r.AddonID = "sandbox"
 		v, err := svc.EgressCheck(ctx, alice, rid, "op", r)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
-		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, true)).To(Succeed())
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, "sandbox")).To(Succeed())
 		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
 	}, Entry("ordinary deny", studio.EgressDeny), Entry("ordinary allow", studio.EgressChat))
 
 	DescribeTable("keeps explicit destination denials when a card needs a new rule in a full chat", func(decision string) {
 		settings.mu.Lock()
-		settings.s.AllowedDestinations = []egress.AllowedHost{{Host: "git.example", Port: 22}}
+		settings.s.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: "git.example", Port: 22}}}
 		settings.mu.Unlock()
 		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetRegistries)).To(Succeed())
-		Expect(svc.DenyDestination(ctx, alice, id, "git.example", 22)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, "git.example", 22, "sandbox")).To(Succeed())
 		card := egress.Card{ID: "card", Host: "new.example", Port: 443, Kind: egress.KindConnect, State: egress.CardPending}
 		Expect(st.UpdateEgress(ctx, alice, id, func(s *egress.ChatState) error {
 			for i := 1; i < egress.MaxRules; i++ {
@@ -169,12 +170,12 @@ var _ = Describe("the network cards of a chat", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(after.Egress).To(Equal(before.Egress))
 		checkSSH := func() {
-			v, err := svc.EgressCheck(ctx, alice, rid, "op1", egress.Request{AddonID: egress.SandboxAddonID, Host: "git.example", Port: 22, Kind: egress.KindConnect})
+			v, err := svc.EgressCheck(ctx, alice, rid, "op1", egress.Request{ExactDestinations: true, AddonID: "sandbox", Host: "git.example", Port: 22, Kind: egress.KindConnect})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
 		}
 		checkSSH()
-		Expect(svc.DeleteEgressRule(ctx, alice, id, "host1.example", 443, false)).To(Succeed())
+		Expect(svc.DeleteEgressRule(ctx, alice, id, "host1.example", 443, "")).To(Succeed())
 		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
 		after, err = st.GetChat(ctx, alice, id)
 		Expect(err).NotTo(HaveOccurred())
@@ -314,6 +315,7 @@ var _ = Describe("the network cards of a chat", func() {
 
 	It("blocks with no answer after the wait, takes a late 'once' for the next call, and expires cards at the end of the turn", func() {
 		svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.AddonTools = exactNetworkFixture()
 			d.EgressSettings = settings.get
 			d.EgressCardWait = 200 * time.Millisecond
 		})
@@ -476,6 +478,7 @@ var _ = Describe("the network cards of a chat", func() {
 		It("a trigger run follows its agent's network field, capped by the ceiling, and never asks; a run without an agent is off", func() {
 			ags, _ := agents.NewJSON("")
 			svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+				d.AddonTools = exactNetworkFixture()
 				d.EgressSettings = settings.get
 				d.Agents = ags
 			})
@@ -505,6 +508,7 @@ var _ = Describe("the network cards of a chat", func() {
 			ags, _ := agents.NewJSON("")
 			settings.setCeiling(egress.PresetRegistries)
 			svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+				d.AddonTools = exactNetworkFixture()
 				d.EgressSettings = settings.get
 				d.Agents = ags
 			})

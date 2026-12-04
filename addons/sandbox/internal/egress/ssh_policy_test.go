@@ -46,7 +46,7 @@ func newGitOwner(httpsPort int) *gitOwner {
 		return nil
 	}}
 	g.chat.Store(policy.Chat{Preset: policy.PresetAll})
-	g.caller.Store(policy.SandboxAddonID)
+	g.caller.Store("sandbox")
 	return g
 }
 
@@ -67,7 +67,7 @@ func (g *gitOwner) Check(ctx context.Context, _ string, a egress.CheckArgs) (egr
 		return egress.Verdict{}, err
 	}
 	p := snap.Policy
-	destinations, err := egresspolicy.ParseAllowedDestinations(p.AllowedDestinations)
+	destinations, err := p.DestinationGrants()
 	if err != nil {
 		return egress.Verdict{}, err
 	}
@@ -80,7 +80,7 @@ func (g *gitOwner) Check(ctx context.Context, _ string, a egress.CheckArgs) (egr
 		return egress.Verdict{}, err
 	}
 	settings := policy.Settings{Ceiling: policy.Preset(p.Ceiling), Default: policy.Preset(p.Default), Ports: ports, AllowPrivate: p.AllowPrivate, AllowedHosts: hosts, AllowedDestinations: destinations}
-	req := policy.Request{AddonID: g.caller.Load().(string), Host: a.Host, Port: a.Port, Kind: a.Kind, TLS: a.TLS, Private: a.Private}
+	req := policy.Request{ExactDestinations: true, AddonID: g.caller.Load().(string), Host: a.Host, Port: a.Port, Kind: a.Kind, TLS: a.TLS, Private: a.Private}
 	v := policy.Decide(settings, g.chat.Load().(policy.Chat), req, policy.BuiltinRegistries())
 	g.last.Store(v)
 	return egress.Verdict{Action: v.Action, Reason: v.Reason, AllowPrivate: v.AllowPrivate}, nil

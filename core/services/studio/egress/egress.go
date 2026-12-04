@@ -64,16 +64,14 @@ const (
 	KindHTTP    = "http"    // an absolute-form plain HTTP request
 )
 
-// SandboxAddonID is the only broker identity eligible for an exact destination grant.
-const SandboxAddonID = "sandbox"
-
 // Request is one connection a command asked the proxy for.
 
 type Request struct {
-	AddonID string // authenticated identity from the host, not the command provider selected in chat settings
-	Host    string // canonical: lower case, no trailing dot, punycode
-	Port    int
-	Kind    string
+	ExactDestinations bool   // supplied by the host from the authenticated provider's network declaration
+	AddonID           string // authenticated identity from the host, not the command provider selected in chat settings
+	Host              string // canonical: lower case, no trailing dot, punycode
+	Port              int
+	Kind              string
 	// TLS is true for a CONNECT to a TLS port; a plain HTTP request is not.
 	TLS bool
 	// Private is set when an earlier dial of this host found private answers:
@@ -92,9 +90,10 @@ type Rule struct {
 	Admin bool      `json:"admin,omitempty"` // the person who stored it was an administrator
 	At    time.Time `json:"at"`
 	Card  string    `json:"card,omitempty"` // the card it answered, if any
-	// DestinationDeny distinguishes an explicit Sandbox destination block from
+	// DestinationDeny distinguishes an explicit provider-specific destination block from
 	// legacy card rules, which the administrator's always-allowed list overrides.
-	DestinationDeny bool `json:"destination_deny,omitempty"`
+	Provider        string `json:"provider,omitempty"`
+	DestinationDeny bool   `json:"destination_deny,omitempty"`
 }
 
 // Grant is an "allow once": the host is allowed for the rest of one command
@@ -195,7 +194,7 @@ var ErrRulesFull = errors.New("chat network rules are full")
 func (s *ChatState) PutRule(r Rule) error {
 	out := s.Rules[:0:0]
 	for _, x := range s.Rules {
-		if x.Host != r.Host || x.Port != r.Port || x.DestinationDeny != r.DestinationDeny {
+		if x.Host != r.Host || x.Port != r.Port || x.DestinationDeny != r.DestinationDeny || x.Provider != r.Provider {
 			out = append(out, x)
 		}
 	}
@@ -207,11 +206,11 @@ func (s *ChatState) PutRule(r Rule) error {
 }
 
 // DeleteRule removes only the requested scope, even when both share an endpoint.
-func (s *ChatState) DeleteRule(host string, port int, destination bool) bool {
+func (s *ChatState) DeleteRule(host string, port int, provider string) bool {
 	out := s.Rules[:0:0]
 	found := false
 	for _, x := range s.Rules {
-		if x.Host == host && x.Port == port && x.DestinationDeny == destination {
+		if x.Host == host && x.Port == port && x.DestinationDeny == (provider != "") && x.Provider == provider {
 			found = true
 			continue
 		}
@@ -318,7 +317,7 @@ type Settings struct {
 	// request kind. They pass the same guard as everything else.
 	AllowedHosts []AllowedHost
 	// AllowedDestinations are exact DNS host and TCP port pairs, not ordinary allow rules.
-	AllowedDestinations []AllowedHost
+	AllowedDestinations map[string][]AllowedHost
 }
 
 // AllowedHost shares the parser's canonical exact or wildcard representation.
@@ -439,9 +438,9 @@ func needs(r Request, reg *Registries, extra []string) Preset {
 // chat's preset under the ceiling), an allow rule or a "once" grant the
 // ceiling still admits, then a card when one can ask, else a block.
 func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
-	// Only the authenticated Sandbox may use the exact-pair exception. All
+	// Only the authenticated grantee may use the exact-pair exception. All
 	// other requests still go through their independent ordinary port policy.
-	destination := r.AddonID == SandboxAddonID && (r.Kind == KindHTTP || r.Kind == KindConnect) && slices.Contains(s.AllowedDestinations, AllowedHost{Host: r.Host, Port: r.Port})
+	destination := r.AddonID != "" && r.ExactDestinations && (r.Kind == KindHTTP || r.Kind == KindConnect) && slices.Contains(s.AllowedDestinations[r.AddonID], AllowedHost{Host: r.Host, Port: r.Port})
 	ordinaryPort := s.PortAllowed(r.Port)
 	if !destination && !ordinaryPort {
 		return Verdict{Action: Block, Reason: ReasonPort}
@@ -457,7 +456,7 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 		if !rule.Allow && rule.Host == r.Host && rule.Port == r.Port {
 			// Revoking an exact grant must not expose another path to this pair.
 			if rule.DestinationDeny {
-				if r.AddonID == SandboxAddonID {
+				if r.AddonID != "" && r.AddonID == rule.Provider {
 					return Verdict{Action: Block, Reason: ReasonDenied}
 				}
 				continue // Only ordinary rules apply to other providers.
@@ -559,7 +558,7 @@ func Admits(s Settings, r Request, reg *Registries) bool {
 // preset. Without it the model is told to ask the user in its answer, since
 // no card can appear.
 func Describe(p Preset, reg *Registries, asks bool, name string) string {
-	return DescribeFor(Settings{}, p, reg, asks, name)
+	return DescribeFor(Settings{}, p, reg, asks, name, "")
 }
 
 // maxNamedDomains caps the administrator's domains that Describe names.
@@ -583,7 +582,7 @@ func (s Settings) ExtraDomains() []string {
 // DescribeFor is Describe for the settings in force: under the registries
 // preset it also names the administrator's extra registries and always-allowed
 // hosts, which the chat reaches too.
-func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name string) string {
+func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name, provider string) string {
 	tail := " A blocked host asks the user; do not try to get around the proxy."
 	if !asks {
 		tail = " A blocked host is refused, and nothing asks the user; say which host you need in your answer, and do not try to get around the proxy."
@@ -591,7 +590,7 @@ func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name string) 
 	switch normal(p) {
 	case PresetRegistries:
 		extra := s.ExtraDomains()
-		for _, dest := range s.AllowedDestinations {
+		for _, dest := range s.AllowedDestinations[provider] {
 			extra = append(extra, dest.String())
 		}
 		if len(extra) == 0 {
@@ -615,18 +614,18 @@ func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name string) 
 // the line says not to retry one; only an administrator can change it. asks
 // and name are as for Describe, for the hosts inside the limit.
 func DescribeLimit(eff, ceiling Preset, reg *Registries, asks bool, name string) string {
-	return DescribeLimitFor(Settings{}, eff, ceiling, reg, asks, name)
+	return DescribeLimitFor(Settings{}, eff, ceiling, reg, asks, name, "")
 }
 
 // DescribeLimitFor is DescribeLimit for the settings in force, as DescribeFor
 // is for Describe.
-func DescribeLimitFor(s Settings, eff, ceiling Preset, reg *Registries, asks bool, name string) string {
+func DescribeLimitFor(s Settings, eff, ceiling Preset, reg *Registries, asks bool, name, provider string) string {
 	const where = "An administrator can change it on the Settings tab of the add-on that runs the commands, on the Add-ons page."
 	if normal(ceiling) == PresetOff {
 		return "Network for commands: off. The server's setting for the " + name + " network does not allow any access, and no user approval changes that, so do not wait for one or retry a blocked request. " +
 			"Tell the user the network is off by the server's setting. " + where
 	}
-	return DescribeFor(s, eff, reg, asks, name) + " The server's setting for the " + name + " network limits it; a host outside the limit is blocked by that setting, not by a missing approval, so do not retry it. Tell the user. " + where
+	return DescribeFor(s, eff, reg, asks, name, provider) + " The server's setting for the " + name + " network limits it; a host outside the limit is blocked by that setting, not by a missing approval, so do not retry it. Tell the user. " + where
 }
 
 // Hint is the sentence after Describe in the turn's note: which tool to use

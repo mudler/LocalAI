@@ -79,8 +79,8 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	if err != nil {
 		return "", err
 	}
-	if provider != egress.SandboxAddonID {
-		set.AllowedDestinations = nil
+	if !s.supportsDestinations(ctx, rec.Principal, provider, set) {
+		provider = ""
 	}
 	pol, err := s.egressPolicyOf(ctx, rec, "")
 	preset := egress.PresetOff
@@ -92,7 +92,7 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	}
 	if ceiling == egress.PresetOff {
 		// Hint would tell the model to ask the user to turn the network on.
-		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), false, name), nil
+		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), false, name, provider), nil
 	}
 	// A card appears only in a chat a person watches (not an unattended run
 	// or a sub-agent), and only for a host the ceiling admits beyond the
@@ -100,7 +100,7 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	attended := rec.Origin == "" && rec.Kind != session.KindSubAgent
 	asks := attended && !pol.chat.ExplicitOff && (ceiling.Rank() > preset.Rank() || set.AllowPrivate)
 	if capped {
-		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name) + " " + egress.Hint(preset, web, name), nil
+		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name, provider) + " " + egress.Hint(preset, web, name), nil
 	}
-	return egress.DescribeFor(set, preset, egress.BuiltinRegistries(), asks, name) + " " + egress.Hint(preset, web, name), nil
+	return egress.DescribeFor(set, preset, egress.BuiltinRegistries(), asks, name, provider) + " " + egress.Hint(preset, web, name), nil
 }

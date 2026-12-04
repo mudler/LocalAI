@@ -174,6 +174,7 @@ func (s *Service) cardVerdict(ctx context.Context, owner session.ChatRecord, id,
 		return egress.Verdict{Action: egress.Block, Reason: egress.ReasonNoAnswer}, true, nil
 	}
 	pol.chat.Attended = false // decided by the answer: no second card
+	r.ExactDestinations = s.supportsDestinations(ctx, rec.Principal, r.AddonID, set)
 	v := egress.Decide(set, pol.chat, r, egress.BuiltinRegistries())
 	if v.Action != egress.Allow && c.State == egress.CardDenied {
 		v.Reason = egress.ReasonDenied

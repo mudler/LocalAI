@@ -83,6 +83,11 @@ var _ = Describe("the JSON store", func() {
 		put := func(r egress.Rule) {
 			Expect(s.UpdateEgress(ctx, "alice", "c1", func(state *egress.ChatState) error { return state.PutRule(r) })).To(Succeed())
 		}
+		if first.DestinationDeny {
+			first.Provider = "alpha"
+		} else {
+			second.Provider = "alpha"
+		}
 		put(first)
 		put(second)
 		s = open()
@@ -96,7 +101,7 @@ var _ = Describe("the JSON store", func() {
 		}
 		Expect(read()).To(ConsistOf(first, second))
 		Expect(s.UpdateEgress(ctx, "alice", "c1", func(state *egress.ChatState) error {
-			Expect(state.DeleteRule(first.Host, first.Port, first.DestinationDeny)).To(BeTrue())
+			Expect(state.DeleteRule(first.Host, first.Port, first.Provider)).To(BeTrue())
 			return nil
 		})).To(Succeed())
 		s = open()

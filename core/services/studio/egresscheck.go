@@ -169,6 +169,7 @@ func (s *Service) EgressCheck(ctx context.Context, user, rid, op string, r egres
 	if err != nil {
 		return egress.Verdict{Action: egress.Block, Reason: "policy_unavailable"}, err
 	}
+	r.ExactDestinations = s.supportsDestinations(ctx, p, r.AddonID, set)
 	v := egress.Decide(set, pol.chat, r, egress.BuiltinRegistries())
 	if v.Action == egress.Ask {
 		// A card asks the person: see the cards. Without one, a block.

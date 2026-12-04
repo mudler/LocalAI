@@ -33,6 +33,9 @@ const (
 // attaches the network-policy host control to the add-on and names the
 // network in the text the host shows.
 type NetworkCapability struct {
+	// ExactDestinations advertises support for operator grants scoped to this provider.
+	// The declaration alone never permits a connection.
+	ExactDestinations bool `json:"exactDestinations,omitempty"`
 	// Kind is NetworkKindEgressCheck.
 	Kind string `json:"kind"`
 	// Title names the network in the text the host shows the person and the

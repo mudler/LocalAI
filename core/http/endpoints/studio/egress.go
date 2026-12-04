@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"net/http"
 	"strconv"
 
@@ -54,19 +55,24 @@ func (h *Handlers) PutEgress(c echo.Context) error {
 }
 
 // DenyDestination blocks one administrator-granted endpoint for this chat.
-// @Summary Deny one Sandbox destination in this chat
+// @Summary Deny one provider destination in this chat
 // @Tags chats
 // @Param id path string true "conversation id"
 // @Param host path string true "exact ASCII DNS hostname"
 // @Param port path int true "TCP port (1–65535)"
 // @Success 204 "Denied"
+// @Param provider query string true "add-on ID"
 // @Router /api/chats/{id}/egress/destination-denials/{host}/{port} [put]
 func (h *Handlers) DenyDestination(c echo.Context) error {
 	port, err := strconv.Atoi(c.Param("port"))
 	if err != nil || port < 1 || port > 65535 {
 		return fail(c, http.StatusBadRequest, typeInvalid, "the port must be 1 to 65535")
 	}
-	if err := h.svc.DenyDestination(c.Request().Context(), userID(c), c.Param("id"), c.Param("host"), port); err != nil {
+	provider := c.QueryParam("provider")
+	if !contract.ValidAddonID(provider) {
+		return fail(c, http.StatusBadRequest, typeInvalid, "a valid provider is required")
+	}
+	if err := h.svc.DenyDestination(c.Request().Context(), userID(c), c.Param("id"), c.Param("host"), port, provider); err != nil {
 		return failFor(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)
@@ -84,13 +90,14 @@ func (h *Handlers) DenyDestination(c echo.Context) error {
 // @Router /api/chats/{id}/egress/rules/{host}/{port} [delete]
 func (h *Handlers) DeleteEgressRule(c echo.Context) error { return h.deleteRule(c, false) }
 
-// DeleteDestinationDenial removes only the Sandbox-specific block, not a consent-card rule.
-// @Summary Remove a Sandbox destination block
+// DeleteDestinationDenial removes only the provider-specific block, not a consent-card rule.
+// @Summary Remove a provider destination block
 // @Tags chats
 // @Param id path string true "conversation id"
 // @Param host path string true "host name"
 // @Param port path int true "TCP port"
 // @Success 204 "Removed"
+// @Param provider query string true "add-on ID"
 // @Router /api/chats/{id}/egress/destination-denials/{host}/{port} [delete]
 func (h *Handlers) DeleteDestinationDenial(c echo.Context) error { return h.deleteRule(c, true) }
 
@@ -99,7 +106,14 @@ func (h *Handlers) deleteRule(c echo.Context, destination bool) error {
 	if err != nil || port < 1 || port > 65535 {
 		return fail(c, http.StatusBadRequest, typeInvalid, "the port must be 1 to 65535")
 	}
-	if err := h.svc.DeleteEgressRule(c.Request().Context(), userID(c), c.Param("id"), c.Param("host"), port, destination); err != nil {
+	provider := ""
+	if destination {
+		provider = c.QueryParam("provider")
+		if !contract.ValidAddonID(provider) {
+			return fail(c, http.StatusBadRequest, typeInvalid, "a valid provider is required")
+		}
+	}
+	if err := h.svc.DeleteEgressRule(c.Request().Context(), userID(c), c.Param("id"), c.Param("host"), port, provider); err != nil {
 		return failFor(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)

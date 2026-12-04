@@ -338,7 +338,8 @@ type NetworkView struct {
 	// Title names the network in text: the declared title, else the add-on's.
 	Title string `json:"title" example:"Example provider"`
 	// Presets are the titles the add-on gives the host's network presets.
-	Presets []contract.NetworkPreset `json:"presets,omitempty"`
+	Presets           []contract.NetworkPreset `json:"presets,omitempty"`
+	ExactDestinations bool                     `json:"exactDestinations,omitempty"`
 }
 
 // UIView is the registry entry of an addon UI: the same-origin URLs of its
@@ -565,7 +566,7 @@ func networkView(title string, n *contract.NetworkCapability, controls []string)
 	if n.Title != "" {
 		title = n.Title
 	}
-	return &NetworkView{Kind: n.Kind, Title: title, Presets: slices.Clone(n.Presets)}
+	return &NetworkView{ExactDestinations: n.ExactDestinations, Kind: n.Kind, Title: title, Presets: slices.Clone(n.Presets)}
 }
 
 // state never claims more than was observed: a disabled addon is stopped, and

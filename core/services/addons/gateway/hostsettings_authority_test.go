@@ -56,7 +56,7 @@ func testSettingsAuthority(t GinkgoTInterface) {
 	if err != nil || s.Revision != 1 {
 		Fail(fmt.Sprintf("snapshot: %+v %v", s, err))
 	}
-	destinations := "git.example:22,git.example:8080"
+	destinations := map[string]string{"runbox": "git.example:22,git.example:8080"}
 	yes := true
 	s, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{AutoUpgradeAddons: &yes, AllowedDestinations: &destinations}, 1, "update-1")
 	if err != nil || s.Revision != 2 {
@@ -65,7 +65,7 @@ func testSettingsAuthority(t GinkgoTInterface) {
 	read, err := g.ReadHostSettings(ctx, admin)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(read.Policy.AllowedDestinations).To(Equal(destinations))
-	bad := "*.example:22"
+	bad := map[string]string{"runbox": "*.example:22"}
 	_, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{AllowedDestinations: &bad}, 2, "invalid-destinations")
 	Expect(err).To(MatchError(hostsettings.ErrInvalid))
 	_, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{}, 1, "update-2")

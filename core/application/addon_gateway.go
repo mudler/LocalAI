@@ -1155,7 +1155,7 @@ func (s *studioAddons) Network(ctx context.Context, user, addonID string) (studi
 	if err != nil || !ok {
 		return studio.AddonNetwork{}, false
 	}
-	return studio.AddonNetwork{Title: v.Title, Presets: v.Presets}, true
+	return studio.AddonNetwork{ExactDestinations: v.ExactDestinations, Title: v.Title, Presets: v.Presets}, true
 }
 
 func (s *studioAddons) actor(user string) (contract.Actor, error) {

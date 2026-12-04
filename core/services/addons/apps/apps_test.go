@@ -306,7 +306,7 @@ var _ = Describe("apps list", func() {
 			ui := page("home")
 			ui.Controls = []string{contract.ControlNetworkPolicy}
 			s := snapshot(id, true, "running", ui, "q")
-			s.Receipt.Manifest.Capabilities.Network = &contract.NetworkCapability{Kind: contract.NetworkKindEgressCheck, Title: title,
+			s.Receipt.Manifest.Capabilities.Network = &contract.NetworkCapability{Kind: contract.NetworkKindEgressCheck, ExactDestinations: true, Title: title,
 				Presets: []contract.NetworkPreset{{ID: "off", Title: "Closed"}}}
 			s.HostOps = grants
 			s.Receipt.Digest = "sha256:" + strings.Repeat("a", 64)
@@ -317,7 +317,7 @@ var _ = Describe("apps list", func() {
 			byID[a.ID] = a
 		}
 		Expect(byID["runbox"].UI.Controls).To(Equal([]string{"network-policy"}), "no tool shadows bash: the declaration attaches the control")
-		Expect(byID["runbox"].Network).To(Equal(&NetworkView{Kind: contract.NetworkKindEgressCheck, Title: "Runbox network", Presets: []contract.NetworkPreset{{ID: "off", Title: "Closed"}}}))
+		Expect(byID["runbox"].Network).To(Equal(&NetworkView{Kind: contract.NetworkKindEgressCheck, ExactDestinations: true, Title: "Runbox network", Presets: []contract.NetworkPreset{{ID: "off", Title: "Closed"}}}))
 		Expect(byID["boxy"].Network.Title).To(Equal(byID["boxy"].Title), "the add-on title is the fallback")
 		Expect(byID["nogrant"].Network).To(BeNil(), "no grant, no network")
 		b, err := json.Marshal(byID["runbox"])

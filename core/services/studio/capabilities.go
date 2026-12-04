@@ -42,6 +42,7 @@ type AddonControls interface {
 // AddonNetwork is the network an add-on declares for the commands it runs,
 // as the host shows it (see contract.NetworkCapability).
 type AddonNetwork struct {
+	ExactDestinations bool
 	// Title names the network in text: the declared title, else the add-on's.
 	Title string
 	// Presets are the titles the add-on gives the host's network presets.

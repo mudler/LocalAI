@@ -291,6 +291,7 @@ grants that operation. The tool that runs commands does not have to shadow
 
 | Field | Meaning |
 |---|---|
+| `exactDestinations` | Optional boolean, default false. The proxy supports exact destination grants. The apps list exposes this as `network.exactDestinations`; declaring it grants nothing. The operator must grant the authenticated add-on ID each DNS host and TCP port in `chats_egress_allowed_destinations`. |
 | `kind` | Required. `egress-check`: the add-on's proxy calls the host operation `egress.check` for each connection, and the add-on blocks what the host refuses. The manifest must list `egress.check` in `hostOperations`. |
 | `title` | Optional, at most 40 characters of plain text. The host names the network by it in the text the model reads ("The server's setting for the Runbox network") and in the `network` object of the API. Without it, the host uses the title of the commands tool, then the add-on's own title. |
 | `presets` | Optional, at most three entries of `id` (`off`, `registries` or `all`, no repeats) and `title` (at most 40 characters). The chat Tools menu and the network cards show these titles for the host's presets (here "Closed" for `off` and "Open web" for `all`). A preset you leave out keeps the host's title. |

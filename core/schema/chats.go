@@ -3508,6 +3508,7 @@ type ChatsWellKnownError struct {
 
 // ChatsEgressRule is one allow or deny rule of a chat's Sandbox network.
 type ChatsEgressRule struct {
+	Provider        string    `json:"provider,omitempty"`
 	DestinationDeny bool      `json:"destination_deny,omitempty"`
 	Host            string    `json:"host"`
 	Port            int       `json:"port"`

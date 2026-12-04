@@ -10,7 +10,6 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
-	"github.com/mudler/LocalAI/pkg/egresspolicy"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
@@ -41,7 +40,7 @@ func (a *Application) studioEgressSettings(ctx context.Context) (egress.Settings
 	if err != nil {
 		return egress.Settings{}, fmt.Errorf("owner egress hosts: %w", err)
 	}
-	destinations, err := egresspolicy.ParseAllowedDestinations(p.AllowedDestinations)
+	destinations, err := p.DestinationGrants()
 	if err != nil {
 		return egress.Settings{}, fmt.Errorf("owner allowed destinations: %w", err)
 	}

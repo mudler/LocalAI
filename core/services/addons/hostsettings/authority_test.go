@@ -450,6 +450,19 @@ var _ = Describe("Owner policy", func() {
 })
 
 var _ = Describe("Owner allowed destinations", func() {
+	It("rejects unknown scopes, empty lists and caps split across providers", func() {
+		for _, grants := range []map[string]string{{"*": "git.example:22"}, {"": "git.example:22"}, {"one": ""}, {"one": strings.Repeat("a", 8192) + ":22"}} {
+			_, err := (Policy{AllowedDestinations: grants}).DestinationGrants()
+			Expect(err).To(HaveOccurred())
+		}
+		var endpoints []string
+		for i := 1; i <= 33; i++ {
+			endpoints = append(endpoints, fmt.Sprintf("git.example:%d", i))
+		}
+		both := strings.Join(endpoints, ",")
+		_, err := (Policy{AllowedDestinations: map[string]string{"one": both, "two": both}}).DestinationGrants()
+		Expect(err).To(HaveOccurred())
+	})
 	It("starts with no grants, persists a grant, and permits clearing it", func() {
 		ctx := context.Background()
 		path := filepath.Join(GinkgoT().TempDir(), "owner.json")
@@ -459,15 +472,15 @@ var _ = Describe("Owner allowed destinations", func() {
 		initial, err := s.Snapshot(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(initial.Policy.AllowedDestinations).To(BeEmpty())
-		_, err = s.Update(ctx, Patch{AllowedDestinations: ptr("git.example:22")}, initial.Revision, "grant-ssh")
+		_, err = s.Update(ctx, Patch{AllowedDestinations: ptr(map[string]string{"runbox": "git.example:22"})}, initial.Revision, "grant-ssh")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(s.Close()).To(Succeed())
 		s, err = Open(path, nil)
 		Expect(err).NotTo(HaveOccurred())
 		snap, err := s.Snapshot(ctx)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(snap.Policy.AllowedDestinations).To(Equal("git.example:22"))
-		cleared, err := s.Update(ctx, Patch{AllowedDestinations: ptr("")}, snap.Revision, "remove-ssh")
+		Expect(snap.Policy.AllowedDestinations).To(Equal(map[string]string{"runbox": "git.example:22"}))
+		cleared, err := s.Update(ctx, Patch{AllowedDestinations: ptr(map[string]string{})}, snap.Revision, "remove-ssh")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(cleared.Policy.AllowedDestinations).To(BeEmpty())
 	})

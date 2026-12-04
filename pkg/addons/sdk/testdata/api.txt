@@ -340,6 +340,7 @@ contract: field ModelSearch.Source contract.ModelSearchSource "json:\"source\""
 contract: field ModelSearch.Sorts []string "json:\"sorts,omitempty\""
 contract: field ModelSearch.Filters []contract.SearchFilter "json:\"filters,omitempty\""
 contract: type NetworkCapability struct
+contract: field NetworkCapability.ExactDestinations bool "json:\"exactDestinations,omitempty\""
 contract: field NetworkCapability.Kind string "json:\"kind\""
 contract: field NetworkCapability.Title string "json:\"title,omitempty\""
 contract: field NetworkCapability.Presets []contract.NetworkPreset "json:\"presets,omitempty\""

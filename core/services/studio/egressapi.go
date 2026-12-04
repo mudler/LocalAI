@@ -141,12 +141,12 @@ func (s *Service) fillEgressApplies(ctx context.Context, p string, cmds Commands
 		}
 		if c, ok := s.d.AddonTools.(AddonControls); ok && slices.Contains(c.Controls(ctx, p, cmds.Provider), contract.ControlNetworkPolicy) {
 			v.Addon = cmds.Provider
-			if cmds.Provider == egress.SandboxAddonID {
-				for _, dest := range set.AllowedDestinations {
+			n := s.networkOf(ctx, p, cmds)
+			if n.ExactDestinations {
+				for _, dest := range set.AllowedDestinations[cmds.Provider] {
 					v.AllowedDestinations = append(v.AllowedDestinations, dest.String())
 				}
 			}
-			n := s.networkOf(ctx, p, cmds)
 			v.Network = &n
 		}
 	default:
@@ -195,7 +195,7 @@ func (s *Service) DraftEgress(ctx context.Context, user, model, agentID string) 
 
 // DenyDestination adds only a deny rule. Membership is checked against the owner policy,
 // never against a list supplied by the UI. Removing this rule restores normal policy.
-func (s *Service) DenyDestination(ctx context.Context, user, conv, host string, port int) error {
+func (s *Service) DenyDestination(ctx context.Context, user, conv, host string, port int, provider string) error {
 	p := principal(user)
 	rec, err := s.getChatEffective(ctx, p, conv)
 	if err != nil {
@@ -208,11 +208,11 @@ func (s *Service) DenyDestination(ctx context.Context, user, conv, host string, 
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(set.AllowedDestinations, egress.AllowedHost{Host: host, Port: port}) {
+	if !contract.ValidAddonID(provider) || !slices.Contains(set.AllowedDestinations[provider], egress.AllowedHost{Host: host, Port: port}) {
 		return ErrDestinationNotGranted
 	}
 	err = s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
-		return st.PutRule(egress.Rule{Host: host, Port: port, DestinationDeny: true, By: p, At: s.now().UTC()})
+		return st.PutRule(egress.Rule{Host: host, Port: port, DestinationDeny: true, Provider: provider, By: p, At: s.now().UTC()})
 	})
 	if err == nil {
 		s.publishEgress(p, conv, "")
@@ -253,11 +253,11 @@ func (s *Service) SetEgressPreset(ctx context.Context, user, conv string, preset
 }
 
 // DeleteEgressRule removes the allow or deny rule of a host and port.
-func (s *Service) DeleteEgressRule(ctx context.Context, user, conv, host string, port int, destination bool) error {
+func (s *Service) DeleteEgressRule(ctx context.Context, user, conv, host string, port int, provider string) error {
 	p := principal(user)
 	host = canonicalHost(host)
 	err := s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
-		if !st.DeleteRule(host, port, destination) {
+		if !st.DeleteRule(host, port, provider) {
 			return ErrEgressNoRule
 		}
 		return nil
@@ -279,12 +279,22 @@ func (s *Service) publishEgress(p, conv, card string) {
 	s.bus.Publish(key(p, conv), ev)
 }
 
+// Do not look up a manifest on the ordinary egress path. A declaration is only
+// relevant when the owner has separately granted this provider an endpoint.
+func (s *Service) supportsDestinations(ctx context.Context, user, provider string, set egress.Settings) bool {
+	if provider == "" || len(set.AllowedDestinations[provider]) == 0 {
+		return false
+	}
+	return s.networkOf(ctx, user, Commands{Provider: provider}).ExactDestinations
+}
+
 // networkOf is the network of the add-on that runs the commands in cmds: what
 // the add-on declares, else the title of its commands tool.
 func (s *Service) networkOf(ctx context.Context, user string, cmds Commands) AddonNetwork {
 	n := AddonNetwork{Title: cmds.Title}
 	if b, ok := s.d.AddonTools.(AddonNetworks); ok {
 		if d, ok := b.Network(ctx, user, cmds.Provider); ok {
+			n.ExactDestinations = d.ExactDestinations
 			n.Presets = d.Presets
 			if d.Title != "" {
 				n.Title = d.Title

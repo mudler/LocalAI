@@ -84,6 +84,10 @@ var _ = Describe("the Sandbox network state of a chat", func() {
 	})
 })
 
+func exactNetworkFixture() networkAddons {
+	return networkAddons{controlledAddons: controlledAddons{isolatedAddons: isolatedAddons{&fakeAddons{}, "isolated"}}, networks: map[string]studio.AddonNetwork{"sandbox": {ExactDestinations: true}, "second": {ExactDestinations: true}}}
+}
+
 // prunedHostExec is a built-in bash whose audit records the prune cut-off.
 type prunedHostExec struct {
 	fakeHostExec
@@ -108,6 +112,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		a, _ = audit.NewJSON("")
 		settings = egress.Settings{Ceiling: egress.PresetRegistries, Default: egress.PresetRegistries}
 		svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.AddonTools = exactNetworkFixture()
 			d.EgressSettings = func(context.Context) (egress.Settings, error) { return settings, nil }
 			d.EgressAudit = a
 		})
@@ -137,7 +142,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 	It("enforces an owner-only destination denial on the next Sandbox check", func() {
 		id := create(svc, alice)
 		host := "git.example"
-		settings.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: 8443}}
+		settings.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: host, Port: 8443}}}
 		check := func(addon string) egress.Verdict {
 			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(id), "op1", egress.Request{AddonID: addon, Host: host, Port: 8443, Kind: egress.KindHTTP})
 			Expect(err).NotTo(HaveOccurred())
@@ -145,14 +150,38 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		}
 		Expect(check("sandbox").Action).To(Equal(egress.Allow))
 		Expect(check("other-provider").Action).To(Equal(egress.Block))
-		Expect(svc.DenyDestination(ctx, bob, id, host, 8443)).NotTo(Succeed())
-		Expect(svc.DenyDestination(ctx, alice, id, "alias.example", 8443)).To(MatchError(studio.ErrDestinationNotGranted))
-		Expect(svc.DenyDestination(ctx, alice, id, host, 8443)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, bob, id, host, 8443, "sandbox")).NotTo(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, "alias.example", 8443, "sandbox")).To(MatchError(studio.ErrDestinationNotGranted))
+		Expect(svc.DenyDestination(ctx, alice, id, host, 8443, "sandbox")).To(Succeed())
 		Expect(check("sandbox")).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
-		Expect(svc.DeleteEgressRule(ctx, alice, id, host, 8443, true)).To(Succeed())
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, 8443, "sandbox")).To(Succeed())
 		Expect(check("sandbox").Action).To(Equal(egress.Allow))
 		settings.AllowedDestinations = nil
 		Expect(check("sandbox").Action).To(Equal(egress.Block))
+	})
+
+	It("requires both the declaration and an operator grant, and keeps overlapping denials independent", func() {
+		id := create(svc, alice)
+		const host = "git.example"
+		pair := []egress.AllowedHost{{Host: host, Port: 22}}
+		settings.AllowedDestinations = map[string][]egress.AllowedHost{"second": pair, "undeclared": pair}
+		check := func(idOfCaller string) egress.Verdict {
+			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(id), "op", egress.Request{AddonID: idOfCaller, ExactDestinations: true, Host: host, Port: 22, Kind: egress.KindConnect})
+			Expect(err).NotTo(HaveOccurred())
+			return v
+		}
+		Expect(check("sandbox").Reason).To(Equal(egress.ReasonPort))    // declared, not granted
+		Expect(check("undeclared").Reason).To(Equal(egress.ReasonPort)) // supplied flag is ignored
+		Expect(check("second").Reason).To(Equal(egress.ReasonAllowedDestination))
+		settings.AllowedDestinations["sandbox"] = pair
+		for _, provider := range []string{"sandbox", "second"} {
+			Expect(svc.DenyDestination(ctx, alice, id, host, 22, provider)).To(Succeed())
+		}
+		Expect(check("sandbox").Reason).To(Equal(egress.ReasonDenied))
+		Expect(check("second").Reason).To(Equal(egress.ReasonDenied))
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, 22, "second")).To(Succeed())
+		Expect(check("second").Reason).To(Equal(egress.ReasonAllowedDestination))
+		Expect(check("sandbox").Reason).To(Equal(egress.ReasonDenied))
 	})
 
 	It("keeps a destination-control denial ahead of always-allowed hosts after grant removal", func() {
@@ -160,7 +189,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		h := "overlap.example"
 		const port = 443
 		settings.AllowedHosts = []egress.AllowedHost{{Host: h}}
-		settings.AllowedDestinations = []egress.AllowedHost{{Host: h, Port: port}}
+		settings.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: h, Port: port}}}
 		check := func(addon string, port int) egress.Verdict {
 			r := req(h)
 			r.AddonID = addon
@@ -171,7 +200,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		}
 		denied := egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}
 		ordinary := egress.Verdict{Action: egress.Allow, Reason: egress.ReasonAllowedHost}
-		Expect(svc.DenyDestination(ctx, alice, id, h, port)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, h, port, "sandbox")).To(Succeed())
 		Expect(check("sandbox", port)).To(Equal(denied))
 		settings.AllowedDestinations = nil
 		Expect(check("sandbox", port)).To(Equal(denied))
@@ -181,7 +210,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 			return nil
 		})).To(Succeed())
 		Expect(check("sandbox", 80)).To(Equal(ordinary))
-		Expect(svc.DeleteEgressRule(ctx, alice, id, h, port, true)).To(Succeed())
+		Expect(svc.DeleteEgressRule(ctx, alice, id, h, port, "sandbox")).To(Succeed())
 		Expect(check("sandbox", port)).To(Equal(ordinary))
 	})
 
@@ -191,7 +220,7 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		const port = 443
 		settings.Ceiling = egress.PresetAll
 		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
-		settings.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: port}}
+		settings.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: host, Port: port}}}
 		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error {
 			return state.PutRule(egress.Rule{Host: host, Port: port, Card: "ordinary"})
 		})).To(Succeed())
@@ -203,9 +232,9 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 			Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
 		}
 		check()
-		Expect(svc.DenyDestination(ctx, alice, id, host, port)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, host, port, "sandbox")).To(Succeed())
 		check()
-		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, true)).To(Succeed())
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, "sandbox")).To(Succeed())
 		check()
 	})
 
