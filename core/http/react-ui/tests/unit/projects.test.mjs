@@ -70,7 +70,8 @@ test('projects: the sidebar lists Projects after Files and the ids match the ser
   assert.equal(dest.labelKey, 'items.projects')
   const m = goSchema.match(/var NavBuiltinIDs = \[\]string\{([^}]*)\}/)
   const goIds = [...m[1].matchAll(/"([^"]+)"/g)].map(x => x[1])
-  assert.deepEqual(goIds, navBuiltins.map(b => b.id))
+  assert.deepEqual(goIds, [...NAV_BUILTIN_IDS])
+  assert.deepEqual([...goIds].sort(), navBuiltins.map(b => b.id).sort())
 })
 
 test('projects: a stored nav layout without projects still shows it, after the last item', () => {

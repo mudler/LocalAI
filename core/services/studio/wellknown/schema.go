@@ -400,11 +400,12 @@ func setupErrors(obj map[string]any) []string {
 }
 
 // NavBuiltinIDs are the sidebar entries nav.json can move, rename and hide, in
-// the order the sidebar shows them without a nav.json. The server fixes the
+// the order the sidebar shows them without a nav.json: Home, the Workspace
+// group, the Build group, then Models at the bottom. The server fixes the
 // list: an id that is not here is ignored by the sidebar, so a file written
 // for a newer or an older version still loads. New chat, Chats, the settings
 // entries and the search are not here on purpose: nav.json cannot touch them.
-var NavBuiltinIDs = []string{"home", "files", "projects", "pages", "agents", "connections", "memory", "skills", "models", "addons"}
+var NavBuiltinIDs = []string{"home", "projects", "files", "pages", "memory", "agents", "skills", "connections", "addons", "models"}
 
 // NavAlwaysShown are the built-in entries nav.json can move and rename but not
 // hide: Home is where a chat starts. The UI keeps the same list

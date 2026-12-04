@@ -632,7 +632,7 @@ An item is exactly one of three kinds:
 
 | Item | Meaning |
 |---|---|
-| `{ "id": "files" }` | A built-in entry. `label` renames it, `hidden: true` takes it out. The ids are `home`, `files`, `pages`, `agents`, `connections`, `memory`, `skills`, `models` and `addons`. LocalAI fixes this list: an id it does not know is ignored. |
+| `{ "id": "files" }` | A built-in entry. `label` renames it, `hidden: true` takes it out. The ids are `home`, `projects`, `files`, `pages`, `memory`, `agents`, `skills`, `connections`, `addons` and `models`. LocalAI fixes this list: an id it does not know is ignored. |
 | `{ "group": "Create" }` | A section title. The items after it, up to the next group, are listed under it. A group with nothing to show is not drawn. |
 | `{ "type": "page", "page": "task-board" }` | A link of your own. `type` is `page` (a page in `pages/`), `chat` (the id of a chat) or `url` (an `http` or `https` address, with no user name or password). `label` and `icon` are optional. |
 
@@ -641,7 +641,9 @@ settings entries and the search are not items, so the file cannot move, rename
 or hide them. Home can be moved and renamed but not hidden (a file with
 `{"id": "home", "hidden": true}` breaks the schema); its `nav.json` label wins over
 the `nav.home` text of `ui.json`. A built-in entry
-that the list does not name is added after the last item, in the default order,
+that the list does not name is added after the last item (in the order `home`,
+`files`, `projects`, `pages`, `agents`, `connections`, `memory`, `skills`,
+`models`, `addons`),
 so a short list never loses an entry. An entry that your account or this server
 does not offer (for example Models for a user who is not an administrator, or
 Pages while you have no page) stays out of the sidebar whatever the file says.
@@ -654,6 +656,12 @@ A link to a web address asks before it leaves LocalAI, with the same question as
 the links of a page, and opens in a new tab. The list holds at most 60 items, 12
 groups and 30 links. The legacy navigation (`features.addon_navigation` off)
 ignores this file.
+
+With no `nav.json` the sidebar shows Home, a **Workspace** group (Projects,
+Files, Pages, Knowledge), a **Build** group (Agents, Skills, Connections,
+Add-ons) and Models at the bottom. The editor starts from the same rows. Once
+you save a change, the file lists Models like any other entry, so it is the last
+entry of the Build group unless you move it.
 
 When the file has an error, the sidebar keeps the last good version and the
 editor says what is wrong, with **Revert**. A save from the tab merges your edit
