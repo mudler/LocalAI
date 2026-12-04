@@ -161,7 +161,13 @@ func (s *Service) TrashCount(ctx context.Context, principal string) (int64, erro
 	if err != nil {
 		return 0, err
 	}
-	return r.TrashCount(ctx, s.Actor(principal), session.HomePath(principal))
+	count, err := r.TrashCount(ctx, s.Actor(principal), session.HomePath(principal))
+	// Homes are provisioned lazily. A missing (or unreadable) home has no
+	// visible entries; reading the badge must not create it or grant access.
+	if errors.Is(err, workspace.ErrNotFound) {
+		return 0, nil
+	}
+	return count, err
 }
 
 func (s *Service) indexedTrash(ctx context.Context, principal string, before int64, limit int) ([]TrashEntry, error) {
@@ -184,6 +190,9 @@ func (s *Service) TrashPage(ctx context.Context, principal string, before int64,
 		return nil, nil, workspace.ErrInvalid
 	}
 	page, err := s.indexedTrash(ctx, principal, before, limit+1)
+	if errors.Is(err, workspace.ErrNotFound) {
+		return nil, nil, nil
+	}
 	if err != nil {
 		return nil, nil, err
 	}

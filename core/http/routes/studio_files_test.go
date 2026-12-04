@@ -337,7 +337,9 @@ var _ = Describe("Chats files endpoints", func() {
 				Expect(s.do("alice", http.MethodDelete, "/api/chats/files?path="+q(p), nil).Code).To(Equal(http.StatusOK))
 			}
 			Expect(get("alice", "count")).To(Equal(map[string]any{"count": 2.0}))
+			// Bob has never opened Files: his home has not been provisioned.
 			Expect(get("bob", "count")).To(Equal(map[string]any{"count": 0.0}))
+			Expect(get("bob", "entries")).To(Equal(map[string]any{"entries": []any{}, "next_cursor": nil}))
 			first := get("alice", "entries?limit=1")
 			entry := first["entries"].([]any)[0].(map[string]any)
 			Expect(entry).NotTo(HaveKey("bytes"))
