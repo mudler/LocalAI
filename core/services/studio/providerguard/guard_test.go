@@ -123,7 +123,6 @@ var allowed = []entry{
 	// runs commands can declare them; "sandbox" here is the kind of
 	// environment, not the add-on.
 	{"pkg/sandboxpolicy/custom.go", `office`, "the reserved id of a shipped sandbox profile, which a custom profile may not take: the profile, not the add-on"},
-	{"core/http/react-ui/src/utils/chatSandboxProfile.js", "RESERVED_IDS", "the reserved ids of the shipped sandbox profiles, as pkg/sandboxpolicy has them: the profile, not the add-on"},
 	{"core/services/studio/skills/parse.go", `sandbox`, "the frontmatter key a skill uses to name the profile of the environment that runs its commands"},
 	{locales, "sandboxProfile.", "the name of the profile feature of the environment that runs commands"},
 	{locales, "create.sandboxProfile", "the name of the profile feature of the environment that runs commands"},
