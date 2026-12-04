@@ -25,6 +25,8 @@ var _ = Describe("the manifest", func() {
 		Expect(err).NotTo(HaveOccurred())
 		h := contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 2, DataFormat: 1, FeatureLevel: contract.HostFeatureLevel, OS: "linux", Arch: "amd64"}
 		Expect(contract.ValidateManifest(m, h)).To(Succeed())
+		Expect(m.Capabilities.Connector.Kinds).To(HaveLen(1))
+		Expect(m.Capabilities.Connector.Kinds[0].AgentOptional).To(BeTrue())
 		Expect(m.Capabilities.Tools).To(ConsistOf(tools.Declared()))
 		Expect(len(m.Capabilities.ToolDefinitions)).To(BeNumerically("<=", contract.MaxToolDefinitions))
 		for _, d := range m.Capabilities.ToolDefinitions {
@@ -40,7 +42,7 @@ var _ = Describe("the manifest", func() {
 		Expect(slot.Kind).To(Equal(contract.CredentialKindOAuth2))
 		Expect(slot.OAuth.Validate()).To(Succeed())
 		Expect(slot.OAuth.Scopes.Required).To(ConsistOf(tools.ScopeRead))
-		Expect(slot.OAuth.Scopes.Optional).To(ConsistOf(tools.ScopeWrite))
+		Expect(slot.OAuth.Scopes.Optional).To(ConsistOf(tools.ScopeWrite, tools.ScopeCalendarRead, tools.ScopeCalendarWrite, tools.ScopeTasksRead, tools.ScopeTasksWrite))
 		Expect(slot.ResourceArgument).To(Equal("label"))
 		Expect(string(b)).NotTo(ContainSubstring("gmail.modify"))
 		Expect(string(b)).NotTo(ContainSubstring("mail.google.com/\""))
