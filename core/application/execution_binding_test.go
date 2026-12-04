@@ -260,7 +260,7 @@ var _ = Describe("execution binding owner resolver", func() {
 		a.applicationConfig.Addons.OwnershipMode = auth.AddonModeNamedUser
 		originalGateway := a.addonGateway
 		DeferCleanup(func() { a.addonGateway = originalGateway })
-		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
+		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, AllowAppTools: addonToolPolicy(a.addonAuthority(), auth.AccountRevalidate(db, auth.AddonModeNamedUser)), Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
 		Expect(a.wireExecutionBinding(a.addonGateway)).To(Succeed())
 		// The per-user check the manager gets at a named-user start.
 		a.addonManager.SetAccess(auth.NewManagerAddonAccess(db, auth.AddonModeNamedUser))
