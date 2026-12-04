@@ -146,3 +146,8 @@
 /* The background of ui.json (homeBackground) is a layer under the page's
    content; its rules are in components/wellknown/wellKnown.css. */
 .home-page { position: relative; isolation: isolate; }
+
+/* The privacy shield of the next chat, beside the setup's status line. */
+.home-status { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.home-status__shield { display: flex; flex: none; align-items: center; min-width: 7.5rem; min-height: 24px; margin-top: var(--sp-2); }
+.home-status__line { flex: 1 1 auto; min-width: 0; }

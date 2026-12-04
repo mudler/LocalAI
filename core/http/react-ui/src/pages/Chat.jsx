@@ -7,7 +7,7 @@ import { useAutoReadAloud } from '../hooks/useAutoReadAloud'
 import { useChatComposer } from '../hooks/useChatComposer'
 import { useComposerArrival } from '../hooks/useComposerTransition'
 import { useChatEgress } from '../hooks/useChatEgress'
-import { useChatReach } from '../hooks/useChatReach'
+import { useChatReach, useDraftReach } from '../hooks/useChatReach'
 import { reachKey } from '../utils/chatReach'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
 import { useLive } from '../hooks/useLive'
@@ -423,7 +423,13 @@ function ChatPage() {
     mcpOff: (switches.servers || []).filter((x) => x.off).map((x) => x.name).concat((switches.connectors || []).filter((c) => c.off).map((c) => `connector:${c.id}`)),
     egress,
   })
-  const reach = useChatReach(activeId, reachDeps, { model: draftModel, agentId, switches: activeId ? null : switches.draftSwitches() })
+  const chatReach = useChatReach(activeId, reachDeps)
+  const draftReach = useDraftReach({
+    enabled: !activeId, model: draftModel, agentId,
+    projectId: incognitoDraft ? '' : (composer.pickedAgent?.project_id || composer.projectId),
+    switches, egress,
+  })
+  const reach = activeId ? chatReach : draftReach
   // The actions of the privacy panel: pick another model, or switch off the
   // tool that sends data out. A link of the panel navigates by itself.
   const onReachAction = useCallback((action) => {

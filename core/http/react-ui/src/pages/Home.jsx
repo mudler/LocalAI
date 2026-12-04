@@ -14,6 +14,10 @@ import BrandName from '../components/BrandName'
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useDraftReach } from '../hooks/useChatReach'
+import { levelOf } from '../utils/chatReach'
+// eslint-disable-next-line no-unused-vars -- used as JSX
+import PrivacyControl from '../components/chat/PrivacyControl'
 // eslint-disable-next-line no-unused-vars
 import { SlashHelpCard } from '../components/chat/CommandCards'
 import { parseInvocation } from '../utils/slashCommands'
@@ -127,6 +131,8 @@ export default function Home() {
   // is for administrators, and nobody else may read it.
   const [loadedModels, setLoadedModels] = useState(null)
   const loadedList = useMemo(() => loadedModels || [], [loadedModels])
+  // The panel of the privacy shield under the composer.
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   // An old chat address names a model (/app/chats?model=…, /app/chat/<model>)
   // and lands here: the picker starts on it.
   const [searchParams] = useSearchParams()
@@ -614,6 +620,20 @@ export default function Home() {
     }
   }, [selectedModel, addToast, navigate, t])
 
+  // Where the data of the chat about to be created can go, as the footer of
+  // the chat page says it for a new chat.
+  const reach = useDraftReach({
+    enabled: hasFeature('chats'), model: draftModel, agentId,
+    projectId: incognito ? '' : (composer.pickedAgent?.project_id || projectId),
+    switches, egress,
+  })
+  const shield = reach.loaded ? levelOf(reach.failed ? null : reach.reach) : null
+  const onReachAction = (action) => {
+    if (action.kind === 'model') pickerRef.current?.open()
+    else if (action.kind === 'builtin' && action.group) switches.toggleBuiltin(action.group, false)
+    else if (action.kind === 'mcp' && action.mcpKey) switches.toggleMCP(action.mcpKey, false)
+  }
+
   const handleStopModel = async (modelName) => {
     setConfirmDialog({
       title: t('stopDialog.title'),
@@ -936,19 +956,29 @@ export default function Home() {
           )}
           {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
           {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-          {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
-            <SetupStatusLine
-              active={activeSetup || null}
-              edited={setupEdited}
-              warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
-              naming={naming}
-              onUpdate={updateSetup}
-              onStartNaming={() => setNaming(true)}
-              onCancelNaming={() => setNaming(false)}
-              onSaveAs={(name) => saveSetupAs(cleanName(name))}
-              onReset={() => activeSetup && applySetup(activeSetup)}
-            />
-          ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+          {/* The shield keeps its place while a new answer is on the way. */}
+          <div className="home-status">
+            {draftModel && hasFeature('chats') && (
+              <span className="home-status__shield">
+                <PrivacyControl level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
+              </span>
+            )}
+            <div className="home-status__line">
+              {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
+                <SetupStatusLine
+                  active={activeSetup || null}
+                  edited={setupEdited}
+                  warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
+                  naming={naming}
+                  onUpdate={updateSetup}
+                  onStartNaming={() => setNaming(true)}
+                  onCancelNaming={() => setNaming(false)}
+                  onSaveAs={(name) => saveSetupAs(cleanName(name))}
+                  onReset={() => activeSetup && applySetup(activeSetup)}
+                />
+              ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+            </div>
+          </div>
           {setupsShown && agentPicked && (
             <SetupReason
               id="setup-chip-reason"
