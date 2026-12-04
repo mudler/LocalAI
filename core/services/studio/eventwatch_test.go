@@ -293,7 +293,9 @@ var _ = Describe("the watcher loop of watched events", func() {
 
 	It("does not poll for an owner who may not use the add-on, and lists it to others only", func() {
 		o := f.options()
-		o.AddonAllowed = func(_ context.Context, user, _ string) bool { return user == bob }
+		o.AddonAccess = func(_ context.Context, user string) (map[string]bool, error) {
+			return map[string]bool{"feed": user == bob}, nil
+		}
 		r = newShared().rig(saySummary, o)
 		cat, err := r.host.AutomationCatalog(ctx, alice)
 		Expect(err).NotTo(HaveOccurred())
@@ -399,6 +401,7 @@ var _ = Describe("watched events that need a connection", func() {
 		asked     []contract.EventsRequest
 		r         *connRig
 		binding   string
+		revoked   atomic.Bool
 		described func(user, lang string, setup map[string]string) (contract.EventsResponse, error)
 	)
 	requests := func() []contract.EventsRequest {
@@ -417,6 +420,7 @@ var _ = Describe("watched events that need a connection", func() {
 	}
 	BeforeEach(func() {
 		asked = nil
+		revoked.Store(false)
 		bot := newScriptedBot()
 		addon := studiobot.Telegram(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})
 		addon.Kind.AgentOptional = true
@@ -427,6 +431,9 @@ var _ = Describe("watched events that need a connection", func() {
 		binding = got.ID
 		// A second trigger host over the same service, with the events of the add-on.
 		host, err := studio.NewTriggers(r.svc, studio.TriggerOptions{Store: sh.trg, Clock: sh.clock.Now, Tick: time.Hour, Poll: answer, Describe: answer,
+			AddonAccess: func(context.Context, string) (map[string]bool, error) {
+				return map[string]bool{"telegram": !revoked.Load()}, nil
+			},
 			Catalog: func(context.Context) ([]studio.CatalogSource, error) {
 				return []studio.CatalogSource{{ID: "telegram", Events: []contract.EventDeclaration{decl}}}, nil
 			}})
@@ -455,6 +462,11 @@ var _ = Describe("watched events that need a connection", func() {
 		Expect(req.Credential).To(Equal(botToken))
 		Expect(req.Resources).To(Equal([]string{"acme/box"}))
 		Expect(req.Setup).To(BeEmpty())
+		revoked.Store(true)
+		_, err = described(alice, "en", map[string]string{"account": binding})
+		Expect(err).To(MatchError(studio.ErrBadTrigger), "a previous describe must not grant access to its cached answer")
+		Expect(requests()).To(HaveLen(1))
+		revoked.Store(false)
 		r.sh.clock.Advance(2 * time.Minute)
 		_, err = described(alice, "en", map[string]string{"account": binding})
 		Expect(err).NotTo(HaveOccurred())

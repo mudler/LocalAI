@@ -145,13 +145,18 @@ var _ = Describe("split owner and frontends", func() {
 	}
 
 	It("lets a frontend list apps and read add-on status through the owner", func() {
-		startOK("owner", ownerData)
+		owner := startOK("owner", ownerData)
 		frontendData := realTempDir()
 		frontend := startOK("frontend", frontendData)
 		install(frontend)
 		_, e := frontend.AddonGateway().Apps(context.Background(), actor)
 		Expect(e).NotTo(HaveOccurred())
 		Expect(installed(frontend)).To(ContainSubstring("sample"))
+		for _, app := range []*Application{owner, frontend} {
+			grants, err := app.triggerAddonAccess(context.Background(), "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(grants["sample"]).To(BeTrue())
+		}
 		// The frontend wrote nothing: the state is on the owner.
 		entries, e := os.ReadDir(frontendData)
 		Expect(e).NotTo(HaveOccurred())

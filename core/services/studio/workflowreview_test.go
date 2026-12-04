@@ -59,7 +59,7 @@ var _ = Describe("the add-on tools of a workflow", func() {
 			Catalog: func(context.Context) ([]studio.CatalogSource, error) {
 				return []studio.CatalogSource{{ID: "notes", Tools: []contract.ToolDefinition{{Name: "search", Kind: contract.ToolKindRead}}}}, nil
 			},
-			AddonAllowed: func(context.Context, string, string) bool { return allowed },
+			AddonAccess: func(context.Context, string) (map[string]bool, error) { return map[string]bool{"notes": allowed}, nil },
 		}, studio.WorkflowOptions{}, saySummary)
 		wf := workflows.Workflow{Name: "Search", Steps: oneStep("addon", map[string]any{"addon": "notes", "tool": "search"})}
 		_, ps, err := w.SaveWorkflow(ctx, alice, wf, 0)

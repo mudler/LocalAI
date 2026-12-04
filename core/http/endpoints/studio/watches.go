@@ -53,7 +53,7 @@ func (h *Handlers) WatchSources(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	srcs, err := host.WatchSources(c.Request().Context())
+	srcs, err := host.WatchSources(c.Request().Context(), userID(c))
 	if err != nil {
 		return failTrigger(c, err)
 	}

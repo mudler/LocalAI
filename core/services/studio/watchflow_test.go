@@ -123,6 +123,28 @@ func (r *flowRig) bodies() []string {
 var _ = Describe("a watch, end to end with a scripted model", func() {
 	ctx := context.Background()
 
+	It("offers and validates the same watch sources for the current principal", func() {
+		var outage error
+		r := newShared().rig(saySummary, studio.TriggerOptions{Sources: notesSource, AddonAccess: func(_ context.Context, user string) (map[string]bool, error) {
+			return map[string]bool{"notes": user == alice}, outage
+		}})
+		list, err := r.host.WatchSources(ctx, bob)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(BeEmpty())
+		in := studio.TriggerInput{Name: "Watch notes", Prompt: "Tell me", Kind: triggers.KindEvent, Source: "notes", Model: "m", Enabled: true, Watch: &triggers.WatchRule{Offset: -15 * time.Minute}}
+		_, err = r.host.CreateTrigger(ctx, bob, in)
+		Expect(err).To(MatchError(studio.ErrBadTrigger))
+		list, err = r.host.WatchSources(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].ID).To(Equal("notes"))
+		_, err = r.host.CreateTrigger(ctx, alice, in)
+		Expect(err).NotTo(HaveOccurred())
+		outage = errors.New("owner offline")
+		_, err = r.host.WatchSources(ctx, alice)
+		Expect(err).To(MatchError(outage))
+	})
+
 	It("refuses a watch of a source that reports no changes", func() {
 		r := newShared().rig(saySummary, studio.TriggerOptions{Sources: notesSource})
 		_, err := r.host.CreateTrigger(ctx, alice, studio.TriggerInput{Name: "W", Prompt: "p", Kind: triggers.KindEvent, Source: "mail",

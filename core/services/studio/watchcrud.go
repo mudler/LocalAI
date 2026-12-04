@@ -22,11 +22,15 @@ type WatchSource struct {
 
 // WatchSources lists the sources a watch can take. It is empty when no
 // installed add-on declares events, or when the server has no add-ons.
-func (h *Triggers) WatchSources(ctx context.Context) ([]WatchSource, error) {
+func (h *Triggers) WatchSources(ctx context.Context, user string) ([]WatchSource, error) {
 	if h.o.Sources == nil {
 		return nil, nil
 	}
-	return h.o.Sources(ctx)
+	sources, err := h.o.Sources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return permittedSources(ctx, user, h.o.AddonAccess, sources, func(s WatchSource) string { return s.ID })
 }
 
 // checkWatchSource refuses a watch whose source declares no events, or that
@@ -36,7 +40,7 @@ func (h *Triggers) checkWatchSource(ctx context.Context, t triggers.Trigger) err
 	if t.Kind != triggers.KindEvent {
 		return bad("a reminder rule belongs to a watch")
 	}
-	srcs, err := h.WatchSources(ctx)
+	srcs, err := h.WatchSources(ctx, t.Owner)
 	if err != nil {
 		return err
 	}
@@ -60,7 +64,7 @@ func (h *Triggers) checkWatchSource(ctx context.Context, t triggers.Trigger) err
 // declares them now, without repeats. A source the host cannot list gives
 // none: the hint is advice, never a condition of the run.
 func (h *Triggers) eventHints(ctx context.Context, w triggers.Trigger) []string {
-	srcs, err := h.WatchSources(ctx)
+	srcs, err := h.WatchSources(ctx, w.Owner)
 	if err != nil {
 		return nil
 	}

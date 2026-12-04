@@ -62,7 +62,7 @@ func (s workflowStart) Fields(owner, triggerID string) ([]fields.Field, bool) {
 	if h.o.Catalog == nil {
 		return webhookFields(t.Fields), true
 	}
-	srcs, err := h.o.Catalog(ctx)
+	srcs, err := h.catalogFor(ctx, owner)
 	if err != nil {
 		return nil, false
 	}
@@ -259,10 +259,10 @@ type workflowAddons struct{ w *Workflows }
 // may not use.
 func (a workflowAddons) Tool(owner, addonID, name string) (node.AddonTool, bool) {
 	h := a.w.svc.triggers
-	if h == nil || h.o.Catalog == nil || !h.addonAllowed(context.Background(), owner, addonID) {
+	if h == nil || h.o.Catalog == nil {
 		return node.AddonTool{}, false
 	}
-	srcs, err := h.o.Catalog(context.Background())
+	srcs, err := h.catalogFor(context.Background(), owner)
 	if err != nil {
 		return node.AddonTool{}, false
 	}

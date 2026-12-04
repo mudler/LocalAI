@@ -70,6 +70,9 @@ func (a *Application) startStudioTriggers(svc *studio.Service) {
 	}
 	opts.Sources = a.watchSources
 	opts.Catalog = a.automationCatalog
+	// Describe can carry an opened connection credential. Until the carrier
+	// has a describe operation that binds the actor and checks the binding on
+	// the owner, keep this runtime call local rather than forwarding a secret.
 	opts.Describe = func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error) {
 		m := a.addonManager
 		if m == nil {
@@ -77,7 +80,7 @@ func (a *Application) startStudioTriggers(svc *studio.Service) {
 		}
 		return m.Events(ctx, addonID, req)
 	}
-	opts.AddonAllowed = a.addonAllowed
+	opts.AddonAccess = a.triggerAddonAccess
 	opts.Poll = a.pollAddonEvents
 	opts.MayReport = func(addonID string) bool {
 		au := a.addonAuthority()
@@ -219,6 +222,30 @@ func elsewhere(err error) error {
 		return fmt.Errorf("%w: %w", studio.ErrAddonsElsewhere, err)
 	}
 	return err
+}
+
+// The owner decides which declarations a chat principal may use. A denial is
+// an empty picker; an owner outage must not look like the user lost access.
+func (a *Application) triggerAddonAccess(ctx context.Context, user string) (map[string]bool, error) {
+	d := a.addonDiscovery()
+	if d == nil {
+		if cfg := a.ApplicationConfig(); cfg != nil && !cfg.Addons.Enabled {
+			return nil, nil
+		}
+		return nil, gateway.ErrUnavailable
+	}
+	actor, err := (&studioAddons{mode: a.AddonOwnershipMode()}).actor(user)
+	if err != nil {
+		return nil, nil
+	}
+	list, err := d.Apps(ctx, actor)
+	if errors.Is(err, gateway.ErrForbidden) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", gateway.ErrUnavailable, err)
+	}
+	return list.ToolAccess, nil
 }
 
 // addonAllowed says whether user may use the add-on: an account that may use

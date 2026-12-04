@@ -90,9 +90,9 @@ type TriggerOptions struct {
 	// Describe asks an add-on for the dynamic fields and setup choices of
 	// one of its events. Nil: no add-ons.
 	Describe func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error)
-	// AddonAllowed says whether user may use an add-on: the catalog and the
-	// polls hold to it. Nil: every add-on.
-	AddonAllowed func(ctx context.Context, user, addonID string) bool
+	// AddonAccess returns the owner-approved IDs for a principal. An empty map
+	// grants nothing. Without a policy callback all declarations are visible.
+	AddonAccess func(ctx context.Context, user string) (map[string]bool, error)
 	// Poll asks an add-on for the new events of a watched type. Nil: nothing
 	// is polled.
 	Poll func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error)

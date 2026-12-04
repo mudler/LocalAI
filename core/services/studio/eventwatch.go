@@ -308,8 +308,14 @@ func (h *Triggers) poll(ctx context.Context, src *polledSource, cursor string) (
 	} else if err != nil {
 		return none, err
 	}
-	if !h.addonAllowed(ctx, src.owner, src.addon) {
-		return none, &triggers.SkipError{Reason: "the owner may not use the add-on"}
+	if h.o.AddonAccess != nil {
+		allowed, err := h.o.AddonAccess(ctx, src.owner)
+		if err != nil {
+			return none, err
+		}
+		if !allowed[src.addon] {
+			return none, &triggers.SkipError{Reason: "the owner may not use the add-on"}
+		}
 	}
 	// A resource chosen at the start can stop being the owner's (a share
 	// ends): it is checked at each poll, so that its events stop with it.
