@@ -1750,6 +1750,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             // (upstream -lzm / --lazy-mode). Accepts on, auto or off; "on" needs mmap.
 #if LOCALAI_HAS_LAZY_MODE
             if (optval != NULL) {
+#if LOCALAI_HAS_ENGRAM_FIT
+                if (optval_str == "auto" || optval_str == "on" || optval_str == "off") params.localai_lazy_explicit = true;
+#endif
                 if (optval_str == "on") {
                     params.lazy_mode = LLAMA_LAZY_MODE_ON;
                 } else if (optval_str == "auto") {
