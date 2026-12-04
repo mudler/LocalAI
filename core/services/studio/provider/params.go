@@ -77,11 +77,6 @@ type Params struct {
 	// everything after it again instead of reusing its cache. A template that
 	// does not know the argument ignores it.
 	PreserveThinking bool
-	// NoServerTools makes every request of the client a plain model call
-	// (auth.WithoutServerTools): the route runs no tool on the server, no MCP
-	// server also with mcp.auto, no assistant and no add-on tool. The chats
-	// of add-on runs set it, so only the tools the person allowed can run.
-	NoServerTools bool
 }
 
 // OlderImageNote takes the place of the images of an earlier user message.
@@ -121,7 +116,7 @@ func (p *Provider) LLMWith(user *auth.User, model string, params Params) cogito.
 }
 
 func (p Params) isZero() bool {
-	return p.Privacy == privacy.Normal && p.Priority == priority.Default && p.Temperature == nil && p.TopP == nil && p.TopK == nil && p.ReasoningEffort == "" && p.OnUsage == nil && p.StartInference == nil && p.TakeVideos == nil && !p.OnlyLastImages && !p.PreserveThinking && !p.NoServerTools
+	return p.Privacy == privacy.Normal && p.Priority == priority.Default && p.Temperature == nil && p.TopP == nil && p.TopK == nil && p.ReasoningEffort == "" && p.OnUsage == nil && p.StartInference == nil && p.TakeVideos == nil && !p.OnlyLastImages && !p.PreserveThinking
 }
 
 type paramsTransport struct {
@@ -130,9 +125,6 @@ type paramsTransport struct {
 }
 
 func (t *paramsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if t.params.NoServerTools {
-		req = req.WithContext(auth.WithoutServerTools(req.Context()))
-	}
 	if t.params.Privacy.Incognito() {
 		req = req.WithContext(privacy.WithLevel(req.Context(), t.params.Privacy))
 	}

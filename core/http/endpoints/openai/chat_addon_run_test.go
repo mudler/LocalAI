@@ -26,9 +26,8 @@ import (
 
 // The turns of an agent run that an add-on started go through the real chat
 // route with the real studio model client. On a model with mcp.auto the route
-// would add the model's MCP servers behind the tools the person allowed; for an
-// add-on run it must not contact them at all. A chat of the person on the same
-// model is the control.
+// would add the model's MCP servers behind the tools the person allowed; it
+// must not contact them at all, for an add-on run as for any studio chat.
 var _ = Describe("ChatEndpoint for the turns of an add-on's agent run", func() {
 	const owner = "alice"
 	const dlg = "dlg_aaaaaaaaaaaaaaaaaaaa"
@@ -107,7 +106,7 @@ var _ = Describe("ChatEndpoint for the turns of an add-on's agent run", func() {
 		Expect(fx.requests.Load()).To(BeZero(), "no MCP server may be contacted")
 	})
 
-	It("still adds the mcp.auto servers to a chat of the person (the control)", func() {
+	It("contacts no MCP server for a chat of the person on the same model either", func() {
 		fx := newMCPAutoFixture()
 		r := newRig(fx)
 		rec, err := r.svc.CreateAs(context.Background(), owner, studio.CreateInput{AgentID: r.agentID}, studio.Origin{})
@@ -115,7 +114,8 @@ var _ = Describe("ChatEndpoint for the turns of an add-on's agent run", func() {
 		_, err = r.svc.Send(context.Background(), owner, rec.ID, "hello")
 		Expect(err).NotTo(HaveOccurred())
 		ended(r, rec.ID)
-		Expect(r.toolsOff.Load()).To(BeZero())
-		Expect(fx.requests.Load()).To(BeNumerically(">", 0))
+		Expect(r.calls.Load()).To(BeNumerically(">", 0))
+		Expect(r.toolsOff.Load()).To(Equal(r.calls.Load()))
+		Expect(fx.requests.Load()).To(BeZero())
 	})
 })
