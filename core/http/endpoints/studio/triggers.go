@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"fmt"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"net/http"
 	"slices"
 	"time"
@@ -144,7 +145,7 @@ var triggerRules = []errRule{
 	verbatim(http.StatusConflict, typeTriggersOff, "", studiosvc.ErrTriggersOff),
 	fixed(http.StatusServiceUnavailable, typeServerError, "the server is shutting down", studiosvc.ErrTriggersClosed),
 	fixed(http.StatusConflict, typeConflict, "this event needs a connection and cannot be described yet", studiosvc.ErrDescribeUnavailable),
-	fixed(http.StatusServiceUnavailable, typeServerError, "the add-on did not answer", studiosvc.ErrAddonUnavailable),
+	fixed(http.StatusServiceUnavailable, typeServerError, "the add-on did not answer", studiosvc.ErrAddonUnavailable, gateway.ErrUnavailable),
 }
 
 // failTrigger maps the errors of the trigger service.
