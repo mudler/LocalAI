@@ -28,7 +28,8 @@ test('drafting: the schema names the kind, the model, the streams option and fou
   assert.equal(d.modelItem.id, 'draft_model')
   assert.equal(d.offType, 'none')
   assert.deepEqual(d.modes.map(m => m.id), ['off', 'ngram', 'model', 'mtp'])
-  assert.deepEqual(d.modes[3].set, { 'options.spec_n_max': 6, 'options.spec_p_min': 0.75 })
+  // MTP writes no values: the backend picks the draft length and threshold.
+  assert.deepEqual(d.modes[3].set, {})
   assert.deepEqual(d.modes[2].fields, ['options.spec_n_min', 'options.spec_n_max', 'options.spec_p_min'])
   // spec_max_streams is not in the table of this build: it becomes a
   // setting of its own, so it reads, writes and lists like any other.
@@ -174,8 +175,8 @@ test('drafting profiles: Code editing writes ngram-mod with a fixed length, Off 
   assert.equal(held(off.draft), 'draftOff')
 
   const mtp = pick(code.draft, 'draftMtp', { facts: MTP })
-  // The fixed length came from Code editing, so it goes; the mode writes its values.
-  assert.deepEqual(mtp.draft.options, ['spec_n_max:8', 'spec_type:draft-mtp', 'spec_p_min:0.75'])
+  // The fixed length came from Code editing, so it goes; MTP writes only its kind.
+  assert.deepEqual(mtp.draft.options, ['spec_n_max:8', 'spec_type:draft-mtp'])
   assert.equal(held(mtp.draft, MTP), 'draftMtp')
   // Off of a model that drafts by itself says none.
   assert.deepEqual(pick(mtp.draft, 'draftOff', { facts: MTP }).draft.options, ['spec_type:none'])
@@ -231,10 +232,21 @@ test('drafting: picking a mode writes the kind, the model and the mode values, a
 
   const mtp = apply(model, 'mtp', { facts: MTP })
   assert.equal(mtp.draft_model, undefined)
-  assert.deepEqual(mtp.options, ['keep_me:true', 'draft_gpu_layers:10', 'spec_type:draft-mtp', 'spec_n_max:6', 'spec_p_min:0.75'])
-  // A value the person set is not replaced by the mode's value.
-  const kept = apply({ options: ['spec_n_max:2'] }, 'mtp', { facts: MTP })
-  assert.deepEqual(kept.options, ['spec_n_max:2', 'spec_type:draft-mtp', 'spec_p_min:0.75'])
+  assert.deepEqual(mtp.options, ['keep_me:true', 'draft_gpu_layers:10', 'spec_type:draft-mtp'])
+})
+
+test('drafting: a mode with values writes them, and keeps the ones the person set', () => {
+  // No llama.cpp mode sets values today; the schema still allows it.
+  const raw = structuredClone(SCHEMA)
+  raw.drafting.modes.find(m => m.id === 'mtp').set = { spec_n_max: 6, spec_p_min: 0.75 }
+  const s = normalizeSchema(raw)
+  const write = (values) => {
+    const draft = { ...values }
+    writeDraftMode(s, draft, 'mtp', { facts: MTP })
+    return draft.options
+  }
+  assert.deepEqual(write({}), ['spec_type:draft-mtp', 'spec_n_max:6', 'spec_p_min:0.75'])
+  assert.deepEqual(write({ options: ['spec_n_max:2'] }), ['spec_n_max:2', 'spec_type:draft-mtp', 'spec_p_min:0.75'])
 })
 
 test('drafting: Off removes the drafting setup and says none for a model that drafts by itself', () => {

@@ -77,6 +77,14 @@ test('engine defaults: detail means what its option says, and anything else is i
 test('engine defaults: the draft mode of a model with a drafter', () => {
   const drafting = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto' }
   const report = readEngineDefaults({ engine_defaults: { devices: [], switches: [], drafting } })
-  assert.deepEqual(report.drafting, { mode: 'auto', setBy: 'default', types: ['draft-mtp'], nMax: 6 })
+  // A build without paged serving reports no stream limit.
+  assert.deepEqual(report.drafting, {
+    mode: 'auto', setBy: 'default', types: ['draft-mtp'], nMax: 6,
+    pMin: null, pMinSetBy: '', maxStreams: null, maxStreamsSetBy: '',
+  })
+  const picked = readEngineDefaults({ engine_defaults: { devices: [], switches: [], drafting: {
+    ...drafting, p_min: 0.75, p_min_set_by: 'auto', max_streams: 0, max_streams_set_by: 'model',
+  } } }).drafting
+  assert.deepEqual([picked.pMin, picked.pMinSetBy, picked.maxStreams, picked.maxStreamsSetBy], [0.75, 'auto', 0, 'model'])
   assert.equal(readEngineDefaults({ engine_defaults: { devices: [{ name: 'x' }], drafting: { mode: 'odd' } } }).drafting, null)
 })
