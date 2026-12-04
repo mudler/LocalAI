@@ -1030,7 +1030,7 @@ func (c *Connectors) AccessPreview(ctx context.Context, user, id string, d Acces
 		if d.Kind == "" {
 			return AccessView{}, connectorBad("a connection that is not saved needs a kind")
 		}
-		k, err := c.resolveAddon(ctx, d.Kind)
+		k, err := c.resolveAddon(ctx, user, d.Kind)
 		if err != nil {
 			return AccessView{}, err
 		}

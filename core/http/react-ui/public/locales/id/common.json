@@ -213,6 +213,8 @@
     "loading": "Memuat",
     "empty": "Belum ada yang bisa dipilih",
     "noMatch": "Tidak ada yang cocok",
-    "clear": "Hapus"
+    "clear": "Hapus",
+    "removeNamed": "Hapus {{name}}",
+    "notInstalled": "Tidak terpasang"
   }
 }

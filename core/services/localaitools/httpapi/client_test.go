@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
@@ -1332,5 +1334,78 @@ var _ = Describe("Memory settings", func() {
 
 		Expect(New(srv.URL, "").SetModelMemoryPolicy(context.Background(), localaitools.ModelMemoryPolicy{ModelSwap: &off, MaxActiveBackends: &two})).To(Succeed())
 		Expect(body).To(Equal(map[string]any{"model_swap": false, "max_active_backends": float64(2)}))
+	})
+})
+
+var _ = Describe("user add-on access over REST", func() {
+	ctx := context.Background()
+
+	It("reads the users and the installed add-ons", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer GinkgoRecover()
+			Expect(r.Method).To(Equal(http.MethodGet))
+			switch r.URL.Path {
+			case "/api/auth/admin/users":
+				_, _ = w.Write([]byte(`{"users":[{"id":"u1","name":"Ada","email":"ada@example.com","role":"user","status":"active","apiKeyCount":2,"allowed_addons":{"enabled":true,"addons":["sample"]}}]}`))
+			case "/api/auth/admin/features":
+				_, _ = w.Write([]byte(`{"addons":[{"id":"sample","title":"Sample","description":"d"}]}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		DeferCleanup(srv.Close)
+		out, err := New(srv.URL, "").ListUserAddons(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out.Users).To(Equal([]localaitools.UserAddonAccess{{ID: "u1", Name: "Ada", Role: "user", Status: "active", AllowedAddons: auth.AddonAllowlist{Enabled: true, Addons: []string{"sample"}}}}))
+		Expect(out.Addons).To(Equal([]auth.AddonMeta{{ID: "sample", Title: "Sample", Description: "d"}}))
+		Expect(json.Marshal(out)).NotTo(ContainSubstring("ada@example.com"))
+	})
+
+	It("gives the ID instead of a name that is an address", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/auth/admin/features" {
+				_, _ = w.Write([]byte(`{"addons":[]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"users":[` +
+				`{"id":"same","name":"ada@example.com","email":"ada@example.com"},` +
+				`{"id":"cased","name":"  Bob@Example.com ","email":"bob@example.com"},` +
+				`{"id":"other","name":"carol@elsewhere.org","email":"carol@example.com"},` +
+				`{"id":"plain","name":"Dan","email":"dan@example.com"}]}`))
+		}))
+		DeferCleanup(srv.Close)
+		out, err := New(srv.URL, "").ListUserAddons(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		names := map[string]string{}
+		for _, u := range out.Users {
+			names[u.ID] = u.Name
+		}
+		Expect(names).To(Equal(map[string]string{"same": "same", "cased": "cased", "other": "other", "plain": "Dan"}))
+	})
+
+	It("sends nothing without enabled", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			defer GinkgoRecover()
+			Fail("no request expected")
+		}))
+		DeferCleanup(srv.Close)
+		_, err := New(srv.URL, "").SetUserAddons(ctx, localaitools.SetUserAddonsRequest{UserID: "u1"})
+		Expect(err).To(MatchError(ContainSubstring("enabled is required")))
+	})
+
+	It("saves the access of one user", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer GinkgoRecover()
+			Expect(r.Method).To(Equal(http.MethodPut))
+			Expect(r.URL.EscapedPath()).To(Equal("/api/auth/admin/users/u%2F1/addons"))
+			body, err := io.ReadAll(r.Body)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(body).To(MatchJSON(`{"enabled":true}`))
+			_, _ = w.Write([]byte(`{"user_id":"u/1","allowed_addons":{"enabled":true}}`))
+		}))
+		DeferCleanup(srv.Close)
+		out, err := New(srv.URL, "").SetUserAddons(ctx, localaitools.SetUserAddonsRequest{UserID: "u/1", Enabled: new(true)})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(Equal(&localaitools.SetUserAddonsResult{UserID: "u/1", AllowedAddons: auth.AddonAllowlist{Enabled: true}}))
 	})
 })

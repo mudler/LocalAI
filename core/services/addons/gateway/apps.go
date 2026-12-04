@@ -19,7 +19,10 @@ import (
 
 // appsCall marks a frontend's request for the apps list. Like an artifact
 // lookup it is a read, never a typed dispatch.
-type appsCall struct{}
+type appsCall struct {
+	// Shares asks for the blocked shares too.
+	Shares bool `json:"shares,omitempty"`
+}
 
 const appsListAction = "apps-list"
 
@@ -27,6 +30,17 @@ const appsListAction = "apps-list"
 // the actor's visibility and administrator view from its own state; the
 // frontend only carries the authenticated identity.
 func (g *Gateway) Apps(ctx context.Context, a contract.Actor) (apps.List, error) {
+	return g.appList(ctx, a, false)
+}
+
+// AppsWithShares is Apps with BlockedShares filled in, for the apps page. The
+// other callers of the list (tool discovery, pins, settings) use Apps, so they
+// neither pay for the shares nor fail with them.
+func (g *Gateway) AppsWithShares(ctx context.Context, a contract.Actor) (apps.List, error) {
+	return g.appList(ctx, a, true)
+}
+
+func (g *Gateway) appList(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	if e := g.revalidate(ctx, a); e != nil {
 		return apps.List{}, e
 	}
@@ -37,12 +51,12 @@ func (g *Gateway) Apps(ctx context.Context, a contract.Actor) (apps.List, error)
 		// of its own: a per-frontend copy would make two frontends disagree
 		// about whether the owner answered. A page keeps the last list in the
 		// browser.
-		return g.Forward.apps(ctx, a)
+		return g.Forward.apps(ctx, a, shares)
 	}
-	return g.appsLocal(ctx, a)
+	return g.appsLocal(ctx, a, shares)
 }
 
-func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, error) {
+func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	if g.Manager == nil {
 		return apps.List{}, ErrUnavailable
 	}
@@ -63,17 +77,22 @@ func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, e
 			}
 		}
 	}
+	if shares && g.BlockedShares != nil {
+		if result.BlockedShares, e = g.BlockedShares(ctx, a); e != nil {
+			return apps.List{}, ClassifyCheck(e)
+		}
+	}
 	return result, nil
 }
 
 // apps forwards the list request to the owner.
-func (c *Carrier) apps(ctx context.Context, a contract.Actor) (apps.List, error) {
+func (c *Carrier) apps(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	var raw [16]byte
 	if _, e := rand.Read(raw[:]); e != nil {
 		return apps.List{}, ErrUnavailable
 	}
 	request := contract.Request{OperationID: "l" + hex.EncodeToString(raw[:]), Action: appsListAction}
-	resp, e := c.send(ctx, a, wireRequest{Request: request, Apps: &appsCall{}})
+	resp, e := c.send(ctx, a, wireRequest{Request: request, Apps: &appsCall{Shares: shares}})
 	if e != nil {
 		return apps.List{}, e
 	}

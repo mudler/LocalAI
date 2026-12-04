@@ -135,6 +135,7 @@ func triggerIn(req schema.ChatsTriggerWrite) (studiosvc.TriggerInput, error) {
 }
 
 var triggerRules = []errRule{
+	fixed(http.StatusServiceUnavailable, typeServerError, "the add-ons cannot be checked now; try again later", gateway.ErrUnavailable),
 	fixed(http.StatusNotFound, typeNotFound, "trigger not found", triggers.ErrNotFound),
 	fixed(http.StatusConflict, typeConflict, "the reminder changed meanwhile; try again", triggers.ErrConflict),
 	verbatim(http.StatusBadRequest, typeInvalid, studiosvc.ErrBadTrigger.Error()+": ", studiosvc.ErrBadTrigger),

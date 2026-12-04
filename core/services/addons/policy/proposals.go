@@ -941,6 +941,11 @@ func (b *Broker) Propose(ctx context.Context, actor contract.Actor, request cont
 	if err != nil {
 		return Proposal{}, err
 	}
+	// The add-on is checked before its tools, credentials or resources are
+	// looked up, so a refused add-on answers as an unknown one.
+	if err = p.currentAddon(ctx, actor, request.AddonID); err != nil {
+		return Proposal{}, err
+	}
 	if request.Action == createAction {
 		return b.proposeCreate(ctx, p, actor, request)
 	}
@@ -1499,7 +1504,8 @@ func (b *Broker) expire(r proposalRecord) (proposalRecord, bool) {
 	return n, true
 }
 
-// Get returns the actor's proposal.
+// Get returns the actor's proposal. One of an add-on the actor may not use is
+// refused like an unknown one.
 func (b *Broker) Get(ctx context.Context, actor contract.Actor, id string) (Proposal, error) {
 	p, err := b.attached()
 	if err != nil {
@@ -1512,14 +1518,18 @@ func (b *Broker) Get(ctx context.Context, actor contract.Actor, id string) (Prop
 	if err != nil {
 		return Proposal{}, err
 	}
+	if err = p.allowed(ctx, actor, r.AddonID); err != nil {
+		return Proposal{}, err
+	}
 	r, _ = b.expire(r)
 	return b.view(r), nil
 }
 
 // Pending lists the actor's own proposals that still wait for a decision,
 // newest first and bounded by gateway.MaxPendingListed. A proposal that ran
-// out of time is recorded as expired and left out. It reads only: it needs a
-// current identity and applies nothing.
+// out of time is recorded as expired and left out, and so is one of an add-on
+// the actor may not use (it stays stored). It reads only: it needs a current
+// identity and applies nothing.
 func (b *Broker) Pending(ctx context.Context, actor contract.Actor) ([]Proposal, error) {
 	p, err := b.attached()
 	if err != nil {
@@ -1540,6 +1550,24 @@ func (b *Broker) Pending(ctx context.Context, actor contract.Actor) ([]Proposal,
 		mine = append(mine, cur)
 	}
 	sort.SliceStable(mine, func(i, j int) bool { return mine[i].CreatedAt.After(mine[j].CreatedAt) })
+	// Asked once per add-on of this call, after the store was read, and before
+	// the bound so that left-out proposals take no room.
+	answers := map[string]error{}
+	var shown []proposalRecord
+	for _, r := range mine {
+		answer, asked := answers[r.AddonID]
+		if !asked {
+			answer = p.allowed(ctx, actor, r.AddonID)
+			answers[r.AddonID] = answer
+		}
+		switch {
+		case answer == nil:
+			shown = append(shown, r)
+		case !errors.Is(answer, ErrForbidden):
+			return nil, answer
+		}
+	}
+	mine = shown
 	if len(mine) > gateway.MaxPendingListed {
 		mine = mine[:gateway.MaxPendingListed]
 	}
@@ -1550,14 +1578,17 @@ func (b *Broker) Pending(ctx context.Context, actor contract.Actor) ([]Proposal,
 	return out, nil
 }
 
-// Cancel withdraws a pending proposal. It needs only a current identity: a
-// user whose write authority was lowered can still withdraw.
+// Cancel withdraws a pending proposal. It needs a current identity and access
+// to the add-on, no resource role: a user whose write authority was lowered
+// can still withdraw.
 func (b *Broker) Cancel(ctx context.Context, actor contract.Actor, id string) error {
-	_, err := b.cancel(ctx, actor, id)
+	_, err := b.cancel(ctx, actor, id, true)
 	return err
 }
 
-func (b *Broker) cancel(ctx context.Context, actor contract.Actor, id string) (proposalRecord, error) {
+// cancel withdraws the actor's own pending proposal. checkAccess is false only
+// for Withdraw, which gives nothing of the proposal back.
+func (b *Broker) cancel(ctx context.Context, actor contract.Actor, id string, checkAccess bool) (proposalRecord, error) {
 	p, err := b.attached()
 	if err != nil {
 		return proposalRecord{}, err
@@ -1568,6 +1599,13 @@ func (b *Broker) cancel(ctx context.Context, actor contract.Actor, id string) (p
 	r, err := b.own(actor, id)
 	if err != nil {
 		return proposalRecord{}, err
+	}
+	// The answer carries the whole proposal, so a refused user gets none. It
+	// expires by itself.
+	if checkAccess {
+		if err = p.allowed(ctx, actor, r.AddonID); err != nil {
+			return proposalRecord{}, err
+		}
 	}
 	if r.State == gateway.ProposalCancelled {
 		return r, nil
@@ -1605,6 +1643,11 @@ func (b *Broker) ConfirmBound(ctx context.Context, actor contract.Actor, proposa
 	}
 	r, err := b.own(actor, proposalID)
 	if err != nil {
+		return contract.Receipt{}, err
+	}
+	// Before the state: a settled or unknown proposal answers with its receipt,
+	// redelivers output or asks the add-on, all without an admission.
+	if err = p.allowed(ctx, actor, r.AddonID); err != nil {
 		return contract.Receipt{}, err
 	}
 	// What is stored must still be what was shown: a record changed at rest
@@ -1987,11 +2030,20 @@ func (g gatewayBroker) Confirm(ctx context.Context, a contract.Actor, id, digest
 }
 
 func (g gatewayBroker) Cancel(ctx context.Context, a contract.Actor, id string) (Proposal, error) {
-	r, err := g.b.cancel(ctx, a, id)
+	r, err := g.b.cancel(ctx, a, id, true)
 	if err != nil {
 		return Proposal{}, g.byState(a, id, err)
 	}
 	return g.b.view(r), nil
+}
+
+// Withdraw is the host's cancel of a proposal it has just stored (see
+// gateway.WithdrawProposal).
+func (g gatewayBroker) Withdraw(ctx context.Context, a contract.Actor, id string) error {
+	if _, err := g.b.cancel(ctx, a, id, false); err != nil {
+		return g.byState(a, id, err)
+	}
+	return nil
 }
 
 func (g gatewayBroker) Get(ctx context.Context, a contract.Actor, id string) (Proposal, error) {

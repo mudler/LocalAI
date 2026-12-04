@@ -15,6 +15,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/notify"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/engine"
@@ -227,6 +228,15 @@ func (h *Triggers) Emit(ctx context.Context, in EmitInput) error {
 	}
 	if len(in.Payload) > contract.MaxEventPayload {
 		return fmt.Errorf("%w: the payload is too large", ErrEventNotDeclared)
+	}
+	// An event passes neither the add-on policy nor the gateway. For an add-on
+	// the owner may not use it is dropped, and the add-on is not told; a check
+	// that cannot answer is its error, and nothing is taken.
+	if err := h.addonAccess(ctx, in.Owner, in.Addon); err != nil {
+		if errors.Is(err, connectors.ErrForbidden) {
+			return nil
+		}
+		return err
 	}
 	if err := contract.ValidateEventPayload(in.Decl, in.Payload); err != nil {
 		return fmt.Errorf("%w: %s", ErrEventNotDeclared, err.Error())

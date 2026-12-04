@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -66,6 +67,28 @@ func (f *fakeHost) called() []contract.ClientRequest {
 	return append([]contract.ClientRequest(nil), f.calls...)
 }
 
+// ownerAccess scripts the per-user add-on check of the owner of a key.
+type ownerAccess struct {
+	mu      sync.Mutex
+	refused string
+	err     error
+}
+
+func (a *ownerAccess) set(refused string, err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.refused, a.err = refused, err
+}
+
+func (a *ownerAccess) check(_ context.Context, _, addonID string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.err == nil && a.refused == addonID {
+		return ErrAddonRefused
+	}
+	return a.err
+}
+
 // closeRecorder is an upstream stream the test feeds and watches.
 type closeRecorder struct {
 	pr     *io.PipeReader
@@ -94,6 +117,7 @@ var _ = Describe("client add-on proxy", func() {
 		keyID  string
 		admin  string
 		secret = ""
+		mayUse *ownerAccess
 	)
 
 	routes := []contract.ClientRoute{
@@ -147,7 +171,9 @@ var _ = Describe("client add-on proxy", func() {
 		db, err = auth.InitDB(":memory:")
 		Expect(err).ToNot(HaveOccurred())
 		host = &fakeHost{routes: routes}
-		proxy = NewProxy(func() Host { return host }, func(owner, id string) bool { return auth.ClientKeyActive(db, id, owner) })
+		mayUse = &ownerAccess{}
+		proxy = NewProxy(func() Host { return host }, func(owner, id string) bool { return auth.ClientKeyActive(db, id, owner) },
+			func(ctx context.Context, owner, addonID string) error { return mayUse.check(ctx, owner, addonID) })
 		proxy.heartbeat = 50 * time.Millisecond
 
 		e := echo.New()
@@ -164,6 +190,43 @@ var _ = Describe("client add-on proxy", func() {
 		Expect(db.First(owner, "id = ?", "owner").Error).To(Succeed())
 		admin, err = auth.CreateSession(db, "owner", secret)
 		Expect(err).ToNot(HaveOccurred())
+	})
+
+	// A client key needs an administrator as owner, who may use every add-on,
+	// so the refusal is scripted here.
+	It("holds plain and stream routes to what the owner may use", func() {
+		resp, unlisted := do("GET", "/api/client/addons/unlisted/ping", key, nil)
+		Expect(resp.StatusCode).To(Equal(403))
+		mayUse.set("demo", nil)
+		for _, path := range []string{"/ping", "/events", "/no-such-route"} {
+			resp, b := do("GET", "/api/client/addons/demo"+path, key, nil)
+			Expect(resp.StatusCode).To(Equal(403), path)
+			Expect(b).To(Equal(unlisted), path)
+		}
+		Expect(host.called()).To(BeEmpty())
+		mayUse.set("", errors.New("store down"))
+		for _, path := range []string{"/ping", "/events"} {
+			resp, _ := do("GET", "/api/client/addons/demo"+path, key, nil)
+			Expect(resp.StatusCode).To(Equal(503), path)
+		}
+		Expect(host.called()).To(BeEmpty())
+		mayUse.set("", nil)
+		resp, _ = do("GET", "/api/client/addons/demo/ping", key, nil)
+		Expect(resp.StatusCode).To(Equal(200))
+	})
+
+	It("ends an open stream when the owner may no longer use the add-on", func() {
+		up := newUpstream()
+		host.streamFn = func(context.Context, contract.ClientRequest) (io.ReadCloser, error) { return up, nil }
+		req, err := http.NewRequest("GET", srv.URL+"/api/client/addons/demo/events", nil)
+		Expect(err).ToNot(HaveOccurred())
+		req.Header.Set("Authorization", "Bearer "+key)
+		resp, err := http.DefaultClient.Do(req)
+		Expect(err).ToNot(HaveOccurred())
+		defer func() { _ = resp.Body.Close() }()
+		Expect(resp.StatusCode).To(Equal(200))
+		mayUse.set("demo", nil)
+		Eventually(up.closed, "5s").Should(BeClosed())
 	})
 
 	It("limits a key to the add-ons of its list, with one answer for all the rest", func() {

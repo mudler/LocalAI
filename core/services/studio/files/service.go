@@ -48,6 +48,10 @@ type Service struct {
 
 	maxFileSize int64 // the largest upload the server takes, in bytes; 0: no limit known
 
+	// addonAccess is the per-user add-on check (WithAddonAccess); nil
+	// allows every add-on.
+	addonAccess AddonAccess
+
 	// index holds the text of the documents, for search and read_file. Nil:
 	// documents are found by name only.
 	index *textindex.Indexer

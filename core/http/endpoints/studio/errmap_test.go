@@ -14,6 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/projects"
@@ -68,6 +69,7 @@ var _ = Describe("the studio endpoint helpers", func() {
 			{"an agent whose project is not available", failFor, fmt.Errorf("opening: %w", studiosvc.ErrProjectUnavailable), 409, "project_unavailable", studiosvc.ProjectUnavailableText},
 			{"a refusal keeps its text less the package prefix", failFor, fmt.Errorf("%w", studiosvc.ErrNothingToRegenerate), 400, "invalid_request_error", "the chat has no message to answer again"},
 			{"an attachment over the limit", failFor, workspace.ErrTooLarge, 413, "invalid_request_error", "an attachment is too large"},
+			{"an access check that cannot answer", failFor, fmt.Errorf("studio: check the access to an add-on: %w: store down", gateway.ErrUnavailable), 503, "server_error", "this cannot be checked now; try again later"},
 			{"an unknown error hides its text", failFor, errors.New("secret detail"), 500, "server_error", "the request failed"},
 			{"a missing file is a missing path", failFile, workspace.ErrReadOnly, 404, "not_found", "not found"},
 			{"a file over the limit", failFile, workspace.ErrTooLarge, 413, "invalid_request_error", "the file is too large"},

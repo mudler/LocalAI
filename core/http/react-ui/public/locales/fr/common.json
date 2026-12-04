@@ -213,6 +213,8 @@
     "loading": "Chargement",
     "empty": "Rien à choisir pour l’instant",
     "noMatch": "Aucun résultat",
-    "clear": "Effacer"
+    "clear": "Effacer",
+    "removeNamed": "Retirer {{name}}",
+    "notInstalled": "Non installé"
   }
 }

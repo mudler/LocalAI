@@ -220,6 +220,7 @@ type UserPermission struct {
 	UserID        string         `gorm:"size:36;uniqueIndex"`
 	Permissions   PermissionMap  `gorm:"type:text"`
 	AllowedModels ModelAllowlist `gorm:"type:text"`
+	AllowedAddons AddonAllowlist `gorm:"type:text"`
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	User          User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`

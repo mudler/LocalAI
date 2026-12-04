@@ -45,7 +45,9 @@ func (s *Service) DraftReach(ctx context.Context, user, model, agentID string, s
 	rec.McpOff = orNil(clean.McpOff)
 	rec.BuiltinsOff = orNil(clean.BuiltinsOff)
 	rec.BuiltinsOn = mergeGroups(rec.BuiltinsOn, clean.BuiltinsOn)
-	rec.Connections = s.knownConnections(ctx, user, sw.Connections)
+	if rec.Connections, err = s.knownConnections(ctx, user, sw.Connections); err != nil {
+		return datareach.Result{}, err
+	}
 	panel, err := s.draftPanel(ctx, user, rec)
 	if err != nil {
 		return datareach.Result{}, err

@@ -22,6 +22,17 @@ const backend = (page) => page.getByTestId('cat-pick-backend')
 const backendMenu = (page) => page.getByTestId('cat-pick-backend-menu')
 
 test.describe('ListPicker', () => {
+  test('a menu opened at the bottom of a plain page is scrolled into view', async ({ page }) => {
+    await openCatalog(page, { width: 1000, height: 600 })
+    const trigger = backend(page)
+    await trigger.evaluate(el => el.scrollIntoView({ block: 'end' }))
+    await trigger.focus()
+    await page.keyboard.press('ArrowDown')
+    const menu = backendMenu(page)
+    await expect(menu.getByRole('combobox')).toBeInViewport({ ratio: 1 })
+    await expect(menu.getByRole('option').first()).toBeInViewport({ ratio: 1 })
+  })
+
   test('the keyboard opens, moves, picks and closes with focus back on the trigger', async ({ page }) => {
     await openCatalog(page)
     const trigger = backend(page)

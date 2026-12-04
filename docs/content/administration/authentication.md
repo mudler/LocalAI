@@ -348,6 +348,8 @@ A user who has `p2p_pair` may pair their own phone over P2P; the phone then sign
 
 In the response of `GET /api/auth/admin/features`, `default` is the default in force and `configurable` tells whether the `PUT` accepts the feature. The `PUT` answers `400` for a feature that is not configurable and `404` for an unknown feature.
 
+In the web UI, open **Users**, then the access sheet of a user. Under **Add-ons** and **Models**, choose **All** or **Only these**, then add entries with the picker. Each entry shows as a chip that you can remove. A pick that is not installed says so. The add-on choice needs the **Add-ons** feature to be on for that user. If a save returns a `warning`, the sheet stays open and shows it.
+
 These rules apply:
 
 - A value in a user's permissions wins over the default. If you turned a feature off for one user, that user stays without it when you turn the default on.
@@ -374,6 +376,46 @@ curl -X PUT http://localhost:8080/api/auth/admin/users/<user-id>/permissions \
 ```
 
 Read `explicit_permissions` first and send it back with your changes: a key you leave out follows the default.
+
+### Add-on access
+
+An administrator chooses, for each user, which [add-ons]({{% relref "/addons" %}}) that user may use. There are two modes:
+
+| Mode | Value | Result |
+|---|---|---|
+| All add-ons (default) | `{"enabled": false}` | The user may use every add-on, also the ones you install later. |
+| Only these | `{"enabled": true, "addons": ["..."]}` | The user may use only the listed add-ons. An empty list means no add-on. |
+
+```bash
+curl -X PUT http://localhost:8080/api/auth/admin/users/<user-id>/addons \
+  -H "Authorization: Bearer <admin-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": true, "addons": ["sample"]}'
+```
+
+The request replaces the whole setting. `enabled` is required: a body without it answers `400`. With `enabled` false, LocalAI stores no add-on IDs. A malformed add-on ID answers `400` and an unknown user answers `404`. Duplicate IDs are dropped. An ID of an add-on that is not installed is kept.
+
+When a change takes add-ons away from a user, LocalAI also takes them away at once. This includes a move from All add-ons to Only these, which takes away every installed add-on that the list does not name. LocalAI stops the work that the user runs on those add-ons now. A background job that the user started on them loses its lease: from then on the host refuses its host operations, such as its final checkpoint. It also switches off every connection of the user that those add-ons serve, also a connection that the user shares with other people, and tells the user in the Inbox. While the user may not use an add-on, the people the user shares a connection of it with cannot use that connection either: it answers as a connection that does not exist, or as unavailable when LocalAI cannot read the setting. The connections stay off when you give the add-ons back: the user switches them on again. If LocalAI cannot do all of this, the answer is still `200` and has a `warning` that says what did not finish. The saved setting stays, and LocalAI refuses the removed add-ons from the next call. An administrator keeps every add-on, so a change to an administrator's list stops nothing. In a distributed setup the frontend that saves the change reads the installed add-ons from the add-on owner and asks the owner to stop the work.
+
+The add-on owner stops the work only for a named administrator. A save with the legacy API key (`LOCALAI_API_KEY`) is not a named user, so the owner does not stop the running work, and in a distributed setup the user's connections may stay on. The setting is saved, and the answer is `200` with a `warning` that says what did not finish. The removed add-ons are still refused from the next call. To stop the running work at once, save the change again as a named administrator.
+
+`GET /api/auth/admin/users` returns the setting of each user as `allowed_addons`. `GET /api/auth/admin/features` returns the installed add-ons as `addons`, each with `id`, `title` and `description`. In a distributed setup a frontend reads this list from the add-on owner, as the administrator who asks. The owner does not answer the legacy API key, so on a frontend a request with that key gets `addons_unavailable`. When it cannot read the installed add-ons, `addons` is empty and `addons_unavailable` is `true`. The LocalAI Assistant has the same operations as the tools `list_user_addons` and `set_user_addons`.
+
+These rules apply:
+
+- The `addons` feature stays the first gate. A user without it uses no add-on, whatever the list says. This includes connectors and watches: a user who has the `connectors` feature but not the `addons` feature sees no connector kind of an add-on and cannot create a connection of one. The connections of add-ons that such a user already has show as inactive, with the reason that the account may not use add-ons and must ask an administrator.
+- Administrators always have every add-on. A server without authentication has one local owner, who has every add-on too.
+- Users who existed before this setting are in the All add-ons mode.
+- Upgrade note: the connectors that add-ons serve now need the `addons` feature too, not only the `connectors` feature. After the upgrade, a user who has `connectors` but not `addons` cannot use, create or switch on a connection of an add-on, and the existing ones show as inactive. Give such users the `addons` feature if they must keep their connections.
+- The apps list leaves out an add-on that the user may not use. Its files, icons, update status, pins and per-user settings answer as for an add-on that does not exist. If LocalAI cannot read the setting, these requests fail as unavailable.
+- Calls to an add-on that the user may not use (tool calls, actions, its resources and proposed changes) are refused as for an add-on that does not exist. LocalAI reads the setting again on each call, so a change applies to the next call. In a distributed setup the add-on owner makes this check for every frontend.
+- Pending proposals of an add-on that the user may not use are left out of the pending list, and cannot be read, looked up, confirmed again, cancelled or resolved: each request answers as for an unknown proposal. A pending proposal stays stored until it expires. A refused user's creation with an unknown outcome counts against their limits until access returns or the next start settles it. The same applies to the file results of the add-on: their status and download answer as for an unknown result. If LocalAI cannot read the setting, these requests fail as unavailable.
+- Chat connectors follow the same list. The user's list of connector kinds leaves out the add-on, and its connections show as if it was not installed. LocalAI refuses to create, change or switch on such a connection, receives no message for it and sends none through it. You can still switch it off or delete it. If LocalAI cannot read the setting, it answers as unavailable and does not switch any connection off.
+- Add-on logins (OAuth) follow the same list. For an add-on that the user may not use, LocalAI refuses to start or finish a login, and it does not use or renew the stored token. You can still disconnect the login or delete the connection. The routes and host operations of paired clients check the list of the client owner too; an owner of a client is an administrator, who has every add-on.
+- Watches follow the same list. The sources of a watch leave out the add-on, and LocalAI refuses to create, change, confirm or switch on a watch of it as for an add-on that is not installed. LocalAI drops the add-on's events for that user, and an existing watch and its reminders start no run. The watch is not switched off or deleted; you can still do that yourself. A connection of the add-on cannot receive the report of a trigger. If LocalAI cannot read the setting, these requests fail as unavailable and a run that is due fails. LocalAI does not retry a run that was due while it could not check the permissions.
+- Automations follow the same list. The automation catalog leaves out the add-on: its events, its tools and its setup choices. A describe of one of its events answers as for an add-on that is not installed. A step cannot call its tools, and the start of an automation that names one of its events gives only the fields that the user set. LocalAI does not ask the add-on for new events of the user, drops the events that it reports for the user, and does not deliver the user's events to it when it subscribes. LocalAI asks again before each attempt of a delivery. If LocalAI cannot read the setting, the catalog and the describe fail as unavailable, a poll waits and is tried again, an event is not taken, and a delivery is tried again later.
+- The skills of an add-on that the user may not use are hidden as if the add-on was not installed: in the skills API (`GET /api/chats/skills/addon/{name}?addon=...`), and in `/workspace/shared-addon-skills` for the file tools and the commands of every chat. A running command sandbox gets the new list at its next command. If LocalAI cannot read the setting, the skills API answers `503` and the chats see no add-on skills.
+- Sharing follows the same list. The user search of an add-on resource's share dialog leaves out the people who may not use the add-on. An owner who already knows the ID of such a person can still create a grant, but every use by that person is refused. A share that a person already has stays: the Add-ons page tells that person who shared how many items in which installed add-on, and to ask an administrator. `GET /api/addons/apps` has this as `blockedShares` (`addonId`, `title`, `titles`, `count`, `owners` as display names). It names no resource. The searches of the kinds that are not add-ons (`/api/shares`, folders) do not use this list.
 
 ### Registration Modes
 
@@ -585,6 +627,7 @@ In the web UI, the **API keys** tab of the Account page and **Administration →
 | `GET` | `/api/auth/admin/users` | List all users, with `lastActiveAt` and `apiKeyCount` | Admin |
 | `PUT` | `/api/auth/admin/users/:id/role` | Change user role | Admin |
 | `DELETE` | `/api/auth/admin/users/:id` | Delete user | Admin |
+| `PUT` | `/api/auth/admin/users/:id/addons` | Choose the add-ons a user may use (`{"enabled": bool, "addons": [...]}`) | Admin |
 | `GET` | `/api/auth/admin/usage` | All users' usage stats | Admin |
 | `GET` | `/api/auth/admin/usage/sources` | All users' per-API-key / per-source breakdown | Admin |
 | `POST` | `/api/auth/admin/invites` | Create invite link | Admin |

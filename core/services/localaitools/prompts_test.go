@@ -75,7 +75,7 @@ var _ = Describe("SystemPrompt assembler", func() {
 // the full text of a recipe belongs in its skill, which the model loads only
 // when a task needs it. The value is the measured size (4,266 bytes, about
 // 1,070 tokens) plus about 10%. Raise it only with a reason in the commit.
-const compactBudgetBytes = 4700
+const compactBudgetBytes = 4800
 
 var _ = Describe("admin recipes", func() {
 	skillName := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

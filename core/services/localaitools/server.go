@@ -64,6 +64,7 @@ func NewServer(client LocalAIClient, opts Options) *mcp.Server {
 	registerBrandingTools(srv, client, opts)
 	registerPromptCacheTools(srv, client, opts)
 	registerSharedFolderTools(srv, client, opts)
+	registerUserAddonTools(srv, client, opts)
 	registerChatToolTools(srv, client, opts)
 	registerChatEgressTools(srv, client, opts)
 	registerUsageTools(srv, client, opts)

@@ -49,6 +49,11 @@ func (s *Workspace) readableParent(ctx context.Context, a Actor, id int64, histo
 	if m < ModeRead {
 		return false, nil
 	}
+	// The gate hides a child of the gated folder from the reader of the
+	// folder, its creation and removal too.
+	if hidden, err := s.historyHidesChild(ctx, a, id, historicalPath); err != nil || hidden {
+		return false, err
+	}
 	// A parent moved into the fence must not reveal its former location.
 	// Keep the journal intact: only hide this historical side from the reader.
 	if HasFence(a) {

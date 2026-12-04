@@ -45,12 +45,16 @@ func (s *Service) checkConnections(ctx context.Context, user string, m connsets.
 		if s.connectors == nil {
 			return fmt.Errorf("%w: connections are off on this server", ErrBadConnection)
 		}
-		list, err := s.connectors.Connections(ctx, user, addon)
+		res, err := s.connectors.connectionsAll(ctx, user, addon)
 		if err != nil {
 			return err
 		}
+		// What could not be read is unavailable, not a bad choice.
+		if err := res.unreadable(ids); err != nil {
+			return err
+		}
 		for _, id := range ids {
-			if !slices.ContainsFunc(list, func(c Connection) bool { return c.ID == id }) {
+			if !res.listed(id) {
 				return ErrBadConnection
 			}
 		}

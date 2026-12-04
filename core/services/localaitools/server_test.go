@@ -117,6 +117,7 @@ var expectedReadOnlyCatalog = sortedStrings(
 	ToolGetP2PRelayLimits,
 	ToolGetP2PUserPairing,
 	ToolPlugins,
+	ToolListUserAddons,
 	// The read-only flavour keeps the client tools that only analyse or list.
 	ToolTranscribeAudio, ToolDescribeImage, ToolDetect, ToolRerank,
 	ToolVoice, ToolFace, ToolVoiceProfile, ToolListModels, ToolProjects,
@@ -225,6 +226,8 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolRestoreSharedFolder, RestoreSharedFolderRequest{Rev: 9}, "RestoreSharedFolder"},
 		{ToolSetSharedFolderMember, SetSharedFolderMemberRequest{ID: 3, Member: "@everyone", Mode: "read"}, "SetSharedFolderMember"},
 		{ToolRemoveSharedFolderMember, RemoveSharedFolderMemberRequest{ID: 3, Member: "@everyone"}, "RemoveSharedFolderMember"},
+		{ToolListUserAddons, struct{}{}, "ListUserAddons"},
+		{ToolSetUserAddons, SetUserAddonsRequest{UserID: "u1", Enabled: new(true), Addons: []string{"sample"}}, "SetUserAddons"},
 		{ToolListFailoverChains, map[string]any{}, "ListFailoverChains"},
 		{ToolGetCarrierWeights, map[string]any{}, "GetCarrierWeights"},
 		{ToolSetCarrierWeights, map[string]any{"nats": 10}, "SetCarrierWeights"},
@@ -389,6 +392,9 @@ var _ = Describe("Argument validation", func() {
 		{"plugins install rejects an unknown scope", ToolPlugins, PluginsRequest{Action: "install", Plugin: "fmt@acme", Scope: "team"}, "scope must be user or instance"},
 		{"plugins enable needs the install id", ToolPlugins, PluginsRequest{Action: "enable"}, "action enable needs id"},
 		{"plugins add_marketplace needs the source", ToolPlugins, PluginsRequest{Action: "add_marketplace"}, "action add_marketplace needs source"},
+		{"set_user_addons requires a user", ToolSetUserAddons, SetUserAddonsRequest{Enabled: new(true)}, "user_id is required"},
+		{"set_user_addons refuses a null enabled", ToolSetUserAddons, SetUserAddonsRequest{UserID: "u1"}, "enabled is required"},
+		{"set_user_addons refuses a call without enabled", ToolSetUserAddons, map[string]any{"user_id": "u1"}, "enabled"},
 		{"restore_shared_folder requires the rev", ToolRestoreSharedFolder, RestoreSharedFolderRequest{}, "rev is required"},
 	}
 

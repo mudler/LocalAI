@@ -214,7 +214,7 @@ jobs:
             suites: gallery-ui esm-ui host-slots library-sources updates recovery
           # Two frontends and an owner, with real authentication.
           - group: foundation
-            suites: foundation-acceptance distribution-acceptance
+            suites: foundation-acceptance distribution-acceptance access-acceptance
           # The Tables add-on: stores, tools and administration.
           - group: tables
             suites: tables-databases tables-schema tables-rows tables-tools tables-admin

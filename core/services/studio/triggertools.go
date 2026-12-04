@@ -306,7 +306,7 @@ func (s *Service) registerTriggerTools() error {
 						desc += h.updateChannelsNote(ctx, c)
 					}
 					if d.id == proposeTriggerName || d.id == updateTriggerName {
-						desc += h.destinationNote(ctx) + h.todayNote(ctx, c.Actor.Principal)
+						desc += h.destinationNote(ctx, c.Actor.Principal) + h.todayNote(ctx, c.Actor.Principal)
 					}
 				}
 				return session.Tool{Description: desc, Schema: json.RawMessage(schema), Run: s.tracedTriggerRun(d.id, c, d.run(h, c.Actor, c))}, true, ""

@@ -146,7 +146,11 @@ func (s *Workspace) View(ctx context.Context, a Actor, reqs []MountRequest) (Vie
 		if err != nil {
 			return View{}, err
 		}
-		v.Mounts = append(v.Mounts, Mount{Path: p, At: at, Mode: mode, NodeID: n.id})
+		shown, err := s.shownMark(ctx, a, p)
+		if err != nil {
+			return View{}, err
+		}
+		v.Mounts = append(v.Mounts, Mount{Path: p, At: at, Mode: mode, NodeID: n.id, Shown: shown})
 	}
 	return v, nil
 }

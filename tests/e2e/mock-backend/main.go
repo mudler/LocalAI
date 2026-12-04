@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -247,6 +248,16 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 	if strings.Contains(in.Prompt, "ECHO_TOOL_CHOICE") {
 		return &pb.Reply{
 			Message:      []byte("TOOL_CHOICE=" + in.ToolChoice),
+			Tokens:       1,
+			PromptTokens: 1,
+		}, nil
+	}
+
+	// ECHO_TOOL_NAMES returns the names of the tools the REST layer offered
+	// the model, sorted, so a spec can see which add-on tools a request got.
+	if strings.Contains(in.Prompt, "ECHO_TOOL_NAMES") {
+		return &pb.Reply{
+			Message:      []byte("TOOL_NAMES=" + strings.Join(mockToolNames(in), ",")),
 			Tokens:       1,
 			PromptTokens: 1,
 		}, nil
@@ -567,6 +578,24 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 }
 
 // mockToolNameFromRequest returns the first tool name from the request's Tools JSON (same as other endpoints).
+// mockToolNames lists the names of every tool of the request, sorted.
+func mockToolNames(in *pb.PredictOptions) []string {
+	var tools []struct {
+		Function struct {
+			Name string `json:"name"`
+		} `json:"function"`
+	}
+	if in.Tools == "" || json.Unmarshal([]byte(in.Tools), &tools) != nil {
+		return nil
+	}
+	names := make([]string, 0, len(tools))
+	for _, t := range tools {
+		names = append(names, t.Function.Name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 func mockToolNameFromRequest(in *pb.PredictOptions) string {
 	if in.Tools == "" {
 		return ""

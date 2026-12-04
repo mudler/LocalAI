@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
@@ -148,18 +149,23 @@ func revokeAPIKeyHandler(db *gorm.DB, onRevoke func(ctx context.Context, ownerID
 	}
 }
 
+// AddonMeta names an installed add-on in the answer of AdminFeaturesHandler.
+type AddonMeta = auth.AddonMeta
+
 // AdminFeaturesHandler lists the features an administrator can grant, with
 // the default in force for each one and whether that default is configurable,
-// and the names of the installed models. Mount it behind the admin check.
+// the names of the installed models and the installed add-ons. listAddons
+// returns nil when the add-ons cannot be read, which the answer says with
+// addons_unavailable. Mount it behind the admin check.
 //
 // @Summary List the features and their defaults (admin)
-// @Description Returns the agent, general and API features with their labels, the default a user gets when their permissions do not name the feature (an administrator's override, or the built-in default), and a configurable flag that tells whether PUT /api/auth/admin/features/{feature}/default accepts the feature. Also returns the names of the installed models.
+// @Description Returns the agent, general and API features with their labels, the default a user gets when their permissions do not name the feature (an administrator's override, or the built-in default), and a configurable flag that tells whether PUT /api/auth/admin/features/{feature}/default accepts the feature. Also returns the names of the installed models, and the installed add-ons as addons (id, title, description). When the installed add-ons cannot be read, addons is empty and addons_unavailable is true.
 // @Tags auth
 // @Produce json
 // @Success 200 {object} map[string]interface{}
 // @Failure 403 {object} map[string]interface{}
 // @Router /api/auth/admin/features [get]
-func AdminFeaturesHandler(db *gorm.DB, listModels func() []string) echo.HandlerFunc {
+func AdminFeaturesHandler(db *gorm.DB, listModels func() []string, listAddons auth.ListAddonMetas) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		modelNames := []string{}
 		if listModels != nil {
@@ -167,12 +173,29 @@ func AdminFeaturesHandler(db *gorm.DB, listModels func() []string) echo.HandlerF
 				modelNames = names
 			}
 		}
-		return c.JSON(http.StatusOK, map[string]any{
+		addons := []AddonMeta{}
+		unavailable := false
+		if listAddons != nil {
+			// A frontend reads them from the add-on owner, as this
+			// administrator.
+			admin, _ := auth.AddonActor(c)
+			if list := listAddons(c.Request().Context(), admin); list != nil {
+				addons = list
+			} else {
+				unavailable = true
+			}
+		}
+		answer := map[string]any{
+			"addons":           addons,
 			"agent_features":   auth.EffectiveFeatureMetas(db, auth.AgentFeatureMetas()),
 			"general_features": auth.EffectiveFeatureMetas(db, auth.GeneralFeatureMetas()),
 			"api_features":     auth.EffectiveFeatureMetas(db, auth.APIFeatureMetas()),
 			"models":           modelNames,
-		})
+		}
+		if unavailable {
+			answer["addons_unavailable"] = true
+		}
+		return c.JSON(http.StatusOK, answer)
 	}
 }
 
@@ -287,6 +310,81 @@ func AdminSetUserPermissionsHandler(db *gorm.DB) echo.HandlerFunc {
 	}
 }
 
+// userAddonsRequest is the body of PUT /api/auth/admin/users/{id}/addons.
+// Enabled is a pointer so that a body without it is refused.
+type userAddonsRequest struct {
+	Enabled *bool    `json:"enabled" validate:"required"`
+	Addons  []string `json:"addons,omitempty"`
+}
+
+// userAddonsResponse is the answer of PUT /api/auth/admin/users/{id}/addons.
+type userAddonsResponse struct {
+	Message       string              `json:"message"`
+	UserID        string              `json:"user_id"`
+	AllowedAddons auth.AddonAllowlist `json:"allowed_addons"`
+	// Warning says what of taking the removed add-ons away did not finish:
+	// running work that was not stopped, or connectors that were not
+	// switched off. The saved access stands and holds from the next call.
+	Warning string `json:"warning,omitempty"`
+}
+
+// AdminSetUserAddonsHandler replaces the add-ons a user may use. Mount it
+// behind the admin check. save saves the change and takes the removed add-ons
+// away; nil only saves.
+//
+// @Summary Choose the add-ons a user may use (admin)
+// @Description Replaces the add-on access of a user. enabled is required, and a body without it answers 400. With enabled false the user may use every add-on, the ones installed later too. With enabled true the user may use only the listed add-ons, and an empty list means none. A malformed add-on ID answers 400. Duplicates are dropped and IDs of add-ons that are not installed are kept. Administrators always have every add-on, and the addons feature is still required. The add-ons the change takes away are taken from the user at once: the user's running work on them is stopped and the user's connectors of them are switched off, the shared ones too. They stay off when the access is given back. When that does not finish, the answer is still 200 with a warning, and the saved access holds from the next call.
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID"
+// @Param request body userAddonsRequest true "The add-on access of the user"
+// @Success 200 {object} userAddonsResponse
+// @Failure 400 {object} map[string]string
+// @Failure 403 {object} map[string]interface{}
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/auth/admin/users/{id}/addons [put]
+func AdminSetUserAddonsHandler(db *gorm.DB, save auth.SaveAddonAccess) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		targetID := c.Param("id")
+		var target auth.User
+		if err := db.First(&target, "id = ?", targetID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return c.JSON(http.StatusNotFound, map[string]string{"error": "user not found"})
+			}
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update add-on access"})
+		}
+
+		var body userAddonsRequest
+		if err := c.Bind(&body); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		}
+		allowlist, err := auth.NewAddonAllowlist(body.Enabled, body.Addons)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
+
+		if save == nil {
+			save = func(context.Context, contract.Actor, string, auth.AddonAllowlist) (string, error) {
+				_, _, err := auth.UpdateAddonAllowlist(db, targetID, allowlist)
+				return "", err
+			}
+		}
+		// The owner checks the administrator again before it stops anything.
+		// A caller without a named credential (the legacy API key) still
+		// saves, and the revocation then answers with a warning.
+		admin, _ := auth.AddonActor(c)
+		warning, err := save(c.Request().Context(), admin, targetID, allowlist)
+		if err != nil {
+			xlog.Error("failed to update add-on access", "user", targetID, "error", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update add-on access"})
+		}
+
+		return c.JSON(http.StatusOK, userAddonsResponse{Message: "add-on access updated", UserID: targetID, AllowedAddons: allowlist, Warning: warning})
+	}
+}
+
 // AdminListUsersHandler answers GET /api/auth/admin/users. Mount it behind the
 // admin check: besides the account it carries two admin-only fields, when the
 // person was last active (lastActiveAt, null until they made an authenticated
@@ -328,6 +426,11 @@ func AdminListUsersHandler(db *gorm.DB) echo.HandlerFunc {
 			}
 			entry["explicit_permissions"] = explicit
 			entry["allowed_models"] = auth.GetModelAllowlist(db, u.ID)
+			addons, err := auth.GetAddonAllowlist(db, u.ID)
+			if err != nil {
+				return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to list users"})
+			}
+			entry["allowed_addons"] = addons
 			if quotas, err := auth.GetQuotaStatuses(db, u.ID); err == nil && len(quotas) > 0 {
 				entry["quotas"] = quotas
 			}
@@ -1089,7 +1192,7 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return nil
 		}
 		return names
-	}), adminMw)
+	}, app.InstalledAddonMeta), adminMw)
 
 	// PUT /api/auth/admin/features/:feature/default - change the default of a feature
 	e.PUT("/api/auth/admin/features/:feature/default", AdminSetFeatureDefaultHandler(db), adminMw)
@@ -1241,6 +1344,9 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			"allowed_models": allowlist,
 		})
 	}, adminMw)
+
+	// PUT /api/auth/admin/users/:id/addons - update user add-on access
+	e.PUT("/api/auth/admin/users/:id/addons", AdminSetUserAddonsHandler(db, app.SaveUserAddons), adminMw)
 
 	// GET /api/auth/admin/users/:id/quotas - list user's quota rules
 	e.GET("/api/auth/admin/users/:id/quotas", func(c echo.Context) error {

@@ -110,6 +110,9 @@ type Options struct {
 	// Addon reports the lifecycle state of an addon. Without it nothing is
 	// served.
 	Addon func(ctx context.Context, addonID string) (AddonState, error)
+	// Access is the per-user add-on check. Status, download, Cancel and Output
+	// ask it on every call. Nil means no restriction, as in the policy.
+	Access func(ctx context.Context, actor contract.Actor, addonID string) error
 	// Limits bound sizes, quotas and concurrency. The zero value selects the
 	// defaults.
 	Limits Limits
@@ -306,10 +309,40 @@ func (a *Artifacts) lookup(actor contract.Actor, id string) (record, error) {
 	return r, nil
 }
 
+// visible is lookup for a caller who must also be allowed to use the add-on
+// that produced the artifact. A refused add-on is answered like an unknown
+// identifier; a check that cannot answer is unavailable.
+func (a *Artifacts) visible(ctx context.Context, actor contract.Actor, id string) (record, error) {
+	r, err := a.lookup(actor, id)
+	if err != nil {
+		return record{}, err
+	}
+	if err = a.permitted(ctx, actor, r.AddonID); err != nil {
+		return record{}, err
+	}
+	return r, nil
+}
+
+func (a *Artifacts) permitted(ctx context.Context, actor contract.Actor, addonID string) error {
+	if a.opts.Access == nil {
+		return nil
+	}
+	err := a.opts.Access(ctx, actor, addonID)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(gateway.ClassifyCheck(err), gateway.ErrForbidden):
+		return ErrNotFound
+	}
+	return fmt.Errorf("addon access: %w", gateway.ErrUnavailable)
+}
+
 // Status returns the artifact of the actor, including a transfer that is still
 // running. It is read-only.
-func (a *Artifacts) Status(_ context.Context, actor contract.Actor, id string) (Artifact, error) {
-	r, err := a.lookup(actor, id)
+func (a *Artifacts) Status(ctx context.Context, actor contract.Actor, id string) (Artifact, error) {
+	r, err := a.visible(ctx, actor, id)
 	if err != nil {
 		return Artifact{}, err
 	}
@@ -319,10 +352,13 @@ func (a *Artifacts) Status(_ context.Context, actor contract.Actor, id string) (
 // Output is the host record of an output the actor already turned into an
 // artifact: the policy's gateway adapter uses it to describe an output without
 // the addon being asked. It returns the artifact identifier as the handle.
-func (a *Artifacts) Output(_ context.Context, actor contract.Actor, request contract.Request, handle string) (contract.OutputDescription, error) {
+func (a *Artifacts) Output(ctx context.Context, actor contract.Actor, request contract.Request, handle string) (contract.OutputDescription, error) {
 	bind := binding(actor.UserID, request.OperationID, handle)
 	for _, r := range a.meta.all() {
 		if r.Binding == bind && owns(actor, r) && r.State == gateway.ArtifactComplete && a.now().Before(r.ExpiresAt) {
+			if err := a.permitted(ctx, actor, r.AddonID); err != nil {
+				return contract.OutputDescription{}, err
+			}
 			return contract.OutputDescription{Handle: r.ID, Name: r.Name, MediaType: r.MediaType, Size: r.Size}, nil
 		}
 	}
@@ -333,7 +369,7 @@ func (a *Artifacts) Output(_ context.Context, actor contract.Actor, request cont
 // is recorded as cancelled and its partial bytes are removed. A complete
 // artifact is unchanged.
 func (a *Artifacts) Cancel(ctx context.Context, actor contract.Actor, id string) (Artifact, error) {
-	if _, err := a.lookup(actor, id); err != nil {
+	if _, err := a.visible(ctx, actor, id); err != nil {
 		return Artifact{}, err
 	}
 	a.mu.Lock()

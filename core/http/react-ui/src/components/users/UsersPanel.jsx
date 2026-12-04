@@ -247,15 +247,16 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
 
   const menuItems = (u) => [
     { key: 'viewas', icon: 'eye', label: tv('users.action'), hidden: !canView(u), onClick: () => startViewAs(u) },
-    { key: 'access', icon: 'shield', label: t('users.menu.editAccess'), hidden: u.role === 'admin', onClick: () => setEditingUser(u) },
+    { key: 'access', icon: 'shield', label: t('users.menu.editAccess'), onClick: () => setEditingUser(u) },
     { key: 'role', icon: u.role === 'admin' ? 'arrow-down' : 'arrow-up', label: u.role === 'admin' ? t('users.menu.makeUser') : t('users.menu.makeAdmin'), onClick: () => toggleRole(u) },
     { key: 'password', icon: 'key', label: t('users.menu.resetPassword'), hidden: !!u.provider && u.provider !== 'local', onClick: () => openReset(u) },
     { divider: true },
     { key: 'delete', icon: 'trash', label: t('users.menu.delete'), danger: true, onClick: () => { setDeleting(u); setTyped('') } },
   ]
 
-  const handlePermissionSave = (userId, perms, models, quotas, explicit) => {
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, permissions: perms, explicit_permissions: explicit, allowed_models: models, quotas } : u))
+  // `saved` holds the fields of the user that one step of the access sheet wrote.
+  const handlePermissionSave = (userId, saved) => {
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...saved } : u))
   }
 
   const sheetActions = (u) => (
@@ -449,7 +450,7 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
       {editingUser && featureMeta && (
         <AccessSheet
           user={editingUser} featureMeta={featureMeta} availableModels={availableModels} addToast={addToast}
-          onClose={() => setEditingUser(null)} onSave={handlePermissionSave} actions={sheetActions(editingUser)} onFeatureDefault={setFeatureDefault}
+          onClose={() => setEditingUser(null)} onSave={handlePermissionSave} onFailed={fetchUsers} actions={sheetActions(editingUser)} onFeatureDefault={setFeatureDefault}
         />
       )}
 

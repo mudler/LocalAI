@@ -555,6 +555,31 @@ definitions:
         example: 1.2.3
         type: string
     type: object
+  apps.BlockedShare:
+    properties:
+      addonId:
+        example: my-addon
+        type: string
+      count:
+        example: 2
+        type: integer
+      owners:
+        description: |-
+          Owners are display names. An owner without one, or whose name cannot be
+          read, is left out.
+        items:
+          type: string
+        type: array
+      title:
+        example: My add-on
+        type: string
+      titles:
+        additionalProperties:
+          type: string
+        description: Titles carries every language when the manifest translates the
+          title.
+        type: object
+    type: object
   apps.ChatActionView:
     properties:
       component:
@@ -619,6 +644,13 @@ definitions:
       apps:
         items:
           $ref: '#/definitions/apps.App'
+        type: array
+      blockedShares:
+        description: |-
+          BlockedShares says which add-ons the caller may not use although
+          someone shared a resource of them with the caller.
+        items:
+          $ref: '#/definitions/apps.BlockedShare'
         type: array
       setup:
         allOf:
@@ -831,6 +863,15 @@ definitions:
         items:
           $ref: '#/definitions/apps.SlotView'
         type: array
+    type: object
+  auth.AddonAllowlist:
+    properties:
+      addons:
+        items:
+          type: string
+        type: array
+      enabled:
+        type: boolean
     type: object
   auth.FeatureMeta:
     properties:
@@ -8041,6 +8082,32 @@ definitions:
   routes.smtpTestRequest:
     properties:
       to:
+        type: string
+    type: object
+  routes.userAddonsRequest:
+    properties:
+      addons:
+        items:
+          type: string
+        type: array
+      enabled:
+        type: boolean
+    required:
+    - enabled
+    type: object
+  routes.userAddonsResponse:
+    properties:
+      allowed_addons:
+        $ref: '#/definitions/auth.AddonAllowlist'
+      message:
+        type: string
+      user_id:
+        type: string
+      warning:
+        description: |-
+          Warning says what of taking the removed add-ons away did not finish:
+          running work that was not stopped, or connectors that were not
+          switched off. The saved access stands and holds from the next call.
         type: string
     type: object
   schema.APIError:
@@ -21931,6 +21998,7 @@ paths:
         the fallback; title and description never change. An add-on that declares
         a setup text (what the person needs before it works) has setup, setups by
         language and, with a language, localizedSetup.
+        When someone shared a resource with the caller in an installed, enabled addon the caller may not use, blockedShares says how many resources, in which addon, and the display names of their owners; it names no resource and never calls the addon.
       parameters:
       - description: Language tag to resolve the text for, such as it or pt-BR. Wins
           over Accept-Language. An unknown language gives the English text.
@@ -24582,7 +24650,9 @@ paths:
         the default a user gets when their permissions do not name the feature (an
         administrator's override, or the built-in default), and a configurable flag
         that tells whether PUT /api/auth/admin/features/{feature}/default accepts
-        the feature. Also returns the names of the installed models.
+        the feature. Also returns the names of the installed models, and the installed
+        add-ons as addons (id, title, description). When the installed add-ons cannot
+        be read, addons is empty and addons_unavailable is true.
       produces:
       - application/json
       responses:
@@ -24687,6 +24757,56 @@ paths:
               type: string
             type: object
       summary: Send a test email (admin)
+      tags:
+      - auth
+  /api/auth/admin/users/{id}/addons:
+    put:
+      consumes:
+      - application/json
+      description: 'Replaces the add-on access of a user. enabled is required, and a body without it answers 400. With enabled false the user may use every add-on, the ones installed later too. With enabled true the user may use only the listed add-ons, and an empty list means none. A malformed add-on ID answers 400. Duplicates are dropped and IDs of add-ons that are not installed are kept. Administrators always have every add-on, and the addons feature is still required. The add-ons the change takes away are taken from the user at once: the user''s running work on them is stopped and the user''s connectors of them are switched off, the shared ones too. They stay off when the access is given back. When that does not finish, the answer is still 200 with a warning, and the saved access holds from the next call.'
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The add-on access of the user
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/routes.userAddonsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/routes.userAddonsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Choose the add-ons a user may use (admin)
       tags:
       - auth
   /api/auth/forgot-password:
@@ -32155,6 +32275,14 @@ paths:
           description: The request is not valid
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such skill, or an add-on the user may not use
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "503":
+          description: The access to the add-on cannot be checked now
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: Read a skill.
       tags:
       - chats
@@ -32987,8 +33115,8 @@ paths:
     get:
       description: An add-on that reports changes (a calendar, say) declares its event
         types. A watch takes one of these sources and keeps reminders for its items.
-        The list is empty when no installed add-on reports changes. lang (or Accept-Language)
-        chooses the language of the labels.
+        The list leaves out the add-ons that you may not use, and is empty when none
+        is left. lang (or Accept-Language) chooses the language of the labels.
       parameters:
       - description: language of the labels
         in: query

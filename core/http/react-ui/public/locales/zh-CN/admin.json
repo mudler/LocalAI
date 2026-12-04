@@ -218,7 +218,52 @@
       "followsDefault": "此用户遵循默认值。",
       "explicit": "已为此用户单独设置：更改默认值不会生效。",
       "useDefault": "使用默认值",
-      "useDefaultFor": "为 {{feature}} 使用默认值"
+      "useDefaultFor": "为 {{feature}} 使用默认值",
+      "close": "关闭",
+      "savedWarning": "已保存，但并非所有操作都已完成",
+      "adminTitle": "插件和模型",
+      "adminNote": "管理员可以使用所有插件和所有模型。",
+      "addons": {
+        "title": "插件",
+        "access": "插件访问权限",
+        "all": "所有插件",
+        "only": "仅限这些",
+        "allHint": "所有已安装的插件，包括以后安装的。",
+        "onlyHint": "新插件需要添加后才会包含在内。",
+        "empty": "未选择任何插件。{{name}} 无法使用任何插件。",
+        "add": "添加插件",
+        "search": "搜索插件",
+        "noMatch": "没有匹配的插件",
+        "selected": "已选插件",
+        "none": "尚未安装任何插件。",
+        "off": "请先在功能中开启“{{feature}}”，再选择插件。",
+        "unavailable": "无法读取已安装的插件。当前选择会保留。"
+      },
+      "models": {
+        "title": "模型",
+        "access": "模型访问权限",
+        "all": "所有模型",
+        "only": "仅限这些",
+        "allHint": "所有已安装的模型，包括以后安装的。",
+        "onlyHint": "新模型需要添加后才会包含在内。",
+        "empty": "未选择任何模型。{{name}} 无法使用任何模型。",
+        "add": "添加模型",
+        "search": "搜索模型",
+        "noMatch": "没有匹配的模型",
+        "selected": "已选模型",
+        "none": "尚未安装任何模型。"
+      },
+      "save": "保存访问权限",
+      "saving": "正在保存…",
+      "partial": "仅保存了一部分。已保存：{{saved}}。",
+      "step": {
+        "features": "功能",
+        "models": "模型",
+        "addons": "插件",
+        "someLimits": "部分限制"
+      },
+      "warnedNote": "再次保存不会停止这些工作。",
+      "savedStillWarned": "访问权限已保存。上面的警告仍然有效。"
     },
     "empty": {
       "title": "还没有用户",

@@ -291,7 +291,52 @@
       "followsDefault": "Questo utente segue il default.",
       "explicit": "Impostato per questo utente: una modifica del default non si applica.",
       "useDefault": "Usa il default",
-      "useDefaultFor": "Usa il default per {{feature}}"
+      "useDefaultFor": "Usa il default per {{feature}}",
+      "close": "Chiudi",
+      "savedWarning": "Salvato, ma non tutto è stato completato",
+      "adminTitle": "Add-on e modelli",
+      "adminNote": "Gli amministratori possono usare tutti gli add-on e tutti i modelli.",
+      "addons": {
+        "title": "Add-on",
+        "access": "Accesso agli add-on",
+        "all": "Tutti gli add-on",
+        "only": "Solo questi",
+        "allHint": "Tutti gli add-on installati, compresi quelli installati in seguito.",
+        "onlyHint": "I nuovi add-on non sono inclusi finché non li aggiungi.",
+        "empty": "Nessun add-on selezionato. {{name}} non può usare alcun add-on.",
+        "add": "Aggiungi add-on",
+        "search": "Cerca add-on",
+        "noMatch": "Nessun add-on corrispondente",
+        "selected": "Add-on selezionati",
+        "none": "Nessun add-on installato.",
+        "off": "Attiva {{feature}} tra le funzioni per scegliere quali.",
+        "unavailable": "Impossibile leggere gli add-on installati. La scelta attuale viene mantenuta."
+      },
+      "models": {
+        "title": "Modelli",
+        "access": "Accesso ai modelli",
+        "all": "Tutti i modelli",
+        "only": "Solo questi",
+        "allHint": "Tutti i modelli installati, compresi quelli installati in seguito.",
+        "onlyHint": "I nuovi modelli non sono inclusi finché non li aggiungi.",
+        "empty": "Nessun modello selezionato. {{name}} non può usare alcun modello.",
+        "add": "Aggiungi modello",
+        "search": "Cerca modelli",
+        "noMatch": "Nessun modello corrispondente",
+        "selected": "Modelli selezionati",
+        "none": "Nessun modello installato."
+      },
+      "save": "Salva accesso",
+      "saving": "Salvataggio…",
+      "partial": "Salvata solo una parte. Salvato: {{saved}}.",
+      "step": {
+        "features": "funzioni",
+        "models": "modelli",
+        "addons": "add-on",
+        "someLimits": "alcuni limiti"
+      },
+      "warnedNote": "Salvare di nuovo non interrompe quel lavoro.",
+      "savedStillWarned": "Accesso salvato. L’avviso qui sopra resta valido."
     },
     "empty": {
       "title": "Nessun utente",

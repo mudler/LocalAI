@@ -196,7 +196,15 @@ var _ = Describe("Tool consumer matrix", func() {
 		b, err := os.ReadFile(filepath.Join(root, "core/services/localaitools/tools.go"))
 		Expect(err).NotTo(HaveOccurred())
 		constant := regexp.MustCompile(`Tool\w+\s*=\s*"([a-z_]+)"`)
+		// These match by name only. Each needs its reason here.
+		exempt := map[string]string{
+			"list_user_addons": "per-user access setting of an account, no add-on dispatch",
+			"set_user_addons":  "per-user access setting of an account, no add-on dispatch",
+		}
 		for _, m := range constant.FindAllStringSubmatch(string(b), -1) {
+			if exempt[m[1]] != "" {
+				continue
+			}
 			Expect(m[1]).NotTo(MatchRegexp(`addon|proposal|confirm|approve`), m[1])
 		}
 	})

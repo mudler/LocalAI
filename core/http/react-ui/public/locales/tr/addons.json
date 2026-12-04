@@ -1462,5 +1462,12 @@
       "off": "Bu bağlantı kapalı: mesajlar siz açana kadar bekler.",
       "noChat": "Bu bağlantının henüz bildirim sohbeti yok: eklentinin size yazabilmesi için önce bir tane ayarlayın."
     }
+  },
+  "blocked": {
+    "label": "Kullanamadığınız eklentilerde sizinle paylaşılanlar",
+    "shared_one": "{{owner}}, sizinle {{count}} öğe paylaştı.",
+    "shared_other": "{{owner}}, sizinle {{count}} öğe paylaştı.",
+    "someone": "Biri",
+    "fix": "Bu eklentiye erişiminiz yok; bir yöneticiye başvurun."
   }
 }

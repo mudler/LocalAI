@@ -12,6 +12,7 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/pkg/enginesettings"
 	"github.com/mudler/LocalAI/pkg/enginesettings/builtin"
+	"gorm.io/gorm"
 	"os"
 	"path/filepath"
 	"slices"
@@ -177,6 +178,14 @@ type Client struct {
 	// because the chats start after the assistant; nil or a nil service makes
 	// the tools report that the chats are off.
 	SharedFolders func() *sharedfolders.Service
+	// AuthDB returns the account database, or nil when authentication is off.
+	// It backs the user add-on access tools. AddonMetas names the installed
+	// add-ons for them, read as the acting administrator.
+	AuthDB     func() *gorm.DB
+	AddonMetas auth.ListAddonMetas
+	// SaveUserAddons saves a user's add-ons and takes the removed ones away,
+	// as the REST route does. Nil only saves.
+	SaveUserAddons auth.SaveAddonAccess
 	// Chats backs the built-in chat tools (list_chat_tools,
 	// list_host_exec_events). It is read at each call, like SharedFolders.
 	Chats func() *studio.Service

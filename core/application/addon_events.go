@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -40,6 +41,7 @@ func (a *Application) RegisterAddonEvents() error {
 			return nil
 		},
 		mayUse:  a.addonAllowed,
+		access:  a.studioAddonAccess(),
 		limiter: &a.addonDeliveries,
 		base:    a.applicationConfig.Context,
 		runs:    &a.addonDeliveryRuns,
@@ -68,7 +70,13 @@ type addonEvents struct {
 	triggers func() eventTriggers
 	// mayUse says whether user may use an add-on. An event goes only to the
 	// subscribers that its owner may use: a delivery runs as the owner.
-	mayUse  func(ctx context.Context, user, addonID string) bool
+	mayUse func(ctx context.Context, user, addonID string) bool
+	// access is the per-user add-on access of the owner of an event
+	// (Application.studioAddonAccess): connectors.ErrForbidden for an add-on
+	// the owner may not use, another error when it cannot answer. Neither
+	// the add-on policy nor the gateway sees an event or a delivery, so the
+	// source and each subscriber ask here. Nil: every add-on.
+	access  func(ctx context.Context, user, addonID string) error
 	limiter *deliveryLimiter
 	// base is the context of the application, and runs its deliveries.
 	base context.Context
@@ -135,6 +143,17 @@ func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) error {
 	m := d.addons()
 	if m == nil {
 		return fmt.Errorf("%w: add-ons are off", hostops.ErrForbidden)
+	}
+	// The event of an add-on its owner may not use goes nowhere, and the
+	// add-on is not told (as studio.Triggers.Emit). A check that cannot
+	// answer takes nothing: the add-on reports the change again.
+	if d.access != nil {
+		switch err := d.access(ctx, c.OwnerID, c.AddonID); {
+		case errors.Is(err, connectors.ErrForbidden):
+			return nil
+		case err != nil:
+			return err
+		}
 	}
 	decl, ok, err := m.DeclaredEvent(ctx, c.AddonID, c.Type)
 	if err != nil {
@@ -218,7 +237,7 @@ func (d addonEvents) deliver(ctx context.Context, m eventAddons, c hostops.EmitC
 				"trace", ev.Trace)
 			continue
 		}
-		d.runs.start(d.base, dctx, func(ctx context.Context) { deliverWithRetry(ctx, m, id, ev) })
+		d.runs.start(d.base, dctx, func(ctx context.Context) { deliverWithRetry(ctx, m, id, ev, d.subscriberAccess(c.OwnerID, id)) })
 	}
 }
 
@@ -241,11 +260,38 @@ func deliveredEvent(c hostops.EmitCall, now time.Time) contract.DeliveredEvent {
 	return ev
 }
 
-func deliverWithRetry(ctx context.Context, m eventAddons, addonID string, ev contract.DeliveredEvent) {
+// subscriberAccess asks, before each attempt of a delivery, whether the owner
+// of the event may still use the subscriber: access can be taken away while
+// the attempts wait. Nil: every add-on.
+func (d addonEvents) subscriberAccess(owner, addonID string) func(context.Context) error {
+	if d.access == nil {
+		return nil
+	}
+	return func(ctx context.Context) error { return d.access(ctx, owner, addonID) }
+}
+
+// errAccessUnchecked is the failed attempt of a delivery whose access check
+// could not answer: nothing was sent, and the attempt is made again.
+var errAccessUnchecked = errors.New("the access to the add-on could not be checked")
+
+func deliverWithRetry(ctx context.Context, m eventAddons, addonID string, ev contract.DeliveredEvent, access func(context.Context) error) {
 	for attempt := 0; ; attempt++ {
-		dctx, cancel := context.WithTimeout(ctx, contract.DeliverTimeout)
-		err := m.Deliver(dctx, addonID, ev)
-		cancel()
+		var err error
+		if access != nil {
+			err = access(ctx)
+			if errors.Is(err, connectors.ErrForbidden) {
+				return // the owner may not use the subscriber now
+			}
+			if err != nil {
+				xlog.Warn("add-on event not delivered yet: the access check did not answer", "addon", addonID, "event", ev.ID, "error", err)
+				err = errAccessUnchecked
+			}
+		}
+		if err == nil {
+			dctx, cancel := context.WithTimeout(ctx, contract.DeliverTimeout)
+			err = m.Deliver(dctx, addonID, ev)
+			cancel()
+		}
 		if err == nil {
 			return
 		}

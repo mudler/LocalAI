@@ -64,7 +64,7 @@ func (a *Application) startStudioTriggers(svc *studio.Service) {
 			RunLimit: cfg.EffectiveChatsTriggerRunLimit(), MaxPerUser: cfg.EffectiveChatsTriggerMaxPerUser(),
 			MaxDailyCap: cfg.EffectiveChatsTriggerMaxDailyCap(),
 		}
-	}}
+	}, Access: a.studioAddonAccess()}
 	if a.Distributed() != nil && a.authDB != nil {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsTriggers, "Triggers")
 	}

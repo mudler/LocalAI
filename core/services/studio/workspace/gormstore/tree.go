@@ -269,9 +269,20 @@ func (s *Workspace) access(ctx context.Context, q querier, a Actor, id int64) (M
 			return ModeNone, nil
 		}
 	}
-	m, err := s.grantMode(ctx, q, a, id)
-	return min(m, limit), err
+	m, child, err := s.grantAndChild(ctx, q, a, id)
+	if err != nil || m == ModeNone {
+		return ModeNone, err
+	}
+	if child != "" && !s.allowedIn(ctx, q, a, child) {
+		return ModeNone, nil
+	}
+	return min(m, limit), nil
 }
+
+// grantModeExpr maps the stored mode of a grant row g to its Mode.
+var grantModeExpr = `CASE g.mode WHEN ` + fmt.Sprint(StoredMode(ModeRead)) + ` THEN ` + fmt.Sprint(int(ModeRead)) + `
+				WHEN ` + fmt.Sprint(StoredMode(ModeData)) + ` THEN ` + fmt.Sprint(int(ModeData)) + `
+				WHEN ` + fmt.Sprint(StoredMode(ModeWrite)) + ` THEN ` + fmt.Sprint(int(ModeWrite)) + ` ELSE 0 END`
 
 // grantMode returns the highest grant of the actor on the node or a folder
 // above it.
@@ -286,9 +297,7 @@ func (s *Workspace) grantMode(ctx context.Context, q querier, a Actor, id int64)
 			SELECT id, parent_id FROM studio_ws_nodes WHERE id = ?
 			UNION ALL
 			SELECT n.id, n.parent_id FROM studio_ws_nodes n JOIN up ON n.id = up.parent_id)
-		SELECT MAX(CASE g.mode WHEN `+fmt.Sprint(StoredMode(ModeRead))+` THEN `+fmt.Sprint(int(ModeRead))+`
-				WHEN `+fmt.Sprint(StoredMode(ModeData))+` THEN `+fmt.Sprint(int(ModeData))+`
-				WHEN `+fmt.Sprint(StoredMode(ModeWrite))+` THEN `+fmt.Sprint(int(ModeWrite))+` ELSE 0 END)
+		SELECT MAX(`+grantModeExpr+`)
 		FROM studio_ws_grants g JOIN up ON g.node_id = up.id
 		WHERE g.principal IN (`+strings.Repeat(",?", len(ps))[1:]+`)`, args...).Scan(&m)
 	return Mode(m.Int64), err

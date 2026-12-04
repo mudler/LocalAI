@@ -92,6 +92,9 @@ func (c *Connectors) checkDestination(ctx context.Context, owner, agentID, conne
 	if !ok {
 		return connectors.Binding{}, connectors.Channel{}, fmt.Errorf("%q is not one of the person's connections%s", connection, c.validConnections(ctx, owner, agentID))
 	}
+	if err := c.destinationAccess(ctx, b); err != nil {
+		return b, connectors.Channel{}, err
+	}
 	switch {
 	case !c.canReceiveReports(ctx, b):
 		return b, connectors.Channel{}, fmt.Errorf("the connection %q (%s) cannot receive messages: it is a service that agents use as a tool%s", b.Name, b.Kind, c.validConnections(ctx, owner, agentID))

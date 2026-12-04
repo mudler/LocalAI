@@ -213,6 +213,8 @@
     "loading": "Loading",
     "empty": "Nothing to choose yet",
     "noMatch": "No matches",
-    "clear": "Clear"
+    "clear": "Clear",
+    "removeNamed": "Remove {{name}}",
+    "notInstalled": "Not installed"
   }
 }

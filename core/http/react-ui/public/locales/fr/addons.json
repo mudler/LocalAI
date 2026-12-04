@@ -1466,5 +1466,13 @@
       "off": "Cette connexion est désactivée : les messages attendent que vous l'activiez.",
       "noChat": "Cette connexion n'a pas encore de discussion pour les notifications : choisissez-en une avant que le module puisse vous écrire."
     }
+  },
+  "blocked": {
+    "label": "Partagé avec vous dans des modules complémentaires que vous ne pouvez pas utiliser",
+    "shared_one": "{{count}} élément partagé avec vous par {{owner}}.",
+    "shared_other": "{{count}} éléments partagés avec vous par {{owner}}.",
+    "someone": "une autre personne",
+    "fix": "Vous n’avez pas accès à ce module complémentaire ; demandez à un administrateur.",
+    "shared_many": "{{count}} éléments partagés avec vous par {{owner}}."
   }
 }

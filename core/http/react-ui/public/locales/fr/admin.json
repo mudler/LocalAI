@@ -218,7 +218,52 @@
       "followsDefault": "Cet utilisateur suit la valeur par défaut.",
       "explicit": "Défini pour cet utilisateur : un changement de la valeur par défaut ne s'applique pas.",
       "useDefault": "Utiliser la valeur par défaut",
-      "useDefaultFor": "Utiliser la valeur par défaut pour {{feature}}"
+      "useDefaultFor": "Utiliser la valeur par défaut pour {{feature}}",
+      "close": "Fermer",
+      "savedWarning": "Enregistré, mais tout n’a pas abouti",
+      "adminTitle": "Modules et modèles",
+      "adminNote": "Les administrateurs peuvent utiliser tous les modules et tous les modèles.",
+      "addons": {
+        "title": "Modules",
+        "access": "Accès aux modules",
+        "all": "Tous les modules",
+        "only": "Seulement ceux-ci",
+        "allHint": "Tous les modules installés, y compris ceux installés plus tard.",
+        "onlyHint": "Les nouveaux modules ne sont inclus que si vous les ajoutez.",
+        "empty": "Aucun module sélectionné. {{name}} ne peut utiliser aucun module.",
+        "add": "Ajouter un module",
+        "search": "Rechercher des modules",
+        "noMatch": "Aucun module correspondant",
+        "selected": "Modules sélectionnés",
+        "none": "Aucun module installé.",
+        "off": "Activez {{feature}} dans les fonctionnalités pour choisir lesquels.",
+        "unavailable": "Impossible de lire les modules installés. Votre choix actuel est conservé."
+      },
+      "models": {
+        "title": "Modèles",
+        "access": "Accès aux modèles",
+        "all": "Tous les modèles",
+        "only": "Seulement ceux-ci",
+        "allHint": "Tous les modèles installés, y compris ceux installés plus tard.",
+        "onlyHint": "Les nouveaux modèles ne sont inclus que si vous les ajoutez.",
+        "empty": "Aucun modèle sélectionné. {{name}} ne peut utiliser aucun modèle.",
+        "add": "Ajouter un modèle",
+        "search": "Rechercher des modèles",
+        "noMatch": "Aucun modèle correspondant",
+        "selected": "Modèles sélectionnés",
+        "none": "Aucun modèle installé."
+      },
+      "save": "Enregistrer l’accès",
+      "saving": "Enregistrement…",
+      "partial": "Seule une partie a été enregistrée. Enregistré : {{saved}}.",
+      "step": {
+        "features": "fonctionnalités",
+        "models": "modèles",
+        "addons": "modules",
+        "someLimits": "certaines limites"
+      },
+      "warnedNote": "Enregistrer à nouveau n’arrête pas ce travail.",
+      "savedStillWarned": "Accès enregistré. L’avertissement ci-dessus reste valable."
     },
     "empty": {
       "title": "Aucun utilisateur pour l'instant",

@@ -170,7 +170,6 @@
     "defaultMissing": "Model default Anda {{model}} tidak terpasang. Pilih model.",
     "empty": "Tidak ada model",
     "add": "Tambah model",
-    "remove": "Hapus {{name}}",
     "clear": "Kosongkan"
   },
   "starters": {

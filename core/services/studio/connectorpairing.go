@@ -82,19 +82,28 @@ func (c *Connectors) StartPairing(ctx context.Context, user, id string) (Pairing
 // RemovePaired ends the pairing of a sender of a binding of the user. It is
 // not an error when the sender is not paired.
 func (c *Connectors) RemovePaired(ctx context.Context, user, id, senderID string) (ConnectorInfo, error) {
+	b, err := c.removePairedLocked(ctx, user, id, senderID)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	// After the lock: the view reads the add-on access.
+	return c.withState(ctx, info(b)), nil
+}
+
+func (c *Connectors) removePairedLocked(ctx context.Context, user, id, senderID string) (connectors.Binding, error) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	b, err := c.owned(ctx, user, id)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	b.Paired = slices.DeleteFunc(b.Paired, func(p connectors.PairedSender) bool { return p.SenderID == senderID })
 	b.Updated = c.o.Clock().UTC()
 	if err := c.o.Store.PutBinding(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	c.audit(b, senderID, "pairing.remove", "removed")
-	return c.withState(ctx, info(b)), nil
+	return b, nil
 }
 
 // audit records a pairing decision. It never carries a code.

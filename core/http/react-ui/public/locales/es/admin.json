@@ -291,7 +291,52 @@
       "followsDefault": "Este usuario sigue el valor predeterminado.",
       "explicit": "Definido para este usuario: un cambio del valor predeterminado no se aplica.",
       "useDefault": "Usar el predeterminado",
-      "useDefaultFor": "Usar el predeterminado para {{feature}}"
+      "useDefaultFor": "Usar el predeterminado para {{feature}}",
+      "close": "Cerrar",
+      "savedWarning": "Guardado, pero no todo terminó",
+      "adminTitle": "Complementos y modelos",
+      "adminNote": "Los administradores pueden usar todos los complementos y todos los modelos.",
+      "addons": {
+        "title": "Complementos",
+        "access": "Acceso a complementos",
+        "all": "Todos los complementos",
+        "only": "Solo estos",
+        "allHint": "Todos los complementos instalados, incluidos los que se instalen después.",
+        "onlyHint": "Los complementos nuevos no se incluyen hasta que los añadas.",
+        "empty": "No hay complementos seleccionados. {{name}} no puede usar ningún complemento.",
+        "add": "Añadir complemento",
+        "search": "Buscar complementos",
+        "noMatch": "Ningún complemento coincide",
+        "selected": "Complementos seleccionados",
+        "none": "No hay complementos instalados.",
+        "off": "Activa {{feature}} en las funciones para elegir cuáles.",
+        "unavailable": "No se pudieron leer los complementos instalados. Se conserva la elección actual."
+      },
+      "models": {
+        "title": "Modelos",
+        "access": "Acceso a modelos",
+        "all": "Todos los modelos",
+        "only": "Solo estos",
+        "allHint": "Todos los modelos instalados, incluidos los que se instalen después.",
+        "onlyHint": "Los modelos nuevos no se incluyen hasta que los añadas.",
+        "empty": "No hay modelos seleccionados. {{name}} no puede usar ningún modelo.",
+        "add": "Añadir modelo",
+        "search": "Buscar modelos",
+        "noMatch": "Ningún modelo coincide",
+        "selected": "Modelos seleccionados",
+        "none": "No hay modelos instalados."
+      },
+      "save": "Guardar acceso",
+      "saving": "Guardando…",
+      "partial": "Solo se guardó una parte. Guardado: {{saved}}.",
+      "step": {
+        "features": "funciones",
+        "models": "modelos",
+        "addons": "complementos",
+        "someLimits": "algunos límites"
+      },
+      "warnedNote": "Guardar de nuevo no detiene ese trabajo.",
+      "savedStillWarned": "Acceso guardado. El aviso de arriba sigue vigente."
     },
     "empty": {
       "title": "Todavía no hay usuarios",

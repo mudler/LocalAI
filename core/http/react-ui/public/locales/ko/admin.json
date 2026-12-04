@@ -291,7 +291,52 @@
       "followsDefault": "이 사용자는 기본값을 따릅니다.",
       "explicit": "이 사용자에게 직접 설정됨: 기본값을 바꿔도 적용되지 않습니다.",
       "useDefault": "기본값 사용",
-      "useDefaultFor": "{{feature}}에 기본값 사용"
+      "useDefaultFor": "{{feature}}에 기본값 사용",
+      "close": "닫기",
+      "savedWarning": "저장했지만 일부 작업이 끝나지 않았습니다",
+      "adminTitle": "애드온과 모델",
+      "adminNote": "관리자는 모든 애드온과 모든 모델을 사용할 수 있습니다.",
+      "addons": {
+        "title": "애드온",
+        "access": "애드온 액세스",
+        "all": "모든 애드온",
+        "only": "선택한 것만",
+        "allHint": "나중에 설치하는 것을 포함해 설치된 모든 애드온.",
+        "onlyHint": "새 애드온은 추가하기 전까지 포함되지 않습니다.",
+        "empty": "선택한 애드온이 없습니다. {{name}}님은 어떤 애드온도 사용할 수 없습니다.",
+        "add": "애드온 추가",
+        "search": "애드온 검색",
+        "noMatch": "일치하는 애드온이 없습니다",
+        "selected": "선택한 애드온",
+        "none": "설치된 애드온이 없습니다.",
+        "off": "선택하려면 기능에서 {{feature}} 항목을 켜세요.",
+        "unavailable": "설치된 애드온을 읽을 수 없습니다. 현재 선택은 유지됩니다."
+      },
+      "models": {
+        "title": "모델",
+        "access": "모델 액세스",
+        "all": "모든 모델",
+        "only": "선택한 것만",
+        "allHint": "나중에 설치하는 것을 포함해 설치된 모든 모델.",
+        "onlyHint": "새 모델은 추가하기 전까지 포함되지 않습니다.",
+        "empty": "선택한 모델이 없습니다. {{name}}님은 어떤 모델도 사용할 수 없습니다.",
+        "add": "모델 추가",
+        "search": "모델 검색",
+        "noMatch": "일치하는 모델이 없습니다",
+        "selected": "선택한 모델",
+        "none": "설치된 모델이 없습니다."
+      },
+      "save": "액세스 저장",
+      "saving": "저장 중…",
+      "partial": "일부만 저장되었습니다. 저장됨: {{saved}}.",
+      "step": {
+        "features": "기능",
+        "models": "모델",
+        "addons": "애드온",
+        "someLimits": "일부 제한"
+      },
+      "warnedNote": "다시 저장해도 해당 작업은 중지되지 않습니다.",
+      "savedStillWarned": "액세스를 저장했습니다. 위 경고는 계속 유효합니다."
     },
     "empty": {
       "title": "아직 사용자가 없습니다",

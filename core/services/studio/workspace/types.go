@@ -350,6 +350,25 @@ type Mount struct {
 	NodeID int64
 	Role   string // the role the caller asked for, or ""
 	Label  string // the label the caller asked for, or ""
+	// Shown names the children of a gated folder (ChildGate) in the mount that
+	// the actor saw when the view was made, sorted and joined with "/". It
+	// grants nothing: it changes when the gate's answer changes, so a holder
+	// of the view, such as a sandbox, knows to read the files again.
+	Shown string
+}
+
+// ChildGate hides children of one folder from the actors it refuses. A store
+// asks Allow with the actor's principal and the stored name of the child for
+// every read of the child or of anything below it, and for the lists, views
+// and materialized trees that would show it; it never remembers an answer.
+// A refused child, and every child while Allow fails, is the same as a child
+// that does not exist. The store's administrator is never asked. The gate
+// only hides: it never gives more than the grants and the fence allow.
+type ChildGate struct {
+	// Folder is the workspace path of the folder whose children are gated.
+	Folder string
+	// Allow says whether principal may see the child named child.
+	Allow func(ctx context.Context, principal, child string) (bool, error)
 }
 
 // View is the set of folders that one session sees.

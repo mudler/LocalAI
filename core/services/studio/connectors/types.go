@@ -144,6 +144,10 @@ var (
 	// ErrForbidden means the caller has no right to the binding: an add-on
 	// named a binding of another add-on, or one that is switched off.
 	ErrForbidden = errors.New("connectors: forbidden")
+	// ErrNoAddonsFeature is the ErrForbidden of an account that may use no
+	// add-on at all, for the reason a binding shows its owner. It names no
+	// add-on, so it tells nothing about one.
+	ErrNoAddonsFeature = fmt.Errorf("connectors: the account may not use add-ons: %w", ErrForbidden)
 )
 
 // Binding connects one bot to one saved agent of its owner.

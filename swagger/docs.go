@@ -122,7 +122,7 @@ const docTemplate = `{
         },
         "/api/addons/apps": {
             "get": {
-                "description": "Returns the installed addons that are enabled, for every authenticated caller who holds the addons feature. The owner decides what a caller sees; hiding an entry is never the control, because every call the entry leads to is authorized again. Each app has its title, description, icon URL, version and installed generation, a process state (running, starting, failed or stopped; the state is an observation, separate from the enabled flag), the path of its main page when its manifest declares a valid one, and a bounded tool summary. A headless addon is listed without a main page. Administrators additionally see installed addons that are disabled and, per app, the start and stop controls and the management link. An app carries update update-pending, separate from state, only when the owner's cached update check says an update is available for the installed package; the list never evaluates a check and never reaches a library. Text that the manifest translates (ui.title and ui.description language maps) is returned in all languages in titles and descriptions. When the request names a language, each app that translates it also carries language, localizedTitle and localizedDescription, resolved per field with English as the fallback; title and description never change. An add-on that declares a setup text (what the person needs before it works) has setup, setups by language and, with a language, localizedSetup.",
+                "description": "Returns the installed addons that are enabled, for every authenticated caller who holds the addons feature. The owner decides what a caller sees; hiding an entry is never the control, because every call the entry leads to is authorized again. Each app has its title, description, icon URL, version and installed generation, a process state (running, starting, failed or stopped; the state is an observation, separate from the enabled flag), the path of its main page when its manifest declares a valid one, and a bounded tool summary. A headless addon is listed without a main page. Administrators additionally see installed addons that are disabled and, per app, the start and stop controls and the management link. An app carries update update-pending, separate from state, only when the owner's cached update check says an update is available for the installed package; the list never evaluates a check and never reaches a library. Text that the manifest translates (ui.title and ui.description language maps) is returned in all languages in titles and descriptions. When the request names a language, each app that translates it also carries language, localizedTitle and localizedDescription, resolved per field with English as the fallback; title and description never change. An add-on that declares a setup text (what the person needs before it works) has setup, setups by language and, with a language, localizedSetup. When someone shared a resource with the caller in an installed, enabled addon the caller may not use, blockedShares says how many resources, in which addon, and the display names of their owners; it names no resource and never calls the addon.",
                 "produces": [
                     "application/json"
                 ],
@@ -4255,7 +4255,7 @@ const docTemplate = `{
         },
         "/api/auth/admin/features": {
             "get": {
-                "description": "Returns the agent, general and API features with their labels, the default a user gets when their permissions do not name the feature (an administrator's override, or the built-in default), and a configurable flag that tells whether PUT /api/auth/admin/features/{feature}/default accepts the feature. Also returns the names of the installed models.",
+                "description": "Returns the agent, general and API features with their labels, the default a user gets when their permissions do not name the feature (an administrator's override, or the built-in default), and a configurable flag that tells whether PUT /api/auth/admin/features/{feature}/default accepts the feature. Also returns the names of the installed models, and the installed add-ons as addons (id, title, description). When the installed add-ons cannot be read, addons is empty and addons_unavailable is true.",
                 "produces": [
                     "application/json"
                 ],
@@ -4398,6 +4398,81 @@ const docTemplate = `{
                     },
                     "502": {
                         "description": "Bad Gateway",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/admin/users/{id}/addons": {
+            "put": {
+                "description": "Replaces the add-on access of a user. enabled is required, and a body without it answers 400. With enabled false the user may use every add-on, the ones installed later too. With enabled true the user may use only the listed add-ons, and an empty list means none. A malformed add-on ID answers 400. Duplicates are dropped and IDs of add-ons that are not installed are kept. Administrators always have every add-on, and the addons feature is still required. The add-ons the change takes away are taken from the user at once: the user's running work on them is stopped and the user's connectors of them are switched off, the shared ones too. They stay off when the access is given back. When that does not finish, the answer is still 200 with a warning, and the saved access holds from the next call.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Choose the add-ons a user may use (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The add-on access of the user",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/routes.userAddonsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/routes.userAddonsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -11870,6 +11945,18 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
+                    },
+                    "404": {
+                        "description": "No such skill, or an add-on the user may not use",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The access to the add-on cannot be checked now",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
                     }
                 }
             },
@@ -12430,7 +12517,7 @@ const docTemplate = `{
         },
         "/api/chats/triggers/sources": {
             "get": {
-                "description": "An add-on that reports changes (a calendar, say) declares its event types. A watch takes one of these sources and keeps reminders for its items. The list is empty when no installed add-on reports changes. lang (or Accept-Language) chooses the language of the labels.",
+                "description": "An add-on that reports changes (a calendar, say) declares its event types. A watch takes one of these sources and keeps reminders for its items. The list leaves out the add-ons that you may not use, and is empty when none is left. lang (or Accept-Language) chooses the language of the labels.",
                 "tags": [
                     "chats"
                 ],
@@ -27156,6 +27243,37 @@ const docTemplate = `{
                 }
             }
         },
+        "apps.BlockedShare": {
+            "type": "object",
+            "properties": {
+                "addonId": {
+                    "type": "string",
+                    "example": "my-addon"
+                },
+                "count": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "owners": {
+                    "description": "Owners are display names. An owner without one, or whose name cannot be\nread, is left out.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
+                    "type": "string",
+                    "example": "My add-on"
+                },
+                "titles": {
+                    "description": "Titles carries every language when the manifest translates the title.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "apps.ChatActionView": {
             "type": "object",
             "properties": {
@@ -27237,6 +27355,13 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/apps.App"
+                    }
+                },
+                "blockedShares": {
+                    "description": "BlockedShares says which add-ons the caller may not use although\nsomeone shared a resource of them with the caller.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apps.BlockedShare"
                     }
                 },
                 "setup": {
@@ -27492,6 +27617,20 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/apps.SlotView"
                     }
+                }
+            }
+        },
+        "auth.AddonAllowlist": {
+            "type": "object",
+            "properties": {
+                "addons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
                 }
             }
         },
@@ -36813,6 +36952,41 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "routes.userAddonsRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "addons": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "routes.userAddonsResponse": {
+            "type": "object",
+            "properties": {
+                "allowed_addons": {
+                    "$ref": "#/definitions/auth.AddonAllowlist"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "warning": {
+                    "description": "Warning says what of taking the removed add-ons away did not finish:\nrunning work that was not stopped, or connectors that were not\nswitched off. The saved access stands and holds from the next call.",
                     "type": "string"
                 }
             }

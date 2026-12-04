@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -251,11 +252,25 @@ func (c *Connectors) withState(ctx context.Context, i ConnectorInfo) ConnectorIn
 		if k.ToolOnly {
 			i.Binding = toolOnlyView(i.Binding)
 		}
-		return i
+		// An add-on the owner may not use reads like one that is not installed.
+		// A check that cannot tell leaves the view alone: every use asks again.
+		// An account that may use no add-on is told so: installing the
+		// add-on would not help it, and the reason names no add-on.
+		switch err := addonAccessCause(ctx, c.o.Access, i.Owner, i.AddonID); {
+		case errors.Is(err, connectors.ErrNoAddonsFeature):
+			i.Active, i.Reason = false, ReasonNoAddonsFeature
+			return i
+		case !errors.Is(err, connectors.ErrForbidden):
+			return i
+		}
 	}
 	i.Active, i.Reason = false, "install the "+i.AddonID+" add-on"
 	return i
 }
+
+// ReasonNoAddonsFeature is the reason of a binding whose owner may not use
+// add-ons at all.
+const ReasonNoAddonsFeature = "this account may not use add-ons: ask an administrator"
 
 // toolOnlyView is a binding of a tool-only kind as the host treats it: no
 // agent, not listening, not accepting anyone. A row saved before the kind was
@@ -341,15 +356,10 @@ func (c *Connectors) kindTitle(ctx context.Context, b connectors.Binding) string
 	return b.Kind
 }
 
-// ConnectorKinds lists what the running connector add-ons serve, for the page
-// that adds a binding.
-func (c *Connectors) ConnectorKinds(ctx context.Context) ([]ConnectorKind, error) {
-	return c.o.Transport.Kinds(ctx)
-}
-
-// resolveAddon finds the add-on that serves a kind.
-func (c *Connectors) resolveAddon(ctx context.Context, kind string) (ConnectorKind, error) {
-	kinds, err := c.o.Transport.Kinds(ctx)
+// resolveAddon finds the add-on that serves a kind, among those the user may
+// use: a kind of another add-on answers like a kind that nothing serves.
+func (c *Connectors) resolveAddon(ctx context.Context, user, kind string) (ConnectorKind, error) {
+	kinds, err := c.ConnectorKinds(ctx, user)
 	if err != nil {
 		return ConnectorKind{}, err
 	}
@@ -548,7 +558,7 @@ func (c *Connectors) CreateConnector(ctx context.Context, user string, in Connec
 	if kind == "" {
 		return ConnectorInfo{}, connectorBad("a binding needs a kind")
 	}
-	k, err := c.resolveAddon(ctx, kind)
+	k, err := c.resolveAddon(ctx, owner, kind)
 	if err != nil {
 		return ConnectorInfo{}, err
 	}
@@ -599,37 +609,53 @@ func (c *Connectors) CreateConnector(ctx context.Context, user string, in Connec
 		// An OAuth connection has no token yet; its login tells who it is.
 		b.AccountID = c.accountOf(ctx, b, strings.TrimSpace(in.Token))
 	}
+	stored, err := c.createLocked(ctx, owner, b, in)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	if stored.Enabled {
+		if err := c.recheckSwitchOn(ctx, stored); err != nil {
+			return ConnectorInfo{}, err
+		}
+	}
+	return c.viewOf(ctx, stored), nil
+}
+
+// createLocked stores a new binding under the write lock and returns it as
+// stored. The caller builds the view after the lock: it reads the add-on
+// access.
+func (c *Connectors) createLocked(ctx context.Context, owner string, b connectors.Binding, in ConnectorInput) (connectors.Binding, error) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	mine, err := c.o.Store.ListBindings(ctx, owner)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	if len(mine) >= connectors.MaxPerUser {
-		return ConnectorInfo{}, connectorBad("you can have at most %d bindings", connectors.MaxPerUser)
+		return connectors.Binding{}, connectorBad("you can have at most %d bindings", connectors.MaxPerUser)
 	}
 	if err := checkConnectionName(b, mine); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	if err := checkDuplicate(nil, b, mine, in); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	if !b.UsesOAuth() {
 		sealer, err := c.sealerFor(ctx)
 		if err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, err
 		}
 		if b.Token, err = sealer.Seal(connectors.AAD(b.ID, owner), []byte(strings.TrimSpace(in.Token))); err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, err
 		}
 	}
 	b.Created = c.o.Clock().UTC()
 	b.Updated = b.Created
 	if err := c.o.Store.PutBinding(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	c.Notify()
-	return c.viewOf(ctx, b), nil
+	return b, nil
 }
 
 // checkConnectionName refuses a name that another credential-only binding of
@@ -654,113 +680,200 @@ func checkConnectionName(b connectors.Binding, mine []connectors.Binding) error 
 	return nil
 }
 
+// onlySwitchesOff says whether now differs from was in nothing but being off.
+// A client sends the whole definition, where an empty list and none are the
+// same.
+func onlySwitchesOff(was, now connectors.Binding) bool {
+	if now.Enabled {
+		return false
+	}
+	now.Enabled = was.Enabled
+	a, b := reflect.ValueOf(was), reflect.ValueOf(now)
+	for i := range a.NumField() {
+		x, y := a.Field(i), b.Field(i)
+		if k := x.Kind(); (k == reflect.Slice || k == reflect.Map) && x.Len() == 0 && y.Len() == 0 {
+			continue
+		}
+		if !reflect.DeepEqual(x.Interface(), y.Interface()) {
+			return false
+		}
+	}
+	return true
+}
+
 // UpdateConnector replaces the definition of a binding of the user.
 func (c *Connectors) UpdateConnector(ctx context.Context, user, id string, in ConnectorInput) (ConnectorInfo, error) {
 	// A new token is checked before the write lock: the check asks the
 	// platform. The kind, the auth kind and the add-on of a binding never
 	// change.
 	newAccount := ""
+	cur, err := c.owned(ctx, user, id)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	// The add-on check reads storage, so it runs before the write lock. The
+	// owner and the add-on of a binding never change. A switch-on is checked
+	// again after the write (recheckSwitchOn).
+	accessErr := c.addonAllowed(ctx, cur.Owner, cur.AddonID)
 	if t := strings.TrimSpace(in.Token); t != "" {
-		cur, err := c.owned(ctx, user, id)
-		if err != nil {
-			return ConnectorInfo{}, err
-		}
 		if cur.UsesOAuth() {
 			return ConnectorInfo{}, connectorBad("a connection that uses a login takes no token")
+		}
+		// Before the platform is asked: the token check lets an outage pass.
+		if accessErr != nil {
+			return ConnectorInfo{}, accessErr
 		}
 		if err := c.verifyToken(ctx, cur, t); err != nil {
 			return ConnectorInfo{}, err
 		}
 		newAccount = c.accountOf(ctx, cur, t)
 	}
+	stored, switchedOn, err := c.updateLocked(ctx, user, id, in, accessErr, newAccount)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	if switchedOn {
+		if err := c.recheckSwitchOn(ctx, stored); err != nil {
+			return ConnectorInfo{}, err
+		}
+	}
+	return c.viewOf(ctx, stored), nil
+}
+
+// updateLocked is the part of UpdateConnector under the write lock. It
+// returns the binding as stored and whether the update switched it on. The
+// caller builds the view after the lock: it reads the add-on access.
+func (c *Connectors) updateLocked(ctx context.Context, user, id string, in ConnectorInput, accessErr error, newAccount string) (connectors.Binding, bool, error) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	old, err := c.owned(ctx, user, id)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	b := old
 	in.apply(&b)
+	if err := accessErr; err != nil {
+		// Switching off stays possible without the add-on. Only the switch is
+		// stored, so nothing else can ride along.
+		if strings.TrimSpace(in.Token) != "" || !onlySwitchesOff(old, b) {
+			return connectors.Binding{}, false, err
+		}
+		old.Enabled, old.Updated = false, c.o.Clock().UTC()
+		if err := c.o.Store.PutBinding(ctx, old); err != nil {
+			return connectors.Binding{}, false, err
+		}
+		c.Notify()
+		return old, false, nil
+	}
 	if strings.TrimSpace(in.Token) != "" {
 		// A new token may belong to another account: the identity is the one just read.
 		b.AccountID = newAccount
 	}
 	if c.toolOnly(ctx, b) {
 		if err := connectors.ValidateToolOnly(b); err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, false, err
 		}
 		b, in.AgentID = toolOnlyClean(b), ""
 	}
 	if err := connectors.ValidateKind(b, c.agentOptional(ctx, b)); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkOptions(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkPermissions(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkOwnerLimits(ctx, b, in); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkWildcards(ctx, &old, b, in); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkTokenGuards(ctx, &old, b, in); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if err := c.checkReassign(ctx, old.Owner, old.AgentID, in.AgentID); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	mine, err := c.o.Store.ListBindings(ctx, old.Owner)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if b.Name != old.Name {
 		if err := checkConnectionName(b, mine); err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, false, err
 		}
 	}
 	if err := checkDuplicate(&old, b, mine, in); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	if strings.TrimSpace(in.Token) != "" {
 		sealer, err := c.sealerFor(ctx)
 		if err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, false, err
 		}
 		if b.Token, err = sealer.Seal(connectors.AAD(b.ID, b.Owner), []byte(strings.TrimSpace(in.Token))); err != nil {
-			return ConnectorInfo{}, err
+			return connectors.Binding{}, false, err
 		}
 	}
 	b.Updated = c.o.Clock().UTC()
 	if err := c.o.Store.PutBinding(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, false, err
 	}
 	c.Notify()
-	return c.viewOf(ctx, b), nil
+	return b, b.Enabled && !old.Enabled, nil
 }
 
 // SetConnectorEnabled switches a binding on or off.
 func (c *Connectors) SetConnectorEnabled(ctx context.Context, user, id string, on bool) (ConnectorInfo, error) {
+	if on {
+		// Before the write lock: the check reads storage. The owner and the
+		// add-on of a binding never change, and the switch-on is checked
+		// again after the write.
+		cur, err := c.owned(ctx, user, id)
+		if err != nil {
+			return ConnectorInfo{}, err
+		}
+		if err := c.addonAllowed(ctx, cur.Owner, cur.AddonID); err != nil {
+			return ConnectorInfo{}, err
+		}
+	}
+	b, switched, err := c.setEnabledLocked(ctx, user, id, on)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	if switched {
+		if err := c.recheckSwitchOn(ctx, b); err != nil {
+			return ConnectorInfo{}, err
+		}
+	}
+	return c.viewOf(ctx, b), nil
+}
+
+// setEnabledLocked is the write of SetConnectorEnabled under the write lock.
+// It returns the binding as stored and whether it switched it on. The caller
+// builds the view after the lock: it reads the add-on access.
+func (c *Connectors) setEnabledLocked(ctx context.Context, user, id string, on bool) (connectors.Binding, bool, error) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	b, err := c.owned(ctx, user, id)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return b, false, err
 	}
 	if on && c.toolOnly(ctx, b) {
-		return ConnectorInfo{}, connectorBad("a tool-only connection does not listen: agents use it through their own connections")
+		return b, false, connectorBad("a tool-only connection does not listen: agents use it through their own connections")
 	}
 	if on && b.CredentialsOnly() {
-		return ConnectorInfo{}, connectorBad("listening needs an agent: a connection without an agent only holds credentials")
+		return b, false, connectorBad("listening needs an agent: a connection without an agent only holds credentials")
 	}
+	was := b.Enabled
 	b.Enabled, b.Updated = on, c.o.Clock().UTC()
 	if err := c.o.Store.PutBinding(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return b, false, err
 	}
 	c.Notify()
-	return c.viewOf(ctx, b), nil
+	return b, on && !was, nil
 }
 
 // GetConnector returns a binding of the user, without its token.
@@ -854,6 +967,11 @@ func (c *Connectors) TestConnector(ctx context.Context, user, id string) (Connec
 	if !c.withState(ctx, info(b)).Active {
 		return ConnectorBot{}, ErrConnectorAddon
 	}
+	// A refused add-on already shows as not running above. This stops the
+	// renewal of the token while the check cannot tell.
+	if err := c.addonAllowed(ctx, b.Owner, b.AddonID); err != nil {
+		return ConnectorBot{}, err
+	}
 	acc, err := c.accessTokenFor(ctx, b)
 	if err != nil {
 		return ConnectorBot{}, err
@@ -884,30 +1002,39 @@ func (c *Connectors) ConnectorSenders(ctx context.Context, user, id string) ([]c
 
 // AllowSender adds a sender that is in the log to the allowlist.
 func (c *Connectors) AllowSender(ctx context.Context, user, id, senderID string) (ConnectorInfo, error) {
+	b, err := c.allowSenderLocked(ctx, user, id, senderID)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	// After the lock: the view reads the add-on access.
+	return c.withState(ctx, info(b)), nil
+}
+
+func (c *Connectors) allowSenderLocked(ctx context.Context, user, id, senderID string) (connectors.Binding, error) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	b, err := c.owned(ctx, user, id)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	senders, err := c.o.Store.Senders(ctx, id, 0)
 	if err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	if !slices.ContainsFunc(senders, func(s connectors.Sender) bool { return s.ID == senderID }) {
-		return ConnectorInfo{}, connectorBad("%s has not written to this bot", senderID)
+		return connectors.Binding{}, connectorBad("%s has not written to this bot", senderID)
 	}
 	if !slices.Contains(b.Allow, senderID) {
 		b.Allow = append(b.Allow, senderID)
 	}
 	if err := connectors.Validate(b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
 	b.Updated = c.o.Clock().UTC()
 	if err := c.o.Store.PutBinding(ctx, b); err != nil {
-		return ConnectorInfo{}, err
+		return connectors.Binding{}, err
 	}
-	return c.withState(ctx, info(b)), nil
+	return b, nil
 }
 
 // writeTickRemoved tells whether the owner holds the write tools back after a
@@ -921,4 +1048,28 @@ func writeTickRemoved(was, now []string, flag bool) bool {
 		return true
 	}
 	return flag
+}
+
+// recheckSwitchOn asks again, after a write that switched b on, whether its
+// owner may still use the add-on. The first check ran before the write lock;
+// a revocation saved in between, whose DisableFor found the binding still
+// off, is seen here, and the binding goes back off. A check that cannot
+// answer switches it off too: it is never taken as a yes.
+func (c *Connectors) recheckSwitchOn(ctx context.Context, b connectors.Binding) error {
+	err := c.addonAllowed(ctx, b.Owner, b.AddonID)
+	if err == nil {
+		return nil
+	}
+	c.wmu.Lock()
+	cur, gerr := c.o.Store.GetBinding(context.Background(), b.ID)
+	if gerr == nil && cur.Enabled {
+		cur.Enabled, cur.Updated = false, c.o.Clock().UTC()
+		gerr = c.o.Store.PutBinding(context.Background(), cur)
+	}
+	c.wmu.Unlock()
+	if gerr != nil && !errors.Is(gerr, connectors.ErrNotFound) {
+		c.log.Warn("studio: could not switch a connector binding back off", "binding", b.ID, "error", gerr)
+	}
+	c.Notify()
+	return err
 }

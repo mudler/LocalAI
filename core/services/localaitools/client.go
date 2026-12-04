@@ -276,6 +276,12 @@ type LocalAIClient interface {
 	GetP2PUserPairing(ctx context.Context) (*P2PUserPairingInfo, error)
 	// SetP2PUserPairing changes the setting p2p_user_pairing.
 	SetP2PUserPairing(ctx context.Context, req SetP2PUserPairingRequest) (*P2PUserPairingInfo, error)
+
+	// ListUserAddons reads the users, the add-ons each may use and the
+	// installed add-ons.
+	ListUserAddons(ctx context.Context) (*UserAddonAccessList, error)
+	// SetUserAddons replaces the add-ons one user may use.
+	SetUserAddons(ctx context.Context, req SetUserAddonsRequest) (*SetUserAddonsResult, error)
 	// RevokeP2PDevice revokes a paired device: it is cut off at once.
 	RevokeP2PDevice(ctx context.Context, id string) error
 	// CancelP2PInvite cancels a pending invite.

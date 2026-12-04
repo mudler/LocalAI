@@ -248,6 +248,55 @@ var _ = Describe("execution binding owner resolver", func() {
 		Expect(err).To(HaveOccurred(), "an owner that is down does not read as no profiles")
 	})
 
+	It("binds only the execution providers of add-ons the user may use", func() {
+		db, err := auth.InitDB(filepath.Join(realTempDir(), "access.db"))
+		Expect(err).NotTo(HaveOccurred())
+		sqlDB, err := db.DB()
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(sqlDB.Close)
+		originalChats, originalAgents := a.studioStore, a.studioAgents
+		DeferCleanup(func() { a.studioStore, a.studioAgents = originalChats, originalAgents })
+		a.authDB = db
+		a.applicationConfig.Addons.OwnershipMode = auth.AddonModeNamedUser
+		originalGateway := a.addonGateway
+		DeferCleanup(func() { a.addonGateway = originalGateway })
+		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
+		Expect(a.wireExecutionBinding(a.addonGateway)).To(Succeed())
+		// The per-user check the manager gets at a named-user start.
+		a.addonManager.SetAccess(auth.NewManagerAddonAccess(db, auth.AddonModeNamedUser))
+		a.studioStore, err = store.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		a.studioAgents, err = agents.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(db.Create(&auth.User{ID: "bob", Role: auth.RoleUser, Status: auth.StatusActive}).Error).To(Succeed())
+		Expect(db.Create(&auth.UserPermission{ID: "bob", UserID: "bob", Permissions: auth.PermissionMap{auth.FeatureAddons: true}}).Error).To(Succeed())
+		actor = contract.Actor{UserID: "bob", CredentialID: auth.AddonChatsCredential, Mode: auth.AddonModeNamedUser}
+		Expect(a.studioStore.CreateChat(ctx, session.ChatRecord{ID: claim.ConversationID, Principal: "bob", Created: time.Now(), Updated: time.Now()})).To(Succeed())
+		allow := func(ids ...string) {
+			_, _, err := auth.UpdateAddonAllowlist(db, "bob", auth.AddonAllowlist{Enabled: true, Addons: ids})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		before, err := a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(before.AddonID).To(Equal("renamed-runner"))
+
+		// A refused provider is as good as not installed.
+		allow("alternate-worker")
+		now, err := a.resolveExecutionBinding(ctx, actor, claim)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(now.AddonID).To(Equal("alternate-worker"))
+		Expect(a.addonGateway.AuthorizeExecutionStatus(ctx, actor, before)).To(MatchError(gateway.ErrForbidden))
+		allow()
+		_, err = a.resolveExecutionBinding(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrForbidden))
+		_, err = a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrForbidden))
+
+		Expect(db.Migrator().DropTable(&auth.UserPermission{})).To(Succeed())
+		_, err = a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrUnavailable))
+	})
+
 	It("resolves local-owner SQLite using current chat and agent reads", func() {
 		db, err := auth.InitDB(filepath.Join(realTempDir(), "identity.db"))
 		Expect(err).NotTo(HaveOccurred())

@@ -1355,6 +1355,11 @@ export const adminUsersApi = {
   setModels: (id, allowlist) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/models`, {
     method: 'PUT', body: JSON.stringify(allowlist), headers: { 'Content-Type': 'application/json' },
   }),
+  // The answer may carry `warning`: the access is saved, but taking away what
+  // it removed did not finish.
+  setAddons: (id, allowlist) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/addons`, {
+    method: 'PUT', body: JSON.stringify(allowlist), headers: { 'Content-Type': 'application/json' },
+  }),
   getQuotas: (id) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/quotas`),
   setQuota: (id, quota) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/quotas`, {
     method: 'PUT', body: JSON.stringify(quota), headers: { 'Content-Type': 'application/json' },

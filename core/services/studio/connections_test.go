@@ -197,7 +197,7 @@ var _ = Describe("the connections of a chat", func() {
 			Expect(idsOf(id, tracker)).To(Equal([]string{b.ID}))
 			bind(tracker, "Play")
 			Expect(r.store.DeleteBinding(ctx, b.ID)).To(Succeed())
-			Expect(idsOf(id, tracker)).To(HaveLen(1), "one is left: it is the only connection")
+			Expect(idsOf(id, tracker)).To(BeEmpty(), "a chosen connection that is gone never leads to another one, even the only one")
 			bind(tracker, "More")
 			Expect(idsOf(id, tracker)).To(BeEmpty(), "the stale choice is not replaced by a first match")
 		})

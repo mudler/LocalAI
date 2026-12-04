@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  accessInfo, featureState, followDefault, permissionPayload, setFeature, storedPermissions,
+  accessInfo, featureState, followDefault, permissionPayload, setFeature, settledQuotas, storedPermissions,
 } from '../../src/utils/access.js'
 
 const bob = {
@@ -84,4 +84,25 @@ test('the access summary reads the stored keys against the current defaults', ()
   const info = accessInfo(bob, meta)
   assert.equal(info.fewer, 0)
   assert.equal(info.more, 1)
+})
+
+// After a save that stopped part way, the limits rows are what the server
+// holds plus the changes that were not written. The server keeps one rule per
+// model, so a change takes the place and the id of its model's rule.
+test('two unsaved rules for one model take its rule once, so each row keeps its own key', () => {
+  const fresh = [{ id: 'q1', model: '', max_requests: 10 }, { id: 'q2', model: 'bge-m3', max_requests: 10 }]
+  const edited = { id: 'q2', model: 'bge-m3', max_requests: 20, _dirty: true }
+  const added = { id: null, model: 'bge-m3', max_requests: 30, _dirty: true, _new: true }
+  const rows = settledQuotas([fresh[0], edited, added], [], fresh, [])
+  assert.deepEqual(rows.map(r => [r.id, r.model, r.max_requests]), [['q1', '', 10], ['q2', 'bge-m3', 20], [null, 'bge-m3', 30]])
+  assert.equal(rows[2]._new, true)
+  const ids = rows.map(r => r.id).filter(Boolean)
+  assert.equal(new Set(ids).size, ids.length)
+})
+
+test('settled limits leave out the rules still waiting to be deleted and the changes written', () => {
+  const fresh = [{ id: 'q1', model: '', max_requests: 10 }, { id: 'q2', model: 'bge-m3', max_requests: 10 }]
+  const written = { id: 'q2', model: 'bge-m3', max_requests: 20, _dirty: true }
+  const rows = settledQuotas([written], [written], fresh, ['q1'])
+  assert.deepEqual(rows.map(r => [r.id, r._dirty]), [['q2', false]])
 })

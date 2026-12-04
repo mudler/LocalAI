@@ -123,6 +123,9 @@ type Migrator interface {
 }
 
 type Manager struct {
+	// access is the host's per-user add-on check (see SetAccess). It is read
+	// without mu, because a read never waits for a lifecycle operation.
+	access atomic.Pointer[AccessOf]
 	// One lock also serializes journal publication across addons. No operation can
 	// overtake another operation on the same addon, including reconciliation.
 	mu                            sync.Mutex
@@ -1575,15 +1578,82 @@ func sameOperationOwner(owner, reader contract.Actor) bool {
 	return owner.Mode == reader.Mode && owner.UserID == reader.UserID
 }
 
+// AccessOf reads the access of one actor once and returns the answer for each
+// add-on: nil for yes, ErrForbidden for no. An error of the read is the answer
+// for every add-on: ErrForbidden refuses them all, and any other error means
+// it could not answer, which is never read as yes.
+type AccessOf func(ctx context.Context, actor contract.Actor) (func(addonID string) error, error)
+
+// SetAccess sets the host's answer to whether an actor may use one add-on.
+// The check returns nil for yes and ErrForbidden for no; any other error means
+// it could not answer, which is never read as yes. Without a check every
+// add-on is allowed. The manager asks on every read and keeps no answer.
+func (m *Manager) SetAccess(f func(context.Context, contract.Actor, string) error) {
+	if f == nil {
+		m.access.Store(nil)
+		return
+	}
+	m.SetAccessOf(func(ctx context.Context, actor contract.Actor) (func(string) error, error) {
+		return func(id string) error { return f(ctx, actor, id) }, nil
+	})
+}
+
+// SetAccessOf is SetAccess for a check that reads the access of an actor once
+// for all add-ons. A read that names many add-ons, such as Apps, then asks the
+// account store once per call, never across calls.
+func (m *Manager) SetAccessOf(f AccessOf) {
+	if f == nil {
+		m.access.Store(nil)
+		return
+	}
+	m.access.Store(&f)
+}
+
+// accessOf reads the access of the actor once, for one read of the manager. A
+// refusal of the actor refuses every add-on. Never call it while holding mu:
+// the check reads the account database.
+func (m *Manager) accessOf(ctx context.Context, actor contract.Actor) (func(string) error, error) {
+	f := m.access.Load()
+	if f == nil {
+		return func(string) error { return nil }, nil
+	}
+	allowed, e := (*f)(ctx, actor)
+	if errors.Is(e, ErrForbidden) {
+		return func(string) error { return ErrForbidden }, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	return func(id string) error {
+		e := allowed(id)
+		if errors.Is(e, ErrForbidden) {
+			return ErrForbidden
+		}
+		return e
+	}, nil
+}
+
+// allowed asks the check of SetAccess. A refusal comes back as the bare
+// ErrForbidden of an unknown add-on. Never call it while holding mu: the check
+// reads the account database.
+func (m *Manager) allowed(ctx context.Context, actor contract.Actor, id string) error {
+	allowed, e := m.accessOf(ctx, actor)
+	if e != nil {
+		return e
+	}
+	return allowed(id)
+}
+
 // Apps returns the apps the actor may see. The owner decides who is an
 // administrator from its own check, never from the request; a check that
 // cannot answer yields the reader's view, which has fewer rights.
 //
-// Visibility in version one: an addon that is installed and desired-enabled is
-// visible to every authenticated caller who holds the addons feature, which
-// the gateway checks first. No per-addon ACL exists; data access stays under
-// per-resource ACLs on every call. An administrator also sees installed addons
-// that are disabled, so a stopped addon can be started.
+// Visibility: an addon that is installed and desired-enabled is visible to a
+// caller who holds the addons feature, which the gateway checks first, and
+// whom the check of SetAccess allows to use it. A check that cannot answer
+// fails the whole list, so a partial list is never read as the full one. Data
+// access stays under per-resource ACLs on every call. An administrator also
+// sees installed addons that are disabled, so a stopped addon can be started.
 func (m *Manager) Apps(ctx context.Context, actor contract.Actor) ([]apps.App, error) {
 	// A read never waits for a lifecycle operation: see readView.
 	v, e := m.readStateLive(ctx)
@@ -1592,10 +1662,23 @@ func (m *Manager) Apps(ctx context.Context, actor contract.Actor) ([]apps.App, e
 	}
 	isAdmin := m.admin != nil && m.admin(ctx, actor) == nil
 	snaps := make([]apps.Snapshot, 0, len(v.addons))
+	// The access is read once for the whole list, when the first add-on
+	// needs it, and again on the next call.
+	var allowed func(string) error
 	for id, st := range v.addons {
 		receipt, ok := currentReceipt(st)
 		if !ok {
 			continue
+		}
+		if allowed == nil {
+			if allowed, e = m.accessOf(ctx, actor); e != nil {
+				return nil, e
+			}
+		}
+		if e := allowed(id); errors.Is(e, ErrForbidden) {
+			continue
+		} else if e != nil {
+			return nil, e
 		}
 		snap := apps.Snapshot{AddonID: id, InstalledAt: st.InstalledAt, Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt, HostOps: held(m.hostAuthority(), id), Required: m.protects(st)}
 		if st.DesiredEnabled && m.runtime != nil {
@@ -1658,6 +1741,41 @@ func (m *Manager) InstalledIDs(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
+// EnabledApps returns every installed and enabled addon as an app, sorted by
+// identifier. It takes no actor and asks no access check: it is for the host to
+// name an add-on to someone who may not use it.
+func (m *Manager) EnabledApps(ctx context.Context) ([]apps.App, error) {
+	v, e := m.readStateLive(ctx)
+	if e != nil {
+		return nil, e
+	}
+	snaps := make([]apps.Snapshot, 0, len(v.addons))
+	for id, st := range v.addons {
+		if receipt, ok := currentReceipt(st); ok && st.Installed {
+			snaps = append(snaps, apps.Snapshot{AddonID: id, Installed: true, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt})
+		}
+	}
+	return apps.Build(snaps, false), nil
+}
+
+// InstalledSummaries returns every installed addon, enabled or not, with what
+// its manifest says about it, sorted by identifier. Like InstalledIDs it takes
+// no actor: it is for the host's own administration surfaces, which have
+// passed their own administrator check.
+func (m *Manager) InstalledSummaries(ctx context.Context) ([]apps.Installed, error) {
+	v, e := m.readStateLive(ctx)
+	if e != nil {
+		return nil, e
+	}
+	snaps := make([]apps.Snapshot, 0, len(v.addons))
+	for id, st := range v.addons {
+		if receipt, ok := currentReceipt(st); ok && st.Installed {
+			snaps = append(snaps, apps.Snapshot{AddonID: id, Installed: true, Receipt: receipt})
+		}
+	}
+	return apps.BuildInstalled(snaps), nil
+}
+
 func currentReceipt(st Status) (packages.PackageReceipt, bool) {
 	for _, g := range st.Generations {
 		if g.Number == st.Generation {
@@ -1673,6 +1791,9 @@ func currentReceipt(st Status) (packages.PackageReceipt, bool) {
 // package is the same denial for every caller, administrators included: a page
 // that is still open must not be able to fetch code the owner has withdrawn.
 func (m *Manager) AppAsset(ctx context.Context, actor contract.Actor, id, digest string) (packages.PackageReceipt, uint64, error) {
+	// Asked before the lock and applied after the state checks, so a refused
+	// add-on answers like an unknown one in every state of the owner.
+	access := m.allowed(ctx, actor, id)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
@@ -1680,6 +1801,9 @@ func (m *Manager) AppAsset(ctx context.Context, actor contract.Actor, id, digest
 	}
 	if m.uncertain || m.runtimeRecoveryRequired {
 		return packages.PackageReceipt{}, 0, ErrRecoveryRequired
+	}
+	if access != nil {
+		return packages.PackageReceipt{}, 0, access
 	}
 	st, ok := m.journal.Addons[id]
 	if !ok || !addonID.MatchString(id) || !st.Installed || !st.DesiredEnabled || st.Generation == 0 || len(digest) != 64 {
@@ -1711,6 +1835,7 @@ func (m *Manager) AppGlyph(ctx context.Context, actor contract.Actor, id string,
 // appImage returns the receipt when the actor may see the app at that
 // generation and verified(receipt) holds for a receipt with a UI.
 func (m *Manager) appImage(ctx context.Context, actor contract.Actor, id string, generation uint64, verified func(packages.PackageReceipt) bool) (packages.PackageReceipt, error) {
+	access := m.allowed(ctx, actor, id)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
@@ -1718,6 +1843,9 @@ func (m *Manager) appImage(ctx context.Context, actor contract.Actor, id string,
 	}
 	if m.uncertain || m.runtimeRecoveryRequired {
 		return packages.PackageReceipt{}, ErrRecoveryRequired
+	}
+	if access != nil {
+		return packages.PackageReceipt{}, access
 	}
 	st, ok := m.journal.Addons[id]
 	if !ok || !addonID.MatchString(id) || !st.Installed || generation == 0 || generation != st.Generation {

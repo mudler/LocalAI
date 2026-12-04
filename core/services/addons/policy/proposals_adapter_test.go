@@ -44,11 +44,9 @@ func (b *brokerBackend) ConfirmProposal(ctx context.Context, a contract.Actor, i
 	return b.broker.Get(ctx, a, id)
 }
 
-func (b *brokerBackend) CancelProposal(ctx context.Context, a contract.Actor, id string) (gateway.Proposal, error) {
-	if err := b.broker.Cancel(ctx, a, id); err != nil {
-		return gateway.Proposal{}, err
-	}
-	return b.broker.Get(ctx, a, id)
+func (b *brokerBackend) WithdrawProposal(ctx context.Context, a contract.Actor, id string) error {
+	_, err := b.broker.cancel(ctx, a, id, false)
+	return err
 }
 
 var _ = Describe("a chat call of a write tool in an add-on without a credential", Label("proposals", "approval"), func() {

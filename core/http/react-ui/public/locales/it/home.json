@@ -170,7 +170,6 @@
     "defaultMissing": "Il tuo modello predefinito {{model}} non è installato. Scegli un modello.",
     "empty": "Nessun modello disponibile",
     "add": "Aggiungi un modello",
-    "remove": "Rimuovi {{name}}",
     "clear": "Cancella"
   },
   "starters": {

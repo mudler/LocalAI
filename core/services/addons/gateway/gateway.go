@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/mudler/LocalAI/core/services/addons"
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -104,6 +105,19 @@ type Gateway struct {
 	// the add-ons feature. The owner's policy then checks the feature the
 	// kind names. Without it the sharing calls are denied.
 	RevalidateAccount func(context.Context, contract.Actor) error
+	// Access is the host's per-user add-on check: may this actor use this
+	// add-on now. Only the owner holds it and asks it, on every call that
+	// names an add-on, before anything of the add-on is looked up; a frontend
+	// forwards and leaves the decision to the owner. A refusal is the answer
+	// of an unknown add-on. Without it every add-on passes, and Revalidate
+	// stays the only gate.
+	Access func(ctx context.Context, actor contract.Actor, addonID string) error
+	// BlockedShares says what was shared with the actor in add-ons the actor
+	// may not use, for the apps list. Only the owner holds it.
+	BlockedShares func(ctx context.Context, actor contract.Actor) ([]apps.BlockedShare, error)
+	// AccessRevoker stops the work of a user who lost add-ons (see
+	// AccessRemoved). Only the owner holds it; a frontend forwards.
+	AccessRevoker AccessRevoker
 }
 
 // ClassifyCheck maps an error from a host-supplied account or authority check
@@ -131,6 +145,17 @@ func (g *Gateway) revalidate(ctx context.Context, a contract.Actor) error {
 		return ErrForbidden
 	}
 	return ClassifyCheck(g.Revalidate(ctx, a))
+}
+
+// allowAddon runs the per-user add-on check of Access for a call that names
+// addonID. A call that names no add-on has nothing to check. See
+// ClassifyCheck for the answers: a store that cannot answer is unavailable,
+// never a refusal and never a pass.
+func (g *Gateway) allowAddon(ctx context.Context, a contract.Actor, addonID string) error {
+	if addonID == "" || g.Access == nil {
+		return nil
+	}
+	return ClassifyCheck(g.Access(ctx, a, addonID))
 }
 
 // revalidateAccount runs the host's account check of a sharing call.
@@ -162,6 +187,11 @@ func (g *Gateway) Dispatch(ctx context.Context, actor contract.Actor, request co
 	}
 	if g.Forward != nil {
 		return g.Forward.Dispatch(ctx, actor, request)
+	}
+	// Before dispatchLocal, so a check that cannot answer is unavailable and
+	// never an unknown outcome: nothing was sent.
+	if e := g.allowAddon(ctx, actor, request.AddonID); e != nil {
+		return contract.Result{}, e
 	}
 	result, err := g.dispatchLocal(ctx, actor, request)
 	return result, mutationOutcome(request, Refused(err))

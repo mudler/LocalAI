@@ -220,6 +220,9 @@ func (g *Gateway) capabilities() Capabilities {
 	if g.OAuthOwner != nil {
 		c.Calls = append(c.Calls, callOAuth)
 	}
+	if g.AccessRevoker != nil {
+		c.Calls = append(c.Calls, callAccessRemoved)
+	}
 	return c
 }
 

@@ -54,9 +54,9 @@ func (s *bindingSpy) ConfirmProposal(ctx context.Context, a contract.Actor, id, 
 	return s.inner.ConfirmProposal(ctx, a, id, digest)
 }
 
-func (s *bindingSpy) CancelProposal(ctx context.Context, a contract.Actor, id string) (gateway.Proposal, error) {
+func (s *bindingSpy) WithdrawProposal(ctx context.Context, a contract.Actor, id string) error {
 	s.note(ctx, "cancel")
-	return s.inner.CancelProposal(ctx, a, id)
+	return s.inner.WithdrawProposal(ctx, a, id)
 }
 
 var _ = Describe("the chat binding of a tool call", func() {

@@ -213,6 +213,8 @@
     "loading": "Yükleniyor",
     "empty": "Henüz seçilecek bir şey yok",
     "noMatch": "Eşleşme yok",
-    "clear": "Temizle"
+    "clear": "Temizle",
+    "removeNamed": "{{name}} öğesini kaldır",
+    "notInstalled": "Yüklü değil"
   }
 }

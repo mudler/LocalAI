@@ -36,6 +36,7 @@ const (
 	ToolGetRouterCorpusStats      = "get_router_corpus_stats"
 	ToolListSharedFolders         = "list_shared_folders"
 	ToolListSharedFolderEvents    = "list_shared_folder_events"
+	ToolListUserAddons            = "list_user_addons"
 	ToolListChatTools             = "list_chat_tools"
 	ToolListHostExecEvents        = "list_host_exec_events"
 	ToolGetChatEgress             = "get_chat_egress"
@@ -69,6 +70,7 @@ const (
 	ToolRestoreSharedFolder      = "restore_shared_folder"
 	ToolSetSharedFolderMember    = "set_shared_folder_member"
 	ToolRemoveSharedFolderMember = "remove_shared_folder_member"
+	ToolSetUserAddons            = "set_user_addons"
 	ToolSetNodeVRAMBudget        = "set_node_vram_budget"
 	ToolClearPromptCache         = "clear_prompt_cache"
 	// ToolSetNodeLimits sets or clears the per-node overrides of the memory
@@ -174,6 +176,7 @@ var mutatingToolNames = []string{
 	ToolRestoreSharedFolder,
 	ToolSetSharedFolderMember,
 	ToolRemoveSharedFolderMember,
+	ToolSetUserAddons,
 	ToolSetNodeVRAMBudget,
 	ToolSetNodeLimits,
 	ToolSetModelMemoryPolicy,

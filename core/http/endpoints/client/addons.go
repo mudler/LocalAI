@@ -50,6 +50,10 @@ const (
 	HeartbeatInterval = 15 * time.Second
 )
 
+// ErrAddonRefused is the answer of the access check of NewProxy for an add-on
+// that the owner of a key may not use.
+var ErrAddonRefused = errors.New("the owner of the client may not use this add-on")
+
 // Proxy forwards client requests. Its limits are per client and live in memory
 // of this process: they are a guard against a runaway client, not an account.
 type Proxy struct {
@@ -58,9 +62,12 @@ type Proxy struct {
 	// asks it at each heartbeat of a stream and ends the stream of a key that
 	// was revoked, expired or paused.
 	stillPaired func(ownerID, keyID string) bool
-	heartbeat   time.Duration
-	mu          sync.Mutex
-	clients     map[string]*clientUse
+	// mayUse, when set, says whether the owner of a key may use an add-on
+	// now: nil, ErrAddonRefused, or the error of a check that cannot tell.
+	mayUse    func(ctx context.Context, ownerID, addonID string) error
+	heartbeat time.Duration
+	mu        sync.Mutex
+	clients   map[string]*clientUse
 	// ticks counts the heartbeat ticks of all streams, for the tests.
 	ticks atomic.Int64
 }
@@ -72,10 +79,10 @@ type clientUse struct {
 }
 
 // NewProxy returns a proxy. host is read per request so that a manager that
-// starts late is found; it may return nil, which answers 503. stillPaired may
-// be nil.
-func NewProxy(host func() Host, stillPaired func(ownerID, keyID string) bool) *Proxy {
-	return &Proxy{host: host, stillPaired: stillPaired, heartbeat: HeartbeatInterval, clients: map[string]*clientUse{}}
+// starts late is found; it may return nil, which answers 503. stillPaired and
+// mayUse may be nil.
+func NewProxy(host func() Host, stillPaired func(ownerID, keyID string) bool, mayUse func(ctx context.Context, ownerID, addonID string) error) *Proxy {
+	return &Proxy{host: host, stillPaired: stillPaired, mayUse: mayUse, heartbeat: HeartbeatInterval, clients: map[string]*clientUse{}}
 }
 
 type errorBody struct {
@@ -128,6 +135,14 @@ func (p *Proxy) admit(id string, stream bool) (release func(), status int) {
 	}, 0
 }
 
+// ownerMayUse runs mayUse.
+func (p *Proxy) ownerMayUse(ctx context.Context, ownerID, addonID string) error {
+	if p.mayUse == nil {
+		return nil
+	}
+	return p.mayUse(ctx, ownerID, addonID)
+}
+
 // Handler is the catch-all handler of /api/client/addons/:addon/*. The route
 // is in auth.RouteFeatureRegistry with auth.FeatureClientAddons; the handler
 // still insists on a client key, because the feature check lets an
@@ -143,11 +158,18 @@ func (p *Proxy) Handler() echo.HandlerFunc {
 		// The key reaches only the add-ons of its list. This comes first and
 		// answers the same 403 whether or not the add-on exists, so the list of
 		// the installed add-ons does not leak.
+		const refused = "this credential cannot use this route"
 		if !key.AllowsAddon(addonID) {
-			return fail(c, http.StatusForbidden, "this credential cannot use this route")
+			return fail(c, http.StatusForbidden, refused)
 		}
 		if !contract.ValidAddonID(addonID) {
 			return fail(c, http.StatusNotFound, "not found")
+		}
+		// An add-on the owner may not use answers as one the key does not list.
+		if err := p.ownerMayUse(req.Context(), key.UserID, addonID); errors.Is(err, ErrAddonRefused) {
+			return fail(c, http.StatusForbidden, refused)
+		} else if err != nil {
+			return fail(c, http.StatusServiceUnavailable, "add-on unavailable")
 		}
 		// The path is matched exactly as it was sent. Any escape is refused
 		// instead of decoded, so no spelling of a dot or a slash gets past the
@@ -362,6 +384,9 @@ func (p *Proxy) stream(c echo.Context, host Host, addonID string, actor contract
 			return nil
 		case <-revoke.C:
 			if p.stillPaired != nil && !p.stillPaired(actor.UserID, strings.TrimPrefix(actor.CredentialID, contract.ClientCredentialPrefix)) {
+				return nil
+			}
+			if p.ownerMayUse(req.Context(), actor.UserID, addonID) != nil {
 				return nil
 			}
 		case <-tick.C:

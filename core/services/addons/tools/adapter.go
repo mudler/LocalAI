@@ -442,8 +442,8 @@ const noUndoReason = "the add-on keeps no change set for it"
 type Applier interface {
 	// ConfirmProposal applies the stored proposal once.
 	ConfirmProposal(ctx context.Context, actor contract.Actor, id, digest string) (gateway.Proposal, error)
-	// CancelProposal withdraws a pending proposal.
-	CancelProposal(ctx context.Context, actor contract.Actor, id string) (gateway.Proposal, error)
+	// WithdrawProposal takes back the proposal the adapter has just stored.
+	WithdrawProposal(ctx context.Context, actor contract.Actor, id string) error
 }
 
 var _ Applier = (*gateway.Gateway)(nil)
@@ -1287,7 +1287,7 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 		var unavailable *gateway.ProposalUnavailable
 		if !errors.As(err, &unknown) && !errors.As(err, &unavailable) {
 			// The caller's context may be over; the withdrawal must still run.
-			_, _ = t.apply.CancelProposal(context.WithoutCancel(ctx), actor, p.ID)
+			_ = t.apply.WithdrawProposal(context.WithoutCancel(ctx), actor, p.ID)
 		}
 		return refusedResult(name, err)
 	}

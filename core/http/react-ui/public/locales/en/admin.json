@@ -218,7 +218,52 @@
       "followsDefault": "This user follows the default.",
       "explicit": "Set for this user: a change of the default does not apply.",
       "useDefault": "Use default",
-      "useDefaultFor": "Use the default for {{feature}}"
+      "useDefaultFor": "Use the default for {{feature}}",
+      "close": "Close",
+      "savedWarning": "Saved, but not everything finished",
+      "adminTitle": "Add-ons and models",
+      "adminNote": "Administrators can use every add-on and every model.",
+      "addons": {
+        "title": "Add-ons",
+        "access": "Add-on access",
+        "all": "All add-ons",
+        "only": "Only these",
+        "allHint": "Every installed add-on, including ones installed later.",
+        "onlyHint": "New add-ons are not included until you add them.",
+        "empty": "No add-ons selected. {{name}} cannot use any add-on.",
+        "add": "Add add-on",
+        "search": "Search add-ons",
+        "noMatch": "No matching add-on",
+        "selected": "Selected add-ons",
+        "none": "No add-ons are installed.",
+        "off": "Turn on {{feature}} under Features to choose which ones.",
+        "unavailable": "Could not read the installed add-ons. Your current choice is kept."
+      },
+      "models": {
+        "title": "Models",
+        "access": "Model access",
+        "all": "All models",
+        "only": "Only these",
+        "allHint": "Every installed model, including ones installed later.",
+        "onlyHint": "New models are not included until you add them.",
+        "empty": "No models selected. {{name}} cannot use any model.",
+        "add": "Add model",
+        "search": "Search models",
+        "noMatch": "No matching model",
+        "selected": "Selected models",
+        "none": "No models are installed."
+      },
+      "save": "Save access",
+      "saving": "Saving…",
+      "partial": "Only part was saved. Saved: {{saved}}.",
+      "step": {
+        "features": "features",
+        "models": "models",
+        "addons": "add-ons",
+        "someLimits": "some limits"
+      },
+      "warnedNote": "Saving again does not stop that work.",
+      "savedStillWarned": "Access saved. The warning above still applies."
     },
     "empty": {
       "title": "No users yet",

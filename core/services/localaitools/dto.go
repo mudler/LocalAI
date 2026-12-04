@@ -2,8 +2,10 @@ package localaitools
 
 import (
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -1163,4 +1165,46 @@ type PromptCacheClearRequest struct {
 type PromptCacheClearResult struct {
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`
+}
+
+// UserAddonAccess is one user and the add-ons the user may use.
+type UserAddonAccess struct {
+	ID            string              `json:"id"`
+	Name          string              `json:"name"`
+	Role          string              `json:"role"`
+	Status        string              `json:"status"`
+	AllowedAddons auth.AddonAllowlist `json:"allowed_addons"`
+}
+
+// UserAddonName is the name of a user as the assistant may see it. An account
+// registered without a name holds its email address as the name, so a name
+// that equals the email or looks like an address is replaced by the ID.
+func UserAddonName(id, name, email string) string {
+	n := strings.TrimSpace(name)
+	if strings.Contains(n, "@") || strings.EqualFold(n, strings.TrimSpace(email)) {
+		return id
+	}
+	return name
+}
+
+// UserAddonAccessList is the answer of list_user_addons.
+type UserAddonAccessList struct {
+	Users  []UserAddonAccess `json:"users"`
+	Addons []auth.AddonMeta  `json:"addons"`
+}
+
+// SetUserAddonsRequest is the input for set_user_addons.
+type SetUserAddonsRequest struct {
+	UserID  string   `json:"user_id" jsonschema:"The user ID from list_user_addons."`
+	Enabled *bool    `json:"enabled" jsonschema:"Required. false: all add-ons. true: only the ids in addons."`
+	Addons  []string `json:"addons,omitempty" jsonschema:"Add-on ids, used when enabled is true."`
+}
+
+// SetUserAddonsResult is the saved access of a user.
+type SetUserAddonsResult struct {
+	UserID        string              `json:"user_id"`
+	AllowedAddons auth.AddonAllowlist `json:"allowed_addons"`
+	// Warning says what of taking the removed add-ons away did not finish.
+	// The saved access stands.
+	Warning string `json:"warning,omitempty"`
 }

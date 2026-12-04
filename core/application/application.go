@@ -164,6 +164,12 @@ type Application struct {
 	addonSetup   *setupstate.Manager
 	addonManager *addons.Manager
 	addonHostOps *addonruntime.HostOps
+	// installedAddons lists the installed add-ons for the revocation of a
+	// user's access; nil reads the manager (see listInstalledAddons).
+	installedAddons func(context.Context) ([]string, error)
+	// bindingsOff switches off a user's connector bindings of an add-on;
+	// nil uses the connector service (see switchOffBindings).
+	bindingsOff func(ctx context.Context, userID, addonID string) error
 	// addonDeliveries bounds the deliveries of events to each subscriber.
 	addonDeliveries deliveryLimiter
 	// addonDeliveryRuns are the deliveries that run.
@@ -1086,6 +1092,9 @@ func (a *Application) start() (startErr error) {
 		return nil
 	}
 	assistantClient.Chats = a.StudioService
+	assistantClient.AuthDB = a.AuthDB
+	assistantClient.AddonMetas = a.InstalledAddonMeta
+	assistantClient.SaveUserAddons = a.SaveUserAddons
 	// The Plugins service starts after the assistant; the tool reads it at
 	// each call. An install it queues shows in /api/operations like one
 	// from the REST API.
@@ -1356,6 +1365,10 @@ func (a *Application) startAddons() error {
 	if c.InstanceID == c.OwnerID && c.Root != "" {
 		a.openAddonHostGrants(c.Root)
 		a.addonGrants.bind(m)
+	}
+	// Without an account database there are no users to restrict.
+	if a.authDB != nil {
+		m.SetAccessOf(auth.NewManagerAddonAccessOf(a.authDB, mode))
 	}
 	m.SetHostOps(a.applicationConfig.AddonHostOps)
 	m.SetAuthority(a.addonAuthority())

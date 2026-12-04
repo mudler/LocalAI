@@ -212,7 +212,6 @@
     "useTyped": "Use \"{{name}}\"",
     "empty": "No models available",
     "add": "Add a model",
-    "remove": "Remove {{name}}",
     "clear": "Clear"
   },
   "slash": {

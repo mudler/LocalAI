@@ -172,6 +172,8 @@ func (h *Handlers) CreateSkill(c echo.Context) error {
 // @Param agent query string false "the saved agent's ID, for the agent layer"
 // @Success 200 {object} schema.ChatsSkillDetail "The skill with its text"
 // @Failure 400 {object} schema.ErrorResponse "The request is not valid"
+// @Failure 404 {object} schema.ErrorResponse "No such skill, or an add-on the user may not use"
+// @Failure 503 {object} schema.ErrorResponse "The access to the add-on cannot be checked now"
 // @Router /api/chats/skills/{layer}/{name} [get]
 func (h *Handlers) GetSkill(c echo.Context) error {
 	fc, ok := h.files(c)

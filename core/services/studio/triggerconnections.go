@@ -55,18 +55,29 @@ type connectionRow struct {
 func kindCanReceive(k *contract.ConnectorKind) bool { return k != nil && !k.NoAgentAllowed() }
 
 // canReceiveReports says whether the binding can be the destination of a
-// report now: its kind runs and can receive, and the binding is not credentials
-// only. Setting a destination, confirming and delivering all use it.
+// report now: its owner may use its add-on, its kind runs and can receive, and
+// the binding is not credentials only. Setting a destination, confirming and delivering all use it.
 func (c *Connectors) canReceiveReports(ctx context.Context, b connectors.Binding) bool {
-	return kindCanReceive(c.kindOf(ctx, b)) && !b.CredentialsOnly()
+	return c.addonAllowed(ctx, b.Owner, b.AddonID) == nil && kindCanReceive(c.kindOf(ctx, b)) && !b.CredentialsOnly()
 }
 
-// kinds of the connector add-ons that run now.
-func (c *Connectors) runningKinds(ctx context.Context) []contract.ConnectorKind {
+// destinationAccess is asked before a destination is refused in words: a
+// refused add-on answers like one that does not run, and a check that cannot
+// answer is its own error, not a refusal.
+func (c *Connectors) destinationAccess(ctx context.Context, b connectors.Binding) error {
+	err := c.addonAllowed(ctx, b.Owner, b.AddonID)
+	if errors.Is(err, connectors.ErrForbidden) {
+		return fmt.Errorf("the add-on of the connection %q is not running, so it cannot receive a report", b.Name)
+	}
+	return err
+}
+
+// kinds of the connector add-ons that run now and that the user may use.
+func (c *Connectors) runningKinds(ctx context.Context, user string) []contract.ConnectorKind {
 	if c == nil || c.o.Transport == nil {
 		return nil
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.ConnectorKinds(ctx, user)
 	if err != nil {
 		return nil
 	}
@@ -79,8 +90,8 @@ func (c *Connectors) runningKinds(ctx context.Context) []contract.ConnectorKind 
 
 // receivingKinds names the running kinds that can be the destination of a
 // report, and the ones that cannot, sorted by ID.
-func (c *Connectors) receivingKinds(ctx context.Context) (can, cannot []string) {
-	for _, k := range c.runningKinds(ctx) {
+func (c *Connectors) receivingKinds(ctx context.Context, user string) (can, cannot []string) {
+	for _, k := range c.runningKinds(ctx, user) {
 		if kindCanReceive(&k) {
 			can = append(can, k.ID)
 		} else {
@@ -154,7 +165,13 @@ func (h *Triggers) connectionRows(ctx context.Context, owner, agentID string) ([
 		if principal(b.Owner) != owner {
 			continue
 		}
-		k := conns.kindOf(ctx, b)
+		var k *contract.ConnectorKind
+		switch err := conns.addonAllowed(ctx, owner, b.AddonID); {
+		case err == nil:
+			k = conns.kindOf(ctx, b)
+		case !errors.Is(err, connectors.ErrForbidden):
+			return nil, err
+		}
 		row := connectionRow{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, CanReceiveReport: conns.canReceiveReports(ctx, b), addon: b.AddonID}
 		if k != nil {
 			row.KindTitle = k.Title
@@ -193,7 +210,7 @@ func (h *Triggers) listConnectionsTool(ctx context.Context, c builtins.Chat) (st
 	if err != nil {
 		return "", err
 	}
-	can, cannot := h.svc.connectors.receivingKinds(ctx)
+	can, cannot := h.svc.connectors.receivingKinds(ctx, c.Actor.Principal)
 	out, _ := json.Marshal(map[string]any{
 		"connections":                    rows,
 		"how_to_use":                     "Pass delivery {target: \"channel\", connection: the id, channel: the id or the label of one of its channels} to propose_trigger or update_trigger. Only a connection with can_receive_reports, talkback_allowed and a channel qualifies.",
@@ -291,12 +308,12 @@ func (h *Triggers) Destinations(ctx context.Context, user, agentID, triggerID st
 // a chat in Studio: where a trigger can report, and which kinds can be a
 // destination. It lists kinds, not connections, so it stays the same from one
 // turn to the next and the tool list keeps its prompt cache.
-func (h *Triggers) destinationNote(ctx context.Context) string {
+func (h *Triggers) destinationNote(ctx context.Context, user string) string {
 	conns := h.svc.connectors
 	if conns == nil {
 		return " The answer of a run goes to the user's Inbox."
 	}
-	can, cannot := conns.receivingKinds(ctx)
+	can, cannot := conns.receivingKinds(ctx, user)
 	note := " The answer of a run goes to the user's Inbox unless delivery says otherwise. delivery {target: \"channel\", connection, channel, mode} reports in a channel of a connection the user set up; call list_connections first and never guess an id."
 	if len(can) > 0 {
 		note += " Connections of these kinds can receive a report: " + strings.Join(can, ", ") + "."
@@ -366,8 +383,11 @@ func (h *Triggers) checkConnectionChannel(ctx context.Context, a deliveryAsker, 
 	if !ok {
 		return "", fmt.Errorf("%q is not one of the user's connections; call list_connections and use an id from it", connection)
 	}
+	if err := conns.destinationAccess(ctx, b); err != nil {
+		return "", err
+	}
 	if !conns.canReceiveReports(ctx, b) {
-		can, _ := conns.receivingKinds(ctx)
+		can, _ := conns.receivingKinds(ctx, owner)
 		hint := "no installed add-on offers a connection that can receive a report"
 		if len(can) > 0 {
 			hint = "kinds that can are: " + strings.Join(can, ", ")
@@ -436,6 +456,11 @@ func (h *Triggers) checkLiveConnection(ctx context.Context, t triggers.Trigger) 
 		return bad("connections to messaging apps are off on this server, so this trigger cannot report to a channel")
 	}
 	b, ok := conns.ownBinding(ctx, t.Owner, t.Route.Connection)
+	if ok {
+		if err := conns.addonAllowed(ctx, b.Owner, b.AddonID); err != nil && !errors.Is(err, connectors.ErrForbidden) {
+			return err
+		}
+	}
 	if !ok || !b.Enabled || !conns.canReceiveReports(ctx, b) {
 		return bad("the connection that this trigger reports to is gone or switched off; ask for the trigger again")
 	}

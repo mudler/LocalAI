@@ -218,7 +218,52 @@
       "followsDefault": "Bu kullanıcı varsayılanı izliyor.",
       "explicit": "Bu kullanıcı için ayarlandı: varsayılanın değişmesi ona uygulanmaz.",
       "useDefault": "Varsayılanı kullan",
-      "useDefaultFor": "{{feature}} için varsayılanı kullan"
+      "useDefaultFor": "{{feature}} için varsayılanı kullan",
+      "close": "Kapat",
+      "savedWarning": "Kaydedildi, ancak her şey tamamlanmadı",
+      "adminTitle": "Eklentiler ve modeller",
+      "adminNote": "Yöneticiler her eklentiyi ve her modeli kullanabilir.",
+      "addons": {
+        "title": "Eklentiler",
+        "access": "Eklenti erişimi",
+        "all": "Tüm eklentiler",
+        "only": "Yalnızca bunlar",
+        "allHint": "Sonradan yüklenenler dahil yüklü her eklenti.",
+        "onlyHint": "Yeni eklentiler siz ekleyene kadar dahil edilmez.",
+        "empty": "Eklenti seçilmedi. {{name}} hiçbir eklentiyi kullanamaz.",
+        "add": "Eklenti ekle",
+        "search": "Eklenti ara",
+        "noMatch": "Eşleşen eklenti yok",
+        "selected": "Seçili eklentiler",
+        "none": "Yüklü eklenti yok.",
+        "off": "Hangilerini seçeceğinizi belirlemek için özellikler altında {{feature}} seçeneğini açın.",
+        "unavailable": "Yüklü eklentiler okunamadı. Mevcut seçiminiz korunur."
+      },
+      "models": {
+        "title": "Modeller",
+        "access": "Model erişimi",
+        "all": "Tüm modeller",
+        "only": "Yalnızca bunlar",
+        "allHint": "Sonradan yüklenenler dahil yüklü her model.",
+        "onlyHint": "Yeni modeller siz ekleyene kadar dahil edilmez.",
+        "empty": "Model seçilmedi. {{name}} hiçbir modeli kullanamaz.",
+        "add": "Model ekle",
+        "search": "Model ara",
+        "noMatch": "Eşleşen model yok",
+        "selected": "Seçili modeller",
+        "none": "Yüklü model yok."
+      },
+      "save": "Erişimi kaydet",
+      "saving": "Kaydediliyor…",
+      "partial": "Yalnızca bir kısmı kaydedildi. Kaydedilen: {{saved}}.",
+      "step": {
+        "features": "özellikler",
+        "models": "modeller",
+        "addons": "eklentiler",
+        "someLimits": "bazı sınırlar"
+      },
+      "warnedNote": "Yeniden kaydetmek bu işi durdurmaz.",
+      "savedStillWarned": "Erişim kaydedildi. Yukarıdaki uyarı hâlâ geçerli."
     },
     "empty": {
       "title": "Henüz kullanıcı yok",

@@ -201,6 +201,7 @@ var connectorRules = []errRule{
 	// check (the add-on, the agent, the token), so it tells a caller nothing to probe.
 	fixed(http.StatusForbidden, typeAuthz, "you are not allowed to do this with this connector", connectors.ErrForbidden),
 	fixed(http.StatusConflict, typeSharingDisabled, "sharing is not available on this server", studiosvc.ErrSharingOff),
+	fixed(http.StatusServiceUnavailable, typeServerError, "the connector add-ons cannot be reached now; try again later", gateway.ErrUnavailable),
 }
 
 // typeSharingDisabled is the error type of /api/shares for the same answer.
@@ -302,7 +303,7 @@ func (h *Handlers) ConnectorKinds(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	kinds, err := host.ConnectorKinds(c.Request().Context())
+	kinds, err := host.ConnectorKinds(c.Request().Context(), userID(c))
 	if err != nil {
 		return failConnector(c, err)
 	}

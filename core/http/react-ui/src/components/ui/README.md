@@ -537,6 +537,9 @@ look of every menu of a chip.
 
 The ref has `open()`, `close()` and `focus()`.
 
+Inside a panel that scrolls (a side sheet's body), a menu that opens past the
+end of the panel is scrolled into view; the trigger stays on screen.
+
 A row: `{ id, label, key, mono, secondary, description, icon, dot, tags,
 group, keywords, disabled, title, selected, closes, rich }`.
 
@@ -561,6 +564,31 @@ The CSS is `picker.css` in this folder, loaded by `main.jsx` before
 `App.css`. The class names (`.home-chip`, `.home-menu*`, `.home-pick*`,
 `.home-dot`) keep the prefix of the page they started on, and pickers that do
 not use the component yet draw the same classes.
+
+## PickedChips
+
+```jsx
+import PickedChips from '../components/ui/PickedChips'
+
+<PickedChips
+  label="Selected add-ons"
+  items={[{ id: 'notes', label: 'Notes', icon: 'N' }, { id: 'old', label: 'old', missing: true }]}
+  onRemove={(id) => remove(id)}
+/>
+```
+
+The picks of a multiple choice, as chips with a remove button, drawn above
+their picker. `ModelPicker multiple` draws them itself; with `ListPicker`,
+draw them yourself (before the picker, or in its `before` prop).
+
+| Prop | Notes |
+|---|---|
+| `items` | `{ id, label, icon, mono, missing }`. `icon` is a short mark before the label (a letter), `mono` draws an id, `missing` adds the "Not installed" tag. |
+| `onRemove(id)` | Called by a chip's remove button. Focus moves to the next chip, or to the picker beside the list after the last one. |
+| `label` | The accessible name of the list. |
+| `disabled` | Disables the remove buttons. |
+
+With no items it draws nothing.
 
 ## SideSheet
 

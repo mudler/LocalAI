@@ -65,6 +65,8 @@ const (
 	routePluginInstalls         = "/api/plugins/installs"
 	routeP2PSplitWorkers        = "/api/p2p/split-workers"
 	routeSharedFolders          = "/api/chats/admin/shared-folders"
+	routeAdminUsers             = "/api/auth/admin/users"
+	routeAdminFeatures          = "/api/auth/admin/features"
 	routeSharedFolderRestore    = "/api/chats/admin/shared-folders/restore"
 	routeSharedFolderEvents     = "/api/chats/admin/shared-folders/events"
 	routeChatTools              = "/api/chats/admin/tools"

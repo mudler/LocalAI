@@ -234,6 +234,9 @@ func (g *Gateway) Relay(ctx context.Context, a contract.Actor, r RelayRequest, w
 	if g.Forward != nil {
 		return g.Forward.Relay(ctx, a, r, w)
 	}
+	if e := g.allowAddon(ctx, a, r.Request.AddonID); e != nil {
+		return e
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	switch r.Kind {

@@ -36,6 +36,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `get_middleware_status` — Inspect middleware configuration and health.
 - `get_router_decisions` — Inspect recent router decisions and classifier signals.
 - `get_router_corpus_stats` — Inspect a KNN router corpus by count and label only; exemplar texts are never returned.
+- `list_user_addons` — The users with the add-ons each may use, and the installed add-ons.
 - `list_aliases` — List configured model aliases and their targets.
 - `list_failover_chains` — List failover chains, their active target and target health.
 - `get_carrier_weights` — Read the carrier weights of a distributed cluster (`nats`, `websocket`, `p2p`; 0 to 1000, higher wins, defaults 100, 50 and 25). A weight only breaks a tie between nodes that fit a request equally well. Returns `distributed=false` when the server is not distributed.
@@ -51,6 +52,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 
 ## Mutating (require user confirmation per safety rule 1)
 
+- `set_user_addons` — Replace which add-ons one user may use: all of them, or only a list (empty means none).
 - `install_model` — Install a model from a gallery. Returns a job id; poll with `get_job_status`.
 - `import_model_uri` — Install a model from an arbitrary URI (HuggingFace, OCI, http(s), file://). May return `ambiguous_backend` when several backends apply; call again with `backend_preference` to disambiguate.
 - `delete_model` — Delete an installed model.

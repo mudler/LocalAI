@@ -39,11 +39,17 @@ export const FEATURES = {
     { key: 'agents', label: 'Agents', default: false },
     { key: 'skills', label: 'Skills', default: false },
   ],
-  general_features: [{ key: 'fine_tuning', label: 'Fine-tuning', default: false }],
+  general_features: [{ key: 'addons', label: 'Add-ons', default: false }, { key: 'fine_tuning', label: 'Fine-tuning', default: false }],
+  addons: [
+    { id: 'calendar', title: 'Calendar', description: 'Events and reminders' },
+    { id: 'documents', title: 'Documents', description: 'Read and write office files' },
+    { id: 'notes', title: 'Notes', description: 'Pages and checklists' },
+    { id: 'web-research', title: 'Web research', description: 'Search and read the web' },
+  ],
   models: ['qwen3-8b-instruct', 'bge-m3', 'kokoro-82m', 'gemma-3-12b-it'],
 }
 
-const allOn = { chat: true, images: true, audio_speech: true, embeddings: true, agents: false, skills: false, fine_tuning: false }
+const allOn = { chat: true, images: true, audio_speech: true, embeddings: true, agents: false, skills: false, addons: false, fine_tuning: false }
 
 export function usersFixture() {
   return [
@@ -96,8 +102,8 @@ export function myUsageFixture() {
 // Answers the auth calls the pages make. `writes` collects every call that
 // changes something, as { method, path, body }. Pass `status` to pick the
 // auth status variant.
-export async function mockAccess(page, { status = 'admin', statusExtra = {}, users = usersFixture(), invites = invitesFixture(), keys = keysFixture(), quotas = QUOTAS } = {}) {
-  const state = { writes: [], users, invites, keys, quotas, failNext: null, usersDown: false }
+export async function mockAccess(page, { status = 'admin', statusExtra = {}, users = usersFixture(), invites = invitesFixture(), keys = keysFixture(), quotas = QUOTAS, features = FEATURES } = {}) {
+  const state = { writes: [], users, invites, keys, quotas, failNext: null, usersDown: false, addonsWarning: '', failOn: '', hold: null }
   const body = (route) => { try { return route.request().postDataJSON() } catch { return null } }
   const record = (route, path) => state.writes.push({ method: route.request().method(), path, body: body(route) })
   const json = (route, data, status = 200) => route.fulfill({ status, json: data })
@@ -106,14 +112,24 @@ export async function mockAccess(page, { status = 'admin', statusExtra = {}, use
   await page.route('**/api/auth/me', route => json(route, { user: statusFixture(status).user }))
   await page.route('**/api/auth/quota', route => json(route, { quotas: state.quotas }))
   await page.route('**/api/auth/usage?*', route => json(route, myUsageFixture()))
-  await page.route('**/api/auth/admin/features', route => json(route, FEATURES))
+  await page.route('**/api/auth/admin/features', route => json(route, features))
   await page.route('**/api/auth/admin/users', route => (state.usersDown ? json(route, { error: 'database is down' }, 500) : json(route, { users: state.users })))
   await page.route('**/api/auth/admin/users/*/**', async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (req.method() === 'GET' && path.endsWith('/quotas')) return json(route, state.quotas.slice(0, 1))
     record(route, path)
+    // `hold` keeps a write open until it resolves; `failOn` refuses the write
+    // whose path ends with it.
+    if (state.hold && path.endsWith(state.hold.tail)) await state.hold.wait
+    if (state.failOn && path.endsWith(state.failOn)) return json(route, { error: 'nope' }, 500)
+    // A saved allow-list is what the next read of the users shows.
+    const list = path.match(/\/users\/([^/]+)\/(models|addons)$/)
+    if (list && !state.failNext) {
+      state.users = state.users.map(u => (u.id === list[1] ? { ...u, [`allowed_${list[2]}`]: body(route) } : u))
+    }
     if (state.failNext) { const error = state.failNext; state.failNext = null; return json(route, { error }, 400) }
+    if (path.endsWith('/addons') && state.addonsWarning) return json(route, { message: 'ok', warning: state.addonsWarning })
     return json(route, { message: 'ok' })
   })
   await page.route('**/api/auth/admin/users/*', async route => {

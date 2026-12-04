@@ -43,11 +43,11 @@ func (f *applyFake) ConfirmProposal(_ context.Context, a contract.Actor, id, dig
 	return gateway.Proposal{ID: id, State: f.state, Receipt: r}, nil
 }
 
-func (f *applyFake) CancelProposal(_ context.Context, _ contract.Actor, id string) (gateway.Proposal, error) {
+func (f *applyFake) WithdrawProposal(_ context.Context, _ contract.Actor, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cancelled = append(f.cancelled, id)
-	return gateway.Proposal{ID: id, State: gateway.ProposalCancelled}, nil
+	return nil
 }
 
 var _ = Describe("changes made at once for a chat", func() {

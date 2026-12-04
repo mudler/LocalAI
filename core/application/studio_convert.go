@@ -318,7 +318,7 @@ func (t studioTargets) CreateConnector(ctx context.Context, user string, in conv
 	if conns == nil {
 		return "", convert.ErrConnectorsUnavailable
 	}
-	kinds, err := conns.ConnectorKinds(ctx)
+	kinds, err := conns.ConnectorKinds(ctx, user)
 	if err != nil {
 		return "", fmt.Errorf("%w: the add-ons could not be listed", convert.ErrConnectorsUnavailable)
 	}

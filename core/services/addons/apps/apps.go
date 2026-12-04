@@ -71,6 +71,22 @@ type List struct {
 	// Setup is the first-run setup page that an add-on holds. It is present
 	// only for administrators, and only where an add-on holds one.
 	Setup *Setup `json:"setup,omitempty"`
+	// BlockedShares says which add-ons the caller may not use although
+	// someone shared a resource of them with the caller.
+	BlockedShares []BlockedShare `json:"blockedShares,omitempty"`
+}
+
+// BlockedShare is what was shared with the caller in one add-on the caller may
+// not use. It counts the resources and names their owners, never a resource.
+type BlockedShare struct {
+	AddonID string `json:"addonId" example:"my-addon"`
+	Title   string `json:"title" example:"My add-on"`
+	// Titles carries every language when the manifest translates the title.
+	Titles map[string]string `json:"titles,omitempty"`
+	Count  int               `json:"count" example:"2"`
+	// Owners are display names. An owner without one, or whose name cannot be
+	// read, is left out.
+	Owners []string `json:"owners,omitempty"`
 }
 
 // Setup is the setup page of the add-on that holds it.

@@ -42,6 +42,7 @@ type fakeAddons struct {
 	heldErr       *studio.AddonHoldFailure
 	confirmed     []string
 	cancelled     []string
+	cancelErr     error
 }
 
 // HeldState, ConfirmHeld and CancelHeld make the fake a studio.AddonHolds.
@@ -80,6 +81,9 @@ func (f *fakeAddons) ConfirmHeld(ctx context.Context, _, id, digest string) (stu
 func (f *fakeAddons) CancelHeld(_ context.Context, _, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.cancelErr != nil {
+		return f.cancelErr
+	}
 	if f.heldState == nil {
 		f.heldState = map[string]string{}
 	}

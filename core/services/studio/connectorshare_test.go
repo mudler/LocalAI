@@ -28,6 +28,8 @@ type fakeShares struct {
 	admitted int
 	forgot   []string
 	ensured  []string
+	// down makes Shared fail, as a sharing store that cannot be read.
+	down bool
 }
 
 func newFakeShares() *fakeShares {
@@ -55,6 +57,9 @@ func (f *fakeShares) Enabled() bool { return true }
 func (f *fakeShares) Shared(_ context.Context, user string) ([]studio.SharedBinding, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.down {
+		return nil, errors.New("the sharing store is down")
+	}
 	var out []studio.SharedBinding
 	for b, users := range f.grants {
 		if users[user] {

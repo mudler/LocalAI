@@ -54,6 +54,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolGetRouterCorpusStats:      "GET /api/router/:name/corpus/stats",
 	ToolGetPromptCache:            "GET /api/prompt-cache",
 	ToolListAliases:               "GET /api/aliases",
+	ToolListUserAddons:            "GET /api/auth/admin/users + GET /api/auth/admin/features",
 	ToolListSharedFolders:         "GET /api/chats/admin/shared-folders",
 	ToolListSharedFolderEvents:    "GET /api/chats/admin/shared-folders/events",
 	ToolListChatTools:             "GET /api/chats/admin/tools",
@@ -77,6 +78,7 @@ var toolToHTTPRoute = map[string]string{
 
 	// Mutating tools.
 	ToolInstallModel:             "POST /models/apply",
+	ToolSetUserAddons:            "PUT /api/auth/admin/users/:id/addons",
 	ToolImportModelURI:           "POST /models/import-uri",
 	ToolDeleteModel:              "POST /models/delete/:name",
 	ToolEditModelConfig:          "PATCH /api/models/config-json/:name",

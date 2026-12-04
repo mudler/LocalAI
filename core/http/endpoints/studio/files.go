@@ -62,6 +62,7 @@ func (h *Handlers) fileScope(c echo.Context) (fileCall, bool) {
 var fileRules = []errRule{
 	fixed(http.StatusServiceUnavailable, "trash_index_not_ready", "the Trash index is not ready", workspace.ErrTrashIndexNotReady),
 	fixed(http.StatusNotFound, typeNotFound, "not found", workspace.ErrNotFound, workspace.ErrReadOnly, workspace.ErrNotAdmin),
+	fixed(http.StatusServiceUnavailable, typeServerError, "the add-ons cannot be checked now; try again later", files.ErrAddonAccessUnavailable),
 	fixed(http.StatusForbidden, "forbidden", "only an administrator may change the shared skills", files.ErrNotAdmin),
 	verbatim(http.StatusBadRequest, typeInvalid, "", files.ErrBadSkill),
 	fixed(http.StatusConflict, typeConflict, "project skills are off while this folder has other writers", files.ErrProjectSkillsBlocked),

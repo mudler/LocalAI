@@ -1462,5 +1462,12 @@
       "off": "Questa connessione è spenta: i messaggi aspettano finché non la accendi.",
       "noChat": "Questa connessione non ha ancora una chat per le notifiche: impostane una prima che l'add-on possa scriverti."
     }
+  },
+  "blocked": {
+    "label": "Condivisioni in componenti aggiuntivi che non puoi usare",
+    "shared_one": "{{count}} elemento condiviso con te da {{owner}}.",
+    "shared_other": "{{count}} elementi condivisi con te da {{owner}}.",
+    "someone": "un’altra persona",
+    "fix": "Non hai accesso a questo componente aggiuntivo; chiedi a un amministratore."
   }
 }

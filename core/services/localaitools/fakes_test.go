@@ -726,3 +726,13 @@ func (f *fakeClient) SetChatEgressCeiling(_ context.Context, ceiling string) (*C
 	f.record("SetChatEgressCeiling", ceiling)
 	return &ChatEgress{Ceiling: ceiling}, nil
 }
+
+func (f *fakeClient) ListUserAddons(_ context.Context) (*UserAddonAccessList, error) {
+	f.record("ListUserAddons", nil)
+	return &UserAddonAccessList{}, nil
+}
+
+func (f *fakeClient) SetUserAddons(_ context.Context, req SetUserAddonsRequest) (*SetUserAddonsResult, error) {
+	f.record("SetUserAddons", req)
+	return &SetUserAddonsResult{UserID: req.UserID}, nil
+}

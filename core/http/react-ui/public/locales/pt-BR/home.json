@@ -209,7 +209,6 @@
     "defaultMissing": "Seu modelo padrão {{model}} não está instalado. Escolha um modelo.",
     "empty": "Nenhum modelo disponível",
     "add": "Adicionar um modelo",
-    "remove": "Remover {{name}}",
     "clear": "Limpar"
   },
   "remoteSetup": {

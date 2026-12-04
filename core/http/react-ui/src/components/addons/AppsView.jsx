@@ -27,7 +27,7 @@ import { AddonUpgradeAction, UpgradeConfirm } from './UpgradeControls'
 import { useAddonUpgrade } from './useAddonUpgrade'
 import { updateView, upgradeAvailability } from './updateState'
 import FirstRun from './FirstRun'
-import { attentionOf, fileOperation, filterByState, groupTiles, listState, loadLastKnown, localizeRecord, saveLastKnown, sortByAttention, staleKind, STATE_FILTERS, upgradingTitles } from './addonState'
+import { attentionOf, fileOperation, filterByState, groupTiles, listState, loadLastKnown, localizedText, localizeRecord, saveLastKnown, sortByAttention, staleKind, STATE_FILTERS, upgradingTitles } from './addonState'
 import { describeError, describeOutcome } from './errors'
 import ApproveUpgradeDialog, { WaitingBanner } from './ApproveUpgradeDialog'
 import AddonOpStatus from './AddonOpStatus'
@@ -83,7 +83,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         const apps = read.apps
         failures = 0
         if (alive && current()) {
-          setState({ actor, status: 'ready', apps, error: null, stale: false })
+          setState({ actor, status: 'ready', apps, blocked: read.blockedShares || [], error: null, stale: false })
           ingest?.(apps)
           const store = browserStore()
           if (store) saveLastKnown(store, actor, apps)
@@ -98,7 +98,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         const remembered = store ? loadLastKnown(store, actor) : null
         setState(s => {
           const kept = s.actor === actor && s.status === 'ready' ? s.apps : remembered
-          return { actor, status: kept ? 'ready' : 'error', apps: kept || [], error, stale: true }
+          return { actor, status: kept ? 'ready' : 'error', apps: kept || [], blocked: (s.actor === actor && s.blocked) || [], error, stale: true }
         })
       } finally {
         inflight = false
@@ -290,6 +290,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   return (
     <div className="ao-apps">
       {state.stale && <StaleNotice state={state} onRetry={() => reloadRef.current()} />}
+      <BlockedShares entries={state.blocked} />
       {Object.entries(actions.state).filter(([key, r]) => key.startsWith('uninstall:') && r.outcome && r.outcome !== 'completed' && !actions.unknown[key.split(':')[1]]).map(([key, r]) => (
         <Callout key={key} tone="error" role="alert" className="ao-callout" testId="remove-error">{describeOutcome(r.outcome, t, r.error)}</Callout>
       ))}
@@ -479,6 +480,31 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         </SideSheet>
       )}
     </div>
+  )
+}
+
+// What other people shared with this person in add-ons they may not use: one
+// row per add-on, so a share never just fails to show up. It names the people
+// and counts the items, never an item.
+function BlockedShares({ entries }) {
+  const { t, i18n } = useTranslation('addons')
+  if (!entries || entries.length === 0) return null
+  const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' })
+  return (
+    <ul className="ao-blocked" aria-label={t('blocked.label')} data-testid="addons-blocked-shares">
+      {entries.map(entry => (
+        <li key={entry.addonId} data-app={entry.addonId}>
+          <Notice
+            severity="info"
+            title={localizedText(entry, 'title', i18n.language) || entry.addonId}
+            reason={`${t('blocked.shared', {
+              count: entry.count,
+              owner: entry.owners?.length ? list.format(entry.owners) : t('blocked.someone'),
+            })} ${t('blocked.fix')}`}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }
 

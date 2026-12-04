@@ -1462,5 +1462,12 @@
       "off": "Esta conexão está desligada: as mensagens esperam até você ligá-la.",
       "noChat": "Esta conexão ainda não tem um chat para notificações: defina um antes que o complemento possa lhe escrever."
     }
+  },
+  "blocked": {
+    "label": "Compartilhado com você em complementos que você não pode usar",
+    "shared_one": "{{count}} item compartilhado com você por {{owner}}.",
+    "shared_other": "{{count}} itens compartilhados com você por {{owner}}.",
+    "someone": "outra pessoa",
+    "fix": "Você não tem acesso a este complemento; peça a um administrador."
   }
 }

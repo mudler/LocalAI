@@ -373,7 +373,8 @@ func (a *Artifacts) Download(ctx context.Context, actor contract.Actor, id strin
 }
 
 func (a *Artifacts) download(ctx context.Context, actor contract.Actor, id string, begin func(Artifact) error, dst io.Writer) (Artifact, error) {
-	r, err := a.lookup(actor, id)
+	// Asked before the state, so a refused user learns nothing about it.
+	r, err := a.visible(ctx, actor, id)
 	if err != nil {
 		return Artifact{}, err
 	}

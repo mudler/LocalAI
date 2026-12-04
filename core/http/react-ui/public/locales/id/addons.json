@@ -1462,5 +1462,12 @@
       "off": "Koneksi ini mati: pesan menunggu sampai Anda menyalakannya.",
       "noChat": "Koneksi ini belum punya obrolan untuk notifikasi: atur satu sebelum add-on dapat mengirimi Anda pesan."
     }
+  },
+  "blocked": {
+    "label": "Dibagikan kepada Anda di add-on yang tidak dapat Anda gunakan",
+    "shared_one": "{{owner}} membagikan {{count}} item kepada Anda.",
+    "shared_other": "{{owner}} membagikan {{count}} item kepada Anda.",
+    "someone": "Seseorang",
+    "fix": "Anda tidak memiliki akses ke add-on ini; mintalah kepada administrator."
   }
 }

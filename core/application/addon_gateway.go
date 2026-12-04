@@ -374,16 +374,23 @@ type addonStatus interface {
 	Status(ctx context.Context, id string) (addons.Status, error)
 }
 
-// addonCreateAuthority lets an actor create a resource only for an addon that
-// is installed and enabled on the owner, with no lifecycle change in flight.
-// A manager that cannot answer is unavailable, never a grant.
-func addonCreateAuthority(status addonStatus, revalidate func(context.Context, contract.Actor) error) func(context.Context, contract.Actor, string) error {
+// addonCreateAuthority lets an actor create a resource only for an addon the
+// actor may use (access, nil for everyone) that is installed and enabled on the
+// owner, with no lifecycle change in flight. The access check comes first, so a
+// refused add-on answers like one that is not there. A manager or a check that
+// cannot answer is unavailable, never a grant.
+func addonCreateAuthority(status addonStatus, revalidate func(context.Context, contract.Actor) error, access auth.AddonAccess) func(context.Context, contract.Actor, string) error {
 	return func(ctx context.Context, actor contract.Actor, addonID string) error {
 		if status == nil || revalidate == nil {
 			return gateway.ErrForbidden
 		}
 		if err := revalidate(ctx, actor); err != nil {
 			return err
+		}
+		if access != nil {
+			if err := access(ctx, actor, addonID); err != nil {
+				return gateway.ClassifyCheck(err)
+			}
 		}
 		s, err := status.Status(ctx, addonID)
 		if err != nil {
@@ -463,6 +470,15 @@ func (a *Application) startAddonGateway() error {
 		return nil
 	}
 	g.AllowAppTools = addonToolPolicy(a.addonAuthority(), account)
+	// The per-user add-on check runs here, on the owner, for the calls of
+	// every frontend: a frontend forwards and never asks it.
+	access := auth.NewAddonAccess(a.authDB, mode)
+	g.Access = access
+	// A change of a user's add-ons, saved on any frontend, stops the user's
+	// work here, where it runs. Only named accounts have such a list.
+	if a.authDB != nil && mode == auth.AddonModeNamedUser {
+		g.AccessRevoker = addonAccessRevoker{db: a.authDB, stop: a.stopUserAddon}
+	}
 	g.HostSettings = a.addonHostSettings
 	g.Credentials = credentialSource{a}
 	g.HostSettingsAdmin = func(ctx context.Context, actor contract.Actor) error {
@@ -548,7 +564,8 @@ func (a *Application) startAddonGateway() error {
 	p := policy.New(store, policy.Options{
 		Revalidate:      g.Revalidate,
 		Account:         account,
-		CreateAuthority: addonCreateAuthority(a.addonManager, g.Revalidate),
+		CreateAuthority: addonCreateAuthority(a.addonManager, g.Revalidate, access),
+		Access:          access,
 		Proposals:       broker,
 	})
 	broker.Attach(p)
@@ -618,7 +635,13 @@ func (a *Application) startAddonGateway() error {
 		return errors.Join(e, addons.ErrRecoveryRequired)
 	}
 	resourceOpts := resources.Options{Policy: p, Broker: broker, Users: auth.NewAddonUsers(a.authDB), Selections: selections, BackingConfirmed: confirmed, Limits: contract.DefaultLimits()}
+	if a.authDB != nil {
+		resourceOpts.Access = func(ctx context.Context, userID, addonID string) error {
+			return auth.AddonAllowedUser(ctx, a.authDB, userID, addonID)
+		}
+	}
 	if a.addonManager != nil {
+		g.BlockedShares = addonBlockedShares(p.RefusedShares, a.addonManager.EnabledApps, auth.NewAddonUsers(a.authDB).Lookup)
 		resourceOpts.Runtime, resourceOpts.Capabilities, resourceOpts.Tools = a.addonManager, a.addonManager, a.addonManager
 	}
 	manage := resources.New(resourceOpts)
@@ -674,6 +697,7 @@ func (a *Application) startAddonGateway() error {
 			Policy:  p,
 			Runtime: a.addonManager,
 			Addon:   artifactAddonState(a.addonManager),
+			Access:  access,
 			Limits:  artifacts.DefaultLimits().WithExpiry(cfg.ArtifactExpiry),
 		})
 		if e != nil {
@@ -1622,6 +1646,9 @@ func (c credentialSource) answer(addonID string, grant studio.CredentialGrant, e
 		}
 	}
 	switch {
+	case errors.Is(err, connectors.ErrForbidden):
+		// The answer of an unknown add-on.
+		return gateway.CredentialGrant{}, gateway.ErrForbidden
 	case err == nil:
 		return gateway.CredentialGrant{Credential: grant.Secret, ResourceKey: grant.Resource.Key, ResourceID: grant.Resource.ID, WriteMode: grant.WriteMode,
 			GrantedScopes: grant.Scopes, Version: grant.Version, BindingID: grant.BindingID, BindingName: grant.BindingName, Hold: sharedHold(grant.Hold)}, nil

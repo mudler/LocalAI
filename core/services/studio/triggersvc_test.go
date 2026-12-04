@@ -40,6 +40,8 @@ func (c *tclock) Advance(d time.Duration) {
 
 // shared is what two frontends of one cluster share: every store.
 type shared struct {
+	// opts changes the options of the trigger host, when set.
+	opts  func(*studio.TriggerOptions)
 	chats store.Store
 	files *files.Service
 	// transfers is the table of file handles over the blob store of files: the
@@ -69,6 +71,12 @@ func newShared() *shared {
 	}
 }
 
+// withWatches lets the specs of other suites give the trigger host of a
+// shared rig sources and an add-on check.
+func (sh *shared) withWatches(gate *sourceGate) {
+	sh.opts = func(o *studio.TriggerOptions) { o.Sources, o.Access = twoSources, gate.check }
+}
+
 type trigRig struct {
 	sh    *shared
 	svc   *studio.Service
@@ -94,6 +102,9 @@ func (sh *shared) rig(script func(workspace.Actor, string) []studiotest.ToolStep
 		}
 	})
 	o.Store, o.Clock = sh.trg, sh.clock.Now
+	if sh.opts != nil {
+		sh.opts(&o)
+	}
 	if o.Tick == 0 {
 		o.Tick = time.Hour // tests call Pass
 	}

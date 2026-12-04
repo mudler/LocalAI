@@ -39,7 +39,12 @@ type commandRig struct {
 }
 
 func newCommandRig(opts ...func(*studio.Deps)) *commandRig {
-	r := &commandRig{ctx: context.Background(), f: newFiles(), home: session.HomePath(alice), fx: &fakeHostExec{}}
+	return newCommandRigOn(newFiles(), opts...)
+}
+
+// newCommandRigOn is newCommandRig on the files service f.
+func newCommandRigOn(f *files.Service, opts ...func(*studio.Deps)) *commandRig {
+	r := &commandRig{ctx: context.Background(), f: f, home: session.HomePath(alice), fx: &fakeHostExec{}}
 	ag, err := agents.NewJSON("")
 	Expect(err).NotTo(HaveOccurred())
 	r.svc, r.h = newToolService(runBash, append([]func(*studio.Deps){func(d *studio.Deps) {

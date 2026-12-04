@@ -40,7 +40,10 @@ type live struct {
 	// mixed is set when two requests share the operation ID with different
 	// bindings. Neither chat can be trusted, so the entry is not live.
 	mixed bool
-	n     int
+	// revoked is set when the actor lost the add-on (EndActor) while the
+	// request ran. The entry is then not live, and cannot be leased.
+	revoked bool
+	n       int
 	// lease keeps the entry live after its request ended, for the background
 	// job the request started (see Lease). Nil for an ordinary request.
 	lease *jobLease
@@ -235,7 +238,7 @@ func (f *InFlight) find(addonID, operationID string) found {
 		return found{}
 	}
 	r := found{known: true, page: e.mark.page}
-	if e.mixed {
+	if e.mixed || e.revoked {
 		return r
 	}
 	now := time.Now()
@@ -295,7 +298,7 @@ func (f *InFlight) leaseLocked(addonID, operationID, incarnation, job string, un
 	n := f.liveLeasesLocked(addonID, now) + f.reserved[addonID]
 	e := f.entries[key(addonID, operationID)]
 	switch {
-	case e == nil || e.n <= 0 || e.mixed || e.observation != nil || e.delivery:
+	case e == nil || e.n <= 0 || e.mixed || e.revoked || e.observation != nil || e.delivery:
 		return errors.New("no request runs under this operation")
 	case e.incarnation != incarnation:
 		return errors.New("another incarnation")
@@ -369,6 +372,29 @@ func (f *InFlight) EndLease(addonID, incarnation, job string) {
 				delete(f.entries, k)
 			}
 		}
+	}
+}
+
+// EndActor ends the job leases of the user for the add-on, and takes the
+// authority of the user's requests of the add-on that still run away: the
+// user may no longer use the add-on. The leases and requests of other users,
+// and of other add-ons, stay.
+func (f *InFlight) EndActor(addonID, userID string) {
+	if addonID == "" || userID == "" {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for k, e := range f.entries {
+		if e.env.Request.AddonID != addonID || e.env.Authority.Actor.UserID != userID {
+			continue
+		}
+		e.lease = nil
+		if e.n <= 0 {
+			delete(f.entries, k)
+			continue
+		}
+		e.revoked = true
 	}
 }
 

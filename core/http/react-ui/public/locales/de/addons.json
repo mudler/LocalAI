@@ -1462,5 +1462,12 @@
       "off": "Diese Verbindung ist aus: Nachrichten warten, bis du sie einschaltest.",
       "noChat": "Diese Verbindung hat noch keinen Chat für Benachrichtigungen: lege einen fest, bevor das Add-on dir schreiben kann."
     }
+  },
+  "blocked": {
+    "label": "Mit dir in Add-ons geteilt, die du nicht nutzen kannst",
+    "shared_one": "{{count}} Element wurde von {{owner}} mit dir geteilt.",
+    "shared_other": "{{count}} Elemente wurden von {{owner}} mit dir geteilt.",
+    "someone": "einer anderen Person",
+    "fix": "Du hast keinen Zugriff auf dieses Add-on; frage einen Administrator."
   }
 }

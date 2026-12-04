@@ -1462,5 +1462,12 @@
       "off": "This connection is off: messages wait until you turn it on.",
       "noChat": "This connection has no chat for notifications yet: set one before the add-on can message you."
     }
+  },
+  "blocked": {
+    "label": "Shared with you in add-ons you cannot use",
+    "shared_one": "{{owner}} shared {{count}} item with you.",
+    "shared_other": "{{owner}} shared {{count}} items with you.",
+    "someone": "Someone",
+    "fix": "You do not have access to this add-on; ask an administrator."
   }
 }

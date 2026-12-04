@@ -2,6 +2,7 @@
 package application
 
 import (
+	"context"
 	"path/filepath"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 
 var _ = Describe("who is an administrator for a System add-on operation", func() {
 	owner := contract.Actor{UserID: "local-owner", CredentialID: "local-owner", Mode: "local-owner"}
+	ctx := context.Background()
 
 	// With sign-in off there are no accounts: every request is the one local
 	// owner of the install, who is its administrator.
@@ -61,6 +63,32 @@ var _ = Describe("who is an administrator for a System add-on operation", func()
 		Expect(as("admin", "session:s-old")).To(BeFalse(), "an expired session")
 		// The local owner of a deployment that has accounts names none of them.
 		Expect(addonSystemAdminCheck(db, auth.AddonModeLocalOwner)(owner)).To(BeFalse())
+	})
+
+	// A System call from an add-on page passes the per-user add-on check first.
+	// Whoever may run the operation is an administrator, and an administrator
+	// may use every add-on, whatever the allowlist says.
+	It("never refuses the add-on to an actor it trusts", func() {
+		Expect(auth.NewAddonAccess(nil, auth.AddonModeLocalOwner)(ctx, owner, "any-addon")).To(Succeed())
+
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "auth.db")), &gorm.Config{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(db.AutoMigrate(&auth.User{}, &auth.Session{}, &auth.UserPermission{})).To(Succeed())
+		for id, role := range map[string]string{"admin": auth.RoleAdmin, "user": auth.RoleUser} {
+			Expect(db.Create(&auth.User{ID: id, Email: id + "@example.com", Role: role, Status: auth.StatusActive}).Error).To(Succeed())
+			Expect(db.Create(&auth.Session{ID: "s-" + id, UserID: id, ExpiresAt: time.Now().Add(time.Hour)}).Error).To(Succeed())
+			// An allowlist that is on and names no add-on.
+			_, _, err := auth.UpdateAddonAllowlist(db, id, auth.AddonAllowlist{Enabled: true})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		system := addonSystemAdminCheck(db, auth.AddonModeNamedUser)
+		access := auth.NewAddonAccess(db, auth.AddonModeNamedUser)
+		admin := contract.Actor{UserID: "admin", CredentialID: "session:s-admin", Mode: "named-user"}
+		Expect(system(admin)).To(BeTrue())
+		Expect(access(ctx, admin, "any-addon")).To(Succeed())
+		user := contract.Actor{UserID: "user", CredentialID: "session:s-user", Mode: "named-user"}
+		Expect(system(user)).To(BeFalse())
+		Expect(auth.IsAddonDenied(access(ctx, user, "any-addon"))).To(BeTrue())
 	})
 
 	DescribeTable("a deployment of more than one node",

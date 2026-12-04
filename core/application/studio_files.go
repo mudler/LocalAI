@@ -123,7 +123,7 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 		}
 		return stop("workspace index", err, "Files are off: the workspace could not be started.")
 	}
-	f := files.New(ws, files.WithBlobs(blobs), files.WithMaxFileSize(a.studioUploadLimit()))
+	f := files.New(ws, files.WithBlobs(blobs), files.WithMaxFileSize(a.studioUploadLimit()), files.WithAddonAccess(a.studioFilesAddonAccess()))
 	if err := f.EnsureShared(context.Background()); err != nil {
 		if closer != nil {
 			_ = closer.Close()
@@ -238,7 +238,8 @@ func addonSkillSync(f *files.Service) addons.SkillSync {
 // application itself.
 func (a *Application) openWorkspaceIndex(root string, blobs blob.Store) (workspace.Store, io.Closer, error) {
 	if a.authDB != nil {
-		ws, err := gormstore.New(a.authDB, blobs, gormstore.Options{Admin: files.AdminPrincipal, MaxFileSize: studioMaxFileSize, AcceptBlobBackend: a.applicationConfig.Distributed.StorageAcceptBlobBackend})
+		ws, err := gormstore.New(a.authDB, blobs, gormstore.Options{Admin: files.AdminPrincipal, MaxFileSize: studioMaxFileSize, AcceptBlobBackend: a.applicationConfig.Distributed.StorageAcceptBlobBackend,
+			Gate: files.AddonSkillsGate(a.studioFilesAddonAccess())})
 		if err != nil {
 			return nil, nil, err
 		}

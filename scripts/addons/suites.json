@@ -1951,9 +1951,20 @@
       "tells an administrator and nobody else",
       "says nothing without a holder, or where nothing keeps the state",
       "reads the setup page of the installed manifest",
+      "summarises the installed addons for administration, disabled ones included",
+      "keeps every add-on when no check is set",
+      "hides a refused add-on and answers for it as for an unknown one",
+      "gives a refused add-on the answer of an unknown one while recovery is required",
+      "asks the check on every call",
+      "hides a required add-on from a user it refuses, and tells only an administrator that it is required",
+      "gives a user no setup page, also of an add-on the user may not use",
+      "is unavailable, never allowed, when the check cannot answer for one add-on",
+      "names every enabled add-on for the host, whoever may use it, and no disabled one",
       "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
       "catches an ID, a declared event type and the shape of a new event type, and nothing else",
       "treats tests and fixtures as out of scope",
+      "reads the access of the reader once for the whole list, and again on the next call",
+      "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
       "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
       "deletes at reconcile the records of add-ons that are not installed"
     ],
@@ -2567,6 +2578,24 @@
           "stamps the installed key on an edit and drops the hosts of another",
           "reaches a forwarding frontend whole",
           "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
+          "refuses Dispatch of a blocked add-on like an unknown one, before anything is looked up",
+          "refuses Act of a blocked add-on like an unknown one, and never runs the tool",
+          "refuses a call from an add-on page of a blocked add-on like any other call",
+          "is unavailable, not forbidden and not allowed, when the check cannot answer",
+          "asks again on every call",
+          "does not ask for a call that names no add-on",
+          "is checked by the owner, not by the frontend that forwards the call",
+          "names every gateway method that takes or carries an actor",
+          "names every function that asks the actor-less capability source",
+          "asks on the owner for a call that names an add-on, from either side",
+          "cancels on the owner the work of the user when a frontend saves",
+          "runs on the owner itself, with no forwarding",
+          "is for administrators only, checked on the owner",
+          "refuses a malformed call before anything is sent, and does nothing for no add-on",
+          "reports a revocation that failed on the owner, from either side",
+          "is unavailable on an owner without the revocation",
+          "reach a frontend with the list",
+          "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
           "shares custom sandbox profiles between frontends through the owner"
         ]
@@ -2796,6 +2825,9 @@
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
           "tells only an administrator about the setup page",
+          "leaves its pin out, keeps it stored and drops a new one",
+          "answers for its settings as for an unknown add-on",
+          "is unavailable on both when the list cannot be read",
           "are refused by dispatch and relay, which pages and scripts use",
           "pass the owner's gateway when the host sends them",
           "not JSON",
@@ -2853,6 +2885,7 @@
           "bare workspace",
           "similar prefix",
           "reads the host ceiling of connector files from the owner policy",
+          "binds only the execution providers of add-ons the user may use",
           "reads the custom sandbox profiles from the owner policy at each call"
         ],
         "focus": "execution binding owner resolver|workspace operation declarations"
@@ -3355,7 +3388,31 @@
       "does not mark a chatFiles tool that no chat proposed",
       "does not mark a write tool without chatFiles",
       "keeps the proposing chat when a person confirms a held call later, in another chat",
-      "keeps the mark of a stored proposal across a restart of the broker"
+      "keeps the mark of a stored proposal across a restart of the broker",
+      "refuses a blocked add-on in Authorize and Admit like an unknown resource, and runs nothing",
+      "refuses AdmitAddon, Listing, Accessible and RoleOf for the blocked add-on",
+      "reads the check on every call, so a change holds from the next call",
+      "is unavailable, never allowed and never forbidden, when the check cannot answer",
+      "leaves the kinds that are not add-ons alone",
+      "cancels nothing and refuses nothing when no check is installed",
+      "keeps the account check first: a stale account is refused before the add-on is asked",
+      "passes the cancellation of the caller through",
+      "refuses a proposal of the blocked add-on before it is previewed, and its confirmation after access is removed",
+      "leaves the proposals of a refused add-on out of the pending list and refuses them like unknown ones",
+      "refuses an execution status read of a refused add-on before its runtime is looked up",
+      "pending",
+      "applied",
+      "executing",
+      "outcome unknown",
+      "refuses to resolve a creation of a refused add-on before the add-on is asked anything",
+      "refused",
+      "store error",
+      "cancels the user's blocked add-on and resource runs and waits for them, and leaves another user's",
+      "refuses an add-on run that registered while the refusal was saved",
+      "reports a drain that does not end in the bound",
+      "refuses an empty user or add-on",
+      "lists a grant on a refused add-on, by add-on, with the owners, and nothing else",
+      "is unavailable when the access cannot be read"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -3383,6 +3440,17 @@
         "auth,nosqlite,purego_utp",
         "./core/http/endpoints/addons",
         "-ginkgo.json-report=../../../../.cache/addons/logs/proposals-http.json"
+      ],
+      [
+        "go",
+        "test",
+        "-count=1",
+        "-p",
+        "2",
+        "-tags",
+        "auth,nosqlite,purego_utp",
+        "./core/services/addons/resources",
+        "-ginkgo.json-report=../../../../.cache/addons/logs/proposals-resources.json"
       ]
     ],
     "report": ".cache/addons/logs/proposals.json",
@@ -3691,7 +3759,31 @@
           "does not mark a chatFiles tool that no chat proposed",
           "does not mark a write tool without chatFiles",
           "keeps the proposing chat when a person confirms a held call later, in another chat",
-          "keeps the mark of a stored proposal across a restart of the broker"
+          "keeps the mark of a stored proposal across a restart of the broker",
+          "refuses a blocked add-on in Authorize and Admit like an unknown resource, and runs nothing",
+          "refuses AdmitAddon, Listing, Accessible and RoleOf for the blocked add-on",
+          "reads the check on every call, so a change holds from the next call",
+          "is unavailable, never allowed and never forbidden, when the check cannot answer",
+          "leaves the kinds that are not add-ons alone",
+          "cancels nothing and refuses nothing when no check is installed",
+          "keeps the account check first: a stale account is refused before the add-on is asked",
+          "passes the cancellation of the caller through",
+          "refuses a proposal of the blocked add-on before it is previewed, and its confirmation after access is removed",
+          "leaves the proposals of a refused add-on out of the pending list and refuses them like unknown ones",
+          "refuses an execution status read of a refused add-on before its runtime is looked up",
+          "pending",
+          "applied",
+          "executing",
+          "outcome unknown",
+          "refuses to resolve a creation of a refused add-on before the add-on is asked anything",
+          "refused",
+          "store error",
+          "cancels the user's blocked add-on and resource runs and waits for them, and leaves another user's",
+          "refuses an add-on run that registered while the refusal was saved",
+          "reports a drain that does not end in the bound",
+          "refuses an empty user or add-on",
+          "lists a grant on a refused add-on, by add-on, with the owners, and nothing else",
+          "is unavailable when the access cannot be read"
         ]
       },
       {
@@ -3919,6 +4011,9 @@
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
           "tells only an administrator about the setup page",
+          "leaves its pin out, keeps it stored and drops a new one",
+          "answers for its settings as for an unknown add-on",
+          "is unavailable on both when the list cannot be read",
           "are refused by dispatch and relay, which pages and scripts use",
           "pass the owner's gateway when the host sends them",
           "not JSON",
@@ -3948,6 +4043,14 @@
           "an API key on a delete",
           "a cross-site delete",
           "answers 503 when the owner cannot say what the add-on asks for"
+        ]
+      },
+      {
+        "path": ".cache/addons/logs/proposals-resources.json",
+        "cases": [
+          "leaves out of an add-on resource's picker the people who may not use the add-on",
+          "is unavailable, and names nobody, when the access cannot be read",
+          "keeps them in the picker of a kind that is not an add-on"
         ]
       }
     ]
@@ -4030,7 +4133,10 @@
           "denies an output request whose arguments repeat a key and never opens the output",
           "reports an unavailable declaration source as unavailable and never opens the output",
           "shortens the lifetime and keeps the bounds consistent, and zero keeps the defaults",
-          "fails the artifact with a fixed reason that says it was refused, not that the add-on is down"
+          "fails the artifact with a fixed reason that says it was refused, not that the add-on is down",
+          "answers a refused add-on like an unknown artifact, in status and download, on every call",
+          "does not tell a refused user that a transfer is still running",
+          "does not cancel or describe a result of a refused add-on"
         ]
       },
       {
@@ -4335,6 +4441,24 @@
           "records who confirmed it in the audit",
           "reaches a forwarding frontend whole",
           "answers 404 not_found for an uploaded file that is gone, not an unavailable owner",
+          "names every gateway method that takes or carries an actor",
+          "names every function that asks the actor-less capability source",
+          "refuses Dispatch of a blocked add-on like an unknown one, before anything is looked up",
+          "refuses Act of a blocked add-on like an unknown one, and never runs the tool",
+          "refuses a call from an add-on page of a blocked add-on like any other call",
+          "is unavailable, not forbidden and not allowed, when the check cannot answer",
+          "asks again on every call",
+          "does not ask for a call that names no add-on",
+          "is checked by the owner, not by the frontend that forwards the call",
+          "asks on the owner for a call that names an add-on, from either side",
+          "cancels on the owner the work of the user when a frontend saves",
+          "runs on the owner itself, with no forwarding",
+          "is for administrators only, checked on the owner",
+          "refuses a malformed call before anything is sent, and does nothing for no add-on",
+          "reports a revocation that failed on the owner, from either side",
+          "is unavailable on an owner without the revocation",
+          "reach a frontend with the list",
+          "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
           "shares custom sandbox profiles between frontends through the owner"
         ]
@@ -4564,6 +4688,9 @@
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
           "tells only an administrator about the setup page",
+          "leaves its pin out, keeps it stored and drops a new one",
+          "answers for its settings as for an unknown add-on",
+          "is unavailable on both when the list cannot be read",
           "are refused by dispatch and relay, which pages and scripts use",
           "pass the owner's gateway when the host sends them",
           "a tool call",
@@ -4924,9 +5051,20 @@
           "tells an administrator and nobody else",
           "says nothing without a holder, or where nothing keeps the state",
           "reads the setup page of the installed manifest",
+          "keeps every add-on when no check is set",
+          "hides a refused add-on and answers for it as for an unknown one",
+          "gives a refused add-on the answer of an unknown one while recovery is required",
+          "asks the check on every call",
+          "hides a required add-on from a user it refuses, and tells only an administrator that it is required",
+          "gives a user no setup page, also of an add-on the user may not use",
+          "is unavailable, never allowed, when the check cannot answer for one add-on",
+          "summarises the installed addons for administration, disabled ones included",
+          "names every enabled add-on for the host, whoever may use it, and no disabled one",
           "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
           "catches an ID, a declared event type and the shape of a new event type, and nothing else",
           "treats tests and fixtures as out of scope",
+          "reads the access of the reader once for the whole list, and again on the next call",
+          "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
           "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
           "deletes at reconcile the records of add-ons that are not installed"
         ]
@@ -5325,6 +5463,9 @@
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
           "tells only an administrator about the setup page",
+          "leaves its pin out, keeps it stored and drops a new one",
+          "answers for its settings as for an unknown add-on",
+          "is unavailable on both when the list cannot be read",
           "are refused by dispatch and relay, which pages and scripts use",
           "pass the owner's gateway when the host sends them",
           "shows what the add-on asks for and the caller's connections, with nothing chosen",
@@ -7643,6 +7784,9 @@
       "keeps the chat-files mark of a call that the runtime client records",
       "makes an entry mixed when a page call and a chat-files call share the ID",
       "refuses the apply of a chat's write tool, with or without a page mark",
+      "ends the leases of the user for the add-on and leaves the others",
+      "takes the authority of the user's running request away, and its lease too",
+      "does nothing for an empty user or add-on",
       "gives an event emitted in a call the chain of reactions the host recorded for it",
       "lets an add-on that handles a delivered event report under it, one hop further, and do nothing else",
       "does not take a request whose operation ID another chain shares",
@@ -7784,5 +7928,35 @@
       "gives the backends that need a key from a signed file approved with all its operations and the key typed in its setup page"
     ],
     "report": ".cache/addons/logs/distribution-acceptance.json"
+  },
+  "access-acceptance": {
+    "kind": "ginkgo",
+    "commands": [
+      [
+        "go",
+        "test",
+        "-count=1",
+        "-p",
+        "2",
+        "-tags",
+        "auth,nosqlite,purego_utp",
+        "./tests/addons/access",
+        "-ginkgo.json-report=../../../.cache/addons/logs/access-acceptance.json"
+      ]
+    ],
+    "cases": [
+      "shows a person on Only [a] no trace of b in any listing, on the owner and on a frontend",
+      "shows a person on Only [] none and the administrator and a person on All both",
+      "keeps model search an administrator's surface: the administrator sees both sources, a person neither",
+      "offers the tools of b to no /v1/chat/completions request of a person who may not use b",
+      "answers a direct request about b as one about an add-on that is not installed",
+      "checks a workflow step on b as one on an add-on that is not installed",
+      "does not let a chat of a person on Only [a] call b, and the turn ends cleanly",
+      "runs a saved agent that names an add-on that is now refused, without it and without an error",
+      "keeps the automations and workflow steps of a person from reaching b once it is refused",
+      "keeps the add-on feature as the outer gate for connectors",
+      "lists every installed add-on with its title to the administrator who chooses a person's add-ons, on the owner and on a frontend"
+    ],
+    "report": ".cache/addons/logs/access-acceptance.json"
   }
 }

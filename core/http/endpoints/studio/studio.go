@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/sse"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/files"
@@ -197,6 +198,9 @@ var chatRules = []errRule{
 	verbatim(http.StatusBadRequest, typeInvalid, "studio: ", session.ErrInvalidDock),
 	verbatim(http.StatusConflict, typeConflict, "", studiosvc.ErrDockNotAllowed),
 	fixed(http.StatusNotFound, typeNotFound, "project not found", projects.ErrNotFound),
+	// A check that cannot answer now, such as the add-on access of the owner
+	// of a chosen connection: the choice is not bad, it is not readable.
+	fixed(http.StatusServiceUnavailable, typeServerError, "this cannot be checked now; try again later", gateway.ErrUnavailable),
 }
 
 // failFor maps a service error to a response.

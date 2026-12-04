@@ -43,7 +43,7 @@ func requestLanguage(c echo.Context) string {
 
 // WatchSources lists the add-ons whose events a watch can take.
 // @Summary List the add-ons a watch can watch.
-// @Description An add-on that reports changes (a calendar, say) declares its event types. A watch takes one of these sources and keeps reminders for its items. The list is empty when no installed add-on reports changes. lang (or Accept-Language) chooses the language of the labels.
+// @Description An add-on that reports changes (a calendar, say) declares its event types. A watch takes one of these sources and keeps reminders for its items. The list leaves out the add-ons that you may not use, and is empty when none is left. lang (or Accept-Language) chooses the language of the labels.
 // @Tags chats
 // @Param lang query string false "language of the labels"
 // @Success 200 {object} schema.ChatsWatchSources "The sources"

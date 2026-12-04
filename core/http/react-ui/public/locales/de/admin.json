@@ -291,7 +291,52 @@
       "followsDefault": "Dieser Benutzer folgt dem Standard.",
       "explicit": "Für diesen Benutzer festgelegt: Eine Änderung des Standards gilt nicht.",
       "useDefault": "Standard verwenden",
-      "useDefaultFor": "Standard für {{feature}} verwenden"
+      "useDefaultFor": "Standard für {{feature}} verwenden",
+      "close": "Schließen",
+      "savedWarning": "Gespeichert, aber nicht alles wurde abgeschlossen",
+      "adminTitle": "Add-ons und Modelle",
+      "adminNote": "Administratoren können jedes Add-on und jedes Modell nutzen.",
+      "addons": {
+        "title": "Add-ons",
+        "access": "Zugriff auf Add-ons",
+        "all": "Alle Add-ons",
+        "only": "Nur diese",
+        "allHint": "Jedes installierte Add-on, auch später installierte.",
+        "onlyHint": "Neue Add-ons sind erst enthalten, wenn du sie hinzufügst.",
+        "empty": "Keine Add-ons ausgewählt. {{name}} kann kein Add-on nutzen.",
+        "add": "Add-on hinzufügen",
+        "search": "Add-ons suchen",
+        "noMatch": "Kein passendes Add-on",
+        "selected": "Ausgewählte Add-ons",
+        "none": "Keine Add-ons installiert.",
+        "off": "Aktiviere {{feature}} unter den Funktionen, um sie auszuwählen.",
+        "unavailable": "Die installierten Add-ons konnten nicht gelesen werden. Deine aktuelle Auswahl bleibt erhalten."
+      },
+      "models": {
+        "title": "Modelle",
+        "access": "Zugriff auf Modelle",
+        "all": "Alle Modelle",
+        "only": "Nur diese",
+        "allHint": "Jedes installierte Modell, auch später installierte.",
+        "onlyHint": "Neue Modelle sind erst enthalten, wenn du sie hinzufügst.",
+        "empty": "Keine Modelle ausgewählt. {{name}} kann kein Modell nutzen.",
+        "add": "Modell hinzufügen",
+        "search": "Modelle suchen",
+        "noMatch": "Kein passendes Modell",
+        "selected": "Ausgewählte Modelle",
+        "none": "Keine Modelle installiert."
+      },
+      "save": "Zugriff speichern",
+      "saving": "Wird gespeichert…",
+      "partial": "Nur ein Teil wurde gespeichert. Gespeichert: {{saved}}.",
+      "step": {
+        "features": "Funktionen",
+        "models": "Modelle",
+        "addons": "Add-ons",
+        "someLimits": "einige Limits"
+      },
+      "warnedNote": "Erneutes Speichern beendet diese Arbeit nicht.",
+      "savedStillWarned": "Zugriff gespeichert. Die Warnung oben gilt weiterhin."
     },
     "empty": {
       "title": "Noch keine Benutzer",

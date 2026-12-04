@@ -291,7 +291,52 @@
       "followsDefault": "Pengguna ini mengikuti bawaan.",
       "explicit": "Diatur untuk pengguna ini: perubahan bawaan tidak berlaku.",
       "useDefault": "Gunakan bawaan",
-      "useDefaultFor": "Gunakan bawaan untuk {{feature}}"
+      "useDefaultFor": "Gunakan bawaan untuk {{feature}}",
+      "close": "Tutup",
+      "savedWarning": "Tersimpan, tetapi tidak semuanya selesai",
+      "adminTitle": "Add-on dan model",
+      "adminNote": "Administrator dapat menggunakan semua add-on dan semua model.",
+      "addons": {
+        "title": "Add-on",
+        "access": "Akses add-on",
+        "all": "Semua add-on",
+        "only": "Hanya ini",
+        "allHint": "Semua add-on terpasang, termasuk yang dipasang kemudian.",
+        "onlyHint": "Add-on baru tidak disertakan sampai Anda menambahkannya.",
+        "empty": "Tidak ada add-on dipilih. {{name}} tidak dapat menggunakan add-on apa pun.",
+        "add": "Tambah add-on",
+        "search": "Cari add-on",
+        "noMatch": "Tidak ada add-on yang cocok",
+        "selected": "Add-on terpilih",
+        "none": "Tidak ada add-on terpasang.",
+        "off": "Aktifkan {{feature}} di bagian fitur untuk memilih.",
+        "unavailable": "Add-on terpasang tidak dapat dibaca. Pilihan Anda saat ini dipertahankan."
+      },
+      "models": {
+        "title": "Model",
+        "access": "Akses model",
+        "all": "Semua model",
+        "only": "Hanya ini",
+        "allHint": "Semua model terpasang, termasuk yang dipasang kemudian.",
+        "onlyHint": "Model baru tidak disertakan sampai Anda menambahkannya.",
+        "empty": "Tidak ada model dipilih. {{name}} tidak dapat menggunakan model apa pun.",
+        "add": "Tambah model",
+        "search": "Cari model",
+        "noMatch": "Tidak ada model yang cocok",
+        "selected": "Model terpilih",
+        "none": "Tidak ada model terpasang."
+      },
+      "save": "Simpan akses",
+      "saving": "Menyimpan…",
+      "partial": "Hanya sebagian yang tersimpan. Tersimpan: {{saved}}.",
+      "step": {
+        "features": "fitur",
+        "models": "model",
+        "addons": "add-on",
+        "someLimits": "sebagian batas"
+      },
+      "warnedNote": "Menyimpan lagi tidak menghentikan pekerjaan itu.",
+      "savedStillWarned": "Akses tersimpan. Peringatan di atas masih berlaku."
     },
     "empty": {
       "title": "Belum ada pengguna",

@@ -291,7 +291,52 @@
       "followsDefault": "Este usuário segue o padrão.",
       "explicit": "Definido para este usuário: uma mudança do padrão não se aplica.",
       "useDefault": "Usar o padrão",
-      "useDefaultFor": "Usar o padrão para {{feature}}"
+      "useDefaultFor": "Usar o padrão para {{feature}}",
+      "close": "Fechar",
+      "savedWarning": "Salvo, mas nem tudo foi concluído",
+      "adminTitle": "Complementos e modelos",
+      "adminNote": "Administradores podem usar todos os complementos e todos os modelos.",
+      "addons": {
+        "title": "Complementos",
+        "access": "Acesso a complementos",
+        "all": "Todos os complementos",
+        "only": "Somente estes",
+        "allHint": "Todos os complementos instalados, inclusive os instalados depois.",
+        "onlyHint": "Novos complementos só são incluídos quando você os adiciona.",
+        "empty": "Nenhum complemento selecionado. {{name}} não pode usar nenhum complemento.",
+        "add": "Adicionar complemento",
+        "search": "Buscar complementos",
+        "noMatch": "Nenhum complemento corresponde",
+        "selected": "Complementos selecionados",
+        "none": "Nenhum complemento instalado.",
+        "off": "Ative {{feature}} nos recursos para escolher quais.",
+        "unavailable": "Não foi possível ler os complementos instalados. A escolha atual é mantida."
+      },
+      "models": {
+        "title": "Modelos",
+        "access": "Acesso a modelos",
+        "all": "Todos os modelos",
+        "only": "Somente estes",
+        "allHint": "Todos os modelos instalados, inclusive os instalados depois.",
+        "onlyHint": "Novos modelos só são incluídos quando você os adiciona.",
+        "empty": "Nenhum modelo selecionado. {{name}} não pode usar nenhum modelo.",
+        "add": "Adicionar modelo",
+        "search": "Buscar modelos",
+        "noMatch": "Nenhum modelo corresponde",
+        "selected": "Modelos selecionados",
+        "none": "Nenhum modelo instalado."
+      },
+      "save": "Salvar acesso",
+      "saving": "Salvando…",
+      "partial": "Apenas parte foi salva. Salvo: {{saved}}.",
+      "step": {
+        "features": "recursos",
+        "models": "modelos",
+        "addons": "complementos",
+        "someLimits": "alguns limites"
+      },
+      "warnedNote": "Salvar novamente não interrompe esse trabalho.",
+      "savedStillWarned": "Acesso salvo. O aviso acima continua válido."
     },
     "empty": {
       "title": "Nenhum usuário ainda",

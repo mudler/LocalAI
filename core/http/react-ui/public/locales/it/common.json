@@ -212,6 +212,8 @@
     "loading": "Caricamento",
     "empty": "Ancora niente da scegliere",
     "noMatch": "Nessun risultato",
-    "clear": "Cancella"
+    "clear": "Cancella",
+    "removeNamed": "Rimuovi {{name}}",
+    "notInstalled": "Non installato"
   }
 }

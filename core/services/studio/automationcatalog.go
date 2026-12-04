@@ -51,7 +51,12 @@ func (h *Triggers) AutomationCatalog(ctx context.Context, user string) (Automati
 			return out, err
 		}
 		for _, s := range srcs {
-			out.Sources = append(out.Sources, h.withResources(ctx, user, h.withConnections(ctx, user, s)))
+			switch err := h.addonAccess(ctx, user, s.ID); {
+			case err == nil:
+				out.Sources = append(out.Sources, h.withResources(ctx, user, h.withConnections(ctx, user, s)))
+			case !errors.Is(err, connectors.ErrForbidden):
+				return AutomationCatalog{}, err
+			}
 		}
 	}
 	list, err := h.svc.Agents(ctx, user)
@@ -237,6 +242,13 @@ func (h *Triggers) catalogEvent(ctx context.Context, user, addonID, typ string) 
 	i := slices.IndexFunc(srcs, func(s CatalogSource) bool { return s.ID == addonID })
 	if i < 0 {
 		return none, false, false, nil
+	}
+	// A refused add-on is answered as one that is not installed.
+	switch err := h.addonAccess(ctx, user, addonID); {
+	case errors.Is(err, connectors.ErrForbidden):
+		return none, false, false, nil
+	case err != nil:
+		return none, false, false, err
 	}
 	d, ok := contract.Capabilities{Events: srcs[i].Events}.FindEvent(typ)
 	return d, true, ok, nil

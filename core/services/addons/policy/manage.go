@@ -4,7 +4,9 @@ package policy
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"time"
 
@@ -33,7 +35,7 @@ type ResourceView struct {
 // in ID order, with the actor's own role. Resources of other people that are
 // not shared with the actor are never part of the answer.
 func (p *Policy) Listing(ctx context.Context, actor contract.Actor, addonID string) ([]ResourceView, error) {
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, addonID); err != nil {
 		return nil, err
 	}
 	p.store.mu.Lock()
@@ -61,7 +63,7 @@ func (p *Policy) Listing(ctx context.Context, actor contract.Actor, addonID stri
 // does not exist, is pending or deleting, or is not the actor's to see is
 // ErrForbidden: the same answer for all of them.
 func (p *Policy) RoleOf(ctx context.Context, actor contract.Actor, key ResourceKey) (Role, error) {
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, key.AddonID); err != nil {
 		return "", err
 	}
 	r, ok := p.store.get(key.ResourceID)
@@ -191,6 +193,66 @@ func (p *Policy) ListingKind(ctx context.Context, actor contract.Actor, kind str
 	return out, nil
 }
 
+// RefusedShare is what other people shared with an actor in one add-on the
+// actor may not use.
+type RefusedShare struct {
+	AddonID string
+	// Count is the number of resources shared with the actor.
+	Count int
+	// Owners are the immutable user IDs of their owners, sorted. A caller
+	// shows a display name, never the identifier.
+	Owners []string
+}
+
+// RefusedShares lists, by add-on, the grants of the actor on resources of the
+// add-ons the per-user check refuses, in add-on order. It reads the policy
+// store only and never calls an add-on. It names no resource.
+func (p *Policy) RefusedShares(ctx context.Context, actor contract.Actor) ([]RefusedShare, error) {
+	if p.store.Mode() != ModeNamedUser {
+		return nil, nil
+	}
+	if err := p.current(ctx, actor); err != nil {
+		return nil, err
+	}
+	shared := p.sharedByAddon(actor.UserID)
+	var out []RefusedShare
+	// The check runs after the store lock is released.
+	for _, id := range slices.Sorted(maps.Keys(shared)) {
+		switch err := p.allowed(ctx, actor, id); {
+		case err == nil:
+		case errors.Is(err, ErrForbidden):
+			s := shared[id]
+			slices.Sort(s.Owners)
+			s.Owners = slices.Compact(s.Owners)
+			out = append(out, *s)
+		default:
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// sharedByAddon collects the active add-on resources that grant userID a role.
+func (p *Policy) sharedByAddon(userID string) map[string]*RefusedShare {
+	p.store.mu.Lock()
+	defer p.store.mu.Unlock()
+	out := map[string]*RefusedShare{}
+	for _, r := range p.store.doc.Resources {
+		id, addon := addonOf(r.Kind)
+		if !addon || r.State != stateActive || r.Owner == userID || r.Grants[userID] == "" {
+			continue
+		}
+		s, ok := out[id]
+		if !ok {
+			s = &RefusedShare{AddonID: id}
+			out[id] = s
+		}
+		s.Count++
+		s.Owners = append(s.Owners, r.Owner)
+	}
+	return out
+}
+
 var uiResourceID = regexp.MustCompile(`^r[0-9a-f]{31}$`)
 
 // CreateWithID is Create for a caller-derived resource ID, so that repeating
@@ -203,7 +265,7 @@ func (p *Policy) CreateWithID(ctx context.Context, actor contract.Actor, addonID
 	if create == nil || !uiResourceID.MatchString(id) || ref == "" || len(ref) > 128 || addonID == "" || len(addonID) > 256 || p.opts.CreateAuthority == nil {
 		return ResourceKey{}, ErrForbidden
 	}
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, addonID); err != nil {
 		return ResourceKey{}, err
 	}
 	if p.isHeld(addonID) {
@@ -316,7 +378,7 @@ func (p *Policy) BeginDelete(ctx context.Context, actor contract.Actor, key Reso
 	if op == "" || len(op) > 256 {
 		return ErrForbidden
 	}
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, key.AddonID); err != nil {
 		return err
 	}
 	g := p.gate(key.ResourceID)

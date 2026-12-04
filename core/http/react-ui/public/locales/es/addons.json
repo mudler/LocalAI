@@ -1462,5 +1462,12 @@
       "off": "Esta conexión está apagada: los mensajes esperan hasta que la enciendas.",
       "noChat": "Esta conexión aún no tiene un chat para notificaciones: configura uno antes de que el complemento pueda escribirte."
     }
+  },
+  "blocked": {
+    "label": "Compartido contigo en complementos que no puedes usar",
+    "shared_one": "{{owner}} compartió contigo {{count}} elemento.",
+    "shared_other": "{{owner}} compartió contigo {{count}} elementos.",
+    "someone": "Alguien",
+    "fix": "No tienes acceso a este complemento; pídeselo a un administrador."
   }
 }

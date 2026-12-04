@@ -220,7 +220,16 @@ const (
 	// proposalPending lists the caller's own pending proposals. It is
 	// read-only. The call's ID is the request's operation ID.
 	proposalPending = "pending"
+	// proposalWithdraw is the host taking back a proposal it has just stored.
+	// Only WithdrawProposal sends it, and no route calls that.
+	proposalWithdraw = "withdraw"
 )
+
+// proposalWithdrawer is a broker that can cancel the actor's own proposal
+// without the per-user add-on check and without describing it.
+type proposalWithdrawer interface {
+	Withdraw(ctx context.Context, actor contract.Actor, id string) error
+}
 
 // ProposalCall is the body a frontend forwards to the owner.
 type ProposalCall struct {
@@ -263,7 +272,7 @@ func (e *ProposalUnavailable) Unwrap() error { return ErrUnavailable }
 // stateChanging reports the proposal calls that can move a proposal. Get and
 // reconcile only look, so their outages stay plain unavailability.
 func (c ProposalCall) stateChanging() bool {
-	return c.Op == proposalPropose || c.Op == proposalConfirm || c.Op == proposalCancel || c.Op == proposalResolve
+	return c.Op == proposalPropose || c.Op == proposalConfirm || c.Op == proposalCancel || c.Op == proposalResolve || c.Op == proposalWithdraw
 }
 
 // proposalOutcome classifies a failed proposal call by the owner's state, the
@@ -311,6 +320,12 @@ func (g *Gateway) proposalLocal(ctx context.Context, a contract.Actor, request c
 		return g.Proposals.Confirm(ctx, a, call.ID, call.Digest)
 	case proposalCancel:
 		return g.Proposals.Cancel(ctx, a, call.ID)
+	case proposalWithdraw:
+		w, ok := g.Proposals.(proposalWithdrawer)
+		if !ok {
+			return Proposal{}, ErrUnavailable
+		}
+		return Proposal{}, w.Withdraw(ctx, a, call.ID)
 	case proposalGet:
 		return g.Proposals.Get(ctx, a, call.ID)
 	case proposalReconcile:
@@ -336,6 +351,15 @@ func (g *Gateway) ConfirmProposal(ctx context.Context, a contract.Actor, id, dig
 // CancelProposal withdraws a pending proposal.
 func (g *Gateway) CancelProposal(ctx context.Context, a contract.Actor, id string) (Proposal, error) {
 	return g.proposal(ctx, a, contract.Request{OperationID: id}, ProposalCall{Op: proposalCancel, ID: id})
+}
+
+// WithdrawProposal cancels a proposal that the host has just stored for the
+// actor and could not apply. It works when the per-user add-on check refuses or
+// cannot answer, so the proposal cannot be confirmed later. It returns nothing
+// about the proposal. It is for the tool adapter only: no route calls it.
+func (g *Gateway) WithdrawProposal(ctx context.Context, a contract.Actor, id string) error {
+	_, err := g.proposal(ctx, a, contract.Request{OperationID: id}, ProposalCall{Op: proposalWithdraw, ID: id})
+	return err
 }
 
 // GetProposal reads a stored proposal of the actor.
@@ -442,7 +466,7 @@ func uncertainProposal(call ProposalCall, id string) error {
 	switch call.Op {
 	case proposalConfirm:
 		return &OutcomeUnknown{OperationID: id}
-	case proposalPropose, proposalCancel, proposalResolve:
+	case proposalPropose, proposalCancel, proposalResolve, proposalWithdraw:
 		return &ProposalUnavailable{ProposalID: id}
 	}
 	return ErrUnavailable

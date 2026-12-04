@@ -1986,7 +1986,7 @@ test-e2e-p2p:
 ## build (UI server, mock backend, browser). ADDON_SUITES picks the ones to run;
 ## `packaging` is left out because addons-package.yml runs it.
 ## Prepare first with: sh scripts/addons/prepare.sh --prepare, then --integration
-ADDON_SUITES?=prerequisites contracts catalog packages lifecycle runtime gateway policy proposals artifacts apps gallery-ui esm-ui host-slots library-sources foundation-acceptance distribution-acceptance recovery updates tables-databases tables-schema tables-rows tables-tools tables-admin tables-ui tables-csv tables-acceptance
+ADDON_SUITES?=prerequisites contracts catalog packages lifecycle runtime gateway policy proposals artifacts apps gallery-ui esm-ui host-slots library-sources foundation-acceptance distribution-acceptance access-acceptance recovery updates tables-databases tables-schema tables-rows tables-tools tables-admin tables-ui tables-csv tables-acceptance
 ## Compare the Ginkgo case inventories of scripts/addons/suites.json with the
 ## specs in the code, without running them (a dry run that builds the tests).
 ## Fails and names every missing or stale case. addons-inventory-write fixes the

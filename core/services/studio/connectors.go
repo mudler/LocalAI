@@ -95,6 +95,10 @@ type ConnectorOptions struct {
 	// is stored. Nil: tokens are not checked. The application sets
 	// VerifyTokenWithMe; a test that fakes no platform leaves it nil.
 	VerifyToken func(ctx context.Context, b connectors.Binding, token string) error
+	// Access says whether a user may use an add-on now: nil means yes,
+	// connectors.ErrForbidden means no, any other error means it cannot tell.
+	// A nil Access allows everything, and AnonymousPrincipal is never asked.
+	Access func(ctx context.Context, principal, addonID string) error
 	// FileCeiling reads the host ceiling of a connector file from the owner
 	// policy, in bytes. Nil or zero: contract.DefaultFileCeilingBytes.
 	FileCeiling func(ctx context.Context) (int64, error)
@@ -419,6 +423,17 @@ poll:
 		if err != nil || !b.Enabled || b.CredentialsOnly() {
 			return
 		}
+		// Before the token and any call of the add-on. Sync starts the loop
+		// again, so it goes on once the owner may use the add-on again.
+		switch err := c.addonAllowed(ctx, b.Owner, b.AddonID); {
+		case errors.Is(err, connectors.ErrForbidden):
+			return
+		case err != nil:
+			c.log.Warn("studio: could not check the add-on of a connector", "binding", id, "error", err)
+			c.sleep(ctx, backoff)
+			backoff = min(backoff*2, time.Minute)
+			continue
+		}
 		token, err := c.openToken(ctx, b)
 		if err != nil {
 			c.disable(b, "its bot token cannot be read")
@@ -540,21 +555,62 @@ func (c *Connectors) optionsOf(ctx context.Context, b connectors.Binding) map[st
 
 // disable switches a binding off and tells its owner why.
 func (c *Connectors) disable(b connectors.Binding, why string) {
+	_ = c.switchOff(b, why, false)
+}
+
+// DisableFor switches off every binding of the user that the add-on serves,
+// the ones the user shares with other people too: a shared binding lends the
+// user's account, which the user may no longer use through the add-on. The
+// user is told for each binding. A binding that is off already stays as it is.
+// Nothing switches the bindings on again when the user gets the add-on back.
+func (c *Connectors) DisableFor(ctx context.Context, userID, addonID string) error {
+	if userID == "" || addonID == "" {
+		return errors.New("studio: switching off bindings needs a user and an add-on")
+	}
+	list, err := c.o.Store.ListBindings(ctx, userID)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, b := range list {
+		// Not filtered on the Enabled of this read: switchOff reads it again
+		// under the write lock, so a switch-on that wrote since is seen.
+		if b.AddonID != addonID {
+			continue
+		}
+		if err := c.switchOff(b, "your access to this add-on was removed", true); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	// The poll loops of the bindings stop at the next look.
+	c.Notify()
+	return errors.Join(errs...)
+}
+
+// switchOff is disable that also returns the error of the store. With
+// onlyChanged the owner is told only when this call switched the binding off.
+func (c *Connectors) switchOff(b connectors.Binding, why string, onlyChanged bool) error {
 	c.wmu.Lock()
 	cur, err := c.o.Store.GetBinding(context.Background(), b.ID)
+	changed := false
 	if err == nil && cur.Enabled {
 		cur.Enabled, cur.Updated = false, c.o.Clock().UTC()
 		err = c.o.Store.PutBinding(context.Background(), cur)
+		changed = err == nil
 	}
 	c.wmu.Unlock()
 	if err != nil {
 		c.log.Warn("studio: could not switch off a connector binding", "binding", b.ID, "error", err)
-		return
+		return err
+	}
+	if onlyChanged && !changed {
+		return nil
 	}
 	if c.svc.d.Notify != nil {
 		_, _ = c.svc.d.Notify.Add(context.Background(), notify.Notification{Principal: b.Owner, Kind: notify.KindNeedsAttention, Status: notify.StatusFailed, Source: notify.SourceConnector,
 			Title: b.Name + " was switched off", Body: "The connector was switched off because " + why + "."})
 	}
+	return nil
 }
 
 func (c *Connectors) sender(binding, id string) *senderState {
@@ -630,6 +686,9 @@ func (c *Connectors) Ingest(ctx context.Context, addonID string, in contract.Con
 	// A missing binding and another add-on's binding look the same to the caller.
 	if err != nil || b.AddonID != addonID || addonID == "" || !b.Enabled || b.CredentialsOnly() {
 		return connectors.ErrForbidden
+	}
+	if err := c.addonAllowed(ctx, b.Owner, b.AddonID); err != nil {
+		return err
 	}
 	m := in.ConnectorMessage
 	if m.Skip {

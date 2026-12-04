@@ -44,8 +44,11 @@ func (o stepOwner) Propose(context.Context, contract.Actor, contract.Request) (g
 func (o stepOwner) ConfirmProposal(context.Context, contract.Actor, string, string) (gateway.Proposal, error) {
 	return gateway.Proposal{ID: "p1", State: gateway.ProposalApplied, Receipt: &contract.Receipt{Result: contract.Result{Payload: o.receipt}}}, nil
 }
-func (o stepOwner) CancelProposal(context.Context, contract.Actor, string) (gateway.Proposal, error) {
-	return gateway.Proposal{}, nil
+
+// WithdrawProposal makes stepOwner an Applier (addontools.Applier), so that
+// the adapter applies a change at once.
+func (o stepOwner) WithdrawProposal(context.Context, contract.Actor, string) error {
+	return nil
 }
 
 var _ = Describe("the add-on call of a workflow step", func() {

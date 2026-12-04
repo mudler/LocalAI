@@ -505,6 +505,15 @@ func (g *Gateway) resourceLocal(ctx context.Context, a contract.Actor, request c
 	if g.Resources == nil {
 		return nil, ErrUnavailable
 	}
+	// A call that names its add-on is checked here, before the add-on is
+	// looked up, so its answer is the answer of an unknown add-on. A call that
+	// names a resource is checked by the policy with the resource's add-on.
+	// Clearing a selection takes nothing, as for an unknown add-on.
+	if call.Op != resourceSelClear {
+		if e := g.allowAddon(ctx, a, call.AddonID); e != nil {
+			return nil, e
+		}
+	}
 	switch call.Op {
 	case resourceList:
 		out, err = g.Resources.List(ctx, a, call.AddonID)

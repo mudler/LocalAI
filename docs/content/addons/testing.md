@@ -499,6 +499,30 @@ What it runs, and what is real:
 - **The setup page** is driven by the request that its page sends, not by a
   browser.
 
+## Access acceptance
+
+`sh scripts/addons/verify.sh access-acceptance` is the end-to-end check of
+per-user add-on access. It is part of the foundation gate. It runs the cluster
+of the foundation suite (one add-on owner and two frontends, with one account
+database) with two fixture add-ons, `a` and `b`, that each declare tools, a
+skill, an event and a connector kind, and two more that serve the memory and
+model-search provider slots. It asks each surface over HTTP, on the owner and
+on a frontend, as an administrator and as people with different lists:
+
+- the apps list, the chat tool list, `/v1/chat/completions` tool discovery,
+  the provider slots, the watch sources, the connector kinds, the skills, the
+  automation catalog and the model-search sources;
+- direct requests about `b` (dispatch, icon, per-user settings, skill, event
+  describe, watch and connector create), which must give the same answer as
+  for an add-on that is not installed;
+- a chat, a saved agent, a workflow check and a saved workflow that name `b`;
+- a person with the `connectors` feature and without the `addons` feature.
+
+The watch sources, the automation catalog, the workflow check and the add-on
+skills read the add-on manager or the file storage of the owner, so on the
+frontend of this cluster the suite checks only that they show nothing that is
+refused.
+
 ## Tables acceptance
 
 `sh scripts/addons/verify.sh tables-acceptance` is the end-to-end acceptance of the

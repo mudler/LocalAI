@@ -33,6 +33,33 @@ func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (
 		dir        bool
 	}
 	var items []item
+	// The gate is asked before the transaction (see gate.go), and only when a
+	// mount's folder holds the gated folder or lies inside it.
+	var gid int64
+	var shown map[string]bool
+	gated := false
+	if s.gated(v.Actor) {
+		g, err := s.gateID(ctx, s.db)
+		if err != nil {
+			return 0, err
+		}
+		for _, m := range v.Mounts {
+			if m.Mode < ModeRead {
+				continue
+			}
+			rel, err := s.relatesToGate(ctx, g, m.NodeID)
+			if err != nil {
+				return 0, err
+			}
+			if rel {
+				if gid, shown, gated, err = s.shownChildren(ctx, v.Actor); err != nil {
+					return 0, err
+				}
+				ctx = withGateAnswers(ctx, v.Actor.Principal, shown)
+				break
+			}
+		}
+	}
 	base, err := func() (int64, error) {
 		tx, err := s.db.BeginTx(ctx)
 		if err != nil {
@@ -73,7 +100,11 @@ func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (
 				if n.id == top.id {
 					continue
 				}
-				hp := filepath.Join(hostPath[n.parent], n.name)
+				parent, ok := hostPath[n.parent]
+				if !ok || (gated && n.parent == gid && !shown[n.name]) {
+					continue // a child the gate hides, or below one
+				}
+				hp := filepath.Join(parent, n.name)
 				hostPath[n.id] = hp
 				items = append(items, item{path: hp, blob: n.blob, dir: n.kind == KindDir})
 			}

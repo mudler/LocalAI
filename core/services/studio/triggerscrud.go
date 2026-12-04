@@ -98,6 +98,9 @@ type TriggerInput struct {
 	// Watch makes an event trigger a watch: its reminder rule. Nil on an
 	// update keeps the rule the watch has.
 	Watch *triggers.WatchRule
+	// keepSource builds a watch without asking whether it can take its source,
+	// for a change that only pauses a watch of a refused add-on.
+	keepSource bool
 }
 
 // newEventSecret makes the secret of an event trigger: 32 random bytes as
@@ -289,8 +292,10 @@ func (h *Triggers) build(ctx context.Context, owner string, in TriggerInput) (tr
 		w := *in.Watch
 		w.Types = slices.Clone(w.Types)
 		t.Watch = &w
-		if err := h.checkWatchSource(ctx, t); err != nil {
-			return t, err
+		if !in.keepSource {
+			if err := h.checkWatchSource(ctx, t); err != nil {
+				return t, err
+			}
 		}
 	}
 	acts, err := cleanActs(in.Acts)
@@ -455,6 +460,13 @@ func (h *Triggers) UpdateTrigger(ctx context.Context, user, id string, in Trigge
 	if old.DailyCap == 0 && in.DailyCap == old.EffectiveCap(h.o.Clock()) {
 		in.DailyCap = 0
 	}
+	// Pausing stays possible without the add-on. A change to another source
+	// goes on to the check of that source.
+	if !in.Enabled && old.IsWatch() && strings.TrimSpace(in.Source) == old.Source {
+		if refusal := h.checkWatchAccess(ctx, old); refusal != nil {
+			return h.pauseRefused(ctx, old, in, refusal)
+		}
+	}
 	t, err := h.build(ctx, old.Owner, in)
 	if err != nil {
 		return triggers.Trigger{}, err
@@ -535,6 +547,9 @@ func (h *Triggers) SetTriggerEnabled(ctx context.Context, user, id string, on bo
 		return triggers.Trigger{}, err
 	}
 	if on && !old.Enabled {
+		if err := h.checkWatchAccess(ctx, old); err != nil {
+			return triggers.Trigger{}, err
+		}
 		if err := h.checkProjectAvailable(ctx, old.Owner, old.AgentID); err != nil {
 			return triggers.Trigger{}, err
 		}
@@ -797,6 +812,9 @@ func (h *Triggers) confirm(ctx context.Context, user, id, tz string, mod func(*t
 	}
 	if err := t.Validate(); err != nil {
 		return triggers.Trigger{}, bad("%v", err)
+	}
+	if err := h.checkWatchAccess(ctx, t); err != nil {
+		return triggers.Trigger{}, err
 	}
 	if err := h.checkLiveConnection(ctx, t); err != nil {
 		return triggers.Trigger{}, err

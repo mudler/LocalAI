@@ -84,6 +84,10 @@ type TriggerOptions struct {
 	// Sources lists the add-ons whose events a watch can take. Nil: no
 	// add-ons, so no watch can be made.
 	Sources func(ctx context.Context) ([]WatchSource, error)
+	// Access says whether a user may use an add-on now, as
+	// ConnectorOptions.Access does. A watch passes neither the add-on policy
+	// nor the gateway, so its sources, its events and its runs ask here.
+	Access func(ctx context.Context, principal, addonID string) error
 	// Catalog lists the add-ons whose events can start an automation and
 	// whose tools a step may call. Nil: no add-ons.
 	Catalog func(ctx context.Context) ([]CatalogSource, error)
@@ -389,9 +393,9 @@ func (h *Triggers) start(ctx context.Context, t triggers.Trigger, run triggers.R
 	if err != nil && ctx.Err() != nil && !errors.As(err, &skip) {
 		return "", ctx.Err() // the host stops: the Runner puts the run back
 	}
-	// A run skipped for a capability that is off or a project that is not
-	// available is not told: it is an ordinary pause, not a failure.
-	if err != nil && !(errors.As(err, &skip) && (skip.Reason == reasonCapOff || skip.Reason == reasonProjectUnavailable)) {
+	// A run skipped for a capability that is off, a project that is not
+	// available or an add-on the owner may not use is not told: it is an ordinary pause, not a failure.
+	if err != nil && !(errors.As(err, &skip) && (skip.Reason == reasonCapOff || skip.Reason == reasonProjectUnavailable || refusedSource(skip.Reason))) {
 		h.tell(context.WithoutCancel(ctx), t, "", notify.KindRunFailed, notify.StatusFailed, t.Name+" did not run", err.Error())
 	}
 	return id, err
@@ -400,6 +404,9 @@ func (h *Triggers) start(ctx context.Context, t triggers.Trigger, run triggers.R
 func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run triggers.Run) (string, error) {
 	owner := t.Owner
 	if err := h.checkOwner(ctx, t); err != nil {
+		return "", err
+	}
+	if err := h.checkRunSource(ctx, t); err != nil {
 		return "", err
 	}
 	// A trigger that a connector chat proposed runs only while its capability

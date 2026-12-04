@@ -125,7 +125,9 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
       async read(signal) {
         const out = await call('/api/addons/apps', { signal })
         // `setup` is the setup page, which only administrators are told of.
-        return { apps: Array.isArray(out?.apps) ? out.apps : [], ...(out?.setup ? { setup: out.setup } : {}) }
+        // `blockedShares` is what was shared with this person in add-ons they
+        // may not use.
+        return { apps: Array.isArray(out?.apps) ? out.apps : [], ...(out?.setup ? { setup: out.setup } : {}), ...(Array.isArray(out?.blockedShares) && out.blockedShares.length > 0 ? { blockedShares: out.blockedShares } : {}) }
       },
       async start(id, { operationId, generation }, signal) {
         const out = await call(`/api/addons/apps/${encodeURIComponent(id)}/start`, { method: 'POST', body: { operationId, generation }, signal })

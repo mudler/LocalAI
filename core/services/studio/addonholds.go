@@ -454,6 +454,12 @@ func (c *Connectors) answerHold(ctx context.Context, b connectors.Binding, m con
 		}
 		if err := holds.CancelHeld(ctx, owner, p.Target); err != nil {
 			c.log.Warn("studio: could not cancel a held write", "proposal", p.ID, "error", err)
+			// The stored write still waits, so the hold does too.
+			if _, err := c.svc.changes.store.Settle(ctx, owner, p.ID, contract.ProposalDismissed, contract.ProposalPending, time.Time{}, 0); err != nil {
+				c.log.Warn("studio: could not reopen a held write", "proposal", p.ID, "error", err)
+			}
+			c.holdAudit(ctx, proposals.ActionRefuse, p, "cancel failed; "+detail)
+			return v.T("proposal.failed", "error", c.holdReason(v, "unavailable", 0)), true
 		}
 		c.holdAudit(ctx, proposals.ActionDismiss, p, detail)
 		c.recordHoldEvent(p, OutcomeCancelled, reasonChatCancelled, 0, m.SenderID)

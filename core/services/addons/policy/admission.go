@@ -41,8 +41,14 @@ type Options struct {
 	// CreateAuthority says whether the actor may create a resource for the addon.
 	// Without it no resource can be created.
 	CreateAuthority func(ctx context.Context, actor contract.Actor, addonID string) error
-	Proposals       ProposalInvalidator
-	DrainTimeout    time.Duration
+	// Access is the host's per-user add-on check: may this actor use this
+	// add-on now. It runs after Revalidate on every admission of an add-on
+	// resource or an add-on read, and never for the kinds that are not
+	// add-ons. A refusal is the denial of an unknown resource; an error that
+	// is not a refusal is unavailable. Without it every add-on passes.
+	Access       func(ctx context.Context, actor contract.Actor, addonID string) error
+	Proposals    ProposalInvalidator
+	DrainTimeout time.Duration
 	// MaxPendingPerUser, MaxResourcesPerUser and MaxResources bound the
 	// add-on resources of the store. MaxSharesPerUser and MaxShares bound the
 	// records of the kinds that are not add-ons (a shared agent, binding or
@@ -88,6 +94,9 @@ type Policy struct {
 	held map[string]int
 	// kinds are the registered kinds that are not add-ons, see RegisterKind.
 	kinds map[string]KindSpec
+	// addonGates list the runs of AdmitAddon by add-on, so CancelUser can
+	// stop them (see addonGate).
+	addonGates map[string]*gate
 	// afterAuthorize is a test seam of change.
 	afterAuthorize func()
 }
@@ -209,14 +218,39 @@ func (p *Policy) current(ctx context.Context, a contract.Actor) error {
 	return nil
 }
 
+// currentAddon is current for a call on one add-on: the account, then the
+// per-user add-on check. It reads the check on every call, so a change of the
+// user's add-ons holds from the next one.
+func (p *Policy) currentAddon(ctx context.Context, a contract.Actor, addonID string) error {
+	if err := p.current(ctx, a); err != nil {
+		return err
+	}
+	return p.allowed(ctx, a, addonID)
+}
+
+// allowed is the per-user add-on check alone, for a caller that has already
+// checked the account. Do not call it while a store lock is held.
+func (p *Policy) allowed(ctx context.Context, a contract.Actor, addonID string) error {
+	if p.opts.Access == nil {
+		return nil
+	}
+	if err := p.opts.Access(ctx, a, addonID); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return p.classify(err)
+	}
+	return nil
+}
+
 // currentKind is current for a resource of the kind. An add-on kind keeps the
 // add-on check, the add-ons feature included. Any other kind is checked with
 // the account check and the feature it names; a kind nobody registered is
 // checked like one that names none, and is then denied like a resource that
 // is not there.
 func (p *Policy) currentKind(ctx context.Context, a contract.Actor, kind string) error {
-	if _, addon := addonOf(kind); addon {
-		return p.current(ctx, a)
+	if id, addon := addonOf(kind); addon {
+		return p.currentAddon(ctx, a, id)
 	}
 	if p.opts.Account == nil {
 		return ErrForbidden
@@ -617,7 +651,7 @@ func (p *Policy) reserve(ctx context.Context, actor contract.Actor, addonID stri
 	if addonID == "" || len(addonID) > 256 || p.opts.CreateAuthority == nil {
 		return ResourceKey{}, noop, ErrForbidden
 	}
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, addonID); err != nil {
 		return ResourceKey{}, noop, err
 	}
 	if p.isHeld(addonID) {
@@ -993,18 +1027,52 @@ func (p *Policy) Resolve(ctx context.Context, actor contract.Actor, request cont
 
 // AdmitAddon runs a read that names no resource. The account must be current
 // and the add-on must not be held; the work itself is the add-on's answer for
-// the actor, so no resource role applies.
+// the actor, so no resource role applies. The run is listed like the work of
+// AdmitRef, so CancelUser cancels the context given to run and waits for it.
 func (p *Policy) AdmitAddon(ctx context.Context, actor contract.Actor, addonID string, run func(context.Context) error) error {
 	if run == nil || addonID == "" {
 		return ErrForbidden
 	}
-	if err := p.current(ctx, actor); err != nil {
+	g := p.addonGate(addonID)
+	runCtx, cancel := context.WithCancel(ctx)
+	adm := &admitted{user: actor.UserID, cancel: cancel, done: make(chan struct{})}
+	// Listed before the access check: a revocation saves the refusal and then
+	// cancels what is listed, so a run either reads the refusal or is
+	// cancelled.
+	g.mu.Lock()
+	g.active[adm] = struct{}{}
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		delete(g.active, adm)
+		g.mu.Unlock()
+		cancel()
+		close(adm.done)
+	}()
+	stopped := func() error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrForbidden
+	}
+	if err := p.currentAddon(runCtx, actor, addonID); err != nil {
+		if runCtx.Err() != nil {
+			return stopped()
+		}
 		return err
 	}
 	if p.isHeld(addonID) {
 		return errHeld
 	}
-	return run(ctx)
+	// CancelUser cancels under the gate, so a live context here means that a
+	// revocation, if any, comes later and waits for run.
+	g.mu.Lock()
+	live := runCtx.Err() == nil
+	g.mu.Unlock()
+	if !live {
+		return stopped()
+	}
+	return run(runCtx)
 }
 
 // Gateway adapts the policy to the gateway's Admission and ResourceResolver.
