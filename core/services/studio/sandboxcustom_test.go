@@ -430,6 +430,17 @@ var _ = Describe("custom sandbox profiles", func() {
 		Expect(v.FallbackReason).To(Equal("registry.internal:5000 refused the login"))
 	})
 
+	It("does not blame the release when a custom profile cannot run here", func() {
+		r := rig(true, nil)
+		r.fa.status = `{"profiles":[{"id":"golang","phase":"absent","rev":"` + contract.ImageRev(goImage) + `"}]}`
+		id := create(r.svc, "root")
+		Expect(r.svc.SetSandboxProfile(ctx, "root", id, "golang")).To(Succeed())
+		v, err := r.svc.SandboxProfiles(ctx, "root", id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v.Fallback).To(BeTrue())
+		Expect(v.FallbackReason).To(Equal("the Sandbox cannot run custom images on this host"))
+	})
+
 	It("bounds the status read of the administrator's view", func() {
 		r := rig(true, nil)
 		_, _, _, err := r.svc.AdminSandboxProfiles(context.Background(), "root")

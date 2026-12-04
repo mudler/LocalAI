@@ -426,6 +426,9 @@ func (s *Service) SandboxProfiles(ctx context.Context, user, conv string) (Sandb
 			v.FallbackReason = ph.Error
 			if ph.Phase == "absent" {
 				v.FallbackReason = "this release has no image for it"
+				if v.Profiles[i].Custom {
+					v.FallbackReason = customAbsent
+				}
 			}
 		}
 	}
