@@ -22,10 +22,16 @@ on:
   pull_request:
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/addons-tests.yml'
       - 'core/**'
+      - '!core/http/react-ui/e2e/*.spec.js'
+      # Dedicated Playwright fixtures run these outside the default UI suite.
+      - 'core/http/react-ui/e2e/addons-*.spec.js'
+      - 'core/http/react-ui/e2e/tables-*.spec.js'
+      - 'core/http/react-ui/e2e/library-sources.spec.js'
       - 'pkg/**'
       - 'cmd/**'
       - 'internal/**'
@@ -51,10 +57,16 @@ on:
     branches: [master]
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/addons-tests.yml'
       - 'core/**'
+      - '!core/http/react-ui/e2e/*.spec.js'
+      # Dedicated Playwright fixtures run these outside the default UI suite.
+      - 'core/http/react-ui/e2e/addons-*.spec.js'
+      - 'core/http/react-ui/e2e/tables-*.spec.js'
+      - 'core/http/react-ui/e2e/library-sources.spec.js'
       - 'pkg/**'
       - 'cmd/**'
       - 'internal/**'

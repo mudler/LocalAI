@@ -1,14 +1,20 @@
 ---
   name: 'build container images'
-  
+
   on:
     push:
       branches:
         - master
+      # Filter these branch pushes before they can take the master lock.
+      # GitHub does not evaluate path filters for tag pushes.
+      paths-ignore:
+        - 'core/http/react-ui/e2e/*.spec.js'
+        - 'backend/python/*/requirements*.txt'
+        - 'addons/sandbox/images/guest/python-requirements.txt'
       tags:
         - '*'
         - '!dev-master'
-  
+
   # A newer push to master cancels the in-flight master run, because the newer
   # commit contains the older one and a full build takes about two hours. Build
   # jobs push by digest only, and the merge jobs that publish tags do not run
@@ -18,7 +24,7 @@
   concurrency:
     group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || github.sha }}-${{ github.repository }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
-  
+
   jobs:
     # Decide once whether this push can change any image. Gallery metadata is
     # fetched at runtime and never baked into an image, and docs/markdown never
@@ -27,12 +33,8 @@
     # commits like "add 1 new model to gallery" or a docs fix, each rebuilding
     # all 18 images.
     #
-    # A job-level gate rather than `paths-ignore` on the trigger: paths-ignore
-    # would also apply to tag pushes, and a tag created on an existing commit
-    # carries an empty commits list, which would silently skip the release image
-    # build. Tags short-circuit to "build" below, as does a push whose base
-    # commit cannot be resolved -- the same run-everything posture the backend
-    # matrix filter takes for a truncated diff.
+    # For admitted runs keep the full local diff, not GitHub's 300-file
+    # event-filter window. Tags and unknown bases always build.
     changes:
       if: github.repository == 'mudler/LocalAI'
       runs-on: ubuntu-latest
@@ -56,7 +58,7 @@
                || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
               emit true "no resolvable base commit: building every image"
             fi
-            files="$(git diff --name-only "${BEFORE}" "${AFTER}")"
+            files="$(git diff --no-renames --name-only "${BEFORE}" "${AFTER}")" || emit true "cannot read diff: building every image"
             echo "changed files:"; echo "${files:-<none>}"
             [ -z "${files}" ] && emit true "empty diff: building every image"
             # Consume every path so an early match cannot SIGPIPE echo under pipefail.
@@ -368,4 +370,3 @@
               skip-drivers: 'false'
               ubuntu-version: '2404'
               ubuntu-codename: 'noble'
-  

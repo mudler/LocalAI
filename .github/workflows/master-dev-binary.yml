@@ -15,6 +15,10 @@ name: 'publish master server binaries'
 
 on:
   push:
+    paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'backend/python/*/requirements*.txt'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
     branches:
       - master
 

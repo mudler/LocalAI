@@ -47,6 +47,7 @@ on:
     tags: ['*', '!dev-master']
     paths:
       - 'core/**'
+      - '!core/http/react-ui/e2e/*.spec.js'
       - 'pkg/**'
       - 'cmd/**'
       - 'internal/**'
@@ -54,6 +55,7 @@ on:
       - 'backend/*.proto'
       - 'backend/*/*.proto'
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - 'tests/**'
       - 'configuration/**'
       - 'swagger/**'

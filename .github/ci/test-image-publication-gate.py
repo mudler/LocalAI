@@ -99,6 +99,14 @@ class ImagePublicationGate(unittest.TestCase):
         self.assertEqual(output.read_text(), f"build={str(expected).lower()}\n",
                          result.stdout[-250:] + result.stderr)
 
+    def test_rename_into_excluded_path(self):
+        self.change(["core/main.go"])
+        self.before = self.after
+        self.git("mv", "core/main.go", "core/notes.md")
+        self.git("commit", "--quiet", "-m", "rename")
+        self.after = self.git("rev-parse", "HEAD").strip()
+        self.assert_gate(True)
+
     def test_small_code(self):
         self.change(["core/main.go"])
         self.assert_gate(True)
@@ -147,7 +155,7 @@ class ImagePublicationGate(unittest.TestCase):
                 self.assert_gate(True, before=before)
 
     def test_tag_push(self):
-        self.change(["docs/guide.txt"])
+        self.change(["core/http/react-ui/e2e/ui-quality.spec.js"])
         self.assert_gate(True, ref="refs/tags/v-test")
         self.assert_gate(True, before="", ref="refs/tags/v-test")
         self.assert_gate(True, before=self.after, ref="refs/tags/v-test")
