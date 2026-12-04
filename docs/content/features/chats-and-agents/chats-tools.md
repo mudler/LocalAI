@@ -26,9 +26,14 @@ MCP tools itself, these do not apply to chats:
 
 - MCP servers of a model that a router picks for the request. Only the servers
   of the model that the chat names are offered.
-- MCP servers of the model that a sub-agent or a helper runs on, when it is not
-  the model of the chat.
+- MCP servers that a model offers by itself (`mcp.auto`) when a sub-agent or a
+  helper runs on that model and it is not the model of the chat. The servers
+  that the saved agent of a sub-agent names do apply.
 - `require_tool` of a profile alias.
+- The sources line of `evidence_check` on a profile alias. Chats get none,
+  because it takes its links from tools that the server runs.
+- On the same aliases, the number check of `evidence_check` is stricter: no tool
+  runs on the server, so each number of an answer must appear in the request.
 - MCP tools on a model with `client_tools: drop`. That key discards the tools
   that the chat sends, so such a chat has no tools.
 

@@ -365,17 +365,18 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		// running a person's model): then the request reaches no tool on the
 		// server, whatever its metadata or the model's mcp.auto say.
 		toolsOff := auth.ServerToolsOff(c.Request().Context())
-		toolMeta := input.Metadata
-		if toolsOff {
-			toolMeta = nil
-		}
-		mcpServers := mcpTools.MCPServersFromMetadata(toolMeta)
+		// The readers below also delete their keys, which must not reach the
+		// backend: with tools off they still run and the values are dropped.
+		mcpServers := mcpTools.MCPServersFromMetadata(input.Metadata)
 
 		// LocalAI Assistant modality: an admin opted into the in-process MCP
 		// admin tool surface. Runs *before* the regular MCP block — when both
 		// are set, the assistant tools win (the admin cannot mix them with
 		// per-model MCP servers in the same chat session by design).
-		assistantMode := mcpTools.LocalAIAssistantFromMetadata(toolMeta)
+		assistantMode := mcpTools.LocalAIAssistantFromMetadata(input.Metadata)
+		if toolsOff {
+			mcpServers, assistantMode = nil, false
+		}
 		if assistantMode {
 			if err := requireAssistantOn(c, startupOptions.Auth.Enabled, startupOptions.DisableChatsLocalAIAdmin); err != nil {
 				return err
@@ -417,8 +418,11 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		// MCP prompt and resource injection (extracted before tool injection)
-		mcpPromptName, mcpPromptArgs := mcpTools.MCPPromptFromMetadata(toolMeta)
-		mcpResourceURIs := mcpTools.MCPResourcesFromMetadata(toolMeta)
+		mcpPromptName, mcpPromptArgs := mcpTools.MCPPromptFromMetadata(input.Metadata)
+		mcpResourceURIs := mcpTools.MCPResourcesFromMetadata(input.Metadata)
+		if toolsOff {
+			mcpPromptName, mcpPromptArgs, mcpResourceURIs = "", nil, nil
+		}
 
 		serverTools := false
 		if (len(mcpServers) > 0 || mcpPromptName != "" || len(mcpResourceURIs) > 0) && (config.MCP.Servers != "" || config.MCP.Stdio != "") {
@@ -461,7 +465,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		// and served by the host broker. They are added next to the tools
 		// above; a surface that is not wired for them answers with a typed
 		// error rather than ignoring the opt-in.
-		if addonOn, addonIDs := mcpTools.AddonToolsSelectionFromMetadata(toolMeta); addonOn {
+		if addonOn, addonIDs := mcpTools.AddonToolsSelectionFromMetadata(input.Metadata); addonOn && !toolsOff {
 			if addonTools == nil {
 				return mcpTools.RejectAddonTools(c)
 			}

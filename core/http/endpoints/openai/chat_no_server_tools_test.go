@@ -60,6 +60,18 @@ var _ = Describe("ChatEndpoint without server tools", func() {
 		Expect(fx.requests.Load()).To(BeZero(), "no MCP server may be contacted")
 	})
 
+	It("keeps the tool keys of the metadata away from the backend", func() {
+		metadata := map[string]string{
+			"mcp_servers": "fixture", "mcp_prompt": "p", "mcp_prompt_args": `{"a":"b"}`, "mcp_resources": "r",
+			mcpTools.MetadataKeyLocalAIAssistant: "true",
+			mcpTools.MetadataKeyAddonTools:       "true",
+			mcpTools.MetadataKeyAddonToolIDs:     "notes",
+			"enable_thinking":                    "false",
+		}
+		run(newMCPAutoFixture(), true, metadata)
+		Expect(metadata).To(Equal(map[string]string{"enable_thinking": "false"}))
+	})
+
 	It("ignores MCP servers, prompts and the assistant named in the metadata", func() {
 		fx := newMCPAutoFixture()
 		Expect(run(fx, true, map[string]string{"mcp_servers": "fixture", "mcp_prompt": "p", "localai_assistant": "true", "localai_addon_tools": "true"})).To(BeEmpty())
