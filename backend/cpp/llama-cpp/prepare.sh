@@ -40,7 +40,9 @@ cp -r draft_vocab_policy.h llama.cpp/common/
 ## moe_stream_policy_test.cpp); the patches include them from src/ and common/.
 cp -r moe_stream_io.h llama.cpp/src/
 cp -r moe_stream_policy.h llama.cpp/common/
-cp engram_fit.h engram_metadata.h engram_placement.h llama.cpp/common/
+cp -r engram_fit.h llama.cpp/common/
+cp -r engram_metadata.h llama.cpp/common/
+cp -r engram_placement.h llama.cpp/common/
 
 ## Apple RDMA link fixup.
 
@@ -123,6 +125,7 @@ cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
 cp -r fit_report.h llama.cpp/tools/grpc-server/
 cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
 cp engram_metadata_check.cpp llama.cpp/tools/grpc-server/
+cp engram_loader_check.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
