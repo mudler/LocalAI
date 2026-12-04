@@ -205,6 +205,41 @@ func ParseEgressAllowedHosts(s string, allowPrivate bool) ([]EgressAllowedHost, 
 	return out, nil
 }
 
+// ParseAllowedDestinations returns canonical exact DNS names pinned to a numeric TCP port.
+// This separate list is never interpreted as an expansion of the global ports.
+func ParseAllowedDestinations(raw string) ([]EgressAllowedHost, error) {
+	if !isASCII(raw) {
+		return nil, fmt.Errorf("allowed destinations must be ASCII; write international hostnames in punycode")
+	}
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	guard := safehttp.NewGuard(safehttp.GuardPolicy{Ports: []int{443}}, nil)
+	seen := map[EgressAllowedHost]bool{}
+	var out []EgressAllowedHost
+	for entry := range strings.SplitSeq(raw, ",") {
+		host, portText, ok := strings.Cut(strings.TrimSpace(entry), ":")
+		port, err := strconv.ParseUint(portText, 10, 16)
+		if !ok || err != nil || port == 0 || strings.TrimSpace(host) != host || strings.ContainsAny(host, "[]*") {
+			return nil, fmt.Errorf("%q: write an exact DNS hostname and a decimal TCP port (1–65535)", entry)
+		}
+		name, err := guard.CheckHost(host, 443) // validate the name without expanding the global port policy
+		_, ipErr := netip.ParseAddr(name)
+		if err != nil || ipErr == nil || !dnsLabels(name) {
+			return nil, fmt.Errorf("%q: expected an exact DNS hostname", entry)
+		}
+		dest := EgressAllowedHost{Host: name, Port: int(port)}
+		if !seen[dest] {
+			seen[dest] = true
+			out = append(out, dest)
+			if len(out) > MaxEgressAllowedHosts {
+				return nil, fmt.Errorf("at most %d allowed destinations", MaxEgressAllowedHosts)
+			}
+		}
+	}
+	return out, nil
+}
+
 // Pattern distinguishes wildcard grants from the legacy exact-host exception.
 func (h EgressAllowedHost) Pattern() bool { return strings.Contains(h.Host, "*") }
 

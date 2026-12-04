@@ -183,6 +183,8 @@ var chatRules = []errRule{
 	fixed(http.StatusConflict, "already_answered", "the card was answered already with the other answer", studiosvc.ErrHostExecAnswered),
 	fixed(http.StatusBadRequest, "egress_above_ceiling", "the preset is above the limit an administrator set", studiosvc.ErrEgressAboveCeiling),
 	fixed(http.StatusBadRequest, typeInvalid, "the preset must be off, registries or all", studiosvc.ErrEgressPreset),
+	fixed(http.StatusBadRequest, typeInvalid, "not a granted destination", studiosvc.ErrDestinationNotGranted),
+	fixed(http.StatusConflict, typeInvalid, "remove a chat network rule before adding another", studiosvc.ErrEgressRulesFull),
 	fixed(http.StatusNotFound, typeNotFound, "no such network rule", studiosvc.ErrEgressNoRule),
 	fixed(http.StatusNotFound, typeNotFound, "no such network card", studiosvc.ErrEgressNoCard),
 	fixed(http.StatusBadRequest, typeInvalid, "the answer must be once, chat or deny", studiosvc.ErrEgressBadDecision),

@@ -92,8 +92,11 @@ export function draftPresetToSave(res, choice) {
 export function customDomains(egress) {
   const extra = (egress?.registries || []).filter(r => r?.id === 'extra').flatMap(r => r.hosts || [])
   const seen = new Set()
-  return [...extra, ...(egress?.allowed_hosts || [])].filter(h => h && !seen.has(h) && seen.add(h))
+  return [...extra, ...(egress?.allowed_hosts || []), ...(egress?.allowed_destinations || [])].filter(h => h && !seen.has(h) && seen.add(h))
 }
+
+// A consent rule and a Sandbox block can share an endpoint.
+export const ruleKey = r => `${hostPort(r)}:${r.destination_deny ? 'sandbox' : 'ordinary'}`
 
 export const hostPort = (c) => `${c.host}:${c.port}`
 

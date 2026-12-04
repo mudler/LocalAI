@@ -448,3 +448,27 @@ var _ = Describe("Owner policy", func() {
 
 	})
 })
+
+var _ = Describe("Owner allowed destinations", func() {
+	It("starts with no grants, persists a grant, and permits clearing it", func() {
+		ctx := context.Background()
+		path := filepath.Join(GinkgoT().TempDir(), "owner.json")
+		s, err := Open(path, legacy())
+		Expect(err).NotTo(HaveOccurred())
+		defer func() { _ = s.Close() }()
+		initial, err := s.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(initial.Policy.AllowedDestinations).To(BeEmpty())
+		_, err = s.Update(ctx, Patch{AllowedDestinations: ptr("git.example:22")}, initial.Revision, "grant-ssh")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Close()).To(Succeed())
+		s, err = Open(path, nil)
+		Expect(err).NotTo(HaveOccurred())
+		snap, err := s.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(snap.Policy.AllowedDestinations).To(Equal("git.example:22"))
+		cleared, err := s.Update(ctx, Patch{AllowedDestinations: ptr("")}, snap.Revision, "remove-ssh")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cleared.Policy.AllowedDestinations).To(BeEmpty())
+	})
+})

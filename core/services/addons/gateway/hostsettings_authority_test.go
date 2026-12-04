@@ -56,16 +56,23 @@ func testSettingsAuthority(t GinkgoTInterface) {
 	if err != nil || s.Revision != 1 {
 		Fail(fmt.Sprintf("snapshot: %+v %v", s, err))
 	}
+	destinations := "git.example:22,git.example:8080"
 	yes := true
-	s, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{AutoUpgradeAddons: &yes}, 1, "update-1")
+	s, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{AutoUpgradeAddons: &yes, AllowedDestinations: &destinations}, 1, "update-1")
 	if err != nil || s.Revision != 2 {
 		Fail(fmt.Sprintf("update: %+v %v", s, err))
 	}
+	read, err := g.ReadHostSettings(ctx, admin)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(read.Policy.AllowedDestinations).To(Equal(destinations))
+	bad := "*.example:22"
+	_, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{AllowedDestinations: &bad}, 2, "invalid-destinations")
+	Expect(err).To(MatchError(hostsettings.ErrInvalid))
 	_, err = g.UpdateHostSettings(ctx, admin, hostsettings.Patch{}, 1, "update-2")
 	if !errors.Is(err, hostsettings.ErrConflict) {
 		Fail(fmt.Sprintf("conflict: %v", err))
 	}
-	_, err = g.UpdateHostSettings(ctx, contract.Actor{UserID: "not-admin"}, hostsettings.Patch{}, 2, "update-3")
+	_, err = g.UpdateHostSettings(ctx, contract.Actor{UserID: "not-admin"}, hostsettings.Patch{AllowedDestinations: &destinations}, 2, "update-3")
 	if !errors.Is(err, ErrForbidden) {
 		Fail(fmt.Sprintf("admin: %v", err))
 	}

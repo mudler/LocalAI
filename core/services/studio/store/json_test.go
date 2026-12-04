@@ -14,6 +14,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/store/storetest"
@@ -69,6 +70,38 @@ var _ = Describe("the JSON store", func() {
 		Expect(info.WillResume).To(BeTrue(), "a restart schedules the resume of the turn it cut")
 		Expect(info.ResumeNotBefore).To(BeTemporally("~", time.Now().Add(store.ResumeBackoff(0)), 5*time.Second))
 	})
+
+	DescribeTable("persists independently editable network rule scopes for one endpoint", func(destinationFirst bool) {
+		ctx := context.Background()
+		dir := GinkgoT().TempDir()
+		open := func() store.Store { s, err := store.NewJSON(dir); Expect(err).NotTo(HaveOccurred()); return s }
+		s := open()
+		newChat(s, "c1")
+		first := egress.Rule{Host: "same.example", Port: 443, DestinationDeny: destinationFirst}
+		second := first
+		second.DestinationDeny = !destinationFirst
+		put := func(r egress.Rule) {
+			Expect(s.UpdateEgress(ctx, "alice", "c1", func(state *egress.ChatState) error { return state.PutRule(r) })).To(Succeed())
+		}
+		put(first)
+		put(second)
+		s = open()
+		first.By = "edited"
+		put(first)
+		s = open()
+		read := func() []egress.Rule {
+			rec, err := s.GetChat(ctx, "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			return rec.Egress.Rules
+		}
+		Expect(read()).To(ConsistOf(first, second))
+		Expect(s.UpdateEgress(ctx, "alice", "c1", func(state *egress.ChatState) error {
+			Expect(state.DeleteRule(first.Host, first.Port, first.DestinationDeny)).To(BeTrue())
+			return nil
+		})).To(Succeed())
+		s = open()
+		Expect(read()).To(ConsistOf(second))
+	}, Entry("ordinary then destination", false), Entry("destination then ordinary", true))
 
 	It("survives a reopen", func() {
 		dir := GinkgoT().TempDir()

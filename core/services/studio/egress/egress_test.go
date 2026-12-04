@@ -206,8 +206,21 @@ var _ = Describe("ChatState", func() {
 		r, ok := s.Rule("a.example", 443)
 		Expect(ok).To(BeTrue())
 		Expect(r.Allow).To(BeFalse())
-		Expect(s.DeleteRule("a.example", 443)).To(BeTrue())
-		Expect(s.DeleteRule("a.example", 443)).To(BeFalse())
+		Expect(s.DeleteRule("a.example", 443, false)).To(BeTrue())
+		Expect(s.DeleteRule("a.example", 443, false)).To(BeFalse())
+	})
+
+	It("counts both scopes against the shared rule limit", func() {
+		var state egress.ChatState
+		for i := 1; i <= egress.MaxRules; i++ {
+			Expect(state.PutRule(egress.Rule{Host: "full.example", Port: i})).To(Succeed())
+		}
+		dest := egress.Rule{Host: "full.example", Port: 1, DestinationDeny: true}
+		Expect(state.PutRule(dest)).To(MatchError(egress.ErrRulesFull))
+		Expect(state.DeleteRule(dest.Host, 2, false)).To(BeTrue())
+		Expect(state.PutRule(dest)).To(Succeed())
+		Expect(state.PutRule(dest)).To(Succeed())
+		Expect(state.Rules).To(HaveLen(egress.MaxRules))
 	})
 
 	It("keeps the last 50 cards, dropping answered ones first", func() {
@@ -340,4 +353,111 @@ var _ = Describe("PrivateLiteral", func() {
 		Entry("public address", "93.184.216.34", false),
 		Entry("a name is not a literal", "localhost", false),
 	)
+})
+
+var _ = Describe("destination decisions", func() {
+	var s egress.Settings
+	var c egress.Chat
+	var r egress.Request
+	decide := func() egress.Verdict { return egress.Decide(s, c, r, reg) }
+	blocked := func(reason string) { Expect(decide()).To(Equal(egress.Verdict{Action: egress.Block, Reason: reason})) }
+	BeforeEach(func() {
+		r = egress.Request{AddonID: "sandbox", Host: "git.example", Port: 22, Kind: egress.KindConnect}
+		s = egress.Settings{Ceiling: egress.PresetAll, AllowPrivate: true, AllowedHosts: []egress.AllowedHost{{Host: "*"}, {Host: r.Host}}, AllowedDestinations: []egress.AllowedHost{{Host: r.Host, Port: 22}}}
+		c = egress.Chat{Preset: egress.PresetRegistries, Attended: true, Rules: []egress.Rule{{Host: r.Host, Port: 22, Allow: true, Admin: true}}, Once: []egress.Grant{{Host: r.Host, Port: 22, Admin: true}}}
+	})
+	It("denies the same grant to a different or unidentified caller", func() {
+		for _, addon := range []string{"other", "", "Sandbox"} {
+			r.AddonID = addon
+			blocked(egress.ReasonPort)
+		}
+	})
+	It("applies only ordinary denials to another provider's preset", func() {
+		r.Port = 443
+		r.AddonID = "other-provider"
+		c.Preset = egress.PresetAll
+		s.AllowedHosts = nil
+		c.Rules = []egress.Rule{{Host: r.Host, Port: r.Port, DestinationDeny: true}}
+		Expect(decide()).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonPreset}))
+		c.Rules[0].DestinationDeny = false
+		blocked(egress.ReasonDenied)
+	})
+	It("describes endpoints in Custom even without extra registries", func() {
+		s.AllowedHosts = nil
+		note := egress.DescribeFor(s, c.Preset, reg, false, "Sandbox")
+		Expect(note).To(ContainSubstring("git.example:22"))
+		Expect(note).NotTo(ContainSubstring("registries only"))
+	})
+	It("allows only the listed endpoint for Custom or All, until removal", func() {
+		for _, preset := range []egress.Preset{egress.PresetRegistries, egress.PresetAll} {
+			s.Ceiling = preset
+			c.Preset = preset
+			Expect(decide()).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonAllowedDestination}))
+		}
+		Expect(egress.Admits(s, r, reg)).To(BeFalse())
+		r.Host = "alias.example"
+		blocked(egress.ReasonPort)
+		r.Host = "git.example"
+		r.Kind = egress.KindHTTP
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
+		r.Kind = egress.KindConnect
+		r.Port = 25
+		blocked(egress.ReasonPort)
+		r.Port = 22
+		s.AllowedDestinations = nil
+		blocked(egress.ReasonPort)
+	})
+	It("revokes only one port on the same host, for HTTP and CONNECT", func() {
+		s.AllowedDestinations = append(s.AllowedDestinations, egress.AllowedHost{Host: r.Host, Port: 25}, egress.AllowedHost{Host: r.Host, Port: 8443})
+		r.Port = 8443
+		for _, kind := range []string{egress.KindHTTP, egress.KindConnect} {
+			r.Kind = kind
+			Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
+		}
+		r.Port = 8444
+		blocked(egress.ReasonPort)
+		r.Port = 25
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
+		r.AddonID = "other"
+		blocked(egress.ReasonPort)
+		r.AddonID = egress.SandboxAddonID
+		s.AllowedDestinations = s.AllowedDestinations[:1]
+		blocked(egress.ReasonPort)
+		r.Port = 22
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
+	})
+	It("leaves independently permitted ports and providers usable", func() {
+		r.Port = 8443
+		s.Ports = []int{8443}
+		s.AllowedDestinations = []egress.AllowedHost{{Host: r.Host, Port: r.Port}}
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedDestination))
+		r.AddonID = "other"
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedHost))
+		r.AddonID = egress.SandboxAddonID
+		c.Rules = append(c.Rules, egress.Rule{Host: r.Host, Port: r.Port})
+		blocked(egress.ReasonDenied)
+		c.Rules = nil
+		r.Private = true
+		c.Rules = []egress.Rule{{Host: r.Host, Port: r.Port, Allow: true, Admin: true}}
+		Expect(decide()).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonRule, AllowPrivate: true}))
+		r.Private = false
+		s.AllowedDestinations = nil
+		Expect(decide().Reason).To(Equal(egress.ReasonAllowedHost))
+	})
+	It("does not override denies, private answers, or Off", func() {
+		c.Rules = append(c.Rules, egress.Rule{Host: r.Host, Port: 22})
+		blocked(egress.ReasonDenied)
+		c.Rules = c.Rules[:1]
+		r.Private = true
+		blocked(egress.ReasonPrivate)
+		r.Private = false
+		c.ExplicitOff = true
+		blocked(egress.ReasonOff)
+		c.ExplicitOff = false
+		c.Preset = egress.PresetOff
+		blocked(egress.ReasonOff)
+		c.Preset = egress.PresetAll
+		s.Ceiling = egress.PresetOff
+		blocked(egress.ReasonCeiling)
+	})
 })

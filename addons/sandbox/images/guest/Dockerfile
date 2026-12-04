@@ -82,6 +82,11 @@ RUN set -eux; \
     groupadd --gid 1000 agent; \
     useradd --uid 1000 --gid 1000 --create-home --home-dir /home/agent --shell /bin/bash agent; \
     mkdir -p /workspace
+# OpenSSH does not use HTTP_PROXY. All profiles use the guest port handler;
+# the host, not this client configuration, decides which CONNECTs may pass.
+COPY addons/sandbox/images/guest/ssh-egress /usr/local/lib/localai/ssh-egress
+COPY addons/sandbox/images/guest/ssh-egress.conf /etc/ssh/ssh_config.d/10-sandbox-egress.conf
+RUN ssh -G git.test 2>/dev/null | grep -Fx "proxycommand /usr/local/lib/localai/ssh-egress 3128 '%h' %p"
 # The Paper office libraries and the PDF libraries, pinned with hashes. The
 # Paper packages import as docx, openpyxl and pptx, so the upstream packages
 # python-docx, openpyxl and python-pptx must not be installed next to them.

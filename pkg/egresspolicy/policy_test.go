@@ -47,3 +47,30 @@ var _ = Describe("Wildcard parser", func() {
 		Expect(list[1].Matches("example.com", 443)).To(BeTrue())
 	})
 })
+
+var _ = Describe("allowed destinations", func() {
+	It("canonicalizes exact DNS endpoints without changing the general port list", func() {
+		entries, err := egresspolicy.ParseAllowedDestinations("XN--BCHER-KVA.Example.:22, xn--bcher-kva.example:22, xn--bcher-kva.example:65535, edge.example:1, mail.example:25")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(entries).To(Equal([]egresspolicy.EgressAllowedHost{{Host: "xn--bcher-kva.example", Port: 22}, {Host: "xn--bcher-kva.example", Port: 65535}, {Host: "edge.example", Port: 1}, {Host: "mail.example", Port: 25}}))
+		Expect(egresspolicy.ParseAllowedDestinations("")).To(BeEmpty())
+		for _, p := range []string{"22", "25"} {
+			_, err := egresspolicy.ParseEgressPorts(p)
+			Expect(err).To(HaveOccurred())
+			_, err = egresspolicy.ParseEgressAllowedHosts("git.example:"+p, true)
+			Expect(err).To(HaveOccurred())
+		}
+	})
+	It("refuses ambiguous, non-DNS, and oversized lists", func() {
+		for _, raw := range []string{"bücher.example:22", "*.example:22", "*:22", "git.example", "git.example:0", "git.example:65536", "git.example:+22", "git.example:1-22", "git.example:*", "ssh://git.example:22", "git.example:22/path", "git@example:22", "[git.example]:22", "a..b:22", "-bad.example:22", "git.example:22,", "localhost:22", "10.0.0.1:22", "93.184.216.34:22", "0x7f.1:22", "[::1]:22"} {
+			_, err := egresspolicy.ParseAllowedDestinations(raw)
+			Expect(err).To(HaveOccurred(), raw)
+		}
+		var entries []string
+		for i := 0; i <= egresspolicy.MaxEgressAllowedHosts; i++ {
+			entries = append(entries, fmt.Sprintf("git%d.example:22", i))
+		}
+		_, err := egresspolicy.ParseAllowedDestinations(strings.Join(entries, ","))
+		Expect(err).To(HaveOccurred())
+	})
+})

@@ -45,7 +45,7 @@ func migrate(m *Migration) (document, error) {
 // owner's store. Open ignores the candidate when a document already exists.
 func StandaloneBootstrap(p Policy, firstInstall bool) *Migration {
 	source := "effective-host-config"
-	if firstInstall && p.Ceiling == "" && p.Default == "" && !p.AllowPrivate && p.Ports == "" && p.AllowedHosts == "" && p.ExtraRegistries == "" {
+	if firstInstall && p.Ceiling == "" && p.Default == "" && !p.AllowPrivate && p.Ports == "" && p.AllowedHosts == "" && p.AllowedDestinations == "" && p.ExtraRegistries == "" {
 		p.Ceiling, p.Default = "all", "all"
 		source = "first-install-defaults"
 	}

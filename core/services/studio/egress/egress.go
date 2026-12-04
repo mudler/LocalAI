@@ -8,6 +8,7 @@
 package egress
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -63,11 +64,16 @@ const (
 	KindHTTP    = "http"    // an absolute-form plain HTTP request
 )
 
+// SandboxAddonID is the only broker identity eligible for an exact destination grant.
+const SandboxAddonID = "sandbox"
+
 // Request is one connection a command asked the proxy for.
+
 type Request struct {
-	Host string // canonical: lower case, no trailing dot, punycode
-	Port int
-	Kind string
+	AddonID string // authenticated identity from the host, not the command provider selected in chat settings
+	Host    string // canonical: lower case, no trailing dot, punycode
+	Port    int
+	Kind    string
 	// TLS is true for a CONNECT to a TLS port; a plain HTTP request is not.
 	TLS bool
 	// Private is set when an earlier dial of this host found private answers:
@@ -86,6 +92,9 @@ type Rule struct {
 	Admin bool      `json:"admin,omitempty"` // the person who stored it was an administrator
 	At    time.Time `json:"at"`
 	Card  string    `json:"card,omitempty"` // the card it answered, if any
+	// DestinationDeny distinguishes an explicit Sandbox destination block from
+	// legacy card rules, which the administrator's always-allowed list overrides.
+	DestinationDeny bool `json:"destination_deny,omitempty"`
 }
 
 // Grant is an "allow once": the host is allowed for the rest of one command
@@ -168,38 +177,41 @@ func (s ChatState) Empty() bool {
 	return s.Preset == "" && s.Profile == "" && len(s.Rules) == 0 && len(s.Cards) == 0 && len(s.Once) == 0
 }
 
-// Rule returns the rule of a host and port.
+// Rule returns the ordinary rule of a host and port.
 func (s ChatState) Rule(host string, port int) (Rule, bool) {
 	for _, r := range s.Rules {
-		if r.Host == host && r.Port == port {
+		if r.Host == host && r.Port == port && !r.DestinationDeny {
 			return r, true
 		}
 	}
 	return Rule{}, false
 }
 
-// PutRule stores r, replacing the rule of the same host and port. The oldest
-// rule gives way past MaxRules.
-func (s *ChatState) PutRule(r Rule) {
+var ErrRulesFull = errors.New("chat network rules are full")
+
+// PutRule replaces only a rule for the same endpoint and scope. A full chat
+// must explicitly remove a rule: eviction could turn an old denial into access.
+// A failed write leaves the rules unchanged.
+func (s *ChatState) PutRule(r Rule) error {
 	out := s.Rules[:0:0]
 	for _, x := range s.Rules {
-		if x.Host != r.Host || x.Port != r.Port {
+		if x.Host != r.Host || x.Port != r.Port || x.DestinationDeny != r.DestinationDeny {
 			out = append(out, x)
 		}
 	}
-	out = append(out, r)
-	if n := len(out) - MaxRules; n > 0 {
-		out = out[n:]
+	if len(out) >= MaxRules {
+		return ErrRulesFull
 	}
-	s.Rules = out
+	s.Rules = append(out, r)
+	return nil
 }
 
-// DeleteRule removes the rule of a host and port and says whether one was there.
-func (s *ChatState) DeleteRule(host string, port int) bool {
+// DeleteRule removes only the requested scope, even when both share an endpoint.
+func (s *ChatState) DeleteRule(host string, port int, destination bool) bool {
 	out := s.Rules[:0:0]
 	found := false
 	for _, x := range s.Rules {
-		if x.Host == host && x.Port == port {
+		if x.Host == host && x.Port == port && x.DestinationDeny == destination {
 			found = true
 			continue
 		}
@@ -305,6 +317,8 @@ type Settings struct {
 	// chat whose effective preset is registries or all may reach them, on any
 	// request kind. They pass the same guard as everything else.
 	AllowedHosts []AllowedHost
+	// AllowedDestinations are exact DNS host and TCP port pairs, not ordinary allow rules.
+	AllowedDestinations []AllowedHost
 }
 
 // AllowedHost shares the parser's canonical exact or wildcard representation.
@@ -332,6 +346,9 @@ func (s Settings) AllowsHost(host string, port int) bool {
 
 // PortAllowed says whether port is one of the settings' ports.
 func (s Settings) PortAllowed(port int) bool {
+	if port == 22 || port == 25 {
+		return false
+	}
 	ports := s.Ports
 	if len(ports) == 0 {
 		ports = []int{80, 443}
@@ -351,27 +368,28 @@ const (
 
 // The reasons of a verdict, and of the audit lines the proxy adds.
 const (
-	ReasonPreset        = "preset"
-	ReasonRule          = "rule"
-	ReasonAllowedHost   = "allowed_host" // on the administrator's always-allowed list
-	ReasonOnce          = "once"
-	ReasonCard          = "card" // ask: a card was shown
-	ReasonDenied        = "denied"
-	ReasonPort          = "port"
-	ReasonCeiling       = "ceiling"
-	ReasonOff           = "off"
-	ReasonRegistriesTLS = "registries-tls"
-	ReasonUnattended    = "unattended"
-	ReasonCardsFull     = "cards-full"
-	ReasonNoAnswer      = "no-answer"
-	ReasonPrivate       = "private"
-	ReasonSelf          = "self"
-	ReasonMetadata      = "metadata"
-	ReasonResolve       = "resolve"
-	ReasonSNI           = "sni"
-	ReasonIdle          = "idle"
-	ReasonHost          = "host"
-	ReasonLimit         = "limit"
+	ReasonPreset             = "preset"
+	ReasonRule               = "rule"
+	ReasonAllowedDestination = "allowed_destination"
+	ReasonAllowedHost        = "allowed_host" // on the administrator's always-allowed list
+	ReasonOnce               = "once"
+	ReasonCard               = "card" // ask: a card was shown
+	ReasonDenied             = "denied"
+	ReasonPort               = "port"
+	ReasonCeiling            = "ceiling"
+	ReasonOff                = "off"
+	ReasonRegistriesTLS      = "registries-tls"
+	ReasonUnattended         = "unattended"
+	ReasonCardsFull          = "cards-full"
+	ReasonNoAnswer           = "no-answer"
+	ReasonPrivate            = "private"
+	ReasonSelf               = "self"
+	ReasonMetadata           = "metadata"
+	ReasonResolve            = "resolve"
+	ReasonSNI                = "sni"
+	ReasonIdle               = "idle"
+	ReasonHost               = "host"
+	ReasonLimit              = "limit"
 )
 
 // Verdict is the decision about one request.
@@ -421,7 +439,11 @@ func needs(r Request, reg *Registries, extra []string) Preset {
 // chat's preset under the ceiling), an allow rule or a "once" grant the
 // ceiling still admits, then a card when one can ask, else a block.
 func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
-	if !s.PortAllowed(r.Port) {
+	// Only the authenticated Sandbox may use the exact-pair exception. All
+	// other requests still go through their independent ordinary port policy.
+	destination := r.AddonID == SandboxAddonID && (r.Kind == KindHTTP || r.Kind == KindConnect) && slices.Contains(s.AllowedDestinations, AllowedHost{Host: r.Host, Port: r.Port})
+	ordinaryPort := s.PortAllowed(r.Port)
+	if !destination && !ordinaryPort {
 		return Verdict{Action: Block, Reason: ReasonPort}
 	}
 	if c.ExplicitOff {
@@ -430,10 +452,21 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 	ceiling := normal(s.Ceiling)
 	eff := Min(c.Preset, ceiling)
 	private := r.Private || PrivateLiteral(r.Host)
-	// The list comes before a chat's deny rule: the administrator's word wins
-	// over a rule stored earlier. It never reaches a private address; that
-	// stays with the private switch and an administrator's rule or answer.
-	if !private && eff.Rank() >= PresetRegistries.Rank() {
+	denied := false
+	for _, rule := range c.Rules {
+		if !rule.Allow && rule.Host == r.Host && rule.Port == r.Port {
+			// Revoking an exact grant must not expose another path to this pair.
+			if rule.DestinationDeny {
+				if r.AddonID == SandboxAddonID {
+					return Verdict{Action: Block, Reason: ReasonDenied}
+				}
+				continue // Only ordinary rules apply to other providers.
+			}
+			denied = true
+		}
+	}
+	// Always-allowed hosts retain their historical precedence over card denials.
+	if !destination && !private && eff.Rank() >= PresetRegistries.Rank() {
 		for _, h := range s.AllowedHosts {
 			// Exact hosts retain their historical registries exception. A
 			// wildcard must not turn a registries ceiling into public-all.
@@ -442,9 +475,21 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 			}
 		}
 	}
-	for _, x := range c.Rules {
-		if x.Host == r.Host && x.Port == r.Port && !x.Allow {
-			return Verdict{Action: Block, Reason: ReasonDenied}
+	if denied {
+		return Verdict{Action: Block, Reason: ReasonDenied}
+	}
+	// An exact grant never authorizes a private dial. On an ordinary port
+	// private access still requires its own independent authorization below.
+	if destination {
+		switch {
+		case ceiling == PresetOff:
+			return Verdict{Action: Block, Reason: ReasonCeiling}
+		case eff == PresetOff:
+			return Verdict{Action: Block, Reason: ReasonOff}
+		case private && !ordinaryPort:
+			return Verdict{Action: Block, Reason: ReasonPrivate}
+		case !private:
+			return Verdict{Action: Allow, Reason: ReasonAllowedDestination}
 		}
 	}
 	registry := reg.Has(r.Host, s.ExtraRegistries)
@@ -495,6 +540,10 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 // the check a card answer makes again, since the ceiling may have changed
 // while the card waited.
 func Admits(s Settings, r Request, reg *Registries) bool {
+	// A chat answer cannot grant a restricted port, even for a destination.
+	if !s.PortAllowed(r.Port) {
+		return false
+	}
 	private := r.Private || PrivateLiteral(r.Host)
 	need := needs(r, reg, s.ExtraRegistries)
 	if private {
@@ -542,6 +591,9 @@ func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name string) 
 	switch normal(p) {
 	case PresetRegistries:
 		extra := s.ExtraDomains()
+		for _, dest := range s.AllowedDestinations {
+			extra = append(extra, dest.String())
+		}
 		if len(extra) == 0 {
 			return "Network for commands: package registries only (" + strings.Join(reg.Titles(), ", ") + ")." + tail
 		}

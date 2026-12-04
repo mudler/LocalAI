@@ -249,12 +249,11 @@ func (s *Service) EgressDecide(ctx context.Context, user, conv, id, decision str
 			// Any call of the chat may take it in the next ten minutes; the
 			// first that does keeps it for the rest of that command.
 			st.AddGrant(egress.Grant{Host: c.Host, Port: c.Port, Admin: admin, Expires: now.Add(egress.LateOnce)}, now)
-		case EgressChat:
-			c.State = egress.CardChat
-			st.PutRule(egress.Rule{Host: c.Host, Port: c.Port, Allow: true, By: p, Admin: admin, At: now, Card: c.ID})
-		case EgressDeny:
-			c.State = egress.CardDenied
-			st.PutRule(egress.Rule{Host: c.Host, Port: c.Port, Allow: false, By: p, Admin: admin, At: now, Card: c.ID})
+		case EgressChat, EgressDeny:
+			if err := st.PutRule(egress.Rule{Host: c.Host, Port: c.Port, Allow: decision == EgressChat, By: p, Admin: admin, At: now, Card: c.ID}); err != nil {
+				return err
+			}
+			c.State = answerState(decision)
 		}
 		st.PutCard(c)
 		return nil

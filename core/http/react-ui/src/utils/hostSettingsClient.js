@@ -51,9 +51,10 @@ function validPolicy(policy) {
   // Policy.MarshalJSON writes every key (zero means the default) and emits {} for pins.
   // Do not turn missing/unknown fields into frontend defaults. A future owner
   // schema needs an explicit client migration rather than a partial snapshot.
-  // Two keys are written only when they hold something.
-  const optional = ['preparation_defaults', 'sandbox_custom_profiles'].filter(key => plain(policy) && Object.hasOwn(policy, key))
+  // Optional keys are written only when they hold something.
+  const optional = ['preparation_defaults', 'sandbox_custom_profiles', 'chats_egress_allowed_destinations'].filter(key => plain(policy) && Object.hasOwn(policy, key))
   if (!exact(policy, [...POLICY_KEYS, ...optional])) return false
+  if (optional.includes('chats_egress_allowed_destinations') && !boundedText(policy.chats_egress_allowed_destinations, 8192)) return false
   const hasPreparation = optional.includes('preparation_defaults')
   if (optional.includes('sandbox_custom_profiles') && !validCustomProfiles(policy.sandbox_custom_profiles)) return false
   if (hasPreparation) {

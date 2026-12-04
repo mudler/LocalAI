@@ -494,7 +494,7 @@ func (p *Proxy) forward(ctx context.Context, b *use, op string, conn net.Conn, r
 	if cr, ok := out.Body.(*countReader); ok {
 		upN = cr.n
 	}
-	b.record(Event{Host: host, Port: port, Kind: a.Kind, Verdict: "done", Reason: v.Reason, Addr: addr, BytesUp: upN, BytesDown: body.n,
+	b.record(Event{Host: host, Port: port, Kind: a.Kind, Verdict: "done", Reason: dialV.Reason, Addr: addr, BytesUp: upN, BytesDown: body.n,
 		DurationMS: p.o.Now().Sub(start).Milliseconds(), At: start}, false)
 	return keep && werr == nil && !body.fail
 }

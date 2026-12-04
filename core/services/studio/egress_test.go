@@ -134,6 +134,81 @@ var _ = Describe("egress.check and egress.audit on the chats service", func() {
 		Expect(lines).To(ConsistOf(SatisfyAll(HaveField("Chat", id), HaveField("BytesDown", int64(99)))))
 	})
 
+	It("enforces an owner-only destination denial on the next Sandbox check", func() {
+		id := create(svc, alice)
+		host := "git.example"
+		settings.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: 8443}}
+		check := func(addon string) egress.Verdict {
+			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(id), "op1", egress.Request{AddonID: addon, Host: host, Port: 8443, Kind: egress.KindHTTP})
+			Expect(err).NotTo(HaveOccurred())
+			return v
+		}
+		Expect(check("sandbox").Action).To(Equal(egress.Allow))
+		Expect(check("other-provider").Action).To(Equal(egress.Block))
+		Expect(svc.DenyDestination(ctx, bob, id, host, 8443)).NotTo(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, "alias.example", 8443)).To(MatchError(studio.ErrDestinationNotGranted))
+		Expect(svc.DenyDestination(ctx, alice, id, host, 8443)).To(Succeed())
+		Expect(check("sandbox")).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, 8443, true)).To(Succeed())
+		Expect(check("sandbox").Action).To(Equal(egress.Allow))
+		settings.AllowedDestinations = nil
+		Expect(check("sandbox").Action).To(Equal(egress.Block))
+	})
+
+	It("keeps a destination-control denial ahead of always-allowed hosts after grant removal", func() {
+		id := create(svc, alice)
+		h := "overlap.example"
+		const port = 443
+		settings.AllowedHosts = []egress.AllowedHost{{Host: h}}
+		settings.AllowedDestinations = []egress.AllowedHost{{Host: h, Port: port}}
+		check := func(addon string, port int) egress.Verdict {
+			r := req(h)
+			r.AddonID = addon
+			r.Port = port
+			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(id), "op1", r)
+			Expect(err).NotTo(HaveOccurred())
+			return v
+		}
+		denied := egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}
+		ordinary := egress.Verdict{Action: egress.Allow, Reason: egress.ReasonAllowedHost}
+		Expect(svc.DenyDestination(ctx, alice, id, h, port)).To(Succeed())
+		Expect(check("sandbox", port)).To(Equal(denied))
+		settings.AllowedDestinations = nil
+		Expect(check("sandbox", port)).To(Equal(denied))
+		Expect(check("other-provider", port)).To(Equal(ordinary))
+		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error {
+			state.PutRule(egress.Rule{Host: h, Port: 80, Card: "earlier"})
+			return nil
+		})).To(Succeed())
+		Expect(check("sandbox", 80)).To(Equal(ordinary))
+		Expect(svc.DeleteEgressRule(ctx, alice, id, h, port, true)).To(Succeed())
+		Expect(check("sandbox", port)).To(Equal(ordinary))
+	})
+
+	It("preserves another provider's ordinary denial when a Sandbox block is added and removed", func() {
+		id := create(svc, alice)
+		const host = "scope.example"
+		const port = 443
+		settings.Ceiling = egress.PresetAll
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
+		settings.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: port}}
+		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error {
+			return state.PutRule(egress.Rule{Host: host, Port: port, Card: "ordinary"})
+		})).To(Succeed())
+		check := func() {
+			r := req(host)
+			r.AddonID = "other-provider"
+			v, err := svc.EgressCheck(ctx, alice, toolargs.ActionResourceID(id), "op1", r)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		}
+		check()
+		Expect(svc.DenyDestination(ctx, alice, id, host, port)).To(Succeed())
+		check()
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, true)).To(Succeed())
+		check()
+	})
+
 	It("never finds another user's chat", func() {
 		id := create(svc, alice)
 		v, err := svc.EgressCheck(ctx, bob, toolargs.ActionResourceID(id), "op1", req("pypi.org"))

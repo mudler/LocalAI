@@ -74,10 +74,13 @@ func (s *Service) now() time.Time {
 // network of its commands is: the preset that applies (the chat's, its
 // parent's for a sub-agent, its agent's for an unattended run) under the
 // ceiling. name is the network of the add-on that runs the commands.
-func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bool, name string) (string, error) {
+func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bool, name, provider string) (string, error) {
 	set, err := s.egressSettings(ctx)
 	if err != nil {
 		return "", err
+	}
+	if provider != egress.SandboxAddonID {
+		set.AllowedDestinations = nil
 	}
 	pol, err := s.egressPolicyOf(ctx, rec, "")
 	preset := egress.PresetOff

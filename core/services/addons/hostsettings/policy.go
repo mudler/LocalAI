@@ -44,6 +44,7 @@ type Policy struct {
 	Ports               string               `json:"chats_egress_ports"`
 	ExtraRegistries     string               `json:"chats_egress_extra_registries"`
 	AllowedHosts        string               `json:"chats_egress_allowed_hosts"`
+	AllowedDestinations string               `json:"chats_egress_allowed_destinations,omitempty"`
 	ToolProviders       map[string]string    `json:"chats_tool_providers"`
 	AutoUpgradeAddons   bool                 `json:"auto_upgrade_addons"`
 	// ConnectorFilesCeiling is the largest file, in bytes, that a connector
@@ -116,6 +117,7 @@ type Patch struct {
 	Ports               *string               `json:"chats_egress_ports,omitempty"`
 	ExtraRegistries     *string               `json:"chats_egress_extra_registries,omitempty"`
 	AllowedHosts        *string               `json:"chats_egress_allowed_hosts,omitempty"`
+	AllowedDestinations *string               `json:"chats_egress_allowed_destinations,omitempty"`
 	ToolProviders       map[string]*string    `json:"chats_tool_providers,omitempty"`
 	AutoUpgradeAddons   *bool                 `json:"auto_upgrade_addons,omitempty"`
 	// ConnectorFilesCeiling changes the host ceiling of connector files; zero
@@ -332,7 +334,7 @@ func validate(p Policy) error {
 	if err := validatePreparationDefaults(p.PreparationDefaults); err != nil {
 		return err
 	}
-	for _, s := range []string{p.Ceiling, p.Default, p.Ports, p.ExtraRegistries, p.AllowedHosts} {
+	for _, s := range []string{p.Ceiling, p.Default, p.Ports, p.ExtraRegistries, p.AllowedHosts, p.AllowedDestinations} {
 		if len(s) > 8192 {
 			return ErrInvalid
 		}
@@ -347,6 +349,9 @@ func validate(p Policy) error {
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	if _, err := egresspolicy.ParseEgressAllowedHosts(p.AllowedHosts, p.AllowPrivate); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if _, err := egresspolicy.ParseAllowedDestinations(p.AllowedDestinations); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	if c := p.ConnectorFilesCeiling; c != 0 && (c < MinFilesCeiling || c > contract.MaxDeclaredFileBytes) {
@@ -381,7 +386,7 @@ func apply(s Snapshot, p Patch) (Snapshot, error) {
 	for _, f := range []struct {
 		to   *string
 		from *string
-	}{{&s.Policy.Ceiling, p.Ceiling}, {&s.Policy.Default, p.Default}, {&s.Policy.Ports, p.Ports}, {&s.Policy.ExtraRegistries, p.ExtraRegistries}, {&s.Policy.AllowedHosts, p.AllowedHosts}} {
+	}{{&s.Policy.Ceiling, p.Ceiling}, {&s.Policy.Default, p.Default}, {&s.Policy.Ports, p.Ports}, {&s.Policy.ExtraRegistries, p.ExtraRegistries}, {&s.Policy.AllowedHosts, p.AllowedHosts}, {&s.Policy.AllowedDestinations, p.AllowedDestinations}} {
 		if f.from != nil {
 			*f.to = *f.from
 		}

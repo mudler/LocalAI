@@ -231,6 +231,8 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/:id/egress", h.GetEgress)
 	e.GET(base+"/:id/reach", h.GetReach)
 	e.PUT(base+"/:id/egress", h.PutEgress)
+	e.PUT(base+"/:id/egress/destination-denials/:host/:port", h.DenyDestination)
+	e.DELETE(base+"/:id/egress/destination-denials/:host/:port", h.DeleteDestinationDenial)
 	e.DELETE(base+"/:id/egress/rules/:host/:port", h.DeleteEgressRule)
 	e.POST(base+"/:id/egress/consent", h.EgressConsent)
 	e.GET(base+"/files/search", h.SearchFiles)

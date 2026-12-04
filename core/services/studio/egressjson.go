@@ -45,9 +45,9 @@ func EgressCardJSON(c egress.Card) schema.ChatsEgressCard {
 // JSON is the answer of GET /api/chats/{id}/egress.
 func (v EgressView) JSON() schema.ChatsEgress {
 	out := schema.ChatsEgress{Preset: string(v.Preset), Ceiling: string(v.Ceiling), Effective: string(v.Effective), Applies: v.Applies,
-		AppliesReason: v.AppliesReason, Addon: v.Addon, Network: networkJSON(v.Network), Registries: registriesJSON(v.Registries), AllowedHosts: v.AllowedHosts, Rules: []schema.ChatsEgressRule{}, Cards: []schema.ChatsEgressCard{}}
+		AppliesReason: v.AppliesReason, Addon: v.Addon, Network: networkJSON(v.Network), Registries: registriesJSON(v.Registries), AllowedHosts: v.AllowedHosts, AllowedDestinations: v.AllowedDestinations, Rules: []schema.ChatsEgressRule{}, Cards: []schema.ChatsEgressCard{}}
 	for _, r := range v.Rules {
-		out.Rules = append(out.Rules, schema.ChatsEgressRule{Host: r.Host, Port: r.Port, Allow: r.Allow, By: r.By, Admin: r.Admin, At: r.At, AboveLimit: r.AboveLimit})
+		out.Rules = append(out.Rules, schema.ChatsEgressRule{DestinationDeny: r.DestinationDeny, Host: r.Host, Port: r.Port, Allow: r.Allow, By: r.By, Admin: r.Admin, At: r.At, AboveLimit: r.AboveLimit})
 	}
 	for _, c := range v.Cards {
 		card := EgressCardJSON(c)

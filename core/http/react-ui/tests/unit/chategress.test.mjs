@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aboveCeiling, askedAboveLimit, ceilingKind, cardAnswers, cardStateKey, cardsByTool, customDomains, declaredPresetTitle, draftEgressView, draftPresetToSave, networkMode, presetChoices, presetLabel, sortedCards } from '../../src/utils/chatEgress.js'
+import { aboveCeiling, askedAboveLimit, ceilingKind, cardAnswers, cardStateKey, cardsByTool, customDomains, ruleKey, declaredPresetTitle, draftEgressView, draftPresetToSave, networkMode, presetChoices, presetLabel, sortedCards } from '../../src/utils/chatEgress.js'
 import { readFileSync } from 'node:fs'
 import { addonSettingsAddress, NETWORK_SECTION } from '../../src/utils/addonSettings.js'
 import { payloadFor, runChecks, EGRESS_CONFIRM_KEY, EGRESS_PRIVATE_PHRASE } from '../../src/utils/settingsPending.js'
@@ -159,4 +159,17 @@ test('chat egress: the middle preset is called Custom in every locale, and the i
   }
   assert.equal(names.en, 'Custom')
   assert.deepEqual(presetChoices({ preset: 'off', ceiling: 'all' }).map(c => c.id), ['off', 'registries', 'all'])
+})
+
+test('Custom includes exact endpoints even without additional registry or HTTPS hosts', () => {
+  assert.deepEqual(customDomains({ allowed_destinations: ['git.example:22'] }), ['git.example:22'])
+})
+
+test('rules for one endpoint keep separate Sandbox and ordinary identities in either order', () => {
+  const ordinary = { host: 'same.example', port: 443, allow: false }
+  const sandbox = { ...ordinary, destination_deny: true }
+  for (const [first, second] of [[ordinary, sandbox], [sandbox, ordinary]]) {
+    assert.deepEqual([first, second].filter(r => ruleKey(r) !== ruleKey(first)), [second])
+  }
+  assert.equal(ruleKey(ordinary), ruleKey({ ...ordinary, allow: true }))
 })

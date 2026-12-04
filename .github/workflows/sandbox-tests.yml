@@ -181,6 +181,7 @@ jobs:
         run: |
           export SANDBOX_TEST_RUNSC="$HOME/gvisor/runsc"
           go test -tags "auth nosqlite purego_utp" -count=1 -timeout 45m ./addons/sandbox/internal/sandbox/gvisor/
+          go test -tags "auth nosqlite purego_utp" -count=1 ./addons/sandbox/internal/egress/ -ginkgo.focus="clones inside a gVisor guest"
       - name: Install the host UI build tools
         # The smoke test packages the add-on, and the package build bundles
         # the add-on UI with the bundler the host UI installs.
@@ -263,4 +264,6 @@ jobs:
         if: steps.kvm.outputs.available == 'true'
         env:
           SANDBOX_TEST_IMAGE: ${{ steps.image.outputs.ref }}
-        run: go test -tags "auth nosqlite purego_utp" -count=1 -timeout 45m ./addons/sandbox/internal/sandbox/chv/
+        run: |
+          go test -tags "auth nosqlite purego_utp" -count=1 -timeout 45m ./addons/sandbox/internal/sandbox/chv/
+          go test -tags "auth nosqlite purego_utp" -count=1 ./addons/sandbox/internal/egress/ -ginkgo.focus="clones inside a KVM guest"

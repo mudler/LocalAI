@@ -318,7 +318,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	// The network of the commands an add-on runs, in one line: it follows the
 	// chat's preset at each turn and needs no restart of the harness.
 	if cmds.State == CommandsAvailable && cmds.Isolation == "isolated" && cmds.Provider != BuiltinProvider {
-		line, err := s.egressLine(ctx, rec, hasTool(tools, webSearchName) || hasTool(tools, webFetchName), s.networkOf(ctx, a.Principal, cmds).Title)
+		line, err := s.egressLine(ctx, rec, hasTool(tools, webSearchName) || hasTool(tools, webFetchName), s.networkOf(ctx, a.Principal, cmds).Title, cmds.Provider)
 		if err != nil {
 			return session.TurnTools{}, err
 		}

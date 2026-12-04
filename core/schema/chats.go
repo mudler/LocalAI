@@ -3508,12 +3508,13 @@ type ChatsWellKnownError struct {
 
 // ChatsEgressRule is one allow or deny rule of a chat's Sandbox network.
 type ChatsEgressRule struct {
-	Host  string    `json:"host"`
-	Port  int       `json:"port"`
-	Allow bool      `json:"allow"`
-	By    string    `json:"by,omitempty"`
-	Admin bool      `json:"admin,omitempty"`
-	At    time.Time `json:"at"`
+	DestinationDeny bool      `json:"destination_deny,omitempty"`
+	Host            string    `json:"host"`
+	Port            int       `json:"port"`
+	Allow           bool      `json:"allow"`
+	By              string    `json:"by,omitempty"`
+	Admin           bool      `json:"admin,omitempty"`
+	At              time.Time `json:"at"`
 	// AboveLimit says the ceiling no longer admits the host, so the rule
 	// does not apply until an administrator raises it.
 	AboveLimit bool `json:"above_limit,omitempty"`
@@ -3566,9 +3567,10 @@ type ChatsEgress struct {
 	// AllowedHosts is the administrator's always-allowed list (host or
 	// host:port), read only here: it applies when the effective preset is
 	// registries or all.
-	AllowedHosts []string          `json:"allowed_hosts"`
-	Rules        []ChatsEgressRule `json:"rules"`
-	Cards        []ChatsEgressCard `json:"cards"`
+	AllowedHosts        []string          `json:"allowed_hosts"`
+	AllowedDestinations []string          `json:"allowed_destinations,omitempty"`
+	Rules               []ChatsEgressRule `json:"rules"`
+	Cards               []ChatsEgressCard `json:"cards"`
 }
 
 // ChatsEgressNetwork is the network of the add-on that runs the commands, as

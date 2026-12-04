@@ -20,7 +20,7 @@ export const SANDBOX_PROFILES = 'sandbox-profiles'
 // in order. The Settings page does not draw the ones the control owns.
 export const NETWORK_POLICY_FIELDS = Object.freeze([
   'chats_egress_ceiling', 'chats_egress_default', 'chats_egress_ports',
-  'chats_egress_extra_registries', 'chats_egress_allowed_hosts', 'chats_egress_audit_days',
+  'chats_egress_extra_registries', 'chats_egress_allowed_hosts', 'chats_egress_allowed_destinations', 'chats_egress_audit_days',
 ])
 
 // The retention also keeps the audit of the commands run on this machine,

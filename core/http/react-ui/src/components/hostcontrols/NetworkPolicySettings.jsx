@@ -27,7 +27,7 @@ export default function NetworkPolicySettings({ app, settings, initial, onChange
       <p className="st-note">Allowed hosts accept exact names, *.example.com (descendants only; add example.com separately for the apex), or * (public destinations only). Wildcards still obey the ceiling, allowed ports and private-address guard. Extra registries require exact names. The owner validates every change.</p>
       <EgressSection settings={settings} initial={initial} onChange={onChange} showKey={false} provider={app?.network?.title || app?.title || ''} />
       <div className="st-list">
-        {NETWORK_POLICY_FIELDS.filter(key => key !== 'chats_egress_audit_days').map(key => FIELD_BY_KEY[key] && (
+        {NETWORK_POLICY_FIELDS.filter(key => key !== 'chats_egress_audit_days' && (key !== 'chats_egress_allowed_destinations' || app?.id === 'sandbox')).map(key => FIELD_BY_KEY[key] && (
           <SettingField key={key} field={FIELD_BY_KEY[key]} settings={settings} onChange={onChange} pending={pending.has(key)} showKey={false} />
         ))}
       </div>

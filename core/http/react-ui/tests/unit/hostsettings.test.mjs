@@ -38,6 +38,14 @@ test('owner client dispatches exact immutable CAS payload and same identity on r
   assert.deepEqual(calls[1], calls[2])
 })
 
+test('allowed destinations are optional on old owners and bounded on reads', async () => {
+  const key = 'chats_egress_allowed_destinations'
+  const read = policy => createHostSettingsClient({ api: createAddonsApi({ fetch: async () => reply(dto(2, policy)) }) }).read()
+  assert.equal((await read({})).policy[key], undefined)
+  assert.equal((await read({ [key]: 'git.example:22' })).policy[key], 'git.example:22')
+  for (const bad of [false, null, [], 'x'.repeat(8193)]) await assert.rejects(read({ [key]: bad }))
+})
+
 test('owner client reads a preparation opt-in without accepting arbitrary policy fields', async () => {
   const entry = { addon: 'catalog-search', kind: 'search-index', key: 'products' }
   const read = preparation_defaults => createHostSettingsClient({ api: createAddonsApi({ fetch: async () => reply(dto(2, { preparation_defaults })) }) }).read()
@@ -229,6 +237,8 @@ test('mounted HostControlsForm asks for the private access phrase and sends it t
       root.render(React.createElement(HostControlsForm, { app: { id: 'sandbox', ui: { controls: ['network-policy'] } }, client }))
     })
     const toggle = document.querySelector('[data-testid="settings-egress-private-switch"]')
+    assert.ok(document.querySelector('[data-field="chats_egress_allowed_destinations"] input'))
+    assert.match(document.body.textContent, /not just a particular operation/)
     assert.ok(toggle, 'real network-policy switch rendered')
     assert.equal(toggle.getAttribute('aria-checked'), 'false')
     await act(async () => toggle.click())

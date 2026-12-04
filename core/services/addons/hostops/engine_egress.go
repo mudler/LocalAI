@@ -28,6 +28,7 @@ const MaxEgressEvents = 500
 // EgressCall says whose call asks: the actor and the resource of the live
 // envelope, and its operation.
 type EgressCall struct {
+	AddonID                 string // authenticated broker call, never an egress.check argument
 	Actor                   contract.Actor
 	ResourceID, OperationID string
 	// Unattended is set for a connection of a background job while no turn
@@ -110,7 +111,7 @@ func egressCall(c Call) (EgressCall, error) {
 	if c.ResourceID == "" {
 		return EgressCall{}, fmt.Errorf("%w: the live request has no chat", ErrBadRequest)
 	}
-	return EgressCall{Actor: c.Actor, ResourceID: c.ResourceID, OperationID: c.OperationID, Unattended: c.Lease}, nil
+	return EgressCall{AddonID: c.AddonID, Actor: c.Actor, ResourceID: c.ResourceID, OperationID: c.OperationID, Unattended: c.Lease}, nil
 }
 
 func validKind(k string) bool { return k == "connect" || k == "http" }

@@ -458,6 +458,36 @@ var _ = Describe("the proxy", func() {
 		Expect(len(got)).To(BeNumerically("<", 4096), "the download is cut at the call's cap")
 	})
 
+	It("audits the private dial verdict when a plain HTTP request completes", func() {
+		h := &fakeHost{decide: func(a egress.CheckArgs) egress.Verdict {
+			if a.Private {
+				return egress.Verdict{Action: "allow", Reason: "rule", AllowPrivate: true}
+			}
+			return egress.Verdict{Action: "allow", Reason: "allowed_destination"}
+		}}
+		// Unlike the public-destination fixtures, leave loopback classified as
+		// private so the guard requires a second host check before dialing.
+		f := fixture{host: h, proxy: egress.New(egress.Options{
+			Host: h, Resolver: stubResolver{"private.test": {loopback}},
+			DenyAddrs: func() []netip.Prefix { return nil },
+		})}
+		end := f.proxy.Begin(context.Background(), "alice", "c1", "private-http")
+		defer end()
+		port := portOf(plainSrv.URL)
+		c := f.dial()
+		_, err := fmt.Fprintf(c, "GET http://private.test:%d/ HTTP/1.1\r\nHost: private.test:%d\r\nConnection: close\r\n\r\n", port, port)
+		Expect(err).NotTo(HaveOccurred())
+		resp := readResponse(c, bufio.NewReader(c), nil)
+		Expect(resp.StatusCode).To(Equal(http.StatusOK))
+		Expect(body(resp)).To(Equal("plain"))
+		end()
+		Expect(h.checks).To(Equal([]egress.CheckArgs{
+			{Host: "private.test", Port: port, Kind: "http"},
+			{Host: "private.test", Port: port, Kind: "http", Private: true},
+		}))
+		Expect(h.audit()).To(ConsistOf(SatisfyAll(HaveField("Verdict", "done"), HaveField("Reason", "rule"), HaveField("Addr", plainSrv.Listener.Addr().String()))))
+	})
+
 	It("asks again for a name with private answers, and dials it only with an administrator's allow", func() {
 		f := newFixture(0, func(a egress.CheckArgs) egress.Verdict {
 			if a.Private {

@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -113,6 +114,75 @@ var _ = Describe("the network cards of a chat", func() {
 		id = create(svc, alice)
 		rid = toolargs.ActionResourceID(id)
 	})
+
+	DescribeTable("a stale card cannot replace an explicit destination denial", func(decision string) {
+		const host = "overlap.example"
+		const port = 443
+		card := egress.Card{ID: "old", Host: host, Port: port, Kind: egress.KindConnect, State: egress.CardExpired}
+		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error { state.PutCard(card); return nil })).To(Succeed())
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = []egress.AllowedHost{{Host: host, Port: port}}
+		settings.s.AllowedHosts = []egress.AllowedHost{{Host: host}}
+		settings.mu.Unlock()
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, host, port)).To(Succeed())
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = nil
+		settings.mu.Unlock()
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+		rec, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		saved, ok := rec.Egress.Card(card.ID)
+		Expect(ok).To(BeTrue())
+		Expect(saved.State).NotTo(Equal(egress.CardExpired))
+		ordinary, ok := rec.Egress.Rule(host, port)
+		Expect(ok).To(BeTrue())
+		Expect(ordinary.Allow).To(Equal(decision == studio.EgressChat))
+		Expect(rec.Egress.Rules).To(HaveLen(2))
+		r := tlsTo(host)
+		r.AddonID = egress.SandboxAddonID
+		v, err := svc.EgressCheck(ctx, alice, rid, "op", r)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, true)).To(Succeed())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+	}, Entry("ordinary deny", studio.EgressDeny), Entry("ordinary allow", studio.EgressChat))
+
+	DescribeTable("keeps explicit destination denials when a card needs a new rule in a full chat", func(decision string) {
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = []egress.AllowedHost{{Host: "git.example", Port: 22}}
+		settings.mu.Unlock()
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetRegistries)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, "git.example", 22)).To(Succeed())
+		card := egress.Card{ID: "card", Host: "new.example", Port: 443, Kind: egress.KindConnect, State: egress.CardPending}
+		Expect(st.UpdateEgress(ctx, alice, id, func(s *egress.ChatState) error {
+			for i := 1; i < egress.MaxRules; i++ {
+				Expect(s.PutRule(egress.Rule{Host: fmt.Sprintf("host%d.example", i), Port: 443, Allow: true})).To(Succeed())
+			}
+			s.PutCard(card)
+			return nil
+		})).To(Succeed())
+		before, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(MatchError(studio.ErrEgressRulesFull))
+		after, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after.Egress).To(Equal(before.Egress))
+		checkSSH := func() {
+			v, err := svc.EgressCheck(ctx, alice, rid, "op1", egress.Request{AddonID: egress.SandboxAddonID, Host: "git.example", Port: 22, Kind: egress.KindConnect})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		}
+		checkSSH()
+		Expect(svc.DeleteEgressRule(ctx, alice, id, "host1.example", 443, false)).To(Succeed())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+		after, err = st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		r, ok := after.Egress.Rule(card.Host, card.Port)
+		Expect(ok).To(BeTrue())
+		Expect(r.Allow).To(Equal(decision == studio.EgressChat))
+		checkSSH()
+	}, Entry("allow for chat", studio.EgressChat), Entry("deny for chat", studio.EgressDeny))
 
 	It("blocks the next connection without a card only in the chat explicitly set to Off", func() {
 		other := create(svc, alice)
