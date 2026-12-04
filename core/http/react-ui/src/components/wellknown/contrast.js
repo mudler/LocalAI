@@ -1,5 +1,6 @@
 import { accentCheck, themePalette } from '../../utils/look'
-import themeFile from '../../theme/theme-localai.json'
+import { themeOf } from '../../theme/palettes'
+import { normalizePalette } from '../../utils/palette'
 
 function systemMode() {
   try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark' } catch { return 'dark' }
@@ -14,13 +15,19 @@ export function pageMode(theme) {
   try { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark' } catch { return 'dark' }
 }
 
-// paletteOf is the colours of the theme file for a mode.
-export const paletteOf = (mode) => themePalette(themeFile, mode)
+// pagePalette is the id of the palette on the page.
+export function pagePalette() {
+  try { return normalizePalette(document.documentElement.getAttribute('data-palette')) } catch { return normalizePalette() }
+}
+
+// paletteOf is the colours of a palette (by default the page's) for a mode.
+export const paletteOf = (mode, palette) => themePalette(themeOf(palette || pagePalette()), mode)
 
 // accentContrast checks an accent against the page of the mode a theme value
-// gives: {ok, ratio, mode}, or null when there is no accent to check.
-export function accentContrast(accent, theme) {
+// gives, in the palette named (by default the page's): {ok, ratio, mode}, or
+// null when there is no accent to check.
+export function accentContrast(accent, theme, palette) {
   if (typeof accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(accent)) return null
   const mode = pageMode(theme)
-  return { ...accentCheck(accent, paletteOf(mode)), mode }
+  return { ...accentCheck(accent, paletteOf(mode, palette)), mode }
 }

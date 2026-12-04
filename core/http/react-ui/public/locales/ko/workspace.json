@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "모양",
-      "lede": "LocalAI가 표시되는 방식입니다. 변경 사항은 바로 반영되며, 저장하면 유지됩니다."
+      "lede": "LocalAI가 표시되는 방식입니다. 변경 사항은 바로 반영되며, 저장하면 유지됩니다.",
+      "browserLede": "이 브라우저에서 LocalAI가 보이는 모습입니다. 변경 사항은 바로 적용되고 여기에 저장됩니다."
     },
     "shortcuts": {
       "title": "단축 프롬프트",
@@ -241,8 +242,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "테마",
+          "help": "인터페이스의 색상입니다. 각 테마에는 어두운 모드와 밝은 모드가 있습니다.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "그래파이트",
+            "paper": "종이",
+            "black": "블랙",
+            "high-contrast": "고대비",
+            "terminal": "터미널",
+            "dusk": "황혼",
+            "neon": "네온",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "모드",
           "help": "시스템은 기기 설정을 따릅니다.",
           "options": {
             "dark": "다크",

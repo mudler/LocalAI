@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Tampilan",
-      "lede": "Tampilan LocalAI untuk Anda. Perubahan langsung terlihat; Simpan akan mempertahankannya."
+      "lede": "Tampilan LocalAI untuk Anda. Perubahan langsung terlihat; Simpan akan mempertahankannya.",
+      "browserLede": "Tampilan LocalAI di peramban ini. Perubahan langsung berlaku dan disimpan di sini."
     },
     "shortcuts": {
       "title": "Pintasan",
@@ -241,8 +242,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "Warna antarmuka. Setiap tema memiliki mode gelap dan terang.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafit",
+            "paper": "Kertas",
+            "black": "Hitam",
+            "high-contrast": "Kontras tinggi",
+            "terminal": "Terminal",
+            "dusk": "Senja",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Mode",
           "help": "Sistem mengikuti pengaturan perangkat Anda.",
           "options": {
             "dark": "Gelap",

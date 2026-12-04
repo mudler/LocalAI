@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import WellKnownCard from './WellKnownCard'
-import { applyAppearance } from './AppearanceSync'
+import { applyAppearance, appearanceDraft } from './AppearanceSync'
+import PaletteField from './PaletteField'
+import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import ShortcutsEditor from './ShortcutsEditor'
 import HelpCard from './HelpCard'
@@ -73,27 +75,79 @@ export function AboutYouTab() {
 }
 
 // The Account tab "Appearance": ui.json, without its text overrides (the Text
-// tab). A change shows at once and in the preview; leaving the tab without
-// saving puts the saved look back.
+// tab). Without the chats there is no file, and the tab offers the two choices
+// the browser keeps itself.
 export function AppearanceTab() {
+  const { hasFeature } = useAuth()
+  return !hasFeature || hasFeature('chats') ? <AppearanceFile /> : <AppearanceBrowser />
+}
+
+// A change shows at once and in the preview; leaving the tab without saving
+// puts the saved look back.
+function AppearanceFile() {
   const { t } = useTranslation('workspace')
-  const { previewTheme } = useTheme()
+  const { previewTheme, previewPalette } = useTheme()
   const saved = useRef({})
 
-  // The theme of an unsaved change is only shown (previewTheme): it is never
-  // kept, and leaving the tab puts the real one back.
+  // The theme and palette of an unsaved change are only shown (previewTheme):
+  // they are never kept, and leaving the tab puts the real ones back.
   useEffect(() => () => {
+    appearanceDraft.current = null
     previewTheme(null)
+    previewPalette(null)
     applyAppearance(saved.current)
-  }, [previewTheme])
-  const onChange = useCallback((v) => applyAppearance(v, previewTheme), [previewTheme])
-  const onSaved = useCallback((doc) => { saved.current = doc.data; previewTheme(null) }, [previewTheme])
+  }, [previewTheme, previewPalette])
+  const onChange = useCallback((v) => {
+    // The form is empty until the file is read.
+    appearanceDraft.current = Object.keys(v).length ? v : null
+    if (!v.palette) previewPalette(null)
+    applyAppearance(v, previewTheme, previewPalette)
+  }, [previewTheme, previewPalette])
+  const onSaved = useCallback((doc) => {
+    saved.current = doc.data
+    appearanceDraft.current = null
+    previewTheme(null)
+    previewPalette(null)
+  }, [previewTheme, previewPalette])
   const prefill = useCallback((doc) => { saved.current = doc.data; return { values: {}, notes: {} } }, [])
 
   return (
     <div className="wk-grid wk-grid--preview" data-testid="account-appearance">
       <WellKnownCard name="ui" title={t('wellKnown.ui.title')} lede={t('wellKnown.ui.lede')} onChange={onChange} onSaved={onSaved} prefill={prefill} omit={OWN_TAB_KEYS} footer />
       <LookPreview />
+    </div>
+  )
+}
+
+function AppearanceBrowser() {
+  const { t } = useTranslation('workspace')
+  const { theme, setTheme, palette, setPalette } = useTheme()
+  const themeLabel = t('wellKnown.fields.ui.palette.label')
+  const modeLabel = t('wellKnown.fields.ui.theme.label')
+  return (
+    <div className="wk-grid" data-testid="account-appearance">
+      <section className="wk-card" aria-labelledby="wk-browser-ui-title" data-testid="wk-card-browser-ui">
+        <header className="wk-card__head">
+          <div className="wk-card__titles">
+            <h2 id="wk-browser-ui-title">{t('wellKnown.ui.title')}</h2>
+            <p>{t('wellKnown.ui.browserLede')}</p>
+          </div>
+        </header>
+        <div className="wk-fields">
+          <div className="dk-field wk-field">
+            <span className="dk-label">{themeLabel}</span>
+            <PaletteField id="wk-browser-palette" name="ui" label={themeLabel} value={palette} theme={theme} onChange={setPalette} />
+          </div>
+          <div className="dk-field wk-field">
+            <span className="dk-label">{modeLabel}</span>
+            <div className="dk-segmented wk-palette-mode" role="radiogroup" aria-label={modeLabel} data-testid="wk-browser-mode">
+              {['dark', 'light'].map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={theme === m} className="dk-seg" data-testid={`wk-browser-mode-${m}`} onClick={() => setTheme(m)}>{t(`wellKnown.fields.ui.theme.options.${m}`)}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

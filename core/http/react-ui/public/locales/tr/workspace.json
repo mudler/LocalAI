@@ -149,7 +149,8 @@
     },
     "ui": {
       "title": "Görünüm",
-      "lede": "LocalAI'nin senin için nasıl göründüğü. Değişiklikler hemen görünür; Kaydet onları korur."
+      "lede": "LocalAI'nin senin için nasıl göründüğü. Değişiklikler hemen görünür; Kaydet onları korur.",
+      "browserLede": "LocalAI'nin bu tarayıcıdaki görünümü. Değişiklik hemen uygulanır ve burada saklanır."
     },
     "shortcuts": {
       "title": "Kısayollar",
@@ -345,8 +346,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "Arayüzün renkleri. Her temanın koyu ve açık modu vardır.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafit",
+            "paper": "Kâğıt",
+            "black": "Siyah",
+            "high-contrast": "Yüksek karşıtlık",
+            "terminal": "Terminal",
+            "dusk": "Alacakaranlık",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Mod",
           "help": "Sistem, cihazının ayarını izler.",
           "options": {
             "dark": "Koyu",

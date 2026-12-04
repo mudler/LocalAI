@@ -27,7 +27,7 @@ const TABS = [
   { id: 'cache', labelKey: 'account.tabs.promptCache' },
   { id: 'about', labelKey: 'account.tabs.about', files: true },
   { id: 'memory', labelKey: 'account.tabs.memory', files: true },
-  { id: 'appearance', labelKey: 'account.tabs.appearance', files: true },
+  { id: 'appearance', labelKey: 'account.tabs.appearance', files: true, browser: true },
   { id: 'defaults', labelKey: 'account.tabs.defaults', files: true },
   { id: 'navigation', labelKey: 'account.tabs.navigation', files: true },
   { id: 'slots', labelKey: 'account.tabs.slots', files: true },
@@ -311,7 +311,7 @@ export default function Account() {
   const canPair = Boolean(authEnabled && user && hasFeature?.('p2p_pair'))
   const pairing = useLoad(() => (canPair ? myP2PApi.me() : Promise.resolve(null)), [canPair])
   const pairingOn = canPair && pairing.status === 'ready' && pairing.data?.available === true
-  const tabs = TABS.filter(x => (authEnabled || x.files) && (!x.files || filesTabs) && (!x.pairing || pairingOn))
+  const tabs = TABS.filter(x => (authEnabled || x.files) && (!x.files || x.browser || filesTabs) && (!x.pairing || pairingOn))
   const first = tabs[0]?.id
   const tab = tabs.some(x => x.id === params.get('tab')) ? params.get('tab') : first
 

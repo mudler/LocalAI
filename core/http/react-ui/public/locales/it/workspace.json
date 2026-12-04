@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Aspetto",
-      "lede": "Come appare LocalAI per te. Le modifiche si vedono subito; Salva le mantiene."
+      "lede": "Come appare LocalAI per te. Le modifiche si vedono subito; Salva le mantiene.",
+      "browserLede": "L'aspetto di LocalAI in questo browser. Ogni modifica si applica subito e resta qui."
     },
     "shortcuts": {
       "title": "Scorciatoie",
@@ -241,8 +242,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "I colori dell'interfaccia. Ogni tema ha una modalità scura e una chiara.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafite",
+            "paper": "Carta",
+            "black": "Nero",
+            "high-contrast": "Contrasto elevato",
+            "terminal": "Terminale",
+            "dusk": "Crepuscolo",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Modalità",
           "help": "Sistema segue l'impostazione del tuo dispositivo.",
           "options": {
             "dark": "Scuro",

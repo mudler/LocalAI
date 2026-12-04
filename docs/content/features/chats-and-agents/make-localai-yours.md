@@ -23,7 +23,7 @@ Every change is a file, so it has a history and you can undo it. The settings pa
 | Saved setups of a new chat | "Save this as a setup called Coding" | `LocalAI/setups.json` |
 | The model for pictures, speech and other work | "Use kokoro for speech from now on" | `LocalAI/defaults.json` |
 | The widgets on Home | "Show my open tasks on Home" | `LocalAI/home.json` and a data file |
-| The look | "Use the light theme, a serif font and round corners" | `LocalAI/ui.json` |
+| The look | "Use the Nord theme in light mode, a serif font and round corners" | `LocalAI/ui.json` |
 | A few labels of the app | "Call the New chat button New thread" | `LocalAI/ui.json` |
 | The sidebar | "Hide Agents and rename Skills to Recipes" | `LocalAI/nav.json` |
 | Your own slash commands | "Add a /standup command that writes my standup" | `LocalAI/commands.json` |
@@ -445,18 +445,54 @@ before they allow it, and a change by its author asks again. See
 `LocalAI/ui.json`, edited in **Account > Appearance**:
 
 ```json
-{ "theme": "light", "accent": "#3b82f6", "density": "compact" }
+{ "palette": "nord", "theme": "light", "accent": "#3b82f6", "density": "compact" }
 ```
 
-`theme` is `dark`, `light` or `system`. The Appearance tab applies a change at
+You choose two things separately: a theme (`palette`, the colours) and a mode
+(`theme`: `dark`, `light` or `system`). The Appearance tab applies a change at
 once and keeps it when you save. `pinnedPages` lists the pages pinned under **Pages** in the sidebar.
 
+### Themes
+
+**Account > Appearance** shows a small preview of each theme in the mode you
+picked. Each theme has a dark and a light variant.
+
+| Theme | `palette` |
+|---|---|
+| LocalAI (default) | `localai` |
+| Graphite | `graphite` |
+| Paper | `paper` |
+| Black | `black` |
+| High contrast | `high-contrast` |
+| Terminal (uses the monospace font) | `terminal` |
+| Dusk | `dusk` |
+| Neon | `neon` |
+| Nord | `nord` |
+| Dracula | `dracula` |
+| Solarized | `solarized` |
+
+- The sun and moon button switches between dark and light inside your theme.
+- The browser keeps a copy of your theme, per account, so a reload starts with
+  it. Without the chats feature, the Appearance tab keeps your theme and mode in
+  the browser only.
+- A theme in `ui.json` wins over the browser copy. An id that LocalAI does not
+  know shows the LocalAI theme.
+- A font you set in `look` replaces the monospace font of Terminal in messages
+  and the message box.
+- The accent colours that an administrator sets in the branding apply on every
+  theme, darkened or lightened as much as the theme needs.
+- Nord, Dracula (with its light variant, Alucard) and Solarized follow the
+  published palettes of their authors, under the MIT License. Some colours are
+  adjusted so that text stays readable.
+
+### Accent colour
+
 `accent` must keep a contrast of at least 4.5:1 against the page in the theme
-you use. The Appearance tab shows the ratio beside the colour and does not save
-a colour that fails. If the file holds an accent that fails in the current
-theme (for example a dark teal in the dark theme), LocalAI does not use it and
-shows the default accent; the Appearance tab says why. The check runs again
-when you change the theme. Text on a filled accent (a button) takes the text
+and mode you use. The Appearance tab shows the ratio beside the colour and does
+not save a colour that fails. If the file holds an accent that fails (for
+example a dark teal in a dark mode), LocalAI does not use it and shows the
+accent of the theme; the Appearance tab says why. The check runs again when you
+change the theme or the mode. Text on a filled accent (a button) takes the text
 or the page colour of the theme, whichever reads better.
 
 ### Fonts, corners, messages and code

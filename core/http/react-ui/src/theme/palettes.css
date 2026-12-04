@@ -1,0 +1,19 @@
+/* What a palette changes besides its colour roles (those are generated into
+   packages/ui-kit/themes/palettes.css). */
+
+/* Terminal is monospaced throughout. A message font chosen in ui.json look
+   still wins: look.css sets --cx-font by its own attribute. */
+:root[data-palette="terminal"] { --font-sans: var(--font-mono); }
+/* The wider letters must not make a page title break inside a word when its
+   header is full: let the controls beside it wrap instead. */
+:root[data-palette="terminal"] .page-title { overflow-wrap: normal; word-break: normal; }
+
+/* High contrast: card and page are the same colour and a shadow does not show,
+   so a surface that is "lifted" to mean selected takes an outline too. */
+:root[data-palette="high-contrast"] :is(.nav-item.active, .dk-seg[aria-checked="true"], .dk-seg[aria-selected="true"], .dk-seg[aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 2px var(--dk-accent);
+}
+:root[data-palette="high-contrast"] :focus-visible {
+  outline-color: var(--dk-accent);
+  --focus-ring-color: var(--dk-accent);
+}

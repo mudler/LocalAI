@@ -6,7 +6,8 @@ import { setChatStart } from '../../utils/lastModel'
 import { defaultChoice } from '../../utils/defaults'
 import { lookAttributes, lookOf, accentCheck, onAccentRole } from '../../utils/look'
 import { pageMode, paletteOf } from './contrast'
-import { uiThemeToApply } from '../../utils/theme'
+import { uiThemeToApply, uiPaletteToApply } from '../../utils/theme'
+import { normalizePalette } from '../../utils/palette'
 import './wellKnown.css'
 import './look.css'
 
@@ -16,15 +17,20 @@ function systemTheme() {
 
 const ACCENT_VARS = ['--dk-accent', '--dk-accent-text', '--dk-accent-wash', '--dk-on-accent']
 
+// The Appearance tab holds the values of its unsaved form here, so that the
+// check below, which runs again when the page changes theme or palette, uses
+// the accent being edited and not the saved one.
+export const appearanceDraft = { current: null }
+
 // applyAccent sets the accent of ui.json on the page when it keeps the
-// contrast of the theme mode, and takes it off otherwise: a faint accent would
+// contrast of the theme mode in the palette, and takes it off otherwise: a faint accent would
 // make links and buttons unreadable, so the theme's own accent shows instead.
 // The page carries data-accent-ignored then, and the Appearance tab says why.
 // It answers the check.
-export function applyAccent(accent, mode) {
+export function applyAccent(accent, mode, paletteId) {
   const root = document.documentElement
   const ok = typeof accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(accent)
-  const palette = paletteOf(mode)
+  const palette = paletteOf(mode, paletteId)
   const check = ok ? accentCheck(accent, palette) : null
   if (check?.ok) {
     root.style.setProperty('--dk-accent', accent)
@@ -50,15 +56,17 @@ export function applyLook(ui) {
   }
 }
 
-// applyAppearance puts the values of ui.json on the page: the theme, the
-// accent colour, the density and the look. Keys that are absent leave the
-// page as it is, so a missing file changes nothing.
-export function applyAppearance(ui, setTheme) {
+// applyAppearance puts the values of ui.json on the page: the palette, the
+// theme, the accent colour, the density and the look. Keys that are absent
+// leave the page as it is, so a missing file changes nothing.
+export function applyAppearance(ui, setTheme, setPalette) {
   const v = ui || {}
   const root = document.documentElement
   if (v.theme === 'dark' || v.theme === 'light') setTheme?.(v.theme)
   if (v.theme === 'system') setTheme?.(systemTheme())
-  applyAccent(v.accent, pageMode(v.theme))
+  const palette = v.palette ? normalizePalette(v.palette) : undefined
+  if (palette) setPalette?.(palette)
+  applyAccent(v.accent, pageMode(v.theme), palette)
   if (v.density === 'compact') root.setAttribute('data-density', 'compact')
   else root.removeAttribute('data-density')
   applyLook(v)
@@ -68,23 +76,27 @@ export function applyAppearance(ui, setTheme) {
 // the file changes, whoever changed it. The theme is applied only when the
 // theme of the file differs from the one applied last, so a pin or any other
 // save of the file never moves it; with 'system' it also follows the OS. The
-// accent is checked again when the theme changes, since a colour that reads
-// on the dark page may not on the light one.
+// accent is checked again when the theme or the palette changes, since a
+// colour that reads on one page may not on another. The palette follows the
+// file by the same rule as the theme.
 export default function AppearanceSync() {
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, palette, setPalette } = useTheme()
   const { hasFeature } = useAuth()
   const on = !hasFeature || hasFeature('chats')
   const { doc } = useWellKnown('ui', { enabled: on })
   const { doc: defaults } = useWellKnown('defaults', { enabled: on })
   const applied = useRef(null)
   const appliedTheme = useRef(undefined)
+  const appliedPalette = useRef(undefined)
   useEffect(() => {
     if (!doc || applied.current === doc.version) return
     applied.current = doc.version
     const change = uiThemeToApply(appliedTheme.current, doc.data?.theme)
     if (change) appliedTheme.current = change
-    applyAppearance(doc.data, change ? setTheme : undefined)
-  }, [doc, setTheme])
+    const colours = uiPaletteToApply(appliedPalette.current, doc.data?.palette)
+    if (colours) appliedPalette.current = colours
+    applyAppearance(doc.data, change ? setTheme : undefined, colours ? setPalette : undefined)
+  }, [doc, setTheme, setPalette])
   // With 'system' the page follows the OS setting while the file says so.
   const system = doc?.data?.theme === 'system'
   useEffect(() => {
@@ -102,7 +114,8 @@ export default function AppearanceSync() {
     setChatStart(defaultChoice(defaults.data, doc.data, 'chat'))
   }, [doc, defaults])
   useEffect(() => {
-    if (doc) applyAccent(doc.data?.accent, theme === 'light' ? 'light' : 'dark')
-  }, [doc, theme])
+    const ui = appearanceDraft.current || doc?.data
+    if (ui) applyAccent(ui.accent, theme === 'light' ? 'light' : 'dark', palette)
+  }, [doc, theme, palette])
   return null
 }

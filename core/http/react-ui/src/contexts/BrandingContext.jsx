@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { brandingApi } from '../utils/api'
 import i18n, { SUPPORTED_LANGUAGES, setAppName } from '../i18n'
-import theme from '../theme/theme-localai.json'
+import { THEMES } from '../theme/palettes'
+import { DEFAULT_PALETTE } from '../utils/palette'
 import { brandAccentCss } from '../utils/brandAccent'
 
 // Bundled defaults — used when the backend hasn't applied an override (or
@@ -84,9 +85,11 @@ export function BrandingProvider({ children }) {
   }, [branding, loaded])
 
   // The accents go over the theme in one style element of their own, which
-  // follows the light and dark switch through data-theme.
+  // follows the light and dark switch through data-theme and the palette
+  // through data-palette.
   useEffect(() => {
-    const css = brandAccentCss(branding.accentLight, branding.accentDark, theme)
+    const { [DEFAULT_PALETTE]: theme, ...others } = THEMES
+    const css = brandAccentCss(branding.accentLight, branding.accentDark, theme, others)
     if (!css) return undefined
     const style = document.createElement('style')
     style.dataset.brandAccent = ''

@@ -15,8 +15,13 @@
       try {
         var t = localStorage.getItem('localai.theme') || localStorage.getItem('localai-theme')
         document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark')
+        // The palette the same way (the ids of utils/palette.js).
+        var p = localStorage.getItem('localai.palette')
+        var palettes = ['localai', 'graphite', 'paper', 'black', 'high-contrast', 'terminal', 'dusk', 'neon', 'nord', 'dracula', 'solarized']
+        document.documentElement.setAttribute('data-palette', palettes.indexOf(p) < 0 ? 'localai' : p)
       } catch (e) {
         document.documentElement.setAttribute('data-theme', 'dark')
+        document.documentElement.setAttribute('data-palette', 'localai')
       }
     </script>
   </head>

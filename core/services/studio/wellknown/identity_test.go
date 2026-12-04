@@ -147,6 +147,23 @@ var _ = Describe("the look of ui.json", func() {
 	})
 })
 
+var _ = Describe("the palette of ui.json", func() {
+	It("accepts each palette next to the mode", func() {
+		for _, v := range []string{"localai", "graphite", "paper", "black", "high-contrast", "terminal", "dusk", "neon", "nord", "dracula", "solarized"} {
+			Expect(validate(wellknown.UI, map[string]any{"palette": v, "theme": "system"})).To(BeEmpty(), v)
+		}
+	})
+
+	DescribeTable("refuses a palette that is not in the list",
+		func(palette any) {
+			Expect(validate(wellknown.UI, map[string]any{"palette": palette})).To(ContainElement(ContainSubstring("palette")))
+		},
+		Entry("an unknown name", "sepia"),
+		Entry("a mode", "dark"),
+		Entry("a number", 3),
+	)
+})
+
 var _ = Describe("the text overrides of ui.json", func() {
 	ctx := context.Background()
 

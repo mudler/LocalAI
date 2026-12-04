@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Darstellung",
-      "lede": "So sieht LocalAI für dich aus. Änderungen werden sofort angezeigt; Speichern behält sie."
+      "lede": "So sieht LocalAI für dich aus. Änderungen werden sofort angezeigt; Speichern behält sie.",
+      "browserLede": "So sieht LocalAI in diesem Browser aus. Änderungen gelten sofort und werden hier gespeichert."
     },
     "shortcuts": {
       "title": "Kurzbefehle",
@@ -241,8 +242,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Design",
+          "help": "Die Farben der Oberfläche. Jedes Design hat einen dunklen und einen hellen Modus.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Graphit",
+            "paper": "Papier",
+            "black": "Schwarz",
+            "high-contrast": "Hoher Kontrast",
+            "terminal": "Terminal",
+            "dusk": "Dämmerung",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Modus",
           "help": "System folgt der Einstellung deines Geräts.",
           "options": {
             "dark": "Dunkel",

@@ -192,6 +192,11 @@ npm run lint:colours:report   # counts per file
 npm run lint:colours:write    # refresh colour-baseline.txt after you fixed some
 ```
 
+The app has several palettes (`src/theme/theme-*.json`), so a rule must read
+well in all of them: never assume the colours of LocalAI, and do not pick a
+colour by `data-theme` alone. `tests/unit/palettes.test.mjs` checks the
+contrast of every palette.
+
 Use `var(--dk-accent)` and the other roles, or `color-mix(in srgb, var(--dk-text) 20%, transparent)`
 for a tint. The palette files, the vendored kit and the third-party vendor
 colours in `src/utils/format.js` are exempt. The gates scan `packages/ui-kit` as well

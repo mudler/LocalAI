@@ -149,7 +149,8 @@
     },
     "ui": {
       "title": "外观",
-      "lede": "LocalAI 对您的显示方式。更改会立即生效；保存即可保留。"
+      "lede": "LocalAI 对您的显示方式。更改会立即生效；保存即可保留。",
+      "browserLede": "LocalAI 在此浏览器中的外观。更改会立即生效并保存在此处。"
     },
     "shortcuts": {
       "title": "快捷指令",
@@ -345,8 +346,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "主题",
+          "help": "界面的配色。每个主题都有深色和浅色模式。",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "石墨",
+            "paper": "纸张",
+            "black": "纯黑",
+            "high-contrast": "高对比度",
+            "terminal": "终端",
+            "dusk": "暮色",
+            "neon": "霓虹",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "模式",
           "help": "“系统”跟随您设备的设置。",
           "options": {
             "dark": "深色",

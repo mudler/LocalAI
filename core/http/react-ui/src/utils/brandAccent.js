@@ -37,14 +37,17 @@ export function accentRoles(colour, mode, palette) {
 }
 
 // The style sheet that puts the accents over the theme; "" when neither
-// colour is one. Nothing else of the branding reaches CSS.
-export function brandAccentCss(light, dark, theme) {
-  return [['light', light], ['dark', dark]]
+// colour is one. Nothing else of the branding reaches CSS. `theme` is the
+// LocalAI theme; `palettes` the other theme files by id, so the accent is
+// adjusted against the surfaces of each and applies on all of them.
+export function brandAccentCss(light, dark, theme, palettes = {}) {
+  const targets = [['', theme], ...Object.entries(palettes).map(([id, file]) => [`[data-palette="${id}"]`, file])]
+  return targets.flatMap(([selector, file]) => [['light', light], ['dark', dark]]
     .filter(([, colour]) => typeof colour === 'string' && COLOUR.test(colour))
     .map(([mode, colour]) => {
-      const roles = Object.entries(accentRoles(colour, mode, theme[mode]))
+      const roles = Object.entries(accentRoles(colour, mode, file[mode]))
         .map(([role, value]) => `--dk-${role}: ${value};`).join(' ')
-      return `:root[data-theme="${mode}"] { ${roles} }`
-    })
+      return `:root${selector}[data-theme="${mode}"] { ${roles} }`
+    }))
     .join('\n')
 }

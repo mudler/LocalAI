@@ -13,10 +13,12 @@ import '@fontsource-variable/geist-mono'
 // the app's global rules and its theme bridge in place of the kit defaults.
 import '../packages/ui-kit/vendor/tokens.css'
 import '../packages/ui-kit/themes/localai.css'
+import '../packages/ui-kit/themes/palettes.css'
 import '../packages/ui-kit/vendor/motion.css'
 import '../packages/ui-kit/vendor/components.css'
 import './index.css'
 import './theme.css'
+import './theme/palettes.css'
 // The kit's rules sit between the tokens and the app's own rules: a page's
 // class on the same element still wins over a kit component's base rule.
 import '../packages/ui-kit/css/kit.css'
