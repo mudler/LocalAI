@@ -8718,6 +8718,106 @@
                 }
             }
         },
+        "/api/chats/files/trash/count": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Count visible deletion revisions in your Trash.",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTrashCount"
+                        }
+                    },
+                    "503": {
+                        "description": "Trash index not ready",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/files/trash/entries": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "List a page of visible deletion revisions, newest first, without sizes.",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Exclusive revision cursor; omit or use 0 for newest",
+                        "name": "before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (1–500; default 100)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTrashPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid cursor or limit",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Trash index not ready",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/files/trash/preview": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Preview what permanent deletion would remove from your Trash.",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Deletion revision; omit for the whole home",
+                        "name": "rev",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsTrashTotals"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid revision",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Revision not in your Trash",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/files/trash/{rev}": {
             "delete": {
                 "description": "Permanently deletes the files and folders that one change set deleted, by the revision that the Trash lists. It cannot be undone. A revision that is not in your Trash is 404.",
@@ -45649,6 +45749,14 @@
                 }
             }
         },
+        "schema.ChatsTrashCount": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                }
+            }
+        },
         "schema.ChatsTrashEntry": {
             "type": "object",
             "properties": {
@@ -45664,6 +45772,40 @@
                 },
                 "folders": {
                     "type": "integer"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "rev": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsTrashPage": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsTrashPageEntry"
+                    }
+                },
+                "next_cursor": {
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.ChatsTrashPageEntry": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
                 },
                 "paths": {
                     "type": "array",

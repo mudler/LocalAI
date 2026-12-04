@@ -1232,12 +1232,26 @@ type ChatsUndoResponse struct {
 	Conflicts []ChatsFileConflict `json:"conflicts,omitempty"`
 }
 
-// ChatsTrashEntry is a deletion that can be undone.
-type ChatsTrashEntry struct {
+// ChatsTrashPageEntry describes one visible deletion without sizing it.
+type ChatsTrashPageEntry struct {
 	Rev   int64     `json:"rev"`
 	Title string    `json:"title"`
 	At    time.Time `json:"at"`
 	Paths []string  `json:"paths"`
+}
+
+type ChatsTrashPage struct {
+	Entries    []ChatsTrashPageEntry `json:"entries"`
+	NextCursor *int64                `json:"next_cursor"`
+}
+
+type ChatsTrashCount struct {
+	Count int64 `json:"count"`
+}
+
+// ChatsTrashEntry includes sizes for the original, unpaged response.
+type ChatsTrashEntry struct {
+	ChatsTrashPageEntry
 	// Files, Folders and Bytes say what deleting the entry for good removes.
 	Files   int   `json:"files"`
 	Folders int   `json:"folders"`

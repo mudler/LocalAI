@@ -3,6 +3,7 @@ package files
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -131,9 +132,68 @@ type TrashEntry struct {
 // Trash lists the deletions in the user's home that nobody has undone, newest
 // first. Restoring one is Undo of its revision.
 func (s *Service) Trash(ctx context.Context, principal string, limit int) ([]TrashEntry, error) {
+	entries, err := s.indexedTrash(ctx, principal, 0, limit)
+	if errors.Is(err, workspace.ErrTrashIndexNotReady) {
+		entries, err = s.legacyTrash(ctx, principal, limit)
+	}
+	if err == nil {
+		s.sizeTrash(ctx, principal, entries)
+	}
+	return entries, err
+}
+
+func (s *Service) trashReader(principal string) (workspace.TrashReader, error) {
 	if !s.Available() {
 		return nil, ErrUnavailable
 	}
+	if !validPrincipal(principal) {
+		return nil, workspace.ErrBadName
+	}
+	r, ok := s.ws.(workspace.TrashReader)
+	if !ok {
+		return nil, workspace.ErrTrashIndexNotReady
+	}
+	return r, nil
+}
+
+func (s *Service) TrashCount(ctx context.Context, principal string) (int64, error) {
+	r, err := s.trashReader(principal)
+	if err != nil {
+		return 0, err
+	}
+	return r.TrashCount(ctx, s.Actor(principal), session.HomePath(principal))
+}
+
+func (s *Service) indexedTrash(ctx context.Context, principal string, before int64, limit int) ([]TrashEntry, error) {
+	r, err := s.trashReader(principal)
+	if err != nil {
+		return nil, err
+	}
+	changes, err := r.TrashEntries(ctx, s.Actor(principal), session.HomePath(principal), before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return s.trashEntries(principal, changes, nil, limit), nil
+}
+
+const MaxTrashPage = 500
+
+// TrashPage uses one extra visible revision to distinguish a full final page.
+func (s *Service) TrashPage(ctx context.Context, principal string, before int64, limit int) ([]TrashEntry, *int64, error) {
+	if before < 0 || limit < 1 || limit > MaxTrashPage {
+		return nil, nil, workspace.ErrInvalid
+	}
+	page, err := s.indexedTrash(ctx, principal, before, limit+1)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(page) > limit {
+		return page[:limit], &page[limit-1].Rev, nil
+	}
+	return page, nil, nil
+}
+
+func (s *Service) legacyTrash(ctx context.Context, principal string, limit int) ([]TrashEntry, error) {
 	home := session.HomePath(principal)
 	hist, err := s.ws.History(ctx, s.Actor(principal), workspace.HistoryQuery{Path: home, Limit: 1000})
 	if err != nil {
@@ -145,6 +205,11 @@ func (s *Service) Trash(ctx context.Context, principal string, limit int) ([]Tra
 			undone[cs.Undoes] = true
 		}
 	}
+	return s.trashEntries(principal, hist, undone, limit), nil
+}
+
+func (s *Service) trashEntries(principal string, hist []workspace.ChangeSet, undone map[int64]bool, limit int) []TrashEntry {
+	home := session.HomePath(principal)
 	var out []TrashEntry
 	for _, cs := range hist {
 		if cs.Kind == workspace.ChangeUndo || undone[cs.Rev] {
@@ -170,8 +235,7 @@ func (s *Service) Trash(ctx context.Context, principal string, limit int) ([]Tra
 			break
 		}
 	}
-	s.sizeTrash(ctx, principal, out)
-	return out, nil
+	return out
 }
 
 // sizeTrash fills in what each entry would remove. A store that cannot count
@@ -234,16 +298,54 @@ func (s *Service) PurgeTrashEntry(ctx context.Context, principal string, rev int
 	if err != nil {
 		return workspace.PurgeCount{}, err
 	}
-	entries, err := s.Trash(ctx, principal, 0)
-	if err != nil {
+	if err := s.checkTrashRevision(ctx, principal, rev); err != nil {
 		return workspace.PurgeCount{}, err
-	}
-	if !slices.ContainsFunc(entries, func(e TrashEntry) bool { return e.Rev == rev }) {
-		return workspace.PurgeCount{}, workspace.ErrNotFound
 	}
 	res, err := pg.Purge(ctx, s.Actor(principal), session.HomePath(principal), []int64{rev}, false)
 	if err == nil {
 		s.purged(ctx, session.HomePath(principal))
+	}
+	return res.PurgeCount, err
+}
+
+// checkTrashRevision asks for just the requested revision or its predecessor.
+// A migration-era store can still honor the existing DELETE contract.
+func (s *Service) checkTrashRevision(ctx context.Context, principal string, rev int64) error {
+	if rev <= 0 || !validPrincipal(principal) {
+		return workspace.ErrInvalid
+	}
+	before := int64(0)
+	if rev < math.MaxInt64 {
+		before = rev + 1
+	}
+	entries, err := s.indexedTrash(ctx, principal, before, 1)
+	if errors.Is(err, workspace.ErrTrashIndexNotReady) {
+		entries, err = s.legacyTrash(ctx, principal, 0)
+	}
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(entries, func(e TrashEntry) bool { return e.Rev == rev }) {
+		return workspace.ErrNotFound
+	}
+	return nil
+}
+
+// TrashPreview never uses a cached count or a page to estimate what would go.
+func (s *Service) TrashPreview(ctx context.Context, principal string, rev int64) (workspace.PurgeCount, error) {
+	if !validPrincipal(principal) || rev < 0 {
+		return workspace.PurgeCount{}, workspace.ErrInvalid
+	}
+	if rev == 0 {
+		return s.EmptyTrash(ctx, principal, true)
+	}
+	pg, err := s.purger()
+	if err != nil {
+		return workspace.PurgeCount{}, err
+	}
+	res, err := pg.Purge(ctx, s.Actor(principal), session.HomePath(principal), []int64{rev}, true)
+	if err == nil && res.Files == 0 && res.Dirs == 0 {
+		return workspace.PurgeCount{}, workspace.ErrNotFound
 	}
 	return res.PurgeCount, err
 }

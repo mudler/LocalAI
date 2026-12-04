@@ -34,22 +34,33 @@ type fileCall struct {
 // files checks that the workspace is on and the user has a home. On failure it
 // has written the response and returns false.
 func (h *Handlers) files(c echo.Context) (fileCall, bool) {
+	fc, ok := h.fileScope(c)
+	if !ok {
+		return fileCall{}, false
+	}
+	if err := fc.f.EnsureHome(c.Request().Context(), fc.p); err != nil {
+		_ = failFile(c, err)
+		return fileCall{}, false
+	}
+	return fc, true
+}
+
+// fileScope resolves the authenticated actor without creating a home. Trash
+// reads must not acquire a workspace writer lock, even on a cold frontend.
+func (h *Handlers) fileScope(c echo.Context) (fileCall, bool) {
 	f := h.svc.Files()
 	if !f.Available() {
 		_ = fail(c, http.StatusConflict, "files_off", f.Unavailable())
 		return fileCall{}, false
 	}
 	p := h.svc.Principal(userID(c))
-	if err := f.EnsureHome(c.Request().Context(), p); err != nil {
-		_ = failFile(c, err)
-		return fileCall{}, false
-	}
 	return fileCall{f: f, p: p, a: f.Actor(p)}, true
 }
 
 // fileRules maps the errors of the workspace. A path the user cannot reach is
 // the same answer as one that does not exist.
 var fileRules = []errRule{
+	fixed(http.StatusServiceUnavailable, "trash_index_not_ready", "the Trash index is not ready", workspace.ErrTrashIndexNotReady),
 	fixed(http.StatusNotFound, typeNotFound, "not found", workspace.ErrNotFound, workspace.ErrReadOnly, workspace.ErrNotAdmin),
 	fixed(http.StatusForbidden, "forbidden", "only an administrator may change the shared skills", files.ErrNotAdmin),
 	verbatim(http.StatusBadRequest, typeInvalid, "", files.ErrBadSkill),
@@ -363,13 +374,99 @@ func (h *Handlers) Trash(c echo.Context) error {
 	}
 	out := schema.ChatsTrash{Entries: make([]schema.ChatsTrashEntry, 0, len(entries))}
 	for _, e := range entries {
-		out.Entries = append(out.Entries, schema.ChatsTrashEntry{Rev: e.Rev, Title: e.Title, At: e.At, Paths: e.Paths, Files: e.Files, Folders: e.Dirs, Bytes: e.Bytes})
+		out.Entries = append(out.Entries, schema.ChatsTrashEntry{ChatsTrashPageEntry: trashPageEntry(e), Files: e.Files, Folders: e.Dirs, Bytes: e.Bytes})
 	}
 	// A store that cannot count leaves the totals at zero; the list stays.
 	if t, err := fc.f.EmptyTrash(c.Request().Context(), fc.p, true); err == nil {
 		out.Totals = trashTotals(t)
 	}
 	return c.JSON(http.StatusOK, out)
+}
+
+func trashPageEntry(e files.TrashEntry) schema.ChatsTrashPageEntry {
+	return schema.ChatsTrashPageEntry{Rev: e.Rev, Title: e.Title, At: e.At, Paths: e.Paths}
+}
+
+// @Summary Count visible deletion revisions in your Trash.
+// @Tags chats
+// @Success 200 {object} schema.ChatsTrashCount
+// @Failure 503 {object} schema.ErrorResponse "Trash index not ready"
+// @Router /api/chats/files/trash/count [get]
+func (h *Handlers) TrashCount(c echo.Context) error {
+	fc, ok := h.fileScope(c)
+	if !ok {
+		return nil
+	}
+	count, err := fc.f.TrashCount(c.Request().Context(), fc.p)
+	if err != nil {
+		return failFile(c, err)
+	}
+	return c.JSON(http.StatusOK, schema.ChatsTrashCount{Count: count})
+}
+
+// An omitted parameter selects the default. Do not silently interpret an
+// invalid revision as a request for a whole-home preview.
+func trashNumber(c echo.Context, key string, def, min int64) (int64, bool) {
+	if !c.QueryParams().Has(key) {
+		return def, true
+	}
+	n, err := strconv.ParseInt(c.QueryParam(key), 10, 64)
+	return n, err == nil && n >= min
+}
+
+// @Summary List a page of visible deletion revisions, newest first, without sizes.
+// @Tags chats
+// @Param before query int false "Exclusive revision cursor; omit or use 0 for newest"
+// @Param limit query int false "Page size (1–500; default 100)"
+// @Success 200 {object} schema.ChatsTrashPage
+// @Failure 400 {object} schema.ErrorResponse "Invalid cursor or limit"
+// @Failure 503 {object} schema.ErrorResponse "Trash index not ready"
+// @Router /api/chats/files/trash/entries [get]
+func (h *Handlers) TrashEntries(c echo.Context) error {
+	fc, ok := h.fileScope(c)
+	if !ok {
+		return nil
+	}
+	before, ok := trashNumber(c, "before", 0, 0)
+	if !ok {
+		return fail(c, http.StatusBadRequest, typeInvalid, "before must be a non-negative revision")
+	}
+	limit, ok := trashNumber(c, "limit", 100, 1)
+	if !ok || limit > files.MaxTrashPage {
+		return fail(c, http.StatusBadRequest, typeInvalid, "limit must be between 1 and 500")
+	}
+	entries, next, err := fc.f.TrashPage(c.Request().Context(), fc.p, before, int(limit))
+	if err != nil {
+		return failFile(c, err)
+	}
+	out := schema.ChatsTrashPage{Entries: make([]schema.ChatsTrashPageEntry, 0, len(entries)), NextCursor: next}
+	for _, e := range entries {
+		out.Entries = append(out.Entries, trashPageEntry(e))
+	}
+	return c.JSON(http.StatusOK, out)
+}
+
+// @Summary Preview what permanent deletion would remove from your Trash.
+// @Tags chats
+// @Param rev query int false "Deletion revision; omit for the whole home"
+// @Success 200 {object} schema.ChatsTrashTotals
+// @Failure 400 {object} schema.ErrorResponse "Invalid revision"
+// @Failure 404 {object} schema.ErrorResponse "Revision not in your Trash"
+// @Router /api/chats/files/trash/preview [get]
+func (h *Handlers) TrashPreview(c echo.Context) error {
+	fc, ok := h.fileScope(c)
+	if !ok {
+		return nil
+	}
+	rev, ok := trashNumber(c, "rev", 0, 1)
+	if !ok {
+		return fail(c, http.StatusBadRequest, typeInvalid, "rev must be a positive number")
+	}
+	counts, err := fc.f.TrashPreview(c.Request().Context(), fc.p, rev)
+	if err != nil {
+		return failFile(c, err)
+	}
+	return c.JSON(http.StatusOK, trashTotals(counts))
 }
 
 func trashTotals(t workspace.PurgeCount) schema.ChatsTrashTotals {
