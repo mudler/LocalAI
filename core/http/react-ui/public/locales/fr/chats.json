@@ -1645,6 +1645,7 @@
     "tools": "Programmes : {{tools}}",
     "notAllowed": "Votre administrateur ne vous a pas donné ce profil",
     "absent": "Cette version n'a pas d'image pour ce profil",
+    "customAbsent": "Cet hôte ne peut pas exécuter d'images personnalisées",
     "unavailable": "{{title}} n'est pas disponible : {{reason}}.",
     "draft": "La nouvelle conversation démarre dans {{title}}. Choisissez un profil ici, ou changez-le plus tard dans la conversation.",
     "source": {

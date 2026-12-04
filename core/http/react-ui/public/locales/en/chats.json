@@ -1995,6 +1995,7 @@
     "tools": "Programs: {{tools}}",
     "notAllowed": "Your administrator has not given you this profile",
     "absent": "This release has no image for it",
+    "customAbsent": "Custom images cannot run on this host",
     "unavailable": "{{title}} is not available: {{reason}}.",
     "draft": "The new chat starts in {{title}}. Pick a profile here, or change it later in the chat.",
     "source": {

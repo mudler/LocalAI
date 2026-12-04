@@ -36,12 +36,13 @@ export function percentOf(p) {
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0
 }
 
-// A profile the person cannot pick: the administrator limits it, or this
-// release has no image for it.
+// A profile the person cannot pick: the administrator limits it, or it has no
+// image here: the release has none, or, for a custom profile, the Sandbox
+// cannot run custom images on this host.
 export function disabledReason(p) {
   if (!p) return ''
   if (p.allowed === false) return 'notAllowed'
-  if (phaseOf(p) === 'absent') return 'absent'
+  if (phaseOf(p) === 'absent') return p.custom ? 'customAbsent' : 'absent'
   return ''
 }
 

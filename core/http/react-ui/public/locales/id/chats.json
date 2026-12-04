@@ -1645,6 +1645,7 @@
     "tools": "Program: {{tools}}",
     "notAllowed": "Administrator belum memberi Anda profil ini",
     "absent": "Rilis ini tidak punya image untuk profil ini",
+    "customAbsent": "Host ini tidak dapat menjalankan image kustom",
     "unavailable": "{{title}} tidak tersedia: {{reason}}.",
     "draft": "Obrolan baru dimulai di {{title}}. Pilih profil di sini, atau ubah nanti di dalam obrolan.",
     "source": {

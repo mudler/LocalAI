@@ -1645,6 +1645,7 @@
     "tools": "Programmi: {{tools}}",
     "notAllowed": "L'amministratore non ti ha dato questo profilo",
     "absent": "Questa versione non ha un'immagine per questo profilo",
+    "customAbsent": "Questo host non può eseguire immagini personalizzate",
     "unavailable": "{{title}} non è disponibile: {{reason}}.",
     "draft": "La nuova chat parte in {{title}}. Scegli un profilo qui, oppure cambialo più tardi nella chat.",
     "source": {

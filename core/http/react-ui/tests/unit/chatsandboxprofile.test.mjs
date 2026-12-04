@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
 import {
   POLL_MS, activeProfile, disabledReason, draftView, errorKey, everyone, needsPolling, normalizePolicy, parseQuota, parseUsers, percentOf,
   draftProfileToSave, MAX_CUSTOM, customError, emptyCustom, parseTools, removeCustom, policyToSend, profileMode, pulling, samePolicy, setPinned, sourceOf, toggleRole, withAccess, withDraftChoice,
@@ -46,6 +47,8 @@ test('sandbox profile: a profile is disabled when not allowed or without an imag
   assert.equal(disabledReason(view().profiles[0]), '')
   assert.equal(disabledReason({ allowed: false }), 'notAllowed')
   assert.equal(disabledReason({ allowed: true, state: { phase: 'absent' } }), 'absent')
+  assert.equal(disabledReason({ allowed: true, custom: true, state: { phase: 'absent' } }), 'customAbsent')
+  assert.equal(disabledReason({ allowed: false, custom: true, state: { phase: 'absent' } }), 'notAllowed')
 })
 
 test('sandbox profile: the server error type picks the message', () => {
@@ -190,5 +193,15 @@ test('owner client: reads a policy with or without custom profiles and refuses a
   const { image: _image, ...noImage } = custom()
   for (const bad of [null, {}, [{ ...custom(), extra: 1 }], [noImage], [custom({ cpus: -1 })], [custom({ tools: null })], [custom({ image: 'x'.repeat(513) })], Array.from({ length: 6 }, () => custom())]) {
     await assert.rejects(readPolicy({ sandbox_custom_profiles: bad }), { kind: 'unavailable' }, JSON.stringify(bad))
+  }
+})
+
+test('sandbox profile: every locale has a message for each disabled reason', () => {
+  const dir = new URL('../../public/locales/', import.meta.url)
+  const locales = readdirSync(dir)
+  assert.equal(locales.length, 11)
+  for (const locale of locales) {
+    const text = JSON.parse(readFileSync(new URL(`${locale}/chats.json`, dir), 'utf8')).sandboxProfile
+    for (const key of ['notAllowed', 'absent', 'customAbsent']) assert.ok(text[key], `${locale}: ${key}`)
   }
 })

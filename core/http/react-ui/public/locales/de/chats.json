@@ -1645,6 +1645,7 @@
     "tools": "Programme: {{tools}}",
     "notAllowed": "Dein Administrator hat dir dieses Profil nicht freigegeben",
     "absent": "Diese Version hat kein Image dafür",
+    "customAbsent": "Auf diesem Host können keine eigenen Images ausgeführt werden",
     "unavailable": "{{title}} ist nicht verfügbar: {{reason}}.",
     "draft": "Der neue Chat startet in {{title}}. Wähle hier ein Profil oder ändere es später im Chat.",
     "source": {

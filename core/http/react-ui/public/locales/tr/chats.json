@@ -1995,6 +1995,7 @@
     "tools": "Programlar: {{tools}}",
     "notAllowed": "Yöneticin sana bu profili vermedi",
     "absent": "Bu sürümde bunun için bir imaj yok",
+    "customAbsent": "Bu sunucu özel imajları çalıştıramıyor",
     "unavailable": "{{title}} kullanılamıyor: {{reason}}.",
     "draft": "Yeni sohbet {{title}} ile başlar. Profili burada seç ya da sohbette sonradan değiştir.",
     "source": {

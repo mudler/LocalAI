@@ -1995,6 +1995,7 @@
     "tools": "程序：{{tools}}",
     "notAllowed": "管理员没有授权你使用此配置",
     "absent": "此版本没有该配置的镜像",
+    "customAbsent": "此主机无法运行自定义镜像",
     "unavailable": "{{title}} 不可用：{{reason}}。",
     "draft": "新聊天从 {{title}} 开始。你可以在此选择配置，也可以稍后在聊天中更改。",
     "source": {
