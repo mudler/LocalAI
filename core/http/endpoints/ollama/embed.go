@@ -42,7 +42,7 @@ func EmbedEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				return ollamaError(c, 500, fmt.Sprintf("embedding failed: %v", err))
 			}
 
-			embeddings, err := embedFn()
+			embeddings, _, err := embedFn()
 			if err != nil {
 				xlog.Error("Ollama embed computation failed", "error", err)
 				return ollamaError(c, 500, fmt.Sprintf("embedding computation failed: %v", err))
