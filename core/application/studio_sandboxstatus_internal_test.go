@@ -42,7 +42,7 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 		st, err := store.NewJSON(GinkgoT().TempDir())
 		Expect(err).NotTo(HaveOccurred())
 		svc, err = studio.New(studio.Deps{Builtins: builtins.NewRegistry(), Store: st, Provider: provider.New(), StateDir: GinkgoT().TempDir(),
-			AddonTools: &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }},
+			AddonTools: &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner},
 			SandboxCustomProfiles: func(context.Context) ([]sandboxpolicy.CustomProfile, error) {
 				return []sandboxpolicy.CustomProfile{{ID: "golang", Title: "Go", Description: "Go.", Image: image, Tools: []string{"go"}}}, nil
 			}})
@@ -111,7 +111,7 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 		})
 
 		It("is refused on every path that takes the arguments of a model", func() {
-			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner}
 			actor, err := broker.actor("ann")
 			Expect(err).NotTo(HaveOccurred())
 			// The tools of /v1 chat completions and MCP.
@@ -134,7 +134,7 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 		})
 
 		It("is read only from a commands provider that takes custom profiles", func() {
-			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			broker := &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner}
 			_, err := broker.ImageErrorStatus(ctx, "ann", "other")
 			Expect(err).To(HaveOccurred())
 			for i := range owner.app.ToolDefinitions {
@@ -158,7 +158,7 @@ var _ = Describe("the sandbox status without a chat over the chats broker", func
 		st, err := store.NewJSON(GinkgoT().TempDir())
 		Expect(err).NotTo(HaveOccurred())
 		real, err := studio.New(studio.Deps{Builtins: builtins.NewRegistry(), Store: st, Provider: provider.New(), StateDir: GinkgoT().TempDir(),
-			AddonTools: &studioAddons{adapter: addontools.NewChatToolAdapter(acting), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }},
+			AddonTools: &studioAddons{adapter: addontools.NewChatToolAdapter(acting), mode: auth.AddonModeLocalOwner},
 			SandboxCustomProfiles: func(context.Context) ([]sandboxpolicy.CustomProfile, error) {
 				return []sandboxpolicy.CustomProfile{{ID: "golang", Title: "Go", Description: "Go.", Image: image, Tools: []string{"go"}}}, nil
 			}})

@@ -95,7 +95,7 @@ var _ = Describe("the model search backend over the chats broker", func() {
 		owner = &searchOwner{app: apps.App{ID: "pirateface-search", Name: "pirateface-search", Generation: 1, Enabled: true, State: "running",
 			Tools: m.Capabilities.Tools, ToolDefinitions: m.Capabilities.ToolDefinitions, Provides: m.Capabilities.Provides, ModelSearch: m.Capabilities.ModelSearch}}
 		broker := func() studio.AddonTools {
-			return &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			return &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner}
 		}
 		s := modelsearch.NewSearcher(modelsearch.Options{CacheTTL: -1})
 		s.Register(builtinStub{})
@@ -163,7 +163,7 @@ var _ = Describe("the Ollama search add-on over the chats broker", func() {
 			payload: json.RawMessage(`{"results":[{"id":"qwen3","title":"qwen3","uri":"ollama://qwen3","url":"https://ollama.com/library/qwen3","downloads":100,"tags":["tools","8b"]}]}`),
 		}
 		broker := func() studio.AddonTools {
-			return &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner, ids: func() []string { return nil }}
+			return &studioAddons{adapter: addontools.NewChatToolAdapter(owner), mode: auth.AddonModeLocalOwner}
 		}
 		s := modelsearch.NewSearcher(modelsearch.Options{CacheTTL: -1})
 		s.Register(builtinStub{})

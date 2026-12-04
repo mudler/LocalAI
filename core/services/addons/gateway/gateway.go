@@ -26,6 +26,9 @@ var ErrNotSent = fmt.Errorf("the add-on is not running now and nothing was sent:
 // Gateway deliberately admits lifecycle commands only until resource admission
 // and proposal confirmation are installed. Installation admin is not data access.
 type Gateway struct {
+	// AllowAppTools evaluates the current actor against the owner's host grants.
+	// It narrows the tool surface without changing the app management catalog.
+	AllowAppTools func(context.Context, contract.Actor, string) bool
 	// Transfers holds the handles of connector file transfers on the process
 	// that runs the add-ons. Without it a call that carries a handle is
 	// unavailable.

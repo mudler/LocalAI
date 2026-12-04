@@ -50,7 +50,16 @@ func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, e
 	if e != nil {
 		return apps.List{}, e
 	}
-	return apps.List{Apps: list, Setup: g.Manager.AppSetup(ctx, a, list)}, nil
+	result := apps.List{Apps: list, Setup: g.Manager.AppSetup(ctx, a, list)}
+	if g.AllowAppTools != nil {
+		result.ToolAccess = make(map[string]bool, len(list))
+		for _, app := range list {
+			if g.AllowAppTools(ctx, a, app.ID) {
+				result.ToolAccess[app.ID] = true
+			}
+		}
+	}
+	return result, nil
 }
 
 // apps forwards the list request to the owner.
@@ -77,6 +86,7 @@ func (c *Carrier) apps(ctx context.Context, a contract.Actor) (apps.List, error)
 // slots and the model-search source) travel beside the list. A field missing
 // here is lost on a frontend, which then acts as if the add-on did not declare it.
 type appsWire struct {
+	ToolAccess map[string]bool `json:"toolAccess,omitempty"`
 	apps.List
 	Resources map[string]*contract.ResourceTools `json:"resources,omitempty"`
 	// Jobs is the jobs tool of each app that declares one (apps.App.JobsTool).
@@ -98,7 +108,7 @@ type resourceSlot struct {
 }
 
 func newAppsWire(list apps.List) appsWire {
-	w := appsWire{List: list}
+	w := appsWire{List: list, ToolAccess: list.ToolAccess}
 	for _, a := range list.Apps {
 		if a.Resources != nil {
 			if w.Resources == nil {
@@ -150,6 +160,7 @@ func (w appsWire) list() apps.List {
 		w.Apps[i].ResourceLabel = w.ResourceSlots[w.Apps[i].ID].Label
 		w.Apps[i].ResourceTexts = w.ResourceTexts[w.Apps[i].ID]
 	}
+	w.List.ToolAccess = w.ToolAccess
 	return w.List
 }
 

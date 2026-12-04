@@ -2,7 +2,10 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"sync/atomic"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -11,6 +14,32 @@ import (
 )
 
 var _ = Describe("The apps list between replicas", func() {
+	It("carries the owner's current tool decision without hiding the app from administration", func() {
+		actor := contract.Actor{UserID: "alice", CredentialID: "key:alice", Mode: "named-user"}
+		allow := func(context.Context, contract.Actor) error { return nil }
+		owner := &Gateway{Manager: ownerManager(actor, true), Revalidate: allow}
+		_, cs := carrierFixture(func(c *Carrier) http.Handler {
+			h, err := c.OwnerHandler(owner)
+			Expect(err).NotTo(HaveOccurred())
+			return h
+		})
+		front := &Gateway{Forward: cs["front-a"], Revalidate: allow}
+		var granted atomic.Bool
+		owner.AllowAppTools = func(_ context.Context, a contract.Actor, id string) bool {
+			return granted.Load() && a == actor && id == "sample"
+		}
+		for _, want := range []bool{false, true, false} {
+			granted.Store(want)
+			list, err := front.Apps(context.Background(), actor)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Apps).To(HaveLen(1))
+			Expect(list.Apps[0].Admin).NotTo(BeNil())
+			Expect(list.ToolAccess["sample"]).To(Equal(want))
+			public, err := json.Marshal(list)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(public)).NotTo(ContainSubstring("toolAccess"))
+		}
+	})
 	It("carries the jobs tool of an app, which the public apps API leaves out", func() {
 		list := apps.List{Apps: []apps.App{{ID: "sandbox", JobsTool: "job"}, {ID: "notes"}}}
 		pub, err := json.Marshal(list)

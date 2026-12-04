@@ -8,7 +8,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
-	"github.com/mudler/LocalAI/core/services/addons/hostops"
+
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/node"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -123,8 +123,9 @@ var _ = Describe("the add-on call of a workflow step", func() {
 
 	It("does not call an add-on the owner may not use", func() {
 		o := newOwner()
-		b := &studioAddons{adapter: addontools.NewChatToolAdapter(o), mode: auth.AddonModeNamedUser,
-			hostOps: hostops.NewStaticAuthority(map[string][]string{"notes": {"finetune."}}), has: func(string, string) bool { return false }}
+		// The owner's actor-scoped catalog does not include notes.
+		o.app.ID = "other"
+		b := &studioAddons{adapter: addontools.NewChatToolAdapter(o), mode: auth.AddonModeNamedUser}
 		_, err := callWorkflowAddon(context.Background(), b, nil, "alice", "notes", "get", json.RawMessage(`{}`), "")
 		Expect(err).To(MatchError(gateway.ErrForbidden))
 		Expect(*o.calls).To(BeZero())

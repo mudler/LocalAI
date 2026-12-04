@@ -64,7 +64,10 @@ type Operation struct {
 
 // List is the response of the apps list.
 type List struct {
-	Apps []App `json:"apps"`
+	// ToolAccess is the owner's positive list for the current actor. It travels
+	// only on the private carrier. Absence (including an older owner) grants nothing.
+	ToolAccess map[string]bool `json:"-"`
+	Apps       []App           `json:"apps"`
 	// Setup is the first-run setup page that an add-on holds. It is present
 	// only for administrators, and only where an add-on holds one.
 	Setup *Setup `json:"setup,omitempty"`
