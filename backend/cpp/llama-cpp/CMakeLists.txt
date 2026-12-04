@@ -237,6 +237,15 @@ if(LLAMA_GRPC_BUILD_TESTS)
     add_test(NAME stream_peer_test COMMAND stream_peer_test)
 
     # The memory fit report and the gpu_layers mapping (nlohmann/json only).
+    if (EXISTS "${CMAKE_SOURCE_DIR}/common/engram_placement.h")
+        add_executable(engram_metadata_check engram_metadata_check.cpp)
+        target_include_directories(engram_metadata_check PRIVATE ${CMAKE_SOURCE_DIR}/common)
+        target_link_libraries(engram_metadata_check PRIVATE llama ggml)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/engram-fixture")
+        add_test(NAME engram_metadata_check COMMAND engram_metadata_check)
+        set_tests_properties(engram_metadata_check PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/engram-fixture")
+    endif()
+
     add_executable(fit_report_test fit_report_test.cpp fit_report.h)
     target_include_directories(fit_report_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(fit_report_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json

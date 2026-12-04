@@ -4,6 +4,8 @@
 
 The llama.cpp backend should run a Qwen4 GGUF without a custom YAML recipe when the engram alone prevents the requested configuration from fitting. Do not select a different quantization, create a sidecar, change context length, or modify speculative decoding.
 
+**Scope expansion (owner decision).** Apply this fallback to every bundled per-layer table the pinned loader marks for lazy reading, not only Qwen4. The GGUF directory identifies candidates; the no-allocation loader decision is authoritative. Do not infer eligibility from architecture or tensor name alone. Cover a non-Qwen eligible model and an unrelated negative; Qwen4 remains the real-model acceptance fixture.
+
 ## Decision before loading weights
 
 Read the GGUF architecture and tensor metadata across its shards. Identify the bundled `per_layer_token_embd.weight` tensor and use its stored byte size, not the size of the shard. Do not read the tensor payload to measure it.
