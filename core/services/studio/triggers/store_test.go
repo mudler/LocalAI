@@ -76,7 +76,7 @@ var _ = Describe("Trigger stores", func() {
 			DeferCleanup(func() { _ = sqlDB.Close() })
 			s, err := triggers.NewGORM(db)
 			Expect(err).NotTo(HaveOccurred())
-			for _, tbl := range []string{"studio_trigger_state", "studio_trigger_runs", "studio_triggers"} {
+			for _, tbl := range []string{"studio_trigger_state", "studio_trigger_runs", "studio_triggers", "studio_event_cursors"} {
 				Expect(db.Exec("DELETE FROM " + tbl).Error).To(Succeed())
 			}
 			return s
