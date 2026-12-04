@@ -159,7 +159,6 @@ export function policyToSend(policy) {
 // authority: these only point at the field before the server refuses it.
 export const MAX_CUSTOM = 5
 const MAX_CUSTOM_TOOLS = 24
-const RESERVED_IDS = ['base', 'media', 'office']
 const PROFILE_ID = /^[a-z][a-z0-9-]{0,31}$/
 const IMAGE_REF = /^[A-Za-z0-9._/:-]+@sha256:[0-9a-f]{64}$/
 const CUSTOM_LIMITS = { cpus: [1, 64], memory_mib: [256, 262144], disk_mib: [64, 1048576] }
@@ -172,11 +171,12 @@ export const parseTools = (text) => String(text || '').split(',').map(x => x.tri
 const plainText = (s, max) => typeof s === 'string' && s !== '' && [...s].length <= max && s.trim() === s && !/[<>\p{Cc}\p{Cf}]/u.test(s)
 
 // '' or the field of list[index] that the server would refuse. A repeated ID is
-// the fault of the later entry. 'count' is an entry past the limit.
-export function customError(list, index) {
+// the fault of the later entry. 'count' is an entry past the limit. shipped holds
+// the IDs of the profiles of the release, which the server reports.
+export function customError(list, index, shipped) {
   const c = list[index]
   if (index >= MAX_CUSTOM) return 'count'
-  if (!PROFILE_ID.test(c.id) || RESERVED_IDS.includes(c.id) || list.findIndex(x => x.id === c.id) < index) return 'id'
+  if (!PROFILE_ID.test(c.id) || shipped.includes(c.id) || list.findIndex(x => x.id === c.id) < index) return 'id'
   if (!plainText(c.title, 40)) return 'title'
   if (!plainText(c.description, 200)) return 'description'
   if (c.image.length > 512 || !IMAGE_REF.test(c.image) || /^(oci-layout|overlay):/.test(c.image)) return 'image'

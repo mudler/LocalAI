@@ -145,13 +145,14 @@ test('custom profiles: a new entry has the default limits and no image', () => {
 })
 
 test('custom profiles: the field at fault is named as the server would refuse it', () => {
-  const at = (over) => customError([custom(over)], 0)
+  const shipped = ['base', 'media', 'office']
+  const at = (over) => customError([custom(over)], 0, shipped)
   assert.equal(at({}), '')
   assert.equal(at({ cpus: 0, memory_mib: 0, disk_mib: 0, tools: [] }), '')
   assert.equal(at({ title: 'é'.repeat(40), description: 'x'.repeat(200) }), '')
   for (const id of ['', 'base', 'media', 'office', 'Build', '1x', 'a'.repeat(33)]) assert.equal(at({ id }), 'id', id)
-  assert.equal(customError([custom(), custom()], 1), 'id')
-  assert.equal(customError([custom(), custom()], 0), '')
+  assert.equal(customError([custom(), custom()], 1, shipped), 'id')
+  assert.equal(customError([custom(), custom()], 0, shipped), '')
   for (const title of ['', ' a', 'x'.repeat(41), 'a<b', 'a\nb']) assert.equal(at({ title }), 'title', title)
   for (const description of ['', 'x'.repeat(201)]) assert.equal(at({ description }), 'description')
   const long = `${'r'.repeat(520)}@sha256:${'a'.repeat(64)}`
@@ -162,8 +163,8 @@ test('custom profiles: the field at fault is named as the server would refuse it
   for (const tools of [Array.from({ length: 25 }, (_, i) => `t${i}`), ['go', 'go'], ['x'.repeat(41)], ['']]) assert.equal(at({ tools }), 'tools')
   const six = Array.from({ length: 6 }, (_, i) => custom({ id: `p${i}` }))
   assert.equal(MAX_CUSTOM, 5)
-  assert.equal(customError(six, 4), '')
-  assert.equal(customError(six, 5), 'count')
+  assert.equal(customError(six, 4, shipped), '')
+  assert.equal(customError(six, 5, shipped), 'count')
   assert.deepEqual(parseTools(' go, make ,, g++ '), ['go', 'make', 'g++'])
 })
 

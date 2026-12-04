@@ -92,7 +92,7 @@ export default function SandboxProfilesSettings() {
   const offered = (id) => (view.profiles || []).find(p => p.custom && p.id === id)
   const custom = rows.map(toProfile)
   const customChanged = JSON.stringify(custom) !== JSON.stringify(savedCustom.map(c => toProfile(savedRow(c))))
-  const errors = customChanged ? custom.map((_, i) => customError(custom, i)) : []
+  const errors = customChanged ? custom.map((_, i) => customError(custom, i, shipped.map(p => p.id))) : []
   const states = Object.fromEntries(rows.flatMap((row, i) => {
     if (!row.saved) return []
     const before = savedCustom.find(c => c.id === row.id)
