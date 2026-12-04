@@ -1,0 +1,27 @@
+{
+  "note": "The Neon palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "neon",
+  "brandAi": { "light": "#a10088", "dark": "#22e4ff" },
+  "light": {
+    "canvas": "#fbf8ff", "inset": "#f0eafd", "card": "#ffffff", "hover": "#e7defb",
+    "text": "#1d1236", "muted": "#53467a", "edge": "#ddd0f7", "control-edge": "#8a72c4",
+    "accent": "#b8009c", "on-accent": "#ffffff", "accent-text": "#a10088", "accent-wash": "#fbddf5",
+    "ok": "#007a45", "on-ok": "#ffffff", "ok-text": "#006639", "ok-wash": "#d6f5e5",
+    "warn": "#8a5a00", "on-warn": "#ffffff", "warn-text": "#744b00", "warn-wash": "#fcedc4",
+    "error": "#c0103c", "on-error": "#ffffff", "error-text": "#a80c33", "error-wash": "#fddbe3",
+    "inverse": "#1d1236", "on-inverse": "#fbf8ff", "scrim": "rgb(29 18 54 / .36)", "shadow-tint": "60 20 130",
+    "shadow-k": "1", "series-1": "#1f7020", "series-2": "#6233c4", "series-3": "#a33c0e",
+    "series-4": "#00677f", "series-5": "#a86000", "series-6": "#a8106e", "grid": "#ebe3fb"
+  },
+  "dark": {
+    "canvas": "#0b0618", "inset": "#070410", "card": "#150d29", "hover": "#221742",
+    "text": "#f4f0ff", "muted": "#aa9fd0", "edge": "#3b2a66", "control-edge": "#876cce",
+    "accent": "#ff2bd6", "on-accent": "#14001a", "accent-text": "#ff6fe2", "accent-wash": "#3a0c3d",
+    "ok": "#39ff88", "on-ok": "#14001a", "ok-text": "#62ffa0", "ok-wash": "#063322",
+    "warn": "#ffe14d", "on-warn": "#14001a", "warn-text": "#ffe874", "warn-wash": "#332b10",
+    "error": "#ff7a8a", "on-error": "#14001a", "error-text": "#ff9aa6", "error-wash": "#3d0f22",
+    "inverse": "#f4f0ff", "on-inverse": "#0b0618", "scrim": "rgb(5 0 14 / .72)", "shadow-tint": "0 0 0",
+    "shadow-k": "2.5", "series-1": "#39d97a", "series-2": "#a98bff", "series-3": "#ff8a5c",
+    "series-4": "#22d3ee", "series-5": "#f5b942", "series-6": "#ff5fb8", "grid": "#271a4a"
+  }
+}

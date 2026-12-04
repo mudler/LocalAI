@@ -1,0 +1,27 @@
+{
+  "note": "Nord (https://www.nordtheme.com), MIT, Copyright (c) 2016-present Sven Greb. Some roles are adjusted for contrast.",
+  "id": "nord",
+  "brandAi": { "light": "#325580", "dark": "#88c0d0" },
+  "light": {
+    "canvas": "#eceff4", "inset": "#e5e9f0", "card": "#ffffff", "hover": "#d8dee9",
+    "text": "#2e3440", "muted": "#434c5e", "edge": "#d8dee9", "control-edge": "#6f7d99",
+    "accent": "#3b6292", "on-accent": "#ffffff", "accent-text": "#325580", "accent-wash": "#dbe5f1",
+    "ok": "#4a6b35", "on-ok": "#ffffff", "ok-text": "#3e5a2c", "ok-wash": "#e0ead8",
+    "warn": "#7d5c0e", "on-warn": "#ffffff", "warn-text": "#684c09", "warn-wash": "#f4e9cc",
+    "error": "#a03b46", "on-error": "#ffffff", "error-text": "#8c313c", "error-wash": "#f3dcdf",
+    "inverse": "#2e3440", "on-inverse": "#eceff4", "scrim": "rgb(46 52 64 / .36)", "shadow-tint": "46 52 64",
+    "shadow-k": "1", "series-1": "#466632", "series-2": "#75507a", "series-3": "#8f4a30",
+    "series-4": "#2f607c", "series-5": "#8d6a12", "series-6": "#8f3d5c", "grid": "#dde2ec"
+  },
+  "dark": {
+    "canvas": "#2e3440", "inset": "#272c36", "card": "#3b4252", "hover": "#434c5e",
+    "text": "#eceff4", "muted": "#cdd4e2", "edge": "#4c566a", "control-edge": "#a5b1c9",
+    "accent": "#88c0d0", "on-accent": "#2e3440", "accent-text": "#a9d8e4", "accent-wash": "#354a5a",
+    "ok": "#a3be8c", "on-ok": "#2e3440", "ok-text": "#b4cca0", "ok-wash": "#394439",
+    "warn": "#ebcb8b", "on-warn": "#2e3440", "warn-text": "#efd6a3", "warn-wash": "#46422f",
+    "error": "#e39198", "on-error": "#2e3440", "error-text": "#f7c6ca", "error-wash": "#47353f",
+    "inverse": "#eceff4", "on-inverse": "#2e3440", "scrim": "rgb(20 24 32 / .62)", "shadow-tint": "12 16 24",
+    "shadow-k": "2", "series-1": "#a3be8c", "series-2": "#c9a8c4", "series-3": "#e0a088",
+    "series-4": "#8fbcd6", "series-5": "#ebcb8b", "series-6": "#d08fa8", "grid": "#3b4252"
+  }
+}

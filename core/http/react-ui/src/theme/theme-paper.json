@@ -1,0 +1,27 @@
+{
+  "note": "The Paper palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "paper",
+  "brandAi": { "light": "#7b411a", "dark": "#e6b585" },
+  "light": {
+    "canvas": "#f7f3ea", "inset": "#eee8da", "card": "#fffcf5", "hover": "#e6dfcd",
+    "text": "#2b2822", "muted": "#5c5549", "edge": "#ddd5c3", "control-edge": "#8a806a",
+    "accent": "#8a4b1f", "on-accent": "#ffffff", "accent-text": "#7b411a", "accent-wash": "#f0e0cd",
+    "ok": "#3f6b2f", "on-ok": "#ffffff", "ok-text": "#365c28", "ok-wash": "#e2ecd6",
+    "warn": "#80570a", "on-warn": "#ffffff", "warn-text": "#6d4a07", "warn-wash": "#f4e6c3",
+    "error": "#a8321f", "on-error": "#ffffff", "error-text": "#962b1a", "error-wash": "#f6ddd5",
+    "inverse": "#2b2822", "on-inverse": "#f7f3ea", "scrim": "rgb(43 40 34 / .36)", "shadow-tint": "70 52 20",
+    "shadow-k": "1", "series-1": "#486a28", "series-2": "#6d4f7e", "series-3": "#8f4527",
+    "series-4": "#2c6176", "series-5": "#a8690f", "series-6": "#8e3d5c", "grid": "#e8e1d2"
+  },
+  "dark": {
+    "canvas": "#1c1a17", "inset": "#151310", "card": "#25221e", "hover": "#312d27",
+    "text": "#ece5d8", "muted": "#aca392", "edge": "#39342c", "control-edge": "#948977",
+    "accent": "#d9a066", "on-accent": "#1c1206", "accent-text": "#e6b585", "accent-wash": "#382a1a",
+    "ok": "#9cc48a", "on-ok": "#1c1206", "ok-text": "#acd09b", "ok-wash": "#222b1b",
+    "warn": "#e0b45c", "on-warn": "#1c1206", "warn-text": "#e9c377", "warn-wash": "#332912",
+    "error": "#ee9a88", "on-error": "#1c1206", "error-text": "#f4ac9c", "error-wash": "#38201a",
+    "inverse": "#ece5d8", "on-inverse": "#1c1a17", "scrim": "rgb(0 0 0 / .62)", "shadow-tint": "0 0 0",
+    "shadow-k": "2.5", "series-1": "#8cb374", "series-2": "#b49bcb", "series-3": "#d8906a",
+    "series-4": "#6ea8c0", "series-5": "#cf9a45", "series-6": "#bd7590", "grid": "#2c2822"
+  }
+}

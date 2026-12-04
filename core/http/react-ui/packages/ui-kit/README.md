@@ -35,6 +35,7 @@ state, open `/app/ui-catalog` in the web UI.
 | `css/defaults.css` | The product tokens that `kit.css` reads |
 | `css/tabs.css`, `css/tag.css` | The rules of the tabs (on top of the vendored `dk-tabs`) and of the tag |
 | `themes/localai.css` | The LocalAI palette: the `--dk-*` colour roles, light and dark |
+| `themes/palettes.css` | The other palettes of the web UI, selected by `data-palette` and `data-theme` on `<html>`. Optional |
 | `vendor/` | The vendored shared kit: base tokens, motion, `dk-*` classes, icon sprite |
 | `scripts/gen-icons.mjs` | Writes `src/icons.js` from `vendor/icons/sprite.svg` |
 
@@ -156,7 +157,24 @@ node packages/ui-kit/scripts/gen-icons.mjs
 
 The palette in `themes/localai.css` is generated too, from the web UI's
 `src/theme/theme-localai.json`: run `node scripts/gen-theme.mjs` in
-`core/http/react-ui`.
+`core/http/react-ui`. The same script writes `themes/palettes.css` from the
+other theme files (see "Palettes" below).
+
+## Palettes
+
+Each palette is one file, `src/theme/theme-<id>.json` in the web UI, with the
+same roles as `theme-localai.json` in `light` and `dark`, and `brandAi`, the
+colour of the "AI" in the product name. To add one:
+
+1. Write the file and run `node scripts/gen-theme.mjs`.
+2. Add the id to `src/utils/palette.js`, `src/theme/palettes.js`, the script of
+   `index.html`, the `palette` list of `ui.schema.json` and the names in every
+   `workspace.json` locale.
+3. Run `npm run test:unit`: `tests/unit/palettes.test.mjs` checks the roles,
+   the contrast pairs and the lists.
+
+A palette from another project keeps its licence notice in
+`public/theme-licenses.txt`.
 
 ## Checks
 

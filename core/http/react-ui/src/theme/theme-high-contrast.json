@@ -1,0 +1,27 @@
+{
+  "note": "The High contrast palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "high-contrast",
+  "brandAi": { "light": "#002da8", "dark": "#ffe04d" },
+  "light": {
+    "canvas": "#ffffff", "inset": "#f0f0f0", "card": "#ffffff", "hover": "#e0e0e0",
+    "text": "#000000", "muted": "#1a1a1a", "edge": "#000000", "control-edge": "#000000",
+    "accent": "#0033cc", "on-accent": "#ffffff", "accent-text": "#002da8", "accent-wash": "#dbe4ff",
+    "ok": "#005c26", "on-ok": "#ffffff", "ok-text": "#004d20", "ok-wash": "#d6f5e0",
+    "warn": "#6b3d00", "on-warn": "#ffffff", "warn-text": "#593300", "warn-wash": "#ffedc7",
+    "error": "#a30000", "on-error": "#ffffff", "error-text": "#8a0000", "error-wash": "#ffdede",
+    "inverse": "#000000", "on-inverse": "#ffffff", "scrim": "rgb(0 0 0 / .6)", "shadow-tint": "0 0 0",
+    "shadow-k": "1", "series-1": "#1f5c00", "series-2": "#4b1f99", "series-3": "#8a2d00",
+    "series-4": "#00527a", "series-5": "#7a4600", "series-6": "#85005a", "grid": "#bfbfbf"
+  },
+  "dark": {
+    "canvas": "#000000", "inset": "#161616", "card": "#000000", "hover": "#2b2b2b",
+    "text": "#ffffff", "muted": "#e6e6e6", "edge": "#ffffff", "control-edge": "#ffffff",
+    "accent": "#ffd400", "on-accent": "#000000", "accent-text": "#ffe04d", "accent-wash": "#3d3300",
+    "ok": "#4dff88", "on-ok": "#000000", "ok-text": "#6bff9c", "ok-wash": "#00331a",
+    "warn": "#ffb000", "on-warn": "#000000", "warn-text": "#ffc14d", "warn-wash": "#3d2a00",
+    "error": "#ff8a80", "on-error": "#000000", "error-text": "#ffaca5", "error-wash": "#470b07",
+    "inverse": "#ffffff", "on-inverse": "#000000", "scrim": "rgb(0 0 0 / .85)", "shadow-tint": "0 0 0",
+    "shadow-k": "3", "series-1": "#7ee06a", "series-2": "#c3a6ff", "series-3": "#ff9d76",
+    "series-4": "#5ccfff", "series-5": "#ffb53d", "series-6": "#ff8ac6", "grid": "#4d4d4d"
+  }
+}
