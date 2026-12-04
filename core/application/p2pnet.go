@@ -298,7 +298,11 @@ func (n *p2pNet) startLocked(retry bool, held *heldIdentity) error {
 		if errors.As(err, &lockErr) {
 			n.scheduleIdentityRetryLocked(errors.Is(err, errIdentityInUse))
 		}
-		if !retry {
+		switch {
+		case retry:
+		case n.waitingForIdentity:
+			xlog.Info("P2P runs on another frontend", "reason", err)
+		default:
 			xlog.Error("P2P did not start", "error", err)
 		}
 		return err

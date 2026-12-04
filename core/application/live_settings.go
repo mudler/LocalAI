@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -157,7 +158,9 @@ func (a *Application) applyLiveSettings(settings config.RuntimeSettings, base Li
 
 	// A change of the P2P layer's settings restarts its host.
 	if !p2pSettingsEqual(base.p2p, cfg.P2P) {
-		if err := a.RestartP2PNet(); err != nil {
+		// Another frontend running the identity is not a failure: this
+		// one forwards to it.
+		if err := a.RestartP2PNet(); err != nil && !errors.Is(err, errIdentityInUse) {
 			return restartRequired, &LiveSettingsError{Service: "P2P did not start", Err: err}
 		}
 	}

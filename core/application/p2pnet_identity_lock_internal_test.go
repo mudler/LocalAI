@@ -337,4 +337,16 @@ var _ = Describe("P2P identity of frontends", func() {
 		move(b, a)
 		Expect(relays(a)).To(Equal([]config.P2PRelay{relay("two")}))
 	})
+
+	// A frontend that forwards is in order: a settings change must not
+	// report that P2P did not start there.
+	It("does not report a settings change as failed on a frontend that forwards", func() {
+		bus := testutil.NewFakeBus()
+		a, b := startCluster("a", bus), startCluster("b", bus)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		base := b.CaptureLiveSettingsBaseline()
+		peers := []string{"/ip4/127.0.0.1/tcp/1/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}
+		_, err := b.ApplyLiveSettings(config.RuntimeSettings{P2PBootstrapPeers: &peers}, base)
+		Expect(err).ToNot(HaveOccurred())
+	})
 })
