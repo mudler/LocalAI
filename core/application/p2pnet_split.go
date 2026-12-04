@@ -150,7 +150,11 @@ func (rt *p2pRuntime) splitElsewhere(ctx context.Context, p p2pnet.ID) (p2psplit
 // SplitAssignment answers a backend node with the model-split workers
 // attached to it, and the gated relays this server administers.
 func (a *Application) SplitAssignment(ctx context.Context, nodeID string) (workerctl.SplitAssignment, error) {
-	rt, mode := a.p2p().runtime()
+	return opSplitAssignment.call(ctx, a.p2p(), p2pIDArgs{Node: nodeID})
+}
+
+func (s p2pService) splitAssignment(ctx context.Context, nodeID string) (workerctl.SplitAssignment, error) {
+	rt, mode := s.n.runtime()
 	if rt == nil || mode != config.P2PModeShare {
 		return workerctl.SplitAssignment{}, nodes.ErrSplitUnavailable
 	}
@@ -292,7 +296,7 @@ func splitInviteLabels(labels map[string]string) (map[string]string, error) {
 var _ p2papi.SplitService = p2pService{}
 
 // P2PSplit returns the model-split workers as the HTTP handlers see them.
-func (a *Application) P2PSplit() p2papi.SplitService { return p2pService{n: a.p2p()} }
+func (a *Application) P2PSplit() p2papi.SplitService { return a.routedP2P() }
 
 func (s p2pService) ListSplitWorkers(ctx context.Context) (p2papi.SplitWorkerList, error) {
 	rt, err := s.share()

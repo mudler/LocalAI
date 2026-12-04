@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/mudler/LocalAI/core/services/advisorylock"
+	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 )
@@ -100,6 +102,9 @@ type p2pCluster struct {
 	self  string
 	store p2pOwnerStore
 	bus   messaging.Broadcaster
+	// replies is the peer link; live says whether a replica is alive.
+	replies messaging.ProcessReplies
+	live    func(ctx context.Context, instance string) (bool, error)
 }
 
 // heldIdentity is the lock of a peer identity that outlives the host, so that
@@ -120,8 +125,21 @@ func (a *Application) startP2PCluster() error {
 	if d.Broadcaster != nil {
 		c.bus = d.Broadcaster
 	}
+	if d.Replies != nil && d.Instances != nil {
+		c.replies = d.Replies
+		c.live = func(ctx context.Context, instance string) (bool, error) {
+			list, err := d.Instances.ListLive(ctx, cluster.InstanceLiveness)
+			if err != nil {
+				return false, err
+			}
+			return slices.ContainsFunc(list, func(i cluster.LiveInstance) bool { return i.ID == instance }), nil
+		}
+	}
 	n.cluster.Store(c)
-	return n.watchOwnerChanges()
+	if err := n.watchOwnerChanges(); err != nil {
+		return err
+	}
+	return n.serveOwnerCalls()
 }
 
 // watchOwnerChanges follows the claims and releases of the other frontends.
@@ -131,6 +149,7 @@ func (n *p2pNet) watchOwnerChanges() error {
 		return nil
 	}
 	sub, err := messaging.SubscribeJSON(c.bus, messaging.SubjectP2POwnerChanged, func(e messaging.CacheInvalidateEvent) {
+		n.owner.invalidate()
 		if e.Op == p2pOwnerReleased {
 			// Not on this goroutine: the publisher may hold its own lock,
 			// and an in-process bus delivers synchronously.

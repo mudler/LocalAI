@@ -323,6 +323,13 @@ func SubjectSyncStateDelta(name string) string {
 
 const subjectSyncStatePrefix = "state."
 
+// P2POwnerCallSubject is the request and reply subject on which a replica
+// serves the P2P operations of the frontends that share its identity. It goes
+// over the peer link only.
+func P2POwnerCallSubject(instance string) string {
+	return "p2p.owner.call." + sanitizeSubjectToken(instance)
+}
+
 // Prefix-Cache Routing Sync (Pub/Sub - broadcast to all frontends)
 //
 // Frontends share prefix-cache observations so a request routed to any replica

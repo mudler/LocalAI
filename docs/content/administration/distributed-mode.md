@@ -655,7 +655,7 @@ What the worker keeps and does:
 - It is **tunnel-only**: it holds the P2P tunnel and never attaches to NATS (see [How a frontend picks the route of a worker](#how-a-frontend-picks-the-route-of-a-worker)). A NATS URL on such a worker is ignored with a warning, and `--routes nats` is refused at start. To put it on NATS, restart it with `--register-to`, the registration token, `--nats-url` and `--addr`.
 - Revoking the device under **Cluster, Sharing** closes its connections, and the node stops heartbeating.
 
-Several frontends: the invite names the frontend that made it, and the worker always reaches that one. The other frontends reach the worker through the peer link, as for a websocket tunnel.
+Several frontends: the invite names a peer ID, and the worker always reaches the frontend that runs it (see [P2P with several frontends]({{% relref "/administration/p2p" %}}#several-frontends)). The other frontends reach the worker through the peer link, as for a websocket tunnel.
 
 ### Disabling backend installation on workers
 
@@ -2124,7 +2124,7 @@ A worker that joined over P2P never gets a NATS credential, whatever it asks for
 
 ## Peer link
 
-Several frontends can share the tunnels of the workers. A worker is connected to one frontend. A request that arrives at another frontend goes over a **peer link** to the frontend that holds the tunnel. The same link carries the chat starts, the chat replay and the background jobs between the frontends and the chat workers, with or without NATS (see [Request and reply between frontends and chat workers](#request-and-reply-between-frontends-and-chat-workers)).
+Several frontends can share the tunnels of the workers. A worker is connected to one frontend. A request that arrives at another frontend goes over a **peer link** to the frontend that holds the tunnel. The same link carries the chat starts, the chat replay and the background jobs between the frontends and the chat workers, with or without NATS (see [Request and reply between frontends and chat workers](#request-and-reply-between-frontends-and-chat-workers)). It also carries the P2P requests of frontends that share a P2P identity to the one that runs it (see [P2P with several frontends]({{% relref "/administration/p2p" %}}#several-frontends)).
 
 | Flag | Env | Meaning |
 |------|-----|---------|

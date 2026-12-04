@@ -152,28 +152,56 @@ var _ = Describe("Cluster-wide settings on PostgreSQL and NATS", Ordered, func()
 		}, 20*time.Second, 100*time.Millisecond).Should(BeFalse())
 	})
 
-	It("refuses to run one peer identity on two frontends that share a data path", func() {
+	status := func(f *frontend) (bool, string, string) {
+		s, _ := f.app.P2P().Status(context.Background())
+		return s.Running, s.Error, s.PeerID
+	}
+	// owner reads which frontend the database names as the one that runs
+	// peer, and when it said so.
+	owner := func(peer string) (string, time.Time) {
+		db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		Expect(err).ToNot(HaveOccurred())
+		var row struct {
+			InstanceID string
+			UpdatedAt  time.Time
+		}
+		Expect(db.Raw(`SELECT instance_id, updated_at FROM p2p_identity_owners WHERE peer_id = ?`, peer).Scan(&row).Error).To(Succeed())
+		raw, err := db.DB()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(raw.Close()).To(Succeed())
+		return row.InstanceID, row.UpdatedAt
+	}
+	// runs waits until one of the two runs the identity. These frontends
+	// serve no peer link, so the other one says that it cannot reach it.
+	runs := func(a, b *frontend, timeout time.Duration) (*frontend, string) {
+		var runner *frontend
+		var peer string
+		Eventually(func() bool {
+			ra, ea, pa := status(a)
+			rb, eb, pb := status(b)
+			switch {
+			case ra && !rb && strings.Contains(eb, "cannot be reached"):
+				runner, peer = a, pa
+			case rb && !ra && strings.Contains(ea, "cannot be reached"):
+				runner, peer = b, pb
+			default:
+				return false
+			}
+			return true
+		}, timeout, 200*time.Millisecond).Should(BeTrue(), "not exactly one frontend runs the identity")
+		return runner, peer
+	}
+
+	It("runs one peer identity on one of two frontends that share a data path", func() {
 		a := start("replica-e", "", `{}`)
 		b := start("replica-f", "", `{}`)
 
 		rec := post(a, `{"p2p_mode": "connect", "p2p_public_dht": false}`)
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
 
-		// Both start a host when the mode arrives; whichever is second
-		// refuses the identity that the first one runs.
-		status := func(f *frontend) (bool, string) {
-			s, _ := f.app.P2P().Status(context.Background())
-			return s.Running, s.Error
-		}
-		Eventually(func() bool {
-			ra, ea := status(a)
-			rb, eb := status(b)
-			return ra != rb && strings.Contains(ea+eb, "another frontend already runs this peer identity")
-		}, 20*time.Second, 100*time.Millisecond).Should(BeTrue())
-		ra, ea := status(a)
-		rb, eb := status(b)
-		Expect(ra != rb).To(BeTrue(), "exactly one frontend runs P2P")
-		Expect(ea + eb).To(ContainSubstring("another frontend already runs this peer identity"))
+		runner, peer := runs(a, b, 20*time.Second)
+		by, _ := owner(peer)
+		Expect(by).To(Equal(map[*frontend]string{a: "replica-e", b: "replica-f"}[runner]))
 	})
 
 	// The lock of a peer identity lives on a database session. When the
@@ -183,21 +211,8 @@ var _ = Describe("Cluster-wide settings on PostgreSQL and NATS", Ordered, func()
 		a := start("replica-g", "", `{}`)
 		b := start("replica-h", "", `{}`)
 		Expect(post(a, `{"p2p_mode": "connect", "p2p_public_dht": false}`).Code).To(Equal(http.StatusOK))
-
-		status := func(f *frontend) (bool, string, string) {
-			s, _ := f.app.P2P().Status(context.Background())
-			return s.Running, s.Error, s.PeerID
-		}
-		var runner *frontend
-		Eventually(func() bool {
-			ra, _, _ := status(a)
-			rb, _, _ := status(b)
-			if ra != rb {
-				runner = map[bool]*frontend{true: a, false: b}[ra]
-			}
-			return ra != rb
-		}, 20*time.Second, 100*time.Millisecond).Should(BeTrue())
-		_, _, peer := status(runner)
+		_, peer := runs(a, b, 20*time.Second)
+		_, claimed := owner(peer)
 
 		// End the database session that holds the lock, as a database
 		// restart or a network cut would.
@@ -210,14 +225,11 @@ var _ = Describe("Cluster-wide settings on PostgreSQL and NATS", Ordered, func()
 			uint32(uint64(key)>>32), uint32(uint64(key))).Scan(&ended).Error).To(Succeed())
 		Expect(ended).To(Equal(int64(1)), "the lock session was not found")
 
-		Eventually(func() string {
-			_, e, _ := status(runner)
-			return e
-		}, 40*time.Second, 100*time.Millisecond).Should(ContainSubstring("lost the lock"))
+		// A new claim: the host stopped and one started again.
 		Eventually(func() bool {
-			ra, _, _ := status(a)
-			rb, _, _ := status(b)
-			return ra != rb
+			by, at := owner(peer)
+			return by != "" && at.After(claimed)
 		}, 90*time.Second, 200*time.Millisecond).Should(BeTrue(), "no frontend runs the identity again")
+		runs(a, b, 30*time.Second)
 	})
 })

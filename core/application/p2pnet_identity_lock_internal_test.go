@@ -93,11 +93,11 @@ var _ = Describe("P2P identity of frontends", func() {
 
 		Expect(a.RestartP2PNet()).To(Succeed())
 		err := b.RestartP2PNet()
-		Expect(err).To(MatchError(ContainSubstring("another frontend already runs this peer identity")))
+		Expect(err).To(MatchError(ContainSubstring("another frontend runs this peer identity")))
 		status, err := b.P2P().Status(context.Background())
 		Expect(err).ToNot(HaveOccurred())
 		Expect(status.Running).To(BeFalse())
-		Expect(status.Error).To(ContainSubstring("--p2p-identity"))
+		Expect(status.Error).To(ContainSubstring("takes over when it stops"))
 
 		// Once A stops, B can run the identity.
 		a.StopP2PNet()

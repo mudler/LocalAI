@@ -52,8 +52,9 @@ const p2pReloadInterval = 30 * time.Second
 //     in-process relay for paired devices while the host is publicly
 //     reachable.
 //
-// Distributed mode: every frontend has its own identity and host (state per
-// instance); devices and invites live in the shared store, and every frontend
+// Distributed mode: one frontend runs the host of an identity (frontends with
+// separate identities each run their own), and the ones that share it forward
+// to it. Devices and invites live in the shared store, and a running host
 // reloads its allowlist from it on a broadcast and every 30 seconds.
 type p2pNet struct {
 	app *Application
@@ -105,6 +106,10 @@ type p2pNet struct {
 	// subscriptions.
 	cluster     atomic.Pointer[p2pCluster]
 	clusterSubs []messaging.Subscription
+	// owner caches which frontend runs the identity of this one.
+	owner p2pOwnerCache
+	// waitingForIdentity is set while another frontend holds the identity.
+	waitingForIdentity bool
 }
 
 const (
@@ -183,13 +188,19 @@ func (a *Application) p2p() *p2pNet {
 }
 
 // P2P returns the P2P layer as the HTTP handlers see it.
-func (a *Application) P2P() p2papi.Service { return p2pService{n: a.p2p()} }
+func (a *Application) P2P() p2papi.Service { return a.routedP2P() }
 
-// P2PEnabled reports whether the P2P layer runs in mode connect or share. A
-// mode that failed to start reads as off.
+// P2PEnabled reports whether the P2P layer runs in mode connect or share,
+// here or on the frontend that runs the shared identity. A mode that failed to
+// start reads as off.
 func (a *Application) P2PEnabled() bool {
-	_, mode := a.p2p().runtime()
-	return mode != config.P2PModeOff && mode != ""
+	n := a.p2p()
+	if _, mode := n.runtime(); mode != config.P2PModeOff && mode != "" {
+		return true
+	}
+	// The cached owner record only: no request to the owner.
+	instance, _, err := n.route(context.Background())
+	return err == nil && instance != ""
 }
 
 // StartP2PNet starts the P2P layer in the mode of the settings. Mode off
@@ -275,6 +286,7 @@ func (n *p2pNet) startLocked(retry bool, held *heldIdentity) error {
 	rt, mode, err := n.startRuntime(held)
 	n.mode = mode
 	n.lastErr = ""
+	n.waitingForIdentity = errors.Is(err, errIdentityInUse)
 	if err != nil {
 		n.lastErr = err.Error()
 		n.mode = config.P2PModeOff
@@ -615,16 +627,15 @@ func (e *identityLockError) Error() string { return e.err.Error() }
 func (e *identityLockError) Unwrap() error { return e.err }
 
 // errIdentityInUse says that another frontend runs the peer identity.
-var errIdentityInUse = errors.New("p2p: another frontend already runs this peer identity")
+var errIdentityInUse = errors.New("p2p: another frontend runs this peer identity")
 
 // lockIdentity takes, in distributed mode, a cluster-wide lock on the peer
-// ID of the identity at idPath, before a host starts with it. Every frontend
-// must have its own identity: two hosts with one peer ID (frontends that
-// share a data path, so one identity.key) answer for each other on the DHT
-// and the relays, and a paired device reaches either one at random. The
-// second frontend refuses to run P2P instead, says why, and tries again
-// later (see scheduleIdentityRetryLocked). In standalone mode there is no
-// lock.
+// ID of the identity at idPath, before a host starts with it. Two hosts with
+// one peer ID (frontends that share a data path, so one identity.key) answer
+// for each other on the DHT and the relays, and a paired device reaches either
+// one at random. So only one frontend runs it: the others send their P2P
+// operations to that one (see route) and try the lock again later (see
+// scheduleIdentityRetryLocked). In standalone mode there is no lock.
 func (n *p2pNet) lockIdentity(ctx context.Context, idPath string) (*advisorylock.HeldLock, p2pnet.ID, error) {
 	var db *gorm.DB
 	if n.identityLockDB != nil {
@@ -654,7 +665,9 @@ func (n *p2pNet) lockIdentity(ctx context.Context, idPath string) (*advisorylock
 	}
 	if !ok {
 		lock.Close()
-		return nil, "", fmt.Errorf("%w: peer %s: frontends share the identity in %s; give each frontend its own data path or --p2p-identity", errIdentityInUse, peerID, idPath)
+		// The status of a frontend that forwards is the one of the owner;
+		// this text shows when the owner records nothing (an older release).
+		return nil, "", fmt.Errorf("%w: peer %s of %s; this frontend forwards P2P requests to it once it has recorded itself, and takes over when it stops", errIdentityInUse, peerID, idPath)
 	}
 	return lock, peerID, nil
 }
@@ -1205,6 +1218,9 @@ func (rt *p2pRuntime) relayServiceInfo() p2papi.RelayServiceInfo {
 // p2pBroadcaster is the fan-out between the frontends (NATS or PostgreSQL), or
 // nil on a single server.
 func (a *Application) p2pBroadcaster() messaging.Broadcaster {
+	if c := a.p2p().cluster.Load(); c != nil && c.bus != nil {
+		return c.bus
+	}
 	if a.distributed == nil || a.distributed.Broadcaster == nil {
 		return nil
 	}

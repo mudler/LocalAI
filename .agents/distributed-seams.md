@@ -368,6 +368,21 @@ older release, a busy replica and a replica that is not the one named.
 left. A request above the bound is `messaging.ErrPayloadTooLarge`; a reply above
 it is not. A subject that no queue lists answers `ErrNotDelivered` too.
 
+**P2P owner call** (`core/application/p2pnet_route.go`, `p2pnet_forward.go`).
+Frontends that share a P2P identity run one host: the holder of the
+`p2p-identity:<peerID>` lock, recorded in `p2p_identity_owners`. The others send
+each P2P operation to it with `RequestInstance` on
+`messaging.P2POwnerCallSubject(instance)`; every distributed frontend serves its
+subject. The set of operations is closed (`p2pOps`; a spec fails for a method of
+the P2P interfaces with no routing decision), and what exists only on the P2P
+listener is not in it. The trust boundary is the peer link: only a holder of a
+replica peer credential reaches the subject, so the receiving frontend does no
+authentication of its own, and the call carries identity arguments, never
+cookies, keys or headers. The caller sends again only after a failure that proves
+nothing ran, once; after an unknown outcome it answers unavailable. Revoking the
+devices of a disabled user falls back to the shared store. The relay passes and
+attempt limiters are per-owner state, lost on takeover.
+
 A background job is therefore never marked lost because its node did not
 answer: only a node that answers that it does not know the job makes it
 lost. A job whose node left for good stays running in the view, and an ask about

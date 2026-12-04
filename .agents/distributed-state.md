@@ -81,6 +81,12 @@ default. The failover prober (`core/application/failover_distributed.go`)
 uses `HeldLock` for exactly this reason: it needs to stay the same leader
 across probe ticks, not re-elect on every one.
 
+A single runner whose API must answer on every frontend forwards to the runner.
+The P2P host of a shared peer identity is one: the holder of the lock records
+itself, and the other frontends send it each operation over the peer link
+(`.agents/distributed-seams.md`, "P2P owner call"). Its relay passes and attempt
+limiters are per-owner state, documented in `administration/p2p.md`.
+
 Examples:
 - Tick-shaped, non-sticky: the node health monitor
   (`core/services/nodes/health.go`), via `TryWithLockCtx`.
