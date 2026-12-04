@@ -30,7 +30,6 @@ var _ = Describe("an agent run that an add-on started", func() {
 		mu     sync.Mutex
 		policy studio.AddonRunPolicy
 		gone   bool
-		limit  time.Duration
 	}
 	newRig := func(script func(workspace.Actor, string) []studiotest.ToolStep, limit time.Duration) *addonRig {
 		x := &addonRig{}

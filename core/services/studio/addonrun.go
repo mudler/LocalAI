@@ -100,10 +100,6 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly}
 }
 
-// ErrAddonRunPolicy reads the delegation of an add-on run. ok is false when
-// the delegation is gone; a run then has no tool at all.
-type addonRunPolicyFunc = func(ctx context.Context, owner, delegationID string) (AddonRunPolicy, bool, error)
-
 // Errors of the add-on runs.
 var (
 	// ErrAddonRunAgentGone means the delegated agent was deleted or is no
@@ -489,20 +485,20 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		return nil
 	}
 	out := make([]session.Tool, 0, len(tools))
-	for _, t := range tools {
-		id := addonRunToolOf(t)
-		if a, ok := allowed[t.Name]; !ok || !a.Same(id) {
+	for _, tool := range tools {
+		id := addonRunToolOf(tool)
+		if a, ok := allowed[tool.Name]; !ok || !a.Same(id) {
 			continue
 		}
-		run, name := t.Run, t.Name
-		t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+		run, name := tool.Run, tool.Name
+		tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 			if now, ok := s.addonRunPolicy(ctx, rec); !ok || !now[name].Same(id) {
 				s.log.Info("studio: a tool of an add-on run was refused", "chat", rec.ID, "tool", name)
 				return addonRunRefused, nil
 			}
 			return run(ctx, args)
 		}
-		out = append(out, t)
+		out = append(out, tool)
 	}
 	return out
 }
