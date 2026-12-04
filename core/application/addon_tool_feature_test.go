@@ -27,15 +27,25 @@ func (d actorApps) Apps(ctx context.Context, actor contract.Actor) (apps.List, e
 
 var _ = Describe("Owner policy for tool discovery", func() {
 	grants := hostops.NewStaticAuthority(map[string][]string{"training": {"finetune."}, "convert": {"quantize."}})
-	has := func(user, feature string) bool { return user == "alice" && feature == auth.FeatureFineTuning }
+	account := func(_ context.Context, actor contract.Actor, feature string) error {
+		if actor.UserID == "alice" && feature == auth.FeatureFineTuning {
+			return nil
+		}
+		return gateway.ErrForbidden
+	}
+	policy := addonToolPolicy(grants, account)
 	catalog := []apps.App{{ID: "training"}, {ID: "convert"}, {ID: "notes"}}
 	DescribeTable("filters the catalog before it reaches the tool adapter", func(user, mode string, want []string) {
 		actor := contract.Actor{UserID: user, Mode: mode}
-		backend := addonToolBackend{discovery: actorApps{apps: func(_ context.Context, caller contract.Actor) (apps.List, error) {
+		backend := addonToolBackend{discovery: actorApps{apps: func(ctx context.Context, caller contract.Actor) (apps.List, error) {
 			Expect(caller).To(Equal(actor))
 			access := map[string]bool{}
 			for _, app := range catalog {
-				access[app.ID] = addonToolsAllowed(grants, has, caller, app.ID)
+				allowed, err := policy(ctx, caller, app.ID)
+				if err != nil {
+					return apps.List{}, err
+				}
+				access[app.ID] = allowed
 			}
 			return apps.List{Apps: catalog, ToolAccess: access}, nil
 		}}}
@@ -49,8 +59,18 @@ var _ = Describe("Owner policy for tool discovery", func() {
 	}, Entry("a member with fine tuning", "alice", auth.AddonModeNamedUser, []string{"training", "notes"}), Entry("a member without either feature", "bob", auth.AddonModeNamedUser, []string{"notes"}), Entry("local owner", auth.AddonLocalOwnerID, auth.AddonModeLocalOwner, []string{"training", "convert", "notes"}))
 	It("does not infer tool access from a visible app or a missing policy", func() {
 		actor := contract.Actor{UserID: "alice", Mode: auth.AddonModeNamedUser}
-		Expect(addonToolsAllowed(grants, nil, actor, "notes")).To(BeFalse())
-		Expect(addonToolsAllowed(nil, has, actor, "notes")).To(BeFalse())
+		broken := failClosed{g: &addonHostGrants{storeErr: gateway.ErrUnavailable}}
+		checks := []func(context.Context, contract.Actor, string) (bool, error){
+			addonToolPolicy(grants, nil),
+			addonToolPolicy(nil, account),
+			addonToolPolicy(broken, account),
+			addonToolPolicy(grants, func(context.Context, contract.Actor, string) error { return context.DeadlineExceeded }),
+		}
+		for _, check := range checks {
+			allowed, err := check(context.Background(), actor, "training")
+			Expect(allowed).To(BeFalse())
+			Expect(err).To(MatchError(gateway.ErrUnavailable))
+		}
 		backend := addonToolBackend{discovery: actorApps{apps: func(context.Context, contract.Actor) (apps.List, error) { return apps.List{Apps: catalog}, nil }}}
 		got, err := backend.Apps(context.Background(), actor)
 		Expect(err).NotTo(HaveOccurred())

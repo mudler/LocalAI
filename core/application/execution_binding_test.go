@@ -281,7 +281,7 @@ var _ = Describe("execution binding owner resolver", func() {
 		// Install current named-account validation without restarting the runtime.
 		originalGateway := a.addonGateway
 		DeferCleanup(func() { a.addonGateway = originalGateway })
-		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, AllowAppTools: originalGateway.AllowAppTools, Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
+		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, AllowAppTools: addonToolPolicy(a.addonAuthority(), auth.AccountRevalidate(db, auth.AddonModeNamedUser)), Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
 		Expect(a.wireExecutionBinding(a.addonGateway)).To(Succeed())
 		a.studioStore, err = store.NewGORM(db)
 		Expect(err).NotTo(HaveOccurred())

@@ -462,14 +462,7 @@ func (a *Application) startAddonGateway() error {
 		go a.runModelsProbe(a.applicationConfig.Context)
 		return nil
 	}
-	authority := a.addonAuthority()
-	g.AllowAppTools = func(ctx context.Context, actor contract.Actor, id string) bool {
-		var has func(string, string) bool
-		if a.authDB != nil {
-			has = addonFeatureCheck(a.authDB.WithContext(ctx))
-		}
-		return addonToolsAllowed(authority, has, actor, id)
-	}
+	g.AllowAppTools = addonToolPolicy(a.addonAuthority(), account)
 	g.HostSettings = a.addonHostSettings
 	g.Credentials = credentialSource{a}
 	g.HostSettingsAdmin = func(ctx context.Context, actor contract.Actor) error {
@@ -1015,25 +1008,39 @@ func (s *studioAddons) mayUse(ctx context.Context, db *gorm.DB, user, addonID st
 // does nothing for a person without the feature, so its tools are not offered.
 var hostOpFeatures = map[string]string{"finetune.": auth.FeatureFineTuning, "quantize.": auth.FeatureQuantization}
 
-// addonToolsAllowed runs only on the owner, after actor revalidation.
-func addonToolsAllowed(authority hostops.Authority, has func(string, string) bool, actor contract.Actor, id string) bool {
-	if actor.Mode == auth.AddonModeLocalOwner {
-		return true
-	}
-	if actor.Mode != auth.AddonModeNamedUser || actor.UserID == "" || authority == nil || has == nil {
-		return false
-	}
-	if grants, ok := authority.(failClosed); ok && grants.broken() {
-		return false
-	}
-	for _, p := range heldOperations(authority, id) {
+// addonToolPolicy runs only on the owner, after actor revalidation. Use the
+// credential-aware account check: a permission-store outage is not a denial.
+func addonToolPolicy(authority hostops.Authority, account func(context.Context, contract.Actor, string) error) func(context.Context, contract.Actor, string) (bool, error) {
+	return func(ctx context.Context, actor contract.Actor, id string) (bool, error) {
+		if actor.Mode == auth.AddonModeLocalOwner {
+			return true, nil
+		}
+		if actor.Mode != auth.AddonModeNamedUser || actor.UserID == "" {
+			return false, nil
+		}
+		if account == nil || authority == nil {
+			return false, gateway.ErrUnavailable
+		}
+		operations := heldOperations(authority, id)
+		// A broken grant store returns an empty snapshot to its boolean callers.
+		// Do not mistake that for an app that needs no feature.
+		if grants, ok := authority.(failClosed); ok && grants.broken() {
+			return false, gateway.ErrUnavailable
+		}
 		for family, feature := range hostOpFeatures {
-			if strings.HasPrefix(p, family) && !has(actor.UserID, feature) {
-				return false
+			if !slices.ContainsFunc(operations, func(op string) bool { return strings.HasPrefix(op, family) }) {
+				continue
+			}
+			switch gateway.ClassifyCheck(account(ctx, actor, feature)) {
+			case nil:
+			case gateway.ErrForbidden:
+				return false, nil
+			default:
+				return false, gateway.ErrUnavailable
 			}
 		}
+		return true, nil
 	}
-	return true
 }
 
 // heldOperations lists the operation prefixes and names an add-on holds now.

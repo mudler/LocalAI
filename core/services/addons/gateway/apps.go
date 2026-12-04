@@ -54,7 +54,11 @@ func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, e
 	if g.AllowAppTools != nil {
 		result.ToolAccess = make(map[string]bool, len(list))
 		for _, app := range list {
-			if g.AllowAppTools(ctx, a, app.ID) {
+			allowed, err := g.AllowAppTools(ctx, a, app.ID)
+			if err != nil {
+				return apps.List{}, ErrUnavailable
+			}
+			if allowed {
 				result.ToolAccess[app.ID] = true
 			}
 		}

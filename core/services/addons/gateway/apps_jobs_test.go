@@ -24,9 +24,12 @@ var _ = Describe("The apps list between replicas", func() {
 			return h
 		})
 		front := &Gateway{Forward: cs["front-a"], Revalidate: allow}
-		var granted atomic.Bool
-		owner.AllowAppTools = func(_ context.Context, a contract.Actor, id string) bool {
-			return granted.Load() && a == actor && id == "sample"
+		var granted, offline atomic.Bool
+		owner.AllowAppTools = func(_ context.Context, a contract.Actor, id string) (bool, error) {
+			if offline.Load() {
+				return false, context.DeadlineExceeded
+			}
+			return granted.Load() && a == actor && id == "sample", nil
 		}
 		for _, want := range []bool{false, true, false} {
 			granted.Store(want)
@@ -39,6 +42,13 @@ var _ = Describe("The apps list between replicas", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(public)).NotTo(ContainSubstring("toolAccess"))
 		}
+		offline.Store(true)
+		for _, g := range []*Gateway{owner, front} {
+			list, err := g.Apps(context.Background(), actor)
+			Expect(err).To(MatchError(ErrUnavailable))
+			Expect(list).To(Equal(apps.List{}))
+		}
+
 	})
 	It("carries the jobs tool of an app, which the public apps API leaves out", func() {
 		list := apps.List{Apps: []apps.App{{ID: "sandbox", JobsTool: "job"}, {ID: "notes"}}}
