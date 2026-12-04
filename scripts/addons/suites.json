@@ -2783,7 +2783,9 @@
           "sign-in off",
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
-          "tells only an administrator about the setup page"
+          "tells only an administrator about the setup page",
+          "are refused by dispatch and relay, which pages and scripts use",
+          "pass the owner's gateway when the host sends them"
         ]
       },
       {
@@ -3877,7 +3879,9 @@
           "sign-in off",
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
-          "tells only an administrator about the setup page"
+          "tells only an administrator about the setup page",
+          "are refused by dispatch and relay, which pages and scripts use",
+          "pass the owner's gateway when the host sends them"
         ]
       }
     ]
@@ -4491,7 +4495,9 @@
           "sign-in off",
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
-          "tells only an administrator about the setup page"
+          "tells only an administrator about the setup page",
+          "are refused by dispatch and relay, which pages and scripts use",
+          "pass the owner's gateway when the host sends them"
         ]
       }
     ]
@@ -5221,7 +5227,9 @@
           "sign-in off",
           "serves the verified glyph through its own route and denies it like the icon",
           "is set for a browser tab's fetch and for nothing else",
-          "tells only an administrator about the setup page"
+          "tells only an administrator about the setup page",
+          "are refused by dispatch and relay, which pages and scripts use",
+          "pass the owner's gateway when the host sends them"
         ]
       }
     ]
@@ -6175,7 +6183,8 @@
       "go: tells the chat consumer which tools are deferred, and no other consumer",
       "go: lists the same tools with the same wire form whether or not they are deferred (MCP, agents, triggers)",
       "go: never lists a page-only tool, deferred or not",
-      "go: still runs a deferred tool through the broker like any other"
+      "go: still runs a deferred tool through the broker like any other",
+      "go: takes the custom key of the call"
     ]
   },
   "tables-admin": {

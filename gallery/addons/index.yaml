@@ -1736,15 +1736,27 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
   hostOperations:
     optional:
       - "events.emit"
@@ -1784,15 +1796,27 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
   hostOperations:
     optional:
       - "events.emit"
@@ -1832,15 +1856,27 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
   hostOperations:
     optional:
       - "events.emit"
@@ -1880,15 +1916,27 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
   hostOperations:
     optional:
       - "events.emit"
@@ -1928,15 +1976,27 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
   hostOperations:
     optional:
       - "events.emit"
