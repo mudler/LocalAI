@@ -438,7 +438,7 @@ var _ = Describe("custom sandbox profiles", func() {
 		v, err := r.svc.SandboxProfiles(ctx, "root", id)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(v.Fallback).To(BeTrue())
-		Expect(v.FallbackReason).To(Equal("the Sandbox cannot run custom images on this host"))
+		Expect(v.FallbackReason).To(Equal("custom images cannot run on this host"))
 	})
 
 	It("bounds the status read of the administrator's view", func() {

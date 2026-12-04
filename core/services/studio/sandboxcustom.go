@@ -140,7 +140,7 @@ func withoutImage(text, image string) string {
 
 // customAbsent is why a custom profile that the add-on reports as absent runs
 // base: its backend has no images. A release ships none for a custom profile.
-const customAbsent = "the Sandbox cannot run custom images on this host"
+const customAbsent = "custom images cannot run on this host"
 
 // customImageFailed is all that a person who is no administrator reads about
 // the image of a custom profile: the real error can name a registry.
