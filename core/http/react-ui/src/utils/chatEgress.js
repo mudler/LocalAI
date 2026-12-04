@@ -95,8 +95,8 @@ export function customDomains(egress) {
   return [...extra, ...(egress?.allowed_hosts || []), ...(egress?.allowed_destinations || [])].filter(h => h && !seen.has(h) && seen.add(h))
 }
 
-// A consent rule and a Sandbox block can share an endpoint.
-export const ruleKey = r => `${hostPort(r)}:${r.destination_deny ? 'sandbox' : 'ordinary'}`
+// A consent rule and a destination block can share a host and port.
+export const ruleKey = r => `${hostPort(r)}:${r.destination_deny ? 'destination' : 'ordinary'}`
 
 export const hostPort = (c) => `${c.host}:${c.port}`
 
