@@ -82,6 +82,7 @@ decides that a model does not fit and streams it.
 | `fit_stream` | model option, or `LOCALAI_FIT_STREAM` for the whole instance | `auto`, `on`, `off` | `auto` | `auto` streams a model that does not fit. `on` always streams. `off` refuses to load a model that does not fit. |
 | `localai_moe_stream` | model option, or `LLAMA_LOCALAI_MOE_STREAM` | `true`, `false` | `true` | The MoE streaming engine: the prompt reader, and the tier sizes that `fit_stream` picks. `false` streams the whole model file through the memory mapping, as before. |
 | `localai_moe_prefetch` | model option, or `LLAMA_LOCALAI_MOE_PREFETCH` | `true`, `false` | auto | While one layer reads a prompt, read the experts of the next layer that it used most. `fit_stream` takes the 384 MiB it uses from the device tier. Auto reads ahead when the disk can do it in the time the layer computes; `false` reads each expert when the layer needs it. |
+| `LLAMA_LOCALAI_MOE_STREAM_DIRECT` | environment variable of the backend | `auto`, `on`, `off` | `auto` | How the prompt reader reads a streamed model. `auto` uses the page cache when the free memory holds the model file and direct I/O when it does not. `on` always uses direct I/O. `off` always uses the page cache. |
 | `moe_cache_mib` | model option | MiB | set by `fit_stream` | Size of the device tier. |
 | `moe_cache_host_mib` | model option | MiB | set by `fit_stream` | Size of the host tier. When you set it, `fit_stream` does not size the tiers. |
 
@@ -122,8 +123,18 @@ the smallest size that works, and the device tier gets the rest of the budget.
 On a GPU with its own memory, the device tier uses the GPU memory and the host
 tier uses the RAM.
 
-When `fit_stream` streams a model, the prompt reader reads with direct I/O, so
-it does not fill the page cache.
+When `fit_stream` streams a model on Linux, the prompt reader uses the page
+cache if the free memory can hold the model file. The memory budget of
+`fit_stream` does not count the page cache, because the kernel can take it
+back. If the free memory is less than the model file plus 4 GiB, the reader
+uses direct I/O, so it does not fill the page cache. On macOS it always uses
+direct I/O. The backend log gives the choice in a `localai_moe_stream:
+reading` line.
+
+On a DGX Spark with a 47 GB model, a 24 GiB budget and about 90 GiB free, the
+page cache made the first prompts 1.4x to 1.5x faster than direct I/O, and
+1.6x to 2.4x faster when the model was already in the page cache. With 12 GiB
+free, direct I/O was faster.
 
 After a load, [`GET /system`]({{%relref "/reference/system-info#memory-fit" %}})
 shows the decision of the fit. `moe_cache_host_mib` and `n_ubatch` show the

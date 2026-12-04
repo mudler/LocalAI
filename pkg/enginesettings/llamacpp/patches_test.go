@@ -30,7 +30,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_RAM_MIB":                "overrides the RAM budget of disk streaming, to test a model that does not fit",
 	"LLAMA_LOCALAI_STREAM_MADV":            "turns off the mapping advice of disk streaming, for A/B tests",
 	"LLAMA_LOCALAI_EXPERT_READAHEAD":       "turns off the expert read-ahead of disk streaming, for A/B tests",
-	"LLAMA_LOCALAI_MOE_STREAM_DIRECT":      "chooses direct I/O for the expert reads of MoE streaming (auto, on, off), for A/B tests",
+	"LLAMA_LOCALAI_MOE_STREAM_DIRECT":      "chooses direct I/O or the page cache for the expert reads of MoE streaming (auto, on, off); auto uses the page cache when the free memory holds the model file",
 	"LLAMA_LOCALAI_MOE_STREAM_IO_THREADS":  "the number of reader threads of MoE streaming, for tuning",
 	"LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB": "the size of the pinned staging buffers of MoE streaming, for tuning",
 	"LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB":   "the largest single read of MoE streaming, for tuning",

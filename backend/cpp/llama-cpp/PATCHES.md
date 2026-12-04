@@ -60,6 +60,7 @@ description. `patch` ignores all of it.
 | `0084-moe-stream-prompt-prefetch.patch` | MoE streaming engine, read-ahead: while a layer computes a prompt ubatch, `src/localai-moe-stream.cpp` reads experts of the next layer into one slot per expert tensor kind (the ones that layer read most, as many as the disk reads in the measured compute time, 384 MiB in all); the copy callback of the next layer copies the experts the slot holds and reads the others. fit_stream (0083) takes the slots out of the device tier. Same bytes, same result. Auto by default: on when the timing pays and the tier has room. `LLAMA_LOCALAI_MOE_PREFETCH=0`, or the model option `localai_moe_prefetch:false`, reads on demand as before; `LLAMA_LOCALAI_MOE_PREFETCH=1` (`localai_moe_prefetch:true`) reads ahead without the timing rule. Rules below. |
 | `0085-warmup-prompt-batch.patch` | After the two-token warmup of `common_init_from_params`, one decode of up to 128 tokens, so the first prompt does not pay the one-time setup of a prompt batch. Skipped with an encoder, a MoE cache, streamed weights or no GPU offload. No switch of its own: the model option `warmup:false` turns the whole warmup off. Costs load time, see "Rules for 0085" below. |
 | `0086-engram-fit.patch` | Compare the requested per-layer embedding placement with the upstream lazy CPU mapping before the general fit. Uses the 0061 host budget and `common_fit_measure`. Skipped when memory fitting is off; the no-allocation loader reports marked tensors. |
+| `0087-moe-stream-direct-auto.patch` | MoE streaming engine, read mode: in `auto`, the prompt reader of 0082 reads a streamed model through the page cache when the free memory holds it, and uses direct I/O only when it does not. At the first read of each model file it takes MemAvailable (capped by the room under a cgroup v2 memory limit) and reads through the page cache when that is at least the file, plus the files it already reads that way, plus 4 GiB. Otherwise, or when the free memory is not known (macOS), it uses direct I/O as before. The memory budget of the fit does not change. A warning line gives the choice and the reason. `LLAMA_LOCALAI_MOE_STREAM_DIRECT=on` or `off` forces it. Same bytes, same result. Rules below. |
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 
 ## Runtime switches
@@ -466,7 +467,7 @@ only when fit_stream (0061) decides to stream, or when the model sets
 
 | Piece | File | What it does |
 |---|---|---|
-| Read planning | `moe_stream_io.h` (here, copied to `llama.cpp/src/` by `prepare.sh`) | Sorts and merges the reads, cuts them into pieces that fit the staging buffers, aligns direct I/O, parses `auto`/`on`/`off`. Unit test `moe_stream_io_test.cpp`. |
+| Read planning | `moe_stream_io.h` (here, copied to `llama.cpp/src/` by `prepare.sh`) | Sorts and merges the reads, cuts them into pieces that fit the staging buffers, aligns direct I/O, parses `auto`/`on`/`off` and chooses direct I/O or the page cache (0087). Unit test `moe_stream_io_test.cpp`. |
 | Prompt reader (0082) | `src/localai-moe-stream.{h,cpp}` | Takes the uploads of file-backed experts from `sched_copy_experts`, reads them with N threads into two pinned staging buffers per device, uploads with `ggml_backend_tensor_set_async`. Host-memory destinations are read directly. |
 | Fit policy | `moe_stream_policy.h` (here, copied to `llama.cpp/common/`) | Whether the host tier goes on, the host and device tier sizes, the prompt batch. Unit test `moe_stream_policy_test.cpp`. |
 | Fit (0083) | `common/localai-moe-stream-fit.{h,cpp}` | Reads the expert facts from the GGUF files, measures the memory with the host tier on (`common_fit_measure`), applies the policy, records `moe_cache_host_mib` and `n_ubatch` in the fit report. |
@@ -545,7 +546,8 @@ only when fit_stream (0061) decides to stream, or when the model sets
 
 `LLAMA_LOCALAI_MOE_STREAM` is the switch. The others are read once, for tuning
 and A/B tests, and are in `notSwitches`: `_DIRECT` (`auto`: direct I/O when
-fit_stream streams or the file is more than half the RAM), `_IO_THREADS` (6),
+the file is more than half the RAM, or when fit_stream streams and the free
+memory does not hold the file, see 0087), `_IO_THREADS` (6),
 `_STAGING_MIB` (64, two buffers), `_PIECE_KIB` (4096), `_LOG` (one line per
 upload), `_UBATCH` (4096, 0 keeps the configured ubatch).
 
@@ -784,6 +786,106 @@ from the device tier to pinned host memory, so it shows in the process RSS:
   the peak footprint that macOS charges is the same or lower (table above).
 - With hand-set tiers (the `warm` and `direct I/O` arms) the fit does not
   run, the slots come on top of the tiers: +0.4 GiB of system memory.
+
+## Rules for 0087 (MoE streaming: page cache or direct I/O)
+
+The memory budget of fit_stream (0061, 0083) covers the memory that the
+kernel cannot take back: the weights in RAM, the tiers of the MoE cache, the
+KV cache and the buffers. Before 0087, `auto` read a streamed model with
+direct I/O, because the model did not fit that budget. The page cache is not
+in the budget: the kernel takes it back when a process needs the memory. So
+when the machine has free memory beyond the budget, direct I/O throws away a
+cache that makes the next prompts faster.
+
+### Decision
+
+`choose_direct()` in `moe_stream_io.h`, unit tested in
+`moe_stream_io_test.cpp`. It runs once per model file, at its first large
+batch read, after the model, its caches and its buffers are allocated. On a
+GPU that shares memory with the CPU, the device buffers are then already out
+of MemAvailable.
+
+| Mode | Streaming | Result |
+|---|---|---|
+| `on` | any | direct I/O |
+| `off` | any | page cache |
+| `auto` | no | direct I/O when the file is more than half the RAM, else the page cache (as before) |
+| `auto` | yes | page cache when the free memory >= file + files already read through the page cache + 4 GiB, else direct I/O |
+| `auto` | yes, free memory not known | direct I/O (as before) |
+
+- The free memory is MemAvailable from `/proc/meminfo`. In a cgroup v2 with
+  a memory limit it is at most `memory.max` less `memory.current`. The cgroup
+  use counts its page cache, so this is the smaller estimate.
+- The file size counts all the bytes of the file, not only the experts. This
+  keeps the rule on the safe side.
+- macOS has no MemAvailable: `auto` keeps direct I/O (F_NOCACHE) for a
+  streamed model there. A 16 GB Mac that streams has no free memory for the
+  page cache in any case.
+- A discrete GPU on Linux uses the same rule. The reads go from the file to
+  host memory in both cases, and the page cache is host memory. It was
+  measured on GB10 only.
+- A warning line, once per file, gives the read mode, the reason, the free
+  memory and the margin, for example `localai_moe_stream: reading 43.81 GiB
+  model file with buffered reads, 6 threads (auto, streaming, the free memory
+  holds the model files and the margin: ...)`.
+
+### Variables
+
+`LLAMA_LOCALAI_MOE_STREAM_DIRECT` (`auto`, `on`, `off`, `1`, `0`), in
+`notSwitches`. It takes three values, and a model option is a bool, so it has
+no model option.
+
+### Measurements
+
+GB10, the IQ3_XXS model of 0082 (two files, 47 GB), fit_stream with a 24 GiB
+budget, 8K context, greedy, n=3. Cold: `posix_fadvise(DONTNEED)` on both
+files before the server starts, checked with `mincore` (0.00 GiB cached).
+Tight: an anonymous allocation leaves about 12 GiB free. Seconds to the
+first token, medians. Warm: the files are read into the page cache before
+the server starts.
+
+| Arm | First short prompt | story | doc6k | prefill4k | Decode doc6k t/s |
+|---|---|---|---|---|---|
+| cold, 90 GiB free, direct I/O | 11.1 | 1.77 | 12.01 | 6.85 | 18.3 |
+| cold, 90 GiB free, page cache | 11.4 | 1.15 | 8.81 | 4.58 | 21.4 |
+| warm, direct I/O | | 1.84 | 11.80 | 7.00 | |
+| warm, page cache | | 0.77 | 6.83 | 4.45 | |
+| cold, 12 GiB free, direct I/O | | 1.95 | 12.41 | 7.34 | |
+| cold, 12 GiB free, page cache | | 2.13 | 15.86 | 8.95 | |
+
+- With free memory, the page cache is 1.4x to 1.5x faster on the cold
+  prompts and 1.6x to 2.4x faster warm. Decode is the same when warm.
+- With 12 GiB free, the page cache is slower (it evicts the pages it just
+  read), so `auto` keeps direct I/O there.
+- No arm ran out of memory. Both modes read the same bytes, so the output
+  does not change.
+
+The rule itself, same setup, cold, n=3, medians (seconds to the first
+token). The second pass sends new prompts to the same server.
+
+| Arm | Read mode in the log | story | doc6k | prefill4k | story, pass 2 | doc6k, pass 2 |
+|---|---|---|---|---|---|---|
+| `auto`, 93 GiB free | buffered reads | 1.21 | 9.22 | 4.41 | 0.78 | 6.65 |
+| `off` | buffered reads | 1.19 | 9.21 | 4.45 | 0.82 | 6.69 |
+| `on` | O_DIRECT | 1.82 | 12.29 | 6.22 | 1.71 | 10.08 |
+| `auto`, 15 GiB free | O_DIRECT | 2.00 | 12.85 | 6.51 | 1.98 | 10.64 |
+
+- The free memory is the value in the log line, at the first read, after
+  the load.
+- `auto`, `on` and `off` gave the same text, byte for byte, in all 21
+  answers. The answers with 15 GiB free differ from the others after 50 to
+  600 characters. They are the same with `off` and with the read-ahead of
+  0084 off, and the same again in a second job: with less free memory the
+  fit keeps some tensors on the CPU, so this is a different placement, not
+  the read mode.
+
+Upstream watch: the llama.cpp documentation of the MoE cache
+(https://llama.app/docs/moe-cache) describes direct I/O for the experts that
+the cache reads, on when the mapped experts are more than 1.2 times the
+available memory (free RAM or the container limit), with
+`LLAMA_MOE_CACHE_DIRECT_IO` to force it. It is not in the pinned llama.cpp.
+When it lands, compare the two rules on the cold arms above and drop 0087 if
+the upstream rule covers the prompt reader of 0082.
 
 ## Rules for 0017
 
