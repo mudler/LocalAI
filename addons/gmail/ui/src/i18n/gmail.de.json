@@ -66,7 +66,16 @@
   "approval": {
     "action": {
       "create-draft": "Entwurf speichern",
-      "send-draft": "E-Mail senden"
+      "send-draft": "E-Mail senden",
+      "create-calendar-event": "Kalendertermin erstellen",
+      "create-task-list": "Aufgabenliste erstellen",
+      "create-task": "Aufgabe erstellen",
+      "complete-task": "Aufgabe abschließen",
+      "update-calendar-event": "Termin ändern",
+      "delete-calendar-event": "Termin löschen",
+      "update-task": "Aufgabe ändern",
+      "delete-task": "Aufgabe löschen",
+      "reopen-task": "Aufgabe wieder öffnen"
     },
     "to": "An",
     "cc": "Cc",
@@ -78,6 +87,30 @@
     "text": "Text ({{bytes}} Bytes)",
     "cut": "Der hier gezeigte Text ist gekürzt. Der ganze Text mit {{bytes}} Bytes wird gespeichert.",
     "draftNote": "Das speichert einen Entwurf in deinem Gmail. Es sendet ihn nicht.",
-    "sendNote": "Das sendet eine E-Mail von deinem Gmail an die oben genannten Personen. Eine gesendete E-Mail lässt sich nicht zurückholen."
-  }
+    "sendNote": "Das sendet eine E-Mail von deinem Gmail an die oben genannten Personen. Eine gesendete E-Mail lässt sich nicht zurückholen.",
+    "agenda": {
+      "title": "Titel",
+      "start": "Beginn",
+      "endExclusive": "Enddatum (exklusiv; Tag nach dem letzten Tag)",
+      "end": "Ende",
+      "due": "Fälligkeitsdatum",
+      "taskId": "Aufgaben-ID",
+      "description": "Beschreibung",
+      "note": "Dies ändert Ihren Google Kalender oder Ihre Aufgaben.",
+      "newTitle": "Neuer Titel",
+      "currentStart": "Aktueller Beginn",
+      "currentEndExclusive": "Aktuelles Enddatum (exklusiv)",
+      "location": "Ort",
+      "currentLocation": "Aktueller Ort",
+      "currentEnd": "Aktuelles Ende",
+      "taskListId": "Aufgabenlisten-ID",
+      "eventId": "Termin-ID",
+      "currentAttendees": "Aktuelle Teilnehmer",
+      "attendees": "Neue Teilnehmer",
+      "sendUpdates": "Google-Benachrichtigungen",
+      "sendAll": "An alle senden",
+      "sendNone": "Nicht senden"
+    }
+  },
+  "agendaNote": "Kalender und Aufgaben benötigen ALL und optionale Google-Berechtigungen. ALL gibt Zugriff auf das gesamte Postfach. Gmail-Labels begrenzen Kalender und Aufgaben nicht. Der Schreibmodus gilt auch dafür."
 }

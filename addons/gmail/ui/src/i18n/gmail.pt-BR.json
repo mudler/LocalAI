@@ -66,7 +66,16 @@
   "approval": {
     "action": {
       "create-draft": "Salvar um rascunho",
-      "send-draft": "Enviar um e-mail"
+      "send-draft": "Enviar um e-mail",
+      "create-calendar-event": "Criar evento na agenda",
+      "create-task-list": "Criar lista de tarefas",
+      "create-task": "Criar tarefa",
+      "complete-task": "Concluir tarefa",
+      "update-calendar-event": "Alterar evento",
+      "delete-calendar-event": "Excluir evento",
+      "update-task": "Alterar tarefa",
+      "delete-task": "Excluir tarefa",
+      "reopen-task": "Reabrir tarefa"
     },
     "to": "Para",
     "cc": "Cc",
@@ -78,6 +87,30 @@
     "text": "Texto ({{bytes}} bytes)",
     "cut": "O texto mostrado aqui está cortado. O texto completo, de {{bytes}} bytes, é salvo.",
     "draftNote": "Isto salva um rascunho no seu Gmail. Não o envia.",
-    "sendNote": "Isto envia um e-mail do seu Gmail para as pessoas acima. Um e-mail enviado não pode ser desfeito."
-  }
+    "sendNote": "Isto envia um e-mail do seu Gmail para as pessoas acima. Um e-mail enviado não pode ser desfeito.",
+    "agenda": {
+      "title": "Título",
+      "start": "Início",
+      "endExclusive": "Data final (exclusiva; dia após o último dia)",
+      "end": "Fim",
+      "due": "Data de vencimento",
+      "taskId": "ID da tarefa",
+      "description": "Descrição",
+      "note": "Isso altera sua Agenda ou Tarefas do Google.",
+      "newTitle": "Novo título",
+      "currentStart": "Início atual",
+      "currentEndExclusive": "Data final atual (exclusiva)",
+      "location": "Local",
+      "currentLocation": "Local atual",
+      "currentEnd": "Fim atual",
+      "taskListId": "ID da lista de tarefas",
+      "eventId": "ID do evento",
+      "currentAttendees": "Participantes atuais",
+      "attendees": "Novos participantes",
+      "sendUpdates": "Notificações do Google",
+      "sendAll": "Enviar a todos",
+      "sendNone": "Não enviar"
+    }
+  },
+  "agendaNote": "Agenda e Tarefas exigem ALL e permissões opcionais do Google. ALL dá acesso à caixa de entrada inteira. Os marcadores do Gmail não limitam Agenda ou Tarefas. O modo de escrita também se aplica a eles."
 }

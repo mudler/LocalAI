@@ -66,7 +66,16 @@
   "approval": {
     "action": {
       "create-draft": "Guardar un borrador",
-      "send-draft": "Enviar un correo"
+      "send-draft": "Enviar un correo",
+      "create-calendar-event": "Crear evento de calendario",
+      "create-task-list": "Crear lista de tareas",
+      "create-task": "Crear tarea",
+      "complete-task": "Completar tarea",
+      "update-calendar-event": "Modificar evento",
+      "delete-calendar-event": "Eliminar evento",
+      "update-task": "Modificar tarea",
+      "delete-task": "Eliminar tarea",
+      "reopen-task": "Reabrir tarea"
     },
     "to": "Para",
     "cc": "Cc",
@@ -78,6 +87,30 @@
     "text": "Texto ({{bytes}} bytes)",
     "cut": "El texto que se muestra aquí está recortado. Se guarda el texto completo, de {{bytes}} bytes.",
     "draftNote": "Esto guarda un borrador en tu Gmail. No lo envía.",
-    "sendNote": "Esto envía un correo desde tu Gmail a las personas de arriba. Un correo enviado no se puede recuperar."
-  }
+    "sendNote": "Esto envía un correo desde tu Gmail a las personas de arriba. Un correo enviado no se puede recuperar.",
+    "agenda": {
+      "title": "Título",
+      "start": "Inicio",
+      "endExclusive": "Fecha de fin (exclusiva; día posterior al último)",
+      "end": "Fin",
+      "due": "Fecha de vencimiento",
+      "taskId": "ID de tarea",
+      "description": "Descripción",
+      "note": "Esto modifica Google Calendar o Tareas.",
+      "newTitle": "Nuevo título",
+      "currentStart": "Inicio actual",
+      "currentEndExclusive": "Fecha de fin actual (exclusiva)",
+      "location": "Ubicación",
+      "currentLocation": "Ubicación actual",
+      "currentEnd": "Fin actual",
+      "taskListId": "ID de lista de tareas",
+      "eventId": "ID de evento",
+      "currentAttendees": "Asistentes actuales",
+      "attendees": "Nuevos asistentes",
+      "sendUpdates": "Notificaciones de Google",
+      "sendAll": "Enviar a todos",
+      "sendNone": "No enviar"
+    }
+  },
+  "agendaNote": "Calendario y Tareas requieren ALL y permisos opcionales de Google. ALL da acceso a todo el buzón. Las etiquetas de Gmail no limitan Calendario ni Tareas. El modo de escritura también se aplica a ellos."
 }
