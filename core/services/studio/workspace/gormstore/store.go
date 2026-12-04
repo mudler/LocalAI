@@ -106,12 +106,12 @@ func New(db *gorm.DB, blobs blob.Store, o Options) (*Workspace, error) {
 	fs, direct := blobs.(blob.Filesystem)
 	life, endLife := context.WithCancel(context.Background())
 	s := &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", acceptBackend: o.AcceptBlobBackend, life: life, endLife: endLife}
-	ready, err := trashReady(life, c)
+	_, caughtUp, err := trashState(life, c)
 	if err != nil {
 		endLife()
 		return nil, err
 	}
-	if !ready {
+	if !caughtUp {
 		s.scheduleTrashRepair()
 	}
 	return s, nil

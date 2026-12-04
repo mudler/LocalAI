@@ -22,10 +22,9 @@ func maintainTrash(ctx context.Context, t *tx, rev int64) error {
 	return err
 }
 
-func trashReady(ctx context.Context, q querier) (bool, error) {
-	var ok bool
-	err := q.QueryRowContext(ctx, `SELECT (SELECT value FROM studio_ws_meta WHERE key='rev')=(SELECT value FROM studio_ws_meta WHERE key='trash_rev')`).Scan(&ok)
-	return ok, err
+func trashState(ctx context.Context, q querier) (enabled, caughtUp bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM studio_ws_meta WHERE key='trash_enabled' AND value='1'), (SELECT value FROM studio_ws_meta WHERE key='rev')=(SELECT value FROM studio_ws_meta WHERE key='trash_rev')`).Scan(&enabled, &caughtUp)
+	return
 }
 
 // Re-read current tombstones, not just historical delete operations. This is

@@ -57,12 +57,14 @@ func (s *Workspace) trashSnapshot(ctx context.Context, a ws.Actor, home string, 
 			return ws.ErrNotFound
 		}
 	}
-	ok, err := trashReady(ctx, t)
+	enabled, caughtUp, err := trashState(ctx, t)
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if !caughtUp {
 		s.scheduleTrashRepair()
+	}
+	if !enabled || !caughtUp {
 		return ws.ErrTrashIndexNotReady
 	}
 	return read(t, ids[len(ids)-1])

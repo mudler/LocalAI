@@ -115,9 +115,25 @@ func migrate(ctx context.Context, c *conn) error {
 		VALUES (1, NULL, '', '', 'dir', 1, 0) ON CONFLICT (id) DO NOTHING`); err != nil {
 		return err
 	}
-	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('rev', '0') ON CONFLICT (key) DO NOTHING`); err != nil {
+	res, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('rev', '0') ON CONFLICT (key) DO NOTHING`)
+	if err != nil {
 		return err
 	}
+	// A process creating the revision row is creating a new workspace. Even
+	// a legacy workspace at revision zero needs operator confirmation; catching
+	// up is not proof that all old writers have been drained.
+	created, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	enabled := "0"
+	if created == 1 {
+		enabled = "1"
+	}
+	if _, err = t.ExecContext(ctx, `INSERT INTO studio_ws_meta(key,value) VALUES ('trash_enabled',?) ON CONFLICT(key) DO NOTHING`, enabled); err != nil {
+		return err
+	}
+
 	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('schema', ?) ON CONFLICT (key) DO NOTHING`, fmt.Sprint(schemaVersion)); err != nil {
 		return err
 	}

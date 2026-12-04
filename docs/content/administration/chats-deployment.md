@@ -248,3 +248,40 @@ To switch the backend after you copied and checked the blobs:
 A node that keeps the setting after the switch logs a warning at each start.
 Remove it: while it is set, a node that has the backend it names can change the
 record again.
+
+### Enable indexed Trash after a SQL workspace upgrade
+
+A new SQLite or PostgreSQL workspace enables indexed Trash immediately. An
+existing SQL workspace backfills in the background but **does not enable the
+new count and page reads automatically**. While they are disabled, Files
+continues to browse folders, the badge is unavailable (not zero), and the
+legacy Trash route can use workspace history. The JSON store rebuilds its
+in-memory index on open and does not use this SQL rollout procedure.
+
+1. Upgrade every frontend and other process that can write this workspace.
+   Drain or stop older binaries, including any job or standby that could
+   reconnect. Matching revision numbers show that backfill caught up, **not**
+   that all writers are upgraded.
+2. In the workspace SQL database, inspect the checkpoint:
+
+   ```sql
+   SELECT key, value FROM studio_ws_meta
+   WHERE key IN ('rev', 'trash_rev', 'trash_enabled');
+   ```
+
+3. After confirming that no old writer remains, enable reads for the entire
+   workspace. This is a persistent database setting; no restart is needed:
+
+   ```sql
+   UPDATE studio_ws_meta SET value = '1' WHERE key = 'trash_enabled';
+   ```
+
+   Check that exactly one row matched. If backfill has not caught up yet,
+   count and page remain unavailable until `trash_rev` reaches `rev`. Do not
+   advance the checkpoint manually.
+
+**Rollback:** Before reintroducing an older writer, set `trash_enabled` to
+`'0'` with the same `UPDATE`. New requests stop using indexed reads. This
+does not purge files, change undo history, or discard the checkpoint. Leave
+the derived table and triggers in place. To re-enable, repeat the writer-drain
+and confirmation steps above.
