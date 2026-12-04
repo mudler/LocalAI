@@ -3,9 +3,11 @@
 package gvisor
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,10 +15,15 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/layout"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
+	"github.com/google/go-containerregistry/pkg/v1/tarball"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -115,7 +122,38 @@ func waitNoProcs(needle string) {
 	Eventually(func() []string { return runscProcs(needle) }, 15*time.Second, 100*time.Millisecond).Should(BeEmpty(), "processes of %s are left", needle)
 }
 
+// customImage is the guest image plus one layer with a marker file, as an
+// administrator's image built FROM it, in a new OCI layout.
+func customImage(base string) string {
+	_, load, err := ociimage.Resolve(bg(), base)
+	Expect(err).ToNot(HaveOccurred())
+	img, err := load()
+	Expect(err).ToNot(HaveOccurred())
+	b, err := io.ReadAll(tarOf(entry{h: tar.Header{Name: "opt/custom-marker", Typeflag: tar.TypeReg, Mode: 0o644}, body: "custom\n"}))
+	Expect(err).ToNot(HaveOccurred())
+	l, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil })
+	Expect(err).ToNot(HaveOccurred())
+	img, err = mutate.AppendLayers(img, l)
+	Expect(err).ToNot(HaveOccurred())
+	dir := GinkgoT().TempDir()
+	p, err := layout.Write(dir, empty.Index)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(p.AppendImage(img)).To(Succeed())
+	d, err := img.Digest()
+	Expect(err).ToNot(HaveOccurred())
+	return ociimage.LayoutPrefix + dir + "@" + d.String()
+}
+
 var _ = Describe("gVisor backend integration", func() {
+	// The overlay puts the release's agent and kernel over a custom image, so
+	// this boots the injected agent.
+	It("boots a custom image under the release's agent", func() {
+		b := testBackend()
+		sb, _ := fixture(b, sandbox.Spec{Image: ociimage.OverlayRef(b.opts.DefaultImage, customImage(b.opts.DefaultImage))})
+		Expect(sh(sb, "cat /opt/custom-marker")).To(Equal("custom\n"))
+		Expect(sh(sb, "readlink /sbin")).To(Equal("usr/sbin\n"), "the merged-/usr link of the image")
+	})
+
 	// Fails the save of the suspended state: Suspend returns an error, the
 	// restored sandbox answers Exec, and a later Suspend and Resume work.
 	It("keeps the sandbox running after a failed suspend save", func() {
