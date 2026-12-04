@@ -11,7 +11,10 @@ import (
 
 // Purge erases the nodes that the change sets revs deleted. See workspace.Purger.
 func (s *Store) Purge(ctx context.Context, a workspace.Actor, p string, revs []int64, dryRun bool) (workspace.PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(d *data) []int64 {
+	if dryRun {
+		return s.preview(ctx, a, p, revs, false)
+	}
+	return s.purge(ctx, a, func(d *data) []int64 {
 		scope, err := d.lookupPath(p)
 		if err != nil {
 			return nil
@@ -40,29 +43,34 @@ func (s *Store) Purge(ctx context.Context, a workspace.Actor, p string, revs []i
 
 // PurgeAll erases every deleted node at or under p. See workspace.Purger.
 func (s *Store) PurgeAll(ctx context.Context, a workspace.Actor, p string, dryRun bool) (workspace.PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(d *data) []int64 {
-		n, err := d.lookupPath(p)
-		if err != nil {
-			return nil
-		}
-		var roots []int64
-		var walk func(id int64)
-		walk = func(id int64) {
-			for kid := range d.kids[id] {
-				if d.nodes[kid].Deleted {
-					roots = append(roots, kid)
-					continue
-				}
-				walk(kid)
-			}
-		}
-		walk(n.ID)
-		return roots
-	})
+	if dryRun {
+		return s.preview(ctx, a, p, nil, true)
+	}
+	return s.purge(ctx, a, func(d *data) []int64 { return allDeletedRoots(d, p) })
 }
 
-func (s *Store) purge(ctx context.Context, a workspace.Actor, dryRun bool, pick func(d *data) []int64) (workspace.PurgeResult, error) {
-	res, freed, err := s.purgeLocked(ctx, a, dryRun, pick)
+func allDeletedRoots(d *data, p string) []int64 {
+	n, err := d.lookupPath(p)
+	if err != nil {
+		return nil
+	}
+	var roots []int64
+	var walk func(id int64)
+	walk = func(id int64) {
+		for kid := range d.kids[id] {
+			if d.nodes[kid].Deleted {
+				roots = append(roots, kid)
+				continue
+			}
+			walk(kid)
+		}
+	}
+	walk(n.ID)
+	return roots
+}
+
+func (s *Store) purge(ctx context.Context, a workspace.Actor, pick func(d *data) []int64) (workspace.PurgeResult, error) {
+	res, freed, err := s.purgeLocked(ctx, a, pick)
 	if err != nil || len(freed) == 0 {
 		return res, err
 	}
@@ -74,7 +82,7 @@ func (s *Store) purge(ctx context.Context, a workspace.Actor, dryRun bool, pick 
 
 // purgeLocked removes the nodes under the write lock and returns the blobs
 // that nothing refers to any more.
-func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, dryRun bool, pick func(d *data) []int64) (workspace.PurgeResult, []string, error) {
+func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, pick func(d *data) []int64) (workspace.PurgeResult, []string, error) {
 	res := workspace.PurgeResult{ByRev: map[int64]workspace.PurgeCount{}}
 	if err := ctx.Err(); err != nil {
 		return res, nil, err
@@ -83,25 +91,8 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, dryRun bool,
 	defer s.mu.Unlock()
 	d := s.d
 
-	gone := map[int64]bool{}
-	for _, root := range pick(d) {
-		n, ok := d.nodes[root]
-		if !ok || gone[root] || !n.Deleted || s.needWrite(d, a, *n) != nil {
-			continue
-		}
-		ids, whole := deletedSubtree(d, root)
-		if !whole {
-			continue
-		}
-		for _, id := range ids {
-			gone[id] = true
-		}
-	}
-	for id := range gone {
-		n := d.nodes[id]
-		res.Add(n.Rev, n.Kind == workspace.KindDir, n.Size)
-	}
-	if dryRun || len(gone) == 0 {
+	gone := s.measurePurge(d, a, pick(d), &res)
+	if len(gone) == 0 {
 		return res, nil, nil
 	}
 
@@ -157,9 +148,33 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, dryRun bool,
 	nd := newData()
 	nd.restore(snap)
 	s.d = nd
+	s.rebuildPreview()
 
 	delete(freed, "")
 	return res, slices.Collect(maps.Keys(freed)), nil
+}
+
+// measurePurge is shared by the committed preview and the locked mutation.
+func (s *Store) measurePurge(d *data, a workspace.Actor, roots []int64, res *workspace.PurgeResult) map[int64]bool {
+	gone := map[int64]bool{}
+	for _, root := range roots {
+		n, ok := d.nodes[root]
+		if !ok || gone[root] || !n.Deleted || s.needWrite(d, a, *n) != nil {
+			continue
+		}
+		ids, whole := deletedSubtree(d, root)
+		if !whole {
+			continue
+		}
+		for _, id := range ids {
+			gone[id] = true
+		}
+	}
+	for id := range gone {
+		n := d.nodes[id]
+		res.Add(n.Rev, n.Kind == workspace.KindDir, n.Size)
+	}
+	return gone
 }
 
 // deletedSubtree returns the node and everything below it in any state. whole
@@ -289,6 +304,7 @@ func (s *Store) pruneLocked(ctx context.Context, a workspace.Actor, p string, ke
 	nd := newData()
 	nd.restore(snap)
 	s.d = nd
+	s.rebuildPreview()
 
 	delete(freed, "")
 	return len(drop), slices.Collect(maps.Keys(freed)), nil

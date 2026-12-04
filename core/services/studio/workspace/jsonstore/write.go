@@ -71,6 +71,7 @@ func (w *writer) commit() (workspace.ChangeSet, error) {
 	}
 	d.addSet(set)
 	d.updateTrash(rec)
+	w.s.publishPreviewNodes(rec.Nodes)
 	w.s.maybeCompact()
 	cs := d.changeSet(w.rev)
 	w.done = true

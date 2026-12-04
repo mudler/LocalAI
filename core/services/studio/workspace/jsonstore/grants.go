@@ -15,6 +15,7 @@ func (s *Store) setGrant(rec grantRec) error {
 		return err
 	}
 	s.d.putGrant(rec)
+	s.publishPreviewGrants()
 	s.maybeCompact()
 	return nil
 }
