@@ -610,3 +610,11 @@ type Purger interface {
 	// that is missing or is a folder is a no-op.
 	PruneVersions(ctx context.Context, a Actor, p string, keep int) (int, error)
 }
+
+// TrashReader reads outstanding deletion revisions under home. Entries contain
+// only remaining visible delete paths. before is exclusive, or zero for newest.
+// A store rebuilding its index returns ErrTrashIndexNotReady, not a zero count.
+type TrashReader interface {
+	TrashCount(ctx context.Context, a Actor, home string) (int64, error)
+	TrashEntries(ctx context.Context, a Actor, home string, before int64, limit int) ([]ChangeSet, error)
+}

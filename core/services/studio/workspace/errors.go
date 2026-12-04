@@ -30,3 +30,6 @@ var (
 	// change set has at least the revision. Do not retry the write.
 	ErrCommitted = errors.New("workspace: committed")
 )
+
+// ErrTrashIndexNotReady means lightweight reads are temporarily unavailable.
+var ErrTrashIndexNotReady = errors.New("workspace: trash index not ready")
