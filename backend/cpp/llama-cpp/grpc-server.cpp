@@ -4204,24 +4204,14 @@ public:
                     body_json["min_p"] = data["min_p"];
                 }
 
-                // Forward the chat_template_kwargs the Go layer resolved (model config
-                // chat_template_kwargs + per-request metadata: enable_thinking,
-                // reasoning_effort, preserve_thinking, ...). One generic merge replaces
-                // the previous per-key handling - new template levers need no C++ change.
+                // Forward the chat_template_kwargs the Go layer resolved; reasoning_effort
+                // goes to the top-level OpenAI field (see message_content.h).
                 // oaicompat_chat_params_parse reads these from body_json.
                 const auto& metadata = request->metadata();
                 auto ctk_it = metadata.find("chat_template_kwargs");
                 if (ctk_it != metadata.end() && !ctk_it->second.empty()) {
                     try {
-                        json ctk = json::parse(ctk_it->second);
-                        if (ctk.is_object()) {
-                            if (!body_json.contains("chat_template_kwargs")) {
-                                body_json["chat_template_kwargs"] = json::object();
-                            }
-                            for (auto el : ctk.items()) {
-                                body_json["chat_template_kwargs"][el.key()] = el.value();
-                            }
-                        }
+                        llama_grpc::merge_chat_template_kwargs(body_json, json::parse(ctk_it->second));
                     } catch (const std::exception & e) {
                         SRV_WRN("failed to parse chat_template_kwargs metadata: %s\n", e.what());
                     }
@@ -4825,23 +4815,13 @@ public:
                     body_json["min_p"] = data["min_p"];
                 }
 
-                // Forward the chat_template_kwargs the Go layer resolved (model config
-                // chat_template_kwargs + per-request metadata: enable_thinking,
-                // reasoning_effort, preserve_thinking, ...). One generic merge replaces
-                // the previous per-key handling - new template levers need no C++ change.
+                // Forward the chat_template_kwargs the Go layer resolved; reasoning_effort
+                // goes to the top-level OpenAI field (see message_content.h).
                 const auto& predict_metadata = request->metadata();
                 auto predict_ctk_it = predict_metadata.find("chat_template_kwargs");
                 if (predict_ctk_it != predict_metadata.end() && !predict_ctk_it->second.empty()) {
                     try {
-                        json ctk = json::parse(predict_ctk_it->second);
-                        if (ctk.is_object()) {
-                            if (!body_json.contains("chat_template_kwargs")) {
-                                body_json["chat_template_kwargs"] = json::object();
-                            }
-                            for (auto el : ctk.items()) {
-                                body_json["chat_template_kwargs"][el.key()] = el.value();
-                            }
-                        }
+                        llama_grpc::merge_chat_template_kwargs(body_json, json::parse(predict_ctk_it->second));
                     } catch (const std::exception & e) {
                         SRV_WRN("failed to parse chat_template_kwargs metadata: %s\n", e.what());
                     }
