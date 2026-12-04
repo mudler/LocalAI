@@ -203,6 +203,16 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
+		if r.Method == http.MethodGet && r.URL.Path == automationSourcesPath {
+			sources, err := g.localAutomationSources(r.Context())
+			if err != nil {
+				typedError(w, err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(sources)
+			return
+		}
 		if g.serveConnectors(w, r) {
 			return
 		}
@@ -806,15 +816,19 @@ func (c *Carrier) Reachable(ctx context.Context) error {
 	return e
 }
 
+func (c *Carrier) readTimeout() time.Duration {
+	if c.config.ReadTimeout > 0 {
+		return c.config.ReadTimeout
+	}
+	return DefaultReadTimeout
+}
+
 func (c *Carrier) send(ctx context.Context, a contract.Actor, wire wireRequest) (*http.Response, error) {
 	if quickRead(wire.Request.Action) && wire.Relay == nil {
 		// A page waits for these reads, so they have a short deadline of their
 		// own: an owner that is busy answers "busy" in seconds, not after the
 		// 65 s of the client.
-		d := c.config.ReadTimeout
-		if d <= 0 {
-			d = DefaultReadTimeout
-		}
+		d := c.readTimeout()
 		rctx, cancel := context.WithTimeout(ctx, d)
 		resp, e := c.sendCtx(rctx, a, wire)
 		if e != nil {
