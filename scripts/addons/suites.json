@@ -2268,6 +2268,7 @@
       {
         "path": ".cache/addons/logs/gateway.json",
         "cases": [
+          "reads enabled declarations locally and through the pinned owner, never from a frontend fallback",
           "rejects a CA signed peer without a pin on the owner side",
           "refuses an owner whose CA signed certificate is not the pinned owner",
           "rejects unknown lifecycle argument fields before touching the owner journal",

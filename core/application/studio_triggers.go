@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/services/addons"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
@@ -67,24 +68,7 @@ func (a *Application) startStudioTriggers(svc *studio.Service) {
 	if a.Distributed() != nil && a.authDB != nil {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsTriggers, "Triggers")
 	}
-	{
-		// Read at each call: the add-on manager may start after the triggers.
-		opts.Sources = func(ctx context.Context) ([]studio.WatchSource, error) {
-			m := a.addonManager
-			if m == nil {
-				return nil, nil
-			}
-			srcs, err := m.EventSources(ctx)
-			if err != nil {
-				return nil, err
-			}
-			out := make([]studio.WatchSource, 0, len(srcs))
-			for _, s := range srcs {
-				out = append(out, studio.WatchSource{ID: s.AddonID, Title: s.Title, Events: s.Events})
-			}
-			return out, nil
-		}
-	}
+	opts.Sources = a.watchSources
 	opts.Catalog = a.automationCatalog
 	opts.Describe = func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error) {
 		m := a.addonManager
@@ -174,16 +158,42 @@ func (a *Application) startStudioWorkflows(svc *studio.Service, lead func(contex
 	go w.Run(ctx)
 }
 
-// automationCatalog reads what automations can use from the add-ons of this
-// process.
-func (a *Application) automationCatalog(ctx context.Context) ([]studio.CatalogSource, error) {
-	m := a.addonManager
-	if m == nil {
+// addonDiscovery is resolved per request because Studio may start before add-ons.
+func (a *Application) addonDiscovery() gateway.Discovery {
+	if a.addonGateway == nil {
+		return nil
+	}
+	return a.addonGateway
+}
+
+func (a *Application) automationSources(ctx context.Context) ([]addons.AutomationSource, error) {
+	if d := a.addonDiscovery(); d != nil {
+		return d.AutomationSources(ctx)
+	}
+	if cfg := a.ApplicationConfig(); cfg != nil && !cfg.Addons.Enabled {
 		return nil, nil
 	}
-	srcs, err := m.AutomationSources(ctx)
+	return nil, gateway.ErrUnavailable
+}
+
+func (a *Application) watchSources(ctx context.Context) ([]studio.WatchSource, error) {
+	srcs, err := a.automationSources(ctx)
 	if err != nil {
-		return nil, elsewhere(err)
+		return nil, err
+	}
+	out := make([]studio.WatchSource, 0, len(srcs))
+	for _, s := range srcs {
+		if len(s.Events) > 0 {
+			out = append(out, studio.WatchSource{ID: s.AddonID, Title: s.Title, Events: s.Events})
+		}
+	}
+	return out, nil
+}
+
+func (a *Application) automationCatalog(ctx context.Context) ([]studio.CatalogSource, error) {
+	srcs, err := a.automationSources(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]studio.CatalogSource, 0, len(srcs))
 	for _, s := range srcs {

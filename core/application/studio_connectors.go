@@ -60,7 +60,7 @@ func UseConnectorOptionsForTests(f func(*studio.ConnectorOptions)) (restore func
 type connectorTransport struct{ a *Application }
 
 func (t connectorTransport) Kinds(ctx context.Context) ([]studio.ConnectorKind, error) {
-	g := t.a.addonGateway
+	g := t.a.addonDiscovery()
 	if g == nil {
 		if cfg := t.a.ApplicationConfig(); cfg != nil && !cfg.Addons.Enabled {
 			return []studio.ConnectorKind{}, nil

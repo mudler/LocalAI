@@ -5,6 +5,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -20,8 +21,9 @@ var _ = Describe("the triggers on a process that does not own the add-ons", func
 		a := &Application{addonManager: m}
 
 		_, err = a.automationCatalog(ctx)
-		Expect(err).To(MatchError(studio.ErrAddonsElsewhere))
-		Expect(err).To(MatchError(addons.ErrNotOwner))
+		Expect(err).To(MatchError(gateway.ErrUnavailable))
+		_, err = a.watchSources(ctx)
+		Expect(err).To(MatchError(gateway.ErrUnavailable))
 		_, err = a.pollAddonEvents(ctx, "notes", contract.EventsRequest{Type: "x"})
 		Expect(err).To(MatchError(studio.ErrAddonsElsewhere))
 	})
