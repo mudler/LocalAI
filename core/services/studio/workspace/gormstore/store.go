@@ -202,7 +202,20 @@ type tx struct {
 }
 
 func (c *conn) BeginTx(ctx context.Context) (*tx, error) {
-	t, err := c.DB.BeginTx(ctx, nil)
+	return c.begin(ctx, nil)
+}
+
+// beginRead pins path resolution, permission checks, and totals to one snapshot.
+func (c *conn) beginRead(ctx context.Context) (*tx, error) {
+	opts := &sql.TxOptions{ReadOnly: true}
+	if c.d.name == "postgres" {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	return c.begin(ctx, opts)
+}
+
+func (c *conn) begin(ctx context.Context, opts *sql.TxOptions) (*tx, error) {
+	t, err := c.DB.BeginTx(ctx, opts)
 	if err != nil {
 		return nil, err
 	}

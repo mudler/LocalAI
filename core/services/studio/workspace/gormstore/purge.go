@@ -39,7 +39,10 @@ func idArgs[T any](ids []T) []any {
 
 // Purge erases the nodes that the change sets revs deleted. See Purger.
 func (s *Workspace) Purge(ctx context.Context, a Actor, p string, revs []int64, dryRun bool) (PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(q querier) ([]int64, error) {
+	if dryRun {
+		return s.preview(ctx, a, p, revs, false)
+	}
+	return s.purge(ctx, a, func(q querier) ([]int64, error) {
 		scope, err := lookupPath(ctx, q, p)
 		if errors.Is(err, ErrNotFound) {
 			return nil, nil
@@ -86,7 +89,10 @@ func (s *Workspace) Purge(ctx context.Context, a Actor, p string, revs []int64, 
 
 // PurgeAll erases every deleted node at or under p. See Purger.
 func (s *Workspace) PurgeAll(ctx context.Context, a Actor, p string, dryRun bool) (PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(q querier) ([]int64, error) {
+	if dryRun {
+		return s.preview(ctx, a, p, nil, true)
+	}
+	return s.purge(ctx, a, func(q querier) ([]int64, error) {
 		n, err := lookupPath(ctx, q, p)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
@@ -115,7 +121,7 @@ func (s *Workspace) PurgeAll(ctx context.Context, a Actor, p string, dryRun bool
 	})
 }
 
-func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q querier) ([]int64, error)) (PurgeResult, error) {
+func (s *Workspace) purge(ctx context.Context, a Actor, pick func(q querier) ([]int64, error)) (PurgeResult, error) {
 	res := PurgeResult{ByRev: map[int64]PurgeCount{}}
 	t, err := s.db.BeginTx(ctx)
 	if err != nil {
@@ -175,7 +181,7 @@ func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q
 	for _, n := range order {
 		res.Add(n.rev, n.kind == KindDir, n.size)
 	}
-	if dryRun || len(order) == 0 {
+	if len(order) == 0 {
 		return res, nil
 	}
 
