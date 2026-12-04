@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mudler/xlog"
@@ -66,6 +67,7 @@ type Workspace struct {
 	acceptBackend    string
 	life             context.Context // ends the removals that wait for their grace
 	endLife          context.CancelFunc
+	trashRepair      atomic.Bool
 }
 
 var (
@@ -110,7 +112,7 @@ func New(db *gorm.DB, blobs blob.Store, o Options) (*Workspace, error) {
 		return nil, err
 	}
 	if !ready {
-		go s.catchUpTrash()
+		s.scheduleTrashRepair()
 	}
 	return s, nil
 }

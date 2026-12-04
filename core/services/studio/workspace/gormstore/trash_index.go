@@ -145,6 +145,14 @@ func (s *Workspace) trashBatch(ctx context.Context, size int64) (bool, error) {
 	return hi == head, t.Commit()
 }
 
+// Schedule one repair per frontend when startup or a committed read detects
+// a gap. Healthy frontends need no timer or background lock acquisition.
+func (s *Workspace) scheduleTrashRepair() {
+	if s.trashRepair.CompareAndSwap(false, true) {
+		go func() { defer s.trashRepair.Store(false); s.catchUpTrash() }()
+	}
+}
+
 func (s *Workspace) catchUpTrash() {
 	for s.life.Err() == nil {
 		done, err := s.trashBatch(s.life, 256)

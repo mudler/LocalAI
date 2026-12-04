@@ -103,6 +103,13 @@ func migrate(ctx context.Context, c *conn) error {
 			return fmt.Errorf("workspace: create tables: %w", err)
 		}
 	}
+	// Even an older SQLite frontend may purge with foreign_keys off. Attach
+	// cleanup to the authoritative deletion, not a particular version of Purge.
+	if c.d.name == "sqlite" {
+		if _, err := t.ExecContext(ctx, `CREATE TRIGGER IF NOT EXISTS studio_ws_trash_forget AFTER DELETE ON studio_ws_journal WHEN OLD.op='delete' BEGIN DELETE FROM studio_ws_trash WHERE journal_id=OLD.id; END`); err != nil {
+			return err
+		}
+	}
 	// The root has the fixed id 1, so it is inserted with that id.
 	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_nodes (id, parent_id, name, name_fold, kind, version, rev)
 		VALUES (1, NULL, '', '', 'dir', 1, 0) ON CONFLICT (id) DO NOTHING`); err != nil {
