@@ -50,7 +50,7 @@ index ceaf9bdc4..86dadc39c 100644
          {"--spec-draft-sampling"}, "{greedy,probabilistic}",
          string_format("how the draft is sampled: greedy takes its argmax, probabilistic samples it and has "
 diff --git a/common/common.h b/common/common.h
-index fbadbcec9..abf7bb075 100644
+index bd7ea5f7e..7feffe986 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -672,6 +672,8 @@ struct common_params {
@@ -149,7 +149,7 @@ index 949114f35..1d9ea4ed9 100644
  
  common_speculative_draft_params & common_speculative_get_draft_params(common_speculative * spec, llama_seq_id seq_id);
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index cb9b98ef3..56fb70113 100644
+index cd26620c2..252b14847 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,5 +1,6 @@
@@ -159,7 +159,7 @@ index cb9b98ef3..56fb70113 100644
  #include <atomic>
  #include <thread>
  #include "base64.hpp"
-@@ -312,6 +313,7 @@ struct server_slot {
+@@ -316,6 +317,7 @@ struct server_slot {
  
      // draft candidates per token in spec_draft; only draft-simple and draft-mtp fill it
      std::vector<std::vector<llama_token_data>> spec_draft_q;
@@ -167,7 +167,7 @@ index cb9b98ef3..56fb70113 100644
      llama_tokens spec_prompt;
      std::vector<int32_t> spec_i_batch;
      common_prompt_checkpoint spec_ckpt;
-@@ -1633,6 +1635,19 @@ private:
+@@ -1652,6 +1654,19 @@ private:
          if (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              try {
                  spec.reset(common_speculative_init(params_base.speculative, params_base.n_parallel));
@@ -187,7 +187,7 @@ index cb9b98ef3..56fb70113 100644
              } catch (const std::exception & e) {
                  SRV_ERR("failed to initialize speculative decoding context: %s\n", e.what());
                  if (params_base.speculative.has_synth()) {
-@@ -2097,7 +2112,67 @@ private:
+@@ -2116,7 +2131,67 @@ private:
      }
  
      int64_t n_paged_attach = 0, n_paged_attach_tokens = 0;
@@ -255,7 +255,7 @@ index cb9b98ef3..56fb70113 100644
  
      // start a prompt from the cells of another slot that holds a longer prefix of it, busy or idle:
      // seq_cp shares the cells, nothing is copied or computed again. Returns the new n_past.
-@@ -4487,6 +4562,7 @@ private:
+@@ -4513,6 +4588,7 @@ private:
  
          int32_t off_next = 0;
          int32_t n_batch = llama_n_batch(ctx_tgt);
@@ -263,7 +263,7 @@ index cb9b98ef3..56fb70113 100644
          for (int32_t off = 0; off < batch.size(); off = off_next) {
              const int32_t n_tokens = std::min(n_batch, batch.size() - off);
              try {
-@@ -4524,6 +4600,7 @@ private:
+@@ -4550,6 +4626,7 @@ private:
                  break; // stop any further processing
              }
          }
@@ -271,7 +271,7 @@ index cb9b98ef3..56fb70113 100644
  
          try {
              update_score_suffixes();
-@@ -4713,6 +4790,25 @@ private:
+@@ -4739,6 +4816,25 @@ private:
              }
          }
  
@@ -297,7 +297,7 @@ index cb9b98ef3..56fb70113 100644
          // track if given slot can be batched with slots already in the batch
          auto & slot_batched = batch.slot_batched;
  
-@@ -4744,7 +4840,10 @@ private:
+@@ -4770,7 +4866,10 @@ private:
                  const bool use_ckpt_tgt = ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
                  const bool use_ckpt_dft = ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
  
@@ -309,7 +309,7 @@ index cb9b98ef3..56fb70113 100644
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4760,6 +4859,10 @@ private:
+@@ -4786,6 +4885,10 @@ private:
                      } else {
                          GGML_ASSERT(slot.spec_i_batch.empty());
  
@@ -320,7 +320,7 @@ index cb9b98ef3..56fb70113 100644
                          slot.spec_ckpt.update_pos(
                                  slot.prompt.n_tokens(),
                                  llama_memory_seq_pos_min(llama_get_memory(ctx_tgt), slot.id),
-@@ -4784,6 +4887,8 @@ private:
+@@ -4810,6 +4913,8 @@ private:
                              /* .temp     = */ slot.task->params.sampling.temp,
                              /* .seed     = */ slot.task->params.sampling.seed,
                          };
@@ -329,7 +329,7 @@ index cb9b98ef3..56fb70113 100644
  
                          drafting.push_back(&slot);
                      }
-@@ -4794,10 +4899,25 @@ private:
+@@ -4820,10 +4925,25 @@ private:
          // generate the actual drafts (if any)
          if (!drafting.empty()) {
              queue_tasks.yield_to_queue([&]() {
@@ -355,7 +355,7 @@ index cb9b98ef3..56fb70113 100644
          // make checkpoints if needed
          iterate(drafting, [&](server_slot & slot) {
              auto & draft = slot.spec_draft;
-@@ -4850,6 +4970,11 @@ private:
+@@ -4876,6 +4996,11 @@ private:
          iterate(generating, [&](server_slot & slot) {
              slot.handle_last_sampled_token(batch);
          });
@@ -367,7 +367,7 @@ index cb9b98ef3..56fb70113 100644
  
          // process in chunks of params.n_batch
          int32_t n_batch  = llama_n_batch(ctx_tgt);
-@@ -5743,9 +5868,14 @@ private:
+@@ -5789,9 +5914,14 @@ private:
          //       ref: https://github.com/ggml-org/llama.cpp/pull/22728#issuecomment-4400925384
          if (spec) {
              bool ok = true;
@@ -382,7 +382,7 @@ index cb9b98ef3..56fb70113 100644
  
              if (!ok) {
                  SRV_ERR("%s", "failed to process speculative batch\n");
-@@ -5971,6 +6101,10 @@ private:
+@@ -6020,6 +6150,10 @@ private:
  
                  GGML_ASSERT(accepted.size() >= 1);
  

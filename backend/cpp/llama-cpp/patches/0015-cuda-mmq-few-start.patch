@@ -18,7 +18,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmq-few-start.cuh b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
 new file mode 100644
-index 0000000000..bf8b1c1215
+index 000000000..bf8b1c121
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
 @@ -0,0 +1,54 @@
@@ -77,7 +77,7 @@ index 0000000000..bf8b1c1215
 +    return min_ncols;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index e4a85297b9..2df7ce15f2 100644
+index 632ce4b71..d74887f7b 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -4,6 +4,7 @@
@@ -88,13 +88,13 @@ index e4a85297b9..2df7ce15f2 100644
  
  #include <type_traits>
  
-@@ -1357,7 +1358,8 @@ static int ggml_cuda_mmq_few_min_ncols(const ggml_type type, const int cc, const
- 
- bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, const int cc) {
-     const int64_t ncols     = ids ? ids->ne[1] : src1->ne[1];
--    const int     min_ncols = ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr);
-+    const int     min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
-+        ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr)); // LocalAI
+@@ -1549,7 +1550,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+         return false;
+     }
+     const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);
+-    const int  min_ncols = ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4);
++    const int  min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
++        ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4)); // LocalAI
      if (min_ncols == 0 || ncols < min_ncols || ncols > MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) {
          return false;
      }

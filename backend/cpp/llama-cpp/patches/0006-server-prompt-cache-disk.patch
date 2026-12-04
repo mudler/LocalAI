@@ -3,10 +3,10 @@ Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32303
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased on the pin (server_prompt::lora instead of lora_changed; the startup lora config is server_prompt_cache::lora_disk); the tests, README and Python test of the pull request are left out)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index c322b5c0f..eb25abe0e 100644
+index 7b9db4263..ceaf9bdc4 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -1704,6 +1704,26 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -1712,6 +1712,26 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.cache_ram_explicit = true;
          }
      ).set_env("LLAMA_ARG_CACHE_RAM").set_examples({LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}));
@@ -34,10 +34,10 @@ index c322b5c0f..eb25abe0e 100644
          {"-kvu", "--kv-unified"},
          {"-no-kvu", "--no-kv-unified"},
 diff --git a/common/common.h b/common/common.h
-index 45fee2ae2..b67e6100a 100644
+index 14f3b2076..80af1672c 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -676,6 +676,8 @@ struct common_params {
+@@ -677,6 +677,8 @@ struct common_params {
      int32_t checkpoint_min_step = 8192;  // minimum spacing between context checkpoints
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
@@ -47,10 +47,10 @@ index 45fee2ae2..b67e6100a 100644
      // llama-connect params
      bool        server_connect      = false;
 diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
-index 8bceea6aa..2b6c4c2e9 100644
+index af3ecd6cd..6167e9a9b 100644
 --- a/tools/server/server-common.cpp
 +++ b/tools/server/server-common.cpp
-@@ -834,6 +834,7 @@ void server_tokens::keep_first(size_t n) {
+@@ -835,6 +835,7 @@ void server_tokens::keep_first(size_t n) {
      }
      tokens.resize(n);
      hashes.resize(std::min(hashes.size(), n / hash_block_size));
@@ -58,7 +58,7 @@ index 8bceea6aa..2b6c4c2e9 100644
  }
  
  std::string server_tokens::detokenize(const llama_context * ctx, bool special) const {
-@@ -900,37 +901,53 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
+@@ -901,37 +902,53 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
      return max_idx; // all tokens are equal
  }
  
@@ -132,7 +132,7 @@ index 8bceea6aa..2b6c4c2e9 100644
      const auto & a_hashes = hashes;
  
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index c1a0f4dca..61b564162 100644
+index 3d5b3f5ef..ada7c2389 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
 @@ -197,6 +197,9 @@ private: // disallow accessing these members directly, risking out-of-sync
@@ -155,7 +155,7 @@ index c1a0f4dca..61b564162 100644
      // lower bound of get_common_prefix(), b is known only by its prefix hashes
      // the result is less than one block plus one media chunk below the exact value
      size_t get_common_prefix_lower(const std::vector<prefix_hash> & b_hashes) const;
-@@ -523,6 +529,21 @@ struct server_slot_stats {
+@@ -524,6 +530,21 @@ struct server_slot_stats {
      json to_json() const;
  };
  
@@ -178,10 +178,10 @@ index c1a0f4dca..61b564162 100644
  // unlike server_slot_stats, server_metrics is server-global and cumulative, not tied to a slot
  struct server_metrics {
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 2f697df66..e553c9982 100644
+index 3c76db0f8..6481f724f 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -430,7 +430,7 @@ struct server_slot {
+@@ -436,7 +436,7 @@ struct server_slot {
      }
  
      bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
@@ -190,7 +190,7 @@ index 2f697df66..e553c9982 100644
          if (!res) {
              SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
          }
-@@ -1227,7 +1227,24 @@ private:
+@@ -1246,7 +1246,24 @@ private:
  
      int64_t t_last_load_progress_ms = 0;
  
@@ -215,7 +215,7 @@ index 2f697df66..e553c9982 100644
          spec.reset();
          spec_init.reset();
  
-@@ -1720,8 +1737,23 @@ private:
+@@ -1739,8 +1756,23 @@ private:
              SRV_TRC("%s", "use `--cache-ram 0` to disable the prompt cache\n");
  
              prompt_cache = std::make_unique<server_prompt_cache>(params_base.cache_ram_mib, n_ctx);
@@ -239,7 +239,7 @@ index 2f697df66..e553c9982 100644
          }
          SRV_TRC("%s", "for more info see https://github.com/ggml-org/llama.cpp/pull/16391\n");
  
-@@ -3941,6 +3973,10 @@ private:
+@@ -3968,6 +4000,10 @@ private:
                      res->n_tasks_deferred    = queue_tasks.queue_tasks_deferred_size();
                      res->metrics             = metrics;
  
@@ -1008,7 +1008,7 @@ index f1be0fe2f..c70305279 100644
  
  // what the scheduler needs to know about a slot
 diff --git a/tools/server/server-task.cpp b/tools/server/server-task.cpp
-index 595e57ffb..efa3f368a 100644
+index 54c4ae5f6..897619802 100644
 --- a/tools/server/server-task.cpp
 +++ b/tools/server/server-task.cpp
 @@ -10,6 +10,7 @@
@@ -1019,7 +1019,7 @@ index 595e57ffb..efa3f368a 100644
  #include <sstream>
  
  //
-@@ -1570,6 +1571,17 @@ json server_task_result_metrics::to_json() {
+@@ -1578,6 +1579,17 @@ json server_task_result_metrics::to_json() {
      return json{};
  }
  
@@ -1037,7 +1037,7 @@ index 595e57ffb..efa3f368a 100644
  // metrics definition: https://prometheus.io/docs/practices/naming/#metric-names
  std::string server_task_result_metrics::to_metrics() {
      const std::vector<metric_item> counters = {
-@@ -1613,6 +1625,34 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1621,6 +1633,34 @@ std::string server_task_result_metrics::to_metrics() {
              "spec_decode_num_drafts_total",
              "Speculative: Total speculative decoding verification steps",
              (double) metrics.n_draft_verif_steps
@@ -1072,7 +1072,7 @@ index 595e57ffb..efa3f368a 100644
          },
      };
  
-@@ -1637,6 +1677,14 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1645,6 +1685,14 @@ std::string server_task_result_metrics::to_metrics() {
              "n_busy_slots_per_decode",
              "Average number of busy slots per llama_decode() call",
              (double) metrics.n_busy_slots / std::max((double) metrics.n_decode, 1.0)
@@ -1087,7 +1087,7 @@ index 595e57ffb..efa3f368a 100644
          },
      };
  
-@@ -1646,7 +1694,7 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1654,7 +1702,7 @@ std::string server_task_result_metrics::to_metrics() {
          for (const auto & item : items) {
              prometheus << "# HELP llamacpp:" << item.name << " " << item.description << "\n"
                         << "# TYPE llamacpp:" << item.name << " " << type             << "\n"
@@ -1097,7 +1097,7 @@ index 595e57ffb..efa3f368a 100644
      };
  
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 1a65eceec..7f1fc9061 100644
+index 0b67d38d7..6b6629764 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
 @@ -677,6 +677,9 @@ struct server_task_result_metrics : server_task_result {

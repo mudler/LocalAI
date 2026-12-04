@@ -10,6 +10,7 @@ Close the channel there too, as the template does for a new turn. Thinking on
 is unchanged. LocalAI issue #13613. Drop this patch when the pin handles it.
 
 diff --git a/common/parsers/gemma4.cpp b/common/parsers/gemma4.cpp
+index ff4dfad67..bd88c39c9 100644
 --- a/common/parsers/gemma4.cpp
 +++ b/common/parsers/gemma4.cpp
 @@ -297,6 +297,20 @@ common_chat_params common_chat_params_init_gemma4(const common_chat_template &

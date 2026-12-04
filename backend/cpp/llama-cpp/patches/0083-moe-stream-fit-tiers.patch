@@ -30,7 +30,7 @@ tiers.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
-index 51474c01e7..70f93364f3 100644
+index 51474c01e..70f93364f 100644
 --- a/common/CMakeLists.txt
 +++ b/common/CMakeLists.txt
 @@ -72,6 +72,7 @@ add_library(${TARGET}
@@ -42,7 +42,7 @@ index 51474c01e7..70f93364f3 100644
      console.cpp
      console.h
 diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
-index 4ed7429ccc..0c439bee0b 100644
+index 4ed7429cc..0c439bee0 100644
 --- a/common/localai-fit-auto.cpp
 +++ b/common/localai-fit-auto.cpp
 @@ -1,6 +1,7 @@
@@ -112,7 +112,7 @@ index 4ed7429ccc..0c439bee0b 100644
      }
      record();
 diff --git a/common/localai-fit-report.h b/common/localai-fit-report.h
-index 90d868a2c2..dc9e5ca80e 100644
+index 90d868a2c..dc9e5ca80 100644
 --- a/common/localai-fit-report.h
 +++ b/common/localai-fit-report.h
 @@ -35,6 +35,10 @@ struct localai_fit_report {
@@ -128,7 +128,7 @@ index 90d868a2c2..dc9e5ca80e 100644
  // The reason of the last fit that gave up on this thread. fit.cpp sets it where
 diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
 new file mode 100644
-index 0000000000..d4e3ec6548
+index 000000000..d4e3ec654
 --- /dev/null
 +++ b/common/localai-moe-stream-fit.cpp
 @@ -0,0 +1,359 @@
@@ -493,7 +493,7 @@ index 0000000000..d4e3ec6548
 +}
 diff --git a/common/localai-moe-stream-fit.h b/common/localai-moe-stream-fit.h
 new file mode 100644
-index 0000000000..1d352c55ee
+index 000000000..1d352c55e
 --- /dev/null
 +++ b/common/localai-moe-stream-fit.h
 @@ -0,0 +1,41 @@
@@ -539,7 +539,7 @@ index 0000000000..1d352c55ee
 +bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams, llama_context_params & cparams,
 +        int64_t ram_avail, ggml_log_level log_level, localai_fit_report & r);
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 040c0f5e31..b853882d5d 100644
+index 040c0f5e3..b853882d5 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -5,6 +5,7 @@
@@ -560,7 +560,7 @@ index 040c0f5e31..b853882d5d 100644
                      d.host_buft = ggml_backend_cpu_buffer_type();
                  }
 diff --git a/src/localai-moe-stream.cpp b/src/localai-moe-stream.cpp
-index 87c5d2cb10..e76e89687e 100644
+index 87c5d2cb1..e76e89687 100644
 --- a/src/localai-moe-stream.cpp
 +++ b/src/localai-moe-stream.cpp
 @@ -386,6 +386,16 @@ bool localai_moe_stream_enabled(void) {
@@ -581,7 +581,7 @@ index 87c5d2cb10..e76e89687e 100644
      if (!cfg().enabled || size == 0) {
          return false;
 diff --git a/src/localai-moe-stream.h b/src/localai-moe-stream.h
-index 7ce4c87c40..641ce31211 100644
+index 7ce4c87c4..641ce3121 100644
 --- a/src/localai-moe-stream.h
 +++ b/src/localai-moe-stream.h
 @@ -29,6 +29,12 @@ struct llama_model;

@@ -32,7 +32,6 @@ description. `patch` ignores all of it.
 | `0006-server-prompt-cache-disk.patch` | Backport of ggml-org/llama.cpp#32303 (open): a disk tier under the RAM prompt cache, `cache_disk_path` and `cache_disk_max_size_mib`. Rebased on the pin (`server_prompt::lora` instead of `lora_changed`; the startup lora config is `server_prompt_cache::lora_disk`). Tests, README and the Python test of the pull request are left out. Drop it when the pin contains #32303. |
 | `0007-prompt-cache-disk-localai.patch` | LocalAI hooks on 0006: cache namespaces (a salt in the prefix hash chain), zero-retention prompts kept off disk, the writer thread, the bounded save on unload, retention (ttl, namespace quota), free-space watermarks, the read-or-recompute gate and fewer checkpoints per file. See "Disk prompt cache" below. |
 | `0008-llguidance-template-grammars.patch` | The grammars llama.cpp generates (chat-template tool calls, a response format next to tools) run on llguidance when `common_params_sampling::grammar_llguidance` is set: the GBNF is translated to llguidance Lark at sampler creation, the lazy triggers are kept, and the request falls back to GBNF when translation, compilation or llguidance fails, or when llguidance rejects a sampled token that GBNF accepts. `grpc-server.cpp` sets the field when `grammar_engine` is `llguidance` (`template_grammars_on_llguidance`, `grammar_engine.h`). Rules below. |
-| `0009-cuda-kv-rows-f16-convert.patch` | Backport of ggml-org/llama.cpp#33427 (open): with a unified KV cache and a quantized K/V type, CUDA flash attention converts only the K/V rows in use to f16. Builds on #32520. Test cases of the pull request left out. Drop it when the pin contains #33427. |
 | `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=0`, or the model option `localai_mmq_stream_k_order:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=1`, or `localai_mmq_stream_k_order:true`, runs it on every NVIDIA GPU. Rules below. |
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_FA_NCOLS2=0`, or the model option `localai_fa_ncols2:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_FA_NCOLS2=1`, or `localai_fa_ncols2:true`, runs it on every NVIDIA GPU. Rules below. |
@@ -54,7 +53,7 @@ description. `patch` ignores all of it.
 | `0061-fit-auto.patch` | fit_stream, the host-memory part of the memory fit: sizes the MoE cache from the GPU memory the fit left free, and when the host weights do not fit in the available RAM, loads them from the mapped file (mmap, no repack, no pinned host buffer) with random access advice and expert-keyed read-ahead instead of running out of memory. Model option `fit_stream` (auto by default), `LLAMA_LOCALAI_FIT_STREAM`. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
-| `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), unmodified: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
+| `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), rebased on the pin: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
 | `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload and turns off 0083. Rules below. |
 | `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
@@ -91,12 +90,11 @@ in `patches.go`): Recommended leaves every switch unset, Upstream llama.cpp
 sets every switch to `false`, and any other mix reads as Custom. Both profiles
 are built from the table, so a new switch is part of them.
 
-## Upstream speed backports (0009, 0010, 0012)
+## Upstream speed backports (0010, 0012)
 
 These patches carry open upstream pull requests that make CUDA inference
 faster, so LocalAI users get the speed before upstream merges them. They
-change only ggml kernel code: no API or file format. 0009 has no switch;
-0010 and 0012 have one (see their rules below). Each patch is
+change only ggml kernel code: no API or file format. 0010 and 0012 each have a switch (see their rules below). Each patch is
 the source part of the pull request at the head commit named in its header,
 regenerated against the pin; the `tests/test-backend-ops.cpp` cases of the
 pull requests are left out, because LocalAI does not build that test and the
@@ -107,9 +105,11 @@ sm_121 and Thor sm_110; `test-backend-ops` passes for MUL_MAT, MUL_MAT_ID,
 FLASH_ATTN_EXT and GET_ROWS on both). Medians of at least 3 alternated runs;
 decode (tg128) does not change on either device.
 
+0009 (ggml-org/llama.cpp#33427, CUDA `kv_rows` f16 convert) is gone: the pull
+request is merged and the pin contains it. Its number stays free.
+
 | Patch | Pull request | Author's claim | LocalAI measurement |
 |---|---|---|---|
-| 0009 | #33427 | +16% decode with a unified KV cache, q8_0 K/V and several populated slots (RTX 3060 Ti). | GB10, Qwen3-8B Q4_K_M, `-kvu`, q8_0 K/V: prompt +6% to +8% at 1, 3 and 8 sequences, decode unchanged. Thor: 0% to +3%. |
 | 0010 | #32921 | Up to +26% prompt processing at micro-batch 256 and 512 on GB10 (27B Q8_0). Not bit-exact with the old order. | GB10, micro-batch 256 / 512: gemma-3-27B Q4_K_M +6.5% / +13.1%, Llama-3.1-8B +4.2% / +8.8%, Qwen3-8B +2.3% / +6.7%. Thor: within noise. |
 | 0012 | #31641 | 1.24x to 1.42x flash attention for GQA ratios 5 and 6 at batches of 32 to 2048. | GB10, Qwen3-14B (GQA ratio 5), `-fa 1 -ub 512`: pp512 +11.4%, pp2048 +13.4%. |
 
@@ -360,7 +360,7 @@ Rules for each bump:
 4. Keep the header of the patch: the pull request number, the head commit
    it was taken from, and the drop condition.
 
-0009, 0010 and 0012 touch only `ggml/src/ggml-cuda/`. `prepare.sh` still
+0010 and 0012 touch only `ggml/src/ggml-cuda/`. `prepare.sh` still
 applies every patch for every build, so a patch that stops applying fails
 all builds of the bump, CPU included: drop or rebase it rather than hold the
 bump.
@@ -381,16 +381,20 @@ run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
 These two patches are the base of the MoE expert streaming work: running an
 MoE model whose experts do not fit in RAM and VRAM by reading the experts
-from the SSD as the router selects them. Both are the unmodified diffs of
-open upstream pull requests, so a bump refreshes them mechanically. They are
+from the SSD as the router selects them. Both are the diffs of open upstream
+pull requests, so a bump refreshes them mechanically. They are
 larger than the 30-line rule for LocalAI patches because they are not
-LocalAI code: do not edit them. An adaptation that cannot be avoided goes in a
+LocalAI code: do not edit them beyond what a rebase needs. An adaptation that cannot be avoided goes in a
 separate small fix-up patch after them.
 
 | Patch | Pull request | Head commit | Files (lines added / removed) |
 |---|---|---|---|
 | 0080 | #33248 `llama_moe_cache: add disk-backed host cache` | `f2c2b94e6e` | `src/llama-moe-cache.cpp` 299/17, `src/llama-mmap.cpp` 128/0, `src/llama-model.cpp` 44/0, `src/llama-model.h` 11/0, `common/arg.cpp` 13/0, `src/llama-model-loader.{h,cpp}` 7/6, small lines in `common/common.{h,cpp}`, `common/speculative.cpp`, `include/llama.h`, `docs/moe-cache.md`; tests `test-arg-parser.cpp`, `test-llama-archs.cpp`, `test-llama-mmap.cpp` 93/7 |
 | 0081 | #32515 `llama : read ahead offloaded tensors when the mapping is not populated` | `540ab0953d` | `src/llama-mmap.cpp` 12/4, `src/llama-model-loader.cpp` 6/0 |
+
+0080 is rebased, not byte-identical to the pull request: the pin added a
+`pos_invariant` argument to `get_model` in `tests/test-llama-archs.cpp`, so
+the new argument of the pull request now follows it.
 
 What 0080 does when `moe_cache_host_size` is above 0:
 
@@ -1558,6 +1562,10 @@ an RTX 5090) and `MUL_MAT_ID` after the MMVQ limit (9).
 
 Upstream invariants it relies on. Check them after a bump:
 
+0. The upstream start also depends on `fp4` (NVFP4 weights on Blackwell,
+   ggml-org/llama.cpp#32610). 0015 leaves NVFP4 as upstream: the GB10 rule
+   raises a start only to 3, below the NVFP4 start, and the Thor rules name
+   Q4_K and Q8_0 only.
 1. `ggml_cuda_should_use_mmq_few()` is the only place that decides between
    MMVQ and few-row MMQ for `MUL_MAT` and `MUL_MAT_ID` with 2 to 8 columns,
    and every caller goes through it: the dense and `MUL_MAT_ID` dispatch
@@ -1969,7 +1977,9 @@ Upstream invariants it relies on. Check them after a bump:
    (set in `decode()` before the call).
 2. Every user of the built graph's scheduler outside `process_ubatch()` goes
    through `llm_graph_result::get_sched()` (the pull request changes the
-   `sched.get()` calls in `decode()`, `encode()` and `extract_layer_inputs()`).
+   `sched.get()` calls in `decode()`, `encode()` and `extract_layer_inputs()`;
+   `output_embd_spans()`, which the pin added for pooled outputs, takes the
+   scheduler from the graph result for the same reason).
    A new `ggml_backend_sched_get_tensor_backend(sched.get(), ...)` on an
    output tensor after a bump must change too.
 3. `sched_reserve()` and `memory_update()` reset the graph results; the patch
@@ -2186,24 +2196,23 @@ pin), after a new A/B at micro-batch 512 and 1024.
 ## Rules for 0041 (HIP flash attention without GQA on RDNA3.5)
 
 Scope: the HIP build of `ggml-cuda`, RDNA3.5 GPUs. New file
-`ggml/src/ggml-cuda/localai-rdna35-fa.cuh` (the switch), an include and a
-branch in `fattn.cu`, and one condition in `fattn-mma-f16.cuh`.
+`ggml/src/ggml-cuda/localai-rdna35-fa.cuh` (the switch), an include and and a branch in `fattn.cu`.
 
-Upstream uses the WMMA flash attention kernel on RDNA only when the GQA
-optimization applies (two or more query heads per K/V head). A model with one
-query head per K/V head (OLMoE and other MHA models) runs prompt attention on
-the generic tile kernel, which on gfx1151 took about twice as long as the
-Vulkan backend for the same op. The kernel's `ncols2 == 1` variants are not
-compiled for AMD WMMA upstream. The patch compiles them on RDNA3.5 for head
-sizes up to 128 (an `#if defined(RDNA3_5)` around the device-code guard; other
-architectures keep the upstream guard, so their binaries do not grow) and
-selects the WMMA kernel for prompts of more than 8 tokens when: no GQA, a
-mask, no ALiBi, head size 64 or 128 for K and V, F16 K and V, KV length a
-multiple of `FATTN_KQ_STRIDE`. Decode and GQA models keep the upstream
-kernels.
+Upstream uses the WMMA flash attention kernel on RDNA when the GQA
+optimization applies (two or more query heads per K/V head) and, since
+ggml-org/llama.cpp#32930, for unmasked attention without GQA. A masked prompt
+of a model with one query head per K/V head (OLMoE and other MHA models) still
+runs on the generic tile kernel, which on gfx1151 took about twice as long as
+the Vulkan backend for the same op. The patch selects the WMMA kernel on
+RDNA3.5 for prompts of more than 8 tokens when: no GQA, a mask, no ALiBi, head
+size 64 or 128 for K and V, F16 K and V, KV length a multiple of
+`FATTN_KQ_STRIDE`. Decode and GQA models keep the upstream kernels. Upstream
+now compiles the `ncols2 == 1` variants for every AMD target, so the patch no
+longer changes the device code (the measurements below were taken before
+that, on the earlier pin).
 
 `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0` (read once per process) restores the
-upstream kernel choice; the extra device code stays in the binary. It is on
+upstream kernel choice. It is on
 by default: it passes all 4466 `test-backend-ops -o FLASH_ATTN_EXT` cases
 with the switch on, and was faster on both MHA models measured, with no
 change on GQA models or decode.
@@ -2212,17 +2221,18 @@ change on GQA models or decode.
 |---|---|---|
 | F1 | `localai-rdna35-fa.cuh` in `fattn.cu` | Include of the switch. |
 | F2 | `LocalAI: patch 0041` in `fattn.cu` | In `ggml_cuda_get_best_fattn_kernel`, just above the "AMD WMMA is faster than the tile kernel" branch: return `BEST_FATTN_KERNEL_MMA_F16` under the conditions above. |
-| F3 | `LocalAI: patch 0041` in `fattn-mma-f16.cuh` | In `flash_attn_ext_f16`, the `AMD_WMMA_AVAILABLE` guard that skips `ncols2 == 1` keeps those variants for DKQ <= 128 when `RDNA3_5` is defined. |
 
 Upstream invariants it relies on. Check them after a bump:
 
 1. `ggml_cuda_get_best_fattn_kernel` computes `gqa_ratio`, `max_bias`,
    `n_kv` and `cc` before the AMD WMMA branch, and that branch is still gated
-   on `gqa_opt_applies`. If upstream opens WMMA to `gqa_ratio == 1`, drop the
-   patch.
+   on `gqa_opt_applies` or `!mask`. If upstream opens WMMA to masked attention
+   with `gqa_ratio == 1`, drop the patch.
 2. `ggml_cuda_flash_attn_ext_mma_f16_switch_ncols2` picks `ncols2 = 1` when
    the GQA optimization does not apply, and `switch_ncols1` reaches the
-   `ncols1 = 16/32/64` instances for prompts.
+   `ncols1 = 16/32/64` instances for prompts, and `flash_attn_ext_f16` compiles
+   those with `ncols2 == 1` for AMD when `ncols1 * ncols2 >= 16` and
+   DKQ <= 256.
 3. `RDNA3_5` is defined in `vendors/hip.h` for gfx1150 to gfx1153.
 
 Measured on Radeon 8060S, same binary switch off and on, alternated, 4 to 5
@@ -2236,7 +2246,7 @@ pairs, warm, medians of the paired ratio:
 | OLMoE-1B-7B Q8_0 | `llama-batched-bench` 512+128, 1 / 8 sequences, prompt | 4371 / 4212 | 4349 / 4322 | -0.2% / +2.8% (6 pairs, spread about 5%) |
 
 Drop it when the pin runs MHA prompt attention on the WMMA kernel for
-RDNA3.5 (no open upstream pull request does this at the pin; check every
+RDNA3.5 (ggml-org/llama.cpp#32930 covers only unmasked attention; check every
 change to the AMD WMMA branch of `ggml_cuda_get_best_fattn_kernel`).
 
 ### 0040 and 0041 together

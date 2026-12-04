@@ -14,7 +14,7 @@ Drop when the pin has an equivalent (watch ggml-org/llama.cpp#30047).
 See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
-index 0ecc07c45f..f89d06a7b1 100644
+index 0ecc07c45..f89d06a7b 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
 +++ b/ggml/src/ggml-metal/CMakeLists.txt
 @@ -13,6 +13,7 @@ ggml_add_backend_library(ggml-metal
@@ -34,10 +34,10 @@ index 0ecc07c45f..f89d06a7b1 100644
  
  if (GGML_METAL_EMBED_LIBRARY)
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
-index e87187a124..f673b803fb 100644
+index 3db087e4a..4273f5b71 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.m
 +++ b/ggml/src/ggml-metal/ggml-metal-device.m
-@@ -146,6 +146,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+@@ -149,6 +149,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
      X(UPSCALE,         upscale)        \
      X(ARGSORT,         argsort)        \
      X(POOL,            pool)           \
@@ -47,7 +47,7 @@ index e87187a124..f673b803fb 100644
  enum ggml_metal_lib_kind {
 diff --git a/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp b/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp
 new file mode 100644
-index 0000000000..ac6d81a28f
+index 000000000..ac6d81a28
 --- /dev/null
 +++ b/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp
 @@ -0,0 +1,138 @@
@@ -190,7 +190,7 @@ index 0000000000..ac6d81a28f
 +    return true;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 8856ef2548..62e9976976 100644
+index ed4a52f9b..f33f78608 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
 @@ -3054,6 +3054,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
@@ -214,7 +214,7 @@ index 8856ef2548..62e9976976 100644
  
 diff --git a/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
 new file mode 100644
-index 0000000000..c7c17eeeb1
+index 000000000..c7c17eeeb
 --- /dev/null
 +++ b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
 @@ -0,0 +1,198 @@

@@ -20,7 +20,7 @@ ggml-org/llama.cpp#32992 (open, same idea for every buffered load). Drop
 this patch when the pin contains it. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index 83c8c04..d9f3f31 100644
+index ca75d5830..603e68d5f 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
 @@ -5,6 +5,7 @@
@@ -62,7 +62,7 @@ index 83c8c04..d9f3f31 100644
          ggml_backend_event_synchronize(event);
 diff --git a/src/localai-page-cache.h b/src/localai-page-cache.h
 new file mode 100644
-index 0000000..936ac3e
+index 000000000..a299311f7
 --- /dev/null
 +++ b/src/localai-page-cache.h
 @@ -0,0 +1,48 @@

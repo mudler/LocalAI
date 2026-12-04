@@ -8,9 +8,10 @@ deferred-queue pick by priority. LocalAI sets the priority from
 PredictOptions.Priority. Drop this patch when the pin contains #32219.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 252a6cae0..580e8b426 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -6160,6 +6160,7 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
+@@ -6211,6 +6211,7 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
              task.apply_chat_session(chat_session);
  
              task.id_slot = json_value(data, "id_slot", -1);
@@ -19,6 +20,7 @@ diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
  
              // OAI-compat
 diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
+index d5975c815..ee7f9e733 100644
 --- a/tools/server/server-queue.cpp
 +++ b/tools/server/server-queue.cpp
 @@ -89,25 +89,23 @@ int server_queue::get_new_id() {
@@ -62,6 +64,7 @@ diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
      condition_tasks.notify_one();
  }
 diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
+index c788b8045..9a5f5c27e 100644
 --- a/tools/server/server-queue.h
 +++ b/tools/server/server-queue.h
 @@ -63,7 +63,8 @@ public:
@@ -75,6 +78,7 @@ diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
  
      // if sleeping, request exiting sleep state and wait until it is done
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
+index 430ec445c..14bd28fe3 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
 @@ -188,6 +188,9 @@ struct server_task {

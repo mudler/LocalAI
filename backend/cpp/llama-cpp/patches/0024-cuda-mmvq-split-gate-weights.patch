@@ -17,10 +17,10 @@ field in common.cuh. Drop it when the pin contains #33019. See
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index 010fdfd85..2e6dcbdc8 100644
+index 1f70b15b5..16f101656 100644
 --- a/ggml/src/ggml-cuda/common.cuh
 +++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1557,6 +1557,7 @@ struct ggml_cuda_mm_fusion_args_device {
+@@ -1566,6 +1566,7 @@ struct ggml_cuda_mm_fusion_args_device {
      float * shared_dst = nullptr;
      uint32_t shared_stride_col_dst = 0;
      int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
@@ -63,7 +63,7 @@ index 000000000..679479d54
 +    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index da4d81bdc..ae16b3751 100644
+index 08043accf..f2301b126 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -2,6 +2,7 @@
@@ -74,7 +74,7 @@ index da4d81bdc..ae16b3751 100644
  #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
  
  #include <cstdint>
-@@ -863,7 +864,7 @@ static __global__ void mul_mat_vec_q(
+@@ -873,7 +874,7 @@ static __global__ void mul_mat_vec_q(
                  tmp[j][i] += vec_dot_q_cuda(
                      vx, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
                  if constexpr (has_fusion) {
@@ -83,7 +83,7 @@ index da4d81bdc..ae16b3751 100644
                          tmp_gate[j][i] += vec_dot_q_cuda(
                              vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
                      }
-@@ -872,6 +873,22 @@ static __global__ void mul_mat_vec_q(
+@@ -882,6 +883,22 @@ static __global__ void mul_mat_vec_q(
          }
      }
  
@@ -106,7 +106,7 @@ index da4d81bdc..ae16b3751 100644
      localai_pdl_stage_trigger(fusion.localai_pdl_stage); // LocalAI: all inputs are read, let the next kernel launch (0014)
  
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
-@@ -1646,6 +1663,8 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1656,6 +1673,8 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  

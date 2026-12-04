@@ -21,7 +21,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh b/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh
 new file mode 100644
-index 0000000000..6c6aa83fee
+index 000000000..6c6aa83fe
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmq-stream-k-order.cuh
 @@ -0,0 +1,19 @@
@@ -45,7 +45,7 @@ index 0000000000..6c6aa83fee
 +    return mode >= 0 ? mode != 0 : cc == GGML_CUDA_CC_GB10;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
-index 637e913635..2982482ad6 100644
+index 3bf2defde..99d6ba48e 100644
 --- a/ggml/src/ggml-cuda/mmq.cuh
 +++ b/ggml/src/ggml-cuda/mmq.cuh
 @@ -3,6 +3,7 @@

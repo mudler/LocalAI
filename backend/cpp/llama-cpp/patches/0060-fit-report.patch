@@ -18,10 +18,10 @@ Drop it when upstream returns the fit's decisions to the caller.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/common/common.cpp b/common/common.cpp
-index bfeb9fb..8775811 100644
+index a19d13f86..8c3113243 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1236,6 +1236,7 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
+@@ -1237,6 +1237,7 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
  }
  
  void common_fit_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams) {
@@ -29,7 +29,7 @@ index bfeb9fb..8775811 100644
      if (!params.fit_params) {
          return;
      }
-@@ -1264,13 +1265,15 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
+@@ -1265,13 +1266,15 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
          /*.shares_model =*/ !has_draft, // an MTP context runs on the weights of the main model
      };
  
@@ -46,7 +46,7 @@ index bfeb9fb..8775811 100644
  }
  
  common_init_result::common_init_result(common_params & params, bool model_only) :
-@@ -1395,6 +1398,7 @@ common_init_result::common_init_result(common_params & params, bool model_only)
+@@ -1397,6 +1400,7 @@ common_init_result::common_init_result(common_params & params, bool model_only)
      }
  
      pimpl->context.reset(lctx);
@@ -55,7 +55,7 @@ index bfeb9fb..8775811 100644
      set_process_priority(params.cpuparams.priority);
  
 diff --git a/common/common.h b/common/common.h
-index da1739e..1fe9bde 100644
+index 9bfe097c4..43870580f 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -7,6 +7,7 @@
@@ -66,7 +66,7 @@ index da1739e..1fe9bde 100644
  
  #include <array>
  #include <list>
-@@ -512,6 +513,7 @@ struct common_params {
+@@ -516,6 +517,7 @@ struct common_params {
  
      // margin per device in bytes for fitting parameters to free memory:
      std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
@@ -75,7 +75,7 @@ index da1739e..1fe9bde 100644
      enum llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER; // how to split the model across GPUs
      enum llama_load_mode  load_mode  = LLAMA_LOAD_MODE_AUTO; // how to load the model
 diff --git a/common/fit.cpp b/common/fit.cpp
-index 7ab89cc..230c37c 100644
+index 7ab89cc09..230c37c8a 100644
 --- a/common/fit.cpp
 +++ b/common/fit.cpp
 @@ -993,9 +993,11 @@ enum common_params_fit_status common_fit_params(
@@ -92,7 +92,7 @@ index 7ab89cc..230c37c 100644
      }
 diff --git a/common/localai-fit-report.h b/common/localai-fit-report.h
 new file mode 100644
-index 0000000..038f2b3
+index 000000000..038f2b3e2
 --- /dev/null
 +++ b/common/localai-fit-report.h
 @@ -0,0 +1,53 @@
@@ -150,10 +150,10 @@ index 0000000..038f2b3
 +    }
 +}
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index be9aa51..c00cd71 100644
+index 0526fb531..45c009341 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1431,6 +1431,7 @@ private:
+@@ -1451,6 +1451,7 @@ private:
          }
  
          llama_init = common_init_from_params(params_base);

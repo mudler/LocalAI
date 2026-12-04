@@ -20,10 +20,10 @@ decision, so it has no switch. Update it with any change to the gates of
 those patches. See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 8bae60133..6e38ea166 100644
+index fbac41fdb..3820d3fd9 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -59,6 +59,7 @@
+@@ -60,6 +60,7 @@
  #include "ggml-cuda/tsembd.cuh"
  #include "ggml-cuda/unary.cuh"
  #include "ggml-cuda/upscale.cuh"
@@ -31,7 +31,7 @@ index 8bae60133..6e38ea166 100644
  #include "ggml-cuda/wkv.cuh"
  #include "ggml-cuda/gla.cuh"
  #include "ggml-cuda/gated_delta_net.cuh"
-@@ -4848,6 +4849,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
+@@ -4879,6 +4880,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
      if (strcmp(name, "ggml_backend_get_features") == 0) {
          return (void *)ggml_backend_cuda_get_features;
      }
@@ -231,10 +231,10 @@ index 000000000..dc5db6824
 +// defined in mmvq.cu next to the patch's own test. Returns the switch mode (-1 auto, 0 off, 1 on).
 +int localai_moe_group_small_types(int cc, char * buf, size_t size);
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 7094523cb..2bb9abbd8 100644
+index 9d8a6dd89..459de2f31 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1739,3 +1739,25 @@ void ggml_cuda_op_mul_mat_vec_q(
+@@ -1749,3 +1749,25 @@ void ggml_cuda_op_mul_mat_vec_q(
  
      GGML_UNUSED_VARS(src1, dst, src1_ddf_i, src1_ncols, src1_padded_row_size);
  }

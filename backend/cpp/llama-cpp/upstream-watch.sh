@@ -31,10 +31,9 @@ probe "#10718 chunked prefill (H4, prefill_budget)" 'n_chunk_pp|prefill_budget|m
 probe "#32219 request priority (drop patches/0003)" 'int priority' "$D/tools/server/server-task.h"
 probe "#32303 disk prompt cache (drop patches/0006, re-port 0007 onto it)" 'cache_disk_path' "$D/common/common.h"
 probe "#32520 quantized-KV kv_rows on CUDA (docs, q8_0 arm)" 'kv_rows' "$D"/ggml/src/ggml-cuda/fattn-vec*
-# Speed backports (patches 0009, 0010, 0012). LANDED: confirm with
+# Speed backports (patches 0010, 0012). LANDED: confirm with
 # `gh pr view N -R ggml-org/llama.cpp --json state,mergeCommit`, then drop the patch.
 G=$D/ggml/src
-probe "#33427 CUDA kv_rows f16 convert (drop patches/0009)" 'ggml_get_to_fp16_rows_cuda' "$G/ggml-cuda/convert.cuh"
 probe "#32921 CUDA MMQ stream-k column order (drop patches/0010)" 'mmq_iter_order' "$G/ggml-cuda/mmq.cuh"
 probe "#31641 CUDA FA MMA ncols2 head padding (drop patches/0012)" 'padded\(n\) < padded\(ncols2\)' "$G/ggml-cuda/fattn.cu"
 probe "#31031 draft vocabulary list, --spec-draft-vocab (drop patches/0018, re-port 0019)" 'vocab_subset' "$D/include/llama.h"

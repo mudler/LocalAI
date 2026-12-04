@@ -19,7 +19,7 @@ without filling the full candidate array.
 
 diff --git a/common/localai-fast-sample.h b/common/localai-fast-sample.h
 new file mode 100644
-index 0000000000..9914f75c0c
+index 000000000..9914f75c0
 --- /dev/null
 +++ b/common/localai-fast-sample.h
 @@ -0,0 +1,209 @@
@@ -233,7 +233,7 @@ index 0000000000..9914f75c0c
 +    return n_ge == k;
 +}
 diff --git a/common/sampling.cpp b/common/sampling.cpp
-index 353c1db31f..c906b2ccd5 100644
+index 353c1db31..c906b2ccd 100644
 --- a/common/sampling.cpp
 +++ b/common/sampling.cpp
 @@ -4,6 +4,7 @@

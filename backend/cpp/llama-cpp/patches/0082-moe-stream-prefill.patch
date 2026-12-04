@@ -25,7 +25,7 @@ experts of large ubatches in parallel.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 7fb81bc9c5..7cc2e040e8 100644
+index 7fb81bc9c..7cc2e040e 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -35,6 +35,7 @@ set(LLAMA_CORE_SOURCES
@@ -37,7 +37,7 @@ index 7fb81bc9c5..7cc2e040e8 100644
      llama-model-saver.cpp
      llama-model.cpp
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 88cc056300..bbb6eb04ed 100644
+index eb7424933..958eac853 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -10,6 +10,7 @@
@@ -48,7 +48,7 @@ index 88cc056300..bbb6eb04ed 100644
  #include "llama-ext.h"
  #include "llama-sampler.h"
  #include "llama.h"
-@@ -3189,7 +3190,8 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3499,7 +3500,8 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
                  e++;
                  continue;
              }
@@ -58,7 +58,7 @@ index 88cc056300..bbb6eb04ed 100644
                  ggml_backend_tensor_set_async(backend, dst, (const uint8_t *) src->data + next*expert_size, next*expert_size, (e - next)*expert_size);
              }
              e   += n;
-@@ -3200,13 +3202,16 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3510,13 +3512,16 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          const size_t offset  = next*expert_size;
          const size_t padding = last < n_expert - 1 ? std::min<size_t>(expert_size, 512) : 0;
          const size_t size    = (last + 1 - next)*expert_size + padding;
@@ -78,7 +78,7 @@ index 88cc056300..bbb6eb04ed 100644
  
 diff --git a/src/localai-moe-stream.cpp b/src/localai-moe-stream.cpp
 new file mode 100644
-index 0000000000..87c5d2cb10
+index 000000000..87c5d2cb1
 --- /dev/null
 +++ b/src/localai-moe-stream.cpp
 @@ -0,0 +1,495 @@
@@ -579,7 +579,7 @@ index 0000000000..87c5d2cb10
 +}
 diff --git a/src/localai-moe-stream.h b/src/localai-moe-stream.h
 new file mode 100644
-index 0000000000..7ce4c87c40
+index 000000000..7ce4c87c4
 --- /dev/null
 +++ b/src/localai-moe-stream.h
 @@ -0,0 +1,41 @@

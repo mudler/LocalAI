@@ -15,7 +15,7 @@ acceptance. Off by default. scripts/build-draft-vocab.py builds the list from a
 corpus. Drop this patch when the pin contains #31031.
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index c86ac1f365..63f61247bb 100644
+index 86dadc39c..a1ee65184 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -4313,6 +4313,14 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
@@ -34,10 +34,10 @@ index c86ac1f365..63f61247bb 100644
          {"--spec-draft-backend-sampling"},
          {"--no-spec-draft-backend-sampling"},
 diff --git a/common/common.h b/common/common.h
-index 21aff53cf0..086a25264b 100644
+index 7feffe986..3746218dd 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -351,6 +351,8 @@ struct common_params_speculative_draft {
+@@ -350,6 +350,8 @@ struct common_params_speculative_draft {
      float p_split = 0.1f; // speculative decoding split probability
      float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
  
@@ -47,7 +47,7 @@ index 21aff53cf0..086a25264b 100644
  
      bool probabilistic = false; // sample the draft and verify by rejection, instead of argmax and match
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index 00a62ea333..aab61264c4 100644
+index f4460ec43..941024d0f 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
 @@ -18,6 +18,7 @@
@@ -117,7 +117,7 @@ index 00a62ea333..aab61264c4 100644
      if (has_draft) {
          model_path = params.speculative.draft.mparams.path;
 diff --git a/include/llama.h b/include/llama.h
-index 9cc17a82b5..81cddf28fa 100644
+index 9cc17a82b..81cddf28f 100644
 --- a/include/llama.h
 +++ b/include/llama.h
 @@ -436,6 +436,10 @@ extern "C" {
@@ -133,7 +133,7 @@ index 9cc17a82b5..81cddf28fa 100644
      struct llama_model_tensor_override {
 diff --git a/scripts/build-draft-vocab.py b/scripts/build-draft-vocab.py
 new file mode 100755
-index 0000000000..bf4695b535
+index 000000000..bf4695b53
 --- /dev/null
 +++ b/scripts/build-draft-vocab.py
 @@ -0,0 +1,130 @@
@@ -268,7 +268,7 @@ index 0000000000..bf4695b535
 +if __name__ == "__main__":
 +    main()
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 88cc056300..1d89f9313b 100644
+index 8de28ed38..84df23121 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -529,6 +529,19 @@ llama_context::llama_context(
@@ -291,7 +291,7 @@ index 88cc056300..1d89f9313b 100644
      // init backends
      if (!hparams.vocab_only) {
          LLAMA_LOG_DEBUG("%s: enumerating backends\n", __func__);
-@@ -2899,6 +2912,11 @@ uint32_t llama_context::graph_max_nodes() const {
+@@ -2950,6 +2963,11 @@ uint32_t llama_context::graph_max_nodes() const {
          res += llama_sampler_backend_n_nodes(sampler) * cparams.n_outputs_max_per_seq;
      }
  
@@ -303,7 +303,7 @@ index 88cc056300..1d89f9313b 100644
      if (cparams.training) {
          res *= 4;
      }
-@@ -3059,6 +3077,7 @@ llm_graph_params llama_context::graph_params(
+@@ -3120,6 +3138,7 @@ llm_graph_params llama_context::graph_params(
          /*.n_outputs   =*/ n_outputs,
          /*.cb          =*/ graph_get_cb(),
          /*.res         =*/ res,
@@ -311,7 +311,7 @@ index 88cc056300..1d89f9313b 100644
      };
  }
  
-@@ -3081,6 +3100,129 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
+@@ -3142,6 +3161,129 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
              lctx->n_reallocs_same, lctx->n_reallocs_diff);
  }
  
@@ -441,7 +441,7 @@ index 88cc056300..1d89f9313b 100644
  ggml_status llama_context::graph_compute(
              ggml_cgraph * gf,
                     bool   batched) {
-@@ -4424,6 +4566,8 @@ llama_context_params llama_context_default_params() {
+@@ -4485,6 +4627,8 @@ llama_context_params llama_context_default_params() {
          /*.sampler                     =*/ nullptr,
          /*.n_sampler                   =*/ 0,
          /*.ctx_other                   =*/ nullptr,
@@ -451,10 +451,10 @@ index 88cc056300..1d89f9313b 100644
  
      return result;
 diff --git a/src/llama-context.h b/src/llama-context.h
-index 3e3921c7df..20f28469a0 100644
+index e7ababe51..5f0c00692 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
-@@ -319,6 +319,8 @@ private:
+@@ -323,6 +323,8 @@ private:
      // ggml_backend_sched realloc callback, counts and traces the graph reallocations of this context
      static void sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph * gf, bool backend_ids_changed, bool graph_size_changed, void * user_data);
  
@@ -463,7 +463,7 @@ index 3e3921c7df..20f28469a0 100644
      // disable auto fused ops (Flash Attention, Gated Delta Net) whose op lands on a device
      // that differs from the layer it belongs to (usually due to missing backend support)
      void resolve_fused_ops(const llama_memory_context_i * mctx, uint32_t n_seqs);
-@@ -486,6 +488,11 @@ private:
+@@ -493,6 +495,11 @@ private:
      bool ev_h_nextn_written_recorded = false;
      bool ev_h_nextn_read_recorded    = false;
  
@@ -476,10 +476,10 @@ index 3e3921c7df..20f28469a0 100644
      std::map<llama_seq_id, llama_memory_buffers> mem_storage;
  
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
-index 948a02ce72..cb79e09125 100644
+index e14fd2a86..ec9f78e77 100644
 --- a/src/llama-graph.cpp
 +++ b/src/llama-graph.cpp
-@@ -1765,6 +1765,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :
+@@ -1806,6 +1806,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :
      samplers         (params.samplers),
      cb_func          (params.cb),
      res              (params.res),
@@ -487,7 +487,7 @@ index 948a02ce72..cb79e09125 100644
      ctx0             (res->get_ctx()),
      gf               (res->get_gf()) {
          res->set_params(params);
-@@ -1869,7 +1870,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
+@@ -1910,7 +1911,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
            ggml_tensor * cur) const {
      // a Hadamard-folded weight reads the transformed input; a LoRA delta lives in the primal basis and reads `cur`
      ggml_tensor * cur_mm = build_hadamard_input(w, cur);
@@ -505,7 +505,7 @@ index 948a02ce72..cb79e09125 100644
  
      if (w->type == GGML_TYPE_NVFP4) {
          ggml_prec_set_acc(res, GGML_PREC_BF16);
-@@ -1877,6 +1887,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
+@@ -1918,6 +1928,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
  
      prec_policy.apply(res, w);
  
@@ -523,10 +523,10 @@ index 948a02ce72..cb79e09125 100644
          llama_adapter_lora_weight * lw = lora.first->get_weight(w);
          if (lw == nullptr) {
 diff --git a/src/llama-graph.h b/src/llama-graph.h
-index a9e155012b..faaf4db256 100644
+index 4406399cc..f5f9b4894 100644
 --- a/src/llama-graph.h
 +++ b/src/llama-graph.h
-@@ -862,6 +862,13 @@ using llm_graph_cb = std::function<void(const llama_ubatch & ubatch, ggml_tensor
+@@ -874,6 +874,13 @@ using llm_graph_cb = std::function<void(const llama_ubatch & ubatch, ggml_tensor
  
  class llm_graph_result;
  
@@ -540,7 +540,7 @@ index a9e155012b..faaf4db256 100644
  struct llm_graph_params {
      const llama_model * model = nullptr;
  
-@@ -909,6 +916,8 @@ struct llm_graph_params {
+@@ -921,6 +928,8 @@ struct llm_graph_params {
  
      llm_graph_result * res;
  
@@ -549,7 +549,7 @@ index a9e155012b..faaf4db256 100644
      // return true if the "other" params would result in a graph with the same topology as with the current params
      //   having the same topology allows us to reuse the graph in some cases
      bool allow_reuse(const llm_graph_params & other) const {
-@@ -1169,6 +1178,8 @@ struct llm_graph_context {
+@@ -1183,6 +1192,8 @@ struct llm_graph_context {
  
      llm_graph_result * res;
  

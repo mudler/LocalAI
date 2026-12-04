@@ -14,7 +14,7 @@ later RDNA3.5 tuning PRs). See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
 new file mode 100644
-index 0000000000..9f879d30bd
+index 000000000..9f879d30b
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
 @@ -0,0 +1,16 @@
@@ -35,7 +35,7 @@ index 0000000000..9f879d30bd
 +    return on;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index ecdeb3466f..c4d84652bb 100644
+index e58c2fc77..ddba28d16 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -1,5 +1,6 @@
@@ -45,7 +45,7 @@ index ecdeb3466f..c4d84652bb 100644
  #include "quantize.cuh"
  #include "mmid.cuh"
  
-@@ -496,6 +497,9 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
+@@ -502,6 +503,9 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
                  case GGML_TYPE_Q2_K:
                      return ne11 <= 128;
                  case GGML_TYPE_Q6_K:

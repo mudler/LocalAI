@@ -17,7 +17,7 @@ See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
 new file mode 100644
-index 0000000000..995e283089
+index 000000000..49494b4a0
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
 @@ -0,0 +1,245 @@
@@ -267,10 +267,10 @@ index 0000000000..995e283089
 +    }
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 27356045af..4950fd5f75 100644
+index 6c0b1b243..3d5970119 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1200,6 +1200,8 @@ static void mul_mat_vec_q_moe_launch(
+@@ -1210,6 +1210,8 @@ static void mul_mat_vec_q_moe_launch(
      }
  }
  
@@ -279,7 +279,7 @@ index 27356045af..4950fd5f75 100644
  template <ggml_type type>
  static void mul_mat_vec_q_switch_ncols_dst(
          const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, float * dst,
-@@ -1290,6 +1292,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
+@@ -1300,6 +1302,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
          return idle * 8 <= iters_wide * 2;
      };
  

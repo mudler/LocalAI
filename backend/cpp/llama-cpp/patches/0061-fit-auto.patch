@@ -28,7 +28,7 @@ read-ahead); drop when upstream's fit accounts for host memory.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
-index 3d57014..51474c0 100644
+index 3d57014fb..51474c01e 100644
 --- a/common/CMakeLists.txt
 +++ b/common/CMakeLists.txt
 @@ -71,6 +71,7 @@ add_library(${TARGET}
@@ -40,7 +40,7 @@ index 3d57014..51474c0 100644
      console.cpp
      console.h
 diff --git a/common/common.cpp b/common/common.cpp
-index 8775811..4b2e10d 100644
+index 8c3113243..0d7ba6b3a 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -4,6 +4,7 @@
@@ -51,7 +51,7 @@ index 8775811..4b2e10d 100644
  
  #include "../src/llama-ext.h"
  
-@@ -1274,6 +1275,7 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
+@@ -1275,6 +1276,7 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
          has_draft || spec_mtp ? &extra : nullptr,
          params.verbosity >= LOG_LEVEL_DEBUG ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
      localai_fit_report_end(params.localai_fit, localai_fit_status, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data()); // LocalAI: record the fit
@@ -59,7 +59,7 @@ index 8775811..4b2e10d 100644
  }
  
  common_init_result::common_init_result(common_params & params, bool model_only) :
-@@ -1282,6 +1284,10 @@ common_init_result::common_init_result(common_params & params, bool model_only)
+@@ -1283,6 +1285,10 @@ common_init_result::common_init_result(common_params & params, bool model_only)
      auto cparams = common_context_params_to_llama(params);
  
      common_fit_apply(params, mparams, cparams);
@@ -71,10 +71,10 @@ index 8775811..4b2e10d 100644
      llama_model * model = common_model_load(params.model.get_paths(), mparams);
      if (model == NULL) {
 diff --git a/common/common.h b/common/common.h
-index 1fe9bde..21aff53 100644
+index 43870580f..8a42abbf4 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -514,6 +514,7 @@ struct common_params {
+@@ -518,6 +518,7 @@ struct common_params {
      // margin per device in bytes for fitting parameters to free memory:
      std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
      localai_fit_report localai_fit; // LocalAI: what the fit decided, filled by common_fit_apply
@@ -84,7 +84,7 @@ index 1fe9bde..21aff53 100644
      enum llama_load_mode  load_mode  = LLAMA_LOAD_MODE_AUTO; // how to load the model
 diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
 new file mode 100644
-index 0000000..4ed7429
+index 000000000..4ed7429cc
 --- /dev/null
 +++ b/common/localai-fit-auto.cpp
 @@ -0,0 +1,393 @@
@@ -483,7 +483,7 @@ index 0000000..4ed7429
 +}
 diff --git a/common/localai-fit-auto.h b/common/localai-fit-auto.h
 new file mode 100644
-index 0000000..675f381
+index 000000000..675f381b6
 --- /dev/null
 +++ b/common/localai-fit-auto.h
 @@ -0,0 +1,43 @@
@@ -531,7 +531,7 @@ index 0000000..675f381
 +// runs after common_fit_params() in common_fit_apply()
 +void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams);
 diff --git a/common/localai-fit-report.h b/common/localai-fit-report.h
-index 038f2b3..90d868a 100644
+index 038f2b3e2..90d868a2c 100644
 --- a/common/localai-fit-report.h
 +++ b/common/localai-fit-report.h
 @@ -9,6 +9,7 @@
@@ -563,7 +563,7 @@ index 038f2b3..90d868a 100644
  
  // The reason of the last fit that gave up on this thread. fit.cpp sets it where
 diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
-index 39920c7..7d80e91 100644
+index 56943f0cd..1cf89e1a0 100644
 --- a/ggml/src/ggml-cpu/ggml-cpu.c
 +++ b/ggml/src/ggml-cpu/ggml-cpu.c
 @@ -50,6 +50,7 @@
@@ -584,7 +584,7 @@ index 39920c7..7d80e91 100644
      // reset current_chunk
 diff --git a/ggml/src/ggml-cpu/localai-expert-readahead.h b/ggml/src/ggml-cpu/localai-expert-readahead.h
 new file mode 100644
-index 0000000..fe45268
+index 000000000..fe4526868
 --- /dev/null
 +++ b/ggml/src/ggml-cpu/localai-expert-readahead.h
 @@ -0,0 +1,54 @@
@@ -643,7 +643,7 @@ index 0000000..fe45268
 +}
 +#endif
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 426c487..7fb81bc 100644
+index 426c48741..7fb81bc9c 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -34,6 +34,7 @@ set(LLAMA_CORE_SOURCES
@@ -655,7 +655,7 @@ index 426c487..7fb81bc 100644
      llama-model-saver.cpp
      llama-model.cpp
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index 83c8c04..3c002d7 100644
+index 603e68d5f..7e86e96f4 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
 @@ -1,4 +1,5 @@
@@ -664,7 +664,7 @@ index 83c8c04..3c002d7 100644
  
  #include "ggml-alloc.h"
  #include "ggml.h"
-@@ -1609,8 +1610,12 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
+@@ -1610,8 +1611,12 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
  
              const size_t prefetch_size = prefetch && use_mmap ? -1 : 0;
  
@@ -680,7 +680,7 @@ index 83c8c04..3c002d7 100644
                  std::unique_ptr<llama_mlock> mlock_mmap(new llama_mlock());
 diff --git a/src/localai-stream.cpp b/src/localai-stream.cpp
 new file mode 100644
-index 0000000..ce8f864
+index 000000000..ce8f8649c
 --- /dev/null
 +++ b/src/localai-stream.cpp
 @@ -0,0 +1,14 @@
@@ -700,7 +700,7 @@ index 0000000..ce8f864
 +}
 diff --git a/src/localai-stream.h b/src/localai-stream.h
 new file mode 100644
-index 0000000..5fe3b37
+index 000000000..5fe3b37d2
 --- /dev/null
 +++ b/src/localai-stream.h
 @@ -0,0 +1,31 @@

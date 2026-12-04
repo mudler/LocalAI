@@ -15,7 +15,7 @@ pin has an equivalent (watch ggml-org/llama.cpp#30728).
 See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
-index f89d06a7b1..6b1d465cae 100644
+index f89d06a7b..6b1d465ca 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
 +++ b/ggml/src/ggml-metal/CMakeLists.txt
 @@ -13,6 +13,7 @@ ggml_add_backend_library(ggml-metal
@@ -35,10 +35,10 @@ index f89d06a7b1..6b1d465cae 100644
  )
  
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
-index f673b803fb..95ea8049dd 100644
+index 4273f5b71..d6a81a7e7 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.m
 +++ b/ggml/src/ggml-metal/ggml-metal-device.m
-@@ -146,6 +146,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+@@ -149,6 +149,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
      X(UPSCALE,         upscale)        \
      X(ARGSORT,         argsort)        \
      X(POOL,            pool)           \
@@ -48,7 +48,7 @@ index f673b803fb..95ea8049dd 100644
  
 diff --git a/ggml/src/ggml-metal/ggml-metal-localai-fa.cpp b/ggml/src/ggml-metal/ggml-metal-localai-fa.cpp
 new file mode 100644
-index 0000000000..d68b8d5593
+index 000000000..d68b8d559
 --- /dev/null
 +++ b/ggml/src/ggml-metal/ggml-metal-localai-fa.cpp
 @@ -0,0 +1,133 @@
@@ -186,10 +186,10 @@ index 0000000000..d68b8d5593
 +    smem     = smem_gqa;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index af253860da..4e671de55b 100644
+index f33f78608..4b1b748bc 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -3318,6 +3318,9 @@ int ggml_metal_op_add_id(ggml_metal_op_t ctx, int idx) {
+@@ -3320,6 +3320,9 @@ int ggml_metal_op_add_id(ggml_metal_op_t ctx, int idx) {
      return 1;
  }
  
@@ -199,20 +199,20 @@ index af253860da..4e671de55b 100644
  bool ggml_metal_op_flash_attn_ext_use_vec(const ggml_tensor * op) {
      assert(op->op == GGML_OP_FLASH_ATTN_EXT);
  
-@@ -4408,6 +4411,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4442,6 +4445,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
-         auto pipeline = ggml_metal_library_get_pipeline_flash_attn_ext_vec(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse, has_rows, nqptg, cfg.NE, nsg, nwg, use_kv_f16, ns10, ns20);
+         auto pipeline = ggml_metal_library_get_pipeline_flash_attn_ext_vec(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse, has_rows, nqptg, cfg.NE, nsg, nwg, kv_type, ns10, ns20);
  
 +        // LocalAI: patches/0071 may swap in the GQA kernel - same buffers, nsg and nwg, its own pipeline, grid and threadgroup memory
 +        int    localai_tg0  = (ne01 + nqptg - 1)/nqptg; // LocalAI
 +        int    localai_tg1  = (ne02 + nhptg - 1)/nhptg; // LocalAI
 +        size_t localai_smem = fa_vec_smem(nsg, nqptg);  // LocalAI
-+        ggml_metal_localai_fa_gqa(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse || has_rows, use_kv_f16, nsg, nwg, props_dev->max_theadgroup_memory_size, pipeline, localai_tg0, localai_tg1, localai_smem); // LocalAI
++        ggml_metal_localai_fa_gqa(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse || has_rows, dequant_kv, nsg, nwg, props_dev->max_theadgroup_memory_size, pipeline, localai_tg0, localai_tg1, localai_smem); // LocalAI
 +
          GGML_ASSERT(nsg*32 <= ggml_metal_pipeline_max_theads_per_threadgroup(pipeline));
  
          ggml_metal_encoder_set_pipeline(enc, pipeline);
-@@ -4419,7 +4428,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4453,7 +4462,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
          ggml_metal_encoder_set_buffer  (enc, bid_src4, 5);
          ggml_metal_encoder_set_buffer  (enc, use_sparse ? bid_idx : (has_rows ? ggml_metal_get_buffer_id(kv_rows) : bid_src0), 8);
  
@@ -221,7 +221,7 @@ index af253860da..4e671de55b 100644
  
          GGML_ASSERT(smem <= props_dev->max_theadgroup_memory_size);
  
-@@ -4430,7 +4439,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4464,7 +4473,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
  
@@ -230,7 +230,7 @@ index af253860da..4e671de55b 100644
          } else {
              // sanity checks
              assert(ggml_metal_op_flash_attn_ext_extra_tmp(op) != 0);
-@@ -4443,7 +4452,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4477,7 +4486,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
              ggml_metal_encoder_set_buffer(enc, bid_tmp, 7);
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
@@ -241,7 +241,7 @@ index af253860da..4e671de55b 100644
              ggml_metal_op_concurrency_reset(ctx);
 diff --git a/ggml/src/ggml-metal/kernels/localai_fa_gqa.metal b/ggml/src/ggml-metal/kernels/localai_fa_gqa.metal
 new file mode 100644
-index 0000000000..4499cba460
+index 000000000..4499cba46
 --- /dev/null
 +++ b/ggml/src/ggml-metal/kernels/localai_fa_gqa.metal
 @@ -0,0 +1,394 @@

@@ -5,34 +5,18 @@ LocalAI: HIP on RDNA3.5, prompt flash attention without GQA on the WMMA kernel.
 Upstream runs flash attention on the RDNA WMMA kernel only when the GQA
 optimization applies (two or more query heads per K/V head); models with one
 query head per K/V head (OLMoE and other MHA models) fall back to the generic
-tile kernel for prompts. On RDNA3.5 (gfx115x) this patch compiles the
-ncols2 == 1 WMMA variants for head sizes up to 128 and selects them for
+tile kernel for prompts. Upstream
+(ggml-org/llama.cpp#32930) covers unmasked attention only. On RDNA3.5
+(gfx115x) this patch selects the WMMA kernel for masked
 prompts (more than 8 tokens) with F16 K/V, a mask and no ALiBi. Decode and
 GQA models keep the upstream kernels. Switch:
-LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0 restores the upstream choice (the extra
-device code stays compiled). New code: ggml/src/ggml-cuda/localai-rdna35-fa.cuh;
-hooks in fattn.cu and fattn-mma-f16.cuh carry "LocalAI:" comments. Drop when
+LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0 restores the upstream choice. New code: ggml/src/ggml-cuda/localai-rdna35-fa.cuh;
+the hook in fattn.cu carries "LocalAI:" comments. Drop when
 the pin uses the WMMA kernel for MHA prompts on RDNA3.5. See
 backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/fattn-mma-f16.cuh b/ggml/src/ggml-cuda/fattn-mma-f16.cuh
-index 8c0e9328c2..75ab2f7a57 100644
---- a/ggml/src/ggml-cuda/fattn-mma-f16.cuh
-+++ b/ggml/src/ggml-cuda/fattn-mma-f16.cuh
-@@ -1913,7 +1913,11 @@ static __global__ void flash_attn_ext_f16(
- #endif // __CUDA_ARCH__ == GGML_CUDA_CC_TURING
- 
- #if defined(AMD_WMMA_AVAILABLE)
-+#if defined(RDNA3_5) // LocalAI: patch 0041 keeps the ncols2 == 1 variants with DKQ <= 128 on RDNA3.5
-+    if (ncols1*ncols2 < 16 || (ncols2 == 1 && DKQ > 128) || DKQ > 256) {
-+#else
-     if (ncols1*ncols2 < 16 || ncols2 == 1 || DKQ > 256) {
-+#endif // defined(RDNA3_5)
-         NO_DEVICE_CODE;
-         return;
-     }
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index f95bacd2f3..8c7dd4fb48 100644
+index 851c3f90e..1ea77f03c 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
 @@ -4,6 +4,7 @@
@@ -43,7 +27,7 @@ index f95bacd2f3..8c7dd4fb48 100644
  
  #if !defined(GGML_USE_MUSA)
  
-@@ -866,6 +867,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
+@@ -869,6 +870,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
          }
      }
  
@@ -58,7 +42,7 @@ index f95bacd2f3..8c7dd4fb48 100644
              Q->ne[1] * ncols2 > (Q->ne[0] <= 128 ? 8 : 16)) {
 diff --git a/ggml/src/ggml-cuda/localai-rdna35-fa.cuh b/ggml/src/ggml-cuda/localai-rdna35-fa.cuh
 new file mode 100644
-index 0000000000..bdea374eb0
+index 000000000..bdea374eb
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-rdna35-fa.cuh
 @@ -0,0 +1,16 @@
