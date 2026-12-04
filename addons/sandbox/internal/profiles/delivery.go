@@ -79,8 +79,9 @@ type Options struct {
 	// the backend has none (it then runs no profiles).
 	Cache func() (sandbox.ImageCache, error)
 	// ForgetOld is called for each old image the cache must drop, so it can
-	// clear every backend's cache folder. Nil: the active cache only.
-	ForgetOld func(ctx context.Context, ref string)
+	// clear every backend's cache folder. Nil: the active cache only. After an
+	// error the image stays pending and a later sweep calls it again.
+	ForgetOld func(ctx context.Context, ref string) error
 	// InUse returns the image references that running sandboxes use. They
 	// are not deleted while they run.
 	InUse                   func() map[string]bool

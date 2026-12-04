@@ -2,6 +2,7 @@ package ociimage
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -283,16 +284,45 @@ func Cached(ctx context.Context, cacheDir, ref string) bool {
 	return err == nil
 }
 
+// removeTree is RemoveTree; a spec replaces it to stop a deletion half way.
+var removeTree = RemoveTree
+
+// asideMark is between the key and the random end of the name of a cache folder
+// that is being deleted. No reader looks for such a name.
+const asideMark = ".deleting-"
+
 // Forget removes the cache folder of ref under cacheDir, and its lock file. A
 // folder that is not there is not an error.
+//
+// A deletion is not atomic and may take the files in any order, so Forget first
+// renames the folder aside. A deletion that fails or is interrupted then leaves
+// no entry that looks complete. The next Forget of ref removes what is left.
 func Forget(ctx context.Context, cacheDir, ref string) error {
 	digest, _, err := Resolve(ctx, ref)
 	if err != nil {
 		return err
 	}
 	key := Key(digest)
-	if err := RemoveTree(filepath.Join(cacheDir, key)); err != nil {
+	dir := filepath.Join(cacheDir, key)
+	switch err := os.Rename(dir, dir+asideMark+rand.Text()); {
+	case err == nil:
+		// The rename must be on disk before a file below it goes.
+		if err := SyncDir(cacheDir); err != nil {
+			return err
+		}
+	case !errors.Is(err, fs.ErrNotExist):
 		return err
+	}
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), key+asideMark) {
+			if err := removeTree(filepath.Join(cacheDir, e.Name())); err != nil {
+				return err
+			}
+		}
 	}
 	if err := os.Remove(filepath.Join(cacheDir, key+".lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

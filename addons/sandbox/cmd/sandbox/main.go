@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,15 +84,13 @@ func main() {
 			Cache:    sel.ImageCache,
 			// Each backend keeps its own copy of an image; a backend that
 			// was used before may still hold one.
-			ForgetOld: func(ctx context.Context, ref string) {
+			ForgetOld: func(ctx context.Context, ref string) error {
+				var errs []error
 				for _, dir := range []string{"kvm", "gvisor", "vz"} {
-					if err := ociimage.Forget(ctx, filepath.Join(s.DataDir, imagesDir, dir), ref); err != nil {
-						xlog.Warn("sandbox: cannot delete an old image", "image", ref, "backend", dir, "error", err)
-					}
+					errs = append(errs, ociimage.Forget(ctx, filepath.Join(s.DataDir, imagesDir, dir), ref))
 				}
-				if err := ociimage.Forget(ctx, filepath.Join(s.DataDir, unpackedDir, "gvisor"), ref); err != nil {
-					xlog.Warn("sandbox: cannot delete an old unpacked image", "image", ref, "error", err)
-				}
+				errs = append(errs, ociimage.Forget(ctx, filepath.Join(s.DataDir, unpackedDir, "gvisor"), ref))
+				return errors.Join(errs...)
 			},
 			InUse: func() map[string]bool {
 				if m == nil {

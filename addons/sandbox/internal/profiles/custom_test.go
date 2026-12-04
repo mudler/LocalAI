@@ -392,10 +392,10 @@ func TestAnImageThatIsBeingDeletedIsWaitedFor(t *testing.T) {
 	old := overlay("base1", "custom1")
 	deleting, finish := make(chan struct{}), make(chan struct{})
 	d := newDelivery(t, h.c, profiles.Images{"base": ref("base1")}, func(o *profiles.Options) {
-		o.ForgetOld = func(ctx context.Context, image string) {
+		o.ForgetOld = func(ctx context.Context, image string) error {
 			close(deleting)
 			<-finish
-			_ = h.c.ForgetImage(ctx, image)
+			return h.c.ForgetImage(ctx, image)
 		}
 	})
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
@@ -505,9 +505,10 @@ func TestSyncLaterTakesTheDefinitionsBeforeItDeletes(t *testing.T) {
 	entered, gate := make(chan context.Context, 1), make(chan struct{})
 	images := profiles.Images{"base": ref("base1")}
 	d := newDelivery(t, h.c, images, func(o *profiles.Options) {
-		o.ForgetOld = func(ctx context.Context, _ string) {
+		o.ForgetOld = func(ctx context.Context, _ string) error {
 			entered <- ctx
 			<-gate
+			return nil
 		}
 	})
 	d.Sync(context.Background(), selected(custom("tools", "custom1")))
@@ -540,4 +541,51 @@ func TestSyncLaterTakesTheDefinitionsBeforeItDeletes(t *testing.T) {
 	var c profiles.Choice
 	g.Eventually(resolved).Should(Receive(&c))
 	g.Expect(c.Fallback).To(BeFalse())
+}
+
+func TestAFailedDeletionStaysPending(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	images := profiles.Images{"base": ref("base1")}
+	var o profiles.Options
+	d := newDelivery(t, h.c, images, func(opts *profiles.Options) { o = *opts })
+	old := overlay("base1", "custom1")
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	ran(t, d, "tools")
+	h.c.forgetErr = errors.New("input/output error")
+	d.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(h.c.forgot).To(BeEmpty())
+
+	// A restart keeps it pending, and the next sweep deletes it.
+	again, err := profiles.New(o)
+	g.Expect(err).ToNot(HaveOccurred())
+	h.c.forgetErr = nil
+	again.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(h.c.forgot).To(Equal([]string{old}))
+	again.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(h.c.forgot).To(HaveLen(1), "it is no longer pending")
+}
+
+func TestAnInterruptedDeletionIsRetriedAfterARestart(t *testing.T) {
+	g := NewWithT(t)
+	h := newHost()
+	var o profiles.Options
+	d := newDelivery(t, h.c, profiles.Images{"base": ref("base1")}, func(opts *profiles.Options) { o = *opts })
+	d.Sync(context.Background(), selected(custom("tools", "custom1")))
+	ran(t, d, "tools")
+	stopped := make(chan struct{})
+	h.c.forgetGate, h.c.forgetEntered = stopped, make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() { defer close(done); d.Sync(context.Background(), &contract.CustomProfiles{}) }()
+	defer func() { close(stopped); <-done }()
+
+	g.Eventually(h.c.forgetEntered).Should(Receive())
+
+	// The first process never finishes: a second one reads what it saved.
+	next := newCache()
+	o.Cache = func() (sandbox.ImageCache, error) { return next, nil }
+	again, err := profiles.New(o)
+	g.Expect(err).ToNot(HaveOccurred())
+	again.Sync(context.Background(), &contract.CustomProfiles{})
+	g.Expect(next.forgot).To(Equal([]string{overlay("base1", "custom1")}))
 }

@@ -25,6 +25,10 @@ type fakeCache struct {
 	forgot  []string
 	failing map[string]error
 	gate    map[string]chan struct{} // a pull waits for its gate to close
+	// forgetErr fails every deletion; forgetGate holds it until closed.
+	forgetErr     error
+	forgetGate    chan struct{}
+	forgetEntered chan struct{} // gets one value when a held deletion starts
 }
 
 func newCache() *fakeCache {
@@ -57,7 +61,17 @@ func (f *fakeCache) PrepareImage(ctx context.Context, ref string) error {
 
 func (f *fakeCache) ForgetImage(_ context.Context, ref string) error {
 	f.mu.Lock()
+	g, entered := f.forgetGate, f.forgetEntered
+	f.mu.Unlock()
+	if g != nil {
+		entered <- struct{}{}
+		<-g
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.forgetErr != nil {
+		return f.forgetErr
+	}
 	delete(f.cached, ref)
 	f.forgot = append(f.forgot, ref)
 	return nil

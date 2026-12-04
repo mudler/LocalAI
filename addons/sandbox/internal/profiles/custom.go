@@ -241,39 +241,66 @@ func (d *Delivery) sweep(ctx context.Context, cache sandbox.ImageCache) {
 	canForget := d.o.ForgetOld != nil || cache != nil
 	drop := map[string]string{} // cache key to the reference to delete
 	for id, r := range d.rec {
+		// A reference stays pending until its entry is deleted, so that a
+		// deletion that fails or is interrupted is tried again.
 		var keep []string
 		for _, old := range r.Pending {
 			key := cacheKey(old)
 			switch {
 			case held[key]: // its holder marks it again when it lets go
 			case drop[key] != "": // the same entry
+				keep = append(keep, old)
 			case !canForget || wanted[key] || inUse[key] || pulling[key] || d.claims[key] > 0 || d.forgetting[key] != nil:
 				keep = append(keep, old)
 			default:
+				keep = append(keep, old)
 				drop[key] = old
 				d.forgetting[key] = make(chan struct{})
 			}
 		}
 		r.Pending = keep
-		d.rec[id] = r
-		if r.Custom == nil && r.Current == "" && r.Previous == "" && len(r.Pending) == 0 {
-			delete(d.rec, id)
-		}
+		d.putLocked(id, r)
 	}
 	d.saveLocked()
 	d.mu.Unlock()
-	// The entries to delete are no longer pending: a caller that stops (a
-	// cancelled turn) must not leave their images behind for good.
+	// A caller that stops (a cancelled turn) must not stop the deletions half
+	// way.
 	ctx = context.WithoutCancel(ctx)
 	for key, old := range drop {
+		var err error
 		if d.o.ForgetOld != nil {
-			d.o.ForgetOld(ctx, old)
-		} else if err := cache.ForgetImage(ctx, old); err != nil {
-			xlog.Warn("sandbox: cannot delete an old image", "image", old, "error", err)
+			err = d.o.ForgetOld(ctx, old)
+		} else {
+			err = cache.ForgetImage(ctx, old)
+		}
+		if err != nil {
+			xlog.Warn("sandbox: cannot delete an old image, will try again", "image", old, "error", err)
 		}
 		d.mu.Lock()
+		if err == nil {
+			d.forgotLocked(key)
+		}
 		close(d.forgetting[key])
 		delete(d.forgetting, key)
 		d.mu.Unlock()
 	}
+}
+
+// putLocked stores the record of id, or removes it when it says nothing.
+func (d *Delivery) putLocked(id string, r record) {
+	if r.Custom == nil && r.Current == "" && r.Previous == "" && len(r.Pending) == 0 {
+		delete(d.rec, id)
+		return
+	}
+	d.rec[id] = r
+}
+
+// forgotLocked takes the references of a deleted cache entry off the pending
+// lists and saves the record.
+func (d *Delivery) forgotLocked(key string) {
+	for id, r := range d.rec {
+		r.Pending = slices.DeleteFunc(slices.Clone(r.Pending), func(ref string) bool { return cacheKey(ref) == key })
+		d.putLocked(id, r)
+	}
+	d.saveLocked()
 }
