@@ -17,6 +17,8 @@
       # not live under any of these prefixes, so it still triggers a full run.
       # See .agents/ci-caching.md.
       paths-ignore:
+        - 'core/http/react-ui/e2e/*.spec.js'
+        - 'addons/sandbox/images/guest/python-requirements.txt'
         - 'gallery/**'
         - 'docs/**'
         - 'examples/**'

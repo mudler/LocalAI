@@ -198,12 +198,12 @@ Two properties this relies on:
 
 The same reasoning applies to master pushes, and the volume is larger there: on 2026-07-30, **12 of the 23 queued `image.yml` runs** were commits like "add 1 new model to gallery" or a docs fix, each rebuilding all 18 container images.
 
-`image.yml` now has a `changes` job that decides once whether the push can affect any image; the other 11 jobs carry `needs: changes` plus an `if:` on its output. Verified against the shipped `Dockerfile`: the final stage copies only `entrypoint.sh`, `healthcheck.sh` and the `local-ai` binary, there is no `go:embed` of `gallery/` or `docs/`, and the gallery is fetched at runtime from `https://index.localai.io/models` (a caching mirror of `gallery/index.yaml` on master, with `github:mudler/LocalAI/gallery/index.yaml@master` as the fallback mirror). A gallery-only commit therefore produces byte-identical images, and the gallery change reaches users over the network immediately whether or not an image is rebuilt.
-
-Two properties to preserve if you touch it:
-
-- **It is a job gate, not `paths-ignore`.** `paths-ignore` on `push` also applies to tag pushes, and a tag created on an existing commit carries an empty commits list, which would silently skip the release image build. The gate short-circuits to "build" for `refs/tags/*`, and for any push whose base commit is missing, zero, or unresolvable.
-- **The merge jobs must name the gate explicitly.** They use `if: ${{ !cancelled() && ... }}`, and `!cancelled()` is true when a dependency is *skipped*, so without the extra condition they would run and try to merge manifest lists for images that were never built.
+`image.yml` checks the complete local git diff before calling `image_publish.yml`.
+Gallery data is fetched at runtime; docs, examples, Markdown, browser specs,
+backend Python requirement lists and the Sandbox guest requirement list do not
+feed the root image. Tags and unknown or empty diffs still build. Only the
+publish job takes the master concurrency lock: a no-build decision must never
+cancel a running publish or replace a pending one.
 
 ## The `DEPS_REFRESH` cache-buster (Python backends)
 
@@ -332,9 +332,11 @@ concurrency:
 - Tag pushes and `release` events group by SHA, and PRs by number, so they never join the master group.
 - The publish and promote jobs have their own job-level groups with `cancel-in-progress: false`, which stay as they are.
 
-### Image workflows are deliberately not cancelled
+### Image publish concurrency
 
-`image.yml` and `backend.yml` keep the per-SHA group. Both decide what to build from the diff of one push (`event.before` to `sha`): the `changes` job in `image.yml`, `scripts/changed-backends.js` in `backend.yml`. If a queued run were replaced by a newer one, the newer run would only see its own diff. A code commit followed by a gallery-only commit would then build nothing. Do not add a pending-replacement group to them until the diff base is the last commit that was actually built.
+Root image builds publish the whole matrix, so a newer **build** on master can
+supersede an older one. Take the lock after `changes`, never on workflow entry.
+Backend builds select a partial matrix from each push and keep per-SHA groups.
 
 ## Self-warming, no separate populator
 

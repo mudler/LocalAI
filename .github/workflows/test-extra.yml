@@ -12,11 +12,16 @@ on:
     # No backend test reads these paths, so a pull request confined to them
     # has nothing to test.
     paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
       - 'docs/**'
       - 'website/**'
       - 'examples/**'
       - '**/*.md'
   push:
+    paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
     branches:
       - master
     tags:
