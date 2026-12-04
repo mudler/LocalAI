@@ -596,12 +596,16 @@ export const chatHostExecApi = {
 
 // The network of a chat's isolated commands: its preset, rules and cards, for
 // the chat's owner; the settings and the audit, for administrators.
+const destinationDenialPath = (chat, host, port, provider) =>
+  `/api/chats/${enc2(chat)}/egress/destination-denials/${enc2(host)}/${enc2(String(port))}?provider=${enc2(provider)}`
+
 export const chatEgressApi = {
   get: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/egress`),
   draft: (model, agentId) => fetchJSON(`/api/chats/draft/egress${draftQuery(model, agentId)}`),
   setPreset: (chat, preset) => fetchJSON(`/api/chats/${enc2(chat)}/egress`, { method: 'PUT', body: JSON.stringify({ preset }) }),
-  denyDestination: (chat, host, port) => fetchJSON(`/api/chats/${enc2(chat)}/egress/destination-denials/${enc2(host)}/${enc2(String(port))}`, { method: 'PUT' }),
-  deleteRule: (chat, host, port, destination = false) => fetchJSON(`/api/chats/${enc2(chat)}/egress/${destination ? 'destination-denials' : 'rules'}/${enc2(host)}/${enc2(String(port))}`, { method: 'DELETE' }),
+  denyDestination: (chat, host, port, provider) => fetchJSON(destinationDenialPath(chat, host, port, provider), { method: 'PUT' }),
+  removeDestinationDenial: (chat, host, port, provider) => fetchJSON(destinationDenialPath(chat, host, port, provider), { method: 'DELETE' }),
+  deleteRule: (chat, host, port) => fetchJSON(`/api/chats/${enc2(chat)}/egress/rules/${enc2(host)}/${enc2(String(port))}`, { method: 'DELETE' }),
   consent: (chat, id, decision) => fetchJSON(`/api/chats/${enc2(chat)}/egress/consent`, { method: 'POST', body: JSON.stringify({ id, decision }) }),
   admin: () => fetchJSON('/api/chats/admin/egress'),
   events: (params = {}) => fetchJSON(`/api/chats/admin/egress/events${q(params)}`),

@@ -8,7 +8,7 @@ import { createHostSettingsClient } from '../../utils/hostSettingsClient'
 import { createAddonsApi } from '../../utils/addonsApi'
 import { apiUrl } from '../../utils/basePath'
 import { useHostSettings } from '../../hooks/useHostSettings'
-import { controlsOf } from '../../addons/hostControls'
+import { controlsOf, DESTINATION_GRANTS, exactDestinationProvider } from '../../addons/hostControls'
 import { HOST_CONTROLS } from '../../addons/hostControlComponents'
 import '../../pages/settings.css'
 
@@ -19,11 +19,26 @@ import '../../pages/settings.css'
 // the host draws for it.
 const ownerClient = createHostSettingsClient({ api: createAddonsApi({ base: apiUrl }) })
 
+// Form fields (including the pending diff) see only the selected provider's text.
+function forProvider(policy, provider) {
+  if (!policy) return policy
+  const grants = policy[DESTINATION_GRANTS] || {}
+  return { ...policy, [DESTINATION_GRANTS]: provider && Object.hasOwn(grants, provider) ? grants[provider] : '' }
+}
+
 export default function HostControlsForm({ app, client = ownerClient }) {
   const ids = controlsOf(app)
   const owner = useHostSettings(client, app?.id)
-  const { draft: settings, snapshot, error, busy: saving } = owner
-  const initial = snapshot?.policy
+  const { draft, snapshot, error, busy: saving } = owner
+  const provider = exactDestinationProvider(app)
+  const initial = useMemo(() => forProvider(snapshot?.policy, provider), [snapshot, provider])
+  const settings = useMemo(() => forProvider(draft, provider), [draft, provider])
+  function edit(next) {
+    const grants = { ...draft[DESTINATION_GRANTS] }
+    if (provider && next[DESTINATION_GRANTS]) grants[provider] = next[DESTINATION_GRANTS]
+    else if (provider) delete grants[provider]
+    owner.setDraft({ ...next, [DESTINATION_GRANTS]: grants })
+  }
   const [showDiff, setShowDiff] = useState(false)
   const changes = useMemo(() => pendingChanges(initial, settings), [initial, settings])
   const visible = useMemo(() => visibleChanges(changes), [changes])
@@ -45,13 +60,14 @@ export default function HostControlsForm({ app, client = ownerClient }) {
       <fieldset disabled={saving || owner.uncertain}>
         {ids.map(id => {
           const Block = HOST_CONTROLS[id]?.settings
-          return Block ? <Suspense key={id} fallback={<SkeletonRows rows={2} />}><Block app={app} settings={settings} initial={initial} onChange={owner.setDraft} pending={pending} /></Suspense> : null
+          return Block ? <Suspense key={id} fallback={<SkeletonRows rows={2} />}><Block app={app} settings={settings} initial={initial} onChange={edit} pending={pending} /></Suspense> : null
         })}
       </fieldset>
       {dirty && <PendingBar changes={visible} checks={blocked ? [...checks, { level: 'error', text: 'Reconcile with the owner before saving.' }] : checks}
         saving={saving} showDiff={showDiff} onToggleDiff={() => setShowDiff(v => !v)}
         onApply={() => {
           const patch = payloadFor(changes, settings)
+          if (Object.hasOwn(patch, DESTINATION_GRANTS)) patch[DESTINATION_GRANTS] = draft[DESTINATION_GRANTS]
           // The phrase stays in the patch: the owner checks it too, so a
           // direct admin API call cannot skip the confirmation.
           if (patch.chats_tool_providers) {

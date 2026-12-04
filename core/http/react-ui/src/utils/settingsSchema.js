@@ -331,7 +331,7 @@ export const FIELDS = [
     desc: 'Exact host names added to the package registries list, comma separated, for example an internal mirror. They count as registries, so they need a chat on the Custom choice (HTTPS only), and chats see them in their Custom list. To allow a host for any request, use Always allowed hosts. No patterns.',
     placeholder: 'pypi.mirror.example.org', default: '', apply: 'live' },
   { key: 'chats_egress_allowed_destinations', group: 'tools', kind: 'text', label: 'Allowed destinations',
-    desc: 'Enter each exact domain name followed by a colon and a TCP port from 1 to 65535. Separate entries with commas. Use the ASCII form (punycode) for international names. Each entry allows connections through the proxy to that host and port, not just a particular operation. Leave empty to keep the usual network rules.',
+    desc: 'Enter each exact domain name followed by a colon and a TCP port from 1 to 65535. Separate entries with commas. Use the ASCII form (punycode) for international names. Each entry lets this provider connect through the proxy to that host and port, not just a particular operation. Leave empty to keep the usual network rules.',
     placeholder: 'git.example.org:22, api.example.org:8443', default: '', apply: 'live' },
   { key: 'chats_egress_allowed_hosts', group: 'tools', was: 'chats', kind: 'hosts', max: 64, label: 'Always allowed hosts',
     desc: 'Exact hosts, *.domain (descendants only, not the apex), or * (public destinations only), optionally with :port. Wildcards obey the network ceiling, allowed ports and private-address guard even when private access is enabled. Extra package registries still require exact names. Chats on the Custom choice see this list. The owner validates every change.',

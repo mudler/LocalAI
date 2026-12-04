@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import Button from '../ui/Button'
 import { useAuth } from '../../context/AuthContext'
 import { AdminHint, CardAnswerButtons } from './NetworkConsentCard'
-import { askedAboveLimit, cardAnswers, ceilingKind, cardStateKey, customDomains, hostPort, ruleKey, networkMode, presetChoices, presetLabel, sortedCards } from '../../utils/chatEgress'
+import { askedAboveLimit, canBlockDestination, cardAnswers, ceilingKind, cardStateKey, customDomains, hostPort, ruleKey, networkMode, presetChoices, presetLabel, sortedCards } from '../../utils/chatEgress'
 import { addonSettingsAddress, NETWORK_SECTION } from '../../utils/addonSettings'
 import './network.css'
 
@@ -100,8 +100,8 @@ function NetworkPanel({ egress }) {
             {hosts.map(h => (
               <li key={h} className="chat-network__item" data-testid="chat-network-allowed-host">
                 <code className="chat-network__host">{h}</code>
-                {!egress.draft && egress.allowed_destinations?.includes(h) && !egress.rules.some(r => r.destination_deny && hostPort(r) === h) && (
-                  <Button size="sm" variant="ghost" onClick={() => egress.denyDestination(...h.split(':'))}>{t('egress.denyDestination', { host: h })}</Button>
+                {canBlockDestination(egress, h) && (
+                  <Button size="sm" variant="ghost" onClick={() => egress.denyDestination(addon, ...h.split(':'))}>{t('egress.denyDestination', { host: h })}</Button>
                 )}
               </li>
             ))}
@@ -120,9 +120,10 @@ function NetworkPanel({ egress }) {
               <code className="chat-network__host">{hostPort(r)}</code>
               <span className="chat-network__state">
                 {t(r.destination_deny ? 'egress.ruleSandboxDeny' : r.allow ? 'egress.ruleAllow' : 'egress.ruleDeny')}
+                {r.destination_deny && r.provider && <> · {r.provider}</>}
                 {r.above_limit && <> · {t('egress.aboveLimit')}</>}
               </span>
-              <Button size="sm" variant="ghost" onClick={() => egress.removeRule(r)} aria-label={t(r.destination_deny ? 'egress.removeSandboxLabel' : 'egress.removeLabel', { host: hostPort(r) })}>
+              <Button size="sm" variant="ghost" disabled={r.destination_deny && !r.provider} onClick={() => egress.removeRule(r)} aria-label={t(r.destination_deny ? 'egress.removeSandboxLabel' : 'egress.removeLabel', { host: r.destination_deny && r.provider ? `${hostPort(r)} (${r.provider})` : hostPort(r) })}>
                 {t('egress.remove')}
               </Button>
             </li>

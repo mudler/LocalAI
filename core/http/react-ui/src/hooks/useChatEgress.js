@@ -45,11 +45,11 @@ export function useChatEgress(chatId, tick, draft = null) {
     }
   }, [chatId])
 
-  const denyDestination = useCallback(async (host, port) => {
-    if (!chatId) return
+  const denyDestination = useCallback(async (provider, host, port) => {
+    if (!chatId || !provider) return
     setError('')
     try {
-      await chatEgressApi.denyDestination(chatId, host, port)
+      await chatEgressApi.denyDestination(chatId, host, port, provider)
       setOwn(n => n + 1)
     } catch (e) { setError(e.message || 'error') }
   }, [chatId])
@@ -57,7 +57,10 @@ export function useChatEgress(chatId, tick, draft = null) {
   const removeRule = useCallback(async rule => {
     setError('')
     try {
-      await chatEgressApi.deleteRule(chatId, rule.host, rule.port, !!rule.destination_deny)
+      if (rule.destination_deny) {
+        if (!rule.provider) return
+        await chatEgressApi.removeDestinationDenial(chatId, rule.host, rule.port, rule.provider)
+      } else await chatEgressApi.deleteRule(chatId, rule.host, rule.port)
       setState(s => ({ ...s, rules: s.rules.filter(r => ruleKey(r) !== ruleKey(rule)) }))
     } catch (e) {
       setError(e.message || 'error')

@@ -42,8 +42,9 @@ test('allowed destinations are optional on old owners and bounded on reads', asy
   const key = 'chats_egress_allowed_destinations'
   const read = policy => createHostSettingsClient({ api: createAddonsApi({ fetch: async () => reply(dto(2, policy)) }) }).read()
   assert.equal((await read({})).policy[key], undefined)
-  assert.equal((await read({ [key]: 'git.example:22' })).policy[key], 'git.example:22')
-  for (const bad of [false, null, [], 'x'.repeat(8193)]) await assert.rejects(read({ [key]: bad }))
+  const grants = { runner: 'git.example:22', other: 'mirror.example:443' }
+  assert.deepEqual((await read({ [key]: grants })).policy[key], grants)
+  for (const bad of [false, null, [], 'git.example:22', { runner: [] }, { runner: '' }, { 'not an id': 'host:1' }, { runner: 'x'.repeat(8187) }]) await assert.rejects(read({ [key]: bad }))
 })
 
 test('owner client reads a preparation opt-in without accepting arbitrary policy fields', async () => {
@@ -234,7 +235,7 @@ test('mounted HostControlsForm asks for the private access phrase and sends it t
     } }) })
     root = createRoot(document.getElementById('root'))
     await act(async () => {
-      root.render(React.createElement(HostControlsForm, { app: { id: 'sandbox', ui: { controls: ['network-policy'] } }, client }))
+      root.render(React.createElement(HostControlsForm, { app: { id: 'runner', network: { exactDestinations: true }, ui: { controls: ['network-policy'] } }, client }))
     })
     const toggle = document.querySelector('[data-testid="settings-egress-private-switch"]')
     assert.ok(document.querySelector('[data-field="chats_egress_allowed_destinations"] input'))
@@ -284,11 +285,12 @@ async function providerRender() {
       if (id.endsWith('/UnsavedChangesGuard')) return 'export default function Guard() { return null }'
       // The English words of the admin namespace for the add-on update switch; every other key stays its own name.
       if (id.endsWith('react-i18next')) return `const en = ${JSON.stringify(adminEnglish)}; const find = key => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), en); const fill = (text, opts) => Object.keys(opts || {}).reduce((out, name) => out.split('{{' + name + '}}').join(String(opts[name])), text); export const useTranslation = () => ({ t: (key, opts) => { const text = key.startsWith('settings.') ? find(key) : undefined; return typeof text === 'string' ? fill(text, opts) : key }, i18n: { language: "en" } })`
-      return 'export const chatBuiltinToolsApi = { list: () => globalThis.providerCatalog() }; export const chatConnectorsApi = { kinds: () => globalThis.connectorKinds() }; export const settingsApi = { get: () => fetch("/api/settings"), save: () => fetch("/api/settings") }'
+      return 'export const chatEgressApi = { admin: async () => ({}) }; export const chatBuiltinToolsApi = { list: () => globalThis.providerCatalog() }; export const chatConnectorsApi = { kinds: () => globalThis.connectorKinds() }; export const settingsApi = { get: () => fetch("/api/settings"), save: () => fetch("/api/settings") }'
     },
   }] })
   const { default: Form } = await server.ssrLoadModule('/src/components/hostcontrols/HostControlsForm.jsx')
   await server.ssrLoadModule('/src/components/hostcontrols/ToolProvidersSettings.jsx')
+  await server.ssrLoadModule('/src/components/hostcontrols/NetworkPolicySettings.jsx')
   const { default: Skills } = await server.ssrLoadModule('/src/components/addons/AddonSkills.jsx')
   const { default: Upgrades } = await server.ssrLoadModule('/src/components/settings/AddonUpgradeSettings.jsx')
   const { default: ConnectorFiles } = await server.ssrLoadModule('/src/components/settings/ConnectorFilesSettings.jsx')
@@ -335,6 +337,44 @@ test('mounted skill switches use owner pins, preserve other pins, and read fresh
     assert.match(document.body.textContent, /revision 9/)
     assert.deepEqual(wire.forbidden, [])
   } finally { await h.close(); wire.close() }
+})
+
+test('exact destinations: only an eligible provider edits its grants; a conflict rebases onto the latest full map', async () => {
+  const h = await providerRender()
+  const key = 'chats_egress_allowed_destinations'
+  let revision = 3, grants = { runner: 'git.example:22', other: 'old.example:443' }
+  const writes = []
+  const client = createHostSettingsClient({ api: { dispatch: async request => {
+    if (request.action === 'host-settings-update') {
+      writes.push(request.args)
+      if (request.args.expectedRevision !== revision) return { error: 'revision_conflict' }
+      grants = request.args.patch[key]; revision++
+    }
+    return { data: dto(revision, { [key]: grants }) }
+  } } })
+  const render = (id, network, controls = ['network-policy']) => h.render(h.Form, { app: { id, network, ui: { controls } }, client })
+  const input = () => document.querySelector(`[data-field="${key}"] input`)
+  const change = value => act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input(), value)
+    input().dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  try {
+    await render('sandbox', undefined); assert.equal(input(), null)
+    await render('runner', { exactDestinations: false }); assert.equal(input(), null)
+    await render('runner', { exactDestinations: true }, []); assert.equal(input(), null)
+    await render('runner', { exactDestinations: true }); assert.equal(input().value, grants.runner)
+    await change('next.example:22')
+    grants = { ...grants, other: 'new.example:80' }; revision++
+    await act(async () => buttonNamed('Apply').click())
+    assert.deepEqual(writes[0], { expectedRevision: 3, patch: { [key]: { runner: 'next.example:22', other: 'old.example:443' } } })
+    assert.equal(buttonNamed('Apply').disabled, true)
+    await act(async () => buttonNamed('Reload and rebase edits').click())
+    assert.equal(input().value, 'next.example:22')
+    await act(async () => buttonNamed('Apply').click())
+    assert.deepEqual(writes[1], { expectedRevision: 4, patch: { [key]: { runner: 'next.example:22', other: 'new.example:80' } } })
+    await change(''); await act(async () => buttonNamed('Apply').click())
+    assert.deepEqual(writes[2], { expectedRevision: 5, patch: { [key]: { other: 'new.example:80' } } })
+  } finally { await h.close() }
 })
 
 test('mounted provider form sends per-key clear and never submits native runtime settings', async () => {

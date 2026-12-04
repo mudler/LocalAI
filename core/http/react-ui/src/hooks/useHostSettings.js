@@ -21,15 +21,17 @@ export function useHostSettings(client, scope) {
       if (sequence.current !== id) return
       setState(s => {
         const edits = preserve && s.snapshot ? Object.fromEntries(Object.entries(s.draft).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(s.snapshot.policy[k]))) : {}
-        if (edits.chats_tool_providers) {
-          const before = s.snapshot.policy.chats_tool_providers, after = edits.chats_tool_providers
-          const merged = { ...snapshot.policy.chats_tool_providers }
+        // Rebase only locally edited entries, never a stale whole map.
+        for (const field of ['chats_tool_providers', 'chats_egress_allowed_destinations']) {
+          if (!edits[field]) continue
+          const before = s.snapshot.policy[field] || {}, after = edits[field]
+          const merged = { ...snapshot.policy[field] }
           for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-            if (before[key] === after[key]) continue
+            if (Object.hasOwn(before, key) === Object.hasOwn(after, key) && before[key] === after[key]) continue
             if (Object.hasOwn(after, key)) merged[key] = after[key]
             else delete merged[key]
           }
-          edits.chats_tool_providers = merged
+          edits[field] = merged
         }
         return { snapshot, draft: { ...snapshot.policy, ...edits }, error: pending.current ? new Error('Write outcome is uncertain. Retry the same operation, or discard after reviewing owner state.') : null, busy: false }
       })

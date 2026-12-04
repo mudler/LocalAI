@@ -12,6 +12,7 @@ import { usable } from './registryState.js'
 
 export const HOST_CONTROL_IDS = Object.freeze(['network-policy', 'tool-providers', 'sandbox-profiles'])
 
+export const DESTINATION_GRANTS = 'chats_egress_allowed_destinations'
 export const NETWORK_POLICY = 'network-policy'
 export const TOOL_PROVIDERS = 'tool-providers'
 export const SANDBOX_PROFILES = 'sandbox-profiles'
@@ -20,7 +21,7 @@ export const SANDBOX_PROFILES = 'sandbox-profiles'
 // in order. The Settings page does not draw the ones the control owns.
 export const NETWORK_POLICY_FIELDS = Object.freeze([
   'chats_egress_ceiling', 'chats_egress_default', 'chats_egress_ports',
-  'chats_egress_extra_registries', 'chats_egress_allowed_hosts', 'chats_egress_allowed_destinations', 'chats_egress_audit_days',
+  'chats_egress_extra_registries', 'chats_egress_allowed_hosts', DESTINATION_GRANTS, 'chats_egress_audit_days',
 ])
 
 // The retention also keeps the audit of the commands run on this machine,
@@ -40,6 +41,10 @@ export function controlsOf(app) {
 }
 
 export function hasControl(app, id) { return controlsOf(app).includes(id) }
+
+export function exactDestinationProvider(app) {
+  return hasControl(app, NETWORK_POLICY) && app.network?.exactDestinations === true ? app.id : ''
+}
 
 // Only an explicit declaration warrants a restriction notice. Older servers
 // omit requestedControls; absence alone says nothing about network policy.
