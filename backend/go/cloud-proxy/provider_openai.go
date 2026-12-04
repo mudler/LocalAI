@@ -36,6 +36,13 @@ type openAIRequest struct {
 	PresencePenalty  *float64        `json:"presence_penalty,omitempty"`
 	Tools            json.RawMessage `json:"tools,omitempty"`
 	ToolChoice       json.RawMessage `json:"tool_choice,omitempty"`
+	// StreamOptions asks for the usage frame. OpenAI sends no usage on a
+	// stream unless include_usage is set.
+	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"`
+}
+
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type openAIMessage struct {
@@ -121,6 +128,23 @@ type openAIResponseMessage struct {
 	Role      string           `json:"role"`
 	Content   openAIContent    `json:"content"`
 	ToolCalls []openAIToolCall `json:"tool_calls,omitempty"`
+	openAIReasoningFields
+}
+
+// openAIReasoningFields are the separate reasoning fields of a message or
+// delta. DeepSeek, vLLM and llama.cpp send reasoning_content; vLLM (newer
+// releases), Groq and OpenRouter send reasoning.
+type openAIReasoningFields struct {
+	ReasoningContent string `json:"reasoning_content,omitempty"`
+	Reasoning        string `json:"reasoning,omitempty"`
+}
+
+// text returns the reasoning carried in the separate fields.
+func (r openAIReasoningFields) text() string {
+	if r.ReasoningContent != "" {
+		return r.ReasoningContent
+	}
+	return r.Reasoning
 }
 
 type openAIChoice struct {
@@ -141,6 +165,7 @@ type openAIStreamChoice struct {
 		Content   openAIContent    `json:"content"`
 		Role      string           `json:"role,omitempty"`
 		ToolCalls []openAIToolCall `json:"tool_calls,omitempty"`
+		openAIReasoningFields
 	} `json:"delta"`
 	FinishReason string `json:"finish_reason,omitempty"`
 }
@@ -172,6 +197,9 @@ func buildOpenAIRequest(opts *pb.PredictOptions, cfg *proxyConfig, stream bool) 
 	// temperature as deprecated, and clients typically send only default
 	// sampling values rather than user intent — let the upstream apply its
 	// own defaults.
+	if stream {
+		req.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
+	}
 	if n := opts.GetTokens(); n > 0 {
 		req.MaxTokens = &n
 	}
@@ -358,6 +386,7 @@ func (c *CloudProxy) predictOpenAIRich(ctx context.Context, cfg *proxyConfig, op
 
 	choice := parsed.Choices[0]
 	content := choice.Message.Content
+	content.Reasoning += choice.Message.openAIReasoningFields.text()
 	reply := &pb.Reply{
 		Message: []byte(content.Text),
 	}
@@ -421,21 +450,23 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 			xlog.Debug("cloud-proxy: skip malformed SSE chunk", "error", err)
 			continue
 		}
-		// Usage frames may arrive separately from content frames when
-		// stream_options.include_usage is set; emit a usage-only Reply
-		// in that case so the consumer sees the totals.
-		if chunk.Usage != nil && len(chunk.Choices) == 0 {
+		// OpenAI sends usage in a frame of its own when
+		// stream_options.include_usage is set; Mistral, Groq and vLLM may
+		// attach it to the last frame that still has a choice. Either way
+		// the consumer gets a usage-only Reply with the totals.
+		if chunk.Usage != nil {
 			if !sendReply(ctx, results, &pb.Reply{
 				PromptTokens: int32(chunk.Usage.PromptTokens),
 				Tokens:       int32(chunk.Usage.CompletionTokens),
 			}) {
 				return ctx.Err()
 			}
-			continue
 		}
 		for _, ch := range chunk.Choices {
 			reply := &pb.Reply{}
-			if text, reasoning := ch.Delta.Content.Text, ch.Delta.Content.Reasoning; text != "" || reasoning != "" {
+			text := ch.Delta.Content.Text
+			reasoning := ch.Delta.Content.Reasoning + ch.Delta.openAIReasoningFields.text()
+			if text != "" || reasoning != "" {
 				if text != "" {
 					reply.Message = []byte(text)
 				}
