@@ -8,6 +8,8 @@ import { noWellKnown } from './home-fixtures.js'
 
 const ROW = 32
 const GAP = 2
+// A group heading: its text with the space above and below it.
+const HEADING = 34
 
 const chat = (id, title) => ({ id, title, model: 'm', kind: 'chat', created: '2026-01-01T10:00:00Z', updated: '2026-01-01T10:00:00Z' })
 
@@ -89,10 +91,36 @@ for (const collapsed of [false, true]) {
       }
     })
 
-    test('the Administration sidebar keeps the account icon on its column', async ({ page }) => {
+    test('the Administration sidebar has the same rhythm and the account icon on its column', async ({ page }) => {
       await page.goto('/app/settings')
       await expect(page.locator('.admin-header')).toBeVisible({ timeout: 15_000 })
       await page.waitForTimeout(600)
+      const seen = await page.evaluate(() => {
+        const side = document.querySelector('#app-sidebar')
+        const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, name: el.textContent.trim().slice(0, 20) } }
+        const shown = (root, sel) => [...root.querySelectorAll(sel)].filter((e) => e.getClientRects().length)
+        const groups = shown(side, '.admin-group').map((g) => shown(g, '.nav-item').map(box)).filter((rows) => rows.length)
+        // The Administration title is a row, directly above the first group.
+        const title = side.querySelector('.admin-nav__title')
+        groups[0] = [box(title), ...groups[0]]
+        return {
+          groups,
+          back: box(side.querySelector('.admin-back')),
+          headings: shown(side, '.admin-group > .sidebar-section-title').map(box),
+        }
+      })
+      for (const rows of seen.groups) {
+        rows.forEach((row, i) => {
+          expect(row.height, `${row.name} height`).toBeCloseTo(ROW, 0)
+          if (i > 0) expect(row.top - rows[i - 1].bottom, `gap before ${row.name}`).toBeCloseTo(GAP, 0)
+        })
+      }
+      expect(seen.back.height).toBeCloseTo(ROW, 0)
+      if (!collapsed) expect(seen.headings.length).toBeGreaterThanOrEqual(2)
+      for (const h of seen.headings) expect(Math.abs(h.height - HEADING), `${h.name} heading ${h.height}`).toBeLessThanOrEqual(1)
+      for (const sel of ['.sidebar-user-link', '.theme-toggle']) {
+        expect((await page.locator(sel).first().boundingBox()).height, sel).toBeCloseTo(ROW, 0)
+      }
       await expectAccountOnColumn(page)
     })
   })
