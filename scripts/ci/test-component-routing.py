@@ -55,7 +55,7 @@ class Routing(unittest.TestCase):
                           'backend.yml' if event == 'push' else 'backend_pr.yml': True,
                           'test-extra.yml': any(p in PINS for p in files)}
                 if event == 'push':
-                    checks.update({'master-dev-binary.yml': False, 'tests-aio.yml': False})
+                    checks.update({'master-dev-binary.yml': False, 'tests-aio.yml': False, 'image.yml': False})
                 else:
                     checks['image-pr.yml'] = False
                 for name, expected in checks.items():
@@ -71,15 +71,17 @@ class Routing(unittest.TestCase):
             for spec in ('addons-gallery', 'tables-ui', 'library-sources'):
                 self.assertTrue(routes('addons-tests.yml', event, [f'core/http/react-ui/e2e/{spec}.spec.js']))
 
-    def test_image_publish_lock_is_after_gate(self):
-        image = workflow('image.yml')
-        self.assertNotIn('concurrency', image)
-        self.assertEqual(image['on']['push']['tags'], ['*', '!dev-master'])
-        publish = image['jobs']['publish']
-        self.assertEqual(publish['needs'], 'changes')
-        self.assertEqual(publish['if'], "needs.changes.outputs.build == 'true'")
-        self.assertIn('concurrency', publish)
-        self.assertIn('core-image-merge', workflow(Path(publish['uses']).name)['jobs'])
+    def test_image_admission(self):
+        push = workflow('image.yml')['on']['push']
+        self.assertEqual(push['branches'], ['master'])
+        # GitHub evaluates the tag list alone on tag pushes, never paths-ignore.
+        # The real shell gate's tag short-circuit is exercised in test-image-publication-gate.py.
+        self.assertEqual(push['tags'], ['*', '!dev-master'])
+        for path in ('Dockerfile', 'core/http/react-ui/e2e/nested/agents-edit.spec.js',
+                     'backend/python/sglang/requirements.in', 'backend/python/model/nested/requirements.txt',
+                     'addons/sandbox/images/guest/Dockerfile', 'unknown/input', 'docs/guide.txt'):
+            with self.subTest(path=path):
+                self.assertTrue(routes('image.yml', 'push', SPECS + PINS + [GUEST, path]))
 
     def test_real_backend_matrix(self):
         matrix = yaml.safe_load((ROOT / '.github/backend-matrix.yml').read_text())

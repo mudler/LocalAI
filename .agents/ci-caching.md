@@ -194,16 +194,23 @@ Two properties this relies on:
 - `paths-ignore` skips a run only when **every** changed file matches, so a PR touching the gallery *and* Go code still runs everything. That is what makes the exclusion safe rather than a hole.
 - `master` carries no branch protection and no rulesets, so a skipped workflow reports no status and nothing waits on it. If required status checks are ever introduced, these four entries must be excluded from the required set or PRs will hang on "Expected — Waiting for status to be reported".
 
-### `image.yml` on master push is gated too, by a job rather than a path filter
+### Root image admission and full-diff gate
 
 The same reasoning applies to master pushes, and the volume is larger there: on 2026-07-30, **12 of the 23 queued `image.yml` runs** were commits like "add 1 new model to gallery" or a docs fix, each rebuilding all 18 container images.
 
-`image.yml` checks the complete local git diff before calling `image_publish.yml`.
-Gallery data is fetched at runtime; docs, examples, Markdown, browser specs,
-backend Python requirement lists and the Sandbox guest requirement list do not
-feed the root image. Tags and unknown or empty diffs still build. Only the
-publish job takes the master concurrency lock: a no-build decision must never
-cancel a running publish or replace a pending one.
+`image.yml` uses `push.paths-ignore` for direct browser specs, per-backend
+Python requirement lists and the Sandbox guest requirement list. A master
+push confined to those paths normally starts no workflow and cannot take the
+publish lock. Admitted runs keep the full local diff gate for gallery, docs,
+examples and Markdown. Eligible tags bypass path filtering and always build.
+
+GitHub evaluates at most 300 changed files for native path filters. If all
+300 are ignored, a mixed push can be missed; the local gate cannot recover a
+run that never started. Split large mechanical spec/pin updates from image
+changes. If a mixed master push is missed, a subsequent image-input push
+builds the whole current tree. Conversely, GitHub can admit a push without
+path filtering (diff timeout or over 1,000 commits); the local gate retains
+the original build behavior for those runs.
 
 ## The `DEPS_REFRESH` cache-buster (Python backends)
 
@@ -335,7 +342,9 @@ concurrency:
 ### Image publish concurrency
 
 Root image builds publish the whole matrix, so a newer **build** on master can
-supersede an older one. Take the lock after `changes`, never on workflow entry.
+supersede an older one. Keep the lock at workflow entry: independent `changes`
+jobs can finish out of order, so taking the lock after that job could let an
+older commit cancel a newer publish.
 Backend builds select a partial matrix from each push and keep per-SHA groups.
 
 ## Self-warming, no separate populator

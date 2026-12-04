@@ -99,15 +99,6 @@ class ImagePublicationGate(unittest.TestCase):
         self.assertEqual(output.read_text(), f"build={str(expected).lower()}\n",
                          result.stdout[-250:] + result.stderr)
 
-    def test_component_only_then_mixed(self):
-        self.change(["core/http/react-ui/e2e/agents-edit.spec.js",
-                     "backend/python/sglang/requirements-cublas12.txt",
-                     "addons/sandbox/images/guest/python-requirements.txt"])
-        self.assert_gate(False)
-        self.assert_gate(True, ref="refs/tags/v-test")
-        self.change(["backend/python/sglang/nested/requirements.txt"])
-        self.assert_gate(True)
-
     def test_rename_into_excluded_path(self):
         self.change(["core/main.go"])
         self.before = self.after
@@ -164,7 +155,7 @@ class ImagePublicationGate(unittest.TestCase):
                 self.assert_gate(True, before=before)
 
     def test_tag_push(self):
-        self.change(["docs/guide.txt"])
+        self.change(["core/http/react-ui/e2e/ui-quality.spec.js"])
         self.assert_gate(True, ref="refs/tags/v-test")
         self.assert_gate(True, before="", ref="refs/tags/v-test")
         self.assert_gate(True, before=self.after, ref="refs/tags/v-test")
