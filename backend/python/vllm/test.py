@@ -693,7 +693,11 @@ class TestReasoningSplit(unittest.TestCase):
         self.assertEqual(r, "reasoned")
         self.assertEqual(c, "")
 
-    def test_unknown_token_layout_keeps_previous_behaviour(self):
+    def test_no_token_pair_keeps_parser_verdict(self):
+        """Engine parsers expose no token pair and return content=None when the
+        completion was all reasoning. Re-emitting the raw text as content puts
+        the framing tokens on the wire when the request ends on finish=length.
+        """
         class _Bare:
             pass
         import sys, os
@@ -703,7 +707,20 @@ class TestReasoningSplit(unittest.TestCase):
             _Bare(), "raw", "prompt", "raw", None,
         )
         self.assertEqual(r, "raw")
-        self.assertEqual(c, "raw")
+        self.assertEqual(c, "")
+
+    def test_no_token_pair_keeps_parser_content(self):
+        """With a token pair absent, a parsed answer is still returned as is."""
+        class _Bare:
+            pass
+        import sys, os
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from backend import BackendServicer
+        r, c = BackendServicer._split_reasoning(
+            _Bare(), "<|message_model|>answer", "prompt", "thinking", "answer",
+        )
+        self.assertEqual(r, "thinking")
+        self.assertEqual(c, "answer")
 
 
 class TestReasoningParserConstruction(unittest.TestCase):
