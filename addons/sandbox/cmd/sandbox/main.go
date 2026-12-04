@@ -9,6 +9,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mudler/xlog"
 
@@ -126,7 +127,7 @@ func main() {
 				// profile that is new or changed.
 				deliv.Sync(ctx, r.Call.Custom)
 				c, err := deliv.Resolve(ctx, r.Call.Profile, r.Call.Pin, profiles.Caps{MemoryMiB: r.Call.MemoryMiB, DiskMiB: r.Call.DiskMiB})
-				return runner.Choice{ID: c.ID, Image: c.Image, CPUs: c.CPUs, Memory: c.Memory, Disk: c.Disk, Notice: c.Notice, Release: c.Release}, err
+				return runnerChoice(c), err
 			},
 			Prepare: func(ctx context.Context, r runner.Request) context.Context {
 				return remote.WithOperation(ctx, r.Operation)
@@ -153,4 +154,17 @@ func main() {
 		}()
 		return tools.New(m, settingsAdapter{Selector: sel, m: m, d: deliv}, hostAdmin{client}, opts...)
 	}))
+}
+
+// customStartFailed is all that a call reads when the sandbox of a custom
+// profile cannot be made: the real error can name its image.
+const customStartFailed = "the sandbox of this custom profile could not be started; an administrator can see why in the log of the Sandbox add-on"
+
+// runnerChoice is c as the runner takes it.
+func runnerChoice(c profiles.Choice) runner.Choice {
+	out := runner.Choice{ID: c.ID, Image: c.Image, CPUs: c.CPUs, Memory: c.Memory, Disk: c.Disk, Notice: c.Notice, Release: c.Release}
+	if strings.HasPrefix(c.Image, ociimage.OverlayPrefix) {
+		out.FailText = customStartFailed
+	}
+	return out
 }

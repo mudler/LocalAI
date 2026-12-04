@@ -145,3 +145,63 @@ var _ = Describe("the profile of a call", func() {
 		Expect(m.Count("")).To(BeZero())
 	})
 })
+
+// failingBackend fails every Create with an error that names the image.
+type failingBackend struct {
+	sandbox.Backend
+	err error
+}
+
+func (b *failingBackend) Create(_ context.Context, s sandbox.Spec) (sandbox.Sandbox, error) {
+	if b.err != nil {
+		return nil, b.err
+	}
+	return nil, fmt.Errorf("unpack %s: no space left", s.Image)
+}
+
+var _ = Describe("a sandbox that cannot be made", func() {
+	const image = "overlay:reg/base@sha256:1|registry.internal/team@sha256:2"
+	var (
+		backend *failingBackend
+		choice  runner.Choice
+		m       *runner.Manager
+		req     runner.Request
+	)
+	BeforeEach(func() {
+		r := newScopedRig(workspace.ModeWrite)
+		backend = &failingBackend{Backend: sbtest.NewFakeBackend(GinkgoT().TempDir())}
+		choice = runner.Choice{ID: "tools", Image: image, FailText: "the fixed text"}
+		req = runner.Request{User: alice.Principal, Conversation: alice.ChatID, Operation: "f1", Tool: "bash",
+			Args: json.RawMessage(`{"command":"true"}`)}
+		var err error
+		m, err = runner.New(runner.Options{
+			Backend: func() (sandbox.Backend, error) { return backend, nil },
+			Store:   r.st, Actor: r.actor, View: r.view,
+			Profile: func(context.Context, runner.Request) (runner.Choice, error) { return choice, nil },
+		})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = m.Close(context.Background()) })
+	})
+
+	It("answers a call and a job with the fixed text of the choice", func() {
+		out, err := m.Run(context.Background(), req)
+		Expect(out).To(BeEmpty())
+		Expect(err).To(MatchError("the fixed text"))
+		_, err = m.StartJob(context.Background(), req, func(sandbox.Sandbox) (runner.EndFunc, error) {
+			Fail("no sandbox to launch in")
+			return nil, nil
+		})
+		Expect(err).To(MatchError("the fixed text"))
+	})
+
+	It("keeps the error when the choice has no fixed text", func() {
+		choice.FailText = ""
+		_, err := m.Run(context.Background(), req)
+		Expect(err).To(MatchError(ContainSubstring("no space left")))
+	})
+
+	It("still says that there is no sandbox", func() {
+		backend.err = fmt.Errorf("%w: %s", runner.ErrNoSandbox, image)
+		Expect(m.Run(context.Background(), req)).To(Equal(runner.NoSandboxText))
+	})
+})

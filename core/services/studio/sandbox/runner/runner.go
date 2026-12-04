@@ -135,6 +135,10 @@ type Choice struct {
 	// Release, when set, is called when the manager is done making the call's
 	// sandbox: by then ImagesInUse counts the image, or nothing runs it.
 	Release func()
+	// FailText, when set, is all the caller reads when the sandbox cannot be
+	// made: the real error is only logged. Set it when that error can name
+	// something that a model or a person must not read, such as an image.
+	FailText string
 }
 
 // Manager runs the tool calls in their sandboxes.
@@ -524,6 +528,9 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 	}
 	sb, err := b.Create(ctx, spec)
 	if err != nil {
+		if ch != nil && ch.FailText != "" {
+			return hidden(ctx, ch, err)
+		}
 		return err
 	}
 	e.sb, e.hasBuilt, e.mounts, e.actor = sb, true, v.Mounts, a
@@ -533,6 +540,20 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 		m.mu.Unlock()
 	}
 	return nil
+}
+
+// hidden logs why the sandbox of ch could not be made and returns an error
+// that says only ch.FailText. It does not wrap err, so no caller can print it.
+// The errors that callers act on keep their identity.
+func hidden(ctx context.Context, ch *Choice, err error) error {
+	xlog.Warn("sandbox: cannot make a sandbox", "profile", ch.ID, "error", err)
+	switch {
+	case errors.Is(err, ErrNoSandbox):
+		return ErrNoSandbox
+	case ctx.Err() != nil:
+		return ctx.Err()
+	}
+	return errors.New(ch.FailText)
 }
 
 // Run runs one tool call and returns its output. What the code changed in the
