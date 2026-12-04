@@ -482,10 +482,11 @@ Frontends that share a data path (one volume mounted by several replicas, which
 Files needs when there is no S3 storage) share that key and so one peer ID. A
 frontend takes a lock on its peer ID in the database before it starts a host:
 when another frontend already holds it, it does not start P2P, the status of P2P
-says why, and it tries again later (also when the database cannot be reached,
-for example while it restarts), every 10 seconds at first and then less
-often, up to every 5 minutes. So when the frontend that runs P2P stops, another
-one takes over. While a host runs, its frontend checks the lock every 15
+says why, and it tries again every 10 seconds. So when the frontend that runs
+P2P stops, another one takes over, and at once when it stops on purpose. When the
+database cannot be reached (for example while it restarts), the retries grow
+less frequent, up to every 5 minutes. The frontend that runs P2P keeps the
+identity when its host restarts after a change of settings. While a host runs, its frontend checks the lock every 15
 seconds; when the lock is lost (for example after the database session ends),
 the host stops at once and starts again once the lock can be taken. Only one
 frontend then runs P2P. To run P2P on every frontend, give each one its

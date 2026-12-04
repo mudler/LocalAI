@@ -285,6 +285,10 @@ const (
 	// reload theirs from the shared store at once instead of at the next
 	// periodic reload.
 	SubjectCacheInvalidateP2PPeers = "cache.invalidate.p2ppeers"
+	// SubjectP2POwnerChanged is broadcast (CacheInvalidateEvent, Op claimed
+	// or released) when the frontend that runs a shared P2P identity
+	// changes.
+	SubjectP2POwnerChanged = "p2p.owner.changed"
 )
 
 // CacheInvalidateEvent is the payload for cache invalidation broadcasts.

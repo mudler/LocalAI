@@ -16,7 +16,7 @@ var (
 	broadcastRoots = map[string]struct{}{
 		"gallery": {}, "cache": {},
 		"staging": {}, "prefixcache": {}, "responses": {}, "state": {},
-		"finetune": {}, "chats": {},
+		"finetune": {}, "chats": {}, "p2p": {},
 	}
 	// controlRoots carry request/reply to one node or one agent worker (the MCP tool and discovery RPC).
 	controlRoots = map[string]struct{}{

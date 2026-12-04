@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,7 +17,9 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
+	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
+	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
@@ -59,6 +63,22 @@ var _ = Describe("P2P identity of frontends", func() {
 		n.identityCheckInterval = 20 * time.Millisecond
 		n.identityRetryBase = 20 * time.Millisecond
 		return app
+	}
+
+	// startCluster is a frontend that also records the identities it runs.
+	startCluster := func(instance string, bus *testutil.FakeBus) *Application {
+		app := start()
+		Expect(migrateP2POwners(context.Background(), db)).To(Succeed())
+		app.p2p().cluster.Store(&p2pCluster{self: instance, store: newP2POwnerStore(db), bus: bus})
+		return app
+	}
+
+	holder := func(app *Application) (string, string) {
+		st, err := app.P2P().Status(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		rec, _, err := newP2POwnerStore(db).Lookup(context.Background(), st.PeerID)
+		Expect(err).ToNot(HaveOccurred())
+		return st.PeerID, rec.Instance
 	}
 
 	running := func(app *Application) bool {
@@ -158,5 +178,117 @@ var _ = Describe("P2P identity of frontends", func() {
 		n.identityRetry.Reset(time.Millisecond)
 		n.mu.Unlock()
 		Eventually(func() bool { return running(a) }, 5*time.Second, 20*time.Millisecond).Should(BeTrue())
+	})
+
+	It("records the frontend that runs the identity, and says when it releases it", func() {
+		bus := testutil.NewFakeBus()
+		var mu sync.Mutex
+		var events []string
+		_, err := messaging.SubscribeJSON(bus, messaging.SubjectP2POwnerChanged, func(e messaging.CacheInvalidateEvent) {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, e.Op)
+		})
+		Expect(err).ToNot(HaveOccurred())
+		seen := func() []string {
+			mu.Lock()
+			defer mu.Unlock()
+			return slices.Clone(events)
+		}
+		a := startCluster("a", bus)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		peer, by := holder(a)
+		Expect(by).To(Equal("a"))
+		Expect(seen()).To(Equal([]string{"claimed"}))
+
+		a.StopP2PNet()
+		rec, found, err := newP2POwnerStore(db).Lookup(context.Background(), peer)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(found).To(BeTrue())
+		Expect(rec.Instance).To(BeEmpty())
+		Expect(seen()).To(Equal([]string{"claimed", "released"}))
+	})
+
+	It("takes over at once when the owner releases the identity", func() {
+		bus := testutil.NewFakeBus()
+		a, b := startCluster("a", bus), startCluster("b", bus)
+		Expect(b.p2p().watchOwnerChanges()).To(Succeed())
+		b.p2p().identityRetryBase = time.Hour
+		Expect(a.RestartP2PNet()).To(Succeed())
+		peer, _ := holder(a)
+		Expect(b.RestartP2PNet()).ToNot(Succeed())
+
+		a.StopP2PNet()
+		Eventually(func() bool { return running(b) }, 10*time.Second, 20*time.Millisecond).Should(BeTrue())
+		got, by := holder(b)
+		Expect(got).To(Equal(peer))
+		Expect(by).To(Equal("b"))
+	})
+
+	It("keeps the identity across a restart of the owner", func() {
+		bus := testutil.NewFakeBus()
+		a, b := startCluster("a", bus), startCluster("b", bus)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		Expect(b.RestartP2PNet()).ToNot(Succeed())
+		for range 10 {
+			Expect(a.RestartP2PNet()).To(Succeed())
+			time.Sleep(30 * time.Millisecond)
+			Expect(running(b)).To(BeFalse(), "the restart of the owner gave the identity away")
+		}
+		Expect(running(a)).To(BeTrue())
+		_, by := holder(a)
+		Expect(by).To(Equal("a"))
+	})
+
+	It("releases the identity when the owner turns P2P off or its start fails", func() {
+		bus := testutil.NewFakeBus()
+		a := startCluster("a", bus)
+		Expect(a.RestartP2PNet()).To(Succeed())
+		peer, _ := holder(a)
+		a.p2p().newHost = func(context.Context, p2pnet.Config) (*p2pnet.Host, error) {
+			return nil, errors.New("no socket")
+		}
+		Expect(a.RestartP2PNet()).To(MatchError("no socket"))
+		rec, _, err := newP2POwnerStore(db).Lookup(context.Background(), peer)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(rec.Instance).To(BeEmpty())
+
+		b := startCluster("b", bus)
+		Expect(b.RestartP2PNet()).To(Succeed(), "the lock was not released")
+		b.ApplicationConfig().P2P.Mode = string(config.P2PModeOff)
+		Expect(b.RestartP2PNet()).To(Succeed())
+		rec, _, err = newP2POwnerStore(db).Lookup(context.Background(), peer)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(rec.Instance).To(BeEmpty())
+		a.p2p().newHost = p2pnet.New
+		Expect(a.RestartP2PNet()).To(Succeed())
+	})
+
+	It("retries an identity in use at a fixed delay, and a database error with a growing one", func() {
+		a, b := start(), start()
+		Expect(a.RestartP2PNet()).To(Succeed())
+		n := b.p2p()
+		n.identityRetryBase = time.Minute
+		delay := func() time.Duration {
+			n.mu.Lock()
+			defer n.mu.Unlock()
+			return n.identityRetryDelay
+		}
+		again := func() {
+			n.mu.Lock()
+			defer n.mu.Unlock()
+			Expect(n.startLocked(true, nil)).ToNot(Succeed())
+		}
+		Expect(b.RestartP2PNet()).ToNot(Succeed())
+		again()
+		again()
+		Expect(delay()).To(Equal(time.Minute))
+
+		n.tryIdentityLock = func(context.Context, *advisorylock.HeldLock) (bool, error) {
+			return false, errors.New("the database is restarting")
+		}
+		again()
+		again()
+		Expect(delay()).To(BeNumerically(">", time.Minute))
 	})
 })

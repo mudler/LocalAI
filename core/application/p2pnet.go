@@ -100,6 +100,11 @@ type p2pNet struct {
 	// identity; identityRetryDelay is its current delay.
 	identityRetry      *time.Timer
 	identityRetryDelay time.Duration
+
+	// cluster is set on a distributed frontend; clusterSubs are its
+	// subscriptions.
+	cluster     atomic.Pointer[p2pCluster]
+	clusterSubs []messaging.Subscription
 }
 
 const (
@@ -145,6 +150,7 @@ type p2pRuntime struct {
 	// idLock is held while the host runs, in distributed mode, so that two
 	// frontends never run one peer identity (see lockIdentity).
 	idLock *advisorylock.HeldLock
+	p2pOwnerFields
 
 	// peers is the paired set as last loaded into the gate.
 	peersMu sync.Mutex
@@ -248,16 +254,17 @@ func (a *Application) CheckP2PMode(requested string) error {
 func (n *p2pNet) restart() error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.stopLocked()
+	held := n.stopLocked(!n.closed)
 	if n.closed {
 		return nil
 	}
-	return n.startLocked(false)
+	return n.startLocked(false, held)
 }
 
 // startLocked starts the host of the configured mode; n.mu must be held and
-// no host run. retry is set when it is a retry of an identity in use.
-func (n *p2pNet) startLocked(retry bool) error {
+// no host run. retry is set when it is a retry of an identity in use; held is
+// the identity that the previous host ran, which this call uses or releases.
+func (n *p2pNet) startLocked(retry bool, held *heldIdentity) error {
 	if n.identityRetry != nil {
 		n.identityRetry.Stop()
 		n.identityRetry = nil
@@ -265,7 +272,7 @@ func (n *p2pNet) startLocked(retry bool) error {
 	if !retry {
 		n.identityRetryDelay = 0
 	}
-	rt, mode, err := n.startRuntime()
+	rt, mode, err := n.startRuntime(held)
 	n.mode = mode
 	n.lastErr = ""
 	if err != nil {
@@ -275,7 +282,7 @@ func (n *p2pNet) startLocked(retry bool) error {
 		// cannot be reached (a restart): either can change, so try again.
 		var lockErr *identityLockError
 		if errors.As(err, &lockErr) {
-			n.scheduleIdentityRetryLocked()
+			n.scheduleIdentityRetryLocked(errors.Is(err, errIdentityInUse))
 		}
 		if !retry {
 			xlog.Error("P2P did not start", "error", err)
@@ -288,6 +295,7 @@ func (n *p2pNet) startLocked(retry bool) error {
 		xlog.Info("P2P started", "mode", string(mode), "peer", rt.host.ID().String())
 		n.tunnels.start(rt)
 		if rt.idLock != nil {
+			n.claimOwner(rt)
 			go rt.watchIdentityLock()
 		}
 	}
@@ -301,18 +309,33 @@ func (n *p2pNet) stop() {
 		n.identityRetry.Stop()
 		n.identityRetry = nil
 	}
-	n.stopLocked()
+	n.stopLocked(false)
 	n.mode = config.P2PModeOff
 	n.closed = true
+	for _, s := range n.clusterSubs {
+		_ = s.Unsubscribe()
+	}
+	n.clusterSubs = nil
 }
 
-func (n *p2pNet) stopLocked() {
+// stopLocked stops the host. With keep, the lock of its identity, if it still
+// holds, is returned instead of released.
+func (n *p2pNet) stopLocked(keep bool) *heldIdentity {
 	if n.rt == nil {
-		return
+		return nil
 	}
+	keep = keep && n.rt.idLock != nil && n.verifyLock(context.Background(), n.rt.idLock)
 	n.tunnels.stop()
-	n.rt.close()
+	held := n.rt.close(keep)
 	n.rt = nil
+	return held
+}
+
+func (n *p2pNet) verifyLock(ctx context.Context, l *advisorylock.HeldLock) bool {
+	if n.verifyIdentityLock != nil {
+		return n.verifyIdentityLock(l, ctx)
+	}
+	return l.Verify(ctx)
 }
 
 // runtime returns the running host, or nil.
@@ -365,7 +388,10 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 }
 
 // startRuntime starts a host for the configured mode. It returns nil for off.
-func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
+// held is the identity of the previous host: it is kept when the identity is
+// still the same, and released on every other path.
+func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, error) {
+	defer func() { n.releaseIdentity(held) }()
 	appCfg := n.app.ApplicationConfig()
 	s := appCfg.P2P
 	mode, _, err := config.ResolveP2PMode(s.Mode, n.app.AuthDB() != nil)
@@ -387,23 +413,33 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 	// Take the lock of the identity before the host starts: a host that
 	// starts announces itself on the DHT and the relays at once, and two
 	// hosts of one identity answer for each other.
-	idLock, peerID, err := n.lockIdentity(ctx, idPath)
-	if err != nil {
-		cancel()
-		return nil, mode, &identityLockError{err}
+	var id heldIdentity
+	if held != nil {
+		if p, perr := p2pnet.IdentityPeerID(idPath); perr == nil && p == held.peer {
+			id, held = *held, nil
+		} else {
+			// Another key: release before the lock of the new one is taken.
+			n.releaseIdentity(held)
+			held = nil
+		}
 	}
+	if id.lock == nil {
+		if id.lock, id.peer, err = n.lockIdentity(ctx, idPath); err != nil {
+			cancel()
+			return nil, mode, &identityLockError{err}
+		}
+	}
+	idLock, peerID := id.lock, id.peer
 	host, err := n.newHost(ctx, pc)
 	if err != nil {
-		if idLock != nil {
-			idLock.Close()
-		}
+		n.releaseIdentity(&id)
 		cancel()
 		return nil, mode, err
 	}
 	if idLock != nil && host.ID() != peerID {
 		// The key file changed between the lock and the start.
 		_ = host.Close()
-		idLock.Close()
+		n.releaseIdentity(&id)
 		cancel()
 		return nil, mode, fmt.Errorf("p2p: the identity in %s changed while P2P started", idPath)
 	}
@@ -421,12 +457,13 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
 	}
+	rt.peer = peerID
 	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
 		rt.openCarriers = pc.StaticRelays
 	}
 	if mode == config.P2PModeShare {
 		if err := rt.startShare(); err != nil {
-			rt.close()
+			rt.close(false)
 			return nil, mode, err
 		}
 	}
@@ -533,7 +570,9 @@ func (rt *p2pRuntime) startShare() error {
 	return nil
 }
 
-func (rt *p2pRuntime) close() {
+// close stops everything. With keep, the lock of the identity stays taken and
+// is returned; otherwise it is released.
+func (rt *p2pRuntime) close(keep bool) *heldIdentity {
 	rt.cancel()
 	if rt.sub != nil {
 		_ = rt.sub.Unsubscribe()
@@ -556,9 +595,15 @@ func (rt *p2pRuntime) close() {
 		xlog.Debug("P2P host close", "error", err)
 	}
 	rt.wg.Wait()
-	if rt.idLock != nil {
-		rt.idLock.Close()
+	if rt.idLock == nil {
+		return nil
 	}
+	held := &heldIdentity{lock: rt.idLock, peer: rt.peer}
+	if keep {
+		return held
+	}
+	rt.net.releaseIdentity(held)
+	return nil
 }
 
 // identityLockError is a failure to take the lock of the peer identity:
@@ -625,10 +670,6 @@ func (rt *p2pRuntime) watchIdentityLock() {
 	if interval <= 0 {
 		interval = p2pIdentityCheckInterval
 	}
-	verify := n.verifyIdentityLock
-	if verify == nil {
-		verify = (*advisorylock.HeldLock).Verify
-	}
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
@@ -637,7 +678,16 @@ func (rt *p2pRuntime) watchIdentityLock() {
 			return
 		case <-t.C:
 		}
-		if verify(rt.idLock, rt.ctx) {
+		// Not rt.ctx: a restart cancels it while it keeps the lock, and a
+		// check cut short drops the session that holds it.
+		if n.verifyLock(context.WithoutCancel(rt.ctx), rt.idLock) {
+			if !rt.claimed.Load() {
+				n.mu.Lock()
+				if n.rt == rt {
+					n.claimOwner(rt)
+				}
+				n.mu.Unlock()
+			}
 			continue
 		}
 		if rt.ctx.Err() != nil {
@@ -647,10 +697,10 @@ func (rt *p2pRuntime) watchIdentityLock() {
 		n.mu.Lock()
 		stopped := n.rt == rt
 		if stopped {
-			n.stopLocked()
+			n.stopLocked(false)
 			n.mode = config.P2PModeOff
 			n.lastErr = "p2p: this frontend lost the lock of its peer identity; retrying"
-			n.scheduleIdentityRetryLocked()
+			n.scheduleIdentityRetryLocked(false)
 		}
 		lastErr, hook := n.lastErr, n.onIdentityLockLost
 		n.mu.Unlock()
@@ -661,10 +711,12 @@ func (rt *p2pRuntime) watchIdentityLock() {
 	}
 }
 
-// scheduleIdentityRetryLocked starts P2P again later, with a growing delay,
-// after it could not start or stopped because another frontend holds the
-// identity. n.mu must be held. A restart from elsewhere cancels it.
-func (n *p2pNet) scheduleIdentityRetryLocked() {
+// scheduleIdentityRetryLocked starts P2P again later, after it could not start
+// or stopped for the lock of its identity. While another frontend holds it
+// (inUse) the delay is fixed, so that a takeover is quick; for a database that
+// cannot be reached it grows. n.mu must be held. A restart from elsewhere
+// cancels it.
+func (n *p2pNet) scheduleIdentityRetryLocked(inUse bool) {
 	if n.closed {
 		return
 	}
@@ -673,7 +725,7 @@ func (n *p2pNet) scheduleIdentityRetryLocked() {
 		base = p2pIdentityRetryBase
 	}
 	switch {
-	case n.identityRetryDelay < base:
+	case inUse || n.identityRetryDelay < base:
 		n.identityRetryDelay = base
 	case n.identityRetryDelay < p2pIdentityRetryMax:
 		n.identityRetryDelay = min(2*n.identityRetryDelay, p2pIdentityRetryMax)
@@ -689,7 +741,7 @@ func (n *p2pNet) scheduleIdentityRetryLocked() {
 			return
 		}
 		n.identityRetry = nil
-		if err := n.startLocked(true); err != nil {
+		if err := n.startLocked(true, nil); err != nil {
 			xlog.Debug("P2P still cannot take its peer identity", "error", err)
 		}
 	})

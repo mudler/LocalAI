@@ -371,6 +371,10 @@ func New(opts ...config.AppOption) (*Application, error) {
 	}
 	if distSvc != nil {
 		application.distributed = distSvc
+		// Before the cluster settings attach: they can start the P2P layer.
+		if err := application.startP2PCluster(); err != nil {
+			return nil, err
+		}
 		// Before failoverManager.Run starts below: the gate and sync must be
 		// in place for its first tick.
 		application.startFailoverDistributed(options.Context)

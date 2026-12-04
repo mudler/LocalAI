@@ -804,7 +804,10 @@ func startMembership(ctx context.Context, db *gorm.DB, instanceID, advertisedAdd
 		ctx = context.Background()
 	}
 	if err := advisorylock.WithLockCtx(ctx, db, advisorylock.KeySchemaMigrate, func() error {
-		return cluster.Migrate(ctx, db)
+		if err := cluster.Migrate(ctx, db); err != nil {
+			return err
+		}
+		return migrateP2POwners(ctx, db)
 	}); err != nil {
 		return nil, fmt.Errorf("migrating cluster tables: %w", err)
 	}
