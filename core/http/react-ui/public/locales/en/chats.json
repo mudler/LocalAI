@@ -2039,7 +2039,50 @@
       "reload": "Reload",
       "ownerError": "Owner settings are unavailable or changed: {{message}}",
       "save": "Save",
-      "loadError": "The sandbox profiles could not be read."
+      "loadError": "The sandbox profiles could not be read.",
+      "custom": {
+        "title": "Custom profiles",
+        "intro": "Profiles with your own images. Only administrators can add them. Each image must be named by digest and be in a registry that allows an anonymous pull.",
+        "new": "New profile",
+        "providerDefault": "Provider default",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Name",
+          "description": "Description",
+          "image": "Image (name@sha256:…)",
+          "cpus": "CPUs",
+          "memory_mib": "Memory, in MiB",
+          "disk_mib": "Disk, in MiB",
+          "tools": "Programs the image adds, separated by commas"
+        },
+        "error": {
+          "id": "ID: lower case letters, digits and -, starting with a letter, at most 32 characters. It must not repeat or be base, media or office.",
+          "title": "Name: 1 to 40 characters of plain text.",
+          "description": "Description: 1 to 200 characters of plain text.",
+          "image": "Image: use name@sha256:<digest>, at most 512 characters. A tag is not accepted.",
+          "cpus": "CPUs: 0 to 64.",
+          "memory_mib": "Memory: 0, or 256 to 262144 MiB.",
+          "disk_mib": "Disk: 0, or 64 to 1048576 MiB.",
+          "tools": "Programs: at most 24, each at most 40 characters, none repeated.",
+          "count": "There are too many custom profiles."
+        },
+        "phase": {
+          "idle": "Not prepared yet",
+          "ready": "Ready",
+          "pulling": "Preparing, {{percent}}%",
+          "failed": "Failed",
+          "absent": "No image"
+        },
+        "notOffered": "Not offered by the current backend",
+        "prepare": "Prepare now",
+        "cannotPrepare": "The current backend cannot prepare this image.",
+        "prepareError": "The image could not be prepared: {{message}}",
+        "remove": "Remove profile",
+        "add": "Add profile",
+        "limit": "You can add at most {{max}} profiles.",
+        "unsupported": "Update this add-on to add profiles with your own images."
+      }
     }
   },
   "harness": {

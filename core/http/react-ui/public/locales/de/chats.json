@@ -1689,7 +1689,50 @@
       "reload": "Neu laden",
       "ownerError": "Die Einstellungen des Besitzers sind nicht verfügbar oder haben sich geändert: {{message}}",
       "save": "Speichern",
-      "loadError": "Die Sandbox-Profile konnten nicht gelesen werden."
+      "loadError": "Die Sandbox-Profile konnten nicht gelesen werden.",
+      "custom": {
+        "title": "Eigene Profile",
+        "intro": "Profile mit eigenen Images. Nur Administratoren können sie hinzufügen. Jedes Image muss per Digest angegeben sein und in einer Registry liegen, die anonymes Herunterladen erlaubt.",
+        "new": "Neues Profil",
+        "providerDefault": "Vorgabe des Anbieters",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Name",
+          "description": "Beschreibung",
+          "image": "Image (name@sha256:…)",
+          "cpus": "CPUs",
+          "memory_mib": "Arbeitsspeicher in MiB",
+          "disk_mib": "Speicherplatz in MiB",
+          "tools": "Programme, die das Image hinzufügt, durch Kommas getrennt"
+        },
+        "error": {
+          "id": "ID: Kleinbuchstaben, Ziffern und -, beginnend mit einem Buchstaben, höchstens 32 Zeichen. Sie darf nicht doppelt vorkommen und nicht base, media oder office sein.",
+          "title": "Name: 1 bis 40 Zeichen reiner Text.",
+          "description": "Beschreibung: 1 bis 200 Zeichen reiner Text.",
+          "image": "Image: name@sha256:<digest> verwenden, höchstens 512 Zeichen. Ein Tag wird nicht akzeptiert.",
+          "cpus": "CPUs: 0 bis 64.",
+          "memory_mib": "Arbeitsspeicher: 0 oder 256 bis 262144 MiB.",
+          "disk_mib": "Speicherplatz: 0 oder 64 bis 1048576 MiB.",
+          "tools": "Programme: höchstens 24, je höchstens 40 Zeichen, keines doppelt.",
+          "count": "Es gibt zu viele eigene Profile."
+        },
+        "phase": {
+          "idle": "Noch nicht vorbereitet",
+          "ready": "Bereit",
+          "pulling": "Wird vorbereitet, {{percent}}%",
+          "failed": "Fehlgeschlagen",
+          "absent": "Kein Image"
+        },
+        "notOffered": "Vom aktuellen Backend nicht angeboten",
+        "prepare": "Jetzt vorbereiten",
+        "cannotPrepare": "Das aktuelle Backend kann dieses Image nicht vorbereiten.",
+        "prepareError": "Das Image konnte nicht vorbereitet werden: {{message}}",
+        "remove": "Profil entfernen",
+        "add": "Profil hinzufügen",
+        "limit": "Sie können höchstens {{max}} Profile hinzufügen.",
+        "unsupported": "Aktualisieren Sie dieses Add-on, um Profile mit eigenen Images hinzuzufügen."
+      }
     }
   },
   "harness": {

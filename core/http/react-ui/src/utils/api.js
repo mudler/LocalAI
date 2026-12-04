@@ -606,12 +606,14 @@ export const chatEgressApi = {
 
 // The sandbox profiles: the environment a chat's isolated commands run in.
 // get/set are the chat's own choice; list is what any user may pick from (and
-// the default); admin is the administrator's view with the limits and images.
+// the default); admin is the administrator's view with the limits and images;
+// prepare asks for the image of a custom profile now (202, no body).
 export const chatSandboxProfileApi = {
   get: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/sandbox-profile`),
   set: (chat, profile) => fetchJSON(`/api/chats/${enc2(chat)}/sandbox-profile`, { method: 'PUT', body: JSON.stringify({ profile }) }),
   list: () => fetchJSON('/api/chats/sandbox-profiles'),
   admin: () => fetchJSON('/api/chats/admin/sandbox-profiles'),
+  prepare: (id) => fetchJSON(`/api/chats/admin/sandbox-profiles/${enc(id)}/prepare`, { method: 'POST' }),
 }
 
 // The built-in chat tools an add-on may replace (Settings > Tools) and the

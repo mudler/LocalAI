@@ -1689,7 +1689,50 @@
       "reload": "Muat ulang",
       "ownerError": "Pengaturan pemilik tidak tersedia atau berubah: {{message}}",
       "save": "Simpan",
-      "loadError": "Profil sandbox tidak dapat dibaca."
+      "loadError": "Profil sandbox tidak dapat dibaca.",
+      "custom": {
+        "title": "Profil kustom",
+        "intro": "Profil dengan image Anda sendiri. Hanya administrator yang dapat menambahkannya. Setiap image harus disebut dengan digest dan berada di registry yang mengizinkan pengunduhan anonim.",
+        "new": "Profil baru",
+        "providerDefault": "Bawaan penyedia",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nama",
+          "description": "Deskripsi",
+          "image": "Image (nama@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Memori, dalam MiB",
+          "disk_mib": "Disk, dalam MiB",
+          "tools": "Program yang ditambahkan image, dipisahkan koma"
+        },
+        "error": {
+          "id": "ID: huruf kecil, angka dan -, diawali huruf, paling banyak 32 karakter. Tidak boleh berulang atau bernama base, media, atau office.",
+          "title": "Nama: 1 sampai 40 karakter teks biasa.",
+          "description": "Deskripsi: 1 sampai 200 karakter teks biasa.",
+          "image": "Image: gunakan nama@sha256:<digest>, paling banyak 512 karakter. Tag tidak diterima.",
+          "cpus": "CPU: 0 sampai 64.",
+          "memory_mib": "Memori: 0, atau 256 sampai 262144 MiB.",
+          "disk_mib": "Disk: 0, atau 64 sampai 1048576 MiB.",
+          "tools": "Program: paling banyak 24, masing-masing paling banyak 40 karakter, tanpa pengulangan.",
+          "count": "Terlalu banyak profil kustom."
+        },
+        "phase": {
+          "idle": "Belum disiapkan",
+          "ready": "Siap",
+          "pulling": "Menyiapkan, {{percent}}%",
+          "failed": "Gagal",
+          "absent": "Tidak ada image"
+        },
+        "notOffered": "Tidak ditawarkan oleh backend saat ini",
+        "prepare": "Siapkan sekarang",
+        "cannotPrepare": "Backend saat ini tidak dapat menyiapkan image ini.",
+        "prepareError": "Image tidak dapat disiapkan: {{message}}",
+        "remove": "Hapus profil",
+        "add": "Tambah profil",
+        "limit": "Anda dapat menambahkan paling banyak {{max}} profil.",
+        "unsupported": "Perbarui add-on ini untuk menambahkan profil dengan image Anda sendiri."
+      }
     }
   },
   "harness": {

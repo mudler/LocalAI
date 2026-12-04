@@ -297,3 +297,107 @@ test.describe('Sandbox profiles control', () => {
     await expect(page.getByTestId('sandbox-profiles-save')).toBeDisabled()
   })
 })
+
+// The profiles the administrator adds, with their own images. The list is the
+// owner host setting sandbox_custom_profiles; the admin view gives their state.
+test.describe('Custom sandbox profiles', () => {
+  const IMAGE = `registry.example/team/tools@sha256:${'a'.repeat(64)}`
+  const ENTRY = { id: 'build', title: 'Build', description: 'A compiler.', image: IMAGE, cpus: 2, memory_mib: 4096, disk_mib: 20480, tools: ['go', 'make'] }
+  const POLICY = { default: '', access: {}, memory_mib: 0, disk_mib: 0, pin_previous: [] }
+  const BASE = { ...profile('base', 'Base', 'The usual tools.', ['jq']), cpus: 2, memory_mib: 2048, disk_mib: 10240 }
+  const row = (state) => ({ ...profile('build', 'Build', 'A compiler.', ['jq', 'go', 'make'], { custom: true, state }), cpus: 2, memory_mib: 4096, disk_mib: 20480 })
+  async function open(page, { saved = [], policy = POLICY, view } = {}) {
+    const state = await mockAddons(page, { apps: [RUNNER], installed: [installedAddon({ id: 'sandbox', title: 'Sandbox' })], hostSettings: { sandbox_profiles: policy } })
+    if (saved.length) state.hostSettings.policy.sandbox_custom_profiles = saved
+    const calls = { prepared: [], gets: 0, view: view || { custom_supported: true, profiles: [BASE] } }
+    await page.route('**/api/chats/admin/sandbox-profiles', route => {
+      calls.gets += 1
+      return route.fulfill({ json: { addon: 'sandbox', roles: ['admin', 'user'], ...calls.view } })
+    })
+    await page.route('**/api/chats/admin/sandbox-profiles/*/prepare', route => {
+      calls.prepared.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+      return route.fulfill({ status: 202, body: '' })
+    })
+    await page.route('**/api/chats/sandbox-profiles', route => route.fulfill({ json: { addon: 'sandbox', default: 'base', profiles: [BASE] } }))
+    await page.goto('/app/addons?detail=sandbox&view=settings')
+    await expect(page.getByTestId('sandbox-profiles-settings')).toBeVisible({ timeout: 15_000 })
+    return { state, calls }
+  }
+
+  test('a new profile with a role restriction is saved with one update of both keys', async ({ page }) => {
+    const { state } = await open(page)
+    await page.getByTestId('sandbox-custom-add').click()
+    const editor = page.getByTestId('sandbox-custom-row-0')
+    await expect(page.getByTestId('sandbox-profiles-save')).toBeDisabled()
+    await editor.getByTestId('sandbox-custom-id').fill('build')
+    await editor.getByTestId('sandbox-custom-title').fill('Build')
+    await editor.getByTestId('sandbox-custom-description').fill('A compiler.')
+    await editor.getByTestId('sandbox-custom-image').fill('registry.example/team/tools:latest')
+    await expect(editor.getByTestId('sandbox-custom-error')).toContainText('sha256')
+    await expect(page.getByTestId('sandbox-profiles-save')).toBeDisabled()
+    await editor.getByTestId('sandbox-custom-image').fill(IMAGE)
+    await editor.getByTestId('sandbox-custom-tools').pressSequentially('go, make')
+    await expect(editor.getByTestId('sandbox-custom-tools')).toHaveValue('go, make')
+    await expect(editor.getByTestId('sandbox-custom-error')).toHaveCount(0)
+    // The draft entry is in the "who may use it" list before it is saved, with no pin.
+    const who = page.getByRole('list', { name: 'Profiles' }).getByRole('listitem').filter({ hasText: 'Build' })
+    await who.getByRole('checkbox', { name: 'Administrators' }).check()
+    await expect(who.getByRole('switch')).toHaveCount(0)
+    // Editing the ID afterwards keeps the restriction.
+    await editor.getByTestId('sandbox-custom-id').fill('builder')
+    await expect(who.getByRole('checkbox', { name: 'Administrators' })).toBeChecked()
+    await shot(page, 'sbp-custom-draft')
+    await page.getByTestId('sandbox-profiles-save').click()
+    await expect.poll(() => state.log.hostSettings).toEqual([{
+      sandbox_custom_profiles: [{ ...ENTRY, id: 'builder' }],
+      sandbox_profiles: { ...POLICY, access: { builder: { roles: ['admin'], users: [] } } },
+    }])
+    await expect(page.getByTestId('sandbox-profiles-save')).toBeDisabled()
+    await expect(editor.getByTestId('sandbox-custom-id')).not.toBeEditable()
+  })
+
+  test('removing a saved profile also removes its restriction', async ({ page }) => {
+    const { state } = await open(page, { saved: [ENTRY], policy: { ...POLICY, default: 'build', access: { build: { roles: ['admin'], users: [] } } } })
+    await page.getByTestId('sandbox-custom-remove').click()
+    await page.getByTestId('sandbox-profiles-save').click()
+    await expect.poll(() => state.log.hostSettings).toEqual([{ sandbox_custom_profiles: [], sandbox_profiles: POLICY }])
+  })
+
+  test('a change of the policy alone leaves the custom profiles out of the update', async ({ page }) => {
+    const { state } = await open(page, { saved: [ENTRY], view: { custom_supported: true, profiles: [BASE, row({ phase: 'ready', percent: 100, error: '' })] } })
+    await page.getByTestId('sandbox-profiles-memory').fill('4096')
+    await page.getByTestId('sandbox-profiles-save').click()
+    await expect.poll(() => state.log.hostSettings).toEqual([{ sandbox_profiles: { ...POLICY, memory_mib: 4096 } }])
+  })
+
+  test('a failed image shows its error and "Prepare now" asks once, then follows the pull', async ({ page }) => {
+    const { calls } = await open(page, { saved: [ENTRY], view: { custom_supported: true, profiles: [BASE, row({ phase: 'failed', percent: 0, error: 'the registry refused the pull of the image' })] } })
+    const editor = page.getByTestId('sandbox-custom-row-0')
+    await expect(editor.getByTestId('sandbox-custom-status')).toContainText('Failed')
+    await expect(editor.getByTestId('sandbox-custom-failure')).toContainText('the registry refused the pull of the image')
+    await editor.getByTestId('sandbox-custom-failure').scrollIntoViewIfNeeded()
+    await shot(page, 'sbp-custom-failed')
+    calls.view = { custom_supported: true, profiles: [BASE, row({ phase: 'pulling', percent: 40, error: '' })] }
+    await editor.getByRole('button', { name: 'Prepare now' }).click()
+    await expect(editor.getByTestId('sandbox-custom-status')).toContainText('40%')
+    expect(calls.prepared).toEqual(['POST /api/chats/admin/sandbox-profiles/build/prepare'])
+    await editor.getByTestId('sandbox-custom-status').scrollIntoViewIfNeeded()
+    await shot(page, 'sbp-custom-pulling')
+    calls.view = { custom_supported: true, profiles: [BASE, row({ phase: 'ready', percent: 100, error: '' })] }
+    await expect(editor.getByTestId('sandbox-custom-status')).toContainText('Ready', { timeout: 10_000 })
+  })
+
+  test('a backend that runs no images lists the saved profile but offers no preparation', async ({ page }) => {
+    await open(page, { saved: [ENTRY] })
+    const editor = page.getByTestId('sandbox-custom-row-0')
+    await expect(editor.getByTestId('sandbox-custom-status')).toContainText('Not offered')
+    await expect(editor.getByRole('button', { name: 'Prepare now' })).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Profiles' }).getByRole('listitem').filter({ hasText: 'Build' })).toHaveCount(1)
+  })
+
+  test('without custom_supported there is no editor, only a note to update the add-on', async ({ page }) => {
+    await open(page, { view: { profiles: [BASE] } })
+    await expect(page.getByTestId('sandbox-custom-unsupported')).toContainText('Update this add-on')
+    await expect(page.getByTestId('sandbox-custom-add')).toHaveCount(0)
+  })
+})

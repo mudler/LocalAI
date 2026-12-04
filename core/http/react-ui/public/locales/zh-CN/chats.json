@@ -2039,7 +2039,50 @@
       "reload": "重新加载",
       "ownerError": "所有者设置不可用或已更改：{{message}}",
       "save": "保存",
-      "loadError": "无法读取沙箱配置。"
+      "loadError": "无法读取沙箱配置。",
+      "custom": {
+        "title": "自定义配置",
+        "intro": "使用您自己镜像的配置。只有管理员可以添加。每个镜像必须用摘要指定，并位于允许匿名拉取的镜像仓库中。",
+        "new": "新配置",
+        "providerDefault": "提供方默认值",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "名称",
+          "description": "说明",
+          "image": "镜像（名称@sha256:…）",
+          "cpus": "CPU",
+          "memory_mib": "内存（MiB）",
+          "disk_mib": "磁盘（MiB）",
+          "tools": "镜像新增的程序，用逗号分隔"
+        },
+        "error": {
+          "id": "ID：小写字母、数字和 -，以字母开头，最多 32 个字符。不能重复，也不能是 base、media 或 office。",
+          "title": "名称：1 到 40 个字符的纯文本。",
+          "description": "说明：1 到 200 个字符的纯文本。",
+          "image": "镜像：请使用 名称@sha256:<digest>，最多 512 个字符。不接受标签。",
+          "cpus": "CPU：0 到 64。",
+          "memory_mib": "内存：0，或 256 到 262144 MiB。",
+          "disk_mib": "磁盘：0，或 64 到 1048576 MiB。",
+          "tools": "程序：最多 24 个，每个最多 40 个字符，不能重复。",
+          "count": "自定义配置过多。"
+        },
+        "phase": {
+          "idle": "尚未准备",
+          "ready": "就绪",
+          "pulling": "正在准备，{{percent}}%",
+          "failed": "失败",
+          "absent": "没有镜像"
+        },
+        "notOffered": "当前后端不提供",
+        "prepare": "立即准备",
+        "cannotPrepare": "当前后端无法准备该镜像。",
+        "prepareError": "无法准备镜像：{{message}}",
+        "remove": "删除配置",
+        "add": "添加配置",
+        "limit": "最多可以添加 {{max}} 个配置。",
+        "unsupported": "请更新此插件，以便添加使用您自己镜像的配置。"
+      }
     }
   },
   "harness": {

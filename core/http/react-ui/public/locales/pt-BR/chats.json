@@ -1689,7 +1689,50 @@
       "reload": "Recarregar",
       "ownerError": "As configurações do proprietário estão indisponíveis ou mudaram: {{message}}",
       "save": "Salvar",
-      "loadError": "Não foi possível ler os perfis de sandbox."
+      "loadError": "Não foi possível ler os perfis de sandbox.",
+      "custom": {
+        "title": "Perfis personalizados",
+        "intro": "Perfis com suas próprias imagens. Somente administradores podem adicioná-los. Cada imagem deve ser indicada por digest e estar em um registro que permita o download anônimo.",
+        "new": "Novo perfil",
+        "providerDefault": "Padrão do provedor",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nome",
+          "description": "Descrição",
+          "image": "Imagem (nome@sha256:…)",
+          "cpus": "CPUs",
+          "memory_mib": "Memória, em MiB",
+          "disk_mib": "Disco, em MiB",
+          "tools": "Programas que a imagem adiciona, separados por vírgulas"
+        },
+        "error": {
+          "id": "ID: letras minúsculas, dígitos e -, começando por uma letra, no máximo 32 caracteres. Não pode se repetir nem ser base, media ou office.",
+          "title": "Nome: de 1 a 40 caracteres de texto simples.",
+          "description": "Descrição: de 1 a 200 caracteres de texto simples.",
+          "image": "Imagem: use nome@sha256:<digest>, no máximo 512 caracteres. Uma tag não é aceita.",
+          "cpus": "CPUs: de 0 a 64.",
+          "memory_mib": "Memória: 0, ou de 256 a 262144 MiB.",
+          "disk_mib": "Disco: 0, ou de 64 a 1048576 MiB.",
+          "tools": "Programas: no máximo 24, cada um com no máximo 40 caracteres, sem repetição.",
+          "count": "Há perfis personalizados demais."
+        },
+        "phase": {
+          "idle": "Ainda não preparada",
+          "ready": "Pronta",
+          "pulling": "Preparando, {{percent}}%",
+          "failed": "Falhou",
+          "absent": "Sem imagem"
+        },
+        "notOffered": "Não oferecido pelo backend atual",
+        "prepare": "Preparar agora",
+        "cannotPrepare": "O backend atual não consegue preparar esta imagem.",
+        "prepareError": "Não foi possível preparar a imagem: {{message}}",
+        "remove": "Remover perfil",
+        "add": "Adicionar perfil",
+        "limit": "Você pode adicionar no máximo {{max}} perfis.",
+        "unsupported": "Atualize este complemento para adicionar perfis com suas próprias imagens."
+      }
     }
   },
   "harness": {

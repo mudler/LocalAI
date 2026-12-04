@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   POLL_MS, activeProfile, disabledReason, draftView, errorKey, everyone, needsPolling, normalizePolicy, parseQuota, parseUsers, percentOf,
-  draftProfileToSave, policyToSend, profileMode, pulling, samePolicy, setPinned, sourceOf, toggleRole, withAccess, withDraftChoice,
+  draftProfileToSave, MAX_CUSTOM, customError, emptyCustom, parseTools, removeCustom, policyToSend, profileMode, pulling, samePolicy, setPinned, sourceOf, toggleRole, withAccess, withDraftChoice,
 } from '../../src/utils/chatSandboxProfile.js'
 import { createHostSettingsClient } from '../../src/utils/hostSettingsClient.js'
 import { createAddonsApi } from '../../src/utils/addonsApi.js'
@@ -135,4 +135,59 @@ test('sandbox profile: the draft saves a profile only when it differs from the d
   assert.equal(draftProfileToSave(v, 'base'), '')
   assert.equal(draftProfileToSave(v, ''), '')
   assert.equal(draftProfileToSave(v, 'video'), '')
+})
+
+const IMAGE = `registry.example/team/tools@sha256:${'a'.repeat(64)}`
+const custom = (over = {}) => ({ ...emptyCustom(), id: 'build', title: 'Build', description: 'A compiler.', image: IMAGE, tools: ['go'], ...over })
+
+test('custom profiles: a new entry has the default limits and no image', () => {
+  assert.deepEqual(emptyCustom(), { id: '', title: '', description: '', image: '', cpus: 2, memory_mib: 4096, disk_mib: 20480, tools: [] })
+})
+
+test('custom profiles: the field at fault is named as the server would refuse it', () => {
+  const at = (over) => customError([custom(over)], 0)
+  assert.equal(at({}), '')
+  assert.equal(at({ cpus: 0, memory_mib: 0, disk_mib: 0, tools: [] }), '')
+  assert.equal(at({ title: 'é'.repeat(40), description: 'x'.repeat(200) }), '')
+  for (const id of ['', 'base', 'media', 'office', 'Build', '1x', 'a'.repeat(33)]) assert.equal(at({ id }), 'id', id)
+  assert.equal(customError([custom(), custom()], 1), 'id')
+  assert.equal(customError([custom(), custom()], 0), '')
+  for (const title of ['', ' a', 'x'.repeat(41), 'a<b', 'a\nb']) assert.equal(at({ title }), 'title', title)
+  for (const description of ['', 'x'.repeat(201)]) assert.equal(at({ description }), 'description')
+  const long = `${'r'.repeat(520)}@sha256:${'a'.repeat(64)}`
+  for (const image of ['', 'registry.example/tools:latest', 'registry.example/tools@sha256:abc', `oci-layout:/x@sha256:${'a'.repeat(64)}`, long]) assert.equal(at({ image }), 'image', image)
+  for (const cpus of [-1, 65, 1.5]) assert.equal(at({ cpus }), 'cpus')
+  for (const memory_mib of [255, 262145]) assert.equal(at({ memory_mib }), 'memory_mib')
+  for (const disk_mib of [63, 1048577]) assert.equal(at({ disk_mib }), 'disk_mib')
+  for (const tools of [Array.from({ length: 25 }, (_, i) => `t${i}`), ['go', 'go'], ['x'.repeat(41)], ['']]) assert.equal(at({ tools }), 'tools')
+  const six = Array.from({ length: 6 }, (_, i) => custom({ id: `p${i}` }))
+  assert.equal(MAX_CUSTOM, 5)
+  assert.equal(customError(six, 4), '')
+  assert.equal(customError(six, 5), 'count')
+  assert.deepEqual(parseTools(' go, make ,, g++ '), ['go', 'make', 'g++'])
+})
+
+test('custom profiles: removing one cleans the access, the pins and the default', () => {
+  const policy = { default: 'build', access: { build: { roles: ['admin'], users: [] }, media: { roles: ['user'], users: [] } }, memory_mib: 0, disk_mib: 0, pin_previous: ['build', 'media'] }
+  const list = [custom(), custom({ id: 'other' })]
+  const out = removeCustom(policy, list, 'build')
+  assert.deepEqual(out.list.map(c => c.id), ['other'])
+  assert.deepEqual(out.policy, { default: '', access: { media: { roles: ['user'], users: [] } }, memory_mib: 0, disk_mib: 0, pin_previous: ['media'] })
+  assert.equal(policy.default, 'build')
+  assert.equal(removeCustom({ ...policy, default: 'media' }, list, 'build').policy.default, 'media')
+})
+
+const openPolicy = { default: '', access: {}, memory_mib: 0, disk_mib: 0, pin_previous: [] }
+const readPolicy = (extra) => createHostSettingsClient({ api: createAddonsApi({ fetch: async () => new Response(JSON.stringify({ payload: { data: { schema_version: 1, revision: 1, policy: { ...defaults, sandbox_profiles: openPolicy, ...extra } } } }), { status: 200 }) }) }).read()
+
+test('owner client: reads a policy with or without custom profiles and refuses a broken entry', async () => {
+  assert.equal('sandbox_custom_profiles' in (await readPolicy({})).policy, false)
+  const list = [custom({ title: 'é'.repeat(40), tools: [] })]
+  assert.deepEqual((await readPolicy({ sandbox_custom_profiles: list })).policy.sandbox_custom_profiles, list)
+  const prep = { preparation_defaults: [] }
+  assert.deepEqual((await readPolicy({ ...prep, sandbox_custom_profiles: list })).policy.sandbox_custom_profiles, list)
+  const { image: _image, ...noImage } = custom()
+  for (const bad of [null, {}, [{ ...custom(), extra: 1 }], [noImage], [custom({ cpus: -1 })], [custom({ tools: null })], [custom({ image: 'x'.repeat(513) })], Array.from({ length: 6 }, () => custom())]) {
+    await assert.rejects(readPolicy({ sandbox_custom_profiles: bad }), { kind: 'unavailable' }, JSON.stringify(bad))
+  }
 })

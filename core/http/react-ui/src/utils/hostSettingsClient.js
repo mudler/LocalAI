@@ -20,6 +20,18 @@ const byteLength = value => new TextEncoder().encode(value).length
 const shortText = value => typeof value === 'string' && value.length <= 128 && byteLength(value) <= 128
 const textList = value => Array.isArray(value) && value.length <= 256 && value.every(item => shortText(item) && item !== '')
 
+const CUSTOM_KEYS = ['id', 'title', 'description', 'image', 'cpus', 'memory_mib', 'disk_mib', 'tools']
+// A limit in characters is up to four times as many bytes.
+const boundedText = (value, max) => typeof value === 'string' && byteLength(value) <= max
+
+// The profiles the administrator added. The key is absent while there are none.
+function validCustomProfiles(value) {
+  return Array.isArray(value) && value.length <= 5 && value.every(c => exact(c, CUSTOM_KEYS) &&
+    boundedText(c.id, 32) && boundedText(c.title, 160) && boundedText(c.description, 800) && boundedText(c.image, 512) &&
+    [c.cpus, c.memory_mib, c.disk_mib].every(n => Number.isSafeInteger(n) && n >= 0 && n <= MAX_QUOTA_MIB) &&
+    Array.isArray(c.tools) && c.tools.length <= 24 && c.tools.every(t => boundedText(t, 160)))
+}
+
 // The sandbox profile policy: the default profile, who may use each profile
 // (a missing profile means everyone), the caps in MiB (0 means none) and the
 // profiles pinned to their previous image. Profile names are the add-on's, so
@@ -39,8 +51,11 @@ function validPolicy(policy) {
   // Policy.MarshalJSON writes every key (zero means the default) and emits {} for pins.
   // Do not turn missing/unknown fields into frontend defaults. A future owner
   // schema needs an explicit client migration rather than a partial snapshot.
-  const hasPreparation = plain(policy) && Object.hasOwn(policy, 'preparation_defaults')
-  if (!exact(policy, hasPreparation ? [...POLICY_KEYS, 'preparation_defaults'] : POLICY_KEYS)) return false
+  // Two keys are written only when they hold something.
+  const optional = ['preparation_defaults', 'sandbox_custom_profiles'].filter(key => plain(policy) && Object.hasOwn(policy, key))
+  if (!exact(policy, [...POLICY_KEYS, ...optional])) return false
+  const hasPreparation = optional.includes('preparation_defaults')
+  if (optional.includes('sandbox_custom_profiles') && !validCustomProfiles(policy.sandbox_custom_profiles)) return false
   if (hasPreparation) {
     const entries = policy.preparation_defaults
     if (!Array.isArray(entries) || entries.length > 32 || !entries.every(e => exact(e, ['addon', 'kind', 'key']) &&

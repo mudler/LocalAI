@@ -2039,7 +2039,50 @@
       "reload": "Yeniden yükle",
       "ownerError": "Sahip ayarları kullanılamıyor veya değişti: {{message}}",
       "save": "Kaydet",
-      "loadError": "Sandbox profilleri okunamadı."
+      "loadError": "Sandbox profilleri okunamadı.",
+      "custom": {
+        "title": "Özel profiller",
+        "intro": "Kendi imajlarınızı kullanan profiller. Yalnızca yöneticiler ekleyebilir. Her imaj digest ile belirtilmeli ve anonim indirmeye izin veren bir kayıt deposunda bulunmalıdır.",
+        "new": "Yeni profil",
+        "providerDefault": "Sağlayıcı varsayılanı",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "Kimlik",
+          "title": "Ad",
+          "description": "Açıklama",
+          "image": "İmaj (ad@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Bellek (MiB)",
+          "disk_mib": "Disk (MiB)",
+          "tools": "İmajın eklediği programlar, virgülle ayrılmış"
+        },
+        "error": {
+          "id": "Kimlik: küçük harf, rakam ve -, bir harfle başlar, en fazla 32 karakter. Yinelenemez; base, media veya office olamaz.",
+          "title": "Ad: 1 ile 40 karakter arası düz metin.",
+          "description": "Açıklama: 1 ile 200 karakter arası düz metin.",
+          "image": "İmaj: ad@sha256:<digest> kullanın, en fazla 512 karakter. Etiket kabul edilmez.",
+          "cpus": "CPU: 0 ile 64 arası.",
+          "memory_mib": "Bellek: 0 veya 256 ile 262144 MiB arası.",
+          "disk_mib": "Disk: 0 veya 64 ile 1048576 MiB arası.",
+          "tools": "Programlar: en fazla 24, her biri en fazla 40 karakter, yinelenmeden.",
+          "count": "Çok fazla özel profil var."
+        },
+        "phase": {
+          "idle": "Henüz hazırlanmadı",
+          "ready": "Hazır",
+          "pulling": "Hazırlanıyor, %{{percent}}",
+          "failed": "Başarısız",
+          "absent": "İmaj yok"
+        },
+        "notOffered": "Geçerli arka uç sunmuyor",
+        "prepare": "Şimdi hazırla",
+        "cannotPrepare": "Geçerli arka uç bu imajı hazırlayamıyor.",
+        "prepareError": "İmaj hazırlanamadı: {{message}}",
+        "remove": "Profili kaldır",
+        "add": "Profil ekle",
+        "limit": "En fazla {{max}} profil ekleyebilirsiniz.",
+        "unsupported": "Kendi imajlarınızla profil eklemek için bu eklentiyi güncelleyin."
+      }
     }
   },
   "harness": {

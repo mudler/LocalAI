@@ -156,6 +156,8 @@ If a profile is missing in the release, or its image cannot be pulled, the comma
 
 An administrator can add up to 5 profiles of their own, each with an image that has the toolchain their users need. A custom profile appears after the shipped ones in the chat picker, the profile of a saved agent, the `sandbox_profile` tool and the note for the model, and the policy above applies to it the same way: access, `memory_mib` and `disk_mib`. With no access entry every user may use it. `pin_previous` does nothing for a custom profile, which has no previous image: to go back, put the old digest in `image`.
 
+**In the Settings tab.** Under **Custom profiles**, select **Add profile** and fill in the fields. Write the programs of the image as one list separated by commas. A new profile appears in the list of profiles at once, so you can limit who may use it before you save. One **Save** writes the profiles and the policy together. A saved profile keeps its ID. It shows the state of its image, the error when the image could not be prepared, and **Prepare now**. A backend that runs no images shows the saved profiles as not offered. With an add-on that does not take custom profiles, the tab asks you to update it.
+
 The list is the owner host setting `sandbox_custom_profiles`. A change replaces the whole list, and `[]` removes it. Every key of an entry is required:
 
 | Key | Meaning and limit |

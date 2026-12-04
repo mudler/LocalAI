@@ -1689,7 +1689,50 @@
       "reload": "Recharger",
       "ownerError": "Les paramètres du propriétaire sont indisponibles ou ont changé : {{message}}",
       "save": "Enregistrer",
-      "loadError": "Les profils de sandbox n'ont pas pu être lus."
+      "loadError": "Les profils de sandbox n'ont pas pu être lus.",
+      "custom": {
+        "title": "Profils personnalisés",
+        "intro": "Des profils avec vos propres images. Seuls les administrateurs peuvent les ajouter. Chaque image doit être désignée par son digest et se trouver dans un registre qui autorise le téléchargement anonyme.",
+        "new": "Nouveau profil",
+        "providerDefault": "Valeur du fournisseur",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nom",
+          "description": "Description",
+          "image": "Image (nom@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Mémoire, en Mio",
+          "disk_mib": "Disque, en Mio",
+          "tools": "Programmes ajoutés par l'image, séparés par des virgules"
+        },
+        "error": {
+          "id": "ID : minuscules, chiffres et -, commençant par une lettre, 32 caractères au plus. Il ne peut pas être répété ni valoir base, media ou office.",
+          "title": "Nom : de 1 à 40 caractères de texte brut.",
+          "description": "Description : de 1 à 200 caractères de texte brut.",
+          "image": "Image : utilisez nom@sha256:<digest>, 512 caractères au plus. Un tag n'est pas accepté.",
+          "cpus": "CPU : de 0 à 64.",
+          "memory_mib": "Mémoire : 0, ou de 256 à 262144 Mio.",
+          "disk_mib": "Disque : 0, ou de 64 à 1048576 Mio.",
+          "tools": "Programmes : 24 au plus, 40 caractères au plus chacun, sans répétition.",
+          "count": "Il y a trop de profils personnalisés."
+        },
+        "phase": {
+          "idle": "Pas encore préparée",
+          "ready": "Prête",
+          "pulling": "Préparation, {{percent}} %",
+          "failed": "Échec",
+          "absent": "Aucune image"
+        },
+        "notOffered": "Non proposé par le backend actuel",
+        "prepare": "Préparer maintenant",
+        "cannotPrepare": "Le backend actuel ne peut pas préparer cette image.",
+        "prepareError": "L'image n'a pas pu être préparée : {{message}}",
+        "remove": "Supprimer le profil",
+        "add": "Ajouter un profil",
+        "limit": "Vous pouvez ajouter {{max}} profils au plus.",
+        "unsupported": "Mettez à jour ce module pour ajouter des profils avec vos propres images."
+      }
     }
   },
   "harness": {

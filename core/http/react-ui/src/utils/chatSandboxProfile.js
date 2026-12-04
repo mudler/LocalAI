@@ -152,3 +152,49 @@ export function policyToSend(policy) {
   }
   return { default: p.default || '', access, memory_mib: p.memory_mib || 0, disk_mib: p.disk_mib || 0, pin_previous: [...p.pin_previous] }
 }
+
+// ---- The administrator's own profiles (owner key sandbox_custom_profiles) ----
+
+// The limits mirror pkg/sandboxpolicy.ValidateCustom, which stays the
+// authority: these only point at the field before the server refuses it.
+export const MAX_CUSTOM = 5
+const MAX_CUSTOM_TOOLS = 24
+const RESERVED_IDS = ['base', 'media', 'office']
+const PROFILE_ID = /^[a-z][a-z0-9-]{0,31}$/
+const IMAGE_REF = /^[A-Za-z0-9._/:-]+@sha256:[0-9a-f]{64}$/
+const CUSTOM_LIMITS = { cpus: [1, 64], memory_mib: [256, 262144], disk_mib: [64, 1048576] }
+
+export const emptyCustom = () => ({ id: '', title: '', description: '', image: '', cpus: 2, memory_mib: 4096, disk_mib: 20480, tools: [] })
+
+// Splits "go, make" into tool names. A name may hold spaces.
+export const parseTools = (text) => String(text || '').split(',').map(x => x.trim()).filter(Boolean)
+
+const plainText = (s, max) => typeof s === 'string' && s !== '' && [...s].length <= max && s.trim() === s && !/[<>\p{Cc}\p{Cf}]/u.test(s)
+
+// '' or the field of list[index] that the server would refuse. A repeated ID is
+// the fault of the later entry. 'count' is an entry past the limit.
+export function customError(list, index) {
+  const c = list[index]
+  if (index >= MAX_CUSTOM) return 'count'
+  if (!PROFILE_ID.test(c.id) || RESERVED_IDS.includes(c.id) || list.findIndex(x => x.id === c.id) < index) return 'id'
+  if (!plainText(c.title, 40)) return 'title'
+  if (!plainText(c.description, 200)) return 'description'
+  if (c.image.length > 512 || !IMAGE_REF.test(c.image) || /^(oci-layout|overlay):/.test(c.image)) return 'image'
+  for (const [key, [min, max]] of Object.entries(CUSTOM_LIMITS)) {
+    // 0 is the provider's default.
+    if (c[key] !== 0 && !(Number.isInteger(c[key]) && c[key] >= min && c[key] <= max)) return key
+  }
+  if (c.tools.length > MAX_CUSTOM_TOOLS || new Set(c.tools).size !== c.tools.length || !c.tools.every(t => plainText(t, 40))) return 'tools'
+  return ''
+}
+
+// The policy and the list without the profile id: no restriction, pin or
+// default may outlive it, or a later profile with that ID would inherit them.
+export function removeCustom(policy, list, id) {
+  const access = { ...policy.access }
+  delete access[id]
+  return {
+    policy: { ...policy, access, pin_previous: policy.pin_previous.filter(x => x !== id), default: policy.default === id ? '' : policy.default },
+    list: list.filter(c => c.id !== id),
+  }
+}
