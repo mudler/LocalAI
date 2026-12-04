@@ -40,7 +40,7 @@ test.describe('Deleting from the Trash for good', () => {
 
     const row = trashRows(page).filter({ hasText: gone })
     await expect(row).toBeVisible()
-    await expect(row.getByTestId('ws-trash-size')).toHaveText('1 file, 10 B')
+    await expect(row.getByTestId('ws-trash-size')).toHaveCount(0)
 
     await row.getByTestId('ws-purge').click()
     const dialog = page.getByRole('alertdialog')
@@ -73,7 +73,6 @@ test.describe('Deleting from the Trash for good', () => {
     await openTrash(page)
     const empty = page.getByTestId('ws-empty-trash')
     await expect(empty).toBeEnabled()
-    await expect(page.getByTestId('ws-trash-summary')).toContainText('In the Trash:')
 
     await empty.click()
     const dialog = page.getByRole('alertdialog')
@@ -112,6 +111,7 @@ test.describe('Deleting from the Trash for good', () => {
     await page.getByTestId('ws-crumbs').getByRole('button', { name: 'Home' }).click()
     await trash(page, folder)
     await openTrash(page)
-    await expect(trashRows(page).filter({ hasText: folder }).getByTestId('ws-trash-size')).toHaveText('1 file, 1 folder, 5 B')
+    await trashRows(page).filter({ hasText: folder }).getByTestId('ws-purge').click()
+    await expect(page.getByRole('alertdialog')).toContainText('1 file, 1 folder, 5 B')
   })
 })

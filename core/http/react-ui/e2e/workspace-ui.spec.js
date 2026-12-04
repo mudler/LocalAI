@@ -1,4 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
+import { statusFixture } from './access-fixtures.js'
 import { mockChat } from './chat-fixtures.js'
 
 // The files page with the API stubbed, for the states a real server does not
@@ -7,6 +8,8 @@ import { mockChat } from './chat-fixtures.js'
 test.describe('Files page with a stubbed API', () => {
   test.beforeEach(async ({ page }) => {
     await mockChat(page)
+    await page.route('**/files/trash/count', route => route.fulfill({ json: { count: 0 } }))
+    await page.route('**/files/trash/entries?*', route => route.fulfill({ json: { entries: [], next_cursor: null } }))
     await page.route(/\/api\/chats\/agents(\?.*)?$/, route => route.fulfill({ json: { agents: [] } }))
     // These API-state tests must not refresh from other tests' real file writes.
     // Keep the workspace stream idle without reconnects triggering a resync.
@@ -22,6 +25,121 @@ test.describe('Files page with a stubbed API', () => {
     })
   })
 
+  test('Files navigates while the badge stalls; Trash reads pages and previews on demand', async ({ page }) => {
+    const calls = []
+    let release, releasePreview, previews = 0
+    const previewGate = new Promise(resolve => { releasePreview = resolve })
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route(/\/api\/chats\/files\/trash.*/, async route => {
+      const { pathname, searchParams } = new URL(route.request().url())
+      const read = pathname.split('/').pop()
+      calls.push(read)
+      if (read === 'count') { await gate; return route.fulfill({ status: 503, json: {} }) }
+      if (read === 'entries') {
+        expect(Number(searchParams.get('limit'))).toBeGreaterThan(0)
+        const rev = searchParams.has('before') ? 3 : 7
+        if (rev === 3) expect(searchParams.get('before')).toBe('7')
+        return route.fulfill({ json: { entries: [{ rev, paths: [`/item-${rev}`], at: 0 }], next_cursor: rev === 7 ? 7 : null } })
+      }
+      if (read === 'preview') {
+        expect(searchParams.get('rev')).toBe('3')
+        if (++previews === 1) {
+          await previewGate
+          return route.fulfill({ status: 503, json: { error: { message: 'unavailable' } } })
+        }
+        return route.fulfill({ json: { files: 1, folders: 0, bytes: 42 } })
+      }
+      return route.fulfill({ status: 404, json: {} })
+    })
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { entries:
+      new URL(route.request().url()).searchParams.get('path') === '/dir' ? [] : [{ path: '/dir', name: 'dir', kind: 'dir' }] } }))
+    await page.goto('/app/files')
+    await page.getByRole('button', { name: 'dir', exact: true }).click()
+    await expect(page.getByTestId('ws-empty')).toBeVisible()
+    expect(calls).toEqual(['count'])
+    await expect(page.getByRole('tab', { name: /Trash/ })).toHaveText('Trash')
+    await page.getByRole('tab', { name: /Trash/ }).click()
+    await expect(page.getByTestId('ws-trash-row')).toContainText('item-7')
+    release()
+    await page.getByRole('button', { name: 'Load more' }).click()
+    await expect.poll(() => calls).toEqual(['count', 'entries', 'entries'])
+    await page.getByTestId('ws-trash-row').filter({ hasText: 'item-3' }).getByTestId('ws-purge').click()
+    const dialog = page.getByRole('alertdialog')
+    const confirm = dialog.getByRole('button', { name: 'Delete permanently' })
+    await expect(confirm).toBeDisabled()
+    releasePreview()
+    await expect(dialog.getByRole('alert')).toHaveText('unavailable')
+    await expect(confirm).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Retry' }).click()
+    await expect(dialog).toContainText('1 file, 42 B')
+    await expect(confirm).toBeEnabled()
+  })
+
+  test('a late Trash page cannot replace the page opened after a tab switch', async ({ page }) => {
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
+    await page.route('**/files/trash/count', route => route.fulfill({ json: { count: 40 } }))
+    let release, reads = 0
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route('**/files/trash/entries?*', async route => {
+      const n = ++reads
+      if (n === 1) await gate
+      if (n === 2) return route.fulfill({ status: 503, json: { error: { message: 'index unavailable' } } })
+      return route.fulfill({ json: { entries: [{ rev: n, paths: [`/page-${n}`], at: 0 }], next_cursor: null } })
+    })
+    await page.goto('/app/files')
+    const trash = page.getByRole('tab', { name: /Trash/ })
+    await expect(trash).toContainText('40')
+    await trash.click()
+    await expect.poll(() => reads).toBe(1)
+    await page.getByRole('tab', { name: 'Files' }).click()
+    await expect(page.getByTestId('ws-empty')).toBeVisible()
+    await trash.click()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    const row = page.getByTestId('ws-trash-row')
+    await expect(row).toHaveText(/page-3/)
+    const reply = page.waitForResponse(r => r.url().includes('/trash/entries'))
+    release()
+    await reply
+    await expect(row).toHaveText(/page-3/)
+    await expect(trash).toContainText('40')
+  })
+
+  test('a count from an expired session cannot appear after another user signs in', async ({ page }) => {
+    let principal = 'alice', release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route('**/api/auth/status', route => route.fulfill({ json: statusFixture('localOnly', {
+      user: principal ? { id: principal, role: 'admin', name: principal } : null,
+    }) }))
+    await page.route('**/api/auth/login', route => { principal = 'bob'; return route.fulfill({ json: {} }) })
+    await page.route('**/files/trash/count', async route => {
+      if (principal !== 'alice') return route.fulfill({ json: { count: 2 } })
+      await gate
+      return route.fulfill({ json: { count: 99 } })
+    })
+    await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
+    await page.route('**/files/trash/entries?*', route => {
+      principal = null
+      return route.fulfill({ status: 401, json: {} })
+    })
+    const first = page.waitForRequest(r => r.url().endsWith('/trash/count'))
+    await page.goto('/app/files')
+    await first
+    const trash = page.getByRole('tab', { name: /Trash/ })
+    await trash.click()
+    await expect(page).toHaveURL(/\/login$/)
+    await page.getByLabel('Email').fill('bob@lab.example')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByLabel('Password').fill('test-password')
+    await page.getByRole('button', { name: 'Sign In' }).click()
+    await page.getByRole('link', { name: 'Files', exact: true }).first().click()
+    await expect(trash).toContainText('2')
+    const reply = page.waitForResponse(r => r.url().endsWith('/trash/count'))
+    release()
+    await reply
+    await expect(trash).toContainText('2')
+    await expect(trash).not.toContainText('99')
+  })
+
   test('says why files are off, and offers nothing to do', async ({ page }) => {
     await page.route(/\/api\/chats\/files(\/trash)?(\?.*)?$/, route => route.fulfill({
       status: 409, json: { error: { type: 'files_off', message: 'There is no data path, so files are off.', code: 409 } },
@@ -32,7 +150,6 @@ test.describe('Files page with a stubbed API', () => {
   })
 
   test('an upload that fails says why in the tray, and Try again sends it again', async ({ page }) => {
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { path: '/', entries: [] } }))
     let puts = 0
     await page.route('**/api/chats/files/content*', route => {
@@ -52,7 +169,6 @@ test.describe('Files page with a stubbed API', () => {
   })
 
   test('a failed action shows its error until it is dismissed', async ({ page }) => {
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { path: '/', entries: [{ path: '/a.txt', name: 'a.txt', kind: 'file', size: 1, version: 1 }] } })
       return route.fulfill({ status: 500, json: { error: { message: 'boom', code: 500 } } })
@@ -73,7 +189,6 @@ test.describe('Files page with a stubbed API', () => {
     let deleted = false
     let release
     const gate = new Promise(resolve => { release = resolve })
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: deleted ? [{ rev: 5, paths: ['/big'] }] : [] } }))
     await page.route(/\/api\/chats\/files(\?.*)?$/, async route => {
       if (route.request().method() === 'DELETE') {
         await gate // the server is still deleting the folder
@@ -102,7 +217,6 @@ test.describe('Files page with a stubbed API', () => {
   })
 
   test('a delete that fails brings the entry back and says why', async ({ page }) => {
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => {
       if (route.request().method() === 'DELETE') return route.fulfill({ status: 500, json: { error: { message: 'boom', code: 500 } } })
       return route.fulfill({ json: { path: '/', entries: [{ path: '/a.txt', name: 'a.txt', kind: 'file', size: 1, version: 1 }] } })
@@ -122,6 +236,9 @@ test.describe('Files page with a stubbed API', () => {
     const gate = new Promise(resolve => { release = resolve })
     const state = { entries: [...entries], trash: [...trash] }
     const totals = () => ({ files: state.trash.length, folders: 0, bytes: 0 })
+    await page.route('**/files/trash/count', route => route.fulfill({ json: { count: state.trash.length } }))
+    await page.route('**/files/trash/entries?*', route => route.fulfill({ json: { entries: state.trash, next_cursor: null } }))
+    await page.route('**/files/trash/preview*', route => route.fulfill({ json: totals() }))
     const boom = route => route.fulfill({ status: 500, json: { error: { message: 'boom', code: 500 } } })
     await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, async route => {
       if (route.request().method() === 'DELETE') {
@@ -131,7 +248,7 @@ test.describe('Files page with a stubbed API', () => {
         state.trash = []
         return route.fulfill({ json: out })
       }
-      return route.fulfill({ json: { entries: state.trash, totals: totals() } })
+      throw new Error('Unexpected legacy Trash read')
     })
     await page.route(/\/api\/chats\/files\/trash\/\d+(\?.*)?$/, async route => {
       if (slow.includes('purge')) await gate
@@ -157,7 +274,7 @@ test.describe('Files page with a stubbed API', () => {
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { path: '/', entries: state.entries } }))
     return { release, state }
   }
-  const trashed = (rev, name) => ({ rev, paths: [`/${name}`], title: name, at: Date.now(), files: 1, folders: 0, bytes: 1 })
+  const trashed = (rev, name) => ({ rev, paths: [`/${name}`], title: name, at: Date.now() })
   const zip = { path: '/pack.zip', name: 'pack.zip', kind: 'file', size: 9, version: 1 }
 
   async function extractZip(page) {
@@ -253,7 +370,6 @@ test.describe('Files page with a stubbed API', () => {
   })
 
   test('a folder that cannot be read says so and offers Try again', async ({ page }) => {
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     let lists = 0
     let readable = false
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => {
@@ -275,7 +391,6 @@ test.describe('Files page with a stubbed API', () => {
   })
 
   test('shows the host preview of a file no add-on previews, and no add-on frame', async ({ page }) => {
-    await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: [] } }))
     await page.route(/\/api\/chats\/files(\?.*)?$/, route => route.fulfill({ json: { path: '/', entries: [
       { path: '/plan.docx', name: 'plan.docx', kind: 'file', size: 2048, version: 1 },
     ] } }))
