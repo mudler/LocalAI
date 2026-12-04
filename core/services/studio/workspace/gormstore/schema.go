@@ -62,6 +62,17 @@ func ddl(d dialect) []string {
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_old_path ON studio_ws_journal (old_path)`,
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_new_path ON studio_ws_journal (new_path)`,
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_new_parent ON studio_ws_journal (new_parent, new_name)`,
+		// One row per root and enclosing scope common to both its current
+		// and deletion-time locations. Journal removal by *any* purger
+		// removes membership in the same transaction.
+		`CREATE TABLE IF NOT EXISTS studio_ws_trash (
+          scope_id BIGINT NOT NULL, rev BIGINT NOT NULL, node_id BIGINT NOT NULL,
+          journal_id BIGINT NOT NULL REFERENCES studio_ws_journal(id) ON DELETE CASCADE,
+          path TEXT NOT NULL, unmoved INTEGER NOT NULL,
+          PRIMARY KEY(scope_id,rev,node_id))`,
+		`CREATE INDEX IF NOT EXISTS studio_ws_trash_node ON studio_ws_trash(node_id)`,
+		`CREATE INDEX IF NOT EXISTS studio_ws_trash_journal ON studio_ws_trash(journal_id)`,
+		`INSERT INTO studio_ws_meta(key,value) VALUES ('trash_rev','0') ON CONFLICT(key) DO NOTHING`,
 		`CREATE TABLE IF NOT EXISTS studio_ws_grants (
 			principal TEXT NOT NULL,
 			node_id   BIGINT NOT NULL REFERENCES studio_ws_nodes(id),

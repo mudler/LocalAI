@@ -76,6 +76,10 @@ func (w *writer) commit() (ChangeSet, error) {
 		w.rollback()
 		return ChangeSet{}, err
 	}
+	if err := maintainTrash(w.ctx, w.tx, w.rev); err != nil {
+		w.rollback()
+		return ChangeSet{}, err
+	}
 	w.done = true
 	if err := w.tx.Commit(); err != nil {
 		return ChangeSet{}, err

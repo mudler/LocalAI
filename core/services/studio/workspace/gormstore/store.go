@@ -103,7 +103,16 @@ func New(db *gorm.DB, blobs blob.Store, o Options) (*Workspace, error) {
 	}
 	fs, direct := blobs.(blob.Filesystem)
 	life, endLife := context.WithCancel(context.Background())
-	return &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", acceptBackend: o.AcceptBlobBackend, life: life, endLife: endLife}, nil
+	s := &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", acceptBackend: o.AcceptBlobBackend, life: life, endLife: endLife}
+	ready, err := trashReady(life, c)
+	if err != nil {
+		endLife()
+		return nil, err
+	}
+	if !ready {
+		go s.catchUpTrash()
+	}
+	return s, nil
 }
 
 // Close ends the blob removals that still wait for their grace. It does not

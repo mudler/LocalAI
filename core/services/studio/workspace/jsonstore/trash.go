@@ -110,7 +110,7 @@ func (s *Store) trashRead(ctx context.Context, a ws.Actor, home string, before i
 			for _, i := range sets[rev] {
 				r := d.journal[i]
 				current := d.pathOf(r.Old.Parent)
-				if current != home && !strings.HasPrefix(current, strings.TrimSuffix(home, "/")+"/") {
+				if !slices.Contains(d.ancestors(r.Old.Parent), h.ID) {
 					continue
 				}
 				if ws.HasFence(a) && current != path.Dir(r.Old.Path) {

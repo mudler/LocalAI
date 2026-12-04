@@ -47,3 +47,18 @@ func describeTrash(newStore NewStore) {
 		Expect(r.TrashCount(ctx, Alice, "/alice")).To(BeZero())
 	})
 }
+
+func describeRecreatedTrash(newStore NewStore) {
+	It("does not give a recreated home the tombstones of the old home", func() {
+		s := newStore()
+		ctx := Ctx()
+		r := s.(workspace.TrashReader)
+		MustPut(s, AdminActor, "/home/private", "")
+		deleteAt(s, AdminActor, "/home/private")
+		deleteAt(s, AdminActor, "/home")
+		MustPut(s, AdminActor, "/home/new", "")
+		Expect(s.Grant(ctx, AdminActor, Alice.Principal, "/home", workspace.ModeRead)).To(Succeed())
+		Expect(r.TrashCount(ctx, Alice, "/home")).To(BeZero())
+		Expect(r.TrashEntries(ctx, Alice, "/home", 0, 10)).To(BeEmpty())
+	})
+}
