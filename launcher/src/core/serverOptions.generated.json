@@ -151,6 +151,15 @@
     "help": "Who may use add-ons: named-user (each account has its own access; needs authentication) or local-owner (every caller shares one owner). Default: local-owner when authentication is off, named-user when it is on"
   },
   {
+    "flag": "addons-require-verified-manual-files",
+    "env": [
+      "LOCALAI_ADDONS_REQUIRE_VERIFIED_MANUAL_FILES"
+    ],
+    "type": "bool",
+    "group": "addons",
+    "help": "Disable one-file publisher exceptions on the add-on owner"
+  },
+  {
     "flag": "addons-role",
     "env": [
       "LOCALAI_ADDONS_ROLE"
