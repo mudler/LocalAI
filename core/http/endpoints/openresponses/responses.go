@@ -246,6 +246,12 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 
 			// Create initial response with "queued" status
 			queuedResponse := buildORResponse(responseID, createdAt, nil, schema.ORStatusQueued, input, []schema.ORItemField{}, nil, true)
+			// The goroutine below updates the stored response in place, so the
+			// reply is encoded before it starts.
+			reply, err := json.Marshal(queuedResponse)
+			if err != nil {
+				return err
+			}
 
 			// Create cancellable context for background execution
 			bgCtx, bgCancel := context.WithCancel(context.Background())
@@ -287,7 +293,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			}()
 
 			// Return immediately with queued response
-			return c.JSON(200, queuedResponse)
+			return c.JSONBlob(200, reply)
 		}
 
 		if input.Stream {
