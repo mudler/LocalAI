@@ -403,6 +403,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/addons/:id/update/check", FeatureAddons},
 	{"POST", "/api/addons/:id/upgrade", FeatureAddons},
 	{"POST", "/api/addons/files", FeatureAddons},
+	{"POST", "/api/addons/files/review", FeatureAddons},
 	{"GET", "/api/addons/files/:fileId", FeatureAddons},
 	{"DELETE", "/api/addons/files/:fileId", FeatureAddons},
 	{"GET", "/api/addons/host-grants", FeatureAddons},

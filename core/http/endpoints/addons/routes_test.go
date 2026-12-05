@@ -159,7 +159,8 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			// Browser session only, like the install.
 			"POST /api/addons/host-grants/queue": true,
 			// Install from a file: staging a zip on the owner. It runs nothing.
-			"POST /api/addons/files": true,
+			"POST /api/addons/files":        true,
+			"POST /api/addons/files/review": true,
 		}))
 		// The grant changes and the conversation selection are PUT and DELETE;
 		// nothing else uses those methods.
