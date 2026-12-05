@@ -78,29 +78,36 @@ test.describe('Navigation', () => {
     await expect(page).toHaveURL(/\/app\/import-model$/)
   })
 
-  test('Agents, Connections and Knowledge are sidebar items, and their pages light them up', async ({ page }) => {
+  const item = (page, href) => page.locator(`.sidebar-nav a.nav-item[href="${href}"]`)
+
+  test('Agents is active on its page and on Triggers', async ({ page }) => {
     await page.goto('/app')
-    const item = (href) => page.locator(`.sidebar-nav a.nav-item[href="${href}"]`)
-    await item('/app/agents').click()
+    await item(page, '/app/agents').click()
     await expect(page).toHaveURL(/\/app\/agents$/)
-    await expect(item('/app/agents')).toHaveClass(/active/)
+    await expect(item(page, '/app/agents')).toHaveClass(/active/)
     // Triggers belong to the agents.
     await page.goto('/app/triggers')
-    await expect(item('/app/agents')).toHaveClass(/active/)
-    await expect(item('/app/chats/all')).not.toHaveClass(/active/)
-    // Connections are lit on both of their routes, and Agents are not.
-    for (const path of ['/app/chats/connectors', '/app/chats/connectors?tab=messaging', '/app/mcp-connectors']) {
+    await expect(item(page, '/app/agents')).toHaveClass(/active/)
+    await expect(item(page, '/app/chats/all')).not.toHaveClass(/active/)
+  })
+
+  for (const path of ['/app/chats/connectors', '/app/chats/connectors?tab=messaging', '/app/mcp-connectors']) {
+    test(`Connections is active, not Agents or Chats, on ${path}`, async ({ page }) => {
       await page.goto(path)
-      await expect(item('/app/chats/connectors')).toHaveClass(/active/)
-      await expect(item('/app/agents')).not.toHaveClass(/active/)
-      await expect(item('/app/chats/all')).not.toHaveClass(/active/)
-    }
-    await item('/app/agents').click()
-    await item('/app/chats/connectors').click()
+      await expect(item(page, '/app/chats/connectors')).toHaveClass(/active/)
+      await expect(item(page, '/app/agents')).not.toHaveClass(/active/)
+      await expect(item(page, '/app/chats/all')).not.toHaveClass(/active/)
+    })
+  }
+
+  test('the sidebar opens Connections from Agents, then Knowledge', async ({ page }) => {
+    await page.goto('/app/mcp-connectors')
+    await item(page, '/app/agents').click()
+    await item(page, '/app/chats/connectors').click()
     await expect(page.getByTestId('chat-connectors-page')).toBeVisible()
-    await item('/app/collections').click()
+    await item(page, '/app/collections').click()
     await expect(page).toHaveURL(/\/app\/collections$/)
-    await expect(item('/app/collections')).toHaveClass(/active/)
+    await expect(item(page, '/app/collections')).toHaveClass(/active/)
     // Knowledge is a page of its own now, not a tab of a hub.
     await expect(page.locator('.dk-hubtabs')).toHaveCount(0)
   })
