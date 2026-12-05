@@ -18,8 +18,16 @@ const GDRIVE = app({
   ui: { sdk: { min: 1, max: 2 }, entry: `/api/addons/gdrive/assets/${'b'.repeat(64)}/gdrive.js` },
 })
 
+// The entry as the server stores it for a held write (studioAddonText in
+// core/application/addon_gateway.go; its exact form is pinned by a fixture
+// that a Go test and tests/unit/chatchange.test.mjs share).
 function held(op) {
-  return `addon__gdrive__update-file: {"file":"Plan.md"}\n${JSON.stringify({ kind: 'proposal', proposal: { id: op } })}`
+  const doc = {
+    kind: 'proposal', tool: 'addon__gdrive__update-file',
+    proposal: { id: op, addonId: 'gdrive', resourceId: '', action: 'write', digest: DIGEST, state: 'pending', count: 0, expiresAt: '0001-01-01T00:00:00Z', hold: 'write_mode_propose', connection: 'as Work' },
+    note: `The add-on gdrive proposed a change (write, proposal ${op}). It will be made as Work; say which connection in your message. Nothing has been changed. Do not say the change was made.`,
+  }
+  return `addon__gdrive__update-file: {"file":"Plan.md"}\n${JSON.stringify(doc)}`
 }
 
 function applied(op) {
@@ -81,8 +89,12 @@ async function shoot(page, name) {
 test.describe('Chat: a held add-on change', () => {
   test('opens the approval of its proposal from the chat, and Confirm confirms exactly that proposal', async ({ page }) => {
     const s = await openTurn(page, held(PROPOSAL))
-    // The card says the change waits; it was neither made nor failed.
+    // The card says the change waits; it was neither made nor failed, and the
+    // step says it was proposed, not changed.
     await expect(card(page).getByText('1 change waits for your confirmation')).toBeVisible()
+    const step = page.getByTestId('chat-activity').locator('.cx-fold__label')
+    await expect(step).toContainText('Proposed')
+    await expect(step).not.toContainText('Changed')
     await expect(card(page).getByText('Google Drive · 1 not applied', { exact: true })).toBeVisible()
     const review = card(page).getByTestId('addon-change-review')
     await expect(review).toHaveText('Review and confirm')
