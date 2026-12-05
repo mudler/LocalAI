@@ -84,6 +84,7 @@ func (*grantStore) Blanket(_ context.Context, q addons.BlanketQuery) ([]string, 
 
 // rig is one host that can be restarted: dir holds all its durable state.
 type rig struct {
+	revoked   string
 	dir       string
 	authority *signing.Authority
 	trust     string
@@ -135,7 +136,12 @@ func newRig() *rig {
 // start opens the owner as a server start does, without add-on processes.
 func (r *rig) start() {
 	GinkgoHelper()
-	check := func(context.Context, contract.Actor) error { return nil }
+	check := func(_ context.Context, a contract.Actor) error {
+		if r.revoked != "" && r.revoked == a.CredentialID {
+			return addons.ErrForbidden
+		}
+		return nil
+	}
 	ownerRoot := filepath.Join(r.dir, "owner")
 	Expect(os.MkdirAll(ownerRoot, 0o700)).To(Succeed())
 	var err error

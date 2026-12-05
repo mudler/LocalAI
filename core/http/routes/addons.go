@@ -130,6 +130,7 @@ func registerAddonRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownersh
 	// Install from a zip file: the file is staged on the owner first. The install
 	// itself is host-grants/install with sourceId local-file.
 	group.POST("/files", endpoints.UploadAddonFile(gw, db, mode))
+	group.POST("/files/review", endpoints.ManualFileReviewAction(gw, db, mode))
 	group.GET("/files/:fileId", endpoints.GetAddonFile(gw, db, mode))
 	group.DELETE("/files/:fileId", endpoints.DeleteAddonFile(gw, db, mode))
 	group.GET("/host-grants", endpoints.GetHostGrants(gw, db, mode))

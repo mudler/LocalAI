@@ -129,7 +129,7 @@ func (m *Manager) stageBundle(ctx context.Context, path string) (packages.Staged
 }
 
 // signedStage reports whether a stage of an uploaded file passed a signature check.
-func signedStage(r packages.PackageReceipt) bool { return r.Verification != zipformat.Verification }
+func signedStage(r packages.PackageReceipt) bool { return r.Verification == "sha256+sigstore" }
 
 // CauseUnsignedNotAcknowledged: an unsigned package asks for control of the
 // instance and nobody confirmed that they trust it.
@@ -138,7 +138,7 @@ const CauseUnsignedNotAcknowledged = "unsigned_not_acknowledged"
 // needsUnsignedAck reports whether a package nothing signs asks to control the
 // instance, by a privileged operation (ticked or not) or a credential host.
 func needsUnsignedAck(r packages.PackageReceipt) bool {
-	if signedStage(r) {
+	if r.Verification != zipformat.Verification && r.Verification != packages.ManualVerification {
 		return false
 	}
 	required, optional := declared(r)

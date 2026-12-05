@@ -5,6 +5,8 @@ package addons
 
 import (
 	"context"
+	"encoding/json"
+	managerpkg "github.com/mudler/LocalAI/core/services/addons"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,8 +16,10 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -92,6 +96,31 @@ var _ = Describe("host access routes with real sessions and API keys", func() {
 		})).To(Equal(403), "no confirm header")
 		Expect(put(tab(plainSession))).To(BeElementOf(401, 403), "a session of a user who is not an administrator")
 
+		// A missing review probes all the real gates, including the owner,
+		// without granting the test account an install capability.
+		ownerRoot := filepath.Join(GinkgoT().TempDir(), "owner")
+		manager, e2 := managerpkg.NewManager(context.Background(), managerpkg.OwnerConfig{InstanceID: "owner", OwnerID: "owner", StorageID: "disk", OwnerAddress: "https://owner.example", Root: ownerRoot}, catalog.Catalog{}, &packages.Installer{Root: filepath.Join(ownerRoot, "packages")}, func(ctx context.Context, a contract.Actor) error { return auth.ValidateAddonActor(ctx, db, a, true) })
+		Expect(e2).NotTo(HaveOccurred())
+		DeferCleanup(manager.Close)
+		svc.WithFiles(manager)
+		g.POST("/files/review", ManualFileReviewAction(gw, db))
+		review := func(mark func(*http.Request)) int {
+			digest := "sha256:" + strings.Repeat("a", 64)
+			body, marshalErr := json.Marshal(gateway.ManualReviewRequest{Handle: strings.Repeat("a", 26), Digest: digest, Action: "allow"})
+			Expect(marshalErr).NotTo(HaveOccurred())
+			req := httptest.NewRequest("POST", "/api/addons/files/review", strings.NewReader(string(body)))
+			req.Host = "192.0.2.10:8080"
+			req.Header.Set("Content-Type", "application/json")
+			tab(adminSession)(req)
+			req.Header.Set(ConfirmHeader, digest)
+			mark(req)
+			w := httptest.NewRecorder()
+			e.ServeHTTP(w, req)
+			return w.Code
+		}
+		Expect(review(func(*http.Request) {})).To(Equal(409))
+		Expect(review(func(r *http.Request) { r.Header.Del(ConfirmHeader) })).To(Equal(403))
+		Expect(review(func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+adminKey) })).To(Equal(403))
 		read := func(mutate func(*http.Request)) int {
 			r := httptest.NewRequest("GET", "/api/addons/host-grants", nil)
 			r.Host = "192.0.2.10:8080"

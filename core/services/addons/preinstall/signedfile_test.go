@@ -7,8 +7,10 @@ package preinstall_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -496,3 +498,239 @@ func (r *rig) removeFixtureLibrary() {
 	GinkgoHelper()
 	Expect(r.sources.RemoveSource("fixture")).To(Succeed())
 }
+
+var _ = Describe("manual file approval", func() {
+	var r *rig
+	var v addons.ManualFileReview
+	var reviewBytes []byte
+	var session = contract.Actor{UserID: "admin", CredentialID: "session:one", Mode: "named-user"}
+	BeforeEach(func() {
+		r = newRig()
+		r.manager.SetUploads(&uploads.Store{Root: filepath.Join(r.dir, "uploads")})
+		r.manager.SetGrantStore(&grantStore{})
+		path := r.bundleFile(seed{version: "1.2.3", required: []string{"events.emit"}})
+		zr, e := zip.OpenReader(path)
+		Expect(e).NotTo(HaveOccurred())
+		defer zr.Close()
+		var b bytes.Buffer
+		w := zip.NewWriter(&b)
+		for _, f := range zr.File {
+			if f.Name != bundle.SignatureName {
+				Expect(w.Copy(f)).To(Succeed())
+				continue
+			}
+			rc, e := f.Open()
+			Expect(e).NotTo(HaveOccurred())
+			var d map[string]any
+			Expect(json.NewDecoder(rc).Decode(&d)).To(Succeed())
+			Expect(rc.Close()).To(Succeed())
+			delete(d["verificationMaterial"].(map[string]any), "tlogEntries")
+			dst, e := w.Create(f.Name)
+			Expect(e).NotTo(HaveOccurred())
+			Expect(json.NewEncoder(dst).Encode(d)).To(Succeed())
+		}
+		Expect(w.Close()).To(Succeed())
+		reviewBytes = bytes.Clone(b.Bytes())
+		id, _, e := r.manager.FileBegin(ctx, session, "fixture.zip")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(r.manager.FileChunk(ctx, session, id, 0, b.Bytes())).To(Succeed())
+		view, e := r.manager.FileFinishInteractive(ctx, session, id)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(view.ManualReview).NotTo(BeNil())
+		v = *view.ManualReview
+		Expect(e).NotTo(HaveOccurred())
+		Expect(v.Digest).To(Equal(fmt.Sprintf("sha256:%x", sha256.Sum256(b.Bytes()))))
+		Expect(v.Required).To(Equal([]string{"events.emit"}))
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	confirm := func(a contract.Actor, ops []string) error {
+		_, e := r.manager.CommitManualFile(ctx, a, v.Handle, addons.ManualFileConsent{Digest: v.Digest, ConfirmInstall: true, Operations: ops})
+		return e
+	}
+	It("binds acknowledgement to the session and grants only on a separate commit", func() {
+		other := session
+		other.CredentialID = "session:two"
+		Expect(r.manager.AllowManualFile(ctx, other, v.Handle, v.Digest)).NotTo(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+		Expect(confirm(other, []string{"events.emit"})).NotTo(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).To(Succeed())
+		rc := r.status().Generations[0].Receipt
+		Expect(rc.ManualApproval.By).To(Equal("admin"))
+		Expect(rc.ManualApproval.Operations).To(Equal([]string{"events.emit"}))
+		Expect(rc.Digest).To(Equal(v.Digest))
+		Expect(r.sources.Entries()).To(BeEmpty())
+		Expect(confirm(session, []string{"events.emit"})).To(Succeed())
+		Expect(r.status().Generations).To(HaveLen(1))
+		out, e := r.manager.ManualFileStatus(ctx, session, v.Handle)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(out.State).To(Equal("installed"))
+		raw, e := os.ReadFile(filepath.Join(r.dir, "owner", "journal.json"))
+		Expect(e).NotTo(HaveOccurred())
+		Expect(string(raw)).NotTo(ContainSubstring(session.CredentialID))
+		Expect(string(raw)).NotTo(ContainSubstring(v.Handle))
+		var journal struct {
+			Operations map[string]struct {
+				ManualApproval *packages.ManualApproval `json:"manualApproval"`
+			}
+		}
+		Expect(json.Unmarshal(raw, &journal)).To(Succeed())
+		Expect(journal.Operations).To(HaveLen(1))
+		for _, op := range journal.Operations {
+			Expect(op.ManualApproval).To(Equal(rc.ManualApproval))
+		}
+
+	})
+	It("rejects changed zip bytes before touching grants", func() {
+		files, e := filepath.Glob(filepath.Join(r.dir, "uploads", "*.zip"))
+		Expect(e).NotTo(HaveOccurred())
+		Expect(files).To(HaveLen(1))
+		f, e := os.OpenFile(files[0], os.O_APPEND|os.O_WRONLY, 0)
+		Expect(e).NotTo(HaveOccurred())
+		_, e = f.Write([]byte("new zip trailer"))
+		Expect(e).NotTo(HaveOccurred())
+		Expect(f.Close()).To(Succeed())
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("serializes concurrent confirmations", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		results := make(chan error, 2)
+		for range 2 {
+			go func() { results <- confirm(session, []string{"events.emit"}) }()
+		}
+		x, y := <-results, <-results
+		Expect(x).NotTo(HaveOccurred())
+		Expect(y).NotTo(HaveOccurred())
+		Expect(r.status().Generations).To(HaveLen(1))
+	})
+	It("returns the winning outcome when cancel races commit", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		start := make(chan struct{})
+		results := make(chan error, 2)
+		go func() { <-start; results <- confirm(session, []string{"events.emit"}) }()
+		go func() { <-start; results <- r.manager.CancelManualFile(ctx, session, v.Handle) }()
+		close(start)
+		Expect(<-results).NotTo(HaveOccurred())
+		Expect(<-results).NotTo(HaveOccurred())
+		v, e := r.manager.ManualFileStatus(ctx, session, v.Handle)
+		Expect(e).NotTo(HaveOccurred())
+		switch v.State {
+		case "installed":
+			Expect(r.status().Generations).To(HaveLen(1))
+		case "cancelled":
+			Expect(r.status().Installed).To(BeFalse())
+		default:
+			Fail("unexpected outcome: " + v.State)
+		}
+	})
+	It("rejects a revoked administrator session", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		r.revoked = session.CredentialID
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("invalidates an acknowledged review when a source becomes configured", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		src := catalog.Source{ID: "fixture", Name: "Fixture", URL: libraryURL, Enabled: true, Policy: catalog.VerificationPolicy{RequireSignature: true, Issuer: issuer, Identity: signer}}
+		Expect(r.sources.Save(ctx, admin, src)).To(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("refuses an indeterminate retained-data directory", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		p := filepath.Join(r.dir, "owner", "data", addonID)
+		Expect(os.MkdirAll(filepath.Dir(p), 0700)).To(Succeed())
+		Expect(os.WriteFile(p, []byte("not a directory"), 0600)).To(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("recovers only a read-only outcome after owner restart", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		Expect(confirm(session, []string{"events.emit"})).To(Succeed())
+		r.restart()
+		out, e := r.manager.ManualFileStatus(ctx, session, v.Handle)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(out.State).To(Equal("installed"))
+		other := session
+		other.CredentialID = "session:two"
+		_, e = r.manager.ManualFileStatus(ctx, other, v.Handle)
+		Expect(e).To(HaveOccurred())
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).NotTo(Succeed())
+		Expect(r.status().Generations).To(HaveLen(1))
+	})
+	It("does not recover pending approval after restart", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		r.restart()
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("keeps cancellation readable after restart", func() {
+		Expect(r.manager.CancelManualFile(ctx, session, v.Handle)).To(Succeed())
+		r.restart()
+		out, e := r.manager.ManualFileStatus(ctx, session, v.Handle)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(out.State).To(Equal("cancelled"))
+	})
+	It("binds every unfinished upload call to its initiating credential", func() {
+		other := session
+		other.CredentialID = "session:two"
+		id, _, e := r.manager.FileBegin(ctx, session, "fixture.zip")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(r.manager.FileChunk(ctx, other, id, 0, []byte("x"))).NotTo(Succeed())
+		r.manager.FileAbort(ctx, other, id)
+		Expect(r.manager.FileChunk(ctx, session, id, 0, []byte("x"))).To(Succeed())
+		_, e = r.manager.FileFinishInteractive(ctx, other, id)
+		Expect(e).To(MatchError(uploads.ErrNotFound))
+		r.manager.FileAbort(ctx, session, id)
+	})
+	It("only reports strict denial for an otherwise eligible upload", func() {
+		r.manager.RequireVerifiedFiles()
+		finish := func(data []byte) string {
+			id, _, e := r.manager.FileBegin(ctx, session, "fixture.zip")
+			Expect(e).NotTo(HaveOccurred())
+			Expect(r.manager.FileChunk(ctx, session, id, 0, data)).To(Succeed())
+			_, e = r.manager.FileFinishInteractive(ctx, session, id)
+			var fe *packages.FileError
+			Expect(errors.As(e, &fe)).To(BeTrue())
+			return fe.Code
+		}
+		Expect(finish(reviewBytes)).To(Equal("verified_publisher_required"))
+		zr, e := zip.NewReader(bytes.NewReader(reviewBytes), int64(len(reviewBytes)))
+		Expect(e).NotTo(HaveOccurred())
+		var bad bytes.Buffer
+		w := zip.NewWriter(&bad)
+		for _, f := range zr.File {
+			if f.Name != bundle.SignatureName {
+				Expect(w.Copy(f)).To(Succeed())
+				continue
+			}
+			dst, e := w.Create(f.Name)
+			Expect(e).NotTo(HaveOccurred())
+			_, e = dst.Write([]byte("{}"))
+			Expect(e).NotTo(HaveOccurred())
+		}
+		Expect(w.Close()).To(Succeed())
+		Expect(finish(bad.Bytes())).To(Equal("bundle_refused"))
+	})
+	It("rejects commit after strict policy changes", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		r.manager.RequireVerifiedFiles()
+		Expect(confirm(session, []string{"events.emit"})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("cannot grant a declined mandatory operation", func() {
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		Expect(confirm(session, []string{})).NotTo(Succeed())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("cannot install after cancellation", func() {
+		Expect(r.manager.CancelManualFile(ctx, session, v.Handle)).To(Succeed())
+		st, e := r.manager.CommitManualFile(ctx, session, v.Handle, addons.ManualFileConsent{Digest: v.Digest, ConfirmInstall: true, Operations: []string{"events.emit"}})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(st.Phase).To(Equal("cancelled"))
+		Expect(r.status().Installed).To(BeFalse())
+	})
+})

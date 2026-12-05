@@ -1345,6 +1345,9 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
+	if c.RequireVerifiedManualFiles {
+		m.RequireVerifiedFiles()
+	}
 	started := false
 	defer func() {
 		if !started {

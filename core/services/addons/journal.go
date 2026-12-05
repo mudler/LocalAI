@@ -5,25 +5,29 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/atomicfile"
 )
 
 type journalOperation struct {
-	Async   bool
-	Command LifecycleCommand
-	Actor   contract.Actor
-	Status  OperationStatus
-	Next    *Status
+	ManualApproval *packages.ManualApproval `json:"manualApproval,omitempty"`
+	Async          bool
+	Command        LifecycleCommand
+	Actor          contract.Actor
+	Status         OperationStatus
+	Next           *Status
 	// StartedAt is when the owner accepted the operation, RFC 3339 in UTC.
 	// Empty for an operation recorded before the field.
 	StartedAt string `json:",omitempty"`
 }
 type journal struct {
-	Version    int
-	Addons     map[string]Status
-	Operations map[string]journalOperation
+	ManualOutcomes map[string]manualOutcomeLink `json:"manualOutcomes,omitempty"`
+	Version        int
+	Addons         map[string]Status
+	Operations     map[string]journalOperation
 }
 
 // Each transition replaces one complete snapshot. File and directory fsyncs
@@ -61,6 +65,18 @@ func (m *Manager) persist(phase string) error {
 	return err
 }
 func (m *Manager) persistJournal(phase string) error {
+	// Stamp the read-only retention window in the same durable snapshot as
+	// the first terminal phase, including transitions made by Reconcile.
+	now := time.Now()
+	for k, l := range m.journal.ManualOutcomes {
+		if l.OperationID != "" && l.Until.IsZero() {
+			switch lifecyclePhase(m.journal.Operations[l.OperationID].Status.Phase) {
+			case lifecycleCompleted, lifecycleFailed:
+				l.Until = now.Add(manualOutcomeTTL)
+				m.journal.ManualOutcomes[k] = l
+			}
+		}
+	}
 	b, e := json.Marshal(m.journal)
 	if e == nil {
 		e = durableWrite(filepath.Join(m.config.Root, "journal.json"), b)

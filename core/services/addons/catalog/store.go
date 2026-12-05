@@ -3,6 +3,8 @@ package catalog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -43,6 +45,10 @@ func OpenStore(path string) (*Sources, error) {
 func (s *Sources) Entries() []Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.entriesLocked()
+}
+
+func (s *Sources) entriesLocked() []Source {
 	out := make([]Source, 0, len(s.sources))
 	for _, v := range s.sources {
 		if v.Kind == "" {
@@ -57,6 +63,32 @@ func (s *Sources) Entries() []Source {
 		return out[i].ID < out[j].ID
 	})
 	return out
+}
+
+// PolicyStamp covers the source records and the operator's official switch.
+func (s *Sources) PolicyStamp() [32]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.policyStampLocked()
+}
+func (s *Sources) policyStampLocked() [32]byte {
+	raw, _ := json.Marshal(s.entriesLocked())
+	if s.officialOff {
+		raw = append(raw, 1)
+	}
+	return sha256.Sum256(raw)
+}
+
+// HoldPolicy compares while taking the source writer lock. Release it once the
+// installation has a durable prepared record (or has failed before then).
+// Do not call back into Sources while holding the lock.
+func (s *Sources) HoldPolicy(want [32]byte) (release func(), ok bool) {
+	s.mu.Lock()
+	if s.policyStampLocked() != want {
+		s.mu.Unlock()
+		return nil, false
+	}
+	return s.mu.Unlock, true
 }
 
 // AddUser adds a source the user owns. The id must be free, tombstones

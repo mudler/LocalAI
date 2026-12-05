@@ -64,17 +64,18 @@ type Store struct {
 	// Now is replaced by tests.
 	Now func() time.Time
 
-	mu   sync.Mutex
-	open map[string]*upload
+	mu       sync.Mutex
+	open     map[string]*upload
+	removing map[string]string
 }
 
 type upload struct {
-	owner, name string
-	f           *os.File
-	h           hash.Hash
-	n           int64
-	max         int64
-	started     time.Time
+	owner, name, finishedOwner string
+	f                          *os.File
+	h                          hash.Hash
+	n                          int64
+	max                        int64
+	started                    time.Time
 }
 
 func (s *Store) now() time.Time {
@@ -130,7 +131,13 @@ func (s *Store) metaPath(id string) string { return filepath.Join(s.Root, id+".j
 
 // Begin opens a new upload for owner. max is the byte limit of the file.
 func (s *Store) Begin(owner, name string, max int64) (string, error) {
-	if owner == "" || max <= 0 {
+	return s.BeginBound(owner, owner, name, max)
+}
+
+// BeginBound binds writes to one credential while preserving the existing
+// verified-file handoff to that user's browser once the stream is closed.
+func (s *Store) BeginBound(owner, finishedOwner, name string, max int64) (string, error) {
+	if owner == "" || finishedOwner == "" || max <= 0 {
 		return "", ErrNotFound
 	}
 	if _, err := s.dir(); err != nil {
@@ -143,7 +150,7 @@ func (s *Store) Begin(owner, name string, max int64) (string, error) {
 		s.open = map[string]*upload{}
 	}
 	staged, _ := filepath.Glob(filepath.Join(s.Root, "*.zip"))
-	if len(staged)+len(s.open) >= s.maxFiles() {
+	if len(staged)+len(s.open)+len(s.removing) >= s.maxFiles() {
 		return "", ErrBusy
 	}
 	id, err := newID()
@@ -154,7 +161,7 @@ func (s *Store) Begin(owner, name string, max int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.open[id] = &upload{owner: owner, name: name, f: f, h: sha256.New(), max: max, started: s.now()}
+	s.open[id] = &upload{owner: owner, finishedOwner: finishedOwner, name: name, f: f, h: sha256.New(), max: max, started: s.now()}
 	return id, nil
 }
 
@@ -191,7 +198,7 @@ func (s *Store) Finish(id, owner string) (Entry, error) {
 		return Entry{}, ErrNotFound
 	}
 	delete(s.open, id)
-	e := Entry{ID: id, Owner: owner, Name: u.name, Size: u.n, SHA256: hex.EncodeToString(u.h.Sum(nil)), Created: s.now().UTC()}
+	e := Entry{ID: id, Owner: u.finishedOwner, Name: u.name, Size: u.n, SHA256: hex.EncodeToString(u.h.Sum(nil)), Created: s.now().UTC()}
 	err := u.f.Sync()
 	if ce := u.f.Close(); err == nil {
 		err = ce
@@ -289,11 +296,64 @@ func (s *Store) Remove(id, owner string) error {
 
 func (s *Store) removeFiles(id string) error {
 	err := os.Remove(s.zipPath(id))
-	_ = os.Remove(s.metaPath(id))
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("remove staged file: %w", err)
 	}
+	if err = os.Remove(s.metaPath(id)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	return nil
+}
+
+// Release is idempotent cleanup, including expired uploads. Only a matching
+// owner (or proof that both private paths are already gone) releases the slot.
+func (s *Store) Release(id, owner string) error {
+	if !ValidID(id) || owner == "" {
+		return ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.read(id)
+	if err != nil {
+		_, me := os.Lstat(s.metaPath(id))
+		_, ze := os.Lstat(s.zipPath(id))
+		if os.IsNotExist(me) && os.IsNotExist(ze) {
+			return nil
+		}
+		return err
+	}
+	if e.Owner != owner {
+		return ErrNotFound
+	}
+	return s.removeFiles(id)
+}
+
+// ReleaseEventually keeps ownership after a transient unlink failure. The
+// admission limit counts pending removals, so there is at most one bounded
+// retry timer per admitted upload. A restart purges the private staging root.
+func (s *Store) ReleaseEventually(id, owner string) {
+	if e := s.Release(id, owner); e == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.removing == nil {
+		s.removing = map[string]string{}
+	}
+	if _, ok := s.removing[id]; ok {
+		return
+	}
+	s.removing[id] = owner
+	time.AfterFunc(time.Minute, func() { s.retryRelease(id, owner) })
+}
+func (s *Store) retryRelease(id, owner string) {
+	if s.Release(id, owner) != nil {
+		time.AfterFunc(time.Minute, func() { s.retryRelease(id, owner) })
+		return
+	}
+	s.mu.Lock()
+	delete(s.removing, id)
+	s.mu.Unlock()
 }
 
 // Sweep removes the files that are older than the time to live and the

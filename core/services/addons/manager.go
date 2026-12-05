@@ -123,6 +123,9 @@ type Migrator interface {
 }
 
 type Manager struct {
+	manualMu      sync.Mutex
+	manualStrict  atomic.Bool
+	manualReviews map[string]*manualReview
 	// access is the host's per-user add-on check (see SetAccess). It is read
 	// without mu, because a read never waits for a lifecycle operation.
 	access atomic.Pointer[AccessOf]
@@ -621,6 +624,12 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		}
 	} else if !resumed {
 		op = journalOperation{Command: cmd, Actor: actor, StartedAt: time.Now().UTC().Format(time.RFC3339), Status: OperationStatus{OperationID: cmd.OperationID, AddonID: cmd.AddonID, Phase: string(lifecycleIntent)}}
+		if mc, ok := ctx.Value(manualCommitKey{}).(*manualCommit); ok {
+			if e := m.linkOutcome(mc.review); e != nil {
+				return OperationStatus{}, e
+			}
+			op.Actor.CredentialID = "session"
+		}
 		m.journal.Operations[cmd.OperationID] = op
 		if e := m.persist(string(lifecycleIntent)); e != nil {
 			return op.Status, e
@@ -704,7 +713,14 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		next.GrantsPath = filepath.Join(m.config.Root, "metadata", cmd.AddonID, "grants.json")
 	}
 	// fileStage is the stage of a signed file whose library may need adding.
+	var releaseSources func()
+	defer func() {
+		if releaseSources != nil {
+			releaseSources()
+		}
+	}()
 	var fileStage packages.StagedPackage
+	manual, _ := ctx.Value(manualCommitKey{}).(*manualCommit)
 	switch cmd.Action {
 	case "install", "upgrade":
 		receipt, published := m.canceled[cmd.OperationID]
@@ -725,7 +741,13 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			fromFile := cmd.SourceID == zipformat.SourceID
 			var staged packages.StagedPackage
 			var stageErr error
-			if seeded, ok := seedFrom(ctx); ok {
+			if manual != nil {
+				var path string
+				path, _, stageErr = m.uploadStore().Open(manual.review.file, manual.review.owner)
+				if stageErr == nil {
+					staged, stageErr = m.installer.StageManualReview(ctx, path, manual.review.Digest)
+				}
+			} else if seeded, ok := seedFrom(ctx); ok {
 				// Already staged and verified from the bundle file.
 				staged = seeded
 			} else if fromFile {
@@ -755,6 +777,13 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return fail(stageErr, &FailureCause{Code: CauseNeedsNewerHost, detail: stageErr})
 				}
 				return fail(stageErr, &FailureCause{Code: CausePackageFetch, detail: stageErr})
+			}
+			if manual != nil {
+				defer m.installer.Discard(staged) // no-op refusal once published; owns all unpublished exits
+				if e := m.validateManual(ctx, actor, manual, staged.Receipt()); e != nil {
+					_ = m.installer.Discard(staged)
+					return fail(e)
+				}
 			}
 			if fromFile {
 				if cause := m.fileVersionRefusal(cmd, next, staged.Receipt()); cause != nil {
@@ -807,6 +836,11 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			// and removed again when it does not complete. They take effect
 			// only once it has. Until then admission sees them as pending.
 			hosts := m.approvedCredentialHosts(cmd, staged.Receipt(), grant)
+			if manual != nil && (!slices.Equal(grant, manual.consent.Operations) || !slices.Equal(hosts, manual.consent.CredentialHosts) || blanket != "") {
+				m.setPending(cmd.AddonID, nil)
+				_ = m.installer.Discard(staged)
+				return fail(ErrManualReview)
+			}
 			if len(grant)+len(hosts) > 0 {
 				if e = m.stageGrants(ctx, cmd, actor, staged.Receipt(), next, grant, hosts, blanket); e != nil {
 					m.setPending(cmd.AddonID, nil)
@@ -870,7 +904,22 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				return op.Status, e
 			}
 			report(InstallProgress{Phase: InstallPhaseCommitting})
-			receipt, e = m.installer.Commit(ctx, staged)
+			if manual != nil {
+				rc := staged.Receipt()
+
+				if !m.emptyManualData(rc.Manifest.ID) || m.catalog.Sources == nil {
+					return fail(ErrManualReview)
+				}
+				releaseSources, e = m.holdManualPolicy(ctx, actor, manual.review)
+				if e != nil {
+					return fail(e)
+				}
+				audit := packages.ManualApproval{Origin: rc.Origin, Digest: rc.Digest, AddonID: rc.Manifest.ID, Version: rc.Manifest.Version, By: actor.UserID, At: time.Now().UTC().Format(time.RFC3339Nano), Reason: packages.MissingTransparency, Operations: slices.Clone(grant), CredentialHosts: slices.Clone(hosts)}
+				receipt, e = m.installer.CommitManual(ctx, staged, audit)
+				op.ManualApproval = &audit
+			} else {
+				receipt, e = m.installer.Commit(ctx, staged)
+			}
 			if e != nil {
 				return fail(&FailureCause{Code: CauseInstallStorage, detail: fmt.Errorf("commit: %w", e)})
 			}
@@ -952,6 +1001,12 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	if e := m.persist(string(lifecyclePrepared)); e != nil {
 		return op.Status, e
 	}
+	// Prepared commits the decision: reconciliation must finish this exact
+	// generation. After this point a source change is a later operation.
+	if releaseSources != nil {
+		releaseSources()
+		releaseSources = nil
+	}
 	result, e := m.apply(op)
 	if e != nil {
 		if m.runtime != nil {
@@ -964,7 +1019,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	case "install", "upgrade", "uninstall":
 		m.syncSkills(ctx, cmd.AddonID)
 	}
-	if cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {
+	if manual == nil && cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {
 		// The package is installed; the staged file has done its work.
 		m.addFileLibrary(fileStage)
 		m.dropUpload(actor, cmd.Version)

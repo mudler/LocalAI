@@ -39,7 +39,7 @@ async function open(page, { file = signedView(), failWith = '' } = {}) {
     return route.fulfill({ json: { revision: 1, locked: false, blanket: { mode: 'off', includeOptional: false, setBy: 'ui', revision: 0 }, floor: { source: 'file', addons: [] }, deny: { file: {}, ui: {} }, addons: [] } })
   })
   await page.goto('/app/addons')
-  await page.getByTestId('install-file-input').setInputFiles({ name: file.name, mimeType: 'application/zip', buffer: Buffer.from('PK') })
+  await page.getByTestId('install-file-input').setInputFiles({ name: file.name || "fixture.zip", mimeType: 'application/zip', buffer: Buffer.from('PK') })
   return { seen, dialog: page.getByTestId('install-dialog') }
 }
 
@@ -70,4 +70,25 @@ test.describe('Install a signed file', () => {
     await dialog.getByTestId('install-confirm').click()
     await expect(dialog.getByTestId('install-dialog-failed')).toContainText('another library, channel or signer')
   })
+})
+
+test('requires separate file acknowledgement, permission consent and install', async ({page}) => {
+  const review = {handle: 'a'.repeat(26), reason:'missing_transparency_entry', digest:DIGEST, state:'review', expires:new Date(Date.now()+300000).toISOString(), addonId:'fixture-distro', version:'1.2.3', required:['events.emit'], optional:[], credentialHosts:[]}
+  const calls = []
+  await page.route("**/api/features", route => route.fulfill({json:{addons:true}}))
+  await page.route('**/api/addons/files/review',route=>{
+    const req = route.request().postDataJSON(); calls.push(req)
+    return route.fulfill({ json:{...review,state:req.action==='allow'?'permissions':'installed'} })
+  })
+  await open(page,{file:{manualReview:review}})
+  await expect(page.getByText('Publisher unverified',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Allow this file once'}).click()
+  const install = page.getByRole('button',{name:'Confirm install'})
+  await expect(install).toBeDisabled()
+  await page.getByRole('switch',{name:'events.emit',exact:true}).click()
+  await page.getByRole('switch',{name:'Approve these permissions'}).click()
+  expect(calls.map(c=>c.action)).toEqual(['allow'])
+  await install.click()
+  await expect(page.getByText('File already installed.')).toBeVisible()
+  expect(calls[1].consent).toEqual({digest:DIGEST,operations:['events.emit'],credentialHosts:[],confirmInstall:true})
 })

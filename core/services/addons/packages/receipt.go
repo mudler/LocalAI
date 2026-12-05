@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +17,23 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
+
+const ManualVerification = "sha256+publisher-unverified"
+const MissingTransparency = "missing_transparency_entry"
+
+// ManualApproval is recorded in both the package receipt and operation journal.
+// A session credential or review handle never belongs here.
+type ManualApproval struct {
+	Origin          string   `json:"origin"`
+	Digest          string   `json:"digest"`
+	AddonID         string   `json:"addonId"`
+	Version         string   `json:"version"`
+	By              string   `json:"by"`
+	At              string   `json:"at"`
+	Reason          string   `json:"reason"`
+	Operations      []string `json:"operations"`
+	CredentialHosts []string `json:"credentialHosts"`
+}
 
 // PackageIcon records the verified icon of a package. The digest is of the
 // packaged bytes, so a host that serves the icon can pin what it serves.
@@ -26,13 +45,14 @@ type PackageIcon struct {
 }
 
 type PackageReceipt struct {
-	Digest       string `json:"digest"`
-	SourceID     string `json:"sourceId"`
-	SourceURL    string `json:"sourceUrl"`
-	Channel      string `json:"channel,omitempty"`
-	Selection    string `json:"selection"`
-	Reference    string `json:"reference"`
-	Verification string `json:"verification"`
+	ManualApproval *ManualApproval `json:"manualApproval,omitempty"`
+	Digest         string          `json:"digest"`
+	SourceID       string          `json:"sourceId"`
+	SourceURL      string          `json:"sourceUrl"`
+	Channel        string          `json:"channel,omitempty"`
+	Selection      string          `json:"selection"`
+	Reference      string          `json:"reference"`
+	Verification   string          `json:"verification"`
 	// Signer is the identity the package was verified against, recorded only
 	// when the verification was a signature check and the source is not the
 	// official library. When the library names the signer by a pattern, it is
@@ -119,6 +139,22 @@ func EncodeReceipt(r PackageReceipt) ([]byte, PackageReceipt, error) {
 }
 
 func (i *Installer) Commit(ctx context.Context, s StagedPackage) (PackageReceipt, error) {
+	return i.commit(ctx, s, nil)
+}
+
+// CommitManual publishes only a freshly staged manual file with the exact
+// approval recorded by the owner after its authorization and grant checks.
+func (i *Installer) CommitManual(ctx context.Context, s StagedPackage, a ManualApproval) (PackageReceipt, error) {
+	receipt, err := i.commit(ctx, s, &a)
+	if err != nil && s.state != nil && s.state.owner == i && s.Receipt().Verification == ManualVerification {
+		if clean := i.Discard(s); clean != nil && !errors.Is(clean, ErrPackage) {
+			err = errors.Join(err, clean)
+		}
+	}
+	return receipt, err
+}
+
+func (i *Installer) commit(ctx context.Context, s StagedPackage, a *ManualApproval) (PackageReceipt, error) {
 	if s.state == nil {
 		return PackageReceipt{}, ErrPackage
 	}
@@ -138,6 +174,15 @@ func (i *Installer) Commit(ctx context.Context, s StagedPackage) (PackageReceipt
 		return PackageReceipt{}, ErrPackage
 	}
 	receipt := st.receipt
+	if (receipt.Verification == ManualVerification) != (a != nil) {
+		return PackageReceipt{}, ErrPackage
+	}
+	if a != nil {
+		if a.By == "" || a.At == "" || a.Digest != receipt.Digest || a.Reason != MissingTransparency || a.AddonID != receipt.Manifest.ID || a.Version != receipt.Manifest.Version {
+			return PackageReceipt{}, ErrPackage
+		}
+		receipt.ManualApproval = a
+	}
 	receipt.Directory = dest
 	// The caller journals the receipt and the supervisor compares it with
 	// receipt.json before a launch, so return the receipt as it is on disk.
@@ -182,6 +227,27 @@ func (i *Installer) Discard(s StagedPackage) error {
 	defer st.mu.Unlock()
 	if st.owner != i || st.used {
 		return ErrPackage
+	}
+	// Commit may already have sealed some directories before failing. Open
+	// the private tree as a root; never chmod a target outside that root.
+	if st.receipt.Verification == ManualVerification {
+		root, e := os.OpenRoot(st.dir)
+		if e != nil {
+			return e
+		}
+		e = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return root.Chmod(path, 0700)
+			}
+			return nil
+		})
+		ce := root.Close()
+		if e != nil || ce != nil {
+			return errors.Join(e, ce)
+		}
 	}
 	if e := os.RemoveAll(st.dir); e != nil {
 		return e

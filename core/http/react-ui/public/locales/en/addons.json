@@ -1469,5 +1469,25 @@
     "shared_other": "{{owner}} shared {{count}} items with you.",
     "someone": "Someone",
     "fix": "You do not have access to this add-on; ask an administrator."
+  },
+  "manual": {
+    "title": "Publisher unverified",
+    "question": "There is no verified transparency entry. Allow only this file?",
+    "metadata": "File-supplied ID and version",
+    "expires": "Review expires",
+    "required": "required",
+    "optional": "optional",
+    "hosts": "Requested credential hosts",
+    "approve": "Approve these permissions",
+    "install": "Confirm install",
+    "cancel": "Cancel",
+    "allow": "Allow this file once",
+    "installed": "File already installed.",
+    "cancelled": "Review cancelled.",
+    "missing": "This review outcome is no longer available. Check installed add-ons before taking any action.",
+    "unknown": "The outcome is not confirmed. Read the review status; do not resubmit.",
+    "stale": "This review is no longer valid. Review the file again.",
+    "strict": "Deployment policy requires a verified publisher.",
+    "refused": "This file could not be verified."
   }
 }

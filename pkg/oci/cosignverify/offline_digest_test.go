@@ -14,7 +14,14 @@ import (
 	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/sigstore/sigstore-go/pkg/root"
 )
+
+// noRekorKey keeps Fulcio and CT trust intact; only the key needed to
+// authenticate the existing log entry is absent from host trust.
+type noRekorKey struct{ root.TrustedMaterial }
+
+func (noRekorKey) RekorLogs() map[string]*root.TransparencyLog { return nil }
 
 // inMemory serves reg without a socket, so the registry is reachable only
 // through the transport it is given to.
@@ -100,6 +107,90 @@ var _ = Describe("verification of an exported bundle", func() {
 			doc["verificationMaterial"].(map[string]any)["tlogEntries"] = []any{}
 		})
 		Expect(VerifyDigest(policy, authority, digest, altered)).To(MatchError(ErrPolicyRejected))
+	})
+
+	Describe("manual file diagnosis", func() {
+		var missing []byte
+		var verifier *Verifier
+		removeLog := func(doc map[string]any) { delete(doc["verificationMaterial"].(map[string]any), "tlogEntries") }
+		BeforeEach(func() {
+			missing = edit(removeLog)
+			var err error
+			verifier, err = NewVerifierWithTrustedMaterial(policy, nil, nil, authority)
+			Expect(err).NotTo(HaveOccurred())
+		})
+		hardRefusal := func(err error) {
+			Expect(err).To(MatchError(ErrPolicyRejected))
+			Expect(errors.Is(err, ErrMissingTransparency)).To(BeFalse())
+		}
+
+		It("classifies absent log evidence as a refusal only on the manual path", func() {
+			Expect(verifier.VerifyManualFileDigest(digest, blob)).To(Succeed())
+			err := verifier.VerifyManualFileDigest(digest, missing)
+			Expect(err).To(MatchError(ErrMissingTransparency))
+			Expect(err).To(MatchError(ErrPolicyRejected))
+			hardRefusal(verifier.VerifyDigest(digest, missing))
+		})
+
+		It("rejects a mixed signature, digest or parsing failure", func() {
+			hardRefusal(verifier.VerifyManualFileDigest(mustHash("sha256:"+strings.Repeat("a", 64)), missing))
+			hardRefusal(verifier.VerifyManualFileDigest(digest, []byte("not a bundle")))
+			hardRefusal(verifier.VerifyManualFileDigest(digest, edit(func(doc map[string]any) {
+				removeLog(doc)
+				doc["messageSignature"].(map[string]any)["signature"] = "AAAA"
+			})))
+			hardRefusal(verifier.VerifyManualFileDigest(digest, edit(func(doc map[string]any) {
+				removeLog(doc)
+				doc["messageSignature"].(map[string]any)["messageDigest"].(map[string]any)["algorithm"] = "SHA2_512"
+			})))
+		})
+
+		It("cannot classify a present entry from an unknown log, even for an otherwise valid signature", func() {
+			withoutLogKey, err := NewVerifierWithTrustedMaterial(policy, nil, nil, noRekorKey{authority})
+			Expect(err).NotTo(HaveOccurred())
+			// With the log key the original is valid and the damaged promise is not.
+			// Without it the host has no cryptographic basis for that distinction.
+			damaged := edit(func(doc map[string]any) {
+				entries := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)
+				Expect(entries).To(HaveLen(1))
+				entries[0].(map[string]any)["inclusionPromise"].(map[string]any)["signedEntryTimestamp"] = "AAAA"
+			})
+			Expect(verifier.VerifyManualFileDigest(digest, blob)).To(Succeed())
+			hardRefusal(verifier.VerifyManualFileDigest(digest, damaged))
+			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, blob))
+			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, damaged))
+		})
+
+		It("never discards present but invalid log or timestamp evidence", func() {
+			hardRefusal(verifier.VerifyManualFileDigest(digest, edit(func(doc map[string]any) {
+				entry := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+				entry["inclusionPromise"].(map[string]any)["signedEntryTimestamp"] = "AAAA"
+			})))
+			hardRefusal(verifier.VerifyManualFileDigest(digest, edit(func(doc map[string]any) {
+				removeLog(doc)
+				doc["verificationMaterial"].(map[string]any)["timestampVerificationData"] = map[string]any{
+					"rfc3161Timestamps": []any{map[string]any{"signedTimestamp": "AAAA"}},
+				}
+			})))
+		})
+
+		It("cannot relax signer, source repository, root or signing-time constraints", func() {
+			other, err := signing.New()
+			Expect(err).NotTo(HaveOccurred())
+			for _, tc := range []struct {
+				p     Policy
+				trust *signing.Authority
+			}{
+				{Policy{Issuer: issuer, Identity: "other@example.invalid"}, authority},
+				{Policy{Issuer: issuer, Identity: identity, SourceRepository: "https://example.invalid/repo"}, authority},
+				{Policy{Issuer: issuer, Identity: identity, NotBefore: time.Now().Add(-time.Hour)}, authority},
+				{policy, other},
+			} {
+				v, err := NewVerifierWithTrustedMaterial(tc.p, nil, nil, tc.trust)
+				Expect(err).NotTo(HaveOccurred())
+				hardRefusal(v.VerifyManualFileDigest(digest, missing))
+			}
+		})
 	})
 
 	It("rejects bytes that are not a bundle", func() {

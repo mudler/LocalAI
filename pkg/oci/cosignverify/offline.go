@@ -6,13 +6,17 @@ package cosignverify
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
+	common "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
+	"github.com/sigstore/sigstore-go/pkg/verify"
 )
 
 // VerifyDigest checks that bundleJSON is a signature over the manifest digest
@@ -42,6 +46,45 @@ func (v *Verifier) VerifyDigest(digest v1.Hash, bundleJSON []byte) error {
 		return err
 	}
 	return VerifyDigest(v.policy, trusted, digest, bundleJSON)
+}
+
+// ErrMissingTransparency is a refusal, not verification success. It only
+// describes the signature over the supplied artifact digest. It does not
+// validate the enclosing ZIP or authorize an install.
+var ErrMissingTransparency = fmt.Errorf("%w: no transparency entry", ErrPolicyRejected)
+
+// VerifyManualFileDigest runs ordinary offline verification first. Only the
+// interactive file inspector should distinguish ErrMissingTransparency from
+// other refusals. Library and unattended callers use VerifyDigest.
+func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) error {
+	trusted, err := v.loadTrustedMaterial()
+	if err != nil {
+		return err
+	}
+	refusal := VerifyDigest(v.policy, trusted, digest, bundleJSON)
+	if !errors.Is(refusal, ErrPolicyRejected) || !boolOrTrue(v.policy.RequireTLog) || !v.policy.NotBefore.IsZero() {
+		return refusal
+	}
+	// Never discard an invalid inclusion proof or timestamp. Restrict the
+	// diagnostic to a SHA-256 message signature with neither form of time
+	// evidence. Other signature forms still take the normal verified path.
+	bun := &bundle.Bundle{}
+	if bun.UnmarshalJSON(bundleJSON) != nil || digest.Algorithm != "sha256" || len(digest.Hex) != 2*sha256.Size {
+		return refusal
+	}
+	material := bun.GetVerificationMaterial()
+	if material == nil || len(material.GetTlogEntries()) != 0 || material.GetTimestampVerificationData() != nil ||
+		bun.GetMessageSignature().GetMessageDigest().GetAlgorithm() != common.HashAlgorithm_SHA2_256 {
+		return refusal
+	}
+	// No signed time: require a currently valid certificate chaining to host
+	// trust, with a verified SCT, the expected identity and a valid signature
+	// over this digest. Never use a time supplied by the file. Current time
+	// cannot establish a signing-time cutoff (excluded above).
+	if err := v.policy.checkBundle(trusted, digest, bun, digest.String(), verify.WithCurrentTime(), verify.WithSignedCertificateTimestamps(1)); err != nil {
+		return refusal
+	}
+	return ErrMissingTransparency
 }
 
 // ExportBundle reads the Sigstore bundle that signs imageRef from its

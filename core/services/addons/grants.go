@@ -53,6 +53,8 @@ type GrantStage struct {
 	// store that finds another revision returns ErrGrantsConflict. Zero means
 	// no claim, as for a blanket grant.
 	ExpectedRevision uint64
+	// RequireRevision also binds revision zero, the initial empty document.
+	RequireRevision bool
 	// Blanket names the blanket switch that produced the grant, such as
 	// "blanket:any@rev3", or is empty for an explicit approval.
 	Blanket string
@@ -616,7 +618,7 @@ func (m *Manager) stageGrants(ctx context.Context, cmd LifecycleCommand, actor c
 	stage := GrantStage{
 		AddonID: cmd.AddonID, Identity: next.Identity, Generation: next.Generation + 1,
 		OperationID: cmd.OperationID, Action: cmd.Action, Version: r.Manifest.Version, Digest: r.Digest, SourceID: r.SourceID,
-		Key: r.GrantKey(), Ops: grant, CredentialHosts: hosts, ExpectedRevision: expectedRevision(cmd), Blanket: blanket, Actor: actor,
+		Key: r.GrantKey(), Ops: grant, CredentialHosts: hosts, ExpectedRevision: expectedRevision(cmd), RequireRevision: r.Verification == packages.ManualVerification, Blanket: blanket, Actor: actor,
 	}
 	var e error
 	if (cmd.Approval == nil || cmd.Approval.SandboxDefaults) && VerifiedInstallDefaults(stage, r) {

@@ -2,6 +2,7 @@
 package addons
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -67,7 +68,11 @@ func UploadAddonFile(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handl
 				_ = part.Close()
 				continue
 			}
-			view, uerr := g.UploadFile(c.Request().Context(), a, part.FileName(), part)
+			ctx := c.Request().Context()
+			if humanSurface(c, s, a, "inspect-file") {
+				ctx = gateway.WithHumanSurface(ctx)
+			}
+			view, uerr := g.UploadFile(ctx, a, part.FileName(), part)
 			_ = part.Close()
 			if uerr != nil {
 				return hostGrantsFailure(c, uerr)
@@ -135,5 +140,36 @@ func DeleteAddonFile(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handl
 			return hostGrantsFailure(c, e)
 		}
 		return c.NoContent(204)
+	}
+}
+
+// ManualFileReviewAction changes or reads one session-bound review. The handle
+// stays in the body, not in access logs or a browser URL.
+// @Summary Review an individual add-on file (administrator browser session only)
+// @Tags Addons
+// @Accept json
+// @Produce json
+// @Param request body gateway.ManualReviewRequest true "File review action"
+// @Success 200 {object} addons.ManualFileReview
+// @Router /api/addons/files/review [post]
+func ManualFileReviewAction(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		a, err, ok := hostGrantsAdmin(c, db, s)
+		if !ok {
+			return err
+		}
+		var r gateway.ManualReviewRequest
+		if decode(c, &r) != nil || r.Digest == "" {
+			return failure(c, 400, "Invalid file review")
+		}
+		if !humanSurface(c, s, a, r.Digest) {
+			return failure(c, 403, "Administrator browser session required")
+		}
+		body, e := json.Marshal(r)
+		if e != nil {
+			return failure(c, 400, "Invalid file review")
+		}
+		return hostGrantsDo(c, g, s, a, gateway.HostGrantsCall{Op: gateway.HostGrantsManualReview, Body: body}, r.Digest)
 	}
 }

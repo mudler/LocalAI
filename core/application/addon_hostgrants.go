@@ -469,7 +469,7 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 		if prev.Identity == s.Identity && (stagedBy(prev, s.OperationID) || prev.CredentialOperationID == s.OperationID) {
 			return nil
 		}
-		if s.ExpectedRevision != 0 && s.ExpectedRevision != snap.Revision {
+		if (s.RequireRevision || s.ExpectedRevision != 0) && s.ExpectedRevision != snap.Revision {
 			g.auditAppend(hostgrants.AuditEntry{Event: hostgrants.AuditRefused, AddonID: s.AddonID, OperationID: s.OperationID, Reason: "revision_conflict", By: s.Actor.UserID})
 			return addons.ErrGrantsConflict
 		}

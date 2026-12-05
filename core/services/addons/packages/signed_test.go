@@ -5,8 +5,10 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -165,6 +167,32 @@ var _ = Describe("a signed bundle", func() {
 		Expect(fromBundle).To(Equal(expected))
 		Expect(phases).To(ContainElements("verifying", "download", "verified"))
 		Expect(filepath.Join(fromBundle.Directory, "bin/sample")).To(BeAnExistingFile())
+	})
+
+	It("keeps a manual review bound to the whole zip and outside publisher trust", func() {
+		var doc map[string]any
+		Expect(json.Unmarshal(signature, &doc)).To(Succeed())
+		delete(doc["verificationMaterial"].(map[string]any), "tlogEntries")
+		missing, err := json.Marshal(doc)
+		Expect(err).NotTo(HaveOccurred())
+		p := write(desc, missing)
+		raw, err := os.ReadFile(p)
+		Expect(err).NotTo(HaveOccurred())
+		d := fmt.Sprintf("sha256:%x", sha256.Sum256(raw))
+		st, err := inst.StageManualReview(ctx, p, d)
+		Expect(err).NotTo(HaveOccurred())
+		r := st.Receipt()
+		Expect(r.Digest).To(Equal(d))
+		Expect(r.LibraryIdentity()).To(BeEmpty())
+		Expect(r.Signer).To(BeEmpty())
+		Expect(st.Library().ID).To(BeEmpty())
+		_, err = inst.Commit(ctx, st)
+		Expect(err).To(MatchError(packages.ErrPackage))
+		Expect(inst.Discard(st)).To(Succeed())
+		Expect(os.WriteFile(p, append(raw, 0), 0600)).To(Succeed())
+		_, err = inst.StageManualReview(ctx, p, d)
+		Expect(err).To(MatchError(packages.ErrPackage))
+		Expect(left()).To(BeEmpty())
 	})
 
 	It("inspects without extracting", func() {

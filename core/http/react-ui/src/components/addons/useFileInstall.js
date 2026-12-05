@@ -19,6 +19,7 @@ export function useFileInstall({ onInstalled, filesApi = addonFilesApi } = {}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [entry, setEntry] = useState(null)
+  const [review, setReview] = useState(null)
   const [kept, setKept] = useState(null)
   const actions = useAddonActions(addonsApi, { onSettled: () => onInstalled && onInstalled(), adapter: addonsCatalog })
   const linked = fileIdFromParams(params)
@@ -35,7 +36,27 @@ export function useFileInstall({ onInstalled, filesApi = addonFilesApi } = {}) {
     if (!file) return
     setError(null)
     setBusy(true)
-    try { show(await filesApi.upload(file)) } catch (err) { setError(err) } finally { setBusy(false) }
+    try {
+      const answer = await filesApi.upload(file)
+      if (answer.manualReview) {
+        const r = answer.manualReview
+        if (r.reason !== 'missing_transparency_entry' || r.state !== 'review' || !/^sha256:[0-9a-f]{64}$/.test(r.digest) || !r.handle) throw new Error('unexpected answer')
+        setReview({ ...r, required: r.required || [], optional: r.optional || [], credentialHosts: r.credentialHosts || [] })
+      } else show(answer)
+    } catch (err) { setError(err) } finally { setBusy(false) }
+  }
+
+  const reviewAction = async (action, consent) => {
+    if (!review || busy) return
+    setBusy(true)
+    try {
+      const next = await filesApi.reviewAction(review, action, consent)
+      if (next.handle !== review.handle || next.digest !== review.digest) throw new Error('unexpected answer')
+      setReview({ ...review, state: next.state })
+      if (next.state === 'installed') onInstalled?.()
+    } catch (e) {
+      setReview({ ...review, state: e?.type === 'review_outcome_unavailable' ? 'missing' : action === 'status' ? 'unknown' : e?.status === 409 || e?.status === 403 || e?.status === 404 ? 'stale' : 'unknown' })
+    } finally { setBusy(false) }
   }
 
   // A staged file the link names. Read once per id.
@@ -95,5 +116,5 @@ export function useFileInstall({ onInstalled, filesApi = addonFilesApi } = {}) {
     return { addonId: kept.id, title: kept.title, upgrade: Boolean(kept.local && kept.local.installed), state: step === 'failed' ? 'failed' : 'running', outcome: failedOutcome ? failedOutcome.outcome : '', error: failedOutcome ? failedOutcome.error : null }
   }, [kept, step, failedOutcome])
 
-  return { busy, error, clearError: () => setError(null), entry, actions, flow: flowOf(entry), pick, close, kept, keptFlow, activity, retryKept, dismissKept }
+  return { review, reviewAction, dismissReview: () => setReview(null), busy, error, clearError: () => setError(null), entry, actions, flow: flowOf(entry), pick, close, kept, keptFlow, activity, retryKept, dismissKept }
 }

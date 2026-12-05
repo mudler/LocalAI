@@ -18,6 +18,7 @@ import (
 // a frontend keeps none. They are not writes of the host access policy: the
 // install that follows is, and it keeps its human surface rule.
 const (
+	HostGrantsManualReview = "manual-review"
 	HostGrantsFileBegin    = "file-begin"
 	HostGrantsFileChunk    = "file-chunk"
 	HostGrantsFileFinish   = "file-finish"
@@ -25,6 +26,20 @@ const (
 	HostGrantsFileDrop     = "file-drop"
 	HostGrantsFileDescribe = "file-describe"
 )
+
+type ManualReviewRequest struct {
+	Handle  string                    `json:"handle"`
+	Digest  string                    `json:"digest"`
+	Action  string                    `json:"action"`
+	Consent *addons.ManualFileConsent `json:"consent,omitempty"`
+}
+type manualService interface {
+	FileFinishInteractive(context.Context, contract.Actor, string) (addons.FileView, error)
+	AllowManualFile(context.Context, contract.Actor, string, string) error
+	CancelManualFile(context.Context, contract.Actor, string) error
+	CommitManualFile(context.Context, contract.Actor, string, addons.ManualFileConsent) (addons.OperationStatus, error)
+	ManualFileStatus(context.Context, contract.Actor, string) (addons.ManualFileReview, error)
+}
 
 // FileChunkBytes is the size of one chunk. Base64 makes it a third larger on
 // the wire, which stays under the 2 MiB envelope.
@@ -42,7 +57,7 @@ type FileService interface {
 
 func isFileOp(op string) bool {
 	switch op {
-	case HostGrantsFileBegin, HostGrantsFileChunk, HostGrantsFileFinish, HostGrantsFileAbort, HostGrantsFileDrop, HostGrantsFileDescribe:
+	case HostGrantsManualReview, HostGrantsFileBegin, HostGrantsFileChunk, HostGrantsFileFinish, HostGrantsFileAbort, HostGrantsFileDrop, HostGrantsFileDescribe:
 		return true
 	}
 	return false
@@ -94,6 +109,44 @@ func (o *HostGrantsOwner) fileCall(ctx context.Context, a contract.Actor, call H
 		return nil, o.lockedError()
 	}
 	switch call.Op {
+	case HostGrantsManualReview:
+		if !HumanSurfaceOf(ctx) || credentialKind(a) != "session" {
+			return nil, ErrForbidden
+		}
+		ms, ok := o.files.(manualService)
+		if !ok {
+			return nil, ErrUnavailable
+		}
+		var r ManualReviewRequest
+		if !strictBody(call.Body, &r) || len(r.Handle) != 26 || !validDigest(r.Digest) {
+			return bad()
+		}
+		var err error
+		switch r.Action {
+		case "allow":
+			err = ms.AllowManualFile(ctx, a, r.Handle, r.Digest)
+		case "cancel":
+			err = ms.CancelManualFile(ctx, a, r.Handle)
+		case "commit":
+			if o.cfg.Locked {
+				return nil, o.lockedError()
+			}
+			if r.Consent == nil || r.Consent.Digest != r.Digest {
+				return bad()
+			}
+			_, err = ms.CommitManualFile(ctx, a, r.Handle, *r.Consent)
+		case "status":
+		default:
+			return bad()
+		}
+		if err != nil {
+			return nil, hgErr(409, HostGrantsApprovalStale, "This review is no longer valid. Review the file again.")
+		}
+		v, err := ms.ManualFileStatus(ctx, a, r.Handle)
+		if errors.Is(err, addons.ErrManualReview) {
+			return nil, hgErr(404, "review_outcome_unavailable", "This review outcome is no longer available. Check installed add-ons before taking any action.")
+		}
+		return v, o.fileError(err)
 	case HostGrantsFileBegin:
 		var r fileBeginRequest
 		if !strictBody(call.Body, &r) || r.Name == "" || len(r.Name) > 512 {
@@ -114,6 +167,10 @@ func (o *HostGrantsOwner) fileCall(ctx context.Context, a contract.Actor, call H
 		}
 		switch call.Op {
 		case HostGrantsFileFinish:
+			if ms, ok := o.files.(manualService); ok && HumanSurfaceOf(ctx) && credentialKind(a) == "session" && !o.cfg.Locked {
+				v, err := ms.FileFinishInteractive(ctx, a, r.ID)
+				return v, o.fileError(err)
+			}
 			v, err := o.files.FileFinish(ctx, a, r.ID)
 			return v, o.fileError(err)
 		case HostGrantsFileDescribe:

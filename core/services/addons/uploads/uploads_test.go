@@ -124,3 +124,43 @@ func TestRootMustBePrivate(t *testing.T) {
 		t.Fatal("a world-readable root was accepted")
 	}
 }
+
+func TestCleanupFailureRetainsOwnership(t *testing.T) {
+	s, _ := newStore(t)
+	e, err := s.Put("alice", "bundle.zip", 16, strings.NewReader("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := s.zipPath(e.ID)
+	if err = os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(p, 0700); err != nil {
+		t.Fatal(err)
+	}
+	obstacle := filepath.Join(p, "busy")
+	if err = os.WriteFile(obstacle, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Remove(e.ID, e.Owner); err == nil {
+		t.Fatal("claimed removal of nonempty directory")
+	}
+	if _, err = os.Stat(s.metaPath(e.ID)); err != nil {
+		t.Fatal("lost owner metadata", err)
+	}
+	s.ReleaseEventually(e.ID, e.Owner)
+	s.ReleaseEventually(e.ID, e.Owner)
+	if len(s.removing) != 1 || s.removing[e.ID] != e.Owner {
+		t.Fatal("cleanup retry lost or duplicated")
+	}
+	if err = os.Remove(obstacle); err != nil {
+		t.Fatal(err)
+	}
+	s.retryRelease(e.ID, e.Owner)
+	if len(s.removing) != 0 {
+		t.Fatal("did not release cleanup slot")
+	}
+	if _, err = os.Stat(s.metaPath(e.ID)); !os.IsNotExist(err) {
+		t.Fatal("metadata survived cleanup", err)
+	}
+}

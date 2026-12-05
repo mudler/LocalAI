@@ -407,6 +407,37 @@ bundle states. A bundle that states no signer is refused. The server uses the
 public Sigstore trust root, so a host with no copy of it needs network access
 for this step.
 
+A transparency entry that the server **cannot verify** is not a missing entry.
+For example, a test bundle may contain a promise signed by a log key the server
+does not trust. Without that key the server cannot distinguish a valid promise
+from a damaged one, even if the package digest and payload signature match.
+Such a file is refused; there is no one-file approval for it. An unknown
+publisher is not evidence that the log entry is valid. Uploading the file
+never makes its certificate authority or log key trusted.
+
+For a **new** add-on with no prior installation, retained data or inherited
+grants, an authenticated administrator may see **Publisher unverified**. This
+is available only if the transparency entry is absent and every other required
+signature, payload and compatibility check passes. Compare the whole-file
+SHA-256 and the file-supplied ID and version. **Allow this file once** does
+not install anything. Select the operations, review their credential hosts,
+approve the permissions, then choose **Confirm install**. Cancelling leaves
+inventory and grants unchanged.
+
+Permission to confirm expires after five minutes. An installed or cancelled
+outcome remains readable for ten minutes in the same administrator session;
+reading it cannot repeat the installation. A stale review requires a fresh upload. After a lost reply use
+**Check status**, not a second confirmation. The receipt and owner operation
+journal record the file digest, actor, time, reason and explicit grants; no
+signer or library is registered. This choice is not available from an API key,
+preinstall, update or library operation.
+
+An operator can disable one-file publisher exceptions on the add-on owner
+with `--addons-require-verified-manual-files` (or
+`LOCALAI_ADDONS_REQUIRE_VERIFIED_MANUAL_FILES=true`). This does not change
+the verification policy of a library or a deployment preinstall, and does
+not change the separate unsigned ZIP format.
+
 When this server already has a library with the ID that the bundle names, the
 address must be the same and the signature must also pass the policy of that
 library. A bundle of a library that an administrator removed is refused. A

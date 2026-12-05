@@ -384,6 +384,12 @@ func (p Policy) verifyBundle(trusted root.TrustedMaterial, digest v1.Hash, bun *
 		verifierOpts = append(verifierOpts, verify.WithObserverTimestamps(1))
 	}
 
+	return p.checkBundle(trusted, digest, bun, subject, verifierOpts...)
+}
+
+// checkBundle keeps identity, signed artifact and cutoff checks identical for
+// normal verification and the manual file diagnostic.
+func (p Policy) checkBundle(trusted root.TrustedMaterial, digest v1.Hash, bun *bundle.Bundle, subject string, verifierOpts ...verify.VerifierOption) error {
 	certID, err := p.certificateIdentity()
 	if err != nil {
 		// A policy that cannot be built admits nothing, whatever the

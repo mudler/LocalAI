@@ -3,7 +3,10 @@ package packages
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -36,6 +39,11 @@ type signedBundle struct {
 // official library is never accepted on the word of the bundle: the host must
 // have it.
 func (i *Installer) openSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy) (signedBundle, error) {
+	return i.checkSigned(ctx, path, trusted, required, false)
+}
+
+func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy, manual bool) (signedBundle, error) {
+	var missing bool
 	var out signedBundle
 	if e := ctx.Err(); e != nil {
 		return out, e
@@ -100,11 +108,31 @@ func (i *Installer) openSigned(ctx context.Context, path string, trusted root.Tr
 			verifier, e = cosignverify.NewVerifier(p.CosignPolicy(), nil, nil)
 		}
 		if e == nil {
-			e = verifier.VerifyDigest(digest, b.Signature())
+			if manual {
+				e = verifier.VerifyManualFileDigest(digest, b.Signature())
+				if errors.Is(e, cosignverify.ErrMissingTransparency) {
+					missing = true
+					continue
+				}
+			} else {
+				e = verifier.VerifyDigest(digest, b.Signature())
+			}
 		}
 		if e != nil {
 			return out, refused("signature check", e)
 		}
+	}
+	if manual {
+		if !missing {
+			return out, ErrPackage
+		} // verified files use StageSigned
+		if i.Catalog.Sources == nil || i.Catalog.Sources.Removed(claim.ID) || (!known && i.Catalog.Sources.URLInUse(claim.URL)) {
+			return out, ErrPackage
+		}
+		if !known && catalog.CheckAddonSource(catalog.Source{ID: claim.ID, Name: claim.ID, URL: claim.URL, Enabled: true, Policy: first}) != nil {
+			return out, ErrPackage
+		}
+		return signedBundle{Bundle: b}, nil
 	}
 	// The label of the library's own policy, when there is one, so that the
 	// receipt equals the one of an install from that library.
@@ -139,6 +167,52 @@ func (i *Installer) StageSigned(ctx context.Context, path string, trusted root.T
 	if e != nil {
 		return out, e
 	}
+	return i.extractBundle(ctx, b, report, "")
+}
+
+// StageManualReview hashes and verifies the same private snapshot. Its stage
+// cannot be published with Commit. No library identity is carried forward.
+func (i *Installer) StageManualReview(ctx context.Context, path, expected string) (StagedPackage, error) {
+	var none StagedPackage
+	_, dir, e := i.newStageDir()
+	if e != nil {
+		return none, e
+	}
+	defer os.RemoveAll(dir)
+	info, e := os.Lstat(path)
+	if e != nil || !info.Mode().IsRegular() || info.Size() > i.byteLimit() {
+		return none, ErrPackage
+	}
+	f, e := os.Open(path)
+	if e != nil {
+		return none, e
+	}
+	defer f.Close()
+	snapshot := filepath.Join(dir, "upload.zip")
+	dst, e := os.OpenFile(snapshot, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if e != nil {
+		return none, e
+	}
+	h := sha256.New()
+	n, e := io.Copy(io.MultiWriter(dst, h), io.LimitReader(contextReader{ctx, f}, i.byteLimit()+1))
+	ce := dst.Close()
+	if e != nil {
+		return none, e
+	}
+	if ce != nil {
+		return none, ce
+	}
+	if n > i.byteLimit() || fmt.Sprintf("sha256:%x", h.Sum(nil)) != expected {
+		return none, ErrPackage
+	}
+	b, e := i.checkSigned(ctx, snapshot, nil, nil, true)
+	if e != nil {
+		return none, e
+	}
+	return i.extractBundle(ctx, b, func(Progress) {}, expected)
+}
+
+func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report func(Progress), manualDigest string) (out StagedPackage, err error) {
 	d := b.Descriptor()
 	img, e := b.Layout().Image()
 	if e != nil {
@@ -176,6 +250,9 @@ func (i *Installer) StageSigned(ctx context.Context, path string, trusted root.T
 		return out, e
 	}
 	report(Progress{Phase: "verified", Bytes: size})
+	if manualDigest != "" {
+		return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+	}
 	// The update check resolves the selection in the library, so it must not be
 	// a string that only the unsigned descriptor states.
 	selection := d.Library.Channel

@@ -26,8 +26,9 @@ import (
 // AddonConfig is startup-only deployment configuration. Authority is injected
 // by the embedding host and cannot be loaded from runtime settings.
 type AddonConfig struct {
-	Transport     *gateway.CarrierConfig `json:"-" yaml:"-"`
-	ListenAddress string
+	RequireVerifiedManualFiles bool
+	Transport                  *gateway.CarrierConfig `json:"-" yaml:"-"`
+	ListenAddress              string
 
 	// Frontend is set for the frontend role, also when add-ons are off. A
 	// frontend keeps no owner state, so it never opens the library store.
