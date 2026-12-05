@@ -4,7 +4,7 @@ numba==0.68.1
 accelerate
 transformers>=5.22.1
 bitsandbytes
-sentence-transformers==6.2.0
+sentence-transformers==6.3.0
 diffusers
 soundfile
 protobuf==7.36.2
