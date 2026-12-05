@@ -14,6 +14,16 @@ func getUserID(c echo.Context) string {
 	return auth.GetStorageUserID(c)
 }
 
+// accountID returns the ID of the authenticated account, the identity that
+// owns and acts in the sharing policy, or "" without one. It differs from
+// getUserID for the legacy owner, whose storage area is the root one.
+func accountID(c echo.Context) string {
+	if u := auth.GetUser(c); u != nil {
+		return u.ID
+	}
+	return ""
+}
+
 // decodedParam returns the named path parameter, URL-decoding it.
 //
 // Echo routes a request via URL.RawPath whenever the path contains
