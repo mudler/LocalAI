@@ -780,7 +780,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			if manual != nil {
 				defer m.installer.Discard(staged) // no-op refusal once published; owns all unpublished exits
-				if e := m.validateManual(ctx, actor, manual, staged.Receipt()); e != nil {
+				if e := m.validateManual(ctx, actor, manual, staged); e != nil {
 					_ = m.installer.Discard(staged)
 					return fail(e)
 				}
@@ -914,7 +914,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				if e != nil {
 					return fail(e)
 				}
-				audit := packages.ManualApproval{Origin: rc.Origin, Digest: rc.Digest, AddonID: rc.Manifest.ID, Version: rc.Manifest.Version, By: actor.UserID, At: time.Now().UTC().Format(time.RFC3339Nano), Reason: packages.MissingTransparency, Operations: slices.Clone(grant), CredentialHosts: slices.Clone(hosts)}
+				audit := packages.ManualApproval{Origin: rc.Origin, Digest: rc.Digest, AddonID: rc.Manifest.ID, Version: rc.Manifest.Version, By: actor.UserID, At: time.Now().UTC().Format(time.RFC3339Nano), Reason: manual.review.Reason, Operations: slices.Clone(grant), CredentialHosts: slices.Clone(hosts)}
 				receipt, e = m.installer.CommitManual(ctx, staged, audit)
 				op.ManualApproval = &audit
 			} else {

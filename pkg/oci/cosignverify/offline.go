@@ -53,28 +53,37 @@ func (v *Verifier) VerifyDigest(digest v1.Hash, bundleJSON []byte) error {
 // validate the enclosing ZIP or authorize an install.
 var ErrMissingTransparency = fmt.Errorf("%w: no transparency entry", ErrPolicyRejected)
 
-// VerifyManualFileDigest runs ordinary offline verification first. Only the
-// interactive file inspector should distinguish ErrMissingTransparency from
-// other refusals. Library and unattended callers use VerifyDigest.
+// ErrUnknownAuthority is a publisher refusal, not verified provenance.
+var ErrUnknownAuthority = fmt.Errorf("%w: publisher and transparency log unverified", ErrPolicyRejected)
+
+// VerifyManualFileDigest runs ordinary verification first. Only the interactive
+// inspector can act on its narrowly classified refusals.
 func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) error {
 	trusted, err := v.loadTrustedMaterial()
 	if err != nil {
 		return err
 	}
 	refusal := VerifyDigest(v.policy, trusted, digest, bundleJSON)
-	if !errors.Is(refusal, ErrPolicyRejected) || !boolOrTrue(v.policy.RequireTLog) || !v.policy.NotBefore.IsZero() {
+	if !errors.Is(refusal, ErrPolicyRejected) || !boolOrTrue(v.policy.RequireTLog) {
 		return refusal
 	}
-	// Never discard an invalid inclusion proof or timestamp. Restrict the
-	// diagnostic to a SHA-256 message signature with neither form of time
-	// evidence. Other signature forms still take the normal verified path.
+	// Keep the diagnostic narrower than ordinary verification.
 	bun := &bundle.Bundle{}
 	if bun.UnmarshalJSON(bundleJSON) != nil || digest.Algorithm != "sha256" || len(digest.Hex) != 2*sha256.Size {
 		return refusal
 	}
 	material := bun.GetVerificationMaterial()
-	if material == nil || len(material.GetTlogEntries()) != 0 || material.GetTimestampVerificationData() != nil ||
+	if material == nil || material.GetTimestampVerificationData() != nil ||
 		bun.GetMessageSignature().GetMessageDigest().GetAlgorithm() != common.HashAlgorithm_SHA2_256 {
+		return refusal
+	}
+	if entries := material.GetTlogEntries(); len(entries) != 0 {
+		if v.policy.unfamiliarFile(trusted, digest, bun) {
+			return ErrUnknownAuthority
+		}
+		return refusal
+	}
+	if !v.policy.NotBefore.IsZero() {
 		return refusal
 	}
 	// No signed time: require a currently valid certificate chaining to host

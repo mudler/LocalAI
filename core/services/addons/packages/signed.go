@@ -25,6 +25,7 @@ type signedBundle struct {
 	// held is the policy label comes from, which the receipt records.
 	held          catalog.VerificationPolicy
 	unknownSource bool
+	manualReason  string
 	// verified is the signer requirement the bundle itself states and passed.
 	verified catalog.VerificationPolicy
 }
@@ -43,7 +44,7 @@ func (i *Installer) openSigned(ctx context.Context, path string, trusted root.Tr
 }
 
 func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy, manual bool) (signedBundle, error) {
-	var missing bool
+	var reason string
 	var out signedBundle
 	if e := ctx.Err(); e != nil {
 		return out, e
@@ -111,7 +112,12 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 			if manual {
 				e = verifier.VerifyManualFileDigest(digest, b.Signature())
 				if errors.Is(e, cosignverify.ErrMissingTransparency) {
-					missing = true
+					reason = MissingTransparency
+					continue
+				}
+				// Unauthenticated identity claims cannot satisfy a configured library pin.
+				if errors.Is(e, cosignverify.ErrUnknownAuthority) && !known && required == nil {
+					reason = UnknownAuthority
 					continue
 				}
 			} else {
@@ -123,7 +129,7 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		}
 	}
 	if manual {
-		if !missing {
+		if reason == "" {
 			return out, ErrPackage
 		} // verified files use StageSigned
 		if i.Catalog.Sources == nil || i.Catalog.Sources.Removed(claim.ID) || (!known && i.Catalog.Sources.URLInUse(claim.URL)) {
@@ -132,7 +138,7 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		if !known && catalog.CheckAddonSource(catalog.Source{ID: claim.ID, Name: claim.ID, URL: claim.URL, Enabled: true, Policy: first}) != nil {
 			return out, ErrPackage
 		}
-		return signedBundle{Bundle: b}, nil
+		return signedBundle{Bundle: b, manualReason: reason}, nil
 	}
 	// The label of the library's own policy, when there is one, so that the
 	// receipt equals the one of an install from that library.
@@ -249,10 +255,10 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 	if e = ctx.Err(); e != nil {
 		return out, e
 	}
-	report(Progress{Phase: "verified", Bytes: size})
 	if manualDigest != "" {
-		return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+		return StagedPackage{&stagedState{owner: i, dir: dir, manualReason: b.manualReason, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 	}
+	report(Progress{Phase: "verified", Bytes: size})
 	// The update check resolves the selection in the library, so it must not be
 	// a string that only the unsigned descriptor states.
 	selection := d.Library.Channel

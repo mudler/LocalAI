@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Herausgeber nicht verifiziert",
+    "unknownAuthority": "Die Signatur passt zum Dateiinhalt, aber Herausgeber und Protokolleintrag konnten nicht verifiziert werden. Nur diese Datei zulassen?",
     "question": "Es gibt keinen verifizierten Eintrag im Transparenzprotokoll. Nur diese Datei zulassen?",
     "metadata": "ID und Version laut Datei",
     "expires": "Prüfung gültig bis",

@@ -20,6 +20,7 @@ import (
 
 const ManualVerification = "sha256+publisher-unverified"
 const MissingTransparency = "missing_transparency_entry"
+const UnknownAuthority = "unknown_authority"
 
 // ManualApproval is recorded in both the package receipt and operation journal.
 // A session credential or review handle never belongs here.
@@ -81,15 +82,24 @@ type PackageReceipt struct {
 // StagedPackage is an opaque, single-use capability bound to the creating installer.
 type StagedPackage struct{ state *stagedState }
 type stagedState struct {
-	mu      sync.Mutex
-	owner   *Installer
-	dir     string
-	receipt PackageReceipt
-	used    bool
+	mu           sync.Mutex
+	owner        *Installer
+	dir          string
+	receipt      PackageReceipt
+	manualReason string
+	used         bool
 	// unknownSource is set by StageSigned. See UnknownSource.
 	unknownSource bool
 	// library is set by StageSigned. See Library.
 	library catalog.Source
+}
+
+// ManualReason is the host diagnosis for this stage; empty for ordinary files.
+func (s StagedPackage) ManualReason() string {
+	if s.state == nil {
+		return ""
+	}
+	return s.state.manualReason
 }
 
 // UnknownSource reports whether the package came from a signed bundle that
@@ -178,7 +188,7 @@ func (i *Installer) commit(ctx context.Context, s StagedPackage, a *ManualApprov
 		return PackageReceipt{}, ErrPackage
 	}
 	if a != nil {
-		if a.By == "" || a.At == "" || a.Digest != receipt.Digest || a.Reason != MissingTransparency || a.AddonID != receipt.Manifest.ID || a.Version != receipt.Manifest.Version {
+		if a.By == "" || a.At == "" || a.Digest != receipt.Digest || a.Reason == "" || a.Reason != st.manualReason || a.AddonID != receipt.Manifest.ID || a.Version != receipt.Manifest.Version {
 			return PackageReceipt{}, ErrPackage
 		}
 		receipt.ManualApproval = a

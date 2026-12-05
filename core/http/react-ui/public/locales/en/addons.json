@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Publisher unverified",
+    "unknownAuthority": "The file signature matches its contents, but the publisher and log entry could not be verified. Allow only this file?",
     "question": "There is no verified transparency entry. Allow only this file?",
     "metadata": "File-supplied ID and version",
     "expires": "Review expires",

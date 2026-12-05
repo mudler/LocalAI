@@ -148,7 +148,7 @@ func (m *Manager) ReviewManualFile(ctx context.Context, a contract.Actor, name s
 	policy := m.requests(rc)
 	key := rand.Text()
 	req, opt := declared(rc)
-	v := ManualFileReview{Handle: key, Digest: digest, AddonID: rc.Manifest.ID, Version: rc.Manifest.Version, Reason: packages.MissingTransparency, Expires: time.Now().UTC().Add(5 * time.Minute), State: "review", Required: req, Optional: opt, CredentialHosts: slices.Clone(rc.Manifest.Capabilities.CredentialHosts)}
+	v := ManualFileReview{Handle: key, Digest: digest, AddonID: rc.Manifest.ID, Version: rc.Manifest.Version, Reason: st.ManualReason(), Expires: time.Now().UTC().Add(5 * time.Minute), State: "review", Required: req, Optional: opt, CredentialHosts: slices.Clone(rc.Manifest.Capabilities.CredentialHosts)}
 	if m.manualReviews == nil {
 		m.manualReviews = make(map[string]*manualReview)
 	}
@@ -481,9 +481,10 @@ func (m *Manager) CommitManualFile(ctx context.Context, a contract.Actor, key st
 	}
 	return none, e
 }
-func (m *Manager) validateManual(ctx context.Context, a contract.Actor, mc *manualCommit, rc packages.PackageReceipt) error {
+func (m *Manager) validateManual(ctx context.Context, a contract.Actor, mc *manualCommit, staged packages.StagedPackage) error {
+	rc := staged.Receipt()
 	r := mc.review
-	if !m.manualEnabled() || r.sources != m.manualSources() {
+	if !m.manualEnabled() || staged.ManualReason() != r.Reason || r.sources != m.manualSources() {
 		return ErrManualReview
 	}
 	if !time.Now().Before(r.Expires) || rc.Verification != packages.ManualVerification || rc.Digest != r.Digest || rc.Manifest.ID != r.AddonID || rc.Manifest.Version != r.Version || m.manualRevision(rc) != r.revision || !reflect.DeepEqual(r.policy, m.requests(rc)) {

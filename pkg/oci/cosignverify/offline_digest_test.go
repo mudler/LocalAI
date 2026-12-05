@@ -3,6 +3,8 @@ package cosignverify
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -122,6 +124,7 @@ var _ = Describe("verification of an exported bundle", func() {
 		hardRefusal := func(err error) {
 			Expect(err).To(MatchError(ErrPolicyRejected))
 			Expect(errors.Is(err, ErrMissingTransparency)).To(BeFalse())
+			Expect(errors.Is(err, ErrUnknownAuthority)).To(BeFalse())
 		}
 
 		It("classifies absent log evidence as a refusal only on the manual path", func() {
@@ -145,7 +148,7 @@ var _ = Describe("verification of an exported bundle", func() {
 			})))
 		})
 
-		It("cannot classify a present entry from an unknown log, even for an otherwise valid signature", func() {
+		It("distinguishes an intact unfamiliar file from invalid or conflicting evidence", func() {
 			withoutLogKey, err := NewVerifierWithTrustedMaterial(policy, nil, nil, noRekorKey{authority})
 			Expect(err).NotTo(HaveOccurred())
 			// With the log key the original is valid and the damaged promise is not.
@@ -159,6 +162,59 @@ var _ = Describe("verification of an exported bundle", func() {
 			hardRefusal(verifier.VerifyManualFileDigest(digest, damaged))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, blob))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, damaged))
+			other, err := signing.New()
+			Expect(err).NotTo(HaveOccurred())
+			unfamiliar, err := NewVerifierWithTrustedMaterial(policy, nil, nil, other)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(unfamiliar.VerifyManualFileDigest(digest, blob)).To(MatchError(ErrUnknownAuthority))
+			hardRefusal(unfamiliar.VerifyDigest(digest, blob))
+			hardRefusal(unfamiliar.VerifyManualFileDigest(digest, damaged))
+			// Even a well-formed promise from a different log cannot explain a
+			// bad signature under a log ID the host already knows.
+			for id := range other.RekorLogs() {
+				key, err := hex.DecodeString(id)
+				Expect(err).NotTo(HaveOccurred())
+				knownLog := edit(func(doc map[string]any) {
+					entry := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+					entry["logId"] = map[string]any{"keyId": key}
+				})
+				hardRefusal(unfamiliar.VerifyManualFileDigest(digest, knownLog))
+			}
+			badBinding := edit(func(doc map[string]any) {
+				entry := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+				body, err := base64.StdEncoding.DecodeString(entry["canonicalizedBody"].(string))
+				Expect(err).NotTo(HaveOccurred())
+				altered := strings.Replace(string(body), digest.Hex, strings.Repeat("a", 64), 1)
+				Expect(altered).NotTo(Equal(string(body)))
+				entry["canonicalizedBody"] = []byte(altered)
+			})
+			hardRefusal(unfamiliar.VerifyManualFileDigest(digest, badBinding))
+			hardRefusal(unfamiliar.VerifyManualFileDigest(mustHash("sha256:"+strings.Repeat("a", 64)), blob))
+			for _, p := range []Policy{
+				{Issuer: issuer, Identity: "another@example.invalid"},
+				{Issuer: issuer, Identity: identity, SourceRepository: "https://example.invalid/other"},
+				{Issuer: issuer, Identity: identity, NotBefore: time.Now().Add(time.Hour)},
+			} {
+				v, err := NewVerifierWithTrustedMaterial(p, nil, nil, other)
+				Expect(err).NotTo(HaveOccurred())
+				hardRefusal(v.VerifyManualFileDigest(digest, blob))
+			}
+			// A valid promise must not mask a bad proof, another entry or malformed timestamp.
+			for _, mutate := range []func(map[string]any){
+				func(m map[string]any) {
+					m["tlogEntries"].([]any)[0].(map[string]any)["inclusionProof"] = map[string]any{"checkpoint": map[string]any{"envelope": "invalid"}, "treeSize": "1", "rootHash": "AAAA"}
+				},
+				func(m map[string]any) {
+					entries := m["tlogEntries"].([]any)
+					m["tlogEntries"] = append(entries, entries[0])
+				},
+				func(m map[string]any) {
+					m["timestampVerificationData"] = map[string]any{"rfc3161Timestamps": []any{map[string]any{"signedTimestamp": "AAAA"}}}
+				},
+			} {
+				mixed := edit(func(doc map[string]any) { mutate(doc["verificationMaterial"].(map[string]any)) })
+				hardRefusal(unfamiliar.VerifyManualFileDigest(digest, mixed))
+			}
 		})
 
 		It("never discards present but invalid log or timestamp evidence", func() {

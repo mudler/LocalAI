@@ -499,6 +499,102 @@ func (r *rig) removeFixtureLibrary() {
 	Expect(r.sources.RemoveSource("fixture")).To(Succeed())
 }
 
+var _ = Describe("review-only signing authority", func() {
+	session := contract.Actor{UserID: "admin", CredentialID: "session:one", Mode: "named-user"}
+	var r *rig
+	var v addons.ManualFileReview
+	var grants *grantStore
+	BeforeEach(func() {
+		r = newRig()
+		grants = &grantStore{}
+		r.manager.SetGrantStore(grants)
+		r.manager.SetUploads(&uploads.Store{Root: filepath.Join(r.dir, "uploads")})
+		path := r.bundleFile(seed{version: "1.2.3", required: []string{"events.emit"}})
+		data, err := os.ReadFile(path)
+		Expect(err).NotTo(HaveOccurred())
+		r.installer.SignatureTrust, err = signing.New()
+		Expect(err).NotTo(HaveOccurred())
+		// The live check exercises the default public TUF trust with no owner flags.
+		// Offline CI uses an unrelated fixture as ordinary host trust.
+		if os.Getenv("LOCALAI_COSIGN_LIVE") == "1" {
+			r.installer.SignatureTrust = nil
+		}
+		upload := func() string {
+			id, _, err := r.manager.FileBegin(ctx, session, "fixture.zip")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(r.manager.FileChunk(ctx, session, id, 0, data)).To(Succeed())
+			return id
+		}
+		_, err = r.manager.FileFinish(ctx, session, upload())
+		Expect(err).To(HaveOccurred())
+		view, err := r.manager.FileFinishInteractive(ctx, session, upload())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(view.ManualReview).NotTo(BeNil())
+		v = *view.ManualReview
+		Expect(v.Reason).To(Equal(packages.UnknownAuthority))
+		Expect(v.Digest).To(Equal(fmt.Sprintf("sha256:%x", sha256.Sum256(data))))
+		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())
+		Expect(grants.staged).To(BeEmpty())
+	})
+	confirm := func() error {
+		_, err := r.manager.CommitManualFile(ctx, session, v.Handle, addons.ManualFileConsent{Digest: v.Digest, ConfirmInstall: true, Operations: []string{"events.emit"}})
+		return err
+	}
+	It("records the diagnosed reason without granting signer or library privileges", func() {
+		Expect(confirm()).To(Succeed())
+		rc := r.status().Generations[0].Receipt
+		Expect(rc.ManualApproval.Reason).To(Equal(v.Reason))
+		Expect(rc.ManualApproval.Operations).To(Equal([]string{"events.emit"}))
+		Expect(rc.Verification).To(Equal(packages.ManualVerification))
+		Expect(rc.Signer).To(BeEmpty())
+		Expect(rc.LibraryIdentity()).To(BeEmpty())
+		Expect(r.sources.Entries()).To(BeEmpty())
+	})
+	It("refuses an unfamiliar file once its source has a signer pin", func() {
+		src := catalog.Source{ID: "fixture", Name: "Fixture", URL: libraryURL, Enabled: true, Policy: catalog.VerificationPolicy{RequireSignature: true, Issuer: issuer, Identity: "another@example.invalid"}}
+		Expect(r.sources.Save(ctx, admin, src)).To(Succeed())
+		data, err := os.ReadFile(r.bundleFile(seed{version: "1.2.3"}))
+		Expect(err).NotTo(HaveOccurred())
+		_, err = r.manager.ReviewManualFile(ctx, session, "fixture.zip", bytes.NewReader(data))
+		Expect(err).To(HaveOccurred())
+		Expect(confirm()).NotTo(Succeed())
+		Expect(grants.staged).To(BeEmpty())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("rejects a changed payload even before an unfamiliar file is reviewed", func() {
+		path := r.bundleFile(seed{version: "1.2.3"})
+		zr, err := zip.OpenReader(path)
+		Expect(err).NotTo(HaveOccurred())
+		defer zr.Close()
+		var out bytes.Buffer
+		w := zip.NewWriter(&out)
+		changed := false
+		for _, f := range zr.File {
+			if !changed && strings.HasPrefix(f.Name, "blobs/sha256/") {
+				changed = true
+				dst, err := w.Create(f.Name)
+				Expect(err).NotTo(HaveOccurred())
+				_, err = dst.Write([]byte("different payload"))
+				Expect(err).NotTo(HaveOccurred())
+			} else {
+				Expect(w.Copy(f)).To(Succeed())
+			}
+		}
+		Expect(changed).To(BeTrue())
+		Expect(w.Close()).To(Succeed())
+		_, err = r.manager.ReviewManualFile(ctx, session, "fixture.zip", bytes.NewReader(out.Bytes()))
+		Expect(err).To(HaveOccurred())
+		Expect(grants.staged).To(BeEmpty())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("obeys strict opt-out", func() {
+		r.manager.RequireVerifiedFiles()
+		Expect(confirm()).NotTo(Succeed())
+		Expect(grants.staged).To(BeEmpty())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+})
+
 var _ = Describe("manual file approval", func() {
 	var r *rig
 	var v addons.ManualFileReview

@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Editore non verificato",
+    "unknownAuthority": "La firma corrisponde al contenuto del file, ma non è stato possibile verificare l’autore né la voce del registro. Consentire solo questo file?",
     "question": "Non ci sono voci verificate nel registro di trasparenza. Consentire solo questo file?",
     "metadata": "ID e versione indicati nel file",
     "expires": "Scadenza della revisione",

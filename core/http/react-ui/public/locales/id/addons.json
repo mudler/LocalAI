@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Penerbit belum terverifikasi",
+    "unknownAuthority": "Tanda tangan cocok dengan isi berkas, tetapi penerbit dan entri log tidak dapat diverifikasi. Izinkan hanya berkas ini?",
     "question": "Tidak ada entri terverifikasi dalam log transparansi. Izinkan hanya berkas ini?",
     "metadata": "ID dan versi yang tercantum dalam berkas",
     "expires": "Tinjauan kedaluwarsa pada",
