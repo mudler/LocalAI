@@ -104,6 +104,15 @@
     "help": "Run the add-on owner, which installs and supervises add-ons. Turn it off with --addons-enabled=false"
   },
   {
+    "flag": "addons-manual-review-trusted-root",
+    "env": [
+      "LOCALAI_ADDONS_MANUAL_REVIEW_TRUSTED_ROOT"
+    ],
+    "type": "string",
+    "group": "addons",
+    "help": "Local Sigstore trusted root JSON for interactive one-file review only"
+  },
+  {
     "flag": "addons-migrate-host-settings",
     "env": [
       "LOCALAI_ADDONS_MIGRATE_HOST_SETTINGS"

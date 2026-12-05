@@ -148,6 +148,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'addon-host-ui-grants-without-auth', category: 'addons', type: 'bool', section: 'permissions' },
   { flag: 'official-libraries', category: 'addons', type: 'bool', section: 'libraries' },
   { flag: 'addons-official-library', category: 'addons', type: 'bool', section: 'libraries' },
+  { flag: 'addons-manual-review-trusted-root', category: 'addons', type: 'file', section: 'libraries', example: '/etc/localai/review-root.json' },
   { flag: 'addons-require-verified-manual-files', category: 'addons', type: 'bool', section: 'libraries' },
   { flag: 'addons-backend-library', category: 'addons', type: 'bool', section: 'libraries' },
   { flag: 'plugin-marketplaces', category: 'addons', type: 'text', section: 'libraries', example: 'https://example.com/marketplace.json' },
