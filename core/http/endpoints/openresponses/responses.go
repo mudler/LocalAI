@@ -246,9 +246,18 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 
 			// Create initial response with "queued" status
 			queuedResponse := buildORResponse(responseID, createdAt, nil, schema.ORStatusQueued, input, []schema.ORItemField{}, nil, true)
+			// The goroutine below updates the stored response in place, so the
+			// reply is encoded before it starts.
+			reply, err := json.Marshal(queuedResponse)
+			if err != nil {
+				return err
+			}
 
-			// Create cancellable context for background execution
-			bgCtx, bgCancel := context.WithCancel(context.Background())
+			// The request's context ends with the queued reply below, and the
+			// inference runs on openAIReq's: detach it, keeping its values.
+			bgCtx, bgCancel := context.WithCancel(context.WithoutCancel(input.Context))
+			openAIReq.Context = bgCtx
+			openAIReq.Cancel = bgCancel
 
 			// Store the background response and stamp its owner before the ID
 			// is returned to the client, so later GET/cancel/resume can verify
@@ -287,7 +296,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			}()
 
 			// Return immediately with queued response
-			return c.JSON(200, queuedResponse)
+			return c.JSONBlob(200, reply)
 		}
 
 		if input.Stream {
