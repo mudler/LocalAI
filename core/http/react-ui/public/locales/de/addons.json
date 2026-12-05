@@ -1469,5 +1469,25 @@
     "shared_other": "{{count}} Elemente wurden von {{owner}} mit dir geteilt.",
     "someone": "einer anderen Person",
     "fix": "Du hast keinen Zugriff auf dieses Add-on; frage einen Administrator."
+  },
+  "manual": {
+    "title": "Herausgeber nicht verifiziert",
+    "question": "Es gibt keinen verifizierten Eintrag im Transparenzprotokoll. Nur diese Datei zulassen?",
+    "metadata": "ID und Version laut Datei",
+    "expires": "Prüfung gültig bis",
+    "required": "erforderlich",
+    "optional": "optional",
+    "hosts": "Hosts, für die Zugangsdaten angefordert werden",
+    "approve": "Diese Berechtigungen genehmigen",
+    "install": "Installation bestätigen",
+    "cancel": "Abbrechen",
+    "allow": "Diese Datei einmalig zulassen",
+    "installed": "Die Datei ist bereits installiert.",
+    "cancelled": "Prüfung abgebrochen.",
+    "missing": "Das Ergebnis dieser Prüfung ist nicht mehr verfügbar. Sieh dir die installierten Add-ons an, bevor du etwas unternimmst.",
+    "unknown": "Das Ergebnis ist nicht bestätigt. Prüfe den Status und sende die Anfrage nicht erneut.",
+    "stale": "Diese Prüfung ist nicht mehr gültig. Prüfe die Datei erneut.",
+    "strict": "Die Bereitstellungsrichtlinie verlangt einen verifizierten Herausgeber.",
+    "refused": "Diese Datei konnte nicht verifiziert werden."
   }
 }

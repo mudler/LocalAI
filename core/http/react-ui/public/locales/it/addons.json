@@ -1469,5 +1469,25 @@
     "shared_other": "{{count}} elementi condivisi con te da {{owner}}.",
     "someone": "un’altra persona",
     "fix": "Non hai accesso a questo componente aggiuntivo; chiedi a un amministratore."
+  },
+  "manual": {
+    "title": "Editore non verificato",
+    "question": "Non ci sono voci verificate nel registro di trasparenza. Consentire solo questo file?",
+    "metadata": "ID e versione indicati nel file",
+    "expires": "Scadenza della revisione",
+    "required": "obbligatorio",
+    "optional": "facoltativo",
+    "hosts": "Host per cui sono richieste le credenziali",
+    "approve": "Approva questi permessi",
+    "install": "Conferma installazione",
+    "cancel": "Annulla",
+    "allow": "Consenti questo file una sola volta",
+    "installed": "Il file è già installato.",
+    "cancelled": "Revisione annullata.",
+    "missing": "L’esito di questa revisione non è più disponibile. Controlla i componenti aggiuntivi installati prima di procedere.",
+    "unknown": "L’esito non è confermato. Consulta lo stato della revisione senza inviare di nuovo la richiesta.",
+    "stale": "Questa revisione non è più valida. Esamina di nuovo il file.",
+    "strict": "I criteri di distribuzione richiedono un editore verificato.",
+    "refused": "Non è stato possibile verificare questo file."
   }
 }

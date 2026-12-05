@@ -1469,5 +1469,25 @@
     "shared_other": "{{owner}} membagikan {{count}} item kepada Anda.",
     "someone": "Seseorang",
     "fix": "Anda tidak memiliki akses ke add-on ini; mintalah kepada administrator."
+  },
+  "manual": {
+    "title": "Penerbit belum terverifikasi",
+    "question": "Tidak ada entri terverifikasi dalam log transparansi. Izinkan hanya berkas ini?",
+    "metadata": "ID dan versi yang tercantum dalam berkas",
+    "expires": "Tinjauan kedaluwarsa pada",
+    "required": "wajib",
+    "optional": "opsional",
+    "hosts": "Host yang dimintakan akses kredensial",
+    "approve": "Setujui izin ini",
+    "install": "Konfirmasi pemasangan",
+    "cancel": "Batal",
+    "allow": "Izinkan berkas ini sekali saja",
+    "installed": "Berkas sudah terpasang.",
+    "cancelled": "Tinjauan dibatalkan.",
+    "missing": "Hasil tinjauan ini tidak lagi tersedia. Periksa add-on yang terpasang sebelum mengambil tindakan apa pun.",
+    "unknown": "Hasilnya belum dikonfirmasi. Periksa status tinjauan; jangan kirim ulang permintaan.",
+    "stale": "Tinjauan ini tidak lagi berlaku. Tinjau kembali berkas tersebut.",
+    "strict": "Kebijakan penerapan mengharuskan penerbit terverifikasi.",
+    "refused": "Berkas ini tidak dapat diverifikasi."
   }
 }

@@ -1469,5 +1469,25 @@
     "shared_other": "{{owner}}, sizinle {{count}} öğe paylaştı.",
     "someone": "Biri",
     "fix": "Bu eklentiye erişiminiz yok; bir yöneticiye başvurun."
+  },
+  "manual": {
+    "title": "Yayımcı doğrulanmadı",
+    "question": "Şeffaflık günlüğünde doğrulanmış bir kayıt yok. Yalnızca bu dosyaya izin verilsin mi?",
+    "metadata": "Dosyada belirtilen kimlik ve sürüm",
+    "expires": "İncelemenin sona erme zamanı",
+    "required": "zorunlu",
+    "optional": "isteğe bağlı",
+    "hosts": "Kimlik bilgisi istenen sunucular",
+    "approve": "Bu izinleri onayla",
+    "install": "Kurulumu onayla",
+    "cancel": "İptal",
+    "allow": "Bu dosyaya bir kez izin ver",
+    "installed": "Dosya zaten kurulu.",
+    "cancelled": "İnceleme iptal edildi.",
+    "missing": "Bu incelemenin sonucuna artık erişilemiyor. Herhangi bir işlem yapmadan önce kurulu eklentileri kontrol edin.",
+    "unknown": "Sonuç henüz doğrulanmadı. İncelemenin durumunu kontrol edin; isteği yeniden göndermeyin.",
+    "stale": "Bu inceleme artık geçerli değil. Dosyayı yeniden inceleyin.",
+    "strict": "Dağıtım ilkesi, yayımcının doğrulanmış olmasını gerektirir.",
+    "refused": "Bu dosya doğrulanamadı."
   }
 }

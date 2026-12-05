@@ -1474,5 +1474,25 @@
     "someone": "une autre personne",
     "fix": "Vous n’avez pas accès à ce module complémentaire ; demandez à un administrateur.",
     "shared_many": "{{count}} éléments partagés avec vous par {{owner}}."
+  },
+  "manual": {
+    "title": "Éditeur non vérifié",
+    "question": "Aucune entrée du journal de transparence n’a été vérifiée. Autoriser uniquement ce fichier ?",
+    "metadata": "Identifiant et version indiqués dans le fichier",
+    "expires": "Expiration de la vérification",
+    "required": "obligatoire",
+    "optional": "facultatif",
+    "hosts": "Hôtes pour lesquels des identifiants sont demandés",
+    "approve": "Approuver ces autorisations",
+    "install": "Confirmer l’installation",
+    "cancel": "Annuler",
+    "allow": "Autoriser ce fichier une seule fois",
+    "installed": "Ce fichier est déjà installé.",
+    "cancelled": "Vérification annulée.",
+    "missing": "Le résultat de cette vérification n’est plus disponible. Consultez les modules installés avant toute action.",
+    "unknown": "Le résultat n’est pas confirmé. Consultez l’état de la vérification sans renvoyer la demande.",
+    "stale": "Cette vérification n’est plus valide. Examinez à nouveau le fichier.",
+    "strict": "La politique de déploiement exige un éditeur vérifié.",
+    "refused": "Ce fichier n’a pas pu être vérifié."
   }
 }

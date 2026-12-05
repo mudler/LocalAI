@@ -1469,5 +1469,25 @@
     "shared_other": "{{count}} itens compartilhados com você por {{owner}}.",
     "someone": "outra pessoa",
     "fix": "Você não tem acesso a este complemento; peça a um administrador."
+  },
+  "manual": {
+    "title": "Publicador não verificado",
+    "question": "Não há nenhuma entrada verificada no registro de transparência. Permitir apenas este arquivo?",
+    "metadata": "ID e versão informados no arquivo",
+    "expires": "A revisão expira em",
+    "required": "obrigatório",
+    "optional": "opcional",
+    "hosts": "Hosts para os quais são solicitadas credenciais",
+    "approve": "Aprovar estas permissões",
+    "install": "Confirmar instalação",
+    "cancel": "Cancelar",
+    "allow": "Permitir este arquivo uma única vez",
+    "installed": "O arquivo já está instalado.",
+    "cancelled": "Revisão cancelada.",
+    "missing": "O resultado desta revisão não está mais disponível. Confira os complementos instalados antes de tomar qualquer medida.",
+    "unknown": "O resultado não foi confirmado. Consulte o estado da revisão; não reenvie a solicitação.",
+    "stale": "Esta revisão não é mais válida. Revise o arquivo novamente.",
+    "strict": "A política de implantação exige um publicador verificado.",
+    "refused": "Não foi possível verificar este arquivo."
   }
 }
