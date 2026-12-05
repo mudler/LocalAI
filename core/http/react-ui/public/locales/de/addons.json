@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Herausgeber nicht verifiziert",
+    "unknownAuthority": "Dieser Signaturstelle wird bei regulären Installationen nicht vertraut. Nur diese Datei zulassen?",
     "question": "Es gibt keinen verifizierten Eintrag im Transparenzprotokoll. Nur diese Datei zulassen?",
     "metadata": "ID und Version laut Datei",
     "expires": "Prüfung gültig bis",

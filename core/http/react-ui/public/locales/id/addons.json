@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Penerbit belum terverifikasi",
+    "unknownAuthority": "Otoritas penandatanganan ini tidak dipercaya untuk instalasi biasa. Izinkan hanya berkas ini?",
     "question": "Tidak ada entri terverifikasi dalam log transparansi. Izinkan hanya berkas ini?",
     "metadata": "ID dan versi yang tercantum dalam berkas",
     "expires": "Tinjauan kedaluwarsa pada",

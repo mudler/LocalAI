@@ -53,28 +53,49 @@ func (v *Verifier) VerifyDigest(digest v1.Hash, bundleJSON []byte) error {
 // validate the enclosing ZIP or authorize an install.
 var ErrMissingTransparency = fmt.Errorf("%w: no transparency entry", ErrPolicyRejected)
 
-// VerifyManualFileDigest runs ordinary offline verification first. Only the
-// interactive file inspector should distinguish ErrMissingTransparency from
-// other refusals. Library and unattended callers use VerifyDigest.
+// ErrUnknownAuthority never denotes verified publisher trust. The original bundle
+// satisfied the same policy with independent review material, not ordinary trust.
+var ErrUnknownAuthority = fmt.Errorf("%w: unfamiliar signing authority", ErrPolicyRejected)
+
+// VerifyManualFileDigest diagnoses missing transparency without alternate trust.
 func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) error {
+	return v.VerifyManualFileDigestWithRoot(digest, bundleJSON, nil)
+}
+
+// VerifyManualFileDigestWithRoot runs ordinary verification first. Only the
+// interactive inspector may supply a loader for independent local material.
+// A reviewable diagnostic is always a refusal, never verification success.
+func (v *Verifier) VerifyManualFileDigestWithRoot(digest v1.Hash, bundleJSON []byte, reviewRoot func() (*root.TrustedRoot, error)) error {
 	trusted, err := v.loadTrustedMaterial()
 	if err != nil {
 		return err
 	}
 	refusal := VerifyDigest(v.policy, trusted, digest, bundleJSON)
-	if !errors.Is(refusal, ErrPolicyRejected) || !boolOrTrue(v.policy.RequireTLog) || !v.policy.NotBefore.IsZero() {
+	if !errors.Is(refusal, ErrPolicyRejected) || !boolOrTrue(v.policy.RequireTLog) {
 		return refusal
 	}
-	// Never discard an invalid inclusion proof or timestamp. Restrict the
-	// diagnostic to a SHA-256 message signature with neither form of time
-	// evidence. Other signature forms still take the normal verified path.
+	// Keep the diagnostic narrower than ordinary verification.
 	bun := &bundle.Bundle{}
 	if bun.UnmarshalJSON(bundleJSON) != nil || digest.Algorithm != "sha256" || len(digest.Hex) != 2*sha256.Size {
 		return refusal
 	}
 	material := bun.GetVerificationMaterial()
-	if material == nil || len(material.GetTlogEntries()) != 0 || material.GetTimestampVerificationData() != nil ||
+	if material == nil || material.GetTimestampVerificationData() != nil ||
 		bun.GetMessageSignature().GetMessageDigest().GetAlgorithm() != common.HashAlgorithm_SHA2_256 {
+		return refusal
+	}
+	if entries := material.GetTlogEntries(); len(entries) != 0 {
+		// The standard verifier needs one good log entry. Do not let that
+		// threshold hide a second, invalid proof in a manual exception.
+		if reviewRoot != nil && len(entries) == 1 && boolOrTrue(v.policy.RequireSCT) {
+			independent, err := reviewRoot()
+			if err == nil && independent != nil && v.policy.verifyBundle(independent, digest, bun, digest.String()) == nil {
+				return ErrUnknownAuthority
+			}
+		}
+		return refusal
+	}
+	if !v.policy.NotBefore.IsZero() {
 		return refusal
 	}
 	// No signed time: require a currently valid certificate chaining to host

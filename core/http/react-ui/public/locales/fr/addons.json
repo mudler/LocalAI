@@ -1477,6 +1477,7 @@
   },
   "manual": {
     "title": "Éditeur non vérifié",
+    "unknownAuthority": "Cette autorité de signature n’est pas approuvée pour les installations ordinaires. Autoriser uniquement ce fichier ?",
     "question": "Aucune entrée du journal de transparence n’a été vérifiée. Autoriser uniquement ce fichier ?",
     "metadata": "Identifiant et version indiqués dans le fichier",
     "expires": "Expiration de la vérification",

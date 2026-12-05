@@ -40,7 +40,7 @@ export function useFileInstall({ onInstalled, filesApi = addonFilesApi } = {}) {
       const answer = await filesApi.upload(file)
       if (answer.manualReview) {
         const r = answer.manualReview
-        if (r.reason !== 'missing_transparency_entry' || r.state !== 'review' || !/^sha256:[0-9a-f]{64}$/.test(r.digest) || !r.handle) throw new Error('unexpected answer')
+        if (!['missing_transparency_entry', 'unknown_authority'].includes(r.reason) || r.state !== 'review' || !/^sha256:[0-9a-f]{64}$/.test(r.digest) || !r.handle) throw new Error('unexpected answer')
         setReview({ ...r, required: r.required || [], optional: r.optional || [], credentialHosts: r.credentialHosts || [] })
       } else show(answer)
     } catch (err) { setError(err) } finally { setBusy(false) }

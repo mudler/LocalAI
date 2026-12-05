@@ -72,8 +72,11 @@ test.describe('Install a signed file', () => {
   })
 })
 
-test('requires separate file acknowledgement, permission consent and install', async ({page}) => {
-  const review = {handle: 'a'.repeat(26), reason:'missing_transparency_entry', digest:DIGEST, state:'review', expires:new Date(Date.now()+300000).toISOString(), addonId:'fixture-distro', version:'1.2.3', required:['events.emit'], optional:[], credentialHosts:[]}
+for (const [reason, question] of [
+  ['missing_transparency_entry', 'There is no verified transparency entry. Allow only this file?'],
+  ['unknown_authority', 'This signing authority is not trusted for ordinary installs. Allow only this file?'],
+]) test(`requires separate acknowledgement, permissions and install for ${reason}`, async ({page}) => {
+  const review = {handle: 'a'.repeat(26), reason, digest:DIGEST, state:'review', expires:new Date(Date.now()+300000).toISOString(), addonId:'fixture-distro', version:'1.2.3', required:['events.emit'], optional:[], credentialHosts:[]}
   const calls = []
   await page.route("**/api/features", route => route.fulfill({json:{addons:true}}))
   await page.route('**/api/addons/files/review',route=>{
@@ -82,6 +85,7 @@ test('requires separate file acknowledgement, permission consent and install', a
   })
   await open(page,{file:{manualReview:review}})
   await expect(page.getByText('Publisher unverified',{exact:true})).toBeVisible()
+  await expect(page.getByText(question, {exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Allow this file once'}).click()
   const install = page.getByRole('button',{name:'Confirm install'})
   await expect(install).toBeDisabled()

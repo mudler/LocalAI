@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Publisher unverified",
+    "unknownAuthority": "This signing authority is not trusted for ordinary installs. Allow only this file?",
     "question": "There is no verified transparency entry. Allow only this file?",
     "metadata": "File-supplied ID and version",
     "expires": "Review expires",

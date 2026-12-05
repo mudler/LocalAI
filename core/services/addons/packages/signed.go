@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/pkg/addons/bundle"
@@ -25,6 +26,7 @@ type signedBundle struct {
 	// held is the policy label comes from, which the receipt records.
 	held          catalog.VerificationPolicy
 	unknownSource bool
+	manualReason  string
 	// verified is the signer requirement the bundle itself states and passed.
 	verified catalog.VerificationPolicy
 }
@@ -42,8 +44,39 @@ func (i *Installer) openSigned(ctx context.Context, path string, trusted root.Tr
 	return i.checkSigned(ctx, path, trusted, required, false)
 }
 
+// The owner supplies this path; the archive cannot select it. Check the type
+// before opening so a misconfigured device or FIFO cannot stall the owner.
+func readManualRoot(path string) (*root.TrustedRoot, error) {
+	const limit = 1 << 20
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, ErrPackage
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > limit {
+		return nil, ErrPackage
+	}
+	return root.NewTrustedRootFromJSON(raw)
+}
+
 func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy, manual bool) (signedBundle, error) {
-	var missing bool
+	var reason string
+	var reviewRoot func() (*root.TrustedRoot, error)
+	if path := i.ManualReviewTrustedRoot; manual && path != "" {
+		// One material snapshot across all signer policies. Re-stage reloads it.
+		reviewRoot = sync.OnceValues(func() (*root.TrustedRoot, error) { return readManualRoot(path) })
+	}
 	var out signedBundle
 	if e := ctx.Err(); e != nil {
 		return out, e
@@ -109,9 +142,13 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		}
 		if e == nil {
 			if manual {
-				e = verifier.VerifyManualFileDigest(digest, b.Signature())
+				e = verifier.VerifyManualFileDigestWithRoot(digest, b.Signature(), reviewRoot)
 				if errors.Is(e, cosignverify.ErrMissingTransparency) {
-					missing = true
+					reason = MissingTransparency
+					continue
+				}
+				if errors.Is(e, cosignverify.ErrUnknownAuthority) {
+					reason = UnknownAuthority
 					continue
 				}
 			} else {
@@ -123,7 +160,7 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		}
 	}
 	if manual {
-		if !missing {
+		if reason == "" {
 			return out, ErrPackage
 		} // verified files use StageSigned
 		if i.Catalog.Sources == nil || i.Catalog.Sources.Removed(claim.ID) || (!known && i.Catalog.Sources.URLInUse(claim.URL)) {
@@ -132,7 +169,7 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		if !known && catalog.CheckAddonSource(catalog.Source{ID: claim.ID, Name: claim.ID, URL: claim.URL, Enabled: true, Policy: first}) != nil {
 			return out, ErrPackage
 		}
-		return signedBundle{Bundle: b}, nil
+		return signedBundle{Bundle: b, manualReason: reason}, nil
 	}
 	// The label of the library's own policy, when there is one, so that the
 	// receipt equals the one of an install from that library.
@@ -249,10 +286,10 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 	if e = ctx.Err(); e != nil {
 		return out, e
 	}
-	report(Progress{Phase: "verified", Bytes: size})
 	if manualDigest != "" {
-		return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+		return StagedPackage{&stagedState{owner: i, dir: dir, manualReason: b.manualReason, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 	}
+	report(Progress{Phase: "verified", Bytes: size})
 	// The update check resolves the selection in the library, so it must not be
 	// a string that only the unsigned descriptor states.
 	selection := d.Library.Channel

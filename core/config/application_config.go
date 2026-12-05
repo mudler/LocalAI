@@ -26,6 +26,7 @@ import (
 // AddonConfig is startup-only deployment configuration. Authority is injected
 // by the embedding host and cannot be loaded from runtime settings.
 type AddonConfig struct {
+	ManualReviewTrustedRoot    string
 	RequireVerifiedManualFiles bool
 	Transport                  *gateway.CarrierConfig `json:"-" yaml:"-"`
 	ListenAddress              string

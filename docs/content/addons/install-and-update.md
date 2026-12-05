@@ -407,18 +407,27 @@ bundle states. A bundle that states no signer is refused. The server uses the
 public Sigstore trust root, so a host with no copy of it needs network access
 for this step.
 
-A transparency entry that the server **cannot verify** is not a missing entry.
-For example, a test bundle may contain a promise signed by a log key the server
-does not trust. Without that key the server cannot distinguish a valid promise
-from a damaged one, even if the package digest and payload signature match.
-Such a file is refused; there is no one-file approval for it. An unknown
-publisher is not evidence that the log entry is valid. Uploading the file
-never makes its certificate authority or log key trusted.
-
 For a **new** add-on with no prior installation, retained data or inherited
-grants, an authenticated administrator may see **Publisher unverified**. This
-is available only if the transparency entry is absent and every other required
-signature, payload and compatibility check passes. Compare the whole-file
+grants, an authenticated administrator may see **Publisher unverified** in two cases:
+
+- The transparency entry is absent, but the currently valid signing certificate,
+  SCT, identity and payload signature pass the host's other checks.
+- The signing authority is not trusted for ordinary installs, but independent
+  review material validates the complete signature and transparency entry under
+  the same signer and library policies. A present entry is never treated as missing.
+
+For the second case, set `--addons-manual-review-trusted-root=/etc/localai/review-root.json`
+(or `LOCALAI_ADDONS_MANUAL_REVIEW_TRUSTED_ROOT`) on the add-on owner. Supply a
+regular Sigstore trusted root JSON file (at most 1 MiB) containing the applicable Fulcio CA chain, CT log
+and Rekor log public keys and validity periods. Obtain it independently of the
+upload and keep it outside directories writable by add-ons or uploaders. The
+owner reads it locally at review and again at confirmation; it never fetches
+keys from the bundle or registers them for ordinary installs. A CA PEM or a
+log key alone is not a trusted root JSON. This diagnostic supports SHA-256
+message signatures with one transparency entry and no separate timestamp data.
+Without matching material, or if any required check fails, the file is refused.
+
+Compare the whole-file
 SHA-256 and the file-supplied ID and version. **Allow this file once** does
 not install anything. Select the operations, review their credential hosts,
 approve the permissions, then choose **Confirm install**. Cancelling leaves

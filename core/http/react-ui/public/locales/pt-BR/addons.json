@@ -1472,6 +1472,7 @@
   },
   "manual": {
     "title": "Publicador não verificado",
+    "unknownAuthority": "Esta autoridade de assinatura não é confiável para instalações normais. Permitir apenas este arquivo?",
     "question": "Não há nenhuma entrada verificada no registro de transparência. Permitir apenas este arquivo?",
     "metadata": "ID e versão informados no arquivo",
     "expires": "A revisão expira em",

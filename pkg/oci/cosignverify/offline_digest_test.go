@@ -7,10 +7,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"time"
 
 	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/mudler/LocalAI/tests/addons/fixtures/bundles"
 	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -122,6 +124,7 @@ var _ = Describe("verification of an exported bundle", func() {
 		hardRefusal := func(err error) {
 			Expect(err).To(MatchError(ErrPolicyRejected))
 			Expect(errors.Is(err, ErrMissingTransparency)).To(BeFalse())
+			Expect(errors.Is(err, ErrUnknownAuthority)).To(BeFalse())
 		}
 
 		It("classifies absent log evidence as a refusal only on the manual path", func() {
@@ -145,7 +148,7 @@ var _ = Describe("verification of an exported bundle", func() {
 			})))
 		})
 
-		It("cannot classify a present entry from an unknown log, even for an otherwise valid signature", func() {
+		It("requires independent verification of a present entry from an unknown log", func() {
 			withoutLogKey, err := NewVerifierWithTrustedMaterial(policy, nil, nil, noRekorKey{authority})
 			Expect(err).NotTo(HaveOccurred())
 			// With the log key the original is valid and the damaged promise is not.
@@ -159,6 +162,37 @@ var _ = Describe("verification of an exported bundle", func() {
 			hardRefusal(verifier.VerifyManualFileDigest(digest, damaged))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, blob))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, damaged))
+			path := filepath.Join(GinkgoT().TempDir(), "trusted_root.json")
+			Expect(bundles.WriteTrust(path, authority)).To(Succeed())
+			load := func() (*root.TrustedRoot, error) { return root.NewTrustedRootFromPath(path) }
+			Expect(withoutLogKey.VerifyManualFileDigestWithRoot(digest, blob, load)).To(MatchError(ErrUnknownAuthority))
+			hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(digest, damaged, load))
+			hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(mustHash("sha256:"+strings.Repeat("a", 64)), blob, load))
+			for _, p := range []Policy{
+				{Issuer: issuer, Identity: "another@example.invalid"},
+				{Issuer: issuer, Identity: identity, SourceRepository: "https://example.invalid/other"},
+				{Issuer: issuer, Identity: identity, NotBefore: time.Now().Add(time.Hour)},
+			} {
+				v, err := NewVerifierWithTrustedMaterial(p, nil, nil, noRekorKey{authority})
+				Expect(err).NotTo(HaveOccurred())
+				hardRefusal(v.VerifyManualFileDigestWithRoot(digest, blob, load))
+			}
+			// A valid promise must not mask a bad proof, another entry or malformed timestamp.
+			for _, mutate := range []func(map[string]any){
+				func(m map[string]any) {
+					m["tlogEntries"].([]any)[0].(map[string]any)["inclusionProof"] = map[string]any{"checkpoint": map[string]any{"envelope": "invalid"}, "treeSize": "1", "rootHash": "AAAA"}
+				},
+				func(m map[string]any) {
+					entries := m["tlogEntries"].([]any)
+					m["tlogEntries"] = append(entries, entries[0])
+				},
+				func(m map[string]any) {
+					m["timestampVerificationData"] = map[string]any{"rfc3161Timestamps": []any{map[string]any{"signedTimestamp": "AAAA"}}}
+				},
+			} {
+				mixed := edit(func(doc map[string]any) { mutate(doc["verificationMaterial"].(map[string]any)) })
+				hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(digest, mixed, load))
+			}
 		})
 
 		It("never discards present but invalid log or timestamp evidence", func() {

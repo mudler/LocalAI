@@ -86,6 +86,7 @@ func (*grantStore) Blanket(_ context.Context, q addons.BlanketQuery) ([]string, 
 type rig struct {
 	revoked   string
 	dir       string
+	installer *packages.Installer
 	authority *signing.Authority
 	trust     string
 	grants    map[string][]string
@@ -148,10 +149,10 @@ func (r *rig) start() {
 	r.sources, err = catalog.NewSources(filepath.Join(ownerRoot, "sources.json"), check, catalog.CredentialResolver{})
 	Expect(err).NotTo(HaveOccurred())
 	cat := catalog.Catalog{Sources: r.sources, TargetOS: "linux", TargetArch: "amd64"}
-	installer := &packages.Installer{Root: filepath.Join(ownerRoot, "packages"), Catalog: cat, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"},
+	r.installer = &packages.Installer{Root: filepath.Join(ownerRoot, "packages"), Catalog: cat, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"},
 		SignatureTrust: r.authority}
 	cfg := addons.OwnerConfig{InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "disk", Root: ownerRoot}
-	r.manager, err = addons.NewManager(ctx, cfg, cat, installer, check)
+	r.manager, err = addons.NewManager(ctx, cfg, cat, r.installer, check)
 	Expect(err).NotTo(HaveOccurred())
 	r.manager.SetHostOps(r.grants)
 	r.manager.SetAuthority(denying{hostops.NewStaticAuthority(r.grants), r.deny})

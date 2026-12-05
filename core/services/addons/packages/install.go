@@ -71,9 +71,11 @@ type Installer struct {
 	// SignatureTrust is optional host-provisioned trust, never catalog/artifact input.
 	// Nil preserves public Sigstore TUF trust and all signature requirements.
 	SignatureTrust root.TrustedMaterial
-	Root           string
-	Catalog        catalog.Catalog
-	Host           contract.HostCompatibility
+	// ManualReviewTrustedRoot names an operator-controlled local Sigstore trusted root JSON.
+	ManualReviewTrustedRoot string
+	Root                    string
+	Catalog                 catalog.Catalog
+	Host                    contract.HostCompatibility
 	// Lookup resolves the tag of a mutable entry to a digest. Nil asks the
 	// registry; tests replace it.
 	Lookup    catalog.DigestLookup
