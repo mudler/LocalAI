@@ -905,6 +905,39 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/files/review": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "Review an individual add-on file (administrator browser session only)",
+                "parameters": [
+                    {
+                        "description": "File review action",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/gateway.ManualReviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ManualFileReview"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/files/{fileId}": {
             "get": {
                 "description": "Administrators only. The same answer as the upload, for a file of the calling user that has not expired. 404 when the file is gone or belongs to another user.",
@@ -14564,6 +14597,90 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/{id}/egress/destination-denials/{host}/{port}": {
+            "put": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Deny one provider destination in this chat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "exact ASCII DNS hostname",
+                        "name": "host",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "TCP port (1–65535)",
+                        "name": "port",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "provider",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Denied"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Remove a provider destination block",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "host name",
+                        "name": "host",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "TCP port",
+                        "name": "port",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "add-on ID",
+                        "name": "provider",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Removed"
+                    }
+                }
+            }
+        },
         "/api/chats/{id}/egress/rules/{host}/{port}": {
             "delete": {
                 "description": "Removes the rule that allows or denies one host and port for the chat's commands. A host that was denied asks again; one that was allowed follows the preset again.",
@@ -26675,8 +26792,27 @@ const docTemplate = `{
                 "installedVersion": {
                     "type": "string"
                 },
+                "issuer": {
+                    "type": "string"
+                },
+                "libraryId": {
+                    "description": "LibraryID and LibraryURL name the library of later releases. The\nsignature does not cover them. NewLibrary says that this server does not\nhave the library: a completed install adds it.",
+                    "type": "string"
+                },
+                "libraryUrl": {
+                    "type": "string"
+                },
+                "manualReview": {
+                    "$ref": "#/definitions/addons.ManualFileReview"
+                },
                 "name": {
                     "type": "string"
+                },
+                "newLibrary": {
+                    "type": "boolean"
+                },
+                "official": {
+                    "type": "boolean"
                 },
                 "optional": {
                     "type": "array",
@@ -26702,14 +26838,22 @@ const docTemplate = `{
                     }
                 },
                 "sha256": {
-                    "description": "SHA256 is the digest of the whole file, in hex. The install approval\nbinds to \"sha256:\" plus this value.",
+                    "description": "SHA256 is the digest of the whole file, in hex. For an unsigned zip the\ninstall approval binds to \"sha256:\" plus this value; for a signed file it\nbinds to the signed digest that the preview answers.",
+                    "type": "string"
+                },
+                "signed": {
+                    "description": "Signed is set when the signature of a signed bundle passed. The fields\nbelow are set only then, from the verified stage.",
+                    "type": "boolean"
+                },
+                "signer": {
+                    "description": "Signer and Issuer are the identity the signature was checked against.\nSigner is empty for the official library.",
                     "type": "string"
                 },
                 "size": {
                     "type": "integer"
                 },
                 "source": {
-                    "description": "Source and Origin say that nothing signs the file.",
+                    "description": "Source is what the preview and install send as sourceId. Origin says\nwhether anything signs the file.",
                     "type": "string"
                 },
                 "title": {
@@ -26756,6 +26900,73 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/addons.HostGrantsQueueItem"
                     }
+                }
+            }
+        },
+        "addons.ManualFileConsent": {
+            "type": "object",
+            "properties": {
+                "confirmInstall": {
+                    "type": "boolean"
+                },
+                "credentialHosts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "digest": {
+                    "type": "string"
+                },
+                "operations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.ManualFileReview": {
+            "type": "object",
+            "properties": {
+                "addonId": {
+                    "type": "string"
+                },
+                "credentialHosts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "digest": {
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "handle": {
+                    "type": "string"
+                },
+                "optional": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "state": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
                 }
             }
         },
@@ -31025,7 +31236,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "acknowledgeUnsignedRequired": {
-                    "description": "True when the approval of this unsigned package must carry acknowledgeUnsigned.",
+                    "description": "AcknowledgeUnsignedRequired is true when the approval of this unsigned\npackage must carry acknowledgeUnsigned.",
                     "type": "boolean"
                 },
                 "added": {
@@ -31049,6 +31260,13 @@ const docTemplate = `{
                 },
                 "canInstall": {
                     "type": "boolean"
+                },
+                "credentialHosts": {
+                    "description": "CredentialHosts are the registry hosts an approval of credentials.set\ncovers.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "digest": {
                     "type": "string"
@@ -31224,6 +31442,23 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "gateway.ManualReviewRequest": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "consent": {
+                    "$ref": "#/definitions/addons.ManualFileConsent"
+                },
+                "digest": {
+                    "type": "string"
+                },
+                "handle": {
+                    "type": "string"
                 }
             }
         },
@@ -41869,6 +42104,12 @@ const docTemplate = `{
                     "type": "string",
                     "example": "sandbox"
                 },
+                "allowed_destinations": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "allowed_hosts": {
                     "description": "AllowedHosts is the administrator's always-allowed list (host or\nhost:port), read only here: it applies when the effective preset is\nregistries or all.",
                     "type": "array",
@@ -42171,11 +42412,17 @@ const docTemplate = `{
                 "by": {
                     "type": "string"
                 },
+                "destination_deny": {
+                    "type": "boolean"
+                },
                 "host": {
                     "type": "string"
                 },
                 "port": {
                     "type": "integer"
+                },
+                "provider": {
+                    "type": "string"
                 }
             }
         },

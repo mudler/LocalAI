@@ -70,8 +70,24 @@ definitions:
         type: boolean
       installedVersion:
         type: string
+      issuer:
+        type: string
+      libraryId:
+        description: |-
+          LibraryID and LibraryURL name the library of later releases. The
+          signature does not cover them. NewLibrary says that this server does not
+          have the library: a completed install adds it.
+        type: string
+      libraryUrl:
+        type: string
+      manualReview:
+        $ref: '#/definitions/addons.ManualFileReview'
       name:
         type: string
+      newLibrary:
+        type: boolean
+      official:
+        type: boolean
       optional:
         items:
           type: string
@@ -91,13 +107,26 @@ definitions:
         type: array
       sha256:
         description: |-
-          SHA256 is the digest of the whole file, in hex. The install approval
-          binds to "sha256:" plus this value.
+          SHA256 is the digest of the whole file, in hex. For an unsigned zip the
+          install approval binds to "sha256:" plus this value; for a signed file it
+          binds to the signed digest that the preview answers.
+        type: string
+      signed:
+        description: |-
+          Signed is set when the signature of a signed bundle passed. The fields
+          below are set only then, from the verified stage.
+        type: boolean
+      signer:
+        description: |-
+          Signer and Issuer are the identity the signature was checked against.
+          Signer is empty for the official library.
         type: string
       size:
         type: integer
       source:
-        description: Source and Origin say that nothing signs the file.
+        description: |-
+          Source is what the preview and install send as sourceId. Origin says
+          whether anything signs the file.
         type: string
       title:
         type: string
@@ -128,6 +157,50 @@ definitions:
         items:
           $ref: '#/definitions/addons.HostGrantsQueueItem'
         type: array
+    type: object
+  addons.ManualFileConsent:
+    properties:
+      confirmInstall:
+        type: boolean
+      credentialHosts:
+        items:
+          type: string
+        type: array
+      digest:
+        type: string
+      operations:
+        items:
+          type: string
+        type: array
+    type: object
+  addons.ManualFileReview:
+    properties:
+      addonId:
+        type: string
+      credentialHosts:
+        items:
+          type: string
+        type: array
+      digest:
+        type: string
+      expires:
+        type: string
+      handle:
+        type: string
+      optional:
+        items:
+          type: string
+        type: array
+      reason:
+        type: string
+      required:
+        items:
+          type: string
+        type: array
+      state:
+        type: string
+      version:
+        type: string
     type: object
   addons.OperationStatus:
     properties:
@@ -3623,7 +3696,9 @@ definitions:
   gateway.HostGrantsPreviewView:
     properties:
       acknowledgeUnsignedRequired:
-        description: True when the approval of this unsigned package must carry acknowledgeUnsigned.
+        description: |-
+          AcknowledgeUnsignedRequired is true when the approval of this unsigned
+          package must carry acknowledgeUnsigned.
         type: boolean
       added:
         description: |-
@@ -3642,6 +3717,13 @@ definitions:
         type: array
       canInstall:
         type: boolean
+      credentialHosts:
+        description: |-
+          CredentialHosts are the registry hosts an approval of credentials.set
+          covers.
+        items:
+          type: string
+        type: array
       digest:
         type: string
       fromIndex:
@@ -3766,6 +3848,17 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  gateway.ManualReviewRequest:
+    properties:
+      action:
+        type: string
+      consent:
+        $ref: '#/definitions/addons.ManualFileConsent'
+      digest:
+        type: string
+      handle:
+        type: string
     type: object
   gateway.OperationStatus:
     properties:
@@ -12205,6 +12298,10 @@ definitions:
           false or no such add-on runs the commands.
         example: sandbox
         type: string
+      allowed_destinations:
+        items:
+          type: string
+        type: array
       allowed_hosts:
         description: |-
           AllowedHosts is the administrator's always-allowed list (host or
@@ -12426,10 +12523,14 @@ definitions:
         type: string
       by:
         type: string
+      destination_deny:
+        type: boolean
       host:
         type: string
       port:
         type: integer
+      provider:
+        type: string
     type: object
   schema.ChatsEvent:
     properties:
@@ -22712,6 +22813,27 @@ paths:
       summary: Read a staged add-on file (administrators)
       tags:
       - Addons
+  /api/addons/files/review:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: File review action
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/gateway.ManualReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/addons.ManualFileReview'
+      summary: Review an individual add-on file (administrator browser session only)
+      tags:
+      - Addons
   /api/addons/host-grants:
     get:
       description: Administrators only (an administrator's session or API key). Returns
@@ -25669,6 +25791,63 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Answer a network card of a chat's commands.
+      tags:
+      - chats
+  /api/chats/{id}/egress/destination-denials/{host}/{port}:
+    delete:
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: host name
+        in: path
+        name: host
+        required: true
+        type: string
+      - description: TCP port
+        in: path
+        name: port
+        required: true
+        type: integer
+      - description: add-on ID
+        in: query
+        name: provider
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Removed
+      summary: Remove a provider destination block
+      tags:
+      - chats
+    put:
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: exact ASCII DNS hostname
+        in: path
+        name: host
+        required: true
+        type: string
+      - description: TCP port (1–65535)
+        in: path
+        name: port
+        required: true
+        type: integer
+      - description: add-on ID
+        in: query
+        name: provider
+        required: true
+        type: string
+      responses:
+        "204":
+          description: Denied
+      summary: Deny one provider destination in this chat
       tags:
       - chats
   /api/chats/{id}/egress/rules/{host}/{port}:
