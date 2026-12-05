@@ -74,7 +74,7 @@ test.describe('Install a signed file', () => {
 
 for (const [reason, question] of [
   ['missing_transparency_entry', 'There is no verified transparency entry. Allow only this file?'],
-  ['unknown_authority', 'The signature could be verified only with the review trust root. Allow only this file?'],
+  ['unknown_authority', 'The file signature matches its contents, but the publisher and log entry could not be verified. Allow only this file?'],
 ]) test(`requires separate acknowledgement, permissions and install for ${reason}`, async ({page}) => {
   const review = {handle: 'a'.repeat(26), reason, digest:DIGEST, state:'review', expires:new Date(Date.now()+300000).toISOString(), addonId:'fixture-distro', version:'1.2.3', required:['events.emit'], optional:[], credentialHosts:[]}
   const calls = []

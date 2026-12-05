@@ -1472,7 +1472,7 @@
   },
   "manual": {
     "title": "Editor no verificado",
-    "unknownAuthority": "La firma solo se pudo verificar con la raíz de confianza para la revisión manual. ¿Permitir solo este archivo?",
+    "unknownAuthority": "La firma coincide con el contenido del archivo, pero no se pudieron verificar el editor ni la entrada del registro. ¿Permitir solo este archivo?",
     "question": "No hay ninguna entrada verificada en el registro de transparencia. ¿Permitir solo este archivo?",
     "metadata": "ID y versión indicados en el archivo",
     "expires": "La revisión caduca el",

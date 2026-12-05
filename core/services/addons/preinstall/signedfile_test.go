@@ -514,7 +514,11 @@ var _ = Describe("review-only signing authority", func() {
 		Expect(err).NotTo(HaveOccurred())
 		r.installer.SignatureTrust, err = signing.New()
 		Expect(err).NotTo(HaveOccurred())
-		r.installer.ManualReviewTrustedRoot = r.trust
+		// The live check exercises the default public TUF trust with no owner flags.
+		// Offline CI uses an unrelated fixture as ordinary host trust.
+		if os.Getenv("LOCALAI_COSIGN_LIVE") == "1" {
+			r.installer.SignatureTrust = nil
+		}
 		upload := func() string {
 			id, _, err := r.manager.FileBegin(ctx, session, "fixture.zip")
 			Expect(err).NotTo(HaveOccurred())
@@ -546,9 +550,40 @@ var _ = Describe("review-only signing authority", func() {
 		Expect(rc.LibraryIdentity()).To(BeEmpty())
 		Expect(r.sources.Entries()).To(BeEmpty())
 	})
-	It("reloads the independent material at commit", func() {
-		Expect(os.Remove(r.trust)).To(Succeed())
+	It("refuses an unfamiliar file once its source has a signer pin", func() {
+		src := catalog.Source{ID: "fixture", Name: "Fixture", URL: libraryURL, Enabled: true, Policy: catalog.VerificationPolicy{RequireSignature: true, Issuer: issuer, Identity: "another@example.invalid"}}
+		Expect(r.sources.Save(ctx, admin, src)).To(Succeed())
+		data, err := os.ReadFile(r.bundleFile(seed{version: "1.2.3"}))
+		Expect(err).NotTo(HaveOccurred())
+		_, err = r.manager.ReviewManualFile(ctx, session, "fixture.zip", bytes.NewReader(data))
+		Expect(err).To(HaveOccurred())
 		Expect(confirm()).NotTo(Succeed())
+		Expect(grants.staged).To(BeEmpty())
+		Expect(r.status().Installed).To(BeFalse())
+	})
+	It("rejects a changed payload even before an unfamiliar file is reviewed", func() {
+		path := r.bundleFile(seed{version: "1.2.3"})
+		zr, err := zip.OpenReader(path)
+		Expect(err).NotTo(HaveOccurred())
+		defer zr.Close()
+		var out bytes.Buffer
+		w := zip.NewWriter(&out)
+		changed := false
+		for _, f := range zr.File {
+			if !changed && strings.HasPrefix(f.Name, "blobs/sha256/") {
+				changed = true
+				dst, err := w.Create(f.Name)
+				Expect(err).NotTo(HaveOccurred())
+				_, err = dst.Write([]byte("different payload"))
+				Expect(err).NotTo(HaveOccurred())
+			} else {
+				Expect(w.Copy(f)).To(Succeed())
+			}
+		}
+		Expect(changed).To(BeTrue())
+		Expect(w.Close()).To(Succeed())
+		_, err = r.manager.ReviewManualFile(ctx, session, "fixture.zip", bytes.NewReader(out.Bytes()))
+		Expect(err).To(HaveOccurred())
 		Expect(grants.staged).To(BeEmpty())
 		Expect(r.status().Installed).To(BeFalse())
 	})

@@ -1477,7 +1477,7 @@
   },
   "manual": {
     "title": "Éditeur non vérifié",
-    "unknownAuthority": "La signature n’a pu être vérifiée qu’avec la racine de confiance réservée à l’examen manuel. Autoriser uniquement ce fichier ?",
+    "unknownAuthority": "La signature correspond au contenu du fichier, mais ni l’éditeur ni l’entrée du journal n’ont pu être vérifiés. Autoriser uniquement ce fichier ?",
     "question": "Aucune entrée du journal de transparence n’a été vérifiée. Autoriser uniquement ce fichier ?",
     "metadata": "Identifiant et version indiqués dans le fichier",
     "expires": "Expiration de la vérification",

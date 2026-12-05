@@ -1472,7 +1472,7 @@
   },
   "manual": {
     "title": "Publicador não verificado",
-    "unknownAuthority": "Só foi possível verificar a assinatura com a raiz de confiança da revisão manual. Permitir apenas este arquivo?",
+    "unknownAuthority": "A assinatura corresponde ao conteúdo do arquivo, mas não foi possível verificar o publicador nem a entrada do registro. Permitir apenas este arquivo?",
     "question": "Não há nenhuma entrada verificada no registro de transparência. Permitir apenas este arquivo?",
     "metadata": "ID e versão informados no arquivo",
     "expires": "A revisão expira em",

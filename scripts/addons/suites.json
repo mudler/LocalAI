@@ -1741,8 +1741,9 @@
         "focus": "review-only signing authority",
         "cases": [
           "records the diagnosed reason without granting signer or library privileges",
-          "reloads the independent material at commit",
-          "obeys strict opt-out"
+          "obeys strict opt-out",
+          "refuses an unfamiliar file once its source has a signer pin",
+          "rejects a changed payload even before an unfamiliar file is reviewed"
         ]
       },
       {
@@ -1751,9 +1752,9 @@
         "cases": [
           "classifies absent log evidence as a refusal only on the manual path",
           "rejects a mixed signature, digest or parsing failure",
-          "requires independent verification of a present entry from an unknown log",
           "never discards present but invalid log or timestamp evidence",
-          "cannot relax signer, source repository, root or signing-time constraints"
+          "cannot relax signer, source repository, root or signing-time constraints",
+          "distinguishes an intact unfamiliar file from invalid or conflicting evidence"
         ]
       }
     ]

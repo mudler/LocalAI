@@ -53,19 +53,12 @@ func (v *Verifier) VerifyDigest(digest v1.Hash, bundleJSON []byte) error {
 // validate the enclosing ZIP or authorize an install.
 var ErrMissingTransparency = fmt.Errorf("%w: no transparency entry", ErrPolicyRejected)
 
-// ErrUnknownAuthority never denotes verified publisher trust. The original bundle
-// satisfied the same policy with independent review material, not ordinary trust.
-var ErrUnknownAuthority = fmt.Errorf("%w: signature could be verified only with the review trust root", ErrPolicyRejected)
+// ErrUnknownAuthority is a publisher refusal, not verified provenance.
+var ErrUnknownAuthority = fmt.Errorf("%w: publisher and transparency log unverified", ErrPolicyRejected)
 
-// VerifyManualFileDigest diagnoses missing transparency without alternate trust.
+// VerifyManualFileDigest runs ordinary verification first. Only the interactive
+// inspector can act on its narrowly classified refusals.
 func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) error {
-	return v.VerifyManualFileDigestWithRoot(digest, bundleJSON, nil)
-}
-
-// VerifyManualFileDigestWithRoot runs ordinary verification first. Only the
-// interactive inspector may supply a loader for independent local material.
-// A reviewable diagnostic is always a refusal, never verification success.
-func (v *Verifier) VerifyManualFileDigestWithRoot(digest v1.Hash, bundleJSON []byte, reviewRoot func() (*root.TrustedRoot, error)) error {
 	trusted, err := v.loadTrustedMaterial()
 	if err != nil {
 		return err
@@ -85,13 +78,8 @@ func (v *Verifier) VerifyManualFileDigestWithRoot(digest v1.Hash, bundleJSON []b
 		return refusal
 	}
 	if entries := material.GetTlogEntries(); len(entries) != 0 {
-		// The standard verifier needs one good log entry. Do not let that
-		// threshold hide a second, invalid proof in a manual exception.
-		if reviewRoot != nil && len(entries) == 1 && boolOrTrue(v.policy.RequireSCT) {
-			independent, err := reviewRoot()
-			if err == nil && independent != nil && v.policy.verifyBundle(independent, digest, bun, digest.String()) == nil {
-				return ErrUnknownAuthority
-			}
+		if v.policy.unfamiliarFile(trusted, digest, bun) {
+			return ErrUnknownAuthority
 		}
 		return refusal
 	}

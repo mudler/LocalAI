@@ -1472,7 +1472,7 @@
   },
   "manual": {
     "title": "Yayımcı doğrulanmadı",
-    "unknownAuthority": "İmza yalnızca elle inceleme için kullanılan güven köküyle doğrulanabildi. Yalnızca bu dosyaya izin verilsin mi?",
+    "unknownAuthority": "İmza dosyanın içeriğiyle eşleşiyor, ancak yayımcı ve günlük kaydı doğrulanamadı. Yalnızca bu dosyaya izin verilsin mi?",
     "question": "Şeffaflık günlüğünde doğrulanmış bir kayıt yok. Yalnızca bu dosyaya izin verilsin mi?",
     "metadata": "Dosyada belirtilen kimlik ve sürüm",
     "expires": "İncelemenin sona erme zamanı",

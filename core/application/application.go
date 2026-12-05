@@ -1339,7 +1339,7 @@ func (a *Application) startAddons() error {
 			host = contract.HostCompatibility{Host: contract.HostVersion, API: contract.HostAPIVersion, Protocol: contract.HostProtocolVersion, SDK: contract.HostSDKVersion, DataFormat: contract.HostDataFormatVersion, FeatureLevel: contract.HostFeatureLevel, OS: runtime.GOOS, Arch: runtime.GOARCH}
 		}
 		cat = catalog.Catalog{Sources: sources, TargetOS: host.OS, TargetArch: host.Arch}
-		installer = &packages.Installer{ManualReviewTrustedRoot: c.ManualReviewTrustedRoot, Root: filepath.Join(c.Root, "packages"), Catalog: cat, Host: host}
+		installer = &packages.Installer{Root: filepath.Join(c.Root, "packages"), Catalog: cat, Host: host}
 	}
 	m, err := addons.NewManager(a.applicationConfig.Context, owner, cat, installer, c.AdminCheck)
 	if err != nil {

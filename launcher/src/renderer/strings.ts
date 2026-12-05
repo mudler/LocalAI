@@ -496,7 +496,6 @@ export const S = {
     'addon-host-ui-grants-without-auth': { label: 'Change access without sign-in', help: 'The launcher turns this on while LocalAI is only on this computer.' },
     'official-libraries': { label: 'Use the official libraries', help: 'Add-ons, engines and models.' },
     'addons-official-library': { label: 'Add the official add-on library on first start', help: '' },
-    'addons-manual-review-trusted-root': { label: 'Trust root for one-file review', help: 'Select an independently obtained Sigstore trusted root JSON on the add-on owner. Used only for manual review, not for ordinary installs.' },
     'addons-require-verified-manual-files': { label: 'Require verified publishers for manual installs', help: 'Prevents administrators from allowing an unverified add-on file once.' },
     'addons-backend-library': { label: 'Add the engine library on first start', help: '' },
     'plugin-marketplaces': { label: 'Plugin marketplaces', help: 'Claude Code format, comma separated.' },

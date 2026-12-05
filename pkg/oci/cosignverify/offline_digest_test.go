@@ -3,16 +3,16 @@ package cosignverify
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"time"
 
 	v1 "github.com/google/go-containerregistry/pkg/v1"
-	"github.com/mudler/LocalAI/tests/addons/fixtures/bundles"
 	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -148,7 +148,7 @@ var _ = Describe("verification of an exported bundle", func() {
 			})))
 		})
 
-		It("requires independent verification of a present entry from an unknown log", func() {
+		It("distinguishes an intact unfamiliar file from invalid or conflicting evidence", func() {
 			withoutLogKey, err := NewVerifierWithTrustedMaterial(policy, nil, nil, noRekorKey{authority})
 			Expect(err).NotTo(HaveOccurred())
 			// With the log key the original is valid and the damaged promise is not.
@@ -162,20 +162,42 @@ var _ = Describe("verification of an exported bundle", func() {
 			hardRefusal(verifier.VerifyManualFileDigest(digest, damaged))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, blob))
 			hardRefusal(withoutLogKey.VerifyManualFileDigest(digest, damaged))
-			path := filepath.Join(GinkgoT().TempDir(), "trusted_root.json")
-			Expect(bundles.WriteTrust(path, authority)).To(Succeed())
-			load := func() (*root.TrustedRoot, error) { return root.NewTrustedRootFromPath(path) }
-			Expect(withoutLogKey.VerifyManualFileDigestWithRoot(digest, blob, load)).To(MatchError(ErrUnknownAuthority))
-			hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(digest, damaged, load))
-			hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(mustHash("sha256:"+strings.Repeat("a", 64)), blob, load))
+			other, err := signing.New()
+			Expect(err).NotTo(HaveOccurred())
+			unfamiliar, err := NewVerifierWithTrustedMaterial(policy, nil, nil, other)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(unfamiliar.VerifyManualFileDigest(digest, blob)).To(MatchError(ErrUnknownAuthority))
+			hardRefusal(unfamiliar.VerifyDigest(digest, blob))
+			hardRefusal(unfamiliar.VerifyManualFileDigest(digest, damaged))
+			// Even a well-formed promise from a different log cannot explain a
+			// bad signature under a log ID the host already knows.
+			for id := range other.RekorLogs() {
+				key, err := hex.DecodeString(id)
+				Expect(err).NotTo(HaveOccurred())
+				knownLog := edit(func(doc map[string]any) {
+					entry := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+					entry["logId"] = map[string]any{"keyId": key}
+				})
+				hardRefusal(unfamiliar.VerifyManualFileDigest(digest, knownLog))
+			}
+			badBinding := edit(func(doc map[string]any) {
+				entry := doc["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+				body, err := base64.StdEncoding.DecodeString(entry["canonicalizedBody"].(string))
+				Expect(err).NotTo(HaveOccurred())
+				altered := strings.Replace(string(body), digest.Hex, strings.Repeat("a", 64), 1)
+				Expect(altered).NotTo(Equal(string(body)))
+				entry["canonicalizedBody"] = []byte(altered)
+			})
+			hardRefusal(unfamiliar.VerifyManualFileDigest(digest, badBinding))
+			hardRefusal(unfamiliar.VerifyManualFileDigest(mustHash("sha256:"+strings.Repeat("a", 64)), blob))
 			for _, p := range []Policy{
 				{Issuer: issuer, Identity: "another@example.invalid"},
 				{Issuer: issuer, Identity: identity, SourceRepository: "https://example.invalid/other"},
 				{Issuer: issuer, Identity: identity, NotBefore: time.Now().Add(time.Hour)},
 			} {
-				v, err := NewVerifierWithTrustedMaterial(p, nil, nil, noRekorKey{authority})
+				v, err := NewVerifierWithTrustedMaterial(p, nil, nil, other)
 				Expect(err).NotTo(HaveOccurred())
-				hardRefusal(v.VerifyManualFileDigestWithRoot(digest, blob, load))
+				hardRefusal(v.VerifyManualFileDigest(digest, blob))
 			}
 			// A valid promise must not mask a bad proof, another entry or malformed timestamp.
 			for _, mutate := range []func(map[string]any){
@@ -191,7 +213,7 @@ var _ = Describe("verification of an exported bundle", func() {
 				},
 			} {
 				mixed := edit(func(doc map[string]any) { mutate(doc["verificationMaterial"].(map[string]any)) })
-				hardRefusal(withoutLogKey.VerifyManualFileDigestWithRoot(digest, mixed, load))
+				hardRefusal(unfamiliar.VerifyManualFileDigest(digest, mixed))
 			}
 		})
 

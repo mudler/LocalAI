@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/pkg/addons/bundle"
@@ -44,39 +43,8 @@ func (i *Installer) openSigned(ctx context.Context, path string, trusted root.Tr
 	return i.checkSigned(ctx, path, trusted, required, false)
 }
 
-// The owner supplies this path; the archive cannot select it. Check the type
-// before opening so a misconfigured device or FIFO cannot stall the owner.
-func readManualRoot(path string) (*root.TrustedRoot, error) {
-	const limit = 1 << 20
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Size() > limit {
-		return nil, ErrPackage
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > limit {
-		return nil, ErrPackage
-	}
-	return root.NewTrustedRootFromJSON(raw)
-}
-
 func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy, manual bool) (signedBundle, error) {
 	var reason string
-	var reviewRoot func() (*root.TrustedRoot, error)
-	if path := i.ManualReviewTrustedRoot; manual && path != "" {
-		// One material snapshot across all signer policies. Re-stage reloads it.
-		reviewRoot = sync.OnceValues(func() (*root.TrustedRoot, error) { return readManualRoot(path) })
-	}
 	var out signedBundle
 	if e := ctx.Err(); e != nil {
 		return out, e
@@ -142,12 +110,13 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		}
 		if e == nil {
 			if manual {
-				e = verifier.VerifyManualFileDigestWithRoot(digest, b.Signature(), reviewRoot)
+				e = verifier.VerifyManualFileDigest(digest, b.Signature())
 				if errors.Is(e, cosignverify.ErrMissingTransparency) {
 					reason = MissingTransparency
 					continue
 				}
-				if errors.Is(e, cosignverify.ErrUnknownAuthority) {
+				// Unauthenticated identity claims cannot satisfy a configured library pin.
+				if errors.Is(e, cosignverify.ErrUnknownAuthority) && !known && required == nil {
 					reason = UnknownAuthority
 					continue
 				}

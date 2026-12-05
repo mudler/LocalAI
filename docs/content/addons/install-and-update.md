@@ -412,21 +412,24 @@ grants, an authenticated administrator may see **Publisher unverified** in two c
 
 - The transparency entry is absent, but the currently valid signing certificate,
   SCT, identity and payload signature pass the host's other checks.
-- The signature and transparency entry could be verified only with the review
-  trust root, under the same signer and library policies. For example, the
-  signing CA may already be trusted, but the transparency log key may not be.
-  A present entry is never treated as missing.
+- For a compatible bundle from an unfamiliar authority, the payload signature
+  matches the exact OCI digest using the public key in the file. The publisher
+  and transparency entry **are not verified**. Upload only the ZIP; no key,
+  trust root or extra setting is needed. A signature made by an attacker with
+  their own key can pass this integrity check. Approve only a file you obtained
+  independently and intended to install.
 
-For the second case, set `--addons-manual-review-trusted-root=/etc/localai/review-root.json`
-(or `LOCALAI_ADDONS_MANUAL_REVIEW_TRUSTED_ROOT`) on the add-on owner. Supply a
-regular Sigstore trusted root JSON file (at most 1 MiB) containing the applicable Fulcio CA chain, CT log
-and Rekor log public keys and validity periods. Obtain it independently of the
-upload and keep it outside directories writable by add-ons or uploaders. The
-owner reads it locally at review and again at confirmation; it never fetches
-keys from the bundle or registers them for ordinary installs. A CA PEM or a
-log key alone is not a trusted root JSON. This diagnostic supports SHA-256
-message signatures with one transparency entry and no separate timestamp data.
-Without matching material, or if any required check fails, the file is refused.
+This second case is limited to a current P-256 code-signing leaf, one SCT and
+one SHA-256 hashedrekord inclusion promise from unfamiliar authorities. The
+owner checks the signature, certificate identity claims against the stated
+policy, and the log record’s certificate, signature and digest bindings. It
+cannot authenticate the certificate issuer, SCT, log promise or signing time:
+consistent forgeries are indistinguishable from genuine private-authority
+signatures. The publisher's claims confer no signer or library privileges.
+The ordinary host trust must be available to distinguish unfamiliar keys.
+Known issuer or log conflicts, configured library claims, expired certificates,
+additional entries, inclusion proofs and unsupported formats are refused
+rather than dropping evidence. Ordinary verified installs are unchanged.
 
 Compare the whole-file
 SHA-256 and the file-supplied ID and version. **Allow this file once** does
