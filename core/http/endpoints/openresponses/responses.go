@@ -253,8 +253,11 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 				return err
 			}
 
-			// Create cancellable context for background execution
-			bgCtx, bgCancel := context.WithCancel(context.Background())
+			// The request's context ends with the queued reply below, and the
+			// inference runs on openAIReq's: detach it, keeping its values.
+			bgCtx, bgCancel := context.WithCancel(context.WithoutCancel(input.Context))
+			openAIReq.Context = bgCtx
+			openAIReq.Cancel = bgCancel
 
 			// Store the background response and stamp its owner before the ID
 			// is returned to the client, so later GET/cancel/resume can verify
