@@ -1472,7 +1472,7 @@
   },
   "manual": {
     "title": "Editore non verificato",
-    "unknownAuthority": "Questa autorità di firma non è attendibile per le installazioni ordinarie. Consentire solo questo file?",
+    "unknownAuthority": "È stato possibile verificare la firma solo con la radice di fiducia prevista per la revisione manuale. Consentire solo questo file?",
     "question": "Non ci sono voci verificate nel registro di trasparenza. Consentire solo questo file?",
     "metadata": "ID e versione indicati nel file",
     "expires": "Scadenza della revisione",

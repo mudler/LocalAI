@@ -15,7 +15,9 @@ export default function ManualFileReview({ review, act, dismiss, busy }) {
     </Callout>
   }
   return <Callout tone="warn" title={t('manual.title')}>
-    <p>{t(review.reason === 'unknown_authority' ? 'manual.unknownAuthority' : 'manual.question')}</p>
+    <p>{review.reason === 'unknown_authority'
+      ? t('manual.unknownAuthority', { defaultValue: 'The signature could be verified only with the review trust root. Allow only this file?' })
+      : t('manual.question')}</p>
     <p>{t('manual.metadata')}: {review.addonId.slice(0, 64)} · {review.version.slice(0, 64)}</p>
     <p>SHA-256: <code>{review.digest}</code></p>
     <p>{t('manual.expires')}: {new Date(review.expires).toLocaleString()}</p>

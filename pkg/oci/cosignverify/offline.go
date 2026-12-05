@@ -55,7 +55,7 @@ var ErrMissingTransparency = fmt.Errorf("%w: no transparency entry", ErrPolicyRe
 
 // ErrUnknownAuthority never denotes verified publisher trust. The original bundle
 // satisfied the same policy with independent review material, not ordinary trust.
-var ErrUnknownAuthority = fmt.Errorf("%w: unfamiliar signing authority", ErrPolicyRejected)
+var ErrUnknownAuthority = fmt.Errorf("%w: signature could be verified only with the review trust root", ErrPolicyRejected)
 
 // VerifyManualFileDigest diagnoses missing transparency without alternate trust.
 func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) error {

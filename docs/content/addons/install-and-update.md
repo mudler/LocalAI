@@ -412,9 +412,10 @@ grants, an authenticated administrator may see **Publisher unverified** in two c
 
 - The transparency entry is absent, but the currently valid signing certificate,
   SCT, identity and payload signature pass the host's other checks.
-- The signing authority is not trusted for ordinary installs, but independent
-  review material validates the complete signature and transparency entry under
-  the same signer and library policies. A present entry is never treated as missing.
+- The signature and transparency entry could be verified only with the review
+  trust root, under the same signer and library policies. For example, the
+  signing CA may already be trusted, but the transparency log key may not be.
+  A present entry is never treated as missing.
 
 For the second case, set `--addons-manual-review-trusted-root=/etc/localai/review-root.json`
 (or `LOCALAI_ADDONS_MANUAL_REVIEW_TRUSTED_ROOT`) on the add-on owner. Supply a
