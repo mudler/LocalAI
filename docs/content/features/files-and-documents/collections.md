@@ -70,7 +70,10 @@ every path below and in the collections of a saved agent. `GET /api/collections`
 gives the name to use.
 
 Nothing is copied: a shared collection stays in its owner's store, and an entry that
-an editor adds is in the owner's collection. When the owner lowers or removes a
+an editor adds is in the owner's collection. The legacy owner (`LOCALAI_AUTH_LEGACY_OWNER`,
+see [Authentication]({{% relref "/administration/authentication" %}})) shares the collections of
+the root storage area the same way: the share belongs to their account, and the
+people they share with search and edit the root collections. When the owner lowers or removes a
 share, LocalAI cancels the person's running searches and writes on it before it
 answers, and the next call answers `404`, as for a collection that does not exist. A
 download of an entry file (`GET /{name}/entries-raw/{entry}`) runs under the share
