@@ -1,6 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/rocm7.0
 torch==2.10.0+rocm7.0
 torchaudio==2.10.0+rocm7.0
-transformers==5.22.1
+transformers==5.24.1
 accelerate
 coqui-tts
