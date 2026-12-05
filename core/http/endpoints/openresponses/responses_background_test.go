@@ -63,12 +63,12 @@ var _ = Describe("a background Open Responses request", func() {
 		}
 	})
 
-	queue := func() string {
+	queue := func(stream bool) string {
 		req := httptest.NewRequest(http.MethodPost, "/v1/responses", nil).WithContext(requestCtx)
 		rec := httptest.NewRecorder()
 		c := echo.New().NewContext(req, rec)
 		background := true
-		input := &schema.OpenResponsesRequest{Model: "test-model", Input: "hello", Background: &background, Context: requestCtx, Cancel: endRequest}
+		input := &schema.OpenResponsesRequest{Model: "test-model", Input: "hello", Background: &background, Stream: stream, Context: requestCtx, Cancel: endRequest}
 		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
 		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Name: "test-model"})
 		handler := ResponsesEndpoint(nil, nil, templates.NewEvaluator(""), config.NewApplicationConfig(), nil)
@@ -86,7 +86,45 @@ var _ = Describe("a background Open Responses request", func() {
 		return queued.ID
 	}
 
+	statusOf := func(id string) func() string {
+		return func() string {
+			stored, err := GetGlobalStore().Get(id)
+			Expect(err).ToNot(HaveOccurred())
+			stored.mu.RLock()
+			defer stored.mu.RUnlock()
+			return stored.Response.Status
+		}
+	}
+
 	It("replies that the response is queued", func() {
-		queue()
+		queue(false)
+	})
+
+	DescribeTable("completes after the request that queued it has ended", func(stream bool) {
+		id := queue(stream)
+		// net/http cancels a request's context once its handler returns.
+		endRequest()
+
+		var inferenceCtx context.Context
+		Eventually(started).Should(Receive(&inferenceCtx))
+		release()
+
+		Eventually(statusOf(id)).Should(Equal(schema.ORStatusCompleted))
+		Expect(inferenceCtx.Value(middleware.CorrelationIDKey)).To(Equal("corr-background"))
+	},
+		Entry("without streaming", false),
+		Entry("streaming", true),
+	)
+
+	It("stops the inference when the response is cancelled", func() {
+		id := queue(false)
+
+		var inferenceCtx context.Context
+		Eventually(started).Should(Receive(&inferenceCtx))
+		_, err := GetGlobalStore().Cancel(id)
+		Expect(err).ToNot(HaveOccurred())
+
+		Eventually(inferenceCtx.Done()).Should(BeClosed())
+		Consistently(statusOf(id)).Should(Equal(schema.ORStatusCancelled))
 	})
 })
