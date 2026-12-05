@@ -255,7 +255,7 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only a pick or a drop of the agent runs it
   }, [agentPicked])
 
-  const captureNow = (name) => captureSetup({ name, model: setupModel, tools: switches.draftSwitches(), effort: draftEffort })
+  const captureNow = (name, model = setupModel) => captureSetup({ name, model, tools: switches.draftSwitches(), effort: draftEffort })
   // What the Tools badge counts: built-ins, add-ons, servers and connectors
   // that are on and usable, named as the Tools menu names them.
   const toolLabels = toolsOnLabels(switches, (b) => tc(`tools.builtin.${b.group}`, { defaultValue: b.title || b.group }))
@@ -270,8 +270,11 @@ export default function Home() {
     const tools = switches.draftSwitches()
     if (await setups.update(activeSetup.id, captureNow(activeSetup.name))) setBaseTools({ tools })
   }
+  // A new setup takes the model in use. Update keeps a setup's own model while
+  // it is missing, but a new setup has no model of its own to keep: taking the
+  // missing one would give it a model that is not installed from the start.
   const saveSetupAs = async (name) => {
-    const saved = await setups.add(captureNow(name))
+    const saved = await setups.add(captureNow(name, selectedModel))
     if (!saved) return false
     setNaming(false)
     setMissingModel(null)
