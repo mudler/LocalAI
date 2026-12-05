@@ -1703,7 +1703,9 @@
       "accepts it when the host has the official library and its policy passes",
       "is refused as a changed identity when the signer differs from the recorded one",
       "leaves a library the host has to that library's policy",
-      "writes the descriptor claims into the receipt only as listed"
+      "writes the descriptor claims into the receipt only as listed",
+      "cleans an unpublished read-only tree on commit error",
+      "keeps a manual review bound to the whole zip and outside publisher trust"
     ],
     "report": ".cache/addons/logs/packages.json"
   },
@@ -1966,7 +1968,8 @@
       "reads the access of the reader once for the whole list, and again on the next call",
       "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
       "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
-      "deletes at reconcile the records of add-ons that are not installed"
+      "deletes at reconcile the records of add-ons that are not installed",
+      "does not report a failed completion write as success, then reads the reconciled operation"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2856,7 +2859,8 @@
           "no confirmation on a write",
           "an API key on a delete",
           "a cross-site delete",
-          "answers 503 when the owner cannot say what the add-on asks for"
+          "answers 503 when the owner cannot say what the add-on asks for",
+          "reads the durable result after a lost commit reply and restart"
         ]
       },
       {
@@ -4042,7 +4046,8 @@
           "a tool call",
           "an API key on a delete",
           "a cross-site delete",
-          "answers 503 when the owner cannot say what the add-on asks for"
+          "answers 503 when the owner cannot say what the add-on asks for",
+          "reads the durable result after a lost commit reply and restart"
         ]
       },
       {
@@ -4719,7 +4724,8 @@
           "no confirmation on a write",
           "an API key on a delete",
           "a cross-site delete",
-          "answers 503 when the owner cannot say what the add-on asks for"
+          "answers 503 when the owner cannot say what the add-on asks for",
+          "reads the durable result after a lost commit reply and restart"
         ]
       }
     ]
@@ -5066,7 +5072,8 @@
           "reads the access of the reader once for the whole list, and again on the next call",
           "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
           "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
-          "deletes at reconcile the records of add-ons that are not installed"
+          "deletes at reconcile the records of add-ons that are not installed",
+          "does not report a failed completion write as success, then reads the reconciled operation"
         ]
       },
       {
@@ -5494,7 +5501,8 @@
           "a tool call",
           "an API key on a delete",
           "a cross-site delete",
-          "answers 503 when the owner cannot say what the add-on asks for"
+          "answers 503 when the owner cannot say what the add-on asks for",
+          "reads the durable result after a lost commit reply and restart"
         ]
       }
     ]
