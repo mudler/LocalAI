@@ -509,7 +509,7 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	if rel.Unpinned {
 		digest = UnpinnedDigest
 	}
-	v := HostGrantsPreviewView{AddonID: rel.AddonID, Title: rel.Title, Digest: digest, Version: rel.Version, Installed: rel.Installed,
+	v := HostGrantsPreviewView{LibrarySources: rel.LibrarySources, AddonID: rel.AddonID, Title: rel.Title, Digest: digest, Version: rel.Version, Installed: rel.Installed,
 		Official: rel.Official, Signer: rel.Signer, Revision: doc.Revision, CredentialHosts: rel.CredentialHosts, AcknowledgeUnsignedRequired: rel.AcknowledgeUnsignedRequired, Ops: []HostOpView{}, BlockedReq: xslices.NonNil(plan.BlockedRequired), Added: []string{},
 		Requested: HostRequested{Required: xslices.NonNil(sorted(rel.Required)), Optional: xslices.NonNil(sorted(rel.Optional))}}
 	v.Locked, v.LockedReason = o.cfg.Locked, o.lockedReason()
@@ -677,7 +677,7 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 			ap.Ops = review.lockedDefaults
 		}
 	}
-	out := HostApproval{AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
+	out := HostApproval{ApproveLibrarySources: ap.ApproveLibrarySources && review.signedFile && !o.cfg.Locked, AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
 		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
 	if o.cfg.Locked || review.signedFile {
 		// Bind the install to the reviewed source, so a package that differs

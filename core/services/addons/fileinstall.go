@@ -42,6 +42,9 @@ func fileOwner(ctx context.Context) string {
 	return v
 }
 
+// SetApplyLibraries sets the owner live-apply callback at startup, before reconciliation.
+func (m *Manager) SetApplyLibraries(fn func() error) { m.applyLibraries = fn }
+
 // SetUploads sets the staging area of local files. The first call wins.
 // It is read under the manager lock and outside it, so it has its own guard.
 func (m *Manager) SetUploads(s *uploads.Store) {
@@ -111,6 +114,11 @@ func (m *Manager) stageBundle(ctx context.Context, path string) (packages.Staged
 		}
 		return none, &packages.FileError{Code: code, Msg: msg}
 	}
+	if raw := staged.Receipt().Manifest.LibrarySources; raw != nil {
+		if m.catalog.Sources == nil || m.catalog.Sources.CheckFixedBundle(raw, staged.Library()) != nil {
+			return refuse(fileBundleRefused, "The requested library sources are invalid or conflict with host configuration")
+		}
+	}
 	if staged.UnknownSource() {
 		// The administrator's removal of a library wins over a file naming it.
 		if m.SeedLibraryRemoved(staged.Library().ID) {
@@ -175,7 +183,7 @@ func (m *Manager) fileIdentityRefusal(id string, staged packages.StagedPackage) 
 func (m *Manager) addFileLibrary(staged packages.StagedPackage) {
 	r := staged.Receipt()
 	// An install that was not from a signed file has no stage here.
-	if r.Manifest.ID == "" || m.catalog.Sources == nil {
+	if r.Manifest.ID == "" || r.Manifest.LibrarySources != nil || m.catalog.Sources == nil {
 		return
 	}
 	var err error
@@ -250,6 +258,7 @@ func (m *Manager) previewFile(ctx context.Context, fileID string) (HostAccessRel
 	m.mu.Unlock()
 	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
 		Official: OfficialReceipt(rc), Signer: rc.Signer, Installed: installed, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
+	out.LibrarySources = rc.Manifest.LibrarySources
 	out.AcknowledgeUnsignedRequired = needsUnsignedAck(rc)
 	if signedStage(rc) {
 		out.SourceFingerprint, out.SignedSourceID = sourceFingerprint(rc.SourceURL), rc.SourceID

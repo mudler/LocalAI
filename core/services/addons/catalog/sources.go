@@ -40,6 +40,10 @@ type Source struct {
 	Enabled           bool               `json:"enabled"`
 	AuthReference     string             `json:"authReference,omitempty"`
 	Policy            VerificationPolicy `json:"policy"`
+	// Fixed marks a source explicitly approved with a signed package. Its policy
+	// must be propagated to the gallery reader, not just stored here.
+	Fixed       bool                `json:"fixed,omitempty"`
+	ImagePolicy *VerificationPolicy `json:"imagePolicy,omitempty"`
 	// Kind says what the source provides: addon, backend or model. An empty
 	// kind is an add-on source, and the store writes it out.
 	Kind Kind `json:"kind,omitempty"`
@@ -594,16 +598,22 @@ func (s *Sources) Refresh(ctx context.Context, sourceID string) (RefreshResult, 
 		// caller and the log say what failed, not only that a refresh failed.
 		return result, e
 	}
+	return s.publishReleases(result, releases, skipped), nil
+}
+
+// publishReleases replaces both the last refresh outcome and the installable
+// rows. The caller holds mu and has validated the index for this source.
+func (s *Sources) publishReleases(result RefreshResult, releases []Release, skipped IndexResult) RefreshResult {
 	result.Count = len(releases)
 	result.Skipped = len(skipped.Skipped)
 	if result.Skipped > 0 {
 		result.SkippedKinds = skipped.SkippedKinds()
 		xlog.Warn("library index has entries of a kind this host does not read; they were skipped",
-			"source", sourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
+			"source", result.SourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
 	}
 	result.LastSuccess = result.CheckedAt
-	s.cache[sourceID] = cached{releases: releases, result: result}
-	return result, nil
+	s.cache[result.SourceID] = cached{releases: releases, result: result}
+	return result
 }
 
 // indexTransport replaces the transport of the index fetch in tests, so a
@@ -665,6 +675,10 @@ func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult
 	if e != nil {
 		return nil, IndexResult{}, e
 	}
+	return parseFetchedIndex(src, data)
+}
+
+func parseFetchedIndex(src Source, data []byte) ([]Release, IndexResult, error) {
 	indexed, e := ReadIndex(data, ReadableKinds...)
 	releases := indexed.Releases
 	if e != nil {

@@ -32,7 +32,10 @@ type CredentialStore interface {
 // and no secret.
 type CredentialAudit func(op, addonID, host, operationID, outcome string) error
 
+type LibraryProbe func(context.Context, string, string, []string) (json.RawMessage, error)
+
 type credentialOps struct {
+	probe LibraryProbe
 	store CredentialStore
 	audit CredentialAudit
 }
@@ -43,7 +46,11 @@ type credentialOps struct {
 // result of them; each is safe to repeat. A nil store, in a process that
 // downloads for no add-on, answers unavailable.
 func RegisterCredentials(b *Broker, store CredentialStore, audit CredentialAudit) error {
-	c := credentialOps{store: store, audit: audit}
+	return RegisterCredentialsWithProbe(b, store, audit, nil)
+}
+
+func RegisterCredentialsWithProbe(b *Broker, store CredentialStore, audit CredentialAudit, probe LibraryProbe) error {
+	c := credentialOps{store: store, audit: audit, probe: probe}
 	for _, s := range []Spec{
 		{Op: OpCredentialsSet, Scope: "apply", System: true, Handler: c.set},
 		{Op: OpCredentialsDelete, Scope: "apply", System: true, Handler: c.delete},
@@ -165,8 +172,11 @@ func (c credentialOps) delete(_ context.Context, call Call) (json.RawMessage, er
 }
 
 // status lists the allowed hosts and those the package holds a credential for.
-func (c credentialOps) status(_ context.Context, call Call) (json.RawMessage, error) {
-	if err := decodeArguments(call.Arguments, &struct{}{}); err != nil {
+func (c credentialOps) status(ctx context.Context, call Call) (json.RawMessage, error) {
+	var request struct {
+		Verify bool `json:"verifyLibrarySources,omitempty"`
+	}
+	if err := decodeArguments(call.Arguments, &request); err != nil {
 		return nil, err
 	}
 	if c.store == nil {
@@ -182,5 +192,25 @@ func (c credentialOps) status(_ context.Context, call Call) (json.RawMessage, er
 	if hosts == nil {
 		hosts = []managedcreds.HostStatus{}
 	}
-	return json.Marshal(map[string]any{"hosts": hosts})
+	out := map[string]any{"hosts": hosts}
+	if request.Verify {
+		if call.Uncommitted {
+			return nil, errNotCommitted
+		}
+		if c.probe == nil || call.Credential.Key == "" {
+			return nil, managedcreds.ErrUnavailable
+		}
+		var allowed []string
+		for _, h := range hosts {
+			if h.Present && slices.Contains(call.Credential.Hosts, h.Host) {
+				allowed = append(allowed, h.Host)
+			}
+		}
+		result, err := c.probe(ctx, call.AddonID, call.Credential.Key, allowed)
+		if err != nil {
+			return nil, err
+		}
+		out["libraryReadiness"] = result
+	}
+	return json.Marshal(out)
 }

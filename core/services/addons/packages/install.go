@@ -228,7 +228,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			return out, e
 		}
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, false)
 	if e != nil {
 		return out, e
 	}
@@ -343,7 +343,7 @@ func (i *Installer) extractImage(ctx context.Context, img v1.Image, dir string, 
 // stagedImages are the verified images of a staged package.
 type stagedImages struct{ icon, glyph *PackageIcon }
 
-func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, []PackageSkill, error) {
+func (i *Installer) inspectStage(dir string, signedBundle bool) (contract.Manifest, stagedImages, []PackageSkill, error) {
 	manifestPath := filepath.Join(dir, "manifest.json")
 	manifestInfo, e := os.Lstat(manifestPath)
 	if e != nil || !manifestInfo.Mode().IsRegular() || manifestInfo.Size() > contract.DefaultLimits().ManifestBytes {
@@ -356,6 +356,9 @@ func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, [
 	m, e := contract.ParseManifest(b)
 	if e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e
+	}
+	if m.LibrarySources != nil && !signedBundle {
+		return contract.Manifest{}, stagedImages{}, nil, fmt.Errorf("librarySources requires a verified signed bundle")
 	}
 	if e = contract.ValidateManifest(m, i.Host); e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e

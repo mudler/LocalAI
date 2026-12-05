@@ -40,6 +40,24 @@ var _ = Describe("the library identity of a receipt", func() {
 		Entry("identity", func(r *packages.PackageReceipt) { r.Policy.Identity = identity + "x" }),
 	)
 
+	It("binds a deployment grant to the complete caller policy", func() {
+		key := func(pattern, caller string) string {
+			return receipt(func(r *packages.PackageReceipt) {
+				if pattern != "" {
+					r.Policy.Identity = ""
+				}
+				r.Policy.IdentityRegex, r.Policy.SourceRepository = pattern, caller
+			}).LibraryIdentity()
+		}
+		for _, pattern := range []string{"", "^shared@v[0-9]+$"} {
+			pinned := key(pattern, "https://code.invalid/o/r")
+			Expect(pinned).NotTo(BeEmpty())
+			Expect(pinned).NotTo(Equal(key(pattern, "https://code.invalid/o/s")))
+			Expect(pinned).NotTo(Equal(key(pattern, "")))
+			Expect(pinned).NotTo(Equal(key("^different$", "https://code.invalid/o/r")))
+		}
+	})
+
 	// What cannot be compared exactly has no identity, which matches nothing.
 	DescribeTable("is empty",
 		func(edit func(*packages.PackageReceipt)) {
@@ -48,8 +66,8 @@ var _ = Describe("the library identity of a receipt", func() {
 		Entry("unsigned", func(r *packages.PackageReceipt) { r.Verification = "local-file" }),
 		Entry("receipt without the policy", func(r *packages.PackageReceipt) { r.Policy = nil }),
 		Entry("signature not required", func(r *packages.PackageReceipt) { r.Policy.RequireSignature = false }),
-		Entry("identity pattern", func(r *packages.PackageReceipt) {
-			r.Policy.Identity, r.Policy.IdentityRegex, r.Policy.SourceRepository = "", "^.*$", "https://code.invalid/o/r"
+		Entry("identity pattern without caller", func(r *packages.PackageReceipt) {
+			r.Policy.Identity, r.Policy.IdentityRegex, r.Policy.SourceRepository = "", "^.*$", ""
 		}),
 		Entry("no issuer", func(r *packages.PackageReceipt) { r.Policy.Issuer = "" }),
 	)

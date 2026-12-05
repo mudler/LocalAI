@@ -1074,6 +1074,8 @@
     "failedTitle": "从文件安装 {{name}} 失败",
     "failedHint": "文件会保留一小时。选择“重试”即可再次使用它。",
     "signed": {
+      "sourcesTitle": "请求的库来源",
+      "sourcesApprove": "按这些签名者策略注册列出的所有来源",
       "title": "已签名文件",
       "signer": "签名者",
       "issuer": "登录提供方",

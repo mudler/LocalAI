@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
@@ -134,6 +135,7 @@ func (m *Manager) HostAccessInstalled(ctx context.Context) ([]HostAccessInstalle
 
 // HostAccessRelease is what the verified, staged package of a release asks for.
 type HostAccessRelease struct {
+	LibrarySources                  json.RawMessage
 	SourceFingerprint               string
 	AddonID, Title, Version, Digest string
 	Official, Installed             bool

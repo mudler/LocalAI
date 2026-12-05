@@ -123,9 +123,10 @@ type Migrator interface {
 }
 
 type Manager struct {
-	manualMu      sync.Mutex
-	manualStrict  atomic.Bool
-	manualReviews map[string]*manualReview
+	manualMu       sync.Mutex
+	manualStrict   atomic.Bool
+	manualReviews  map[string]*manualReview
+	applyLibraries func() error
 	// access is the host's per-user add-on check (see SetAccess). It is read
 	// without mu, because a read never waits for a lifecycle operation.
 	access atomic.Pointer[AccessOf]
@@ -823,6 +824,15 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				}
 				fileStage = staged
 			}
+			if rc := staged.Receipt(); rc.Manifest.LibrarySources != nil {
+				_, seeded := seedFrom(ctx)
+				fileApproved := manual == nil && fromFile && cmd.Approval != nil && cmd.Approval.ApproveLibrarySources && cmd.Approval.Digest == rc.Digest && !m.grantsLocked.Load() && cmd.Approval.ReviewedSourceID == rc.SourceID && cmd.Approval.ReviewedSigner == rc.Signer && cmd.Approval.ReviewedSourceFingerprint == sourceFingerprint(rc.SourceURL)
+				if (!fileApproved && !seeded) || rc.Verification != "sha256+sigstore" || m.applyLibraries == nil || m.catalog.Sources == nil || m.catalog.Sources.CheckFixedBundle(rc.Manifest.LibrarySources, staged.Library()) != nil || cmd.Action != "install" {
+					m.DiscardSeed(staged)
+					return fail(&FailureCause{Code: "library_sources_not_approved"})
+				}
+				op.FixedSources = rc.Manifest.LibrarySources
+			}
 			grant, blanket, e := m.approvedGrant(ctx, cmd, staged.Receipt())
 			if e != nil {
 				op.Status.HostOperations = summaryPointer(m.requests(staged.Receipt()))
@@ -1009,7 +1019,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	}
 	result, e := m.apply(op)
 	if e != nil {
-		if m.runtime != nil {
+		if m.runtime != nil && !errors.Is(e, ErrOperationFailed) {
 			m.runtimeRecoveryRequired = true
 			_ = m.runtime.Close(context.Background())
 		}
@@ -1112,6 +1122,27 @@ func (m *Manager) resolveRelease(ctx context.Context, cmd LifecycleCommand) (cat
 }
 
 func (m *Manager) apply(op journalOperation) (OperationStatus, error) {
+	if op.FixedSources != nil && op.Status.Phase != string(lifecycleApplied) {
+		if m.catalog.Sources == nil || m.applyLibraries == nil {
+			return op.Status, ErrConfiguration
+		}
+		err := m.catalog.Sources.ApplyFixedSources(op.FixedSources)
+		if err != nil {
+			// No definition was changed. Do not publish a generation whose prerequisites conflict.
+			op.Next = nil
+			op.FixedSources = nil
+			op.Status.Phase = string(lifecycleFailed)
+			op.Status.FailureCode = "library_sources_refused"
+			m.journal.Operations[op.Command.OperationID] = op
+			if e := m.persist(string(lifecycleFailed)); e != nil {
+				return op.Status, e
+			}
+			return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, err)
+		}
+		if err = m.applyLibraries(); err != nil {
+			return op.Status, err
+		}
+	}
 	m.journal.Addons[op.Command.AddonID] = copyStatus(*op.Next)
 	op.Status.Phase = string(lifecycleApplied)
 	m.journal.Operations[op.Command.OperationID] = op
@@ -1119,6 +1150,7 @@ func (m *Manager) apply(op journalOperation) (OperationStatus, error) {
 		return op.Status, e
 	}
 	op.Status.Phase = string(lifecycleCompleted)
+	op.FixedSources = nil
 	op.Next = nil
 	m.journal.Operations[op.Command.OperationID] = op
 	e := m.persist(string(lifecycleCompleted))
@@ -1174,7 +1206,7 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 			if op.Next == nil {
 				return ErrConfiguration
 			}
-			if _, e := m.apply(op); e != nil {
+			if _, e := m.apply(op); e != nil && !errors.Is(e, ErrOperationFailed) {
 				return e
 			}
 		case lifecycleCompleted, lifecycleFailed:

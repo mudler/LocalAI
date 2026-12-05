@@ -9,11 +9,13 @@ import (
 // Info is one record of the library as the HTTP routes and the UI show it.
 // `local-ai library list` prints the same store records.
 type Info struct {
-	Kind   catalog.Kind `json:"kind"`
-	ID     string       `json:"id"`
-	Name   string       `json:"name"`
-	URL    string       `json:"url"`
-	Format string       `json:"format,omitempty"`
+	Fixed       bool                        `json:"fixed,omitempty"`
+	ImagePolicy *catalog.VerificationPolicy `json:"imagePolicy,omitempty"`
+	Kind        catalog.Kind                `json:"kind"`
+	ID          string                      `json:"id"`
+	Name        string                      `json:"name"`
+	URL         string                      `json:"url"`
+	Format      string                      `json:"format,omitempty"`
 	// Enabled is what the host does with the source: false for a source that
 	// is turned off, removed, or a shipped default while the official
 	// libraries are off. Suspended tells the last case apart.
@@ -37,7 +39,7 @@ func List(store *catalog.Sources) []Info {
 	out := make([]Info, 0, len(entries))
 	for _, e := range entries {
 		in := Info{
-			Kind: e.Kind, ID: e.ID, Name: e.Name, URL: e.URL, Format: e.Format,
+			Fixed: e.Fixed, ImagePolicy: e.ImagePolicy, Kind: e.Kind, ID: e.ID, Name: e.Name, URL: e.URL, Format: e.Format,
 			Enabled: e.Enabled && !e.Removed && !e.Suspended,
 			Default: e.Default, Removed: e.Removed, Suspended: e.Suspended && !e.Removed,
 			Conflict: conflicts[e.ID], AuthReference: e.AuthReference, Mirrors: e.Mirrors,

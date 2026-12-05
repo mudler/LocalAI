@@ -1074,6 +1074,8 @@
     "failedTitle": "Pemasangan {{name}} dari berkas gagal",
     "failedHint": "Berkas disimpan satu jam. Pilih Coba lagi untuk memakainya sekali lagi.",
     "signed": {
+      "sourcesTitle": "Sumber pustaka yang diminta",
+      "sourcesApprove": "Daftarkan semua sumber yang tercantum dengan kebijakan penanda tangan ini",
       "title": "Berkas bertanda tangan",
       "signer": "Penanda tangan",
       "issuer": "Masuk melalui",

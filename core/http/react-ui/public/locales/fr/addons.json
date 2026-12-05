@@ -1078,6 +1078,8 @@
     "failedTitle": "L’installation de {{name}} à partir d’un fichier a échoué",
     "failedHint": "Le fichier est conservé une heure. Choisissez Réessayer pour l’utiliser à nouveau.",
     "signed": {
+      "sourcesTitle": "Sources de bibliothèque demandées",
+      "sourcesApprove": "Enregistrer toutes les sources de la liste avec ces règles relatives aux signataires",
       "title": "Fichier signé",
       "signer": "Signataire",
       "issuer": "Identifié via",

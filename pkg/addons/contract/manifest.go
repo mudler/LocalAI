@@ -167,7 +167,7 @@ func (r VersionRange) isHostAPI() bool {
 // an event of type resource or with a path.
 // Level 22: capabilities.toolDefinitions[].execution.customProfiles (the
 // provider runs profiles an administrator added).
-const HostFeatureLevel uint64 = 22
+const HostFeatureLevel uint64 = 23
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -212,6 +212,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.LibrarySources != nil {
+		return 23
+	}
 	for _, d := range m.Capabilities.ToolDefinitions {
 		if d.Execution != nil && d.Execution.CustomProfiles {
 			return CustomProfilesFeatureLevel
@@ -322,12 +325,14 @@ type HostCompatibility struct {
 	Arch         string `json:"arch"`
 }
 type Manifest struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	ID            string `json:"id"`
-	Version       string `json:"version"`
-	Executable    string `json:"executable"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
+	// LibrarySources requests fixed libraries at signed-file installation only.
+	LibrarySources json.RawMessage `json:"librarySources,omitempty"`
+	SchemaVersion  int             `json:"schemaVersion"`
+	ID             string          `json:"id"`
+	Version        string          `json:"version"`
+	Executable     string          `json:"executable"`
+	OS             string          `json:"os"`
+	Arch           string          `json:"arch"`
 	// OSSettings is absent for an executable that runs natively on OS and Arch
 	// with no OS-specific setting (feature level 10). With
 	// osSettings.windows.execution "wsl2", OS and Arch are those of the Windows

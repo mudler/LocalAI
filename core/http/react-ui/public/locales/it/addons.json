@@ -1074,6 +1074,8 @@
     "failedTitle": "Installazione di {{name}} da un file non riuscita",
     "failedHint": "Il file resta per un’ora. Scegli Riprova per usarlo di nuovo.",
     "signed": {
+      "sourcesTitle": "Fonti di libreria richieste",
+      "sourcesApprove": "Registra tutte le fonti elencate con queste regole per i firmatari",
       "title": "File firmato",
       "signer": "Firmatario",
       "issuer": "Accesso tramite",

@@ -1074,6 +1074,8 @@
     "failedTitle": "Installing {{name}} from a file failed",
     "failedHint": "The file is kept for one hour. Choose Try again to use it once more.",
     "signed": {
+      "sourcesTitle": "Requested library sources",
+      "sourcesApprove": "Register all listed sources with these signer policies",
       "title": "Signed file",
       "signer": "Signer",
       "issuer": "Signed in through",

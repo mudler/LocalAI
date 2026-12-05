@@ -240,7 +240,7 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 		}
 		return out, fmt.Errorf("%w: unpacking the bundle: %w", ErrPackage, e)
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, manualDigest == "")
 	if e != nil {
 		return out, fmt.Errorf("%w: checking the package of the bundle: %w", ErrPackage, e)
 	}

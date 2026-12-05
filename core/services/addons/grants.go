@@ -273,6 +273,21 @@ func (m *Manager) CredentialPackage(addonID string) (hostops.Package, bool) {
 	return m.packageIdentities[addonID], m.enabled[addonID]
 }
 
+// InstalledLibraryRequest returns only a committed enabled package's signed request.
+// A callback must not wait on a manager that may be waiting for the process.
+func (m *Manager) InstalledLibraryRequest(id, key string) json.RawMessage {
+	if !m.mu.TryLock() {
+		return nil
+	}
+	defer m.mu.Unlock()
+	st := m.journal.Addons[id]
+	r, ok := currentReceipt(st)
+	if !ok || !st.Installed || !st.DesiredEnabled || r.Verification != "sha256+sigstore" || r.GrantKey() != key {
+		return nil
+	}
+	return slices.Clone(r.Manifest.LibrarySources)
+}
+
 // candidateGeneration is a generation that runs before its operation commits.
 type candidateGeneration struct {
 	generation            uint64

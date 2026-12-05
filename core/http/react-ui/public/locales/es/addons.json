@@ -1074,6 +1074,8 @@
     "failedTitle": "Falló la instalación de {{name}} desde un archivo",
     "failedHint": "El archivo se conserva una hora. Elija Reintentar para usarlo de nuevo.",
     "signed": {
+      "sourcesTitle": "Fuentes de biblioteca solicitadas",
+      "sourcesApprove": "Registrar todas las fuentes de la lista con estas políticas de firmantes",
       "title": "Archivo firmado",
       "signer": "Firmante",
       "issuer": "Identificado mediante",

@@ -1074,6 +1074,8 @@
     "failedTitle": "Die Installation von {{name}} aus einer Datei ist fehlgeschlagen",
     "failedHint": "Die Datei bleibt eine Stunde erhalten. Wählen Sie „Erneut versuchen“, um sie noch einmal zu verwenden.",
     "signed": {
+      "sourcesTitle": "Angeforderte Bibliotheksquellen",
+      "sourcesApprove": "Alle aufgeführten Quellen mit diesen Richtlinien für Unterzeichner registrieren",
       "title": "Signierte Datei",
       "signer": "Unterzeichner",
       "issuer": "Angemeldet über",

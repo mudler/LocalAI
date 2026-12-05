@@ -242,6 +242,15 @@ var _ = Describe("a signed bundle", func() {
 		staged(write(d, signature), &other)
 	})
 
+	It("checks the caller in the certificate against the signed-file preview policy", func() {
+		const caller = "https://code.invalid/fixture/release"
+		d := unknown(desc)
+		d.Library.Identity, d.Library.IdentityRegex, d.Library.SourceRepository = "", `^builder@example\.invalid$`, caller
+		cert, err := authority.BundleFor(strings.TrimPrefix(digest, "sha256:"), signer, issuer, caller+"-other")
+		Expect(err).NotTo(HaveOccurred())
+		refuse(write(d, cert), nil, "signature check")
+	})
+
 	It("refuses another signer, and a stated policy that cannot verify an add-on", func() {
 		refuse(write(unknown(desc), sign(attacker)), nil, "signature check")
 		d := unknown(desc)

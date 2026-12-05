@@ -295,15 +295,30 @@ func LibraryIdentity(sourceID, sourceURL, channel, issuer, identity string) stri
 	return fmt.Sprintf("%q %q %q %q %q", sourceID, sourceURL, channel, issuer, identity)
 }
 
+// PolicyLibraryIdentity binds a deployment rule to the entire verified signer
+// policy, not its display label. Preserve the existing exact-identity key.
+func PolicyLibraryIdentity(sourceID, sourceURL, channel string, p catalog.VerificationPolicy) string {
+	if sourceID == "" || sourceURL == "" || !p.RequireSignature || p.Check() != nil || !p.ValidForAddon() {
+		return ""
+	}
+	if p.SourceRepository == "" {
+		return LibraryIdentity(sourceID, sourceURL, channel, p.Issuer, p.Identity)
+	}
+	if catalog.IsOfficialSource(sourceID, sourceURL) {
+		sourceURL = ""
+	}
+	return fmt.Sprintf("pinned %q %q %q %q %q %q %q", sourceID, sourceURL, channel, p.Issuer, p.Identity, p.IdentityRegex, p.SourceRepository)
+}
+
 // LibraryIdentity is the LibraryIdentity of an installed or staged package. The
 // signer label is not used: it drops the issuer, and for a pattern policy it
 // names a repository and no one signer.
 func (r PackageReceipt) LibraryIdentity() string {
 	p := r.Policy
-	if r.Verification != "sha256+sigstore" || p == nil || !p.RequireSignature || p.IdentityRegex != "" {
+	if r.Verification != "sha256+sigstore" || p == nil {
 		return ""
 	}
-	return LibraryIdentity(r.SourceID, r.SourceURL, r.Channel, p.Issuer, p.Identity)
+	return PolicyLibraryIdentity(r.SourceID, r.SourceURL, r.Channel, *p)
 }
 
 // HostPackage is what privileged grants know of this package.
@@ -330,7 +345,7 @@ func (r PackageReceipt) GrantKey() string {
 	name := fmt.Sprintf("%q %q %q %q %q %q", r.SourceID, r.SourceURL, p.Issuer, p.Identity, p.IdentityRegex, p.SourceRepository)
 	// The address and the signer of the official library name the LocalAI
 	// release, which must not take the grants away.
-	if catalog.IsOfficialSource(r.SourceID, r.SourceURL) && p.IdentityRegex == "" && catalog.IsOfficialSigner(p.Identity) {
+	if catalog.IsOfficialSource(r.SourceID, r.SourceURL) && p.IdentityRegex == "" && p.SourceRepository == "" && catalog.IsOfficialSigner(p.Identity) {
 		name = fmt.Sprintf("official %q", p.Issuer)
 	}
 	return fmt.Sprintf("signer:%x", sha256.Sum256([]byte(name)))

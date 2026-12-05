@@ -104,6 +104,7 @@ type rig struct {
 
 // seed describes one bundle file.
 type seed struct {
+	sources                                    []map[string]any
 	id, version, signer, library, url, channel string
 	dataMax                                    int
 	regex, repository, issuer                  string
@@ -149,7 +150,7 @@ func (r *rig) start() {
 	r.sources, err = catalog.NewSources(filepath.Join(ownerRoot, "sources.json"), check, catalog.CredentialResolver{})
 	Expect(err).NotTo(HaveOccurred())
 	cat := catalog.Catalog{Sources: r.sources, TargetOS: "linux", TargetArch: "amd64"}
-	r.installer = &packages.Installer{Root: filepath.Join(ownerRoot, "packages"), Catalog: cat, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"},
+	r.installer = &packages.Installer{Root: filepath.Join(ownerRoot, "packages"), Catalog: cat, Host: contract.HostCompatibility{FeatureLevel: contract.HostFeatureLevel, Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"},
 		SignatureTrust: r.authority}
 	cfg := addons.OwnerConfig{InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "disk", Root: ownerRoot}
 	r.manager, err = addons.NewManager(ctx, cfg, cat, r.installer, check)
@@ -201,9 +202,14 @@ func (r *rig) bundleFile(s seed) string {
 		caps["hostOperations"] = map[string]any{"required": s.required, "optional": s.optional}
 	}
 	one := map[string]int{"min": 1, "max": 1}
-	manifest, err := json.Marshal(map[string]any{"schemaVersion": 1, "id": s.id, "version": s.version, "executable": "bin/sample", "os": "linux", "arch": "amd64",
+	doc := map[string]any{"schemaVersion": 1, "id": s.id, "version": s.version, "executable": "bin/sample", "os": "linux", "arch": "amd64",
 		"host": map[string]int{"min": 1, "max": 2}, "api": map[string]uint64{"min": contract.HostAPIVersion, "max": contract.HostAPIVersion}, "protocol": one,
-		"dataFormat": map[string]int{"min": 1, "max": s.dataMax}, "capabilities": caps})
+		"dataFormat": map[string]int{"min": 1, "max": s.dataMax}, "capabilities": caps}
+	if s.sources != nil {
+		doc["librarySources"] = s.sources
+		doc["featureLevel"] = 23
+	}
+	manifest, err := json.Marshal(doc)
 	Expect(err).NotTo(HaveOccurred())
 	p := filepath.Join(GinkgoT().TempDir(), "seed.zip")
 	Expect(bundles.Write(ctx, p, bundles.Bundle{Authority: r.authority, Signer: s.signer, Issuer: s.issuer, IdentityRegex: s.regex, SourceRepository: s.repository, AddonID: s.id, Version: s.version,

@@ -28,6 +28,37 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+func withoutTransparency(path string) []byte {
+	GinkgoHelper()
+	zr, e := zip.OpenReader(path)
+	Expect(e).NotTo(HaveOccurred())
+	defer zr.Close()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for _, f := range zr.File {
+		if f.Name != bundle.SignatureName {
+			Expect(w.Copy(f)).To(Succeed())
+			continue
+		}
+		rc, e := f.Open()
+		Expect(e).NotTo(HaveOccurred())
+		var d map[string]any
+		Expect(json.NewDecoder(rc).Decode(&d)).To(Succeed())
+		Expect(rc.Close()).To(Succeed())
+		delete(d["verificationMaterial"].(map[string]any), "tlogEntries")
+		dst, e := w.Create(f.Name)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(json.NewEncoder(dst).Encode(d)).To(Succeed())
+	}
+	Expect(w.Close()).To(Succeed())
+	return b.Bytes()
+}
+
+func fixedSourceEntries() []map[string]any {
+	policy := map[string]any{"issuer": issuer, "identity": signer}
+	return []map[string]any{{"id": "fixture", "name": "Fixture", "url": libraryURL, "kind": "addon", "format": "library", "policy": policy}, {"id": "backends", "name": "Backends", "url": "oci://registry.example/backends:1", "kind": "backend", "format": "gallery", "policy": policy}, {"id": "models", "name": "Models", "url": "oci://registry.example/models:1", "kind": "model", "format": "gallery", "policy": policy}}
+}
+
 var _ = Describe("install from a signed file", func() {
 	var r *rig
 	var uploadDir string
@@ -131,6 +162,112 @@ var _ = Describe("install from a signed file", func() {
 		emptyDir(uploadDir)
 		emptyDir(filepath.Join(r.dir, "owner", "packages"))
 		noLibrary()
+	})
+
+	DescribeTable("refuses library sources before manual approval", func(reason string) {
+		grants := &grantStore{}
+		r.manager.SetGrantStore(grants)
+		path := r.bundleFile(seed{version: "1.2.3", sources: fixedSourceEntries(), required: []string{"events.emit"}})
+		var data []byte
+		if reason == packages.MissingTransparency {
+			data = withoutTransparency(path)
+		} else {
+			var err error
+			data, err = os.ReadFile(path)
+			Expect(err).NotTo(HaveOccurred())
+			r.installer.SignatureTrust, err = signing.New()
+			Expect(err).NotTo(HaveOccurred())
+		}
+		session := contract.Actor{UserID: "admin", CredentialID: "session:one", Mode: "named-user"}
+		review, err := r.manager.ReviewManualFile(ctx, session, "fixture.zip", bytes.NewReader(data))
+		Expect(err).To(MatchError(ContainSubstring("librarySources requires a verified signed bundle")))
+		Expect(review.Handle).To(BeEmpty())
+		Expect(grants.staged).To(BeEmpty())
+		Expect(r.status().Installed).To(BeFalse())
+		noLibrary()
+	}, Entry("missing transparency", packages.MissingTransparency), Entry("unknown authority", packages.UnknownAuthority))
+
+	It("applies all fixed sources only after approval of the signed set", func() {
+		entries := fixedSourceEntries()
+		seen := 0
+		r.manager.SetApplyLibraries(func() error { seen++; return nil })
+		file := r.bundleFile(seed{version: "1.2.3", sources: entries})
+		seedOwner := newRig()
+		seedOwner.authority = r.authority
+		seedOwner.trust = r.trust
+		seedOwner.restart()
+		seedOwner.manager.SetApplyLibraries(func() error { return nil })
+		deploy := seedOwner.file(file, "")
+		fails := preinstall.Apply(ctx, seedOwner.manager, deploy)
+		Expect(fails).To(HaveLen(1))
+		Expect(fails[0].Code).To(Equal(preinstall.CodeApproval))
+		Expect(seedOwner.sources.Entries()).To(BeEmpty())
+		v, err := uploadFile(file)
+		Expect(err).NotTo(HaveOccurred())
+		noLibrary()
+		rel, err := r.manager.PreviewRelease(addons.WithFileOwner(ctx, admin.UserID), zipformat.SourceID, addonID, v.FileID)
+		Expect(err).NotTo(HaveOccurred())
+		body, err := json.Marshal(entries)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(rel.LibrarySources)).To(MatchJSON(string(body)))
+		deploy.Addons[0].LibrarySourcesDigest = rel.Digest
+		Expect(preinstall.Apply(ctx, seedOwner.manager, deploy)).To(BeEmpty())
+		Expect(seedOwner.sources.Entries()).To(HaveLen(3))
+		Expect(preinstall.Apply(ctx, seedOwner.manager, deploy)).To(BeEmpty())
+		Expect(seedOwner.sources.Entries()).To(HaveLen(3))
+		submit := func(id string, approved bool) error {
+			_, err := r.manager.Submit(ctx, admin, addons.LifecycleCommand{OperationID: id, AddonID: addonID, Action: "install", SourceID: zipformat.SourceID, Version: v.FileID, Approval: &addons.HostApproval{ApproveLibrarySources: approved, Digest: rel.Digest, ReviewedSourceFingerprint: rel.SourceFingerprint, ReviewedSourceID: rel.SignedSourceID, ReviewedSigner: rel.Signer}})
+			return err
+		}
+		Expect(submit("no", false)).NotTo(Succeed())
+		noLibrary()
+		Expect(submit("yes", true)).To(Succeed())
+		Expect(libraries()).To(HaveLen(3))
+		Expect(seen).To(Equal(1))
+		Expect(r.status().Installed).To(BeTrue())
+		Expect(libraries()[0].FromFile).To(BeFalse())
+	})
+
+	It("binds both installations of one file to the caller of the shared signer", func() {
+		const caller = "https://code.invalid/fixture/release"
+		const pattern = `^builder@example\.invalid$`
+		authority := r.authority
+		file := r.bundleFile(seed{version: "1.2.3", regex: pattern, repository: caller})
+		deployment := r.file(file, "")
+		lib := &deployment.Addons[0].Library
+		lib.Identity, lib.IdentityRegex, lib.SourceRepository = "", pattern, caller
+		// The deployment has its own policy; the signed file cannot change it.
+		good := deployment.Addons[0]
+		deployment.Addons[0].Bundle = r.bundleFile(seed{version: "1.2.3", regex: pattern, repository: caller + "-other"})
+		failures := preinstall.Apply(ctx, r.manager, deployment)
+		Expect(failures).To(HaveLen(1))
+		Expect(failures[0].Code).To(Equal(preinstall.CodeBundle))
+		Expect(r.status().Installed).To(BeFalse())
+		noLibrary()
+		deployment.Addons[0] = good
+		Expect(preinstall.Apply(ctx, r.manager, deployment)).To(BeEmpty())
+		seeded := r.status().Generations[0].Receipt
+		Expect(seeded.Signer).To(Equal(caller))
+		Expect(seeded.LibraryIdentity()).NotTo(BeEmpty())
+
+		r = newRig()
+		// Both independent owners trust the same disposable CA.
+		// Restart the manual owner before uploading the same bytes.
+		r.authority = authority
+		r.restart()
+		useUploads()
+		v, err := uploadFile(file)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v.Signer).To(Equal(caller))
+		noLibrary()
+		Expect(approve("install", v)).To(Succeed())
+		manual := r.status().Generations[0].Receipt
+		Expect(manual.Digest).To(Equal(seeded.Digest))
+		Expect(manual.Policy).To(Equal(seeded.Policy))
+		Expect(manual.LibraryIdentity()).To(Equal(seeded.LibraryIdentity()))
+		Expect(manual.GrantKey()).To(Equal(seeded.GrantKey()))
+		Expect(libraries()).To(HaveLen(1))
+		Expect(libraries()[0].FileAddons).To(Equal([]string{addonID}))
 	})
 
 	It("installs with the receipt of the library and then adds the library", func() {
@@ -605,37 +742,16 @@ var _ = Describe("manual file approval", func() {
 		r.manager.SetUploads(&uploads.Store{Root: filepath.Join(r.dir, "uploads")})
 		r.manager.SetGrantStore(&grantStore{})
 		path := r.bundleFile(seed{version: "1.2.3", required: []string{"events.emit"}})
-		zr, e := zip.OpenReader(path)
-		Expect(e).NotTo(HaveOccurred())
-		defer zr.Close()
-		var b bytes.Buffer
-		w := zip.NewWriter(&b)
-		for _, f := range zr.File {
-			if f.Name != bundle.SignatureName {
-				Expect(w.Copy(f)).To(Succeed())
-				continue
-			}
-			rc, e := f.Open()
-			Expect(e).NotTo(HaveOccurred())
-			var d map[string]any
-			Expect(json.NewDecoder(rc).Decode(&d)).To(Succeed())
-			Expect(rc.Close()).To(Succeed())
-			delete(d["verificationMaterial"].(map[string]any), "tlogEntries")
-			dst, e := w.Create(f.Name)
-			Expect(e).NotTo(HaveOccurred())
-			Expect(json.NewEncoder(dst).Encode(d)).To(Succeed())
-		}
-		Expect(w.Close()).To(Succeed())
-		reviewBytes = bytes.Clone(b.Bytes())
+		reviewBytes = withoutTransparency(path)
 		id, _, e := r.manager.FileBegin(ctx, session, "fixture.zip")
 		Expect(e).NotTo(HaveOccurred())
-		Expect(r.manager.FileChunk(ctx, session, id, 0, b.Bytes())).To(Succeed())
+		Expect(r.manager.FileChunk(ctx, session, id, 0, reviewBytes)).To(Succeed())
 		view, e := r.manager.FileFinishInteractive(ctx, session, id)
 		Expect(e).NotTo(HaveOccurred())
 		Expect(view.ManualReview).NotTo(BeNil())
 		v = *view.ManualReview
 		Expect(e).NotTo(HaveOccurred())
-		Expect(v.Digest).To(Equal(fmt.Sprintf("sha256:%x", sha256.Sum256(b.Bytes()))))
+		Expect(v.Digest).To(Equal(fmt.Sprintf("sha256:%x", sha256.Sum256(reviewBytes))))
 		Expect(v.Required).To(Equal([]string{"events.emit"}))
 		Expect(r.status().Installed).To(BeFalse())
 	})

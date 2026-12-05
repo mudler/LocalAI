@@ -1412,6 +1412,8 @@ func (a *Application) startAddons() error {
 		files := &uploads.Store{Root: filepath.Join(c.Root, "uploads")}
 		files.Purge()
 		m.SetUploads(files)
+		a.addonSources = cat.Sources
+		m.SetApplyLibraries(func() error { return a.ApplyLibraries() })
 		if err = m.Reconcile(a.applicationConfig.Context); err != nil {
 			return err
 		}

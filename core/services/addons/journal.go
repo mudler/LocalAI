@@ -14,11 +14,13 @@ import (
 
 type journalOperation struct {
 	ManualApproval *packages.ManualApproval `json:"manualApproval,omitempty"`
-	Async          bool
-	Command        LifecycleCommand
-	Actor          contract.Actor
-	Status         OperationStatus
-	Next           *Status
+	// Populated only after a signed staged package passed operator approval.
+	FixedSources json.RawMessage `json:",omitempty"`
+	Async        bool
+	Command      LifecycleCommand
+	Actor        contract.Actor
+	Status       OperationStatus
+	Next         *Status
 	// StartedAt is when the owner accepted the operation, RFC 3339 in UTC.
 	// Empty for an operation recorded before the field.
 	StartedAt string `json:",omitempty"`

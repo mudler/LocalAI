@@ -1074,6 +1074,8 @@
     "failedTitle": "{{name}} bir dosyadan kurulamadı",
     "failedHint": "Dosya bir saat saklanır. Bir kez daha kullanmak için Yeniden dene'yi seç.",
     "signed": {
+      "sourcesTitle": "İstenen kitaplık kaynakları",
+      "sourcesApprove": "Listelenen tüm kaynakları bu imzalayan ilkeleriyle kaydet",
       "title": "İmzalı dosya",
       "signer": "İmzalayan",
       "issuer": "Oturum sağlayıcısı",

@@ -206,10 +206,11 @@ func strictBody(raw json.RawMessage, dst any) bool {
 // owner recomputes everything it names; the manager grants only
 // approved, declared by the verified manifest and registered operations.
 type HostApproval struct {
-	Digest   string
-	Ops      []string
-	Revision uint64
-	Nonce    string
+	ApproveLibrarySources bool `json:"approveLibrarySources,omitempty"`
+	Digest                string
+	Ops                   []string
+	Revision              uint64
+	Nonce                 string
 	// These fields come from the owner's record of the
 	// preview, never from the request: see addons.HostApproval.
 	ReviewedSourceID, ReviewedSourceFingerprint, ReviewedSigner string
@@ -223,6 +224,7 @@ type HostApproval struct {
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
 type ReleaseAccess struct {
+	LibrarySources          json.RawMessage `json:"librarySources,omitempty"`
 	SourceFingerprint       string
 	AddonID, Title, Version string
 	// Digest is the digest of the staged package.
@@ -326,10 +328,11 @@ type HostGrantsPreviewRequest struct {
 
 // HostGrantsApprove is what the administrator saw and approved.
 type HostGrantsApprove struct {
-	Digest   string   `json:"digest"`
-	Ops      []string `json:"ops"`
-	Revision uint64   `json:"revision"`
-	Nonce    string   `json:"nonce"`
+	ApproveLibrarySources bool     `json:"approveLibrarySources,omitempty"`
+	Digest                string   `json:"digest"`
+	Ops                   []string `json:"ops"`
+	Revision              uint64   `json:"revision"`
+	Nonce                 string   `json:"nonce"`
 	// AcknowledgeUnsigned confirms trust in an unsigned package that asks
 	// for control of the instance. Without it such a package is refused with
 	// unsigned_not_acknowledged.
@@ -514,13 +517,14 @@ type HostBlanketPreview struct {
 
 // HostGrantsPreviewView is the response of the preview.
 type HostGrantsPreviewView struct {
-	AddonID   string `json:"addonId"`
-	Title     string `json:"title"`
-	Digest    string `json:"digest"`
-	Version   string `json:"version"`
-	Installed bool   `json:"installed"`
-	Official  bool   `json:"official"`
-	Signer    string `json:"signer,omitempty"`
+	LibrarySources json.RawMessage `json:"librarySources,omitempty"`
+	AddonID        string          `json:"addonId"`
+	Title          string          `json:"title"`
+	Digest         string          `json:"digest"`
+	Version        string          `json:"version"`
+	Installed      bool            `json:"installed"`
+	Official       bool            `json:"official"`
+	Signer         string          `json:"signer,omitempty"`
 	// Added are the operations this version asks for that the installed
 	// version did not. Empty on an install.
 	Added        []string           `json:"added"`
