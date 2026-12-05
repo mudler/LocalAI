@@ -659,9 +659,12 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             return reasoning or "", content or ""
 
         if not start:
-            # Unknown token layout — keep the previous behaviour rather than
-            # guess.
-            return reasoning or "", content if content is not None else generated_text
+            # No token pair to read, so the parser's verdict is final. The
+            # engine-based adapters return content=None when the completion
+            # held only reasoning (truncated before the block ended). Falling
+            # back to the raw text there puts the framing tokens on the wire
+            # as content when the request ends on finish=length.
+            return reasoning or "", content or ""
 
         if not (start in generated_text or (prompt or "").rstrip().endswith(start)):
             # No end token and the block was never open: the "reasoning starts
