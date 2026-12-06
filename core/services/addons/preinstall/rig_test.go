@@ -104,6 +104,7 @@ type rig struct {
 
 // seed describes one bundle file.
 type seed struct {
+	publisherRepo                              string
 	sources                                    []map[string]any
 	id, version, signer, library, url, channel string
 	dataMax                                    int
@@ -212,9 +213,14 @@ func (r *rig) bundleFile(s seed) string {
 	manifest, err := json.Marshal(doc)
 	Expect(err).NotTo(HaveOccurred())
 	p := filepath.Join(GinkgoT().TempDir(), "seed.zip")
-	Expect(bundles.Write(ctx, p, bundles.Bundle{Authority: r.authority, Signer: s.signer, Issuer: s.issuer, IdentityRegex: s.regex, SourceRepository: s.repository, AddonID: s.id, Version: s.version,
+	fixture := bundles.Bundle{Authority: r.authority, Signer: s.signer, Issuer: s.issuer, IdentityRegex: s.regex, SourceRepository: s.repository, AddonID: s.id, Version: s.version,
 		Library: bundle.Library{ID: s.library, URL: s.url, Channel: s.channel},
-		Files:   map[string][]byte{"manifest.json": manifest, "bin/sample": []byte("binary " + s.version)}})).To(Succeed())
+		Files:   map[string][]byte{"manifest.json": manifest, "bin/sample": []byte("binary " + s.version)}}
+	if s.publisherRepo != "" {
+		Expect(bundles.WritePublisherPair(ctx, p, p+".unbound", s.publisherRepo, fixture)).To(Succeed())
+	} else {
+		Expect(bundles.Write(ctx, p, fixture)).To(Succeed())
+	}
 	return p
 }
 

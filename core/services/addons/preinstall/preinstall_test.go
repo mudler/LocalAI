@@ -2,6 +2,8 @@
 package preinstall_test
 
 import (
+	"github.com/mudler/LocalAI/core/services/addons/publishers"
+	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	"os"
 	"path/filepath"
 
@@ -46,6 +48,36 @@ var _ = Describe("preinstall", func() {
 		return found
 	}
 
+	It("never substitutes enrolled trust for deployment trust on install or upgrade", func() {
+		const repo = "registry.example/team/sample"
+		deployment := r.authority
+		private, err := signing.New()
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := private.TrustedRootJSON()
+		Expect(err).NotTo(HaveOccurred())
+		draft := publishers.Draft{Label: "different authority", TrustedRoot: raw, Issuer: issuer, Identity: signer, Repositories: []string{repo}}
+		store := r.manager.PublisherStore()
+		review, err := store.Preview("admin", draft)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = store.Save("admin", publishers.Enrollment{Draft: draft, ReviewToken: review.ReviewToken, ExpectedFingerprint: review.Publisher.Fingerprint})
+		Expect(err).NotTo(HaveOccurred())
+		r.authority = private
+		foreign := r.bundleFile(seed{version: "2.0.0", publisherRepo: repo})
+		r.authority = deployment
+		// Same pins and a valid signed repo proof: ordinary interactive staging works.
+		stage, err := r.installer.StageSigned(ctx, foreign, nil, nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(stage.Receipt().Publisher).NotTo(BeNil())
+		Expect(r.installer.Discard(stage)).To(Succeed())
+		failed(apply(foreign, signer), preinstall.CodeBundle)
+		Expect(r.status().Installed).To(BeFalse())
+		noLibrary()
+		install(seed{version: "1.0.0"})
+		r.restart()
+		failed(apply(foreign, signer), preinstall.CodeBundle)
+		Expect(r.version()).To(Equal("1.0.0"))
+		Expect(leftovers()).To(BeEmpty())
+	})
 	It("adds the library, installs and enables a missing add-on", func() {
 		install(seed{version: "1.2.3"})
 		s := r.status()

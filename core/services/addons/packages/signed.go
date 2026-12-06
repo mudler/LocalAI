@@ -131,7 +131,8 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 			}
 		}
 		if e != nil {
-			if manual || i.Publishers == nil {
+			// An explicit trust root is exclusive, notably for deployment seeds.
+			if trusted != nil || manual || i.Publishers == nil {
 				return out, refused("signature check", e)
 			}
 			// No combining successes across trust paths: one private record must
