@@ -4,6 +4,7 @@ package addons
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -155,7 +156,7 @@ func (m *Manager) holdPublication(ctx context.Context, op journalOperation, auto
 	}
 	if op.FixedSources != nil || r.Manifest.LibrarySources != nil {
 		if r.PublisherPrincipal() == "" || !m.approvedFileSources(op.Command, r) || op.ManualApproval != nil ||
-			!bytes.Equal(op.FixedSources, r.Manifest.LibrarySources) || m.applyLibraries == nil {
+			!sameFixedSourceJSON(op.FixedSources, r.Manifest.LibrarySources) || m.applyLibraries == nil {
 			return nil, packages.ErrPublisherPolicy
 		}
 	}
@@ -171,4 +172,11 @@ func (m *Manager) holdPublication(ctx context.Context, op journalOperation, auto
 		return nil, &FailureCause{Code: "library_sources_refused", detail: err}
 	}
 	return release, err
+}
+
+// Journal serialization can change insignificant whitespace in a raw manifest.
+// Compare the original tokens, including ordering and whitespace inside strings.
+func sameFixedSourceJSON(a, b []byte) bool {
+	var x, y bytes.Buffer
+	return json.Compact(&x, a) == nil && json.Compact(&y, b) == nil && bytes.Equal(x.Bytes(), y.Bytes())
 }
