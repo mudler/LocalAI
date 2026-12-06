@@ -393,6 +393,9 @@ func NewManager(ctx context.Context, cfg OwnerConfig, c catalog.Catalog, i *pack
 	m.publisherStore, e = publishers.Open(cfg.Root)
 	if e != nil {
 		xlog.Warn("Publisher policy unavailable", "error", e)
+	} else if m.installer != nil {
+		m.installer.Publishers = m.publisherStore
+		m.installer.AcquirePublisher = m.publisherStore.AcquirePublisher
 	}
 	m.syncUpgradeViews(true)
 	return m, nil
