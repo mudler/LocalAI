@@ -40,6 +40,10 @@ func RegisterAddonRoutesFor(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, owne
 
 func registerAddonRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownership string, guard endpoints.SelectionGuard, queue []endpoints.Option, gate ...echo.MiddlewareFunc) {
 	group := e.Group("/api/addons", append(gate, auth.RequireFeature(db, auth.FeatureAddons), auth.CSRFMiddleware(), endpoints.BrowserProtection())...)
+	group.GET("/trusted-publishers", endpoints.ManagePublishers(gw, db, "list"))
+	group.POST("/trusted-publishers/preview", endpoints.ManagePublishers(gw, db, "preview"))
+	group.POST("/trusted-publishers", endpoints.ManagePublishers(gw, db, "save"))
+	group.DELETE("/trusted-publishers/:id", endpoints.ManagePublishers(gw, db, "remove"))
 	mode := endpoints.WithOwnership(ownership)
 	var selection []endpoints.Option
 	if guard != nil {

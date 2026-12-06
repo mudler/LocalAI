@@ -25,6 +25,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/core/services/addons/publishers"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
@@ -123,6 +124,7 @@ type Migrator interface {
 }
 
 type Manager struct {
+	publisherStore *publishers.Store
 	manualMu       sync.Mutex
 	manualStrict   atomic.Bool
 	manualReviews  map[string]*manualReview
@@ -388,15 +390,28 @@ func NewManager(ctx context.Context, cfg OwnerConfig, c catalog.Catalog, i *pack
 		_ = release()
 		return nil, e
 	}
+	m.publisherStore, e = publishers.Open(cfg.Root)
+	if e != nil {
+		xlog.Warn("Publisher policy unavailable", "error", e)
+	}
 	m.syncUpgradeViews(true)
 	return m, nil
 }
+
+// PublisherStore is the active owner policy; nil means custom verification is unavailable.
+func (m *Manager) PublisherStore() *publishers.Store { return m.publisherStore }
+
 func (m *Manager) Close() error {
 	m.upgradeMu.Lock()
 	m.upgradeClosing = true
 	m.upgradeCancel()
 	m.upgradeMu.Unlock()
 	m.upgradeWG.Wait()
+	if m.publisherStore != nil {
+		if err := m.publisherStore.Close(); err != nil {
+			return err
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed && m.release == nil {

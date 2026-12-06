@@ -7,11 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	bolt "go.etcd.io/bbolt"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 func draft(t *testing.T) Draft {
@@ -128,5 +129,90 @@ func TestInvalidDraft(t *testing.T) {
 		if _, e := validate(d); e != ErrInvalid {
 			t.Fatal(e)
 		}
+	}
+}
+
+func TestAuditFailureRollsBackEnrollment(t *testing.T) {
+	s, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	d := draft(t)
+	r, e := s.Preview("alice", d)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.db.Update(func(tx *bolt.Tx) error { return tx.DeleteBucket(history) }); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Save("alice", Enrollment{d, r.Publisher.Fingerprint, r.ReviewToken}); e != ErrUnavailable {
+		t.Fatal(e)
+	}
+	snap, e := s.Snapshot()
+	if e != nil || snap.Revision != r.Revision || len(snap.Profiles) != 0 {
+		t.Fatal(snap, e)
+	}
+}
+
+func TestVerificationAudit(t *testing.T) {
+	dir := t.TempDir()
+	s, e := Open(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	v := Verification{Digest: "sha256:" + strings.Repeat("a", 64), Source: "local-file", Revision: 1, Reason: "unrecognized"}
+	if e = s.RecordVerification(v); e != nil {
+		t.Fatal(e)
+	}
+	bad := v
+	bad.Source = "https://user:password@registry.example"
+	if e = s.RecordVerification(bad); e != ErrInvalid {
+		t.Fatal(e)
+	}
+	if e = s.Close(); e != nil {
+		t.Fatal(e)
+	}
+	s, e = Open(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	e = s.db.View(func(tx *bolt.Tx) error {
+		if tx.Bucket(records).Sequence() != 1 || tx.Bucket(outcomes).Stats().KeyN != 1 {
+			t.Fatal("wrong policy revision or audit count")
+		}
+		_, raw := tx.Bucket(outcomes).Cursor().First()
+		var got struct {
+			Verification
+			Time time.Time
+		}
+		if e := json.Unmarshal(raw, &got); e != nil {
+			return e
+		}
+		if got.Verification != v || got.Time.IsZero() {
+			t.Fatal(got)
+		}
+		return nil
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestUnlinkedPolicyIsNotCurrent(t *testing.T) {
+	s, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	if e = os.Remove(s.path); e != nil {
+		t.Skip("platform refuses to unlink an open database")
+	}
+	if _, e = s.Snapshot(); e != ErrUnavailable {
+		t.Fatal(e)
+	}
+	if e = s.WithRevision(1, func() error { t.Fatal("orphaned database permitted commit"); return nil }); e != ErrUnavailable {
+		t.Fatal(e)
 	}
 }

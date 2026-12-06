@@ -153,8 +153,10 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"POST /api/addons/:id/upgrade":      true,
 			// Host access: the install with an approval, and the preview that
 			// issues its nonce. Browser session only, except the preview.
-			"POST /api/addons/host-grants/preview": true,
-			"POST /api/addons/host-grants/install": true,
+			"POST /api/addons/trusted-publishers/preview": true,
+			"POST /api/addons/trusted-publishers":         true,
+			"POST /api/addons/host-grants/preview":        true,
+			"POST /api/addons/host-grants/install":        true,
 			// The install queue: approved installs that run in the background.
 			// Browser session only, like the install.
 			"POST /api/addons/host-grants/queue": true,
@@ -181,7 +183,8 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"PUT /api/addons/host-grants/:addonId":    true,
 			"DELETE /api/addons/host-grants/:addonId": true,
 			// Install from a file: a staged file can be removed.
-			"DELETE /api/addons/files/:fileId": true,
+			"DELETE /api/addons/trusted-publishers/:id": true,
+			"DELETE /api/addons/files/:fileId":          true,
 		}))
 		// Reading a proposal, the caller's own pending ones, the owner's list of
 		// unresolved ones and the two private artifact reads are the only
@@ -193,11 +196,12 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			}
 		}
 		Expect(reads).To(Equal(map[string]bool{"/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
-			"/api/addons/:id/recovery":  true,
-			"/api/addons/:id/update":    true,
-			"/api/addons/host-grants":   true,
-			"/api/addons/files/:fileId": true,
-			"/api/addons/resources":     true, "/api/addons/resources/:resourceId/grants": true, "/api/addons/resources/:resourceId/users": true,
+			"/api/addons/trusted-publishers": true,
+			"/api/addons/:id/recovery":       true,
+			"/api/addons/:id/update":         true,
+			"/api/addons/host-grants":        true,
+			"/api/addons/files/:fileId":      true,
+			"/api/addons/resources":          true, "/api/addons/resources/:resourceId/grants": true, "/api/addons/resources/:resourceId/users": true,
 			"/api/addons/resources/:resourceId/operations/:operationId": true, "/api/addons/conversations/:conversationId/selection/:addonId": true}))
 	})
 	It("reserves every first path segment the host registers under /api/addons", func() {

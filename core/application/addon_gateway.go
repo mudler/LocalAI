@@ -456,6 +456,9 @@ func (a *Application) startAddonGateway() error {
 		// The sharing calls of the kinds that are not add-ons check the
 		// account alone; the policy adds the feature the kind names.
 		RevalidateAccount: func(ctx context.Context, actor contract.Actor) error { return account(ctx, actor, "") }}
+	g.PublisherAdmin = func(ctx context.Context, actor contract.Actor) error {
+		return auth.ValidateAddonActor(ctx, a.authDB, actor, true)
+	}
 	if cfg.InstanceID != cfg.OwnerID {
 		g.Forward = carrier
 		a.addonGateway = g
@@ -478,6 +481,9 @@ func (a *Application) startAddonGateway() error {
 	// work here, where it runs. Only named accounts have such a list.
 	if a.authDB != nil && mode == auth.AddonModeNamedUser {
 		g.AccessRevoker = addonAccessRevoker{db: a.authDB, stop: a.stopUserAddon}
+	}
+	if a.addonManager != nil {
+		g.PublisherStore = a.addonManager.PublisherStore()
 	}
 	g.HostSettings = a.addonHostSettings
 	g.Credentials = credentialSource{a}

@@ -71,9 +71,18 @@ func CanonicalRepository(s string) (string, error) {
 func plain(s string, max int) bool {
 	return s != "" && len(s) <= max && strings.TrimSpace(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
 }
+func exactIssuer(s string) bool {
+	u, e := url.Parse(s)
+	return e == nil && plain(s, 2048) && !strings.ContainsAny(s, "*?") && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" && u.RawQuery == ""
+}
 func validate(d Draft) (Publisher, error) {
-	u, e := url.Parse(d.Issuer)
-	if !plain(d.Label, 128) || !plain(d.Issuer, 2048) || !plain(d.Identity, 2048) || strings.ContainsAny(d.Issuer+d.Identity, "*?") || e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || len(d.Repositories) == 0 || len(d.Repositories) > 64 || len(d.TrustedRoot) == 0 || len(d.TrustedRoot) > MaxRootBytes || bytes.Contains(bytes.ToUpper(d.TrustedRoot), []byte("PRIVATE KEY")) {
+	if !plain(d.Label, 128) || !exactIssuer(d.Issuer) || !plain(d.Identity, 2048) || strings.ContainsAny(d.Identity, "*?") {
+		return Publisher{}, ErrInvalid
+	}
+	if len(d.Repositories) == 0 || len(d.Repositories) > 64 {
+		return Publisher{}, ErrInvalid
+	}
+	if len(d.TrustedRoot) == 0 || len(d.TrustedRoot) > MaxRootBytes || bytes.Contains(bytes.ToUpper(d.TrustedRoot), []byte("PRIVATE KEY")) {
 		return Publisher{}, ErrInvalid
 	}
 	repos := slices.Clone(d.Repositories)
@@ -84,7 +93,7 @@ func validate(d Draft) (Publisher, error) {
 		}
 	}
 	tr, err := root.NewTrustedRootFromJSON(d.TrustedRoot)
-	if err != nil || len(tr.FulcioCertificateAuthorities()) == 0 || len(tr.RekorLogs()) == 0 {
+	if err != nil || len(tr.FulcioCertificateAuthorities()) == 0 || len(tr.RekorLogs()) == 0 || len(tr.CTLogs()) == 0 {
 		return Publisher{}, ErrInvalid
 	}
 	digest := sha256.Sum256(d.TrustedRoot)

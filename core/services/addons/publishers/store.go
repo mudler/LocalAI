@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,8 @@ import (
 // commits: a bbolt reader alone would not block a concurrent removal.
 type Store struct {
 	db        *bolt.DB
+	path      string
+	file      os.FileInfo
 	guard     sync.RWMutex
 	reviewKey [32]byte
 }
@@ -33,7 +36,10 @@ var history = []byte("changes-v1")
 // Open opens the database under an existing, exclusively owned state directory.
 func Open(dir string) (*Store, error) {
 	path := filepath.Join(dir, "trusted-publishers.db")
-	_, err := os.Stat(path)
+	info, err := os.Lstat(path)
+	if err == nil && (!info.Mode().IsRegular() || info.Size() == 0) {
+		return nil, ErrUnavailable
+	}
 	fresh := errors.Is(err, os.ErrNotExist)
 	if err != nil && !fresh {
 		return nil, err
@@ -42,7 +48,12 @@ func Open(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	info, err = os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		_ = db.Close()
+		return nil, ErrUnavailable
+	}
+	s := &Store{db: db, path: path, file: info}
 	_, err = rand.Read(s.reviewKey[:])
 	if err == nil {
 		err = db.Update(func(tx *bolt.Tx) error {
@@ -75,8 +86,24 @@ func Open(dir string) (*Store, error) {
 	}
 	return s, nil
 }
-func (s *Store) Close() error { return s.db.Close() }
+
+// Do not use a stale mmap if the policy file has been removed or replaced.
+func (s *Store) available() error {
+	info, err := os.Lstat(s.path)
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(info, s.file) {
+		return ErrUnavailable
+	}
+	return nil
+}
+func (s *Store) Close() error {
+	s.guard.Lock()
+	defer s.guard.Unlock()
+	return s.db.Close()
+}
 func (s *Store) Snapshot() (Snapshot, error) {
+	if err := s.available(); err != nil {
+		return Snapshot{}, err
+	}
 	var out Snapshot
 	err := s.db.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket(records)
@@ -85,6 +112,9 @@ func (s *Store) Snapshot() (Snapshot, error) {
 			var p Profile
 			if err := json.Unmarshal(v, &p); err != nil {
 				return err
+			}
+			if p.ID != string(k) || p.Revision == 0 || p.Revision > out.Revision || fmt.Sprintf("%x", sha256.Sum256(p.TrustedRoot)) != p.Fingerprint {
+				return ErrUnavailable
 			}
 			out.Profiles = append(out.Profiles, p)
 			return nil
@@ -96,6 +126,9 @@ func (s *Store) Snapshot() (Snapshot, error) {
 	return out, nil
 }
 func (s *Store) revision() (uint64, error) {
+	if err := s.available(); err != nil {
+		return 0, err
+	}
 	var n uint64
 	e := s.db.View(func(tx *bolt.Tx) error { n = tx.Bucket(records).Sequence(); return nil })
 	return n, e
@@ -149,7 +182,11 @@ func audit(tx *bolt.Tx, actor, op string, p Publisher, n uint64) error {
 	if e != nil {
 		return e
 	}
-	return tx.Bucket(history).Put(binary.BigEndian.AppendUint64(nil, n), raw)
+	b := tx.Bucket(history)
+	if b == nil {
+		return ErrUnavailable
+	}
+	return b.Put(binary.BigEndian.AppendUint64(nil, n), raw)
 }
 func (s *Store) Save(actor string, in Enrollment) (Review, error) {
 	p, e := validate(in.Draft)
@@ -161,6 +198,9 @@ func (s *Store) Save(actor string, in Enrollment) (Review, error) {
 	}
 	s.guard.Lock()
 	defer s.guard.Unlock()
+	if e = s.available(); e != nil {
+		return Review{}, e
+	}
 	e = s.db.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(records)
 		if !hmac.Equal([]byte(in.ReviewToken), []byte(s.token(actor, b.Sequence(), p))) {
@@ -193,6 +233,9 @@ func (s *Store) Save(actor string, in Enrollment) (Review, error) {
 func (s *Store) Remove(actor, id string, revision uint64) (uint64, error) {
 	s.guard.Lock()
 	defer s.guard.Unlock()
+	if e := s.available(); e != nil {
+		return 0, e
+	}
 	var n uint64
 	e := s.db.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(records)

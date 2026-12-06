@@ -133,6 +133,7 @@ func (c *Carrier) peer(r *http.Request) (PeerIdentity, error) {
 }
 
 type wireRequest struct {
+	Publishers       *PublisherCall          `json:"publishers,omitempty"`
 	ExecutionBinding *executionBindingCall   `json:"executionBinding,omitempty"`
 	Observation      *ExecutionStatusRequest `json:"observation,omitempty"`
 	Request          contract.Request        `json:"request"`
@@ -168,7 +169,7 @@ type wireRequest struct {
 // claims.
 func (w wireRequest) exclusive() bool {
 	set := 0
-	for _, present := range []bool{w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil} {
+	for _, present := range []bool{w.Publishers != nil, w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil} {
 		if present {
 			set++
 		}
@@ -195,7 +196,7 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 	if c.config.InstanceID != c.config.OwnerID || g == nil {
 		return nil, ErrForbidden
 	}
-	v, e := NewForwardVerifier(VerifierConfig{Keys: c.config.VerificationKeys, Revalidate: g.Revalidate, Account: g.revalidateAccount})
+	v, e := NewForwardVerifier(VerifierConfig{Keys: c.config.VerificationKeys, Revalidate: g.Revalidate, Account: g.revalidateAccount, PublisherAdmin: g.PublisherAdmin})
 	if e != nil {
 		return nil, e
 	}
@@ -368,6 +369,20 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(out)
+			return
+		}
+		if wire.Publishers != nil {
+			call := *wire.Publishers
+			if !wire.exclusive() || !call.valid() || wire.Request.Action != call.action() {
+				http.Error(w, "invalid binding", 400)
+				return
+			}
+			ctx := r.Context()
+			if m.HumanSurface {
+				ctx = WithHumanSurface(ctx)
+			}
+			raw, err := g.publisherLocal(ctx, actor, call)
+			writeReply(w, err, hostGrantsReply{Data: raw}, decided(func(e *HostGrantsError) any { return hostGrantsReply{Error: e} }))
 			return
 		}
 		if wire.HostGrants != nil {
@@ -881,8 +896,8 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 		// frontend sends one only for a chat, where the owner checks it.
 		m.Connection = ConnectionOverride(ctx)
 	}
-	// Only a host access call carries the mark, whatever the context holds.
-	m.HumanSurface = wire.HostGrants != nil && HumanSurfaceOf(ctx)
+	// Only dedicated host access and publisher management calls carry the mark.
+	m.HumanSurface = (wire.HostGrants != nil || wire.Publishers != nil) && HumanSurfaceOf(ctx)
 	m.ChatTurn = IsChatTurn(ctx)
 	if chain := contract.EventChainFrom(ctx); chain.Caused() {
 		m.Chain = &chain
