@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La vérification de l’éditeur est indisponible.",
+      "publisher_repository_scope": "Le dépôt ne figure pas dans la liste de cet éditeur.",
+      "publisher_source_pin": "La signature ne respecte pas la politique de signature de la source.",
+      "publisher_missing_transparency": "Preuve de transparence manquante.",
+      "publisher_repository_binding": "La signature n’atteste aucun dépôt OCI pour ce fichier.",
+      "publisher_unrecognized": "Éditeur non reconnu.",
+      "publisher_signer_mismatch": "La signature ne correspond pas à l’émetteur ou à l’identité de l’éditeur.",
+      "publisher_digest_mismatch": "Le sujet signé ne correspond pas au dépôt et à l’empreinte du fichier.",
+      "publisher_invalid_evidence": "Signature ou preuve de vérification non valide."
+    },
     "title": "Éditeurs de confiance",
     "open": "Ajouter un éditeur de confiance",
     "label": "Nom affiché",

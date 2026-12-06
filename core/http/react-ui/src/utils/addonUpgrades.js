@@ -10,6 +10,7 @@
 // Disconnecting only detaches the observer; accepted work belongs to the owner.
 import { createActionBook, effectOutcome } from '../components/addons/actionBook.js'
 import { runLifecycle, settleOperation } from '../components/addons/lifecycleFlow.js'
+import { PUBLISHER_REFUSALS } from '../components/addons/errors.js'
 import { HOST_FAILURES, updateErrorKey, updateView, upgradeBody } from '../components/addons/updateState.js'
 import { AddonsError } from './addonsApi.js'
 import { endedAsCancelled, upgradeStatusFields } from './addonUpgradeRows.js'
@@ -286,7 +287,9 @@ export function createUpgradeStore({ now = Date.now, waits, sleep, book = create
         settle(jobID, { ...failed, outcome: 'cancelled', state: undefined })
         return { ok: false, outcome: 'cancelled', message: 'canceled' }
       }
-      const errorKey = outcome === 'not_applied' ? 'operation_conflict' : (HOST_FAILURES.has(failed && failed.failureCode) ? failed.failureCode : 'upgrade_failed')
+      const code = failed?.failureCode
+      const failure = HOST_FAILURES.has(code) || PUBLISHER_REFUSALS.has(code) ? code : 'upgrade_failed'
+      const errorKey = outcome === 'not_applied' ? 'operation_conflict' : failure
       patch(jobID, { state: 'failed', cancellable: false, unknown: false, error: errorKey, errorKey, operationId })
       return { ok: false, outcome, message: errorKey }
     },

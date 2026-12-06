@@ -29,6 +29,7 @@ import (
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/httpclient"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
 // Pins bind deployment identities to exact leaf certificates, in addition to CA
@@ -733,7 +734,7 @@ func IsOperationCause(code string) bool {
 		addons.CauseFileMissing, addons.CauseVersionNotNewer, addons.CauseDowngradeRefused, addons.CauseInstalledIncompatible, addons.CauseNeedsNewerHost, addons.CauseRequiredByDeployment, addons.CauseIdentityChanged, addons.CauseDataFormat:
 		return true
 	}
-	return false
+	return cosignverify.PublisherRefusalMessage(code) != ""
 }
 
 // wireSDK types the owner's refusal of an add-on built for another SDK range.
@@ -950,13 +951,13 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 					return nil, SDKRefusalError(&contract.SDKRefusal{Min: b.Min, Max: b.Max, Host: b.Host})
 				case wirePackage:
 					return nil, fmt.Errorf("%w: %w", addons.ErrOperationFailed, packages.ErrPackage)
-				case addons.CauseLibraryUnavailable, addons.CauseLibraryConflict, addons.CauseReleaseNotFound, addons.CausePackageFetch, addons.CauseInstallStorage,
-					addons.CauseFileMissing, addons.CauseVersionNotNewer, addons.CauseDowngradeRefused, addons.CauseInstalledIncompatible, addons.CauseNeedsNewerHost, addons.CauseRequiredByDeployment, addons.CauseIdentityChanged, addons.CauseDataFormat:
-					return nil, fmt.Errorf("%w: %w", addons.ErrOperationFailed, &addons.FailureCause{Code: b.Type})
 				case wireNotPermitted:
 					return nil, ErrNotPermitted
 				case wireUnreachable:
 					return nil, ErrResourceUnreachable
+				}
+				if IsOperationCause(b.Type) {
+					return nil, fmt.Errorf("%w: %w", addons.ErrOperationFailed, &addons.FailureCause{Code: b.Type})
 				}
 				if refusalCode(b.Type) {
 					return nil, &CredentialRefusal{Code: b.Type, Allowed: b.Allowed}

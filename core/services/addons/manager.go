@@ -33,6 +33,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
 var (
@@ -107,6 +108,13 @@ const (
 type FailureCause struct {
 	Code   string
 	detail error
+}
+
+func recordedFailure(st OperationStatus) error {
+	if cosignverify.PublisherRefusalMessage(st.FailureCode) != "" {
+		return fmt.Errorf("%w: %w", ErrOperationFailed, &FailureCause{Code: st.FailureCode})
+	}
+	return ErrOperationFailed
 }
 
 func (c *FailureCause) Error() string { return "addon operation failed: " + c.Code }
@@ -551,7 +559,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			if e := m.syncRuntime(ctx, cmd.AddonID); e != nil {
 				return old.Status, e
 			}
-			return old.Status, ErrOperationFailed
+			return old.Status, recordedFailure(old.Status)
 		}
 		if accepted {
 			// Accepted work continues exactly once under the owner worker.
@@ -673,6 +681,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			op.Status.FailureCode = "interrupted"
 		}
 		for _, c := range cause {
+			var typed *FailureCause
+			if ctx.Err() == nil && errors.As(c, &typed) && cosignverify.PublisherRefusalMessage(typed.Code) != "" {
+				op.Status.FailureCode = typed.Code
+			}
 			if errors.Is(c, context.Canceled) || errors.Is(c, context.DeadlineExceeded) {
 				op.Status.FailureCode = "interrupted"
 			}
@@ -689,6 +701,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		m.journal.Operations[cmd.OperationID] = op
 		if e := m.persist(string(lifecycleFailed)); e != nil {
 			return op.Status, e
+		}
+		if cosignverify.PublisherRefusalMessage(op.Status.FailureCode) != "" {
+			return op.Status, recordedFailure(op.Status)
 		}
 		for _, c := range cause {
 			var refusal *contract.SDKRefusal
@@ -815,6 +830,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				return fail(resolveErr, &FailureCause{Code: resolveCauseCode(resolveErr), detail: resolveErr})
 			}
 			if stageErr != nil {
+				var file *packages.FileError
+				if errors.As(stageErr, &file) && cosignverify.PublisherRefusalMessage(file.Code) != "" {
+					return fail(&FailureCause{Code: file.Code, detail: stageErr})
+				}
 				if errors.Is(stageErr, uploads.ErrNotFound) {
 					return fail(stageErr, &FailureCause{Code: CauseFileMissing, detail: stageErr})
 				}
@@ -1778,6 +1797,9 @@ func (m *Manager) OperationStatus(ctx context.Context, actor contract.Actor, id 
 		return OperationStatus{}, ErrOperationNotFound
 	}
 	result := OperationStatus{OperationID: id, AddonID: op.Status.AddonID, Phase: op.Status.Phase, Generation: op.Status.Generation, RuntimeState: "not-observed", HostOperations: copyRequestSummary(op.Status.HostOperations)}
+	if cosignverify.PublisherRefusalMessage(op.Status.FailureCode) != "" || op.Status.FailureCode == "publisher_policy_changed" {
+		result.FailureCode = op.Status.FailureCode
+	}
 	if m.uncertain || m.runtimeRecoveryRequired {
 		result.RuntimeState = string(lifecycleRecovery)
 	}

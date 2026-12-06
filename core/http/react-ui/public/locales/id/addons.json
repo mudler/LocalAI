@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifikasi penerbit tidak tersedia.",
+      "publisher_repository_scope": "Repositori tidak ada dalam daftar penerbit ini.",
+      "publisher_source_pin": "Tanda tangan tidak memenuhi kebijakan penanda tangan sumber.",
+      "publisher_missing_transparency": "Bukti transparansi tidak tersedia.",
+      "publisher_repository_binding": "Tanda tangan tidak membuktikan repositori OCI untuk berkas ini.",
+      "publisher_unrecognized": "Penerbit tidak dikenal.",
+      "publisher_signer_mismatch": "Tanda tangan tidak sesuai dengan penerbit OIDC atau identitas penerbit.",
+      "publisher_digest_mismatch": "Subjek yang ditandatangani tidak cocok dengan repositori dan digest berkas.",
+      "publisher_invalid_evidence": "Tanda tangan atau bukti verifikasi tidak valid."
+    },
     "title": "Penerbit tepercaya",
     "open": "Tambahkan penerbit tepercaya",
     "label": "Nama tampilan",

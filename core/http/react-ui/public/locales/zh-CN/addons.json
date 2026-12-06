@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "发布者验证不可用。",
+      "publisher_repository_scope": "仓库不在此发布者的列表中。",
+      "publisher_source_pin": "签名不符合来源的签名者策略。",
+      "publisher_missing_transparency": "缺少透明度证明。",
+      "publisher_repository_binding": "签名无法证明此文件的 OCI 仓库。",
+      "publisher_unrecognized": "无法识别发布者。",
+      "publisher_signer_mismatch": "签名与发布者的签发者或身份不匹配。",
+      "publisher_digest_mismatch": "签名主题与此文件的仓库和摘要不匹配。",
+      "publisher_invalid_evidence": "签名或验证证据无效。"
+    },
     "title": "受信任的发布者",
     "open": "添加受信任的发布者",
     "label": "显示名称",

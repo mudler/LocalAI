@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "প্রকাশক যাচাই করা যাচ্ছে না।",
+      "publisher_repository_scope": "রিপোজিটরিটি এই প্রকাশকের তালিকায় নেই।",
+      "publisher_source_pin": "স্বাক্ষর উৎসের স্বাক্ষরকারী নীতির সঙ্গে মেলে না।",
+      "publisher_missing_transparency": "স্বচ্ছতার প্রমাণ নেই।",
+      "publisher_repository_binding": "স্বাক্ষর এই ফাইলের OCI রিপোজিটরি প্রমাণ করে না।",
+      "publisher_unrecognized": "প্রকাশককে চেনা যায়নি।",
+      "publisher_signer_mismatch": "স্বাক্ষর প্রকাশকের ইস্যুকারী বা পরিচয়ের সঙ্গে মেলে না।",
+      "publisher_digest_mismatch": "স্বাক্ষরিত বিষয়টি এই ফাইলের রিপোজিটরি ও ডাইজেস্টের সঙ্গে মেলে না।",
+      "publisher_invalid_evidence": "স্বাক্ষর বা যাচাইয়ের প্রমাণ অবৈধ।"
+    },
     "title": "বিশ্বস্ত প্রকাশক",
     "open": "বিশ্বস্ত প্রকাশক যোগ করুন",
     "label": "প্রদর্শিত নাম",

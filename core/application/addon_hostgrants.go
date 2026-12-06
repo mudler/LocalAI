@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/xlog"
 )
 
@@ -790,6 +791,8 @@ func typeApprovalError(err error) error {
 	var refusal *addons.HostRequirementsRefusal
 	var cause *addons.FailureCause
 	switch {
+	case errors.As(err, &cause) && cosignverify.PublisherRefusalMessage(cause.Code) != "":
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 403, Message: cosignverify.PublisherRefusalMessage(cause.Code)}
 	case errors.As(err, &cause) && cause.Code == addons.CauseUnsignedNotAcknowledged:
 		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnsigned, Status: 403, Message: "Nothing signs this file. Confirm that you trust it to give it control of this instance"}
 	case errors.As(err, &stale):

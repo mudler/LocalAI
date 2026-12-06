@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifica dell’autore non disponibile.",
+      "publisher_repository_scope": "Il repository non è nell’elenco di questo autore.",
+      "publisher_source_pin": "La firma non corrisponde ai criteri del firmatario della fonte.",
+      "publisher_missing_transparency": "Mancano le prove di trasparenza.",
+      "publisher_repository_binding": "La firma non attesta un repository OCI per questo file.",
+      "publisher_unrecognized": "Autore non riconosciuto.",
+      "publisher_signer_mismatch": "La firma non corrisponde all’emittente o all’identità dell’autore.",
+      "publisher_digest_mismatch": "Il soggetto firmato non corrisponde al repository e al digest del file.",
+      "publisher_invalid_evidence": "Firma o prove di verifica non valide."
+    },
     "title": "Autori attendibili",
     "open": "Aggiungi autore attendibile",
     "label": "Nome visualizzato",

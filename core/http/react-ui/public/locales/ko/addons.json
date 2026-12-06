@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "게시자를 검증할 수 없습니다.",
+      "publisher_repository_scope": "이 게시자의 목록에 없는 저장소입니다.",
+      "publisher_source_pin": "서명이 출처의 서명자 정책과 일치하지 않습니다.",
+      "publisher_missing_transparency": "투명성 증거가 없습니다.",
+      "publisher_repository_binding": "서명으로 이 파일의 OCI 저장소를 확인할 수 없습니다.",
+      "publisher_unrecognized": "인식할 수 없는 게시자입니다.",
+      "publisher_signer_mismatch": "서명이 게시자의 발급자 또는 신원과 일치하지 않습니다.",
+      "publisher_digest_mismatch": "서명된 대상이 이 파일의 저장소 및 다이제스트와 일치하지 않습니다.",
+      "publisher_invalid_evidence": "서명 또는 검증 증거가 유효하지 않습니다."
+    },
     "title": "신뢰할 수 있는 게시자",
     "open": "신뢰할 수 있는 게시자 추가",
     "label": "표시 이름",

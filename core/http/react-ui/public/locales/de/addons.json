@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Die Herausgeberprüfung ist nicht verfügbar.",
+      "publisher_repository_scope": "Das Repository steht nicht auf der Liste dieses Herausgebers.",
+      "publisher_source_pin": "Die Signatur entspricht nicht der Signaturrichtlinie der Quelle.",
+      "publisher_missing_transparency": "Der Transparenznachweis fehlt.",
+      "publisher_repository_binding": "Die Signatur belegt kein OCI-Repository für diese Datei.",
+      "publisher_unrecognized": "Herausgeber nicht erkannt.",
+      "publisher_signer_mismatch": "Die Signatur entspricht nicht dem Aussteller oder der Identität des Herausgebers.",
+      "publisher_digest_mismatch": "Der signierte Gegenstand entspricht nicht dem Repository und Digest der Datei.",
+      "publisher_invalid_evidence": "Signatur oder Prüfnachweis ungültig."
+    },
     "title": "Vertrauenswürdige Herausgeber",
     "open": "Vertrauenswürdigen Herausgeber hinzufügen",
     "label": "Anzeigename",

@@ -235,7 +235,7 @@ func (m *Manager) RunAccepted(ctx context.Context, actor contract.Actor, operati
 	}
 	if op.Status.Phase != string(lifecycleAccepted) {
 		if op.Status.Phase == string(lifecycleFailed) {
-			return op.Status, ErrOperationFailed
+			return op.Status, recordedFailure(op.Status)
 		}
 		return op.Status, nil
 	}

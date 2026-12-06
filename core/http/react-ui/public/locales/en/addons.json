@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Publisher verification is unavailable.",
+      "publisher_repository_scope": "Repository is not in this publisher’s list.",
+      "publisher_source_pin": "Signature does not match the source signer policy.",
+      "publisher_missing_transparency": "Missing transparency evidence.",
+      "publisher_repository_binding": "Signature does not establish an OCI repository for this file.",
+      "publisher_unrecognized": "Publisher not recognized.",
+      "publisher_signer_mismatch": "Signature does not match the publisher issuer or identity.",
+      "publisher_digest_mismatch": "The signed subject does not match the repository and digest of this file.",
+      "publisher_invalid_evidence": "Invalid signature or verification evidence."
+    },
     "title": "Trusted publishers",
     "open": "Add trusted publisher",
     "label": "Display name",

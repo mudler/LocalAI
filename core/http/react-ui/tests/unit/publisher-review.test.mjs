@@ -23,3 +23,21 @@ test('does not upload oversized files, malformed JSON, keys or signature bundles
     await assert.rejects(() => rootBase64(new Blob([text])))
   }
 })
+
+test('publisher refusals survive both a direct refusal and a failed journal status', async () => {
+  const { describeInstallRefusal, describeOutcome, PUBLISHER_REFUSALS } = await import('../../src/components/addons/errors.js')
+  const { runLifecycle } = await import('../../src/components/addons/lifecycleFlow.js')
+  const { updateErrorKey } = await import('../../src/components/addons/updateState.js')
+  const { upgradeFailureWords } = await import('../../src/components/addons/updateReview.js')
+  const t = key => key
+  for (const code of PUBLISHER_REFUSALS) {
+    const key = code === 'publisher_policy_changed' ? 'publisher.stale' : `publisher.refusals.${code}`
+    const error = { type: code, message: 'raw verifier detail' }
+    assert.equal(describeInstallRefusal(error, t), key)
+    const status = { phase: 'failed', failureCode: code }
+    const out = await runLifecycle({ operationStatus: async () => status }, { submit: async () => ({ phase: 'running' }), waits: [] })
+    assert.equal(describeOutcome(out.outcome, t, out.error), key)
+    assert.equal(upgradeFailureWords(updateErrorKey(error), t), key)
+  }
+  assert.equal(describeOutcome('failed', t, { type: 'publisher_arbitrary' }), 'actions.failed')
+})

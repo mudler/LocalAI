@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La verificación del publicador no está disponible.",
+      "publisher_repository_scope": "El repositorio no figura en la lista de este publicador.",
+      "publisher_source_pin": "La firma no cumple la política de firmantes del origen.",
+      "publisher_missing_transparency": "Faltan pruebas de transparencia.",
+      "publisher_repository_binding": "La firma no acredita un repositorio OCI para este archivo.",
+      "publisher_unrecognized": "Publicador no reconocido.",
+      "publisher_signer_mismatch": "La firma no coincide con el emisor o la identidad del publicador.",
+      "publisher_digest_mismatch": "El sujeto firmado no coincide con el repositorio y el resumen del archivo.",
+      "publisher_invalid_evidence": "Firma o pruebas de verificación no válidas."
+    },
     "title": "Publicadores de confianza",
     "open": "Añadir publicador de confianza",
     "label": "Nombre visible",

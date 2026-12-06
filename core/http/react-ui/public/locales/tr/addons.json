@@ -1,5 +1,16 @@
 {
   "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Yayıncı doğrulaması kullanılamıyor.",
+      "publisher_repository_scope": "Depo bu yayıncının listesinde yok.",
+      "publisher_source_pin": "İmza kaynağın imzalayan ilkesine uymuyor.",
+      "publisher_missing_transparency": "Şeffaflık kanıtı eksik.",
+      "publisher_repository_binding": "İmza bu dosya için bir OCI deposunu doğrulamıyor.",
+      "publisher_unrecognized": "Yayıncı tanınmadı.",
+      "publisher_signer_mismatch": "İmza yayıncının düzenleyicisi veya kimliğiyle eşleşmiyor.",
+      "publisher_digest_mismatch": "İmzalanan konu dosyanın deposu ve özetiyle eşleşmiyor.",
+      "publisher_invalid_evidence": "İmza veya doğrulama kanıtı geçersiz."
+    },
     "title": "Güvenilen yayıncılar",
     "open": "Güvenilen yayıncı ekle",
     "label": "Görünen ad",

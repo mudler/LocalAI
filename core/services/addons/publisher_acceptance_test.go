@@ -174,8 +174,20 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		saved := enroll()
 		cmd := preview()
 		remove(saved)
-		_, err := m.Submit(ctx, actor, cmd)
-		Expect(err).To(MatchError(ErrOperationFailed))
+		st, err := m.Submit(ctx, actor, cmd)
+		const code = "publisher_unrecognized"
+		var refusal *FailureCause
+		Expect(errors.As(err, &refusal)).To(BeTrue())
+		Expect(refusal.Code).To(Equal(code))
+		Expect(st.FailureCode).To(Equal(code))
+		Expect(m.Close()).To(Succeed())
+		start()
+		st, err = m.OperationStatus(ctx, actor, cmd.OperationID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(st.FailureCode).To(Equal(code))
+		_, err = m.Submit(ctx, actor, cmd)
+		Expect(errors.As(err, &refusal)).To(BeTrue())
+		Expect(refusal.Code).To(Equal(code))
 		notInstalled()
 	})
 	DescribeTable("refuses after rename when final publication eligibility changes", func(withRecovery, revoke bool) {

@@ -714,3 +714,8 @@ Publisher management needs a named administrator’s browser session; an API key
 is not a substitute. In the installed add-on’s Trust section, a signature
 checked with a repository-scoped publisher is identified separately from a
 digest-only check. Its signer is shown without marking the package official.
+
+A successful preview does not guarantee installation. If publisher verification
+fails when the operation runs, its failed status records the specific refusal
+(for example, an unrecognized publisher or a repository outside the approved
+scope). Reopening the operation does not re-run the install.
