@@ -137,7 +137,9 @@ func (m *Manager) stageBundle(ctx context.Context, path string) (packages.Staged
 }
 
 // signedStage reports whether a stage of an uploaded file passed a signature check.
-func signedStage(r packages.PackageReceipt) bool { return r.Verification == "sha256+sigstore" }
+func signedStage(r packages.PackageReceipt) bool {
+	return r.Verification == "sha256+sigstore" || r.Verification == packages.PublisherVerification && r.Publisher != nil
+}
 
 // CauseUnsignedNotAcknowledged: an unsigned package asks for control of the
 // instance and nobody confirmed that they trust it.

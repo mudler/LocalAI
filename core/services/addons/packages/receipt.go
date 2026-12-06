@@ -16,7 +16,11 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
+
+// PublisherVerification is scoped provenance, not public trust or deployment eligibility.
+const PublisherVerification = "sha256+sigstore-publisher"
 
 const ManualVerification = "sha256+publisher-unverified"
 const MissingTransparency = "missing_transparency_entry"
@@ -46,14 +50,15 @@ type PackageIcon struct {
 }
 
 type PackageReceipt struct {
-	ManualApproval *ManualApproval `json:"manualApproval,omitempty"`
-	Digest         string          `json:"digest"`
-	SourceID       string          `json:"sourceId"`
-	SourceURL      string          `json:"sourceUrl"`
-	Channel        string          `json:"channel,omitempty"`
-	Selection      string          `json:"selection"`
-	Reference      string          `json:"reference"`
-	Verification   string          `json:"verification"`
+	Publisher      *cosignverify.PublisherMatch `json:"publisher,omitempty"`
+	ManualApproval *ManualApproval              `json:"manualApproval,omitempty"`
+	Digest         string                       `json:"digest"`
+	SourceID       string                       `json:"sourceId"`
+	SourceURL      string                       `json:"sourceUrl"`
+	Channel        string                       `json:"channel,omitempty"`
+	Selection      string                       `json:"selection"`
+	Reference      string                       `json:"reference"`
+	Verification   string                       `json:"verification"`
 	// Signer is the identity the package was verified against, recorded only
 	// when the verification was a signature check and the source is not the
 	// official library. When the library names the signer by a pattern, it is
@@ -130,7 +135,12 @@ func (s StagedPackage) Receipt() PackageReceipt {
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	return s.state.receipt
+	r := s.state.receipt
+	if r.Publisher != nil {
+		match := *r.Publisher
+		r.Publisher = &match
+	}
+	return r
 }
 
 // EncodeReceipt returns the bytes of receipt.json for r and the receipt that
@@ -184,6 +194,19 @@ func (i *Installer) commit(ctx context.Context, s StagedPackage, a *ManualApprov
 		return PackageReceipt{}, ErrPackage
 	}
 	receipt := st.receipt
+	if receipt.Publisher != nil {
+		if i.AcquirePublisher == nil {
+			return PackageReceipt{}, refused("publisher policy unavailable", nil)
+		}
+		release, err := i.AcquirePublisher(ctx, *receipt.Publisher)
+		if err != nil {
+			return PackageReceipt{}, refused("publisher policy changed. Review again", err)
+		}
+		if release == nil {
+			return PackageReceipt{}, refused("publisher policy unavailable", nil)
+		}
+		defer release()
+	}
 	if (receipt.Verification == ManualVerification) != (a != nil) {
 		return PackageReceipt{}, ErrPackage
 	}
@@ -271,6 +294,11 @@ func (i *Installer) Discard(s StagedPackage) error {
 // pattern or another issuer apart. A receipt written without the policy has
 // only the label.
 func (r PackageReceipt) SameSigner(next PackageReceipt) bool {
+	if r.Publisher != nil || next.Publisher != nil {
+		if r.Publisher == nil || next.Publisher == nil || r.Publisher.ProfileID != next.Publisher.ProfileID || r.Publisher.Repository != next.Publisher.Repository {
+			return false
+		}
+	}
 	if r.Signer != next.Signer {
 		return false
 	}
@@ -332,6 +360,9 @@ func (r PackageReceipt) HostPackage() hostops.Package {
 // not get it. An unsigned package has no author to name, so it is its digest
 // and every new file needs a new approval. Empty matches nothing.
 func (r PackageReceipt) GrantKey() string {
+	if r.Publisher != nil {
+		return fmt.Sprintf("publisher:%x", sha256.Sum256([]byte(fmt.Sprintf("%q %d %q %q %q %q", r.Publisher.ProfileID, r.Publisher.Revision, r.Publisher.Repository, r.Digest, r.SourceID, r.SourceURL))))
+	}
 	if r.Verification != "sha256+sigstore" {
 		if r.Digest == "" {
 			return ""
