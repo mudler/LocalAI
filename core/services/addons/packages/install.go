@@ -173,9 +173,11 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 				if i.Publishers == nil {
 					return out, refused("signature check", e)
 				}
-				publisher, e = verifier.VerifyPublisherImage(ctx, i.Publishers, pinned)
+				publisher, e = i.checkPublisher(ctx, r.SourceID, r.Digest, func(lookup cosignverify.PublisherLookup) (*cosignverify.PublisherMatch, error) {
+					return verifier.VerifyPublisherImage(ctx, lookup, pinned)
+				})
 				if e != nil {
-					return out, refused("signature check", e)
+					return out, e
 				}
 			}
 			verification = "sha256+sigstore"

@@ -2,13 +2,16 @@
 package publishers
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	bolt "go.etcd.io/bbolt"
 )
 
@@ -23,6 +26,9 @@ type Verification struct {
 }
 
 var code = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,127}$`)
+
+const maxVerificationEvents = 1024
+
 var outcomes = []byte("verification-v1")
 
 func hexID(s string, size int) bool {
@@ -62,6 +68,33 @@ func (s *Store) RecordVerification(v Verification) error {
 		if e != nil {
 			return e
 		}
+		if n > maxVerificationEvents {
+			if e = b.Delete(binary.BigEndian.AppendUint64(nil, n-maxVerificationEvents)); e != nil {
+				return e
+			}
+		}
 		return b.Put(binary.BigEndian.AppendUint64(nil, n), raw)
 	})
+}
+
+// AuditPublisherCheck records the result against the policy actually checked,
+// not a later snapshot. A failed audit cannot yield a usable private verdict.
+func (s *Store) AuditPublisherCheck(ctx context.Context, source, digest string, check cosignverify.PublisherCheck) (*cosignverify.PublisherMatch, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	snap, err := s.Snapshot()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", cosignverify.ErrPublisherUnavailable, err)
+	}
+	match, err := check(snapshotLookup(snap))
+	reason, _ := cosignverify.PublisherReason(err)
+	event := Verification{Digest: digest, Source: source, Revision: snap.Revision, Reason: reason}
+	if match != nil && err == nil {
+		event.ProfileID = match.ProfileID
+	}
+	if auditErr := s.RecordVerification(event); auditErr != nil {
+		return nil, fmt.Errorf("%w: audit: %w", cosignverify.ErrPublisherUnavailable, auditErr)
+	}
+	return match, err
 }

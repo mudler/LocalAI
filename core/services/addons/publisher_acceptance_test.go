@@ -136,7 +136,11 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		var refusal *packages.FileError
 		Expect(err).To(HaveOccurred())
 		Expect(err).To(BeAssignableToTypeOf(refusal))
-		Expect(err.(*packages.FileError).Code).To(Equal(fileBundleRefused))
+		code := "publisher_repository_scope"
+		if missing {
+			code = "publisher_repository_binding"
+		}
+		Expect(err.(*packages.FileError).Code).To(Equal(code))
 		notInstalled()
 	}, Entry("profile covers only a sibling", "registry.example/team/other", false), Entry("same layout signed only over the digest", repo, true))
 	It("refuses the reviewed command after removal", func() {

@@ -81,6 +81,16 @@ const (
 	fileAddressInUse   = "library_url_in_use"
 )
 
+// These refusals may trigger the existing, independent manual-file diagnostic.
+// A reason code alone is never permission to approve an upload.
+func mayInspectManualFile(code string) bool {
+	switch code {
+	case fileBundleRefused, "publisher_unrecognized", "publisher_missing_transparency", "publisher_repository_binding":
+		return true
+	}
+	return false
+}
+
 // stageBundle stages a signed bundle that an administrator uploaded. No
 // deployment names a signer here, so it is verified against the one it states,
 // which the dialog then shows. It adds no library: only a completed install

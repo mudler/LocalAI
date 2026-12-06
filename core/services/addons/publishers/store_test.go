@@ -4,6 +4,7 @@ package publishers
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	cv "github.com/mudler/LocalAI/pkg/oci/cosignverify"
+	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	bolt "go.etcd.io/bbolt"
 )
 
@@ -213,6 +217,108 @@ func TestUnlinkedPolicyIsNotCurrent(t *testing.T) {
 		t.Fatal(e)
 	}
 	if e = s.WithRevision(1, func() error { t.Fatal("orphaned database permitted commit"); return nil }); e != ErrUnavailable {
+		t.Fatal(e)
+	}
+}
+
+func TestScopedVerificationAudit(t *testing.T) {
+	s, e := Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	a, e := signing.New()
+	if e != nil {
+		t.Fatal(e)
+	}
+	d := draft(t)
+	d.TrustedRoot, e = a.TrustedRootJSON()
+	if e != nil {
+		t.Fatal(e)
+	}
+	review, e := s.Preview("alice", d)
+	if e != nil {
+		t.Fatal(e)
+	}
+	saved, e := s.Save("alice", Enrollment{d, review.Publisher.Fingerprint, review.ReviewToken})
+	if e != nil {
+		t.Fatal(e)
+	}
+	digest, e := v1.NewHash("sha256:" + strings.Repeat("a", 64))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, tc := range []struct {
+		repo, reason string
+		pin          bool
+	}{{d.Repositories[0], "verified", false}, {"r.example/t/b/child", "publisher_repository_scope", false}, {d.Repositories[0], "publisher_source_pin", true}} {
+		statement, e := cv.RepositoryStatement(tc.repo, digest)
+		if e != nil {
+			t.Fatal(e)
+		}
+		signature, e := a.Bundle(fmt.Sprintf("%x", sha256.Sum256(statement)), d.Identity, d.Issuer)
+		if e != nil {
+			t.Fatal(e)
+		}
+		pin := cv.Policy{Issuer: d.Issuer, Identity: d.Identity}
+		if tc.pin {
+			pin.Identity = "different@example.invalid"
+		}
+		_, e = s.AuditPublisherCheck(t.Context(), "local-file", digest.String(), func(lookup cv.PublisherLookup) (*cv.PublisherMatch, error) {
+			return cv.VerifyPublisherFile(t.Context(), lookup, tc.repo, digest, signature, pin)
+		})
+		code, _ := cv.PublisherReason(e)
+		if code != tc.reason {
+			t.Fatalf("reason %s: %v", code, e)
+		}
+		e = s.db.View(func(tx *bolt.Tx) error {
+			_, raw := tx.Bucket(outcomes).Cursor().Last()
+			var got Verification
+			if e := json.Unmarshal(raw, &got); e != nil {
+				return e
+			}
+			want := Verification{Digest: digest.String(), Source: "local-file", Revision: saved.Revision, Reason: tc.reason}
+			if tc.reason == "verified" {
+				want.ProfileID = saved.Publisher.ID
+			}
+			if got != want {
+				return fmt.Errorf("event %+v, want %+v", got, want)
+			}
+			return nil
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	// Fill the bucket in one transaction, then exercise the production rotation.
+	e = s.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(outcomes)
+		for b.Sequence() < maxVerificationEvents {
+			n, e := b.NextSequence()
+			if e != nil {
+				return e
+			}
+			if e = b.Put(binary.BigEndian.AppendUint64(nil, n), []byte("{}")); e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.RecordVerification(Verification{Digest: digest.String(), Source: "local-file", Revision: saved.Revision, Reason: "verified"}); e != nil {
+		t.Fatal(e)
+	}
+	e = s.db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket(outcomes)
+		first, _ := b.Cursor().First()
+		if b.Stats().KeyN != maxVerificationEvents || binary.BigEndian.Uint64(first) != 2 {
+			return fmt.Errorf("failed to rotate verification events")
+		}
+		return nil
+	})
+	if e != nil {
 		t.Fatal(e)
 	}
 }

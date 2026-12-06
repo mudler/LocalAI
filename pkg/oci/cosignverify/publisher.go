@@ -103,7 +103,7 @@ func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, a
 	}
 	profiles, err := lookup.LookupPublishers(ctx, repo)
 	if err != nil {
-		return nil, fmt.Errorf("publisher policy unavailable: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrPublisherUnavailable, err)
 	}
 	b := new(sb.Bundle)
 	if err = b.UnmarshalJSON(raw); err != nil {
@@ -124,11 +124,11 @@ func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, a
 			return nil, err
 		}
 		if p.Revision == 0 || p.ID == "" || p.Issuer == "" || p.Identity == "" {
-			return nil, errors.New("invalid stored publisher policy")
+			return nil, ErrPublisherUnavailable
 		}
 		tr, err := root.NewTrustedRootFromJSON(p.TrustedRootJSON)
 		if err != nil {
-			return nil, fmt.Errorf("invalid stored publisher root: %w", err)
+			return nil, fmt.Errorf("%w: invalid stored root: %w", ErrPublisherUnavailable, err)
 		}
 		if unfamiliarIssuer(tr, leaf.Certificate()) {
 			continue
@@ -142,11 +142,28 @@ func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, a
 			}
 			return nil, ErrMissingTransparency
 		}
-		if artifact != signed && hex.EncodeToString(b.GetMessageSignature().GetMessageDigest().GetDigest()) == artifact.Hex {
-			return nil, ErrRepositoryBinding
-		}
-		if artifact != signed && b.GetMessageSignature() == nil {
-			return nil, ErrRepositoryBinding
+		if artifact != signed {
+			msg := b.GetMessageSignature()
+			if msg == nil {
+				return nil, ErrRepositoryBinding
+			}
+			// A digest hint is not authenticated. Only classify the mismatch
+			// after checking the signature and log over what was actually signed.
+			advertised := hex.EncodeToString(msg.GetMessageDigest().GetDigest())
+			if advertised != signed.Hex {
+				h, err := v1.NewHash("sha256:" + advertised)
+				if err != nil {
+					return nil, ErrPolicyRejected
+				}
+				if err = profile.verifyBundle(tr, h, b, repo); err != nil {
+					failures = append(failures, err)
+					continue
+				}
+				if advertised == artifact.Hex {
+					return nil, ErrRepositoryBinding
+				}
+				return nil, ErrPublisherDigest
+			}
 		}
 		if err = profile.verifyBundle(tr, signed, b, repo); err != nil {
 			failures = append(failures, err)
@@ -158,7 +175,7 @@ func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, a
 		}
 		for _, pin := range pins {
 			if err = pin.verifyBundle(tr, signed, b, repo); err != nil {
-				return nil, fmt.Errorf("source signer policy: %w", err)
+				return nil, fmt.Errorf("%w: %w", ErrPublisherSourcePin, err)
 			}
 		}
 		return &PublisherMatch{ProfileID: p.ID, Revision: p.Revision, Repository: repo, Digest: artifact.String(), EvidenceDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw))}, nil

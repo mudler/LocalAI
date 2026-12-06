@@ -327,7 +327,7 @@ var _ = Describe("install from a signed file", func() {
 		path := r.bundleFile(seed{version: "1.2.3"})
 		r.authority = mine
 		_, err = uploadFile(path)
-		fileRefusal(err, "bundle_refused")
+		fileRefusal(err, "publisher_unrecognized")
 		emptyDir(filepath.Join(r.dir, "owner", "packages"))
 		noLibrary()
 	})
@@ -925,7 +925,7 @@ var _ = Describe("manual file approval", func() {
 			Expect(e).NotTo(HaveOccurred())
 		}
 		Expect(w.Close()).To(Succeed())
-		Expect(finish(bad.Bytes())).To(Equal("bundle_refused"))
+		Expect(finish(bad.Bytes())).To(Equal("publisher_invalid_evidence"))
 	})
 	It("rejects commit after strict policy changes", func() {
 		Expect(r.manager.AllowManualFile(ctx, session, v.Handle, v.Digest)).To(Succeed())

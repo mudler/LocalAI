@@ -21,11 +21,20 @@ func (s *Store) LookupPublishers(ctx context.Context, repo string) ([]cosignveri
 	if err != nil {
 		return nil, err
 	}
-	var out []cosignverify.PublisherProfile
+	return snapshotLookup(snap).LookupPublishers(ctx, repo)
+}
+
+type snapshotLookup Snapshot
+
+func (snap snapshotLookup) LookupPublishers(ctx context.Context, _ string) ([]cosignverify.PublisherProfile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// The verifier enforces membership after authentication. Filtering by the
+	// hint here makes a recognized signer out of scope look like an unknown CA.
+	out := make([]cosignverify.PublisherProfile, 0, len(snap.Profiles))
 	for _, p := range snap.Profiles {
-		if slices.Contains(p.Repositories, repo) {
-			out = append(out, cosignverify.PublisherProfile{ID: p.ID, Revision: snap.Revision, Issuer: p.Issuer, Identity: p.Identity, Repositories: p.Repositories, TrustedRootJSON: p.TrustedRoot})
-		}
+		out = append(out, cosignverify.PublisherProfile{ID: p.ID, Revision: snap.Revision, Issuer: p.Issuer, Identity: p.Identity, Repositories: p.Repositories, TrustedRootJSON: p.TrustedRoot})
 	}
 	return out, nil
 }

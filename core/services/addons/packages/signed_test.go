@@ -181,7 +181,7 @@ var _ = Describe("a signed bundle", func() {
 		path := write(desc, sig)
 		refuse(write(desc, signature), nil, "does not establish an OCI repository")
 		other := policyFor(attacker)
-		refuse(path, &other, "signature check")
+		refuse(path, &other, "source signer policy")
 		stage := staged(path, nil)
 		defer inst.Discard(stage)
 		_, e = inst.Commit(ctx, stage)

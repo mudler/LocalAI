@@ -137,9 +137,11 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 			}
 			// No combining successes across trust paths: one private record must
 			// satisfy every policy, including pins already tried on the public path.
-			publisher, e = b.VerifyPublisher(ctx, i.Publishers, pins...)
+			publisher, e = i.checkPublisher(ctx, "local-file", digest.String(), func(lookup cosignverify.PublisherLookup) (*cosignverify.PublisherMatch, error) {
+				return b.VerifyPublisher(ctx, lookup, pins...)
+			})
 			if e != nil {
-				return out, refused("signature check", e)
+				return out, e
 			}
 			break
 		}
