@@ -14,6 +14,23 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
 )
 
+// The caller holds mu. Continuity protects both an installed generation and
+// retained bytes, independently of whether grant or recovery services exist.
+func (m *Manager) checkPublisherContinuity(id string, candidate packages.PackageReceipt) error {
+	st := m.journal.Addons[id]
+	prev, ok := lastReceipt(st)
+	if !candidate.ScopedPublisher() && !prev.ScopedPublisher() {
+		return nil
+	}
+	if candidate.ScopedPublisher() && candidate.PublisherPrincipal() == "" {
+		return &FailureCause{Code: CauseIdentityChanged}
+	}
+	if (st.Installed || !m.emptyAddonData(id)) && (!ok || !prev.SamePublisher(candidate)) {
+		return &FailureCause{Code: CauseIdentityChanged}
+	}
+	return nil
+}
+
 // A publisher match proves provenance, not permission to install. Repeat the
 // owner checks when consuming it, including when no upload is staged on retry.
 func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) error {
@@ -67,6 +84,9 @@ func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOpera
 // A cached receipt is not a stage. Compare it to the sealed receipt under
 // the owner's package root before reusing its verification or starting it.
 func (m *Manager) resumePublisher(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) (func(), error) {
+	if err := m.checkPublisherContinuity(op.Command.AddonID, r); err != nil {
+		return nil, err
+	}
 	if err := m.checkPublisherPublication(ctx, op, r, automatic); err != nil {
 		return nil, err
 	}

@@ -341,15 +341,40 @@ func (i *Installer) Discard(s StagedPackage) error {
 	return nil
 }
 
+// ScopedPublisher includes incomplete receipts so that missing fields cannot
+// silently turn the continuity check into the legacy public/unsigned path.
+func (r PackageReceipt) ScopedPublisher() bool {
+	return r.Publisher != nil || r.Verification == PublisherVerification
+}
+
+// PublisherPrincipal is stable across releases, signatures and unrelated policy
+// revisions. It is empty for incomplete or non-publisher receipts. Never use
+// this as a verification verdict: the candidate still needs a current match.
+func (r PackageReceipt) PublisherPrincipal() string {
+	p := r.Publisher
+	if r.Verification != PublisherVerification || p == nil || p.ProfileID == "" || p.Issuer == "" || p.Identity == "" || p.Repository == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q %q %q %q", p.ProfileID, p.Issuer, p.Identity, p.Repository))))
+}
+
+// SamePublisher compares only publisher continuity. Public and unsigned
+// packages remain subject to their existing identity and source checks.
+func (r PackageReceipt) SamePublisher(next PackageReceipt) bool {
+	if !r.ScopedPublisher() && !next.ScopedPublisher() {
+		return true
+	}
+	key := r.PublisherPrincipal()
+	return key != "" && key == next.PublisherPrincipal()
+}
+
 // SameSigner reports whether next is held to the signer of r: the same label
 // and, when both record it, the same policy. The label alone does not tell a
 // pattern or another issuer apart. A receipt written without the policy has
 // only the label.
 func (r PackageReceipt) SameSigner(next PackageReceipt) bool {
-	if r.Publisher != nil || next.Publisher != nil {
-		if r.Publisher == nil || next.Publisher == nil || r.Publisher.ProfileID != next.Publisher.ProfileID || r.Publisher.Repository != next.Publisher.Repository {
-			return false
-		}
+	if !r.SamePublisher(next) {
+		return false
 	}
 	if r.Signer != next.Signer {
 		return false

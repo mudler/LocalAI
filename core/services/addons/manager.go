@@ -725,7 +725,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			var typed *FailureCause
 			if errors.As(c, &typed) {
-				if typed.Code == CauseRequiredByDeployment || typed.Code == CauseUnsignedNotAcknowledged {
+				if typed.Code == CauseRequiredByDeployment || typed.Code == CauseUnsignedNotAcknowledged || typed.Code == CauseIdentityChanged {
 					op.Status.FailureCode = typed.Code
 					m.journal.Operations[cmd.OperationID] = op
 					if e := m.persist(string(lifecycleFailed)); e != nil {
@@ -854,6 +854,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return fail(e)
 				}
 			}
+			if e := m.checkPublisherContinuity(cmd.AddonID, staged.Receipt()); e != nil {
+				m.DiscardSeed(staged)
+				return fail(e)
+			}
 			if m.breaksRequirement(m.journal.Addons[cmd.AddonID], staged.Receipt()) {
 				if discardErr := m.installer.Discard(staged); discardErr != nil {
 					xlog.Warn("Could not discard refused addon stage", "addon", cmd.AddonID, "error", discardErr)
@@ -962,7 +966,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			if manual != nil {
 				rc := staged.Receipt()
 
-				if !m.emptyManualData(rc.Manifest.ID) || m.catalog.Sources == nil {
+				if !m.emptyAddonData(rc.Manifest.ID) || m.catalog.Sources == nil {
 					return fail(ErrManualReview)
 				}
 				releaseSources, e = m.holdManualPolicy(ctx, actor, manual.review)

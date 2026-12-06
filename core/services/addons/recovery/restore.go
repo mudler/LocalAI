@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 )
 
 // RestoreReceipt is what a restore reports. The warnings are meant to be
@@ -160,13 +162,8 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 		}
 		return RestoreReceipt{}, err
 	}
-	if info.Installed {
-		if m.Package.SourceID != info.Receipt.SourceID || m.Package.Channel != info.Receipt.Channel || m.Package.Verification != info.Receipt.Verification {
-			return RestoreReceipt{}, ErrIdentityChanged
-		}
-		if info.Receipt.Manifest.DataFormat.Max < m.Package.DataFormat {
-			return RestoreReceipt{}, ErrIncompatibleFormat
-		}
+	if err = checkRestoreCompatibility(m.Package, info); err != nil {
+		return RestoreReceipt{}, err
 	}
 	if err = r.checkMapping(ctx, m, mapping); err != nil {
 		return RestoreReceipt{}, err
@@ -541,3 +538,24 @@ func restoreWarnings(rc RestoreReceipt) []string {
 // errCrash is returned by a test seam to stop an operation without running
 // its clean-up, as a process that dies would. It is never produced otherwise.
 var errCrash = errors.New("simulated crash")
+
+// checkRestoreCompatibility checks the recipient before restore writes or stops anything.
+func checkRestoreCompatibility(b PackageFacts, info Info) error {
+	// A restore can supply retained data to a later reinstall even when the
+	// add-on is uninstalled. Require its last receipt in that case too.
+	scoped := b.Verification == packages.PublisherVerification || b.PublisherPrincipal != "" || info.Receipt.ScopedPublisher()
+	if scoped {
+		if b.Verification != packages.PublisherVerification || b.PublisherPrincipal == "" || b.PublisherPrincipal != info.Receipt.PublisherPrincipal() {
+			return ErrIdentityChanged
+		}
+	}
+	if info.Installed || scoped {
+		if b.SourceID != info.Receipt.SourceID || b.Channel != info.Receipt.Channel || b.Verification != info.Receipt.Verification {
+			return ErrIdentityChanged
+		}
+		if info.Receipt.Manifest.DataFormat.Max < b.DataFormat {
+			return ErrIncompatibleFormat
+		}
+	}
+	return nil
+}

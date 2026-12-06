@@ -32,6 +32,9 @@ type PublisherProfile struct {
 	TrustedRootJSON  []byte
 }
 type PublisherMatch struct {
+	// Exact issuer and identity checked against this profile's certificate policy.
+	Issuer         string `json:"issuer,omitempty"`
+	Identity       string `json:"identity,omitempty"`
 	ProfileID      string `json:"profileId"`
 	Revision       uint64 `json:"revision"`
 	Repository     string `json:"repository"`
@@ -178,7 +181,7 @@ func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, a
 				return nil, fmt.Errorf("%w: %w", ErrPublisherSourcePin, err)
 			}
 		}
-		return &PublisherMatch{ProfileID: p.ID, Revision: p.Revision, Repository: repo, Digest: artifact.String(), EvidenceDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw))}, nil
+		return &PublisherMatch{Issuer: p.Issuer, Identity: p.Identity, ProfileID: p.ID, Revision: p.Revision, Repository: repo, Digest: artifact.String(), EvidenceDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw))}, nil
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)

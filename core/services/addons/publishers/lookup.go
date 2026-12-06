@@ -58,7 +58,7 @@ func (s *Store) AcquirePublisher(ctx context.Context, match cosignverify.Publish
 	}
 	if snap.Revision == match.Revision {
 		for _, p := range snap.Profiles {
-			if p.ID == match.ProfileID && slices.Contains(p.Repositories, match.Repository) {
+			if p.ID == match.ProfileID && p.Issuer == match.Issuer && p.Identity == match.Identity && slices.Contains(p.Repositories, match.Repository) {
 				return unlock, nil
 			}
 		}
