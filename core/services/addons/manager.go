@@ -1186,6 +1186,10 @@ func describeCauses(causes []error) string {
 
 // resolveCauseCode is the cause code of a release that could not be resolved.
 func resolveCauseCode(e error) string {
+	var refusal *catalog.IndexPublisherError
+	if errors.As(e, &refusal) {
+		return refusal.Code()
+	}
 	switch {
 	case errors.Is(e, catalog.ErrNotFound):
 		return CauseReleaseNotFound

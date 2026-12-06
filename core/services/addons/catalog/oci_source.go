@@ -167,19 +167,24 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, *cosignveri
 		return body, match, nil
 	}
 
-	var verr *ociindex.VerifyError
-	if errors.As(err, &verr) && errors.Is(verr.Err, cosignverify.ErrPolicyRejected) {
-		// A decision about the artifact, not an outage: an older copy must
-		// not turn a refusal into a silent downgrade.
-		return nil, nil, fmt.Errorf("%w: the library was refused by its signature policy", ErrRefresh)
+	if ctx.Err() != nil {
+		return nil, nil, ctx.Err()
 	}
-	var authErr *credentials.AuthError
-	if errors.As(err, &authErr) {
-		// The detail says whether a rule matched and was refused or no rule
-		// matched. It holds no secret, but the caller only gets
-		// ErrCredential, so the admin finds the detail in the log.
-		xlog.Warn("the registry answered an OCI library read with an authentication error", "source", src.ID, "error", authErr.Error())
+	if indexAuthFailure(err) {
+		var authErr *credentials.AuthError
+		if errors.As(err, &authErr) {
+			xlog.Warn("the registry answered an OCI library read with an authentication error", "source", src.ID, "error", authErr.Error())
+		}
 		return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, ErrCredential)
+	}
+	var verr *ociindex.VerifyError
+	var privateErr *IndexPublisherError
+	if errors.As(err, &privateErr) {
+		if !privateErr.allowPublicCache {
+			return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, privateErr)
+		}
+	} else if errors.As(err, &verr) && errors.Is(verr.Err, cosignverify.ErrPolicyRejected) {
+		return nil, nil, fmt.Errorf("%w: the library was refused by its signature policy", ErrRefresh)
 	}
 
 	// An outage, or a pull that did not yield a usable index (an empty or
@@ -191,6 +196,9 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, *cosignveri
 			xlog.Warn("library could not be refreshed; serving the last good copy", "source", src.ID, "error", err)
 			return stale, nil, nil
 		}
+	}
+	if privateErr != nil {
+		return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, privateErr)
 	}
 	if verr != nil {
 		return nil, nil, fmt.Errorf("%w: the signature of the library could not be checked", ErrRefresh)
