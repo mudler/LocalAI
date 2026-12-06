@@ -696,3 +696,16 @@ operation and the server answers 503. The page then waits longer before each new
 with the time of the next check; **Check now** in the details reads it at once. The Tools
 menu of a chat does the same for the state of the Sandbox: it says that the Sandbox is
 starting and reads its state again by itself, with the same back-off.
+
+### Trusted publishers
+
+Signed-in administrators can open **Add-ons → Host access → Trusted publishers**.
+Import the publisher’s public Sigstore trusted-root file, enter the exact OIDC
+issuer and certificate signer identity, and list one fully qualified OCI
+repository per line. A repository does not include siblings or descendants.
+Review the owner’s SHA-256 fingerprint against one obtained independently
+through an authenticated channel to the publisher. A checksum distributed with
+the file is not independent. Editing the entry requires another review.
+
+Adding a publisher does not install an add-on or grant permissions. Removing
+one withdraws that trust for future verification without uninstalling add-ons.

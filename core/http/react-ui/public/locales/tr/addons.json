@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Güvenilen yayıncılar",
+    "open": "Güvenilen yayıncı ekle",
+    "label": "Görünen ad",
+    "root": "Sigstore genel güven kökü dosyası",
+    "fingerprint": "SHA-256 parmak izi",
+    "issuer": "Tam OIDC düzenleyicisi",
+    "identity": "Sertifikadaki imzalayanın tam kimliği",
+    "repositories": "Tam OCI depo adları (her satıra bir tane)",
+    "independent": "Parmak izini dosyayla birlikte değil, bağımsız ve kimliği doğrulanmış bir kanaldan yayıncıdan alın.",
+    "expected": "Beklenen parmak izi",
+    "mismatch": "Parmak izi eşleşmiyor. Yayıncıya danışın.",
+    "review": "Yayıncıyı incele",
+    "add": "Yayıncı ekle",
+    "success": "Bu depolar için yayıncı eklendi.",
+    "remove": "Yayıncıyı kaldır",
+    "withdraw": "Gelecekte bu depolar için bu yayıncıya güvenilmeyecek. Yüklü eklentiler kaldırılmaz.",
+    "previewFailed": "Yayıncı incelenemedi. Kök dosyasını ve depoları kontrol edin.",
+    "saveFailed": "Yayıncı kaydedilemedi.",
+    "listFailed": "Güvenilen yayıncılar yüklenemedi.",
+    "removeFailed": "Yayıncı kaldırılamadı.",
+    "stale": "Yayıncı ilkesi değişti. Tekrar inceleyin."
+  },
   "actions": {
     "blocked": "Bu eklentide daha önceki bir işlem henüz doğrulanmadı. Önce durumunu kontrol et veya kapat.",
     "checkStatus": "Durumu kontrol et",

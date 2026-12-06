@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Penerbit tepercaya",
+    "open": "Tambahkan penerbit tepercaya",
+    "label": "Nama tampilan",
+    "root": "Berkas akar kepercayaan publik Sigstore",
+    "fingerprint": "Sidik jari SHA-256",
+    "issuer": "Penerbit OIDC persis",
+    "identity": "Identitas persis penanda tangan sertifikat",
+    "repositories": "Repositori OCI persis (satu per baris)",
+    "independent": "Dapatkan sidik jari dari penerbit melalui saluran independen yang terautentikasi, bukan bersama berkas.",
+    "expected": "Sidik jari yang diharapkan",
+    "mismatch": "Sidik jari tidak cocok. Konfirmasikan dengan penerbit.",
+    "review": "Tinjau penerbit",
+    "add": "Tambahkan penerbit",
+    "success": "Penerbit ditambahkan untuk repositori ini.",
+    "remove": "Hapus penerbit",
+    "withdraw": "Penerbit ini tidak lagi dipercaya untuk repositori ini. Pengaya yang sudah terpasang tidak dihapus.",
+    "previewFailed": "Tidak dapat meninjau penerbit. Periksa berkas akar dan repositori.",
+    "saveFailed": "Tidak dapat menyimpan penerbit.",
+    "listFailed": "Tidak dapat memuat penerbit tepercaya.",
+    "removeFailed": "Tidak dapat menghapus penerbit.",
+    "stale": "Kebijakan penerbit berubah. Tinjau kembali."
+  },
   "actions": {
     "blocked": "Aksi sebelumnya pada add-on ini belum dikonfirmasi. Periksa statusnya atau abaikan terlebih dahulu.",
     "checkStatus": "Periksa status",

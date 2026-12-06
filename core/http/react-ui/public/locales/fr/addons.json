@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Éditeurs de confiance",
+    "open": "Ajouter un éditeur de confiance",
+    "label": "Nom affiché",
+    "root": "Fichier public de racine de confiance Sigstore",
+    "fingerprint": "Empreinte SHA-256",
+    "issuer": "Émetteur OIDC exact",
+    "identity": "Identité exacte du signataire du certificat",
+    "repositories": "Dépôts OCI exacts (un par ligne)",
+    "independent": "Obtenez l’empreinte auprès de l’éditeur par un canal authentifié indépendant, et non avec le fichier.",
+    "expected": "Empreinte attendue",
+    "mismatch": "L’empreinte ne correspond pas. Vérifiez-la auprès de l’éditeur.",
+    "review": "Examiner l’éditeur",
+    "add": "Ajouter l’éditeur",
+    "success": "Éditeur ajouté pour ces dépôts.",
+    "remove": "Retirer l’éditeur",
+    "withdraw": "Cet éditeur ne sera plus approuvé pour ces dépôts. Les extensions installées seront conservées.",
+    "previewFailed": "Examen impossible. Vérifiez le fichier de racine et les dépôts.",
+    "saveFailed": "Impossible d’enregistrer l’éditeur.",
+    "listFailed": "Impossible de charger les éditeurs de confiance.",
+    "removeFailed": "Impossible de retirer l’éditeur.",
+    "stale": "La politique des éditeurs a changé. Vérifiez-la à nouveau."
+  },
   "actions": {
     "blocked": "Une action précédente sur ce module n'est pas encore confirmée. Vérifiez son état ou ignorez-la d'abord.",
     "checkStatus": "Vérifier l'état",

@@ -521,3 +521,9 @@
 .ao-op__bar { display: block; flex: 1 1 100%; max-width: 320px; height: 4px; }
 .ao-tile__op { grid-column: 1 / -1; padding: 0 var(--sp-4) 14px calc(var(--sp-4) + 44px + var(--sp-3)); }
 .ao-tile__op:empty { display: none; }
+
+.ao-publisher-form, .ao-publisher-form label { display: grid; gap: .5rem; }
+.ao-publisher-form { max-width: 46rem; gap: 1rem; }
+.ao-publisher-details { overflow-wrap: anywhere; }
+.ao-publisher-details dt { font-weight: 600; }
+.ao-publisher-details dd { margin-inline-start: 1rem; }

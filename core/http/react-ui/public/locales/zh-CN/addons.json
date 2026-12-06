@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "受信任的发布者",
+    "open": "添加受信任的发布者",
+    "label": "显示名称",
+    "root": "Sigstore 公共信任根文件",
+    "fingerprint": "SHA-256 指纹",
+    "issuer": "准确的 OIDC 签发者",
+    "identity": "准确的证书签名者身份",
+    "repositories": "确切的 OCI 仓库（每行一个）",
+    "independent": "通过独立且经过身份验证的渠道向发布者获取指纹，不要使用随文件提供的指纹。",
+    "expected": "预期指纹",
+    "mismatch": "指纹不匹配。请向发布者核实。",
+    "review": "审核发布者",
+    "add": "添加发布者",
+    "success": "已为这些仓库添加发布者。",
+    "remove": "移除发布者",
+    "withdraw": "今后这些仓库将不再信任该发布者。已安装的插件不会被卸载。",
+    "previewFailed": "无法审核发布者。请检查信任根文件和仓库。",
+    "saveFailed": "无法保存发布者。",
+    "listFailed": "无法加载受信任的发布者。",
+    "removeFailed": "无法移除发布者。",
+    "stale": "发布者策略已更改。请重新审核。"
+  },
   "actions": {
     "blocked": "此附加组件上先前的操作尚未确认。请先检查其状态或忽略它。",
     "checkStatus": "检查状态",

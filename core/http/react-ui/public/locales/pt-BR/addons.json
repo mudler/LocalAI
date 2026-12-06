@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Publicadores confiáveis",
+    "open": "Adicionar publicador confiável",
+    "label": "Nome de exibição",
+    "root": "Arquivo público de raiz de confiança do Sigstore",
+    "fingerprint": "Impressão digital SHA-256",
+    "issuer": "Emissor OIDC exato",
+    "identity": "Identidade exata do signatário do certificado",
+    "repositories": "Repositórios OCI exatos (um por linha)",
+    "independent": "Obtenha a impressão digital do publicador por um canal autenticado independente, não junto ao arquivo.",
+    "expected": "Impressão digital esperada",
+    "mismatch": "A impressão digital não corresponde. Verifique com o publicador.",
+    "review": "Revisar publicador",
+    "add": "Adicionar publicador",
+    "success": "Publicador adicionado para estes repositórios.",
+    "remove": "Remover publicador",
+    "withdraw": "A confiança futura nesses repositórios será retirada. Os complementos instalados serão mantidos.",
+    "previewFailed": "Não foi possível revisar o publicador. Confira o arquivo raiz e os repositórios.",
+    "saveFailed": "Não foi possível salvar o publicador.",
+    "listFailed": "Não foi possível carregar os publicadores confiáveis.",
+    "removeFailed": "Não foi possível remover o publicador.",
+    "stale": "A política de publicadores mudou. Revise novamente."
+  },
   "actions": {
     "blocked": "Uma ação anterior neste complemento ainda não foi confirmada. Verifique o estado dela ou descarte-a primeiro.",
     "checkStatus": "Verificar estado",

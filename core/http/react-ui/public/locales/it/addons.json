@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Autori attendibili",
+    "open": "Aggiungi autore attendibile",
+    "label": "Nome visualizzato",
+    "root": "File pubblico della radice di fiducia Sigstore",
+    "fingerprint": "Impronta SHA-256",
+    "issuer": "Emittente OIDC esatto",
+    "identity": "Identità esatta del firmatario del certificato",
+    "repositories": "Repository OCI esatti (uno per riga)",
+    "independent": "Ottieni l’impronta dall’autore tramite un canale autenticato indipendente, non insieme al file.",
+    "expected": "Impronta prevista",
+    "mismatch": "L’impronta non corrisponde. Verificala con l’autore.",
+    "review": "Esamina autore",
+    "add": "Aggiungi autore",
+    "success": "Autore aggiunto per questi repository.",
+    "remove": "Rimuovi autore",
+    "withdraw": "L’autore non sarà più attendibile per questi repository. Le estensioni installate rimarranno installate.",
+    "previewFailed": "Impossibile esaminare l’autore. Controlla il file della radice e i repository.",
+    "saveFailed": "Impossibile salvare l’autore.",
+    "listFailed": "Impossibile caricare gli autori attendibili.",
+    "removeFailed": "Impossibile rimuovere l’autore.",
+    "stale": "I criteri degli autori sono cambiati. Ripeti la verifica."
+  },
   "actions": {
     "blocked": "Un'azione precedente su questo componente non è ancora confermata. Controlla prima il suo stato o ignorala.",
     "checkStatus": "Controlla lo stato",

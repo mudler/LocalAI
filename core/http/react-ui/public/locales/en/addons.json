@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Trusted publishers",
+    "open": "Add trusted publisher",
+    "label": "Display name",
+    "root": "Public Sigstore trusted-root file",
+    "fingerprint": "SHA-256 fingerprint",
+    "issuer": "Exact OIDC issuer",
+    "identity": "Exact certificate signer identity",
+    "repositories": "Exact OCI repositories (one per line)",
+    "independent": "Obtain the fingerprint from the publisher through an independent authenticated channel, not alongside the file.",
+    "expected": "Expected fingerprint",
+    "mismatch": "Fingerprint does not match. Check it with the publisher.",
+    "review": "Review publisher",
+    "add": "Add publisher",
+    "success": "Publisher added for these repositories.",
+    "remove": "Remove publisher",
+    "withdraw": "Removing this publisher withdraws future trust for these repositories. Installed add-ons stay installed.",
+    "previewFailed": "Could not review publisher. Check the trusted-root file and exact scope.",
+    "saveFailed": "Could not save publisher.",
+    "listFailed": "Could not load trusted publishers.",
+    "removeFailed": "Could not remove publisher.",
+    "stale": "Publisher policy changed. Review again."
+  },
   "actions": {
     "blocked": "An earlier action on this add-on is not confirmed yet. Check its status or dismiss it first.",
     "checkStatus": "Check status",

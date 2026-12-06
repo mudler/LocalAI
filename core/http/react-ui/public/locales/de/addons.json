@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Vertrauenswürdige Herausgeber",
+    "open": "Vertrauenswürdigen Herausgeber hinzufügen",
+    "label": "Anzeigename",
+    "root": "Öffentliche Sigstore-Vertrauensstammdatei",
+    "fingerprint": "SHA-256-Fingerabdruck",
+    "issuer": "Exakter OIDC-Aussteller",
+    "identity": "Exakte Identität des Zertifikatssignierers",
+    "repositories": "Exakte OCI-Repositories (eins pro Zeile)",
+    "independent": "Beziehen Sie den Fingerabdruck über einen unabhängigen, authentifizierten Kanal vom Herausgeber, nicht zusammen mit der Datei.",
+    "expected": "Erwarteter Fingerabdruck",
+    "mismatch": "Der Fingerabdruck stimmt nicht überein. Fragen Sie beim Herausgeber nach.",
+    "review": "Herausgeber prüfen",
+    "add": "Herausgeber hinzufügen",
+    "success": "Herausgeber für diese Repositories hinzugefügt.",
+    "remove": "Herausgeber entfernen",
+    "withdraw": "Künftig wird diesem Herausgeber für diese Repositories nicht mehr vertraut. Installierte Add-ons bleiben erhalten.",
+    "previewFailed": "Prüfung fehlgeschlagen. Prüfen Sie die Vertrauensstammdatei und die Repository-Namen.",
+    "saveFailed": "Herausgeber konnte nicht gespeichert werden.",
+    "listFailed": "Vertrauenswürdige Herausgeber konnten nicht geladen werden.",
+    "removeFailed": "Herausgeber konnte nicht entfernt werden.",
+    "stale": "Die Herausgeberrichtlinie hat sich geändert. Prüfen Sie erneut."
+  },
   "actions": {
     "blocked": "Eine frühere Aktion für dieses Add-on ist noch nicht bestätigt. Prüfe zuerst ihren Status oder verwirf sie.",
     "checkStatus": "Status prüfen",

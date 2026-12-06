@@ -1,4 +1,27 @@
 {
+  "publisher": {
+    "title": "Publicadores de confianza",
+    "open": "Añadir publicador de confianza",
+    "label": "Nombre visible",
+    "root": "Archivo público de raíz de confianza de Sigstore",
+    "fingerprint": "Huella SHA-256",
+    "issuer": "Emisor OIDC exacto",
+    "identity": "Identidad exacta del firmante del certificado",
+    "repositories": "Repositorios OCI exactos (uno por línea)",
+    "independent": "Obtenga la huella del publicador por un canal autenticado independiente, no junto al archivo.",
+    "expected": "Huella esperada",
+    "mismatch": "La huella no coincide. Compruébela con el publicador.",
+    "review": "Revisar publicador",
+    "add": "Añadir publicador",
+    "success": "Publicador añadido para estos repositorios.",
+    "remove": "Eliminar publicador",
+    "withdraw": "Se retirará la confianza futura para estos repositorios. No se desinstalarán los complementos.",
+    "previewFailed": "No se pudo revisar el publicador. Compruebe el archivo raíz y los repositorios.",
+    "saveFailed": "No se pudo guardar el publicador.",
+    "listFailed": "No se pudieron cargar los publicadores de confianza.",
+    "removeFailed": "No se pudo eliminar el publicador.",
+    "stale": "La política de publicadores ha cambiado. Revísela de nuevo."
+  },
   "actions": {
     "blocked": "Una acción anterior sobre este complemento aún no está confirmada. Comprueba su estado o descártala primero.",
     "checkStatus": "Comprobar estado",
