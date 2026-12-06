@@ -573,7 +573,7 @@ func TestPublicationRevisionIncludesResolverChanges(t *testing.T) {
 	}
 	release()
 	s.mu.Lock()
-	s.publishReleases(RefreshResult{SourceID: "test"}, nil, IndexResult{})
+	s.publishReleases(RefreshResult{SourceID: "test"}, nil, IndexResult{}, nil)
 	s.mu.Unlock()
 	if release, ok := s.HoldPublication(revision); ok {
 		release()

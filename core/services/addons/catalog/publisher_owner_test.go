@@ -31,7 +31,13 @@ import (
 var _ = DescribeTable("owner publication from a private index", func(privatePackage bool, retry string) {
 	ctx := context.Background()
 	actor := contract.Actor{UserID: "owner", Mode: "named-user"}
-	admin := func(context.Context, contract.Actor) error { return nil }
+	revoked := false
+	admin := func(_ context.Context, a contract.Actor) error {
+		if revoked && a == actor {
+			return addons.ErrForbidden
+		}
+		return nil
+	}
 	srv := httptest.NewServer(registry.New())
 	DeferCleanup(srv.Close)
 	host := strings.TrimPrefix(srv.URL, "http://")
@@ -97,6 +103,43 @@ var _ = DescribeTable("owner publication from a private index", func(privatePack
 	Expect(err).NotTo(HaveOccurred())
 	Expect(preview.PublisherDecision).NotTo(BeEmpty())
 	cmd := addons.LifecycleCommand{Action: "install", OperationID: "install", AddonID: "sample", SourceID: "library", Version: "1.2.3", Approval: &addons.HostApproval{Digest: preview.Digest, PublisherDecision: preview.PublisherDecision}}
+	// Change eligibility after the initial publication check, while the sole
+	// publisher lease is held. Neither an index-only dependency nor a combined
+	// decision may skip the final source and named-caller checks.
+	if retry == "caller" || retry == "source" {
+		acquire := i.AcquirePublisher
+		calls := 0
+		i.AcquirePublisher = func(ctx context.Context, match cosignverify.PublisherMatch) (func(), error) {
+			calls++
+			if calls != 1 {
+				return nil, fmt.Errorf("nested publisher lease")
+			}
+			unlock, e := acquire(ctx, match)
+			if e != nil {
+				return nil, e
+			}
+			if retry == "caller" {
+				revoked = true
+			} else if e = s.SetEnabled("library", false); e != nil {
+				unlock()
+				return nil, e
+			}
+			return unlock, nil
+		}
+		st, e := m.Submit(ctx, actor, cmd)
+		Expect(calls).To(Equal(1))
+		if retry == "caller" {
+			Expect(e).To(MatchError(addons.ErrForbidden))
+			Expect(st.FailureCode).To(Equal("forbidden"))
+		} else {
+			Expect(e).To(MatchError(packages.ErrPublisherPolicy))
+			Expect(st.FailureCode).To(Equal("publisher_policy_changed"))
+		}
+		status, e := m.Status(ctx, "sample")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(status.Installed).To(BeFalse())
+		return
+	}
 	if retry != "" {
 		// Cancel an upgrade at candidate start, after rename. The retry has no
 		// stage: it must use the sealed index match, never just the package signer.
@@ -178,4 +221,4 @@ var _ = DescribeTable("owner publication from a private index", func(privatePack
 	i.AcquirePublisher = acquire
 	_, err = i.HoldPublisher(ctx, disk)
 	Expect(err).To(MatchError(packages.ErrPublisherPolicy))
-}, Entry("public package depends on the index alone", false, ""), Entry("private index and private package share one lease", true, ""), Entry("cold index reverified on retry", false, "current"), Entry("removed index refuses retry", false, "removed"))
+}, Entry("public package depends on the index alone", false, ""), Entry("private index and private package share one lease", true, ""), Entry("caller revoked for index-only", false, "caller"), Entry("caller revoked for combined trust", true, "caller"), Entry("source disabled for index-only", false, "source"), Entry("source disabled for combined trust", true, "source"), Entry("cold index reverified on retry", false, "current"), Entry("removed index refuses retry", false, "removed"))
