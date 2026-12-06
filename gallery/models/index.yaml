@@ -108780,3 +108780,714 @@
         top_p: 1
       template:
         use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-apex
+  name: qwen4-35b-a3b-apex
+  version: 0.0.0-gallery.a4a95430c657
+  description: Qwen4-35B-A3B with APEX-I-Balanced weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+        sha256: 2442fe554c3f0a09dcdb39c84f1d8013623206ed5cd9c617480706be59650792
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+    variants:
+      - model: qwen4-35b-a3b-apex-i-balanced-mtp
+      - model: qwen4-35b-a3b-apex-i-balanced-dflash2
+      - model: qwen4-35b-a3b-apex-i-quality-mtp
+      - model: qwen4-35b-a3b-apex-i-quality-dflash2
+      - model: qwen4-35b-a3b-apex-i-compact-mtp
+      - model: qwen4-35b-a3b-apex-i-compact-dflash2
+      - model: qwen4-35b-a3b-apex-i-mini-mtp
+      - model: qwen4-35b-a3b-apex-i-mini-dflash2
+      - model: qwen4-35b-a3b-apex-i-nano-mtp
+      - model: qwen4-35b-a3b-apex-i-nano-dflash2
+      - model: qwen4-35b-a3b-apex-quality-mtp
+      - model: qwen4-35b-a3b-apex-quality-dflash2
+      - model: qwen4-35b-a3b-apex-balanced-mtp
+      - model: qwen4-35b-a3b-apex-balanced-dflash2
+      - model: qwen4-35b-a3b-apex-compact-mtp
+      - model: qwen4-35b-a3b-apex-compact-dflash2
+- kind: model
+  id: qwen4-35b-a3b-apex-i-balanced-mtp
+  name: qwen4-35b-a3b-apex-i-balanced-mtp
+  version: 0.0.0-gallery.98bab00a2611
+  description: Qwen4-35B-A3B with APEX-I-Balanced weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+        sha256: 2442fe554c3f0a09dcdb39c84f1d8013623206ed5cd9c617480706be59650792
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-balanced-dflash2
+  name: qwen4-35b-a3b-apex-i-balanced-dflash2
+  version: 0.0.0-gallery.2b44e48a7670
+  description: Qwen4-35B-A3B with APEX-I-Balanced weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+        sha256: 2442fe554c3f0a09dcdb39c84f1d8013623206ed5cd9c617480706be59650792
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Balanced.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-quality-mtp
+  name: qwen4-35b-a3b-apex-i-quality-mtp
+  version: 0.0.0-gallery.c576551248f3
+  description: Qwen4-35B-A3B with APEX-I-Quality weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Quality.gguf
+        sha256: 9e69a092e044afaceb7121d71c875c2750b7c48bf6d38b21aebb84cbb4c06638
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Quality.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Quality.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-quality-dflash2
+  name: qwen4-35b-a3b-apex-i-quality-dflash2
+  version: 0.0.0-gallery.d6babddca6e5
+  description: Qwen4-35B-A3B with APEX-I-Quality weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Quality.gguf
+        sha256: 9e69a092e044afaceb7121d71c875c2750b7c48bf6d38b21aebb84cbb4c06638
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Quality.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Quality.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-compact-mtp
+  name: qwen4-35b-a3b-apex-i-compact-mtp
+  version: 0.0.0-gallery.fdc59a46867c
+  description: Qwen4-35B-A3B with APEX-I-Compact weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Compact.gguf
+        sha256: 3f0b60178b50a400e8eae6b46d2aa3149d59f86563cfbf1fe55d9579933e79ff
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Compact.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Compact.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-compact-dflash2
+  name: qwen4-35b-a3b-apex-i-compact-dflash2
+  version: 0.0.0-gallery.ed618a03fbb0
+  description: Qwen4-35B-A3B with APEX-I-Compact weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Compact.gguf
+        sha256: 3f0b60178b50a400e8eae6b46d2aa3149d59f86563cfbf1fe55d9579933e79ff
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Compact.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Compact.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-mini-mtp
+  name: qwen4-35b-a3b-apex-i-mini-mtp
+  version: 0.0.0-gallery.fd86c397697d
+  description: Qwen4-35B-A3B with APEX-I-Mini weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Mini.gguf
+        sha256: d666fd879326b9512a594a19bc757bc6e63b96d9df42e1563b51c660db64b0dd
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Mini.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Mini.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-mini-dflash2
+  name: qwen4-35b-a3b-apex-i-mini-dflash2
+  version: 0.0.0-gallery.8b10efce5fbd
+  description: Qwen4-35B-A3B with APEX-I-Mini weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Mini.gguf
+        sha256: d666fd879326b9512a594a19bc757bc6e63b96d9df42e1563b51c660db64b0dd
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Mini.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Mini.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-nano-mtp
+  name: qwen4-35b-a3b-apex-i-nano-mtp
+  version: 0.0.0-gallery.f368fe45256b
+  description: Qwen4-35B-A3B with APEX-I-Nano weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Nano.gguf
+        sha256: 2522a6002abb32e3bb29ec6b9d7c3301cd8a19f0617869aae941c4db62473f7c
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Nano.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Nano.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-i-nano-dflash2
+  name: qwen4-35b-a3b-apex-i-nano-dflash2
+  version: 0.0.0-gallery.49ab388d42a7
+  description: Qwen4-35B-A3B with APEX-I-Nano weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Nano.gguf
+        sha256: 2522a6002abb32e3bb29ec6b9d7c3301cd8a19f0617869aae941c4db62473f7c
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-I-Nano.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-I-Nano.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-quality-mtp
+  name: qwen4-35b-a3b-apex-quality-mtp
+  version: 0.0.0-gallery.ebbad7e0b311
+  description: Qwen4-35B-A3B with APEX-Quality weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Quality.gguf
+        sha256: 854c75128b32b03f7277e036ecc34d5601b19a60d72895e47bdec20ecc057f0c
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Quality.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Quality.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-quality-dflash2
+  name: qwen4-35b-a3b-apex-quality-dflash2
+  version: 0.0.0-gallery.c6a5dd6f6036
+  description: Qwen4-35B-A3B with APEX-Quality weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Quality.gguf
+        sha256: 854c75128b32b03f7277e036ecc34d5601b19a60d72895e47bdec20ecc057f0c
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Quality.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Quality.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-balanced-mtp
+  name: qwen4-35b-a3b-apex-balanced-mtp
+  version: 0.0.0-gallery.db7c2a2864b9
+  description: Qwen4-35B-A3B with APEX-Balanced weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Balanced.gguf
+        sha256: 980b6883857c807f75e0a51f592769d753c1562f6213449a5a3061f51986d3ea
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Balanced.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Balanced.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-balanced-dflash2
+  name: qwen4-35b-a3b-apex-balanced-dflash2
+  version: 0.0.0-gallery.038b3d86a297
+  description: Qwen4-35B-A3B with APEX-Balanced weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Balanced.gguf
+        sha256: 980b6883857c807f75e0a51f592769d753c1562f6213449a5a3061f51986d3ea
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Balanced.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Balanced.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-compact-mtp
+  name: qwen4-35b-a3b-apex-compact-mtp
+  version: 0.0.0-gallery.e7bfeecdf891
+  description: Qwen4-35B-A3B with APEX-Compact weights and native MTP.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Compact.gguf
+        sha256: 70fb360e7ae0614da3e53ca7cd7474456db085ea16362fa29ea9482c903d1674
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Compact.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+    overrides:
+      backend: llama-cpp
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Compact.gguf
+- kind: model
+  id: qwen4-35b-a3b-apex-compact-dflash2
+  name: qwen4-35b-a3b-apex-compact-dflash2
+  version: 0.0.0-gallery.37a4ab223fdf
+  description: Qwen4-35B-A3B with APEX-Compact weights and DFlash2 with the BF16 drafter.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
+    - https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - gpu
+    - vision
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Compact.gguf
+        sha256: 70fb360e7ae0614da3e53ca7cd7474456db085ea16362fa29ea9482c903d1674
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/Qwen4-35B-A3B-APEX-Compact.gguf
+      - filename: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+        sha256: 2722720cf02dc333ece38cc8fcb6aab2c2897b48abf2707cf528108133493239
+        uri: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF/resolve/96e4516f3ac47fa91326d31bddc4e056f252f296/mmproj-Qwen4-35B-A3B-F16.gguf
+      - filename: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+        sha256: 33a8191b14f7c9160c94246b6c59203a2974bfc91dd64c3eb282af656e614603
+        uri: https://huggingface.co/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/resolve/b30ca2cf385f3b8d7f29cdbe002c0b639cd6ec14/dflash2-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF/dflash2-Qwen4-35B-A3B-BF16.gguf
+      known_usecases:
+        - chat
+        - vision
+      mmproj: llama-cpp/mmproj/mudler/Qwen4-35B-A3B-APEX-GGUF/mmproj-Qwen4-35B-A3B-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash2
+        - draft_max:7
+      parameters:
+        model: llama-cpp/models/mudler/Qwen4-35B-A3B-APEX-GGUF/Qwen4-35B-A3B-APEX-Compact.gguf
