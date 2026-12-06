@@ -1543,7 +1543,30 @@
       "the Docker Hub names",
       "an equivalent URL",
       "an escaped path",
-      "cannot take the address of a removed library"
+      "cannot take the address of a removed library",
+      "requires a fresh verified digest and a populated index for readiness",
+      "authenticates registry reads, pins the library independently, and withdraws cached rows on a policy change",
+      "independent private verification succeeds during a public outage",
+      "public outage, no applicable private trust",
+      "both unavailable, public cache",
+      "public refused and policy unavailable",
+      "public refused and signer unknown",
+      "applicable source pin refused",
+      "invalid private evidence",
+      "private scope refused",
+      "no reusable public bytes",
+      "private rows cannot cover an outage",
+      "registry denies verifier access",
+      "add-ons and backends under independent public trust",
+      "only add-ons from private trust",
+      "caller revoked for combined trust",
+      "caller revoked for index-only",
+      "cold index reverified on retry",
+      "private index and private package share one lease",
+      "public package depends on the index alone",
+      "removed index refuses retry",
+      "source disabled for combined trust",
+      "source disabled for index-only"
     ],
     "report": ".cache/addons/logs/catalog.json"
   },
@@ -1681,7 +1704,6 @@
           "issuer",
           "issuer",
           "identity pattern",
-          "identity pattern",
           "identity",
           "identity",
           "source repository",
@@ -1733,7 +1755,11 @@
           "leaves a library the host has to that library's policy",
           "writes the descriptor claims into the receipt only as listed",
           "cleans an unpublished read-only tree on commit error",
-          "keeps a manual review bound to the whole zip and outside publisher trust"
+          "keeps a manual review bound to the whole zip and outside publisher trust",
+          "stages private OCI and detached proofs but cannot publish under stale policy",
+          "checks the caller in the certificate against the signed-file preview policy",
+          "binds a deployment grant to the complete caller policy",
+          "identity pattern without caller"
         ]
       },
       {
@@ -2019,7 +2045,32 @@
       "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
       "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
       "deletes at reconcile the records of add-ons that are not installed",
-      "does not report a failed completion write as success, then reads the reconciled operation"
+      "does not report a failed completion write as success, then reads the reconciled operation",
+      "does not run a queued publisher approval when the digest now stages without that publisher",
+      "installs with a scoped receipt and preserves the generation after removal and restart",
+      "profile covers only a sibling",
+      "same layout signed only over the digest",
+      "rejects a pending review after replacement with the same root and scope",
+      "refuses the reviewed command after removal",
+      "ordinary caller revocation",
+      "ordinary source edit",
+      "recovery caller revocation",
+      "recovery source edit",
+      "ordinary install",
+      "upgrade with retained data",
+      "publisher removed",
+      "publisher removed",
+      "still authorized",
+      "admin lost access",
+      "current reviewed work",
+      "library changed",
+      "sealed receipt differs",
+      "refuses publication when removal wins after install has staged verified bytes",
+      "known source: replacement profile",
+      "known source: sibling in same profile",
+      "known source: new release by same principal",
+      "retained data: replacement profile",
+      "retained data: same principal"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2650,7 +2701,8 @@
           "reach a frontend with the list",
           "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
-          "shares custom sandbox profiles between frontends through the owner"
+          "shares custom sandbox profiles between frontends through the owner",
+          "checks the signed named actor at the owner and commits only reviewed scope"
         ]
       },
       {
@@ -2910,7 +2962,8 @@
           "an API key on a delete",
           "a cross-site delete",
           "answers 503 when the owner cannot say what the add-on asks for",
-          "reads the durable result after a lost commit reply and restart"
+          "reads the durable result after a lost commit reply and restart",
+          "returns a bounded publisher refusal without the underlying verifier text"
         ]
       },
       {
@@ -4097,7 +4150,8 @@
           "an API key on a delete",
           "a cross-site delete",
           "answers 503 when the owner cannot say what the add-on asks for",
-          "reads the durable result after a lost commit reply and restart"
+          "reads the durable result after a lost commit reply and restart",
+          "returns a bounded publisher refusal without the underlying verifier text"
         ]
       },
       {
@@ -4515,7 +4569,8 @@
           "reach a frontend with the list",
           "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
-          "shares custom sandbox profiles between frontends through the owner"
+          "shares custom sandbox profiles between frontends through the owner",
+          "checks the signed named actor at the owner and commits only reviewed scope"
         ]
       },
       {
@@ -4775,7 +4830,8 @@
           "an API key on a delete",
           "a cross-site delete",
           "answers 503 when the owner cannot say what the add-on asks for",
-          "reads the durable result after a lost commit reply and restart"
+          "reads the durable result after a lost commit reply and restart",
+          "returns a bounded publisher refusal without the underlying verifier text"
         ]
       }
     ]
@@ -5123,7 +5179,32 @@
           "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
           "deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot",
           "deletes at reconcile the records of add-ons that are not installed",
-          "does not report a failed completion write as success, then reads the reconciled operation"
+          "does not report a failed completion write as success, then reads the reconciled operation",
+          "known source: replacement profile",
+          "known source: sibling in same profile",
+          "known source: new release by same principal",
+          "retained data: replacement profile",
+          "retained data: same principal",
+          "installs with a scoped receipt and preserves the generation after removal and restart",
+          "profile covers only a sibling",
+          "same layout signed only over the digest",
+          "rejects a pending review after replacement with the same root and scope",
+          "refuses the reviewed command after removal",
+          "ordinary caller revocation",
+          "ordinary source edit",
+          "recovery caller revocation",
+          "recovery source edit",
+          "ordinary install",
+          "upgrade with retained data",
+          "publisher removed",
+          "publisher removed",
+          "still authorized",
+          "admin lost access",
+          "current reviewed work",
+          "library changed",
+          "sealed receipt differs",
+          "refuses publication when removal wins after install has staged verified bytes",
+          "does not run a queued publisher approval when the digest now stages without that publisher"
         ]
       },
       {
@@ -5552,7 +5633,8 @@
           "an API key on a delete",
           "a cross-site delete",
           "answers 503 when the owner cannot say what the add-on asks for",
-          "reads the durable result after a lost commit reply and restart"
+          "reads the durable result after a lost commit reply and restart",
+          "returns a bounded publisher refusal without the underlying verifier text"
         ]
       }
     ]
@@ -7886,7 +7968,8 @@
       "gives a message on a kind without buttons a reply code, and none with buttons",
       "removes the actions of a message the connection did not take",
       "runs the chosen model as the owner, with tools and structured output",
-      "bounds the background calls of one add-on"
+      "bounds the background calls of one add-on",
+      "runs only on opt-in for the committed package and its present granted hosts"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
