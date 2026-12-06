@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+package addons
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"path/filepath"
+	"strings"
+
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/pkg/addons/zipformat"
+)
+
+// A publisher match proves provenance, not permission to install. Repeat the
+// owner checks when consuming it, including when no upload is staged on retry.
+func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) error {
+	if r.Publisher == nil && r.Verification != packages.PublisherVerification {
+		return nil
+	}
+	cmd := op.Command
+	if !automatic && (m.admin == nil || m.admin(ctx, op.Actor) != nil) {
+		return ErrForbidden
+	}
+	if cmd.SourceID == zipformat.SourceID && (cmd.Approval == nil || m.grantsLocked.Load()) {
+		return ErrForbidden
+	}
+	if r.Manifest.ID != cmd.AddonID || (cmd.CandidateDigest != "" && r.Digest != cmd.CandidateDigest) || (cmd.Approval != nil && !approvalMatches(*cmd.Approval, r)) || m.breaksRequirement(m.journal.Addons[cmd.AddonID], r) {
+		return packages.ErrPublisherPolicy
+	}
+	s := m.catalog.Sources
+	if s == nil || r.Policy == nil || !r.Policy.RequireSignature {
+		return packages.ErrPublisherPolicy
+	}
+	src, known := s.Configured(r.SourceID)
+	if known {
+		if !src.Enabled || src.Suspended || !src.SameLibrary(catalog.Source{URL: r.SourceURL, Policy: *r.Policy}) {
+			return packages.ErrPublisherPolicy
+		}
+	} else if cmd.SourceID != zipformat.SourceID || !r.NewPublisherLibrary || s.Removed(r.SourceID) || s.URLInUse(r.SourceURL) {
+		return packages.ErrPublisherPolicy
+	}
+	if cmd.SourceID != zipformat.SourceID {
+		rel, err := m.catalog.Resolve(ctx, r.SourceID, r.Manifest.ID, r.Selection)
+		if err != nil || rel.Artifact != r.Reference || rel.Policy != *r.Policy || rel.Requires.FeatureLevel > m.installer.Host.EffectiveFeatureLevel() {
+			return packages.ErrPublisherPolicy
+		}
+		pin, err := catalog.Pin(ctx, rel, m.installer.Lookup)
+		if err != nil || pin.Digest != r.Digest {
+			return packages.ErrPublisherPolicy
+		}
+	}
+	return nil
+}
+
+// A cached receipt is not a stage. Compare it to the sealed receipt under
+// the owner's package root before reusing its verification or starting it.
+func (m *Manager) resumePublisher(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) (func(), error) {
+	if err := m.checkPublisherPublication(ctx, op, r, automatic); err != nil {
+		return nil, err
+	}
+	if err := m.admit(r); err != nil {
+		return nil, err
+	}
+	rootPath, err := filepath.Abs(m.installer.Root)
+	if err != nil || filepath.Dir(r.Directory) != rootPath || !strings.HasPrefix(filepath.Base(r.Directory), "package-stage-") {
+		return nil, packages.ErrPackage
+	}
+	root, err := openPackageRoot(r.Directory)
+	if err != nil {
+		return nil, packages.ErrPackage
+	}
+	defer root.Close()
+	info, err := root.Lstat("receipt.json")
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, packages.ErrPackage
+	}
+	raw, err := fs.ReadFile(root.FS(), "receipt.json")
+	want, _, encErr := packages.EncodeReceipt(r)
+	if err != nil || encErr != nil || !bytes.Equal(raw, want) {
+		return nil, packages.ErrPackage
+	}
+	return m.installer.HoldPublisher(ctx, r)
+}

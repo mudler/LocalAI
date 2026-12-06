@@ -35,6 +35,8 @@ type managerHost struct {
 	publish func(ctx context.Context, receipt packages.PackageReceipt, number uint64) error
 	// operationID and identity are those of the upgrade, when there is one.
 	operationID, identity string
+	beforeCommit          func(packages.PackageReceipt) error
+	publisherRelease      func()
 }
 
 func (h *managerHost) lock() func() {
@@ -138,7 +140,15 @@ func (h *managerHost) Commit(ctx context.Context, candidate recovery.Candidate) 
 	if e := m.admit(staged.Receipt()); e != nil {
 		return packages.PackageReceipt{}, e
 	}
-	receipt, e := m.installer.Commit(ctx, staged)
+	if h.beforeCommit != nil {
+		if err := h.beforeCommit(staged.Receipt()); err != nil {
+			return packages.PackageReceipt{}, err
+		}
+	} else if staged.Receipt().Publisher != nil {
+		return packages.PackageReceipt{}, ErrForbidden
+	}
+	receipt, release, e := m.installer.CommitForPublication(ctx, staged)
+	h.publisherRelease = release
 	if e != nil {
 		return packages.PackageReceipt{}, e
 	}
@@ -212,11 +222,17 @@ func (m *Manager) reconcileData(ctx context.Context) {
 // recovery package. The caller holds the lock. The generation is published
 // with the journal ordering of a plain upgrade, from inside the recovery
 // sequence, once the candidate has migrated the data and is healthy.
-func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand, op journalOperation, next *Status, staged packages.StagedPackage, fail func(...error) (OperationStatus, error)) (OperationStatus, error) {
+func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand, op journalOperation, next *Status, staged packages.StagedPackage, automatic bool, fail func(...error) (OperationStatus, error)) (OperationStatus, error) {
 	var result OperationStatus
 	var applyErr error
 	applied := false
 	host := &managerHost{m: m, locked: true, operationID: cmd.OperationID, identity: next.Identity}
+	host.beforeCommit = func(r packages.PackageReceipt) error { return m.checkPublisherPublication(ctx, op, r, automatic) }
+	defer func() {
+		if host.publisherRelease != nil {
+			host.publisherRelease()
+		}
+	}()
 	host.publish = func(_ context.Context, receipt packages.PackageReceipt, number uint64) error {
 		if number != next.Generation+1 {
 			return ErrConflict

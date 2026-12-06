@@ -4,18 +4,25 @@
 package addons
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/publishers"
+	"github.com/mudler/LocalAI/core/services/addons/recovery"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
 	"github.com/mudler/LocalAI/pkg/addons/bundle"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/LocalAI/tests/addons/fixtures/bundles"
 	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
 	. "github.com/onsi/ginkgo/v2"
@@ -28,6 +35,7 @@ var _ = Describe("trusted publisher file acceptance", func() {
 	var draft publishers.Draft
 	var m *Manager
 	var start func()
+	var sign func(string)
 	BeforeEach(func() {
 		manifest, err := os.ReadFile("../../../tests/addons/fixtures/packages/manifest.json")
 		Expect(err).NotTo(HaveOccurred())
@@ -49,7 +57,11 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		dir := GinkgoT().TempDir()
 		bound = filepath.Join(dir, "renamed.zip")
 		digestOnly = filepath.Join(dir, "digest-only.zip")
-		Expect(bundles.WritePublisherPair(ctx, bound, digestOnly, repo, bundles.Bundle{Authority: private, Signer: draft.Identity, Issuer: draft.Issuer, AddonID: "sample", Version: "1.2.3", Library: bundle.Library{ID: "fixture", URL: "https://registry.example/index.yaml"}, Files: map[string][]byte{"manifest.json": manifest, "bin/sample": []byte("#!/bin/sh\nexit 0\n")}})).To(Succeed())
+		sign = func(version string) {
+			GinkgoHelper()
+			Expect(bundles.WritePublisherPair(ctx, bound, digestOnly, repo, bundles.Bundle{Authority: private, Signer: draft.Identity, Issuer: draft.Issuer, AddonID: "sample", Version: version, Library: bundle.Library{ID: "fixture", URL: "https://registry.example/index.yaml"}, Files: map[string][]byte{"manifest.json": bytes.Replace(manifest, []byte("1.2.3"), []byte(version), 1), "bin/sample": []byte("#!/bin/sh\nexit 0\n")}})).To(Succeed())
+		}
+		sign("1.2.3")
 	})
 	enroll := func() publishers.Review {
 		GinkgoHelper()
@@ -166,6 +178,139 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		Expect(err).To(MatchError(ErrOperationFailed))
 		notInstalled()
 	})
+	DescribeTable("holds the owner lease after rename until durable publication", func(withRecovery bool) {
+		saved := enroll()
+		cmd := preview()
+		if withRecovery {
+			_, err := m.Submit(ctx, actor, cmd)
+			Expect(err).NotTo(HaveOccurred())
+			sign("1.2.4")
+			cmd = preview()
+			cmd.Action = "upgrade"
+			cmd.OperationID = "publisher-upgrade"
+			dir := filepath.Join(m.config.Root, "data", "sample")
+			Expect(os.MkdirAll(dir, 0700)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(dir, "retained"), []byte("sample data"), 0600)).To(Succeed())
+			rec, err := recovery.New(recovery.Config{Root: m.config.Root, Host: m.RecoveryHost(), Policy: &upgradePolicy{}, Admin: admin})
+			Expect(err).NotTo(HaveOccurred())
+			m.SetRecovery(rec)
+		}
+		// Observe the real lease (not a fake mutex). This makes early release a
+		// deterministic failure even when the writer goroutine is scheduled late.
+		acquire := m.installer.AcquirePublisher
+		var held atomic.Bool
+		m.installer.AcquirePublisher = func(ctx context.Context, match cosignverify.PublisherMatch) (func(), error) {
+			release, err := acquire(ctx, match)
+			if err != nil {
+				return nil, err
+			}
+			held.Store(true)
+			return func() { held.Store(false); release() }, nil
+		}
+		entered, attempt := make(chan struct{}), make(chan struct{})
+		removed := make(chan error, 1)
+		run, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		go func() {
+			select {
+			case <-entered:
+			case <-run.Done():
+				return
+			}
+			close(attempt)
+			_, err := m.PublisherStore().Remove(actor.UserID, saved.Publisher.ID, saved.Revision)
+			removed <- err
+		}()
+		m.boundary = func(phase string) error {
+			switch phase {
+			case "published":
+				close(entered)
+				<-attempt
+				fallthrough
+			case string(lifecyclePrepared), string(lifecycleApplied), string(lifecycleCompleted):
+				if !held.Load() {
+					return fmt.Errorf("publisher lease released before %s", phase)
+				}
+			}
+			return nil
+		}
+		st, err := m.Submit(run, actor, cmd)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(st.Phase).To(Equal(string(lifecycleCompleted)))
+		Eventually(removed).Should(Receive(BeNil()))
+		Expect(held.Load()).To(BeFalse())
+	}, Entry("ordinary install", false), Entry("upgrade with retained data", true))
+	DescribeTable("rechecks the sealed generation on a canceled upgrade retry", func(revoke bool) {
+		saved := enroll()
+		_, err := m.Submit(ctx, actor, preview())
+		Expect(err).NotTo(HaveOccurred())
+		sign("1.2.4")
+		cmd := preview()
+		cmd.Action = "upgrade"
+		cmd.OperationID = "resume-upgrade"
+		run, cancel := context.WithCancel(ctx)
+		defer cancel()
+		run = WithInstallProgress(run, func(p InstallProgress) {
+			if p.Phase == InstallPhaseStarting {
+				cancel()
+			}
+		})
+		_, err = m.Submit(run, actor, cmd)
+		Expect(err).To(MatchError(context.Canceled))
+		Expect(m.canceled).To(HaveKey(cmd.OperationID))
+		if revoke {
+			remove(saved)
+		}
+		_, err = m.Submit(ctx, actor, cmd)
+		if revoke {
+			Expect(err).To(MatchError(packages.ErrPublisherPolicy))
+		} else {
+			Expect(err).NotTo(HaveOccurred())
+		}
+		st, err := m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		if revoke {
+			Expect(st.Generation).To(Equal(uint64(1)))
+		} else {
+			Expect(st.Generation).To(Equal(uint64(2)))
+		}
+	}, Entry("still authorized", false), Entry("publisher removed", true))
+	DescribeTable("revalidates prepared publisher work after a restart", func(change string) {
+		saved := enroll()
+		cmd := preview()
+		crash := errors.New("interrupt after preparing")
+		m.boundary = func(phase string) error {
+			if phase == string(lifecyclePrepared) {
+				return crash
+			}
+			return nil
+		}
+		_, err := m.Submit(ctx, actor, cmd)
+		Expect(err).To(MatchError(crash))
+		Expect(m.Close()).To(Succeed())
+		start()
+		switch change {
+		case "remove":
+			remove(saved)
+		case "caller":
+			m.admin = func(context.Context, contract.Actor) error { return ErrForbidden }
+		case "source":
+			Expect(m.catalog.Sources.Save(ctx, actor, catalog.Source{ID: "fixture", Name: "different library", URL: "https://other.invalid/index.yaml", Enabled: true})).To(Succeed())
+		case "receipt":
+			r, _ := currentReceipt(*m.journal.Operations[cmd.OperationID].Next)
+			path := filepath.Join(r.Directory, "receipt.json")
+			Expect(os.Chmod(path, 0600)).To(Succeed())
+			Expect(os.WriteFile(path, []byte("{}"), 0600)).To(Succeed())
+		}
+		Expect(m.Reconcile(ctx)).To(Succeed())
+		st, err := m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(st.Installed).To(Equal(change == "none"))
+		if change != "none" {
+			Expect(st.Generations).To(BeEmpty())
+			Expect(m.journal.Operations[cmd.OperationID].Status.Phase).To(Equal(string(lifecycleFailed)))
+		}
+	}, Entry("current reviewed work", "none"), Entry("publisher removed", "remove"), Entry("admin lost access", "caller"), Entry("library changed", "source"), Entry("sealed receipt differs", "receipt"))
 	It("refuses publication when removal wins after install has staged verified bytes", func() {
 		saved := enroll()
 		cmd := preview()
@@ -193,7 +338,8 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		}
 		remove(saved)
 		close(resume)
-		Eventually(done).Should(Receive(MatchError(ErrOperationFailed)))
+		Eventually(done).Should(Receive(MatchError(packages.ErrPublisherPolicy)))
+		Expect(m.journal.Operations[cmd.OperationID].Status.FailureCode).To(Equal("publisher_policy_changed"))
 		notInstalled()
 	})
 })

@@ -301,6 +301,6 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 	}
 	library := catalog.Source{ID: d.Library.ID, Name: d.Library.ID, URL: d.Library.URL, Enabled: true, Policy: b.verified}
 	return StagedPackage{&stagedState{owner: i, dir: dir, unknownSource: b.unknownSource, library: library, receipt: PackageReceipt{
-		PublisherFilePolicy: filePolicy, Publisher: b.publisher, Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
+		NewPublisherLibrary: b.publisher != nil && b.unknownSource, PublisherFilePolicy: filePolicy, Publisher: b.publisher, Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
 		Reference: d.Reference, Verification: verification, Signer: signer, Policy: &b.held, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }

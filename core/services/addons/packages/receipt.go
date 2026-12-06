@@ -52,7 +52,9 @@ type PackageIcon struct {
 type PackageReceipt struct {
 	// PublisherFilePolicy binds the additional bundle/deployment signer pin. Policy
 	// holds the configured source policy, or the bundle pin for an unknown source.
-	PublisherFilePolicy string                       `json:"publisherFilePolicy,omitempty"`
+	PublisherFilePolicy string `json:"publisherFilePolicy,omitempty"`
+	// NewPublisherLibrary distinguishes a detached file introducing a library from a removed source.
+	NewPublisherLibrary bool                         `json:"newPublisherLibrary,omitempty"`
 	Publisher           *cosignverify.PublisherMatch `json:"publisher,omitempty"`
 	ManualApproval      *ManualApproval              `json:"manualApproval,omitempty"`
 	Digest              string                       `json:"digest"`
@@ -162,7 +164,47 @@ func EncodeReceipt(r PackageReceipt) ([]byte, PackageReceipt, error) {
 }
 
 func (i *Installer) Commit(ctx context.Context, s StagedPackage) (PackageReceipt, error) {
-	return i.commit(ctx, s, nil)
+	r, release, err := i.CommitForPublication(ctx, s)
+	if release != nil {
+		release()
+	}
+	return r, err
+}
+
+// CommitForPublication transfers the publisher lease to the owner on success.
+// Keep it through the generation journal and candidate start, not just rename.
+// Public packages return a nil release. Failure leaves no lease with the caller.
+func (i *Installer) CommitForPublication(ctx context.Context, s StagedPackage) (PackageReceipt, func(), error) {
+	release, err := i.HoldPublisher(ctx, s.Receipt())
+	if err != nil {
+		return PackageReceipt{}, nil, err
+	}
+	r, err := i.commit(ctx, s, nil)
+	if err != nil && release != nil {
+		release()
+		release = nil
+	}
+	return r, release, err
+}
+
+var ErrPublisherPolicy = errors.New("publisher policy changed; review again")
+
+// HoldPublisher reacquires authority for an unpublished generation on resume.
+func (i *Installer) HoldPublisher(ctx context.Context, r PackageReceipt) (func(), error) {
+	if r.Publisher == nil && r.Verification != PublisherVerification {
+		return nil, nil
+	}
+	if r.Publisher == nil || r.Verification != PublisherVerification || r.Publisher.Digest != r.Digest || i.AcquirePublisher == nil {
+		return nil, fmt.Errorf("%w: policy unavailable", ErrPublisherPolicy)
+	}
+	release, err := i.AcquirePublisher(ctx, *r.Publisher)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrPublisherPolicy, err)
+	}
+	if release == nil {
+		return nil, fmt.Errorf("%w: policy unavailable", ErrPublisherPolicy)
+	}
+	return release, nil
 }
 
 // CommitManual publishes only a freshly staged manual file with the exact
@@ -197,19 +239,6 @@ func (i *Installer) commit(ctx context.Context, s StagedPackage, a *ManualApprov
 		return PackageReceipt{}, ErrPackage
 	}
 	receipt := st.receipt
-	if receipt.Publisher != nil {
-		if i.AcquirePublisher == nil {
-			return PackageReceipt{}, refused("publisher policy unavailable", nil)
-		}
-		release, err := i.AcquirePublisher(ctx, *receipt.Publisher)
-		if err != nil {
-			return PackageReceipt{}, refused("publisher policy changed. Review again", err)
-		}
-		if release == nil {
-			return PackageReceipt{}, refused("publisher policy unavailable", nil)
-		}
-		defer release()
-	}
 	if (receipt.Verification == ManualVerification) != (a != nil) {
 		return PackageReceipt{}, ErrPackage
 	}

@@ -673,6 +673,12 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			if errors.Is(c, context.Canceled) || errors.Is(c, context.DeadlineExceeded) {
 				op.Status.FailureCode = "interrupted"
 			}
+			if errors.Is(c, packages.ErrPublisherPolicy) {
+				op.Status.FailureCode = "publisher_policy_changed"
+			}
+			if errors.Is(c, ErrForbidden) {
+				op.Status.FailureCode = "forbidden"
+			}
 			if errors.Is(c, recovery.ErrNeedsRecovery) {
 				op.Status.FailureCode = "recovery_required"
 			}
@@ -685,6 +691,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			var refusal *contract.SDKRefusal
 			if errors.As(c, &refusal) {
 				return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, refusal)
+			}
+			if errors.Is(c, packages.ErrPublisherPolicy) || errors.Is(c, ErrForbidden) {
+				return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, c)
 			}
 			if errors.Is(c, packages.ErrPackage) {
 				// The package is not what its library entry says. The text of
@@ -742,8 +751,23 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	manual, _ := ctx.Value(manualCommitKey{}).(*manualCommit)
 	switch cmd.Action {
 	case "install", "upgrade":
+		automatic := owner && !op.Async && actor == AutoUpgradeActor
+		var publisherRelease func()
+		defer func() {
+			if publisherRelease != nil {
+				publisherRelease()
+			}
+		}()
 		receipt, published := m.canceled[cmd.OperationID]
 		delete(m.canceled, cmd.OperationID)
+		if published && (receipt.Publisher != nil || receipt.Verification == packages.PublisherVerification) {
+			defer m.endGrants(cmd.OperationID, cmd.AddonID)
+			var err error
+			publisherRelease, err = m.resumePublisher(ctx, op, receipt, automatic)
+			if err != nil {
+				return fail(err)
+			}
+		}
 		if !published {
 			// Resolving a release and staging a package fetch and verify over
 			// the network and the disk. They touch neither the journal nor
@@ -920,7 +944,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 						}
 					}
 					digest := staged.Receipt().Digest
-					result, e := m.upgradeWithRecovery(ctx, cmd, op, &next, staged, fail)
+					result, e := m.upgradeWithRecovery(ctx, cmd, op, &next, staged, automatic, fail)
 					if cur, ok := currentReceipt(m.journal.Addons[cmd.AddonID]); fromFile && ok && cur.Digest == digest {
 						m.addFileLibrary(fileStage)
 						m.dropUpload(actor, cmd.Version)
@@ -946,9 +970,17 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				receipt, e = m.installer.CommitManual(ctx, staged, audit)
 				op.ManualApproval = &audit
 			} else {
-				receipt, e = m.installer.Commit(ctx, staged)
+				if e = m.checkPublisherPublication(ctx, op, staged.Receipt(), automatic); e != nil {
+					_ = m.installer.Discard(staged)
+					return fail(e)
+				}
+				receipt, publisherRelease, e = m.installer.CommitForPublication(ctx, staged)
 			}
 			if e != nil {
+				if errors.Is(e, packages.ErrPublisherPolicy) {
+					_ = m.installer.Discard(staged)
+					return fail(e)
+				}
 				return fail(&FailureCause{Code: CauseInstallStorage, detail: fmt.Errorf("commit: %w", e)})
 			}
 			// Installer publication alone is not a power-loss durability promise. Flush
@@ -1029,8 +1061,8 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	if e := m.persist(string(lifecyclePrepared)); e != nil {
 		return op.Status, e
 	}
-	// Prepared commits the decision: reconciliation must finish this exact
-	// generation. After this point a source change is a later operation.
+	// Prepared pins the exact generation. A publisher-backed operation must
+	// reacquire authority if interrupted before apply.
 	if releaseSources != nil {
 		releaseSources()
 		releaseSources = nil
@@ -1208,6 +1240,15 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	// opMu serializes publication, so at most one generation could have been
+	// prepared but not applied before interruption. Never acquire a second
+	// reader while a writer may be waiting for this recovery to finish.
+	var recoveredRelease func()
+	defer func() {
+		if recoveredRelease != nil {
+			recoveredRelease()
+		}
+	}()
 	for id, op := range m.journal.Operations {
 		if e := ctx.Err(); e != nil {
 			return e
@@ -1223,6 +1264,37 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 		case lifecyclePrepared, lifecycleApplied:
 			if op.Next == nil {
 				return ErrConfiguration
+			}
+			// Applied is already a durable installation. Removal does not
+			// uninstall it. Only prepared work still needs publication authority.
+			if op.Status.Phase == string(lifecyclePrepared) && (op.Command.Action == "install" || op.Command.Action == "upgrade") {
+				r, ok := currentReceipt(*op.Next)
+				if !ok {
+					return ErrConfiguration
+				}
+				if r.Publisher != nil || r.Verification == packages.PublisherVerification {
+					if recoveredRelease != nil {
+						return ErrConfiguration
+					}
+					recoveredRelease, e = m.resumePublisher(ctx, op, r, !op.Async && op.Actor == AutoUpgradeActor)
+					if e != nil {
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
+						op.Next = nil
+						op.FixedSources = nil
+						op.Status.Phase = string(lifecycleFailed)
+						op.Status.FailureCode = "publisher_policy_changed"
+						if errors.Is(e, ErrForbidden) {
+							op.Status.FailureCode = "forbidden"
+						}
+						m.journal.Operations[id] = op
+						if err := m.persist(string(lifecycleFailed)); err != nil {
+							return err
+						}
+						continue
+					}
+				}
 			}
 			if _, e := m.apply(op); e != nil && !errors.Is(e, ErrOperationFailed) {
 				return e
@@ -1347,6 +1419,9 @@ func (m *Manager) StartFailure(id string) string {
 // the add-on stopped on a generation that never ran. Without a running
 // instance there is nothing to replace and nothing to prove here.
 func (m *Manager) startCandidate(ctx context.Context, id string, prev Status, receipt packages.PackageReceipt, number uint64) error {
+	if receipt.Publisher != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if e := m.admit(receipt); e != nil {
 		return e
 	}
