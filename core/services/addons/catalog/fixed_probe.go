@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/LocalAI/pkg/oci/ociindex"
 )
 
@@ -122,9 +123,17 @@ func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery fu
 		opts.MaxLayers = 512
 		opts.MaxBytes = 64 << 20
 	}
+	var match *cosignverify.PublisherMatch
+	opts.Keep = func() bool { return match == nil }
 	var digest string
 	opts.Verify = func(ctx context.Context, ref string) error {
-		if err := verifyLibraryArtifact(ctx, e.Policy, ref, s.signatureTrust); err != nil {
+		var err error
+		if e.Kind == KindAddon {
+			match, err = s.verifyIndex(ctx, s.sources[e.ID], ref)
+		} else {
+			err = verifyLibraryArtifact(ctx, e.Policy, ref, s.signatureTrust)
+		}
+		if err != nil {
 			return err
 		}
 		_, digest, _ = strings.Cut(ref, "@")
@@ -137,12 +146,18 @@ func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery fu
 	if e.Kind == KindAddon {
 		// Fetch can return verified bytes even when disk cache publication failed.
 		// Do not announce readiness if a subsequent refresh could restore older bytes.
-		disk, err := os.ReadFile(filepath.Join(opts.CacheDir, opts.IndexFile))
-		if err != nil || !bytes.Equal(body, disk) {
-			return row
+		if match != nil {
+			if !s.currentIndexRevision(match.Revision) {
+				return row
+			}
+		} else {
+			disk, err := os.ReadFile(filepath.Join(opts.CacheDir, opts.IndexFile))
+			if err != nil || !bytes.Equal(body, disk) {
+				return row
+			}
 		}
 		now := time.Now().UTC()
-		s.publishReleases(RefreshResult{SourceID: e.ID, CheckedAt: now}, rows, indexed)
+		s.publishReleases(RefreshResult{SourceID: e.ID, CheckedAt: now}, rows, indexed, match)
 	} else if countGallery != nil {
 		count = countGallery(string(e.Kind), body)
 	}

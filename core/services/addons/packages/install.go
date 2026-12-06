@@ -269,7 +269,11 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			signer = r.Policy.SignerLabel()
 		}
 	}
-	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Publisher: publisher, Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Policy: policy, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+	var indexPublisher *cosignverify.PublisherMatch
+	if match := trusted.IndexPublisher(); match.Revision != 0 {
+		indexPublisher = &match
+	}
+	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{IndexPublisher: indexPublisher, Publisher: publisher, Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Policy: policy, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }
 
 // newStageDir makes the private package folder when it is missing and a new

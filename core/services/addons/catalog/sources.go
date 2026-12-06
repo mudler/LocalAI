@@ -127,9 +127,10 @@ type SourceView struct {
 }
 
 type cached struct {
-	releases []Release
-	result   RefreshResult
-	failed   bool
+	indexRevision uint64
+	releases      []Release
+	result        RefreshResult
+	failed        bool
 	// err is the text of the failed fetch, kept for the status of the source.
 	err string
 }
@@ -162,7 +163,8 @@ type Sources struct {
 	// signatureTrust replaces the public Sigstore trust root for the
 	// signature check of an oci:// library, as Installer.SignatureTrust does
 	// for packages. Nil, the only value outside tests, keeps the public root.
-	signatureTrust root.TrustedMaterial
+	signatureTrust  root.TrustedMaterial
+	indexPublishers IndexPublisherStore
 }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -344,7 +346,7 @@ func (s *Sources) Views(ctx context.Context, actor contract.Actor) ([]SourceView
 	out := make([]SourceView, 0, len(list))
 	for _, src := range list {
 		v := SourceView{Source: src}
-		if c, ok := s.cache[src.ID]; ok {
+		if c, ok := s.currentCache(src.ID); ok {
 			st := c.state()
 			v.Refresh = &st
 		}
@@ -367,7 +369,7 @@ func (s *Sources) HasReference(reference string) bool {
 func (s *Sources) State(sourceID string) (RefreshState, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.cache[sourceID]
+	c, ok := s.currentCache(sourceID)
 	if !ok {
 		return RefreshState{}, false
 	}
@@ -584,9 +586,12 @@ func (s *Sources) Refresh(ctx context.Context, sourceID string) (RefreshResult, 
 	if !ok || !src.readByCatalog() {
 		return RefreshResult{}, ErrUnavailable
 	}
-	old := s.cache[sourceID]
+	old, _ := s.currentCache(sourceID)
 	result := RefreshResult{SourceID: sourceID, CheckedAt: time.Now().UTC(), LastSuccess: old.result.LastSuccess}
-	releases, skipped, e := s.fetch(ctx, src)
+	releases, skipped, match, e := s.fetch(ctx, src)
+	if e == nil && match != nil && !s.currentIndexRevision(match.Revision) {
+		e = fmt.Errorf("%w: publisher policy changed", ErrRefresh)
+	}
 	if e != nil {
 		xlog.Warn("library refresh failed", "source", sourceID, "error", e)
 		text := e.Error()
@@ -598,12 +603,12 @@ func (s *Sources) Refresh(ctx context.Context, sourceID string) (RefreshResult, 
 		// caller and the log say what failed, not only that a refresh failed.
 		return result, e
 	}
-	return s.publishReleases(result, releases, skipped), nil
+	return s.publishReleases(result, releases, skipped, match), nil
 }
 
 // publishReleases replaces both the last refresh outcome and the installable
 // rows. The caller holds mu and has validated the index for this source.
-func (s *Sources) publishReleases(result RefreshResult, releases []Release, skipped IndexResult) RefreshResult {
+func (s *Sources) publishReleases(result RefreshResult, releases []Release, skipped IndexResult, match *cosignverify.PublisherMatch) RefreshResult {
 	result.Count = len(releases)
 	result.Skipped = len(skipped.Skipped)
 	if result.Skipped > 0 {
@@ -612,7 +617,14 @@ func (s *Sources) publishReleases(result RefreshResult, releases []Release, skip
 			"source", result.SourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
 	}
 	result.LastSuccess = result.CheckedAt
-	s.cache[result.SourceID] = cached{releases: releases, result: result}
+	var revision uint64
+	if match != nil {
+		revision = match.Revision
+		for i := range releases {
+			releases[i].indexPublisher = *match
+		}
+	}
+	s.cache[result.SourceID] = cached{releases: releases, result: result, indexRevision: revision}
 	return result
 }
 
@@ -662,20 +674,22 @@ func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
 	return data, nil
 }
 
-func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult, error) {
+func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult, *cosignverify.PublisherMatch, error) {
 	// Only the way the bytes arrive differs by transport. Parsing, validation
 	// and stamping below are shared, so every source is held to the same rules.
 	var data []byte
+	var match *cosignverify.PublisherMatch
 	var e error
 	if isOCISource(src) {
-		data, e = s.fetchOCI(ctx, src)
+		data, match, e = s.fetchOCI(ctx, src)
 	} else {
 		data, e = s.fetchHTTP(ctx, src)
 	}
 	if e != nil {
-		return nil, IndexResult{}, e
+		return nil, IndexResult{}, nil, e
 	}
-	return parseFetchedIndex(src, data)
+	rows, idx, err := parseFetchedIndex(src, data)
+	return rows, idx, match, err
 }
 
 func parseFetchedIndex(src Source, data []byte) ([]Release, IndexResult, error) {

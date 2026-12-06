@@ -54,16 +54,18 @@ type PackageReceipt struct {
 	// holds the configured source policy, or the bundle pin for an unknown source.
 	PublisherFilePolicy string `json:"publisherFilePolicy,omitempty"`
 	// NewPublisherLibrary distinguishes a detached file introducing a library from a removed source.
-	NewPublisherLibrary bool                         `json:"newPublisherLibrary,omitempty"`
-	Publisher           *cosignverify.PublisherMatch `json:"publisher,omitempty"`
-	ManualApproval      *ManualApproval              `json:"manualApproval,omitempty"`
-	Digest              string                       `json:"digest"`
-	SourceID            string                       `json:"sourceId"`
-	SourceURL           string                       `json:"sourceUrl"`
-	Channel             string                       `json:"channel,omitempty"`
-	Selection           string                       `json:"selection"`
-	Reference           string                       `json:"reference"`
-	Verification        string                       `json:"verification"`
+	NewPublisherLibrary bool `json:"newPublisherLibrary,omitempty"`
+	// IndexPublisher authenticates the catalog index, not the package digest.
+	IndexPublisher *cosignverify.PublisherMatch `json:"indexPublisher,omitempty"`
+	Publisher      *cosignverify.PublisherMatch `json:"publisher,omitempty"`
+	ManualApproval *ManualApproval              `json:"manualApproval,omitempty"`
+	Digest         string                       `json:"digest"`
+	SourceID       string                       `json:"sourceId"`
+	SourceURL      string                       `json:"sourceUrl"`
+	Channel        string                       `json:"channel,omitempty"`
+	Selection      string                       `json:"selection"`
+	Reference      string                       `json:"reference"`
+	Verification   string                       `json:"verification"`
 	// Signer is the identity the package was verified against, recorded only
 	// when the verification was a signature check and the source is not the
 	// official library. When the library names the signer by a pattern, it is
@@ -145,6 +147,10 @@ func (s StagedPackage) Receipt() PackageReceipt {
 		match := *r.Publisher
 		r.Publisher = &match
 	}
+	if r.IndexPublisher != nil {
+		match := *r.IndexPublisher
+		r.IndexPublisher = &match
+	}
 	return r
 }
 
@@ -189,15 +195,29 @@ func (i *Installer) CommitForPublication(ctx context.Context, s StagedPackage) (
 
 var ErrPublisherPolicy = errors.New("publisher policy changed; review again")
 
+// RequiresPublisherLease includes public packages selected by a private index.
+func (r PackageReceipt) RequiresPublisherLease() bool {
+	return r.IndexPublisher != nil || r.Publisher != nil || r.Verification == PublisherVerification
+}
+
 // HoldPublisher reacquires authority for an unpublished generation on resume.
 func (i *Installer) HoldPublisher(ctx context.Context, r PackageReceipt) (func(), error) {
-	if r.Publisher == nil && r.Verification != PublisherVerification {
+	if !r.RequiresPublisherLease() {
 		return nil, nil
 	}
-	if r.Publisher == nil || r.Verification != PublisherVerification || r.Publisher.Digest != r.Digest || i.AcquirePublisher == nil {
+	if (r.Publisher != nil) != (r.Verification == PublisherVerification) || (r.Publisher != nil && r.Publisher.Digest != r.Digest) || i.AcquirePublisher == nil {
 		return nil, fmt.Errorf("%w: policy unavailable", ErrPublisherPolicy)
 	}
-	release, err := i.AcquirePublisher(ctx, *r.Publisher)
+	// Both matches are owner-verified against one global policy revision. A
+	// lease on either match freezes that snapshot; never take a nested reader.
+	dependency := r.Publisher
+	if idx := r.IndexPublisher; idx != nil {
+		if idx.Revision == 0 || (dependency != nil && dependency.Revision != idx.Revision) {
+			return nil, ErrPublisherPolicy
+		}
+		dependency = idx
+	}
+	release, err := i.AcquirePublisher(ctx, *dependency)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrPublisherPolicy, err)
 	}

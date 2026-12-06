@@ -397,6 +397,9 @@ func NewManager(ctx context.Context, cfg OwnerConfig, c catalog.Catalog, i *pack
 		m.installer.Publishers = m.publisherStore
 		m.installer.AcquirePublisher = m.publisherStore.AcquirePublisher
 	}
+	if m.publisherStore != nil && c.Sources != nil {
+		c.Sources.SetIndexPublishers(m.publisherStore)
+	}
 	m.syncUpgradeViews(true)
 	return m, nil
 }

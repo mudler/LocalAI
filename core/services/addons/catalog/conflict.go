@@ -53,7 +53,7 @@ type owners struct {
 func (s *Sources) entryOwners() map[entryKey]*owners {
 	out := map[entryKey]*owners{}
 	for id, src := range s.sources {
-		c, ok := s.cache[id]
+		c, ok := s.currentCache(id)
 		if !src.readByCatalog() || !ok || c.failed {
 			continue
 		}

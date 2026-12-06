@@ -125,6 +125,10 @@ func (s *Store) Snapshot() (Snapshot, error) {
 	}
 	return out, nil
 }
+
+// PublisherRevision reads the durable current generation without copying roots.
+func (s *Store) PublisherRevision() (uint64, error) { return s.revision() }
+
 func (s *Store) revision() (uint64, error) {
 	if err := s.available(); err != nil {
 		return 0, err
