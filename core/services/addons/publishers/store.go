@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: MIT
+package publishers
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mudler/LocalAI/pkg/atomicfile"
+	bolt "go.etcd.io/bbolt"
+)
+
+// The database lock excludes other owners. guard additionally fences external
+// commits: a bbolt reader alone would not block a concurrent removal.
+type Store struct {
+	db        *bolt.DB
+	guard     sync.RWMutex
+	reviewKey [32]byte
+}
+
+var records = []byte("profiles-v1")
+var history = []byte("changes-v1")
+
+// Open opens the database under an existing, exclusively owned state directory.
+func Open(dir string) (*Store, error) {
+	path := filepath.Join(dir, "trusted-publishers.db")
+	_, err := os.Stat(path)
+	fresh := errors.Is(err, os.ErrNotExist)
+	if err != nil && !fresh {
+		return nil, err
+	}
+	db, err := bolt.Open(path, 0600, &bolt.Options{Timeout: time.Second})
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db}
+	_, err = rand.Read(s.reviewKey[:])
+	if err == nil {
+		err = db.Update(func(tx *bolt.Tx) error {
+			if !fresh {
+				if tx.Bucket(records) == nil || tx.Bucket(history) == nil || tx.Bucket(records).Sequence() == 0 {
+					return ErrUnavailable
+				}
+				return nil
+			}
+			b, e := tx.CreateBucket(records)
+			if e != nil {
+				return e
+			}
+			if _, e = tx.CreateBucket(history); e != nil {
+				return e
+			}
+			return b.SetSequence(1)
+		})
+	}
+	if err == nil && fresh {
+		var d *os.File
+		d, err = os.Open(dir)
+		if err == nil {
+			err = errors.Join(atomicfile.SyncDirTolerant(d), d.Close())
+		}
+	}
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Snapshot() (Snapshot, error) {
+	var out Snapshot
+	err := s.db.View(func(tx *bolt.Tx) error {
+		b := tx.Bucket(records)
+		out.Revision = b.Sequence()
+		return b.ForEach(func(k, v []byte) error {
+			var p Profile
+			if err := json.Unmarshal(v, &p); err != nil {
+				return err
+			}
+			out.Profiles = append(out.Profiles, p)
+			return nil
+		})
+	})
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return out, nil
+}
+func (s *Store) revision() (uint64, error) {
+	var n uint64
+	e := s.db.View(func(tx *bolt.Tx) error { n = tx.Bucket(records).Sequence(); return nil })
+	return n, e
+}
+
+// WithRevision serializes the final external commit against policy changes.
+// The callback must not re-enter policy management.
+func (s *Store) WithRevision(revision uint64, commit func() error) error {
+	s.guard.RLock()
+	defer s.guard.RUnlock()
+	n, e := s.revision()
+	if e != nil {
+		return e
+	}
+	if n != revision {
+		return ErrChanged
+	}
+	return commit()
+}
+func (s *Store) token(actor string, n uint64, p Publisher) string {
+	mac := hmac.New(sha256.New, s.reviewKey[:])
+	_ = json.NewEncoder(mac).Encode(struct {
+		Actor     string
+		Revision  uint64
+		Publisher Publisher
+	}{actor, n, p})
+	return hex.EncodeToString(mac.Sum(nil))
+}
+func (s *Store) Preview(actor string, d Draft) (Review, error) {
+	p, e := validate(d)
+	if e != nil {
+		return Review{}, e
+	}
+	n, e := s.revision()
+	if e != nil {
+		return Review{}, e
+	}
+	return Review{n, p, s.token(actor, n, p)}, nil
+}
+
+type Change struct {
+	Actor     string    `json:"actor"`
+	Time      time.Time `json:"time"`
+	Operation string    `json:"operation"`
+	Publisher Publisher `json:"publisher"`
+	Revision  uint64    `json:"revision"`
+}
+
+func audit(tx *bolt.Tx, actor, op string, p Publisher, n uint64) error {
+	raw, e := json.Marshal(Change{actor, time.Now().UTC(), op, p, n})
+	if e != nil {
+		return e
+	}
+	return tx.Bucket(history).Put(binary.BigEndian.AppendUint64(nil, n), raw)
+}
+func (s *Store) Save(actor string, in Enrollment) (Review, error) {
+	p, e := validate(in.Draft)
+	if e != nil {
+		return Review{}, e
+	}
+	if !strings.EqualFold(in.ExpectedFingerprint, p.Fingerprint) {
+		return Review{}, ErrFingerprint
+	}
+	s.guard.Lock()
+	defer s.guard.Unlock()
+	e = s.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(records)
+		if !hmac.Equal([]byte(in.ReviewToken), []byte(s.token(actor, b.Sequence(), p))) {
+			return ErrChanged
+		}
+		n, e := b.NextSequence()
+		if e != nil {
+			return e
+		}
+		var id [16]byte
+		if _, e = rand.Read(id[:]); e != nil {
+			return e
+		}
+		p.ID = hex.EncodeToString(id[:])
+		p.Revision = n
+		raw, e := json.Marshal(Profile{p, in.TrustedRoot})
+		if e != nil {
+			return e
+		}
+		if e = b.Put([]byte(p.ID), raw); e != nil {
+			return e
+		}
+		return audit(tx, actor, "add", p, n)
+	})
+	if e != nil {
+		return Review{}, e
+	}
+	return Review{Revision: p.Revision, Publisher: p}, nil
+}
+func (s *Store) Remove(actor, id string, revision uint64) (uint64, error) {
+	s.guard.Lock()
+	defer s.guard.Unlock()
+	var n uint64
+	e := s.db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(records)
+		if b.Sequence() != revision || b.Get([]byte(id)) == nil {
+			return ErrChanged
+		}
+		var p Profile
+		if e := json.Unmarshal(b.Get([]byte(id)), &p); e != nil {
+			return e
+		}
+		var e error
+		n, e = b.NextSequence()
+		if e != nil {
+			return e
+		}
+		if e = b.Delete([]byte(id)); e != nil {
+			return e
+		}
+		return audit(tx, actor, "remove", p.Publisher, n)
+	})
+	if e != nil {
+		return 0, e
+	}
+	return n, nil
+}
