@@ -283,3 +283,21 @@ func (s *Sources) HoldPublication(revision uint64) (func(), bool) {
 	}
 	return s.mu.Unlock, true
 }
+
+// PreparePublication checks the revision and caller before applying any fixed
+// declarations. authorize runs under the store lock and must not re-enter it.
+// On success the caller keeps the lock through its durable journal write.
+func (s *Sources) PreparePublication(revision uint64, raw json.RawMessage, authorize func() error) (release func(), current bool, err error) {
+	release, current = s.HoldPublication(revision)
+	if !current {
+		return nil, false, nil
+	}
+	if err = authorize(); err == nil && raw != nil {
+		err = s.fixedSourcesLocked(raw, true)
+	}
+	if err != nil {
+		release()
+		return nil, true, err
+	}
+	return release, true, nil
+}

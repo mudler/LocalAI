@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/preinstall"
+	"github.com/mudler/LocalAI/core/services/addons/publishers"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
 	"github.com/mudler/LocalAI/pkg/addons/bundle"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -128,12 +129,17 @@ var _ = Describe("install from a signed file", func() {
 		emptyDir(uploadDir)
 	}
 	// unsigned is an add-on zip of the fixture, as `make addons-zip` writes it.
-	unsigned := func(version string) []byte {
+	unsigned := func(version string, sources ...map[string]any) []byte {
 		GinkgoHelper()
 		one := map[string]int{"min": 1, "max": 1}
-		manifest, err := json.Marshal(map[string]any{"schemaVersion": 1, "id": addonID, "version": version, "executable": "bin/sample", "os": "linux", "arch": "amd64",
+		doc := map[string]any{"schemaVersion": 1, "id": addonID, "version": version, "executable": "bin/sample", "os": "linux", "arch": "amd64",
 			"host": map[string]int{"min": 1, "max": 2}, "api": map[string]uint64{"min": contract.HostAPIVersion, "max": contract.HostAPIVersion}, "protocol": one,
-			"dataFormat": map[string]int{"min": 1, "max": 2}, "capabilities": map[string]any{"service": true}})
+			"dataFormat": map[string]int{"min": 1, "max": 2}, "capabilities": map[string]any{"service": true}}
+		if sources != nil {
+			doc["featureLevel"] = 23
+			doc["librarySources"] = sources
+		}
+		manifest, err := json.Marshal(doc)
 		Expect(err).NotTo(HaveOccurred())
 		var b bytes.Buffer
 		Expect(zipformat.Write(&b, addonID, version, "linux", "amd64", "bin/sample", []zipformat.Entry{
@@ -186,6 +192,79 @@ var _ = Describe("install from a signed file", func() {
 		Expect(r.status().Installed).To(BeFalse())
 		noLibrary()
 	}, Entry("missing transparency", packages.MissingTransparency), Entry("unknown authority", packages.UnknownAuthority))
+
+	It("refuses fixed sources from an unsigned add-on zip", func() {
+		_, err := upload(unsigned("1.2.3", fixedSourceEntries()...))
+		Expect(err).To(MatchError(ContainSubstring("librarySources requires a verified signed bundle")))
+		Expect(r.status().Installed).To(BeFalse())
+		noLibrary()
+	})
+
+	DescribeTable("fixed sources from a repository-signed file", func(revoke bool) {
+		const repo = "registry.example/team/sample"
+		private, err := signing.New()
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := private.TrustedRootJSON()
+		Expect(err).NotTo(HaveOccurred())
+		draft := publishers.Draft{Label: "Fixture publisher", TrustedRoot: raw, Issuer: issuer, Identity: signer, Repositories: []string{repo}}
+		store := r.manager.PublisherStore()
+		review, err := store.Preview(admin.UserID, draft)
+		Expect(err).NotTo(HaveOccurred())
+		saved, err := store.Save(admin.UserID, publishers.Enrollment{Draft: draft, ReviewToken: review.ReviewToken, ExpectedFingerprint: review.Publisher.Fingerprint})
+		Expect(err).NotTo(HaveOccurred())
+		r.authority = private // Signs the file, not part of the installer's public trust.
+		entries := fixedSourceEntries()
+		v := staged(seed{version: "1.2.3", sources: entries, publisherRepo: repo})
+		rel, err := r.manager.PreviewRelease(addons.WithFileOwner(ctx, admin.UserID), zipformat.SourceID, addonID, v.FileID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rel.PublisherDecision).NotTo(BeEmpty())
+		body, err := json.Marshal(entries)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rel.LibrarySources).To(MatchJSON(body))
+		approval := addons.HostApproval{Digest: rel.Digest, ReviewedSourceFingerprint: rel.SourceFingerprint, ReviewedSourceID: rel.SignedSourceID, ReviewedSigner: rel.Signer, PublisherDecision: rel.PublisherDecision}
+		cmd := addons.LifecycleCommand{OperationID: "without-consent", AddonID: addonID, Action: "install", SourceID: zipformat.SourceID, Version: v.FileID, Approval: &approval}
+		seen := 0
+		r.manager.SetApplyLibraries(func() error { seen++; return nil })
+		_, err = r.manager.Submit(ctx, admin, cmd)
+		cause(err, "library_sources_not_approved")
+		noLibrary()
+		Expect(r.status().Installed).To(BeFalse())
+		Expect(seen).To(BeZero())
+		cmd.OperationID = "with-consent"
+		approval.ApproveLibrarySources = true
+		installCtx := ctx
+		removed := false
+		if revoke {
+			installCtx = addons.WithInstallProgress(ctx, func(p addons.InstallProgress) {
+				if p.Phase == addons.InstallPhaseCommitting {
+					_, err := store.Remove(admin.UserID, saved.Publisher.ID, saved.Revision)
+					Expect(err).NotTo(HaveOccurred())
+					removed = true
+				}
+			})
+		}
+		status, err := r.manager.Submit(installCtx, admin, cmd)
+		if revoke {
+			Expect(removed).To(BeTrue(), "publisher removal must run before commit")
+			Expect(err).To(HaveOccurred())
+			Expect(status.FailureCode).To(Equal("publisher_policy_changed"))
+			Expect(r.status().Installed).To(BeFalse())
+			noLibrary()
+			Expect(seen).To(BeZero())
+			return
+		}
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r.status().Installed).To(BeTrue())
+		Expect(r.status().Generations[0].Receipt.Verification).To(Equal(packages.PublisherVerification))
+		Expect(libraries()).To(HaveLen(3))
+		for _, entry := range entries {
+			src, ok := r.sources.Configured(entry["id"].(string))
+			Expect(ok).To(BeTrue())
+			Expect(src.URL).To(Equal(entry["url"]))
+			Expect(src.Fixed).To(BeTrue())
+		}
+		Expect(seen).To(Equal(1))
+	}, Entry("registers the three reviewed sources only with explicit consent", false), Entry("registers nothing when the publisher is removed before commit", true))
 
 	It("applies all fixed sources only after approval of the signed set", func() {
 		entries := fixedSourceEntries()

@@ -121,12 +121,16 @@ func (s *Sources) CheckFixedSources(raw json.RawMessage) error { return s.fixedS
 // obtained operator approval; there is deliberately no source-management verb.
 func (s *Sources) ApplyFixedSources(raw json.RawMessage) error { return s.fixedSources(raw, true) }
 func (s *Sources) fixedSources(raw json.RawMessage, apply bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fixedSourcesLocked(raw, apply)
+}
+
+func (s *Sources) fixedSourcesLocked(raw json.RawMessage, apply bool) error {
 	entries, err := parseFixedSources(raw)
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	next := maps.Clone(s.sources)
 	changed := false
 	for _, e := range entries {

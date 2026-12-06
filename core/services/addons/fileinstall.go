@@ -151,6 +151,14 @@ func signedStage(r packages.PackageReceipt) bool {
 	return r.Verification == "sha256+sigstore" || r.Verification == packages.PublisherVerification && r.Publisher != nil
 }
 
+// A file approval binds the declarations through the signed manifest digest.
+func (m *Manager) approvedFileSources(cmd LifecycleCommand, r packages.PackageReceipt) bool {
+	a := cmd.Approval
+	return cmd.Action == "install" && cmd.SourceID == zipformat.SourceID && signedStage(r) && !m.grantsLocked.Load() &&
+		a != nil && !a.FromIndex && !a.Unpinned && a.ApproveLibrarySources && a.Digest == r.Digest &&
+		a.ReviewedSourceID == r.SourceID && a.ReviewedSigner == r.Signer && a.ReviewedSourceFingerprint == sourceFingerprint(r.SourceURL) && approvalMatches(*a, r)
+}
+
 // CauseUnsignedNotAcknowledged: an unsigned package asks for control of the
 // instance and nobody confirmed that they trust it.
 const CauseUnsignedNotAcknowledged = "unsigned_not_acknowledged"

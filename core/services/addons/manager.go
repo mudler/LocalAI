@@ -894,8 +894,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			if rc := staged.Receipt(); rc.Manifest.LibrarySources != nil {
 				_, seeded := seedFrom(ctx)
-				fileApproved := manual == nil && fromFile && cmd.Approval != nil && cmd.Approval.ApproveLibrarySources && cmd.Approval.Digest == rc.Digest && !m.grantsLocked.Load() && cmd.Approval.ReviewedSourceID == rc.SourceID && cmd.Approval.ReviewedSigner == rc.Signer && cmd.Approval.ReviewedSourceFingerprint == sourceFingerprint(rc.SourceURL)
-				if (!fileApproved && !seeded) || rc.Verification != "sha256+sigstore" || m.applyLibraries == nil || m.catalog.Sources == nil || m.catalog.Sources.CheckFixedBundle(rc.Manifest.LibrarySources, staged.Library()) != nil || cmd.Action != "install" {
+				fileApproved := manual == nil && m.approvedFileSources(cmd, rc)
+				deploymentApproved := seeded && rc.Verification == "sha256+sigstore"
+				if (!fileApproved && !deploymentApproved) || m.applyLibraries == nil || m.catalog.Sources == nil || m.catalog.Sources.CheckFixedBundle(rc.Manifest.LibrarySources, staged.Library()) != nil || cmd.Action != "install" {
 					m.DiscardSeed(staged)
 					return fail(&FailureCause{Code: "library_sources_not_approved"})
 				}
@@ -1222,7 +1223,10 @@ func (m *Manager) applyCurrent(ctx context.Context, op journalOperation, automat
 		op.FixedSources = nil
 		op.Status.Phase = string(lifecycleFailed)
 		op.Status.FailureCode = "publisher_policy_changed"
-		if errors.Is(err, ErrForbidden) {
+		var cause *FailureCause
+		if errors.As(err, &cause) {
+			op.Status.FailureCode = cause.Code
+		} else if errors.Is(err, ErrForbidden) {
 			op.Status.FailureCode = "forbidden"
 		}
 		m.journal.Operations[op.Command.OperationID] = op
@@ -1231,7 +1235,7 @@ func (m *Manager) applyCurrent(ctx context.Context, op journalOperation, automat
 		}
 		return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, err)
 	}
-	if op.FixedSources != nil && op.Status.Phase != string(lifecycleApplied) {
+	if release == nil && op.FixedSources != nil && op.Status.Phase != string(lifecycleApplied) {
 		if m.catalog.Sources == nil || m.applyLibraries == nil {
 			return op.Status, ErrConfiguration
 		}
@@ -1257,6 +1261,18 @@ func (m *Manager) applyCurrent(ctx context.Context, op journalOperation, automat
 	m.journal.Operations[op.Command.OperationID] = op
 	if e := m.persistWithRelease(string(lifecycleApplied), release); e != nil {
 		return op.Status, e
+	}
+	// The live-apply callback reads the catalog. For publisher files run it
+	// after the fenced journal write, and retry it on recovery from applied.
+	if op.FixedSources != nil {
+		if r, ok := currentReceipt(*op.Next); ok && r.RequiresPublisherLease() {
+			if m.applyLibraries == nil {
+				return op.Status, ErrConfiguration
+			}
+			if err := m.applyLibraries(); err != nil {
+				return op.Status, err
+			}
+		}
 	}
 	op.Status.Phase = string(lifecycleCompleted)
 	op.FixedSources = nil

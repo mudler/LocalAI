@@ -130,7 +130,7 @@ func (m *Manager) resumePublisher(ctx context.Context, op journalOperation, r pa
 
 // The existing publisher lease already fences publisher changes. Do not take
 // it again. Validate against an optimistic source snapshot, then exclude
-// source writers for the final journal write only.
+// source writers through fixed-source application and the final journal write.
 func (m *Manager) holdPublication(ctx context.Context, op journalOperation, automatic bool) (func(), error) {
 	if op.Status.Phase != string(lifecyclePrepared) || (op.Command.Action != "install" && op.Command.Action != "upgrade") {
 		return nil, nil
@@ -146,22 +146,29 @@ func (m *Manager) holdPublication(ctx context.Context, op journalOperation, auto
 		return nil, nil
 	}
 	sources := m.catalog.Sources
-	if sources == nil || op.FixedSources != nil {
+	if sources == nil {
 		return nil, packages.ErrPublisherPolicy
 	}
 	rev := sources.PublicationRevision()
 	if err := m.checkPublisherSource(ctx, op, r); err != nil {
 		return nil, err
 	}
-	release, ok := sources.HoldPublication(rev)
-	if !ok {
+	if op.FixedSources != nil || r.Manifest.LibrarySources != nil {
+		if r.PublisherPrincipal() == "" || !m.approvedFileSources(op.Command, r) || op.ManualApproval != nil ||
+			!bytes.Equal(op.FixedSources, r.Manifest.LibrarySources) || m.applyLibraries == nil {
+			return nil, packages.ErrPublisherPolicy
+		}
+	}
+	// Check the journaled caller after all resolver I/O and after waiting for
+	// writers, before any source mutation. The publisher lease is still held.
+	release, current, err := sources.PreparePublication(rev, op.FixedSources, func() error {
+		return m.checkPublisherCaller(ctx, op, r, automatic)
+	})
+	if !current {
 		return nil, packages.ErrPublisherPolicy
 	}
-	// Do not check the replay driver or an actor supplied by the file. Check
-	// the journaled caller after all resolver I/O and after waiting for writers.
-	if err := m.checkPublisherCaller(ctx, op, r, automatic); err != nil {
-		release()
-		return nil, err
+	if err != nil && !errors.Is(err, ErrForbidden) {
+		return nil, &FailureCause{Code: "library_sources_refused", detail: err}
 	}
-	return release, nil
+	return release, err
 }
