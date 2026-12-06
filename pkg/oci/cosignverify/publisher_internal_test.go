@@ -3,6 +3,7 @@ package cosignverify
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -66,5 +67,80 @@ func TestRepositoryStatement(t *testing.T) {
 		if _, err := RepositoryStatement(r, d); err == nil {
 			t.Errorf("accepted %q", r)
 		}
+	}
+}
+
+// A lookup returning every record is deliberate: pre-filtering by an owner
+// store is not a security boundary, and log keys must never be pooled.
+func TestPublisherEvidenceIsolation(t *testing.T) {
+	const repo = "registry.example/team/sample"
+	digest := mustHash("sha256:" + strings.Repeat("a", 64))
+	a, e := signing.New()
+	if e != nil {
+		t.Fatal(e)
+	}
+	other, e := signing.New()
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw, e := a.TrustedRootJSON()
+	if e != nil {
+		t.Fatal(e)
+	}
+	otherRoot, e := other.TrustedRootJSON()
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := PublisherProfile{ID: "id", Revision: 1, Issuer: "https://issuer.invalid", Identity: "builder@example.invalid", Repositories: []string{repo}, TrustedRootJSON: raw}
+	signed, e := a.Bundle(digest.Hex, p.Identity, p.Issuer)
+	if e != nil {
+		t.Fatal(e)
+	}
+	edit := func(raw []byte, change func(map[string]any)) []byte {
+		t.Helper()
+		var d map[string]any
+		if e := json.Unmarshal(raw, &d); e != nil {
+			t.Fatal(e)
+		}
+		change(d)
+		b, e := json.Marshal(d)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return b
+	}
+	foreign := p
+	foreign.ID = "other"
+	foreign.TrustedRootJSON = otherRoot
+	var foreignDoc map[string]any
+	if e = json.Unmarshal(otherRoot, &foreignDoc); e != nil {
+		t.Fatal(e)
+	}
+	mixed := p
+	mixed.TrustedRootJSON = edit(raw, func(doc map[string]any) { doc["tlogs"] = foreignDoc["tlogs"] })
+	badSig := func(d map[string]any) { d["messageSignature"].(map[string]any)["signature"] = "AAAA" }
+	missing := func(d map[string]any) { d["verificationMaterial"].(map[string]any)["tlogEntries"] = []any{} }
+	for _, tc := range []struct {
+		name     string
+		profiles publisherRecords
+		raw      []byte
+		want     error
+	}{
+		{"unknown root", publisherRecords{foreign}, signed, ErrPublisherUnrecognized},
+		{"no profile has complete evidence", publisherRecords{mixed, foreign}, signed, ErrPolicyRejected},
+		{"missing log", publisherRecords{p}, edit(signed, missing), ErrMissingTransparency},
+		{"invalid signature", publisherRecords{p}, edit(signed, badSig), ErrPolicyRejected},
+		{"missing log and invalid signature", publisherRecords{p}, edit(signed, func(d map[string]any) { missing(d); badSig(d) }), ErrPolicyRejected},
+		{"invalid log", publisherRecords{p}, edit(signed, func(d map[string]any) {
+			entry := d["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+			entry["inclusionPromise"].(map[string]any)["signedEntryTimestamp"] = "AAAA"
+		}), ErrPolicyRejected},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := verifyPublisher(t.Context(), tc.profiles, repo, digest, digest, tc.raw, nil)
+			if m != nil || !errors.Is(e, tc.want) || (tc.want != ErrMissingTransparency && errors.Is(e, ErrMissingTransparency)) {
+				t.Fatalf("match=%+v err=%v", m, e)
+			}
+		})
 	}
 }
