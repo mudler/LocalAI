@@ -125,11 +125,12 @@ func (s *Sources) libraryCacheDir(src Source) string {
 	return filepath.Join(filepath.Dir(s.path), "cache", "library", libraryCacheName(src.URL, src.Policy))
 }
 
-// usableLibraryIndex reports whether the bytes are an index with at least one
-// release, which is what a refresh needs before it may replace a good copy.
-func usableLibraryIndex(b []byte) bool {
-	indexed, err := ReadIndex(b, ReadableKinds...)
-	return err == nil && len(indexed.Releases) > 0
+// usableLibraryIndex checks the document before it replaces a last good copy.
+func usableLibraryIndex(b []byte, match *cosignverify.PublisherMatch) bool {
+	indexed, err := readVerifiedIndex(b, match)
+	// A private index may consist entirely of out-of-scope rows. Publish
+	// the empty listing rather than keeping a previous mixed catalog.
+	return err == nil && (len(indexed.Releases) > 0 || (match != nil && len(indexed.Skipped) > 0))
 }
 
 // fetchOCI returns the index bytes of an oci:// library.
@@ -148,7 +149,7 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, *cosignveri
 		CacheTTL:     libraryCacheTTL,
 		MaxLayers:    maxLibraryArtifactLayers,
 		MaxBytes:     maxLibraryArtifactBytes,
-		Usable:       usableLibraryIndex,
+		Usable:       func(b []byte) bool { return usableLibraryIndex(b, match) },
 	}
 	if src.Policy.RequireSignature {
 		opts.Keep = func() bool { return match == nil }
@@ -201,7 +202,7 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, *cosignveri
 func readStaleLibrary(cacheDir string) ([]byte, bool) {
 	// #nosec G304 -- cacheDir is built from a digest and the file name is a constant.
 	body, err := os.ReadFile(filepath.Join(cacheDir, libraryIndexFile))
-	if err != nil || !usableLibraryIndex(body) {
+	if err != nil || !usableLibraryIndex(body, nil) {
 		return nil, false
 	}
 	return body, true

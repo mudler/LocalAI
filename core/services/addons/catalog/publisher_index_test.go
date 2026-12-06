@@ -39,7 +39,7 @@ var _ = Describe("a private publisher OCI index", func() {
 		host := strings.TrimPrefix(srv.URL, "http://")
 		repo := host + "/libs/private"
 		const identity = "builder@example.invalid"
-		index := pushLibrary(srv.URL, "libs/private", LibraryArtifactType, libraryIndexBody())
+		index := pushLibrary(srv.URL, "libs/private", LibraryArtifactType, libraryIndexBody()+libraryEntry)
 		private, err := signing.New()
 		Expect(err).NotTo(HaveOccurred())
 		signLibrary(private, index, identity, pinRepo)
@@ -106,6 +106,23 @@ var _ = Describe("a private publisher OCI index", func() {
 			return s.probeIndex(ctx, fixedSource{ID: src.ID, Name: src.Name, URL: index, Kind: KindAddon, Policy: src.Policy}, nil).Verified
 		}
 		Expect(probe()).To(BeTrue())
+		// Readiness probes also publish into the shared resolver cache.
+		_, err = resolver.ResolveKind(ctx, KindBackend, src.ID, "cuda12-demo", "latest")
+		Expect(err).To(MatchError(ErrNotFound))
+		// Replacing the mixed index with a backend-only private index also
+		// clears previously visible add-ons. A probe cannot declare it ready.
+		locked.Store(false)
+		index = pushLibrary(srv.URL, "libs/private", LibraryArtifactType, libraryEntry)
+		signLibrary(private, index, identity, pinRepo)
+		locked.Store(true)
+		Expect(probe()).To(BeFalse())
+		_, err = resolve()
+		Expect(err).To(MatchError(ErrNotFound))
+		refresh, err := s.Refresh(ctx, src.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(refresh.Count).To(BeZero())
+		Expect(refresh.SkippedKinds).To(ConsistOf("backend"))
+
 		_, err = store.Remove("admin", saved.Publisher.ID, bump.Revision)
 		Expect(err).NotTo(HaveOccurred())
 		_, err = resolve()

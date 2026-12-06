@@ -9,6 +9,16 @@ import (
 	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
+// readVerifiedIndex applies the authority of the actual verification path before
+// rows reach any consumer of the shared catalog (including backend installers).
+// Enrolling a publisher does not narrow an independently public-verified index.
+func readVerifiedIndex(data []byte, match *cosignverify.PublisherMatch) (IndexResult, error) {
+	if match != nil {
+		return ReadIndex(data, KindAddon)
+	}
+	return ReadIndex(data, ReadableKinds...)
+}
+
 // IndexPublisherStore belongs to the installing owner, not to the catalog.
 type IndexPublisherStore interface {
 	cosignverify.PublisherAuditor

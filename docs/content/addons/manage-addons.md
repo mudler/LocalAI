@@ -707,6 +707,12 @@ Review the owner’s SHA-256 fingerprint against one obtained independently
 through an authenticated channel to the publisher. A checksum distributed with
 the file is not independent. Editing the entry requires another review.
 
+Publisher trust applies only to add-ons. If a library index is verified using
+an enrolled publisher, only its add-on entries are available. Backend entries
+in that index cannot be listed or installed through the library. This does not
+disable separately configured backend galleries or change which entries are
+available from an independently public-verified library index.
+
 Adding a publisher does not install an add-on or grant permissions. Removing
 one withdraws that trust for future verification without uninstalling add-ons.
 

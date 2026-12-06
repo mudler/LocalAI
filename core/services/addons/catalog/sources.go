@@ -92,7 +92,7 @@ type RefreshResult struct {
 	SourceID string `json:"sourceId"`
 	Count    int    `json:"count"`
 	// Skipped counts the entries left out because their kind is not one this
-	// host reads, and SkippedKinds names those kinds. A library that serves a
+	// host reads under the index verification policy, and SkippedKinds names those kinds. A library that serves a
 	// newer kind still refreshes; this is how the owner learns of the gap.
 	Skipped      int       `json:"skipped,omitempty"`
 	SkippedKinds []string  `json:"skippedKinds,omitempty"`
@@ -617,7 +617,7 @@ func (s *Sources) publishReleases(result RefreshResult, releases []Release, skip
 	result.Skipped = len(skipped.Skipped)
 	if result.Skipped > 0 {
 		result.SkippedKinds = skipped.SkippedKinds()
-		xlog.Warn("library index has entries of a kind this host does not read; they were skipped",
+		xlog.Warn("library index has entries outside its supported kinds; they were skipped",
 			"source", result.SourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
 	}
 	result.LastSuccess = result.CheckedAt
@@ -693,12 +693,12 @@ func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult
 	if e != nil {
 		return nil, IndexResult{}, nil, e
 	}
-	rows, idx, err := parseFetchedIndex(src, data)
+	rows, idx, err := parseFetchedIndex(src, data, match)
 	return rows, idx, match, err
 }
 
-func parseFetchedIndex(src Source, data []byte) ([]Release, IndexResult, error) {
-	indexed, e := ReadIndex(data, ReadableKinds...)
+func parseFetchedIndex(src Source, data []byte, match *cosignverify.PublisherMatch) ([]Release, IndexResult, error) {
+	indexed, e := readVerifiedIndex(data, match)
 	releases := indexed.Releases
 	if e != nil {
 		// The decoder says which field or value it refused; keep that text so

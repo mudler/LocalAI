@@ -85,6 +85,7 @@ func sameImagePolicy(a, b *VerificationPolicy) bool {
 func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery func(string, []byte) int) SourceEvidence {
 	row := SourceEvidence{ID: e.ID, Kind: e.Kind}
 	opts := ociindex.Options{ArtifactType: LibraryArtifactType, IndexFile: libraryIndexFile, MaxLayers: maxLibraryArtifactLayers, MaxBytes: maxLibraryArtifactBytes}
+	var match *cosignverify.PublisherMatch
 	var rows []Release
 	var indexed IndexResult
 	var count int
@@ -101,7 +102,7 @@ func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery fu
 		// Validate before ociindex replaces the resolver's last good on-disk copy.
 		opts.Usable = func(body []byte) bool {
 			var err error
-			rows, indexed, err = parseFetchedIndex(src, body)
+			rows, indexed, err = parseFetchedIndex(src, body, match)
 			if err != nil {
 				return false
 			}
@@ -110,7 +111,8 @@ func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery fu
 					count++
 				}
 			}
-			return count > 0
+			// A private backend-only index withdraws old rows but is not ready.
+			return count > 0 || (match != nil && len(indexed.Skipped) > 0)
 		}
 	} else {
 		dir, err := os.MkdirTemp(filepath.Dir(s.path), ".probe-*")
@@ -123,7 +125,6 @@ func (s *Sources) probeIndex(ctx context.Context, e fixedSource, countGallery fu
 		opts.MaxLayers = 512
 		opts.MaxBytes = 64 << 20
 	}
-	var match *cosignverify.PublisherMatch
 	opts.Keep = func() bool { return match == nil }
 	var digest string
 	opts.Verify = func(ctx context.Context, ref string) error {
