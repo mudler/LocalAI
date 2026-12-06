@@ -144,7 +144,7 @@ func (h *managerHost) Commit(ctx context.Context, candidate recovery.Candidate) 
 		if err := h.beforeCommit(staged.Receipt()); err != nil {
 			return packages.PackageReceipt{}, err
 		}
-	} else if staged.Receipt().Publisher != nil {
+	} else if staged.Receipt().RequiresPublisherLease() {
 		return packages.PackageReceipt{}, ErrForbidden
 	}
 	receipt, release, e := m.installer.CommitForPublication(ctx, staged)

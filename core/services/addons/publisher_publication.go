@@ -4,6 +4,7 @@ package addons
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ import (
 // A publisher match proves provenance, not permission to install. Repeat the
 // owner checks when consuming it, including when no upload is staged on retry.
 func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) error {
-	if r.Publisher == nil && r.Verification != packages.PublisherVerification {
+	if !r.RequiresPublisherLease() {
 		return nil
 	}
 	cmd := op.Command
@@ -43,6 +44,15 @@ func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOpera
 	}
 	if cmd.SourceID != zipformat.SourceID {
 		rel, err := m.catalog.Resolve(ctx, r.SourceID, r.Manifest.ID, r.Selection)
+		// A restart drops private index caches. Reverify a cold index rather
+		// than trusting the stored rows or refusing an unchanged decision.
+		if r.IndexPublisher != nil && errors.Is(err, catalog.ErrUnavailable) {
+			rel, err = m.resolveRelease(ctx, LifecycleCommand{SourceID: r.SourceID, AddonID: r.Manifest.ID, Version: r.Selection})
+		}
+		idx := rel.IndexPublisher()
+		if (idx.Revision != 0) != (r.IndexPublisher != nil) || (r.IndexPublisher != nil && *r.IndexPublisher != idx) {
+			return packages.ErrPublisherPolicy
+		}
 		if err != nil || rel.Artifact != r.Reference || rel.Policy != *r.Policy || rel.Requires.FeatureLevel > m.installer.Host.EffectiveFeatureLevel() {
 			return packages.ErrPublisherPolicy
 		}

@@ -435,7 +435,7 @@ func VerifiedInstallDefaults(s GrantStage, r packages.PackageReceipt) bool {
 func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r packages.PackageReceipt) (grant []string, blanket string, err error) {
 	m.setPending(r.Manifest.ID, nil)
 	s := m.requests(r)
-	if ctx.Value(queuedDigestOnlyKey{}) == true && r.Publisher != nil {
+	if ctx.Value(queuedDigestOnlyKey{}) == true && r.RequiresPublisherLease() {
 		return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
 	}
 	declared := append(slices.Clone(s.Required), s.Optional...)

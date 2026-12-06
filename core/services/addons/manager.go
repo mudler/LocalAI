@@ -763,7 +763,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		}()
 		receipt, published := m.canceled[cmd.OperationID]
 		delete(m.canceled, cmd.OperationID)
-		if published && (receipt.Publisher != nil || receipt.Verification == packages.PublisherVerification) {
+		if published && receipt.RequiresPublisherLease() {
 			defer m.endGrants(cmd.OperationID, cmd.AddonID)
 			var err error
 			publisherRelease, err = m.resumePublisher(ctx, op, receipt, automatic)
@@ -1275,7 +1275,7 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 				if !ok {
 					return ErrConfiguration
 				}
-				if r.Publisher != nil || r.Verification == packages.PublisherVerification {
+				if r.RequiresPublisherLease() {
 					if recoveredRelease != nil {
 						return ErrConfiguration
 					}
@@ -1422,7 +1422,7 @@ func (m *Manager) StartFailure(id string) string {
 // the add-on stopped on a generation that never ran. Without a running
 // instance there is nothing to replace and nothing to prove here.
 func (m *Manager) startCandidate(ctx context.Context, id string, prev Status, receipt packages.PackageReceipt, number uint64) error {
-	if receipt.Publisher != nil && ctx.Err() != nil {
+	if receipt.RequiresPublisherLease() && ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if e := m.admit(receipt); e != nil {

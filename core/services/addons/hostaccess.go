@@ -183,14 +183,15 @@ type previewKey struct {
 // evidence digest and snapshot revision), and the source and signer policy of
 // the staged receipt. An empty decision means this was not the publisher path.
 func publisherDecision(r packages.PackageReceipt) string {
-	if r.Publisher == nil {
+	if r.Publisher == nil && r.IndexPublisher == nil {
 		return ""
 	}
 	data, _ := json.Marshal(struct {
 		Match                           *cosignverify.PublisherMatch
 		Policy                          *catalog.VerificationPolicy
 		SourceID, SourceURL, FilePolicy string
-	}{r.Publisher, r.Policy, r.SourceID, r.SourceURL, r.PublisherFilePolicy})
+		Index                           *cosignverify.PublisherMatch `json:",omitempty"`
+	}{r.Publisher, r.Policy, r.SourceID, r.SourceURL, r.PublisherFilePolicy, r.IndexPublisher})
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
