@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -297,6 +298,15 @@ var _ = Describe("apps list", func() {
 		}
 		Expect(byID["signed"].Admin.Signer).To(Equal("signer@registry.example"))
 		Expect(byID["plain"].Admin.Signer).To(BeEmpty())
+		scoped := from("scoped", packages.PublisherVerification, "ci@example.org")
+		scoped.Receipt.SourceID, scoped.Receipt.SourceURL = catalog.OfficialLibraryID, catalog.OfficialLibraryURL
+		scoped.Receipt.Publisher = &cosignverify.PublisherMatch{ProfileID: "test", Repository: "registry.example/team/build"}
+		snaps := []Snapshot{scoped}
+		admin := Build(snaps, true)[0].Admin
+		Expect(admin.Official).To(BeFalse())
+		Expect(admin.Signer).To(Equal("ci@example.org"))
+		Expect(BuildInstalled(snaps)[0].Signer).To(Equal(admin.Signer))
+		Expect(Build(snaps, false)[0].Admin).To(BeNil())
 		raw, err := json.Marshal(byID["plain"])
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(raw)).NotTo(ContainSubstring("signer"))

@@ -423,6 +423,7 @@
     "issuer": "Aussteller der Signatur",
     "library": "Bibliothek",
     "mode": {
+      "publisher": "Signatur und Digest mit dem für dieses Repository vertrauenswürdigen Herausgeber geprüft",
       "digest": "Digest geprüft",
       "signed": "Signiert und Digest geprüft"
     },

@@ -423,6 +423,7 @@
     "issuer": "Emittente della firma",
     "library": "Libreria",
     "mode": {
+      "publisher": "Firma e digest verificati con l’autore attendibile per questo repository",
       "digest": "Digest verificato",
       "signed": "Firmato e digest verificato"
     },

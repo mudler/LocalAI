@@ -423,6 +423,7 @@
     "issuer": "Signer issuer",
     "library": "Library",
     "mode": {
+      "publisher": "Signature and digest checked with a repository-scoped publisher",
       "digest": "Digest checked",
       "signed": "Signed and digest checked"
     },

@@ -423,6 +423,7 @@
     "issuer": "Emissor da assinatura",
     "library": "Biblioteca",
     "mode": {
+      "publisher": "Assinatura e resumo verificados com o publicador confiável deste repositório",
       "digest": "Digest verificado",
       "signed": "Assinado e digest verificado"
     },

@@ -427,6 +427,7 @@
     "issuer": "Émetteur du signataire",
     "library": "Bibliothèque",
     "mode": {
+      "publisher": "Signature et empreinte vérifiées avec l’éditeur approuvé pour ce dépôt",
       "digest": "Empreinte vérifiée",
       "signed": "Signé et empreinte vérifiée"
     },

@@ -423,6 +423,7 @@
     "issuer": "Penerbit tanda tangan",
     "library": "Pustaka",
     "mode": {
+      "publisher": "Tanda tangan dan digest diperiksa dengan penerbit tepercaya untuk repositori ini",
       "digest": "Digest diperiksa",
       "signed": "Bertanda tangan dan digest diperiksa"
     },

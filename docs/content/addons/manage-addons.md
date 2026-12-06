@@ -709,3 +709,8 @@ the file is not independent. Editing the entry requires another review.
 
 Adding a publisher does not install an add-on or grant permissions. Removing
 one withdraws that trust for future verification without uninstalling add-ons.
+
+Publisher management needs a named administrator’s browser session; an API key
+is not a substitute. In the installed add-on’s Trust section, a signature
+checked with a repository-scoped publisher is identified separately from a
+digest-only check. Its signer is shown without marking the package official.

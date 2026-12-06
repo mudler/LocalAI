@@ -423,6 +423,7 @@
     "issuer": "İmzalayan düzenleyici",
     "library": "Kitaplık",
     "mode": {
+      "publisher": "İmza ve özet bu depo için güvenilen yayıncıyla doğrulandı",
       "digest": "Özet denetlendi",
       "signed": "İmzalı ve özet denetlendi"
     },

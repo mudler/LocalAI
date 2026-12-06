@@ -127,7 +127,7 @@ export default function Addons() {
         {tab === 'browse' && <BrowseView api={addonsApi} adapter={addonsCatalog} queue={queue} />}
         {tab === 'libraries' && <LibrariesView adapter={addonsCatalog} />}
         {tab === 'access' && <HostAccessView grants={grants} />}
-        {tab === 'access' && status === 'signed-in' && !stale && user?.role === 'admin' && <TrustedPublishers key={sessionEpoch} />}
+        {tab === 'access' && status === 'signed-in' && !stale && user?.browserSession === true && user.role === 'admin' && <TrustedPublishers key={sessionEpoch} />}
         {tab === 'plugins' && <PluginsView />}
       </div>
       {isAdmin && (

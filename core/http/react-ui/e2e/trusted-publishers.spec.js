@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { ADMIN, MEMBER, sessionFor } from './addons-fixtures.js'
+import { ADMIN, MEMBER, app, installedAddon, mockAddons, sessionFor } from './addons-fixtures.js'
 
 const path = '/api/addons/trusted-publishers'
 const fingerprint = 'a4'.repeat(32)
@@ -9,7 +9,7 @@ const profile = { id: '1'.repeat(32), label: 'Build team', issuer: 'https://issu
 const section = page => page.getByRole('region', { name: 'Trusted publishers' })
 const button = (where, name) => where.getByRole('button', { name, exact: true })
 
-async function open(page, session = sessionFor(ADMIN, { addons: true })) {
+async function open(page, session = sessionFor({ ...ADMIN, browserSession: true }, { addons: true })) {
   await page.route('**/api/**', route => route.fulfill({ json: {} }))
   await page.route('**/api/features', route => route.fulfill({ json: { addons: true, addon_navigation: true } }))
   await page.route('**/api/auth/status', route => route.fulfill({ json: session }))
@@ -138,4 +138,15 @@ test('removal on a changed revision needs a fresh list and confirmation', async 
   await button(ui, 'Remove publisher').click()
   await expect(page.getByRole('alertdialog')).toBeVisible()
   expect(deletes).toBe(1)
+})
+
+
+test('installed trust distinguishes a repository-scoped receipt and names its signer', async ({ page }) => {
+  await open(page)
+  await mockAddons(page, { apps: [app({ admin: { managementUrl: '/app/addons?manage=notes' } })],
+    installed: [installedAddon({ verification: 'sha256+sigstore-publisher', signer: profile.identity })] })
+  await page.goto('/app/addons?manage=notes')
+  const trust = page.getByTestId('addon-manage').getByRole('region', { name: 'Trust' })
+  await expect(trust).toContainText('Signature and digest checked with a repository-scoped publisher')
+  await expect(trust).toContainText(profile.identity)
 })
