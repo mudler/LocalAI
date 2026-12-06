@@ -147,6 +147,8 @@ func (c cached) state() RefreshState {
 // Sources is designated-owner state, not a replica-local fallback. Configuration
 // must live in a protected owner directory; caches are deliberately not durable.
 type Sources struct {
+	// revision covers both configuration and resolver rows, including failed refreshes.
+	revision    uint64
 	mu          sync.Mutex
 	path        string
 	admin       AdminCheck
@@ -500,6 +502,7 @@ func (s *Sources) persist(next map[string]Source) error {
 	if e = os.Rename(f.Name(), s.path); e != nil {
 		return ErrUnavailable
 	}
+	s.revision++
 	return nil
 }
 
@@ -598,6 +601,7 @@ func (s *Sources) Refresh(ctx context.Context, sourceID string) (RefreshResult, 
 		if r := []rune(text); len(r) > maxRefreshErrorChars {
 			text = string(r[:maxRefreshErrorChars]) + "..."
 		}
+		s.revision++
 		s.cache[sourceID] = cached{result: result, failed: true, err: text}
 		// e carries the cause and still matches ErrRefresh (errors.Is), so the
 		// caller and the log say what failed, not only that a refresh failed.
@@ -617,6 +621,7 @@ func (s *Sources) publishReleases(result RefreshResult, releases []Release, skip
 			"source", result.SourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
 	}
 	result.LastSuccess = result.CheckedAt
+	s.revision++
 	var revision uint64
 	if match != nil {
 		revision = match.Revision

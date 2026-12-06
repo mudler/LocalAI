@@ -1074,8 +1074,22 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		releaseSources()
 		releaseSources = nil
 	}
-	result, e := m.apply(op)
+	result, e := m.applyCurrent(ctx, op, owner && !op.Async && actor == AutoUpgradeActor)
 	if e != nil {
+		if errors.Is(e, packages.ErrPublisherPolicy) || errors.Is(e, ErrForbidden) {
+			// The journal still names the previous generation. Stop any candidate
+			// started for this upgrade and restore the old runtime before cleanup.
+			m.forgetCandidate(cmd.AddonID)
+			dctx, done := m.detached(ctx)
+			restoreErr := m.syncRuntime(dctx, cmd.AddonID)
+			done()
+			if restoreErr != nil {
+				m.runtimeRecoveryRequired = true
+				return result, errors.Join(e, restoreErr)
+			}
+			m.sweepPackages()
+			return result, e
+		}
 		if m.runtime != nil && !errors.Is(e, ErrOperationFailed) {
 			m.runtimeRecoveryRequired = true
 			_ = m.runtime.Close(context.Background())
@@ -1178,7 +1192,22 @@ func (m *Manager) resolveRelease(ctx context.Context, cmd LifecycleCommand) (cat
 	return m.catalog.Resolve(ctx, cmd.SourceID, cmd.AddonID, cmd.Version)
 }
 
-func (m *Manager) apply(op journalOperation) (OperationStatus, error) {
+func (m *Manager) applyCurrent(ctx context.Context, op journalOperation, automatic bool) (OperationStatus, error) {
+	release, err := m.holdPublication(ctx, op, automatic)
+	if err != nil {
+		op.Next = nil
+		op.FixedSources = nil
+		op.Status.Phase = string(lifecycleFailed)
+		op.Status.FailureCode = "publisher_policy_changed"
+		if errors.Is(err, ErrForbidden) {
+			op.Status.FailureCode = "forbidden"
+		}
+		m.journal.Operations[op.Command.OperationID] = op
+		if e := m.persist(string(lifecycleFailed)); e != nil {
+			return op.Status, e
+		}
+		return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, err)
+	}
 	if op.FixedSources != nil && op.Status.Phase != string(lifecycleApplied) {
 		if m.catalog.Sources == nil || m.applyLibraries == nil {
 			return op.Status, ErrConfiguration
@@ -1203,7 +1232,7 @@ func (m *Manager) apply(op journalOperation) (OperationStatus, error) {
 	m.journal.Addons[op.Command.AddonID] = copyStatus(*op.Next)
 	op.Status.Phase = string(lifecycleApplied)
 	m.journal.Operations[op.Command.OperationID] = op
-	if e := m.persist(string(lifecycleApplied)); e != nil {
+	if e := m.persistWithRelease(string(lifecycleApplied), release); e != nil {
 		return op.Status, e
 	}
 	op.Status.Phase = string(lifecycleCompleted)
@@ -1303,7 +1332,7 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 					}
 				}
 			}
-			if _, e := m.apply(op); e != nil && !errors.Is(e, ErrOperationFailed) {
+			if _, e := m.applyCurrent(ctx, op, !op.Async && op.Actor == AutoUpgradeActor); e != nil && !errors.Is(e, ErrOperationFailed) {
 				return e
 			}
 		case lifecycleCompleted, lifecycleFailed:

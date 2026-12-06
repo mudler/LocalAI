@@ -18,6 +18,7 @@ type IndexPublisherStore interface {
 func (s *Sources) SetIndexPublishers(store IndexPublisherStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.revision++
 	s.indexPublishers = store
 	for id, c := range s.cache {
 		if c.indexRevision != 0 {
@@ -32,6 +33,7 @@ func (s *Sources) SetIndexPublishers(store IndexPublisherStore) {
 func (s *Sources) currentCache(id string) (cached, bool) {
 	c, ok := s.cache[id]
 	if ok && c.indexRevision != 0 && !s.currentIndexRevision(c.indexRevision) {
+		s.revision++
 		delete(s.cache, id)
 		return cached{}, false
 	}

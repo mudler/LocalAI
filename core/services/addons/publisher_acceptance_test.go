@@ -178,6 +178,76 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		Expect(err).To(MatchError(ErrOperationFailed))
 		notInstalled()
 	})
+	DescribeTable("refuses after rename when final publication eligibility changes", func(withRecovery, revoke bool) {
+		enroll()
+		cmd := preview()
+		dataPath := filepath.Join(m.config.Root, "data", "sample", "retained")
+		if withRecovery {
+			_, err := m.Submit(ctx, actor, cmd)
+			Expect(err).NotTo(HaveOccurred())
+			sign("1.2.4")
+			cmd = preview()
+			cmd.Action = "upgrade"
+			cmd.OperationID = "publisher-upgrade"
+			Expect(os.MkdirAll(filepath.Dir(dataPath), 0700)).To(Succeed())
+			Expect(os.WriteFile(dataPath, []byte("original"), 0600)).To(Succeed())
+			rec, err := recovery.New(recovery.Config{Root: m.config.Root, Host: m.RecoveryHost(), Policy: &upgradePolicy{}, Admin: admin})
+			Expect(err).NotTo(HaveOccurred())
+			m.SetRecovery(rec)
+		}
+		// Prepared is durable but not current. A recovery candidate has already
+		// run at this point, and the previous generation still owns the data.
+		changed := false
+		originalAdmin := m.admin
+		m.boundary = func(phase string) error {
+			if phase != string(lifecyclePrepared) {
+				return nil
+			}
+			changed = true
+			if withRecovery {
+				if err := os.WriteFile(dataPath, []byte("candidate data"), 0600); err != nil {
+					return err
+				}
+			}
+			if revoke {
+				m.admin = func(_ context.Context, a contract.Actor) error { Expect(a).To(Equal(actor)); return ErrForbidden }
+				return nil
+			}
+			return m.catalog.Sources.Save(ctx, actor, catalog.Source{ID: "fixture", Name: "changed", URL: "https://other.invalid/library", Enabled: true})
+		}
+		st, err := m.Submit(ctx, actor, cmd)
+		m.admin = originalAdmin
+		m.boundary = nil
+		Expect(changed).To(BeTrue())
+		if revoke {
+			Expect(err).To(MatchError(ErrForbidden))
+			Expect(st.FailureCode).To(Equal("forbidden"))
+		} else {
+			Expect(err).To(MatchError(packages.ErrPublisherPolicy))
+			Expect(st.FailureCode).To(Equal("publisher_policy_changed"))
+		}
+		Expect(st.Phase).To(Equal(string(lifecycleFailed)))
+		Expect(m.journal.Operations[cmd.OperationID].Next).To(BeNil())
+		if withRecovery {
+			current, err := m.Status(ctx, "sample")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(current.Generation).To(Equal(uint64(1)))
+			Expect(current.Generations).To(HaveLen(1))
+			Expect(os.ReadFile(dataPath)).To(Equal([]byte("original")))
+			dirs, err := filepath.Glob(filepath.Join(m.installer.Root, "package-*"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(dirs).To(HaveLen(1))
+		} else {
+			notInstalled()
+		}
+		Expect(m.Close()).To(Succeed())
+		start()
+		Expect(m.Reconcile(ctx)).To(Succeed())
+		current, err := m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(current.Installed).To(Equal(withRecovery))
+		Expect(m.journal.Operations[cmd.OperationID].Status.Phase).To(Equal(string(lifecycleFailed)))
+	}, Entry("ordinary source edit", false, false), Entry("ordinary caller revocation", false, true), Entry("recovery source edit", true, false), Entry("recovery caller revocation", true, true))
 	DescribeTable("holds the owner lease after rename until durable publication", func(withRecovery bool) {
 		saved := enroll()
 		cmd := preview()

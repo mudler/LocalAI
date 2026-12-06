@@ -34,13 +34,27 @@ func (m *Manager) checkPublisherContinuity(id string, candidate packages.Package
 // A publisher match proves provenance, not permission to install. Repeat the
 // owner checks when consuming it, including when no upload is staged on retry.
 func (m *Manager) checkPublisherPublication(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) error {
+	if err := m.checkPublisherSource(ctx, op, r); err != nil {
+		return err
+	}
+	return m.checkPublisherCaller(ctx, op, r, automatic)
+}
+
+func (m *Manager) checkPublisherCaller(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) error {
+	if !r.RequiresPublisherLease() {
+		return nil
+	}
+	if !automatic && (m.admin == nil || m.admin(ctx, op.Actor) != nil) {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func (m *Manager) checkPublisherSource(ctx context.Context, op journalOperation, r packages.PackageReceipt) error {
 	if !r.RequiresPublisherLease() {
 		return nil
 	}
 	cmd := op.Command
-	if !automatic && (m.admin == nil || m.admin(ctx, op.Actor) != nil) {
-		return ErrForbidden
-	}
 	if cmd.SourceID == zipformat.SourceID && (cmd.Approval == nil || m.grantsLocked.Load()) {
 		return ErrForbidden
 	}
@@ -112,4 +126,42 @@ func (m *Manager) resumePublisher(ctx context.Context, op journalOperation, r pa
 		return nil, packages.ErrPackage
 	}
 	return m.installer.HoldPublisher(ctx, r)
+}
+
+// The existing publisher lease already fences publisher changes. Do not take
+// it again. Validate against an optimistic source snapshot, then exclude
+// source writers for the final journal write only.
+func (m *Manager) holdPublication(ctx context.Context, op journalOperation, automatic bool) (func(), error) {
+	if op.Status.Phase != string(lifecyclePrepared) || (op.Command.Action != "install" && op.Command.Action != "upgrade") {
+		return nil, nil
+	}
+	if op.Next == nil {
+		return nil, ErrConfiguration
+	}
+	r, ok := currentReceipt(*op.Next)
+	if !ok {
+		return nil, ErrConfiguration
+	}
+	if !r.RequiresPublisherLease() {
+		return nil, nil
+	}
+	sources := m.catalog.Sources
+	if sources == nil || op.FixedSources != nil {
+		return nil, packages.ErrPublisherPolicy
+	}
+	rev := sources.PublicationRevision()
+	if err := m.checkPublisherSource(ctx, op, r); err != nil {
+		return nil, err
+	}
+	release, ok := sources.HoldPublication(rev)
+	if !ok {
+		return nil, packages.ErrPublisherPolicy
+	}
+	// Do not check the replay driver or an actor supplied by the file. Check
+	// the journaled caller after all resolver I/O and after waiting for writers.
+	if err := m.checkPublisherCaller(ctx, op, r, automatic); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }

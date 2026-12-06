@@ -253,7 +253,7 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 			return e
 		}
 		var e error
-		result, e = m.apply(op)
+		result, e = m.applyCurrent(ctx, op, automatic)
 		if e != nil {
 			applyErr = e
 			return e
@@ -264,6 +264,11 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 	_, e := m.recovery.With(host).WithProgress(func(stage string) error { return m.upgradeStage(cmd.OperationID, stage) }).UpgradeReceipt(ctx, cmd.AddonID, staged)
 	switch {
 	case applyErr != nil:
+		if errors.Is(applyErr, ErrOperationFailed) {
+			m.forgetCandidate(cmd.AddonID)
+			m.sweepPackages()
+			return result, e
+		}
 		if m.runtime != nil {
 			m.runtimeRecoveryRequired = true
 			_ = m.runtime.Close(context.Background())

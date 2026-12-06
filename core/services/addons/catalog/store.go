@@ -204,6 +204,9 @@ func (s *Sources) SetEnabled(id string, enabled bool) error {
 func (s *Sources) SetOfficial(on bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.officialOff != !on {
+		s.revision++
+	}
 	s.officialOff = !on
 	changed := false
 	next := make(map[string]Source, len(s.sources))
@@ -265,4 +268,18 @@ func (s *Sources) Conflicts() map[string]string {
 		}
 	}
 	return out
+}
+
+// PublicationRevision is an in-process read token, not a durable authorization.
+func (s *Sources) PublicationRevision() uint64 { s.mu.Lock(); defer s.mu.Unlock(); return s.revision }
+
+// HoldPublication fences source edits and resolver refreshes once the caller
+// has checked their contents. Never call back into Sources while held.
+func (s *Sources) HoldPublication(revision uint64) (func(), bool) {
+	s.mu.Lock()
+	if revision != s.revision {
+		s.mu.Unlock()
+		return nil, false
+	}
+	return s.mu.Unlock, true
 }
