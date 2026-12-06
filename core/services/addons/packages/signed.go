@@ -4,6 +4,7 @@ package packages
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -290,8 +291,16 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 	} else if catalog.IsOfficialSource(d.Library.ID, d.Library.URL) {
 		signer = ""
 	}
+	var filePolicy string
+	if b.publisher != nil {
+		pins, _ := json.Marshal(struct {
+			Bundle        catalog.VerificationPolicy
+			UnknownSource bool
+		}{b.verified, b.unknownSource})
+		filePolicy = fmt.Sprintf("%x", sha256.Sum256(pins))
+	}
 	library := catalog.Source{ID: d.Library.ID, Name: d.Library.ID, URL: d.Library.URL, Enabled: true, Policy: b.verified}
 	return StagedPackage{&stagedState{owner: i, dir: dir, unknownSource: b.unknownSource, library: library, receipt: PackageReceipt{
-		Publisher: b.publisher, Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
+		PublisherFilePolicy: filePolicy, Publisher: b.publisher, Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
 		Reference: d.Reference, Verification: verification, Signer: signer, Policy: &b.held, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }

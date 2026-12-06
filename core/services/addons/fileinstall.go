@@ -268,7 +268,7 @@ func (m *Manager) previewFile(ctx context.Context, fileID string) (HostAccessRel
 	m.mu.Lock()
 	installed := m.journal.Addons[rc.Manifest.ID].Installed
 	m.mu.Unlock()
-	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
+	out := HostAccessRelease{PublisherDecision: publisherDecision(rc), AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
 		Official: OfficialReceipt(rc), Signer: rc.Signer, Installed: installed, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
 	out.LibrarySources = rc.Manifest.LibrarySources
 	out.AcknowledgeUnsignedRequired = needsUnsignedAck(rc)

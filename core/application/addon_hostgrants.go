@@ -753,12 +753,12 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
-	return gateway.ReleaseAccess{LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
+	return gateway.ReleaseAccess{PublisherDecision: r.PublisherDecision, LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
 		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
-	return &addons.HostApproval{ApproveLibrarySources: ap.ApproveLibrarySources, Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
+	return &addons.HostApproval{PublisherDecision: ap.PublisherDecision, ApproveLibrarySources: ap.ApproveLibrarySources, Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
 		ReviewedSourceFingerprint: ap.ReviewedSourceFingerprint, ReviewedSourceID: ap.ReviewedSourceID, ReviewedSigner: ap.ReviewedSigner, ReviewedOfficial: ap.ReviewedOfficial,
 		SandboxDefaults: ap.SandboxDefaults, FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned, AcknowledgeUnsigned: ap.AcknowledgeUnsigned}
 }

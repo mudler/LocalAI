@@ -50,15 +50,18 @@ type PackageIcon struct {
 }
 
 type PackageReceipt struct {
-	Publisher      *cosignverify.PublisherMatch `json:"publisher,omitempty"`
-	ManualApproval *ManualApproval              `json:"manualApproval,omitempty"`
-	Digest         string                       `json:"digest"`
-	SourceID       string                       `json:"sourceId"`
-	SourceURL      string                       `json:"sourceUrl"`
-	Channel        string                       `json:"channel,omitempty"`
-	Selection      string                       `json:"selection"`
-	Reference      string                       `json:"reference"`
-	Verification   string                       `json:"verification"`
+	// PublisherFilePolicy binds the additional bundle/deployment signer pin. Policy
+	// holds the configured source policy, or the bundle pin for an unknown source.
+	PublisherFilePolicy string                       `json:"publisherFilePolicy,omitempty"`
+	Publisher           *cosignverify.PublisherMatch `json:"publisher,omitempty"`
+	ManualApproval      *ManualApproval              `json:"manualApproval,omitempty"`
+	Digest              string                       `json:"digest"`
+	SourceID            string                       `json:"sourceId"`
+	SourceURL           string                       `json:"sourceUrl"`
+	Channel             string                       `json:"channel,omitempty"`
+	Selection           string                       `json:"selection"`
+	Reference           string                       `json:"reference"`
+	Verification        string                       `json:"verification"`
 	// Signer is the identity the package was verified against, recorded only
 	// when the verification was a signature check and the source is not the
 	// official library. When the library names the signer by a pattern, it is

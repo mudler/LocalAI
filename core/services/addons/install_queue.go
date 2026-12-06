@@ -53,6 +53,9 @@ const (
 
 type installProgressKey struct{}
 
+// An update queued with digest pins alone cannot reuse a private publisher decision.
+type queuedDigestOnlyKey struct{}
+
 // WithInstallProgress returns a context whose install reports its progress to
 // report. It reaches the manager in the same process only; a call forwarded
 // to another owner reports nothing.
@@ -235,6 +238,9 @@ func (m *Manager) RunAccepted(ctx context.Context, actor contract.Actor, operati
 			return op.Status, ErrOperationFailed
 		}
 		return op.Status, nil
+	}
+	if op.Command.Approval == nil {
+		ctx = context.WithValue(ctx, queuedDigestOnlyKey{}, true)
 	}
 	st, err := m.submit(context.WithValue(ctx, upgradeExecutionKey{}, m), op.Actor, op.Command, false)
 	m.mu.Lock()

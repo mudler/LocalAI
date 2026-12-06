@@ -206,6 +206,7 @@ func strictBody(raw json.RawMessage, dst any) bool {
 // owner recomputes everything it names; the manager grants only
 // approved, declared by the verified manifest and registered operations.
 type HostApproval struct {
+	PublisherDecision     string
 	ApproveLibrarySources bool `json:"approveLibrarySources,omitempty"`
 	Digest                string
 	Ops                   []string
@@ -224,6 +225,7 @@ type HostApproval struct {
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
 type ReleaseAccess struct {
+	PublisherDecision       string
 	LibrarySources          json.RawMessage `json:"librarySources,omitempty"`
 	SourceFingerprint       string
 	AddonID, Title, Version string

@@ -83,7 +83,7 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		Expect(v.Signed).To(BeTrue())
 		rel, err := m.PreviewRelease(WithFileOwner(ctx, actor.UserID), zipformat.SourceID, "sample", v.FileID)
 		Expect(err).NotTo(HaveOccurred())
-		return LifecycleCommand{OperationID: "publisher-install", AddonID: "sample", Action: "install", SourceID: zipformat.SourceID, Version: v.FileID, Approval: &HostApproval{Digest: rel.Digest, ReviewedSigner: rel.Signer, ReviewedSourceID: rel.SignedSourceID, ReviewedSourceFingerprint: rel.SourceFingerprint}}
+		return LifecycleCommand{OperationID: "publisher-install", AddonID: "sample", Action: "install", SourceID: zipformat.SourceID, Version: v.FileID, Approval: &HostApproval{PublisherDecision: rel.PublisherDecision, Digest: rel.Digest, ReviewedSigner: rel.Signer, ReviewedSourceID: rel.SignedSourceID, ReviewedSourceFingerprint: rel.SourceFingerprint}}
 	}
 	notInstalled := func() {
 		GinkgoHelper()
@@ -143,6 +143,21 @@ var _ = Describe("trusted publisher file acceptance", func() {
 		Expect(err.(*packages.FileError).Code).To(Equal(code))
 		notInstalled()
 	}, Entry("profile covers only a sibling", "registry.example/team/other", false), Entry("same layout signed only over the digest", repo, true))
+	It("rejects a pending review after replacement with the same root and scope", func() {
+		saved := enroll()
+		cmd := preview()
+		remove(saved)
+		replacement := enroll()
+		Expect(replacement.Publisher.ID).NotTo(Equal(saved.Publisher.ID))
+		fresh, err := m.PreviewRelease(WithFileOwner(ctx, actor.UserID), zipformat.SourceID, "sample", cmd.Version)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(fresh.Digest).To(Equal(cmd.Approval.Digest))
+		Expect(fresh.PublisherDecision).NotTo(Equal(cmd.Approval.PublisherDecision))
+		status, err := m.Submit(ctx, actor, cmd)
+		Expect(err).To(HaveOccurred())
+		Expect(status.FailureCode).To(Equal("approval_stale"))
+		notInstalled()
+	})
 	It("refuses the reviewed command after removal", func() {
 		saved := enroll()
 		cmd := preview()
