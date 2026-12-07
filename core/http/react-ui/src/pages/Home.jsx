@@ -27,7 +27,6 @@ import ReasoningChips from '../components/chat/ReasoningChips'
 import { settingsWithEffort } from '../utils/chatSettings'
 import { useSetups } from '../hooks/useSetups'
 import { captureSetup, cleanName, isEdited } from '../utils/setups'
-import { toolsOnLabels } from '../utils/setupSummary'
 // eslint-disable-next-line no-unused-vars
 import SetupTabs from '../components/chat/SetupTabs'
 // eslint-disable-next-line no-unused-vars
@@ -256,9 +255,6 @@ export default function Home() {
   }, [agentPicked])
 
   const captureNow = (name, model = setupModel) => captureSetup({ name, model, tools: switches.draftSwitches(), effort: draftEffort })
-  // What the Tools badge counts: built-ins, add-ons, servers and connectors
-  // that are on and usable, named as the Tools menu names them.
-  const toolLabels = toolsOnLabels(switches, (b) => tc(`tools.builtin.${b.group}`, { defaultValue: b.title || b.group }))
 
   useEffect(() => {
     if (!setups.error) return
@@ -944,9 +940,6 @@ export default function Home() {
             <SetupStatusLine
               active={activeSetup || null}
               edited={setupEdited}
-              model={selectedModel}
-              toolLabels={toolLabels}
-              effort={draftEffort}
               warm={loadedIds.has(selectedModel)}
               warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
               naming={naming}

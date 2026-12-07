@@ -7,28 +7,24 @@ import { MAX_NAME } from '../../utils/setups'
 import './setups.css'
 
 // The line under the Home composer while a setup is in use (or a name is being
-// asked): "Setup · model · tools · Effort level" with the loaded dot, and when
-// the composer was edited, Update, Save as new and Reset. Save as new turns
+// asked): the setup name with the loaded dot, and when the composer was
+// edited, Update, Save as new and Reset. The model, tools and effort are not
+// repeated here: the composer chips above already show them. Save as new turns
 // the actions into a name field.
 //
 //   active        the setup in use, or null (only the name field shows)
 //   edited        the composer differs from it
-//   model, toolLabels, effort, warm   what the composer holds now
+//   warm          whether the model is loaded
 //   warning       text of a problem with the setup (its model is missing)
 //   naming        the name field is open
 //   onUpdate(), onStartNaming(), onCancelNaming(), onReset(); onSaveAs(name)
 //   answers true when it was saved (the name field keeps the text otherwise)
 export default function SetupStatusLine({
-  active, edited, model, toolLabels, effort, warm, warning, naming, busy = false,
+  active, edited, warm, warning, naming, busy = false,
   onUpdate, onStartNaming, onCancelNaming, onSaveAs, onReset,
 }) {
   const { t } = useTranslation('chat')
   const [name, setName] = useState('')
-  const level = t(`settings.effort.${effort || 'default'}`)
-  // Up to three names; more than that is a count. Never "No tools" when
-  // the Tools badge counts something: both read the same list.
-  const tools = toolLabels.length === 0 ? t('setup.line.noTools')
-    : toolLabels.length <= 3 ? toolLabels.join(', ') : t('setup.line.toolCount', { count: toolLabels.length })
   const [saving, setSaving] = useState(false)
   // The name stays in the field until the save worked, so a refusal (the limit,
   // a server error) does not lose it.
@@ -48,7 +44,6 @@ export default function SetupStatusLine({
             <span className={`home-dot${warm ? '' : ' home-dot--cold'}`} aria-hidden="true" />
             <span className="setup-line__text" data-testid="setup-line-text">
               <span className="setup-line__name">{active.name}</span>
-              {' · '}{model}{' · '}{tools}{' · '}{t('setup.effort', { level })}
             </span>
           </span>
         )}
