@@ -151,6 +151,19 @@ format and does not accept LocalAI's grammars.
 | `options: [import_dir:PATH]` | | Where `coli import` writes the model directory. |
 | `env` | | Environment variables for colibri, for example `COLI_VULKAN: "0"`. See colibri's [environment variables](https://github.com/JustVugg/colibri/blob/main/docs/ENVIRONMENT.md). |
 
+The `env` variables reach `coli serve` and the engine it starts, so colibri's engine
+knobs work there, for example `KV8: "1"` (the fp8 latent KV cache), `RAM_GB: "48"`
+(the ceiling of the expert cache in RAM) or `CUDA_EXPERT_GB: "14.5"` (the size of the
+expert cache in VRAM). A variable in the model config wins over the same variable in
+the host environment and over the defaults that the image's `run.sh` exports.
+
+`COLI_PLAN_CAP` and `COLI_PROFILE_CAP` are the exception: colibri removes both from
+the environment before it starts its gateway, so they cannot work as environment
+variables. The backend turns one into `coli serve --cap` instead, whether it comes
+from `env` or from the host environment. `options: [cap:N]` takes priority over both,
+and a value below 1 is ignored, as colibri ignores it. The engine knobs that reach
+`coli serve` are in the `engine_env` field of the backend's start log line.
+
 ## Requests
 
 The backend sends these request fields to colibri: the messages (with tool calls, tool results

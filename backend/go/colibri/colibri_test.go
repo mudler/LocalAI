@@ -52,6 +52,11 @@ var _ = Describe("parseLoad", func() {
 		var err error
 		self, err = os.Executable()
 		Expect(err).ToNot(HaveOccurred())
+		// parseLoad also reads the host environment for the cap channels.
+		for _, k := range planCapEnv {
+			DeferCleanup(func() { _ = os.Unsetenv(k) })
+			Expect(os.Unsetenv(k)).To(Succeed())
+		}
 	})
 
 	It("takes a colibri model directory and maps the options to flags", func() {
@@ -76,6 +81,41 @@ var _ = Describe("parseLoad", func() {
 			Options: []string{"coli_path:" + self, "python:none"}})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(c.env).To(Equal([]string{"OMP_NUM_THREADS=2"}))
+	})
+
+	It("turns a cap environment variable into --cap, which coli does not strip", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{}`), 0o600)).To(Succeed())
+		c, err := parseLoad(&pb.ModelOptions{ModelFile: dir,
+			Options: []string{"coli_path:" + self, "python:none"},
+			EnvVars: map[string]string{"COLI_PLAN_CAP": "8", "KV8": "1", "CUDA_EXPERT_GB": "14.5", "RAM_GB": "48"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(c.serveArgs()).To(Equal([]string{"serve", "--model", dir, "--model-id", "colibri", "--cap", "8"}))
+		// The engine knobs keep their own channel; only the cap channels that
+		// coli pops are translated.
+		Expect(c.env).To(ConsistOf("CUDA_EXPERT_GB=14.5", "KV8=1", "RAM_GB=48"))
+	})
+
+	It("prefers the measured cap over the plan cap, as the gateway does", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{}`), 0o600)).To(Succeed())
+		c, err := parseLoad(&pb.ModelOptions{ModelFile: dir,
+			Options: []string{"coli_path:" + self, "python:none"},
+			EnvVars: map[string]string{"COLI_PROFILE_CAP": "9", "COLI_PLAN_CAP": "4"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(c.serveArgs()).To(Equal([]string{"serve", "--model", dir, "--model-id", "colibri", "--cap", "9"}))
+		Expect(c.env).To(BeEmpty())
+	})
+
+	It("lets the cap option win over the cap environment variables", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{}`), 0o600)).To(Succeed())
+		c, err := parseLoad(&pb.ModelOptions{ModelFile: dir,
+			Options: []string{"coli_path:" + self, "python:none", "cap:16"},
+			EnvVars: map[string]string{"COLI_PLAN_CAP": "8", "COLI_PROFILE_CAP": "4"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(c.serveArgs()).To(Equal([]string{"serve", "--model", dir, "--model-id", "colibri", "--cap", "16"}))
+		Expect(c.env).To(BeEmpty())
 	})
 
 	It("plans the import of a GGUF into a sibling directory", func() {
@@ -110,6 +150,28 @@ var _ = Describe("parseLoad", func() {
 		Expect(err).To(MatchError(ContainSubstring("ram must be a whole number")))
 		_, err = parseLoad(&pb.ModelOptions{ModelFile: dir, Options: []string{"coli_path:" + self, "python:none", "parallel:2", "kv_slots:3"}})
 		Expect(err).To(MatchError(ContainSubstring("both set --kv-slots")))
+	})
+})
+
+var _ = Describe("childEnv", func() {
+	It("forwards the engine variables and lets the model's value win", func() {
+		DeferCleanup(func() { _ = os.Unsetenv("KV8") })
+		Expect(os.Setenv("KV8", "0")).To(Succeed())
+
+		env := childEnv(loadConfig{env: []string{"KV8=1", "RAM_GB=48", "CUDA_EXPERT_GB=14.5"}}, "key", "")
+
+		Expect(env).To(ContainElements("KV8=1", "RAM_GB=48", "CUDA_EXPERT_GB=14.5"))
+		Expect(env).ToNot(ContainElement("KV8=0"))
+		Expect(env).To(ContainElement("COLI_API_KEY=key"))
+	})
+
+	It("does not pass the cap variables that coli strips anyway", func() {
+		DeferCleanup(func() { _ = os.Unsetenv("COLI_PLAN_CAP") })
+		Expect(os.Setenv("COLI_PLAN_CAP", "8")).To(Succeed())
+
+		env := childEnv(loadConfig{}, "key", "")
+
+		Expect(env).ToNot(ContainElement(HavePrefix("COLI_PLAN_CAP=")))
 	})
 })
 
