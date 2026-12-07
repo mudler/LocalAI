@@ -57,7 +57,7 @@ stub_target() {
 
 fail=0
 checked=0
-while IFS= read -r url; do
+while IFS= read -r url || [ -n "$url" ]; do
   case "$url" in ''|'#'*) continue ;; esac
   checked=$((checked + 1))
   current=$url
