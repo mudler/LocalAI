@@ -259,7 +259,16 @@
   z-index: 2;
   padding: 0;
 }
-.sidebar.collapsed .sidebar-header:not(.admin-header) { top: var(--sp-2); }
+/* Collapsed: the rail (64px) is barely wider than the button (36px), so
+   right-anchoring puts the button beside the first icon. Centre it in the
+   rail, above the first icon, which the nav starts below (see
+   .sidebar.collapsed .sidebar-nav). */
+.sidebar.collapsed .sidebar-header:not(.admin-header) {
+  top: var(--sp-3);
+  right: 0;
+  left: 0;
+  justify-content: center;
+}
 
 
 .sidebar-close-btn {
@@ -282,8 +291,16 @@
 
 .sidebar-nav {
   flex: 1;
-  padding: var(--spacing-xs) 0;
+  /* A small top inset: the first row is not flush with the top edge. The
+     floating buttons sit at the top inset (see .sidebar-header above) and
+     end where the first row ends. */
+  padding: var(--sp-2) 0 var(--spacing-xs);
   overflow-y: auto;
+}
+/* Collapsed: the rail centres the floating collapse button at the top (see
+   .sidebar-header above), so the first icon starts below it. */
+.sidebar.collapsed .sidebar-nav {
+  padding-top: calc(var(--control-h) + var(--sp-3));
 }
 
 /* A short nav pinned under the scrolling one (Administration). It keeps the
