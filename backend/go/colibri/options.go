@@ -77,6 +77,24 @@ var allowedStrings = map[string][]string{
 	"effort": {"minimal", "low", "medium", "high", "xhigh"},
 }
 
+// planCapEnv are colibri's private cap channels. `coli` removes both from the
+// environment before it starts the gateway (`env_for_engine` and
+// `cap_for_launch` pop them), so a value that arrives from the model config or
+// the host never reaches the engine. `coli serve --cap` is the channel that
+// survives, and the gateway's cap shim gives it priority over both, so the
+// backend translates one into the flag. The measured profile is listed first
+// because the gateway reads it first.
+var planCapEnv = []string{"COLI_PROFILE_CAP", "COLI_PLAN_CAP"}
+
+func isPlanCapEnv(k string) bool {
+	for _, name := range planCapEnv {
+		if name == k {
+			return true
+		}
+	}
+	return false
+}
+
 var splitGGUF = regexp.MustCompile(`-00001-of-\d{5}\.gguf$`)
 
 // parseLoad turns the LoadModel request into a start configuration. It
@@ -178,20 +196,73 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 	// Threads: colibri sizes its own OpenMP team unless OMP_NUM_THREADS is
 	// set. LocalAI always sends a thread count, so it wins unless the model
 	// config sets OMP_NUM_THREADS itself.
-	envKeys := make([]string, 0, len(opts.GetEnvVars()))
-	for k := range opts.GetEnvVars() {
+	envVars := opts.GetEnvVars()
+	envKeys := make([]string, 0, len(envVars))
+	for k := range envVars {
 		envKeys = append(envKeys, k)
 	}
 	sort.Strings(envKeys)
 	for _, k := range envKeys {
-		c.env = append(c.env, k+"="+opts.GetEnvVars()[k])
+		if isPlanCapEnv(k) {
+			continue // translated to --cap below; coli would drop it
+		}
+		c.env = append(c.env, k+"="+envVars[k])
+	}
+	// A cap in the environment is a request for the same thing `--cap` is, and
+	// only the flag reaches the engine. The model config comes before the host
+	// environment and the measured profile before the plan, the way the
+	// gateway's cap shim reads them. An explicit cap option wins over both.
+	if prev, set := seen["--cap"]; set {
+		for _, k := range planCapEnv {
+			if _, given := envVars[k]; given {
+				xlog.Warn("colibri: the cap option wins over the cap environment variable", "option", prev, "variable", k)
+			}
+		}
+	} else if k, n, ok := capFromEnv(envVars); ok {
+		c.args = append(c.args, "--cap", strconv.Itoa(n))
+		xlog.Debug("colibri: using --cap from the environment", "variable", k, "cap", n)
 	}
 	if t := opts.GetThreads(); t > 0 {
-		if _, set := opts.GetEnvVars()["OMP_NUM_THREADS"]; !set {
+		if _, set := envVars["OMP_NUM_THREADS"]; !set {
 			c.env = append(c.env, "OMP_NUM_THREADS="+strconv.Itoa(int(t)))
 		}
 	}
 	return c, nil
+}
+
+// capFromEnv resolves the cap that a plan-cap variable asks for. The model
+// config comes before the host environment and the measured profile before the
+// plan, the way the gateway's cap shim reads them. A value below 1 is ignored,
+// the same way the gateway ignores it, so `COLI_PLAN_CAP=0` keeps its upstream
+// meaning (no planned cap) instead of becoming an explicit `--cap 0`.
+func capFromEnv(envVars map[string]string) (string, int, bool) {
+	if k, n, ok := capFromLookup(func(k string) (string, bool) {
+		v, set := envVars[k]
+		return v, set
+	}); ok {
+		return k, n, true
+	}
+	return capFromLookup(os.LookupEnv)
+}
+
+func capFromLookup(lookup func(string) (string, bool)) (string, int, bool) {
+	for _, k := range planCapEnv {
+		v, _ := lookup(k)
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err == nil && n == 0 {
+			continue // 0 means "no planned cap" upstream, not an explicit cap
+		}
+		if err != nil || n < 0 {
+			xlog.Warn("colibri: ignoring a cap environment variable that is not a whole number", "variable", k, "value", v)
+			continue
+		}
+		return k, n, true
+	}
+	return "", 0, false
 }
 
 func contains(list []string, v string) bool {

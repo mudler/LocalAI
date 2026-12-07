@@ -81,20 +81,29 @@ func randomKey() (string, error) {
 }
 
 // baseEnv is this process's environment without the backend's own
-// COLIBRI_* settings: coli checks every variable that starts with COLI and
-// warns about the ones it does not know.
+// COLIBRI_* settings and without the cap channels: coli checks every variable
+// that starts with COLI and warns about the ones it does not know, and it
+// removes COLI_PROFILE_CAP and COLI_PLAN_CAP itself before the gateway, so
+// passing them on only hides that they cannot work as environment variables
+// (parseLoad turns them into --cap).
 func baseEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "COLIBRI_") {
-			env = append(env, kv)
+		if strings.HasPrefix(kv, "COLIBRI_") {
+			continue
 		}
+		if k, _, ok := strings.Cut(kv, "="); ok && isPlanCapEnv(k) {
+			continue
+		}
+		env = append(env, kv)
 	}
 	return env
 }
 
 // childEnv is the environment of coli. The API key keeps other local users
 // off the loopback port. TMPDIR is where coli keeps its pid and stop files.
+// The model's env is appended last and dedupeEnv keeps the last value of each
+// variable, so it wins over the host's and over the defaults run.sh exports.
 func childEnv(c loadConfig, key, stateDir string) []string {
 	env := append(baseEnv(),
 		"COLI_API_KEY="+key,
@@ -104,7 +113,56 @@ func childEnv(c loadConfig, key, stateDir string) []string {
 	if stateDir != "" {
 		env = append(env, "TMPDIR="+stateDir)
 	}
-	return append(env, c.env...)
+	return dedupeEnv(append(env, c.env...))
+}
+
+// dedupeEnv keeps the last value of every variable and drops the rest, so the
+// child sees exactly one value per key.
+func dedupeEnv(env []string) []string {
+	seen := make(map[string]struct{}, len(env))
+	out := make([]string, 0, len(env))
+	for i := len(env) - 1; i >= 0; i-- {
+		k, _, ok := strings.Cut(env[i], "=")
+		if !ok || k == "" {
+			continue
+		}
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		out = append(out, env[i])
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// engineEnvKnobs are the colibri variables that size or place the engine. They
+// are logged when coli serve starts, so a setting that did not arrive is easy
+// to spot; none of them is a secret.
+var engineEnvKnobs = []string{
+	"COLI_CUDA", "COLI_VULKAN", "COLI_GPU", "COLI_POLICY",
+	"CUDA_DENSE", "CUDA_EXPERT_GB", "DSV4_CUDA",
+	"RAM_GB", "KV8", "KV16", "KV_TQ",
+}
+
+// engineEnvSummary lists the engine knobs that are set in env, for the log
+// line of a start. A value that a later entry overrides is the one reported.
+func engineEnvSummary(env []string) string {
+	values := make(map[string]string, len(engineEnvKnobs))
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			values[k] = v
+		}
+	}
+	parts := make([]string, 0, len(engineEnvKnobs))
+	for _, k := range engineEnvKnobs {
+		if v, set := values[k]; set {
+			parts = append(parts, k+"="+v)
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // startSidecar starts coli serve and waits until its /health answers ok.
@@ -148,7 +206,11 @@ func startSidecar(ctx context.Context, c loadConfig, stateDir string) (*sidecar,
 	if err := <-started; err != nil {
 		return nil, fmt.Errorf("colibri: cannot start %s: %w", prog, err)
 	}
-	xlog.Info("colibri: coli serve started", "pid", s.pid, "port", port, "model", c.modelDir)
+	fields := []any{"pid", s.pid, "port", port, "model", c.modelDir}
+	if knobs := engineEnvSummary(cmd.Env); knobs != "" {
+		fields = append(fields, "engine_env", knobs)
+	}
+	xlog.Info("colibri: coli serve started", fields...)
 
 	if err := s.waitReady(ctx, c.startTimeout); err != nil {
 		s.stop(c.stopTimeout)
