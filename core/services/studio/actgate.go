@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -303,8 +305,50 @@ func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPo
 			// Commands on this machine reach the files and the network.
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassFiles, External: true})
 		}
+		if rec.Origin == session.OriginTrigger {
+			out[i] = s.tallyTool(rec.ID, out[i])
+		}
 	}
 	return out
+}
+
+// runTally is what toolTally holds for one run.
+type runTally struct{ calls, failed atomic.Int64 }
+
+// tallyTool counts the calls of t in the run of the chat and those that
+// failed. A tool that fails gives the model an error it may work around, so
+// the run still ends as done; the count lets the run say how many calls
+// failed, where the owner sees it.
+func (s *Service) tallyTool(chatID string, t session.Tool) session.Tool {
+	run := t.Run
+	if run == nil {
+		return t
+	}
+	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+		out, err := run(ctx, args)
+		v, _ := s.toolTally.LoadOrStore(chatID, &runTally{})
+		c := v.(*runTally)
+		c.calls.Add(1)
+		if err != nil {
+			c.failed.Add(1)
+		}
+		return out, err
+	}
+	return t
+}
+
+// failedCalls gives the reason of a done run whose tool calls failed, and
+// forgets the count of the chat. It is "" when none failed.
+func (s *Service) failedCalls(chatID string) string {
+	v, ok := s.toolTally.LoadAndDelete(chatID)
+	if !ok {
+		return ""
+	}
+	c := v.(*runTally)
+	if f := c.failed.Load(); f > 0 {
+		return fmt.Sprintf("%d of %d tool calls failed", f, c.calls.Load())
+	}
+	return ""
 }
 
 // jobActTool is what starting a job or writing to one asks of the policy: what

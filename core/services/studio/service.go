@@ -551,6 +551,10 @@ type Service struct {
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map
+	// toolTally counts, for each chat of a trigger run, the calls of the
+	// built-in tools and how many of them failed, until the run ends: a run
+	// whose tools failed is done, but says so.
+	toolTally sync.Map
 	// addonRunsState keeps why the add-on runs this process watched ended.
 	addonRunsState addonRuns
 
