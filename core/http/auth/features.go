@@ -451,6 +451,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/images/inpainting", FeatureImages},
 	{"POST", "/v1/images/upscale", FeatureImages},
 	{"POST", "/images/upscale", FeatureImages},
+	{"POST", "/v1/images/edits", FeatureImages},
+	{"POST", "/images/edits", FeatureImages},
 
 	// Audio transcription
 	{"POST", "/v1/audio/transcriptions", FeatureAudioTranscription},
