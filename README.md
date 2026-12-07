@@ -178,6 +178,7 @@ Older news and the full release notes: [GitHub Releases](https://github.com/mudl
 - [LLM fine-tuning guide](https://localai.io/docs/models/training/fine-tuning/), [build from source](https://localai.io/docs/contributing/build-from-source/) and [Kubernetes installation](https://localai.io/docs/start/install/kubernetes/)
 - [Integrations and community projects](https://localai.io/docs/api/integrations/)
 - [Examples](https://github.com/mudler/LocalAI-examples), including the [realtime voice assistant demo](https://github.com/localai-org/localai-realtime-demo)
+- [SpecStream](https://specstream.ai/data) : Live web data engine offering cited web search, clean URL extraction, and 20.45M+ structured CSV datasets across 121 families via REST API and MCP.
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## Team
