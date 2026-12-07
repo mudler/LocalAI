@@ -67,6 +67,8 @@ var clientToolExemptions = map[string]string{
 	"POST /images/generations":            "no-prefix alias of the covered route POST /v1/images/generations: same handler",
 	"POST /images/inpainting":             "no-prefix alias of the covered route POST /v1/images/inpainting: same handler",
 	"POST /images/upscale":                "no-prefix alias of the covered route POST /v1/images/upscale: same handler",
+	"POST /v1/images/edits":               "not built yet: the generate_image client tool has no image-edit action",
+	"POST /images/edits":                  "no-prefix alias of POST /v1/images/edits: same handler",
 	"POST /audio/transcriptions":          "no-prefix alias of the covered route POST /v1/audio/transcriptions: same handler",
 	"POST /v1/audio/diarization":          "not built yet: speaker diarization has no tool",
 	"POST /audio/diarization":             "not built yet: speaker diarization has no tool",
