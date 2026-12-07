@@ -658,11 +658,12 @@ export default function Home() {
 
   // ----- Conversations -----------------------------------------------------
 
-  // The newest chat the server keeps. The list is best effort: a server without
-  // chats leaves the strip empty.
+  // The newest chats the server keeps. The widget shows five and the resume
+  // list shows eight before "Show more", so ask for enough to fill them; the
+  // list is best effort, a server without chats leaves the strip empty.
   useEffect(() => {
     let live = true
-    chatsApi.list(1, 'chat', 'person').then(r => {
+    chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
       setConversations(resumeItems(r.conversations))
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
