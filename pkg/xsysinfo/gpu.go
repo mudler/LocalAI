@@ -415,6 +415,7 @@ func GetGPUAggregateInfo() GPUAggregateInfo {
 func aggregateGPUInfo(gpus []GPUMemoryInfo, totalOverride uint64, b vrambudget.Budget) GPUAggregateInfo {
 	var aggregate GPUAggregateInfo
 	gpus = plausibleDevices(gpus)
+	gpus = preferDiscrete(gpus)
 	aggregate.GPUCount = len(gpus)
 
 	for _, gpu := range gpus {
@@ -451,6 +452,38 @@ func aggregateGPUInfo(gpus []GPUMemoryInfo, totalOverride uint64, b vrambudget.B
 	}
 
 	return aggregate
+}
+
+// preferDiscrete drops shared-memory (APU / integrated GPU) entries when the
+// host also reports a discrete GPU.
+//
+// A shared-memory GPU's figure is VRAM plus the GTT aperture the kernel lets
+// it borrow from system RAM (see amdSharedMemoryAPU), which is right when the
+// APU is the only accelerator: that is all the machine can offer. Adding it to
+// a discrete card's VRAM double-counts the same system RAM and inflates the
+// capacity the scheduler sees -- an RTX 5050 host with a Ryzen iGPU advertised
+// ~55GiB and the scheduler placed models far larger than the 8GB card can
+// hold, which then ran CPU-only. With a discrete GPU present, that card is the
+// accelerator to schedule on; the APU entry is kept only when nothing else is.
+func preferDiscrete(infos []GPUMemoryInfo) []GPUMemoryInfo {
+	hasDiscrete := false
+	for _, info := range infos {
+		if !info.SharedMemory {
+			hasDiscrete = true
+			break
+		}
+	}
+	if !hasDiscrete {
+		return infos
+	}
+	out := make([]GPUMemoryInfo, 0, len(infos))
+	for _, info := range infos {
+		if info.SharedMemory {
+			continue
+		}
+		out = append(out, info)
+	}
+	return out
 }
 
 var (
