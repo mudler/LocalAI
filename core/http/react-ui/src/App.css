@@ -218,7 +218,7 @@
 
 /* Sidebar */
 .sidebar {
-  position: fixed;
+  position: fixed; /* also the anchor of the absolutely-positioned header */
   top: 0;
   left: 0;
   width: var(--sidebar-width);
@@ -247,6 +247,19 @@
   /* The collapse button ends where the rows end. */
   padding: var(--sp-2) var(--spacing-sm) var(--sp-1);
 }
+
+/* The default sidebar's header holds only the collapse and close buttons.
+   It floats over the first nav row instead of taking a row of its own, so
+   no space above the nav is unused. The admin sidebar has a real header
+   row and keeps the layout above. */
+.sidebar-header:not(.admin-header):not(.mobile-header-slot) {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--spacing-sm);
+  z-index: 2;
+  padding: 0;
+}
+.sidebar.collapsed .sidebar-header:not(.admin-header) { top: var(--sp-2); }
 
 
 .sidebar-close-btn {
