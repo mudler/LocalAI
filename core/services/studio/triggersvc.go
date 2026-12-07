@@ -951,6 +951,8 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		delete(h.sup, chatID)
 		h.mu.Unlock()
 	}()
+	// A run that ended another way leaves no count of its tool calls behind.
+	defer h.svc.toolTally.Delete(chatID)
 	runLimit := h.RunLimitOf(t) // read as the run starts: a change applies to the next run
 	end := h.svc.awaitTurn(t.Owner, chatID, events, runLimit, h.done)
 	switch end.How {
@@ -965,6 +967,9 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 			// The run ended, but an action it tried was refused: the owner has
 			// to grant it before the run can do its job.
 			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
+		}
+		if status == triggers.StatusDone && reason == "" {
+			reason = h.svc.failedCalls(chatID)
 		}
 		h.finishRun(run, t, chatID, status, reason, end.Tokens)
 	}
