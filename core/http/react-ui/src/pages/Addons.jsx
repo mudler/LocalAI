@@ -9,6 +9,7 @@ import AppsView from '../components/addons/AppsView'
 import BrowseView from '../components/addons/BrowseView'
 import LibrariesView from '../components/addons/LibrariesView'
 import HostAccessView from '../components/addons/HostAccessView'
+import TrustedPublishers from '../components/addons/TrustedPublishers'
 import PluginsView from '../components/plugins/PluginsView'
 import InstallFromFile, { FileInstallBanner } from '../components/addons/InstallFromFile'
 import { useFileInstall } from '../components/addons/useFileInstall'
@@ -30,7 +31,7 @@ export default function Addons() {
   // namespace. Load it with this page: a namespace that loads later suspends
   // the page, which hides it and drops the focus of the person using it.
   const { t } = useTranslation(['addons', 'upgrade'])
-  const { isAdmin, hasFeature } = useAuth()
+  const { isAdmin, hasFeature, status, user, stale, sessionEpoch } = useAuth()
   // The installed count for the tab and whether the list is a first run (the
   // empty state then carries the way to Find add-ons, so the header does not).
   const [summary, setSummary] = useState(null)
@@ -126,6 +127,7 @@ export default function Addons() {
         {tab === 'browse' && <BrowseView api={addonsApi} adapter={addonsCatalog} queue={queue} />}
         {tab === 'libraries' && <LibrariesView adapter={addonsCatalog} />}
         {tab === 'access' && <HostAccessView grants={grants} />}
+        {tab === 'access' && status === 'signed-in' && !stale && user?.browserSession === true && user.role === 'admin' && <TrustedPublishers key={sessionEpoch} />}
         {tab === 'plugins' && <PluginsView />}
       </div>
       {isAdmin && (

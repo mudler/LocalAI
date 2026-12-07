@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Die Herausgeberprüfung ist nicht verfügbar.",
+      "publisher_repository_scope": "Das Repository steht nicht auf der Liste dieses Herausgebers.",
+      "publisher_source_pin": "Die Signatur entspricht nicht der Signaturrichtlinie der Quelle.",
+      "publisher_missing_transparency": "Der Transparenznachweis fehlt.",
+      "publisher_repository_binding": "Die Signatur belegt kein OCI-Repository für diese Datei.",
+      "publisher_unrecognized": "Herausgeber nicht erkannt.",
+      "publisher_signer_mismatch": "Die Signatur entspricht nicht dem Aussteller oder der Identität des Herausgebers.",
+      "publisher_digest_mismatch": "Der signierte Gegenstand entspricht nicht dem Repository und Digest der Datei.",
+      "publisher_invalid_evidence": "Signatur oder Prüfnachweis ungültig."
+    },
+    "title": "Vertrauenswürdige Herausgeber",
+    "open": "Vertrauenswürdigen Herausgeber hinzufügen",
+    "label": "Anzeigename",
+    "root": "Öffentliche Sigstore-Vertrauensstammdatei",
+    "fingerprint": "SHA-256-Fingerabdruck",
+    "issuer": "Exakter OIDC-Aussteller",
+    "identity": "Exakte Identität des Zertifikatssignierers",
+    "repositories": "Exakte OCI-Repositories (eins pro Zeile)",
+    "independent": "Beziehen Sie den Fingerabdruck über einen unabhängigen, authentifizierten Kanal vom Herausgeber, nicht zusammen mit der Datei.",
+    "expected": "Erwarteter Fingerabdruck",
+    "mismatch": "Der Fingerabdruck stimmt nicht überein. Fragen Sie beim Herausgeber nach.",
+    "review": "Herausgeber prüfen",
+    "add": "Herausgeber hinzufügen",
+    "success": "Herausgeber für diese Repositories hinzugefügt.",
+    "remove": "Herausgeber entfernen",
+    "withdraw": "Künftig wird diesem Herausgeber für diese Repositories nicht mehr vertraut. Installierte Add-ons bleiben erhalten.",
+    "previewFailed": "Prüfung fehlgeschlagen. Prüfen Sie die Vertrauensstammdatei und die Repository-Namen.",
+    "saveFailed": "Herausgeber konnte nicht gespeichert werden.",
+    "listFailed": "Vertrauenswürdige Herausgeber konnten nicht geladen werden.",
+    "removeFailed": "Herausgeber konnte nicht entfernt werden.",
+    "stale": "Die Herausgeberrichtlinie hat sich geändert. Prüfen Sie erneut."
+  },
   "actions": {
     "blocked": "Eine frühere Aktion für dieses Add-on ist noch nicht bestätigt. Prüfe zuerst ihren Status oder verwirf sie.",
     "checkStatus": "Status prüfen",
@@ -400,6 +434,7 @@
     "issuer": "Aussteller der Signatur",
     "library": "Bibliothek",
     "mode": {
+      "publisher": "Signatur und Digest mit dem für dieses Repository vertrauenswürdigen Herausgeber geprüft",
       "digest": "Digest geprüft",
       "signed": "Signiert und Digest geprüft"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Die Installation von {{name}} aus einer Datei ist fehlgeschlagen",
     "failedHint": "Die Datei bleibt eine Stunde erhalten. Wählen Sie „Erneut versuchen“, um sie noch einmal zu verwenden.",
     "signed": {
+      "sourcesTitle": "Angeforderte Bibliotheksquellen",
+      "sourcesApprove": "Alle aufgeführten Quellen mit diesen Richtlinien für Unterzeichner registrieren",
       "title": "Signierte Datei",
       "signer": "Unterzeichner",
       "issuer": "Angemeldet über",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Herausgeber nicht verifiziert",
+    "unknownAuthority": "Die Signatur passt zum Dateiinhalt, aber Herausgeber und Protokolleintrag konnten nicht verifiziert werden. Nur diese Datei zulassen?",
     "question": "Es gibt keinen verifizierten Eintrag im Transparenzprotokoll. Nur diese Datei zulassen?",
     "metadata": "ID und Version laut Datei",
     "expires": "Prüfung gültig bis",

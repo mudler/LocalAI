@@ -6,6 +6,7 @@
 // `t` is the translator of the addons namespace. `message` is the server's own
 // text: a key this build does not know is said with it rather than with a
 // wrong guess.
+import { PUBLISHER_REFUSALS, publisherRefusalWords } from './errors.js'
 import { HOST_FAILURES } from './updateState.js'
 
 const KNOWN = new Set([
@@ -33,6 +34,7 @@ const RUN_WORDS = { not_human_surface: 'run_not_human_surface', unavailable: 'ru
 export function upgradeFailureWords(key, t, message = '', context = '') {
   if (context === 'run' && RUN_WORDS[key]) return t(`updates.errors.${RUN_WORDS[key]}`)
   if (key === 'canceled' || key === 'cancelled') return t('updates.class.canceled')
+  if (PUBLISHER_REFUSALS.has(key)) return publisherRefusalWords(key, t)
   if (HOST_FAILURES.has(key)) return t(`hostAccess.errors.${key}`)
   if (KNOWN.has(key)) return t(`updates.errors.${key}`)
   if (message) return message

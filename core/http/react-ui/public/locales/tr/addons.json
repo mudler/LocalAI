@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Yayıncı doğrulaması kullanılamıyor.",
+      "publisher_repository_scope": "Depo bu yayıncının listesinde yok.",
+      "publisher_source_pin": "İmza kaynağın imzalayan ilkesine uymuyor.",
+      "publisher_missing_transparency": "Şeffaflık kanıtı eksik.",
+      "publisher_repository_binding": "İmza bu dosya için bir OCI deposunu doğrulamıyor.",
+      "publisher_unrecognized": "Yayıncı tanınmadı.",
+      "publisher_signer_mismatch": "İmza yayıncının düzenleyicisi veya kimliğiyle eşleşmiyor.",
+      "publisher_digest_mismatch": "İmzalanan konu dosyanın deposu ve özetiyle eşleşmiyor.",
+      "publisher_invalid_evidence": "İmza veya doğrulama kanıtı geçersiz."
+    },
+    "title": "Güvenilen yayıncılar",
+    "open": "Güvenilen yayıncı ekle",
+    "label": "Görünen ad",
+    "root": "Sigstore genel güven kökü dosyası",
+    "fingerprint": "SHA-256 parmak izi",
+    "issuer": "Tam OIDC düzenleyicisi",
+    "identity": "Sertifikadaki imzalayanın tam kimliği",
+    "repositories": "Tam OCI depo adları (her satıra bir tane)",
+    "independent": "Parmak izini dosyayla birlikte değil, bağımsız ve kimliği doğrulanmış bir kanaldan yayıncıdan alın.",
+    "expected": "Beklenen parmak izi",
+    "mismatch": "Parmak izi eşleşmiyor. Yayıncıya danışın.",
+    "review": "Yayıncıyı incele",
+    "add": "Yayıncı ekle",
+    "success": "Bu depolar için yayıncı eklendi.",
+    "remove": "Yayıncıyı kaldır",
+    "withdraw": "Gelecekte bu depolar için bu yayıncıya güvenilmeyecek. Yüklü eklentiler kaldırılmaz.",
+    "previewFailed": "Yayıncı incelenemedi. Kök dosyasını ve depoları kontrol edin.",
+    "saveFailed": "Yayıncı kaydedilemedi.",
+    "listFailed": "Güvenilen yayıncılar yüklenemedi.",
+    "removeFailed": "Yayıncı kaldırılamadı.",
+    "stale": "Yayıncı ilkesi değişti. Tekrar inceleyin."
+  },
   "actions": {
     "blocked": "Bu eklentide daha önceki bir işlem henüz doğrulanmadı. Önce durumunu kontrol et veya kapat.",
     "checkStatus": "Durumu kontrol et",
@@ -400,6 +434,7 @@
     "issuer": "İmzalayan düzenleyici",
     "library": "Kitaplık",
     "mode": {
+      "publisher": "İmza ve özet bu depo için güvenilen yayıncıyla doğrulandı",
       "digest": "Özet denetlendi",
       "signed": "İmzalı ve özet denetlendi"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "{{name}} bir dosyadan kurulamadı",
     "failedHint": "Dosya bir saat saklanır. Bir kez daha kullanmak için Yeniden dene'yi seç.",
     "signed": {
+      "sourcesTitle": "İstenen kitaplık kaynakları",
+      "sourcesApprove": "Listelenen tüm kaynakları bu imzalayan ilkeleriyle kaydet",
       "title": "İmzalı dosya",
       "signer": "İmzalayan",
       "issuer": "Oturum sağlayıcısı",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Yayımcı doğrulanmadı",
+    "unknownAuthority": "İmza dosyanın içeriğiyle eşleşiyor, ancak yayımcı ve günlük kaydı doğrulanamadı. Yalnızca bu dosyaya izin verilsin mi?",
     "question": "Şeffaflık günlüğünde doğrulanmış bir kayıt yok. Yalnızca bu dosyaya izin verilsin mi?",
     "metadata": "Dosyada belirtilen kimlik ve sürüm",
     "expires": "İncelemenin sona erme zamanı",

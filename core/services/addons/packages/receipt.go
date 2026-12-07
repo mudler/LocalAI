@@ -16,10 +16,15 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
+
+// PublisherVerification is scoped provenance, not public trust or deployment eligibility.
+const PublisherVerification = "sha256+sigstore-publisher"
 
 const ManualVerification = "sha256+publisher-unverified"
 const MissingTransparency = "missing_transparency_entry"
+const UnknownAuthority = "unknown_authority"
 
 // ManualApproval is recorded in both the package receipt and operation journal.
 // A session credential or review handle never belongs here.
@@ -45,14 +50,22 @@ type PackageIcon struct {
 }
 
 type PackageReceipt struct {
-	ManualApproval *ManualApproval `json:"manualApproval,omitempty"`
-	Digest         string          `json:"digest"`
-	SourceID       string          `json:"sourceId"`
-	SourceURL      string          `json:"sourceUrl"`
-	Channel        string          `json:"channel,omitempty"`
-	Selection      string          `json:"selection"`
-	Reference      string          `json:"reference"`
-	Verification   string          `json:"verification"`
+	// PublisherFilePolicy binds the additional bundle/deployment signer pin. Policy
+	// holds the configured source policy, or the bundle pin for an unknown source.
+	PublisherFilePolicy string `json:"publisherFilePolicy,omitempty"`
+	// NewPublisherLibrary distinguishes a detached file introducing a library from a removed source.
+	NewPublisherLibrary bool `json:"newPublisherLibrary,omitempty"`
+	// IndexPublisher authenticates the catalog index, not the package digest.
+	IndexPublisher *cosignverify.PublisherMatch `json:"indexPublisher,omitempty"`
+	Publisher      *cosignverify.PublisherMatch `json:"publisher,omitempty"`
+	ManualApproval *ManualApproval              `json:"manualApproval,omitempty"`
+	Digest         string                       `json:"digest"`
+	SourceID       string                       `json:"sourceId"`
+	SourceURL      string                       `json:"sourceUrl"`
+	Channel        string                       `json:"channel,omitempty"`
+	Selection      string                       `json:"selection"`
+	Reference      string                       `json:"reference"`
+	Verification   string                       `json:"verification"`
 	// Signer is the identity the package was verified against, recorded only
 	// when the verification was a signature check and the source is not the
 	// official library. When the library names the signer by a pattern, it is
@@ -81,15 +94,24 @@ type PackageReceipt struct {
 // StagedPackage is an opaque, single-use capability bound to the creating installer.
 type StagedPackage struct{ state *stagedState }
 type stagedState struct {
-	mu      sync.Mutex
-	owner   *Installer
-	dir     string
-	receipt PackageReceipt
-	used    bool
+	mu           sync.Mutex
+	owner        *Installer
+	dir          string
+	receipt      PackageReceipt
+	manualReason string
+	used         bool
 	// unknownSource is set by StageSigned. See UnknownSource.
 	unknownSource bool
 	// library is set by StageSigned. See Library.
 	library catalog.Source
+}
+
+// ManualReason is the host diagnosis for this stage; empty for ordinary files.
+func (s StagedPackage) ManualReason() string {
+	if s.state == nil {
+		return ""
+	}
+	return s.state.manualReason
 }
 
 // UnknownSource reports whether the package came from a signed bundle that
@@ -120,7 +142,16 @@ func (s StagedPackage) Receipt() PackageReceipt {
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
-	return s.state.receipt
+	r := s.state.receipt
+	if r.Publisher != nil {
+		match := *r.Publisher
+		r.Publisher = &match
+	}
+	if r.IndexPublisher != nil {
+		match := *r.IndexPublisher
+		r.IndexPublisher = &match
+	}
+	return r
 }
 
 // EncodeReceipt returns the bytes of receipt.json for r and the receipt that
@@ -139,7 +170,61 @@ func EncodeReceipt(r PackageReceipt) ([]byte, PackageReceipt, error) {
 }
 
 func (i *Installer) Commit(ctx context.Context, s StagedPackage) (PackageReceipt, error) {
-	return i.commit(ctx, s, nil)
+	r, release, err := i.CommitForPublication(ctx, s)
+	if release != nil {
+		release()
+	}
+	return r, err
+}
+
+// CommitForPublication transfers the publisher lease to the owner on success.
+// Keep it through the generation journal and candidate start, not just rename.
+// Public packages return a nil release. Failure leaves no lease with the caller.
+func (i *Installer) CommitForPublication(ctx context.Context, s StagedPackage) (PackageReceipt, func(), error) {
+	release, err := i.HoldPublisher(ctx, s.Receipt())
+	if err != nil {
+		return PackageReceipt{}, nil, err
+	}
+	r, err := i.commit(ctx, s, nil)
+	if err != nil && release != nil {
+		release()
+		release = nil
+	}
+	return r, release, err
+}
+
+var ErrPublisherPolicy = errors.New("publisher policy changed; review again")
+
+// RequiresPublisherLease includes public packages selected by a private index.
+func (r PackageReceipt) RequiresPublisherLease() bool {
+	return r.IndexPublisher != nil || r.Publisher != nil || r.Verification == PublisherVerification
+}
+
+// HoldPublisher reacquires authority for an unpublished generation on resume.
+func (i *Installer) HoldPublisher(ctx context.Context, r PackageReceipt) (func(), error) {
+	if !r.RequiresPublisherLease() {
+		return nil, nil
+	}
+	if (r.Publisher != nil) != (r.Verification == PublisherVerification) || (r.Publisher != nil && r.Publisher.Digest != r.Digest) || i.AcquirePublisher == nil {
+		return nil, fmt.Errorf("%w: policy unavailable", ErrPublisherPolicy)
+	}
+	// Both matches are owner-verified against one global policy revision. A
+	// lease on either match freezes that snapshot; never take a nested reader.
+	dependency := r.Publisher
+	if idx := r.IndexPublisher; idx != nil {
+		if idx.Revision == 0 || (dependency != nil && dependency.Revision != idx.Revision) {
+			return nil, ErrPublisherPolicy
+		}
+		dependency = idx
+	}
+	release, err := i.AcquirePublisher(ctx, *dependency)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrPublisherPolicy, err)
+	}
+	if release == nil {
+		return nil, fmt.Errorf("%w: policy unavailable", ErrPublisherPolicy)
+	}
+	return release, nil
 }
 
 // CommitManual publishes only a freshly staged manual file with the exact
@@ -178,7 +263,7 @@ func (i *Installer) commit(ctx context.Context, s StagedPackage, a *ManualApprov
 		return PackageReceipt{}, ErrPackage
 	}
 	if a != nil {
-		if a.By == "" || a.At == "" || a.Digest != receipt.Digest || a.Reason != MissingTransparency || a.AddonID != receipt.Manifest.ID || a.Version != receipt.Manifest.Version {
+		if a.By == "" || a.At == "" || a.Digest != receipt.Digest || a.Reason == "" || a.Reason != st.manualReason || a.AddonID != receipt.Manifest.ID || a.Version != receipt.Manifest.Version {
 			return PackageReceipt{}, ErrPackage
 		}
 		receipt.ManualApproval = a
@@ -256,11 +341,41 @@ func (i *Installer) Discard(s StagedPackage) error {
 	return nil
 }
 
+// ScopedPublisher includes incomplete receipts so that missing fields cannot
+// silently turn the continuity check into the legacy public/unsigned path.
+func (r PackageReceipt) ScopedPublisher() bool {
+	return r.Publisher != nil || r.Verification == PublisherVerification
+}
+
+// PublisherPrincipal is stable across releases, signatures and unrelated policy
+// revisions. It is empty for incomplete or non-publisher receipts. Never use
+// this as a verification verdict: the candidate still needs a current match.
+func (r PackageReceipt) PublisherPrincipal() string {
+	p := r.Publisher
+	if r.Verification != PublisherVerification || p == nil || p.ProfileID == "" || p.Issuer == "" || p.Identity == "" || p.Repository == "" {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q %q %q %q", p.ProfileID, p.Issuer, p.Identity, p.Repository))))
+}
+
+// SamePublisher compares only publisher continuity. Public and unsigned
+// packages remain subject to their existing identity and source checks.
+func (r PackageReceipt) SamePublisher(next PackageReceipt) bool {
+	if !r.ScopedPublisher() && !next.ScopedPublisher() {
+		return true
+	}
+	key := r.PublisherPrincipal()
+	return key != "" && key == next.PublisherPrincipal()
+}
+
 // SameSigner reports whether next is held to the signer of r: the same label
 // and, when both record it, the same policy. The label alone does not tell a
 // pattern or another issuer apart. A receipt written without the policy has
 // only the label.
 func (r PackageReceipt) SameSigner(next PackageReceipt) bool {
+	if !r.SamePublisher(next) {
+		return false
+	}
 	if r.Signer != next.Signer {
 		return false
 	}
@@ -285,15 +400,30 @@ func LibraryIdentity(sourceID, sourceURL, channel, issuer, identity string) stri
 	return fmt.Sprintf("%q %q %q %q %q", sourceID, sourceURL, channel, issuer, identity)
 }
 
+// PolicyLibraryIdentity binds a deployment rule to the entire verified signer
+// policy, not its display label. Preserve the existing exact-identity key.
+func PolicyLibraryIdentity(sourceID, sourceURL, channel string, p catalog.VerificationPolicy) string {
+	if sourceID == "" || sourceURL == "" || !p.RequireSignature || p.Check() != nil || !p.ValidForAddon() {
+		return ""
+	}
+	if p.SourceRepository == "" {
+		return LibraryIdentity(sourceID, sourceURL, channel, p.Issuer, p.Identity)
+	}
+	if catalog.IsOfficialSource(sourceID, sourceURL) {
+		sourceURL = ""
+	}
+	return fmt.Sprintf("pinned %q %q %q %q %q %q %q", sourceID, sourceURL, channel, p.Issuer, p.Identity, p.IdentityRegex, p.SourceRepository)
+}
+
 // LibraryIdentity is the LibraryIdentity of an installed or staged package. The
 // signer label is not used: it drops the issuer, and for a pattern policy it
 // names a repository and no one signer.
 func (r PackageReceipt) LibraryIdentity() string {
 	p := r.Policy
-	if r.Verification != "sha256+sigstore" || p == nil || !p.RequireSignature || p.IdentityRegex != "" {
+	if r.Verification != "sha256+sigstore" || p == nil {
 		return ""
 	}
-	return LibraryIdentity(r.SourceID, r.SourceURL, r.Channel, p.Issuer, p.Identity)
+	return PolicyLibraryIdentity(r.SourceID, r.SourceURL, r.Channel, *p)
 }
 
 // HostPackage is what privileged grants know of this package.
@@ -307,6 +437,9 @@ func (r PackageReceipt) HostPackage() hostops.Package {
 // not get it. An unsigned package has no author to name, so it is its digest
 // and every new file needs a new approval. Empty matches nothing.
 func (r PackageReceipt) GrantKey() string {
+	if r.Publisher != nil {
+		return fmt.Sprintf("publisher:%x", sha256.Sum256([]byte(fmt.Sprintf("%q %d %q %q %q %q", r.Publisher.ProfileID, r.Publisher.Revision, r.Publisher.Repository, r.Digest, r.SourceID, r.SourceURL))))
+	}
 	if r.Verification != "sha256+sigstore" {
 		if r.Digest == "" {
 			return ""
@@ -320,7 +453,7 @@ func (r PackageReceipt) GrantKey() string {
 	name := fmt.Sprintf("%q %q %q %q %q %q", r.SourceID, r.SourceURL, p.Issuer, p.Identity, p.IdentityRegex, p.SourceRepository)
 	// The address and the signer of the official library name the LocalAI
 	// release, which must not take the grants away.
-	if catalog.IsOfficialSource(r.SourceID, r.SourceURL) && p.IdentityRegex == "" && catalog.IsOfficialSigner(p.Identity) {
+	if catalog.IsOfficialSource(r.SourceID, r.SourceURL) && p.IdentityRegex == "" && p.SourceRepository == "" && catalog.IsOfficialSigner(p.Identity) {
 		name = fmt.Sprintf("official %q", p.Issuer)
 	}
 	return fmt.Sprintf("signer:%x", sha256.Sum256([]byte(name)))

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
@@ -16,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
 // sourceFingerprint binds a review to the exact configured library URL without
@@ -134,6 +136,9 @@ func (m *Manager) HostAccessInstalled(ctx context.Context) ([]HostAccessInstalle
 
 // HostAccessRelease is what the verified, staged package of a release asks for.
 type HostAccessRelease struct {
+	// PublisherDecision is owner-only and never supplied by the browser.
+	PublisherDecision               string
+	LibrarySources                  json.RawMessage
 	SourceFingerprint               string
 	AddonID, Title, Version, Digest string
 	Official, Installed             bool
@@ -169,7 +174,27 @@ const previewKeep = 10 * time.Minute
 // previewMax bounds the answers kept.
 const previewMax = 32
 
-type previewKey struct{ source, sourceURL, addon, version, digest, artifact string }
+type previewKey struct {
+	source, sourceURL, addon, version, digest, artifact string
+	policy                                              catalog.VerificationPolicy
+}
+
+// publisherDecision commits to the verifier's complete match (including the
+// evidence digest and snapshot revision), and the source and signer policy of
+// the staged receipt. An empty decision means this was not the publisher path.
+func publisherDecision(r packages.PackageReceipt) string {
+	if r.Publisher == nil && r.IndexPublisher == nil {
+		return ""
+	}
+	data, _ := json.Marshal(struct {
+		Match                           *cosignverify.PublisherMatch
+		Policy                          *catalog.VerificationPolicy
+		SourceID, SourceURL, FilePolicy string
+		Index                           *cosignverify.PublisherMatch `json:",omitempty"`
+	}{r.Publisher, r.Policy, r.SourceID, r.SourceURL, r.PublisherFilePolicy, r.IndexPublisher})
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
 
 type previewEntry struct {
 	rel  HostAccessRelease
@@ -187,11 +212,8 @@ type previewCache struct {
 	entries map[previewKey]*previewEntry
 }
 
-// PreviewRelease resolves and stages a release, reads its verified manifest
-// and discards the stage. It changes no state of the add-ons. A release the
-// library pins by digest is staged once: the digest fixes the bytes, so the
-// verified answer holds for the same key, and a second read (a retry, the
-// upgrade approval, another administrator) does not download it again.
+// PreviewRelease describes host access without changing add-on state. Signed
+// releases are always staged because an artifact pin does not pin its evidence.
 func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version string) (HostAccessRelease, error) {
 	if m.installer == nil {
 		return HostAccessRelease{}, ErrForbidden
@@ -213,17 +235,7 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 	if e != nil {
 		return HostAccessRelease{}, e
 	}
-	var out HostAccessRelease
-	if hint, ok := indexHint(r); ok {
-		// The index lists what the package requests: no download. The
-		// install checks the verified manifest against this answer.
-		out = hint
-	} else if r.Mutable || r.Digest == "" {
-		// A moving tag names no fixed bytes: always read it.
-		out, e = m.stagePreview(ctx, r)
-	} else {
-		out, e = m.previews.get(ctx, previewKey{sourceID, r.SourceURL, addonID, version, r.Digest, r.Artifact}, func() (HostAccessRelease, error) { return m.stagePreview(ctx, r) })
-	}
+	out, e := m.previews.preview(ctx, r, func() (HostAccessRelease, error) { return m.stagePreview(ctx, r) })
 	if e != nil {
 		return HostAccessRelease{}, e
 	}
@@ -232,6 +244,21 @@ func (m *Manager) PreviewRelease(ctx context.Context, sourceID, addonID, version
 		out.InstallDefaults = firstInstallDefaults(out.AddonID, out.Official, st)
 	}
 	return out, nil
+}
+
+// A signed release must inspect current evidence even for the same immutable
+// artifact: signature referrers, eligible profiles and source pins can change.
+func (c *previewCache) preview(ctx context.Context, r catalog.Release, stage func() (HostAccessRelease, error)) (HostAccessRelease, error) {
+	if r.Policy.RequireSignature {
+		return stage()
+	}
+	if hint, ok := indexHint(r); ok {
+		return hint, nil
+	}
+	if r.Mutable || r.Digest == "" {
+		return stage()
+	}
+	return c.get(ctx, previewKey{r.SourceID, r.SourceURL, r.ID, r.Selection, r.Digest, r.Artifact, r.Policy}, stage)
 }
 
 func (c *previewCache) get(ctx context.Context, k previewKey, load func() (HostAccessRelease, error)) (HostAccessRelease, error) {
@@ -353,7 +380,7 @@ func (m *Manager) stagePreview(ctx context.Context, r catalog.Release) (HostAcce
 	if e = m.installer.Discard(staged); e != nil {
 		return HostAccessRelease{}, e
 	}
-	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
+	out := HostAccessRelease{PublisherDecision: publisherDecision(rc), AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
 		SourceFingerprint: sourceFingerprint(rc.SourceURL), Official: OfficialReceipt(rc), Signer: rc.Signer, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 		out.Title = u.Title.Default()

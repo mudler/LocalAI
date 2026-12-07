@@ -71,6 +71,8 @@ type LifecycleCommand struct {
 // administrator saw. Nonce proves the preview was shown to this session; the
 // owner does not store it.
 type HostApproval struct {
+	PublisherDecision     string `json:"publisherDecision,omitempty"`
+	ApproveLibrarySources bool   `json:",omitempty"`
 	// The owner records the source and signer shown in the preview. A locked
 	// install must match those against the verified receipt, including the URL
 	// fingerprint: the same source ID can point to another library.
@@ -113,7 +115,7 @@ func (c LifecycleCommand) same(o LifecycleCommand) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return a.ReviewedSourceFingerprint == b.ReviewedSourceFingerprint && a.ReviewedSourceID == b.ReviewedSourceID &&
+	return a.PublisherDecision == b.PublisherDecision && a.ApproveLibrarySources == b.ApproveLibrarySources && a.ReviewedSourceFingerprint == b.ReviewedSourceFingerprint && a.ReviewedSourceID == b.ReviewedSourceID &&
 		a.ReviewedSigner == b.ReviewedSigner && a.ReviewedOfficial == b.ReviewedOfficial &&
 		a.Digest == b.Digest && a.Revision == b.Revision && slices.Equal(a.Ops, b.Ops) &&
 		a.SandboxDefaults == b.SandboxDefaults && a.AcknowledgeUnsigned == b.AcknowledgeUnsigned && a.FromIndex == b.FromIndex && a.Unpinned == b.Unpinned && slices.Equal(a.Reviewed, b.Reviewed)

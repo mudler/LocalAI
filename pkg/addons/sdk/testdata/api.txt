@@ -309,6 +309,7 @@ contract: method (Localized) Languages() []string
 contract: method (Localized) MarshalJSON() ([]byte, error)
 contract: method (*Localized) UnmarshalJSON(b []byte) error
 contract: type Manifest struct
+contract: field Manifest.LibrarySources json.RawMessage "json:\"librarySources,omitempty\""
 contract: field Manifest.SchemaVersion int "json:\"schemaVersion\""
 contract: field Manifest.ID string "json:\"id\""
 contract: field Manifest.Version string "json:\"version\""

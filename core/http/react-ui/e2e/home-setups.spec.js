@@ -453,6 +453,23 @@ test.describe('Home setups', () => {
     expect(seen.puts[0]).toEqual({ default: 'writing', setups: [CODING, WRITING] })
   })
 
+  test('Save as new on a setup whose model is missing saves the model in use', async ({ page }) => {
+    const seen = await server(page, { setups: { default: 'ghost', setups: [{ id: 'ghost', name: 'Ghost', model: 'gone-model-7b', effort: '' }] } })
+    await open(page)
+    await expect(page.getByTestId('setup-warning')).toContainText('gone-model-7b')
+    await page.getByTestId('chat-effort-button').click()
+    await page.getByTestId('chat-effort-low').click()
+    await page.getByTestId('setup-save-new').click()
+    await page.getByTestId('setup-name-input').fill('Mine')
+    await page.getByTestId('setup-name-save').click()
+    await expect(chipName(page)).toHaveText('Mine')
+    await expect.poll(() => seen.puts.length).toBe(1)
+    expect(seen.puts[0].setups[1]).toMatchObject({ name: 'Mine', model: 'qwen3-8b-instruct', effort: 'low' })
+    // The setup it was saved from keeps its own model.
+    expect(seen.puts[0].setups[0]).toMatchObject({ id: 'ghost', model: 'gone-model-7b' })
+    await expect(page.getByTestId('setup-warning')).toHaveCount(0)
+  })
+
   test('the missing-model warning goes once another model is picked', async ({ page }) => {
     await server(page, { setups: { default: 'ghost', setups: [{ id: 'ghost', name: 'Ghost', model: 'gone-model-7b', effort: '' }] } })
     await open(page)

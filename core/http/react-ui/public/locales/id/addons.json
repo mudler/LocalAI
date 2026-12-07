@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifikasi penerbit tidak tersedia.",
+      "publisher_repository_scope": "Repositori tidak ada dalam daftar penerbit ini.",
+      "publisher_source_pin": "Tanda tangan tidak memenuhi kebijakan penanda tangan sumber.",
+      "publisher_missing_transparency": "Bukti transparansi tidak tersedia.",
+      "publisher_repository_binding": "Tanda tangan tidak membuktikan repositori OCI untuk berkas ini.",
+      "publisher_unrecognized": "Penerbit tidak dikenal.",
+      "publisher_signer_mismatch": "Tanda tangan tidak sesuai dengan penerbit OIDC atau identitas penerbit.",
+      "publisher_digest_mismatch": "Subjek yang ditandatangani tidak cocok dengan repositori dan digest berkas.",
+      "publisher_invalid_evidence": "Tanda tangan atau bukti verifikasi tidak valid."
+    },
+    "title": "Penerbit tepercaya",
+    "open": "Tambahkan penerbit tepercaya",
+    "label": "Nama tampilan",
+    "root": "Berkas akar kepercayaan publik Sigstore",
+    "fingerprint": "Sidik jari SHA-256",
+    "issuer": "Penerbit OIDC persis",
+    "identity": "Identitas persis penanda tangan sertifikat",
+    "repositories": "Repositori OCI persis (satu per baris)",
+    "independent": "Dapatkan sidik jari dari penerbit melalui saluran independen yang terautentikasi, bukan bersama berkas.",
+    "expected": "Sidik jari yang diharapkan",
+    "mismatch": "Sidik jari tidak cocok. Konfirmasikan dengan penerbit.",
+    "review": "Tinjau penerbit",
+    "add": "Tambahkan penerbit",
+    "success": "Penerbit ditambahkan untuk repositori ini.",
+    "remove": "Hapus penerbit",
+    "withdraw": "Penerbit ini tidak lagi dipercaya untuk repositori ini. Pengaya yang sudah terpasang tidak dihapus.",
+    "previewFailed": "Tidak dapat meninjau penerbit. Periksa berkas akar dan repositori.",
+    "saveFailed": "Tidak dapat menyimpan penerbit.",
+    "listFailed": "Tidak dapat memuat penerbit tepercaya.",
+    "removeFailed": "Tidak dapat menghapus penerbit.",
+    "stale": "Kebijakan penerbit berubah. Tinjau kembali."
+  },
   "actions": {
     "blocked": "Aksi sebelumnya pada add-on ini belum dikonfirmasi. Periksa statusnya atau abaikan terlebih dahulu.",
     "checkStatus": "Periksa status",
@@ -400,6 +434,7 @@
     "issuer": "Penerbit tanda tangan",
     "library": "Pustaka",
     "mode": {
+      "publisher": "Tanda tangan dan digest diperiksa dengan penerbit tepercaya untuk repositori ini",
       "digest": "Digest diperiksa",
       "signed": "Bertanda tangan dan digest diperiksa"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Pemasangan {{name}} dari berkas gagal",
     "failedHint": "Berkas disimpan satu jam. Pilih Coba lagi untuk memakainya sekali lagi.",
     "signed": {
+      "sourcesTitle": "Sumber pustaka yang diminta",
+      "sourcesApprove": "Daftarkan semua sumber yang tercantum dengan kebijakan penanda tangan ini",
       "title": "Berkas bertanda tangan",
       "signer": "Penanda tangan",
       "issuer": "Masuk melalui",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Penerbit belum terverifikasi",
+    "unknownAuthority": "Tanda tangan cocok dengan isi berkas, tetapi penerbit dan entri log tidak dapat diverifikasi. Izinkan hanya berkas ini?",
     "question": "Tidak ada entri terverifikasi dalam log transparansi. Izinkan hanya berkas ini?",
     "metadata": "ID dan versi yang tercantum dalam berkas",
     "expires": "Tinjauan kedaluwarsa pada",

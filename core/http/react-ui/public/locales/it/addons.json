@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifica dell’autore non disponibile.",
+      "publisher_repository_scope": "Il repository non è nell’elenco di questo autore.",
+      "publisher_source_pin": "La firma non corrisponde ai criteri del firmatario della fonte.",
+      "publisher_missing_transparency": "Mancano le prove di trasparenza.",
+      "publisher_repository_binding": "La firma non attesta un repository OCI per questo file.",
+      "publisher_unrecognized": "Autore non riconosciuto.",
+      "publisher_signer_mismatch": "La firma non corrisponde all’emittente o all’identità dell’autore.",
+      "publisher_digest_mismatch": "Il soggetto firmato non corrisponde al repository e al digest del file.",
+      "publisher_invalid_evidence": "Firma o prove di verifica non valide."
+    },
+    "title": "Autori attendibili",
+    "open": "Aggiungi autore attendibile",
+    "label": "Nome visualizzato",
+    "root": "File pubblico della radice di fiducia Sigstore",
+    "fingerprint": "Impronta SHA-256",
+    "issuer": "Emittente OIDC esatto",
+    "identity": "Identità esatta del firmatario del certificato",
+    "repositories": "Repository OCI esatti (uno per riga)",
+    "independent": "Ottieni l’impronta dall’autore tramite un canale autenticato indipendente, non insieme al file.",
+    "expected": "Impronta prevista",
+    "mismatch": "L’impronta non corrisponde. Verificala con l’autore.",
+    "review": "Esamina autore",
+    "add": "Aggiungi autore",
+    "success": "Autore aggiunto per questi repository.",
+    "remove": "Rimuovi autore",
+    "withdraw": "L’autore non sarà più attendibile per questi repository. Le estensioni installate rimarranno installate.",
+    "previewFailed": "Impossibile esaminare l’autore. Controlla il file della radice e i repository.",
+    "saveFailed": "Impossibile salvare l’autore.",
+    "listFailed": "Impossibile caricare gli autori attendibili.",
+    "removeFailed": "Impossibile rimuovere l’autore.",
+    "stale": "I criteri degli autori sono cambiati. Ripeti la verifica."
+  },
   "actions": {
     "blocked": "Un'azione precedente su questo componente non è ancora confermata. Controlla prima il suo stato o ignorala.",
     "checkStatus": "Controlla lo stato",
@@ -400,6 +434,7 @@
     "issuer": "Emittente della firma",
     "library": "Libreria",
     "mode": {
+      "publisher": "Firma e digest verificati con l’autore attendibile per questo repository",
       "digest": "Digest verificato",
       "signed": "Firmato e digest verificato"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Installazione di {{name}} da un file non riuscita",
     "failedHint": "Il file resta per un’ora. Scegli Riprova per usarlo di nuovo.",
     "signed": {
+      "sourcesTitle": "Fonti di libreria richieste",
+      "sourcesApprove": "Registra tutte le fonti elencate con queste regole per i firmatari",
       "title": "File firmato",
       "signer": "Firmatario",
       "issuer": "Accesso tramite",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Editore non verificato",
+    "unknownAuthority": "La firma corrisponde al contenuto del file, ma non è stato possibile verificare l’autore né la voce del registro. Consentire solo questo file?",
     "question": "Non ci sono voci verificate nel registro di trasparenza. Consentire solo questo file?",
     "metadata": "ID e versione indicati nel file",
     "expires": "Scadenza della revisione",

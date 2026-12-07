@@ -45,6 +45,9 @@ func (m *Manager) StageSeed(ctx context.Context, path string, trusted root.Trust
 	if e != nil {
 		return packages.StagedPackage{}, e
 	}
+	if trusted == nil {
+		return packages.StagedPackage{}, fmt.Errorf("deployment trust is required")
+	}
 	return m.installer.StageSigned(ctx, path, trusted, &required, nil)
 }
 

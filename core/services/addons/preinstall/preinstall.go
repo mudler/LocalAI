@@ -62,13 +62,19 @@ func Required(p config.AddonPreinstall) []addons.RequiredAddon {
 			continue
 		}
 		l := e.Library
-		policy := catalog.VerificationPolicy{RequireSignature: true, Issuer: l.Issuer, Identity: l.Identity}
+		policy := l.SignerPolicy()
 		// As a receipt records it: an official package names no signer.
 		signer := policy.SignerLabel()
 		if catalog.IsOfficialSource(l.ID, l.URL) {
 			signer = ""
 		}
-		out = append(out, addons.RequiredAddon{ID: e.ID, SourceID: l.ID, SourceURL: l.URL, Channel: l.Channel, Signer: signer})
+		// Legacy exact-identity receipts can predate recorded signer policies.
+		// A caller pin, however, must match a receipt recording the whole policy.
+		binding := ""
+		if policy.SourceRepository != "" {
+			binding = packages.PolicyLibraryIdentity(l.ID, l.URL, l.Channel, policy)
+		}
+		out = append(out, addons.RequiredAddon{Binding: binding, ID: e.ID, SourceID: l.ID, SourceURL: l.URL, Channel: l.Channel, Signer: signer})
 	}
 	return out
 }
@@ -199,7 +205,7 @@ func (r *Run) Finish(ctx context.Context) []Failure {
 
 func (r *Run) stage(ctx context.Context, e config.AddonPreinstallEntry, trusted root.TrustedMaterial) (entry, bool) {
 	l := e.Library
-	policy := catalog.VerificationPolicy{RequireSignature: true, Issuer: l.Issuer, Identity: l.Identity}
+	policy := l.SignerPolicy()
 	out := entry{id: e.ID, library: catalog.Source{ID: l.ID, Name: l.ID, URL: l.URL, Enabled: true, Policy: policy}}
 	if err := catalog.CheckAddonSource(out.library); err != nil {
 		r.fail(e.ID, CodeLibrary, "The library of the preinstall entry is not a usable add-on library.", err)
@@ -225,6 +231,11 @@ func (r *Run) stage(ctx context.Context, e config.AddonPreinstallEntry, trusted 
 		return out, false
 	}
 	got := staged.Receipt()
+	if got.Manifest.LibrarySources != nil && (e.LibrarySourcesDigest != got.Digest || got.Digest == "") {
+		r.fail(e.ID, CodeApproval, "The deployment has not approved the library sources of this exact package digest.", nil)
+		r.m.DiscardSeed(staged)
+		return out, false
+	}
 	if got.Manifest.ID != e.ID || got.SourceID != l.ID || got.SourceURL != l.URL || got.Channel != l.Channel {
 		r.fail(e.ID, CodeMismatch, "The bundle is of another add-on, library or channel than the preinstall entry.", nil)
 		r.m.DiscardSeed(staged)
@@ -250,7 +261,7 @@ func (r *Run) submit(ctx context.Context, action string, e entry) {
 }
 
 func (r *Run) addLibrary(e entry) {
-	if r.withheld[e.library.ID] {
+	if e.staged.Receipt().Manifest.LibrarySources != nil || r.withheld[e.library.ID] {
 		return
 	}
 	if err := r.m.AddSeedLibrary(e.library); err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/publishers"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -27,6 +28,8 @@ var ErrNotSent = fmt.Errorf("the add-on is not running now and nothing was sent:
 // Gateway deliberately admits lifecycle commands only until resource admission
 // and proposal confirmation are installed. Installation admin is not data access.
 type Gateway struct {
+	PublisherStore *publishers.Store
+	PublisherAdmin func(context.Context, contract.Actor) error
 	// AllowAppTools evaluates the current actor against the owner's host grants.
 	// It narrows the tool surface without changing the app management catalog.
 	// A denial is false, nil; an unreadable policy must not look like a denial.

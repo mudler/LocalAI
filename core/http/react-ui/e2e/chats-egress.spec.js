@@ -286,10 +286,10 @@ test.describe('Network of the commands', () => {
 // kept on the page and saved with the chat once it is created. The server
 // cannot say that the policy is enforced before a sandbox is bound (applies is
 // false), so the row follows the sandbox profiles and the add-on's control.
-async function stubDraft(page, { draftView = view({ applies: false, applies_reason: 'none' }), profiles = true } = {}) {
+async function stubDraft(page, { draftView = view({ applies: false, applies_reason: 'none' }), profiles = true, savedPresets = {} } = {}) {
   await mockAddons(page, { apps: RUNNERS, installed: RUNNERS.map(a => installedAddon({ id: a.id, title: a.title })) })
   const state = { calls: [], puts: [], drafts: 0 }
-  const chats = new Map()
+  const chats = new Map(Object.entries(savedPresets))
   const list = profiles ? [{ id: 'base', title: 'Base', description: 'The usual tools.', tools: ['jq'], allowed: true, state: { phase: 'ready', percent: 0, error: '' } }] : []
   await page.route('**/api/chats/sandbox-profiles', route => route.fulfill({ json: { addon: profiles ? 'sandbox' : '', default: 'base', profiles: list } }))
   await page.route('**/api/chats/draft/addons*', route => route.fulfill({ json: sandbox }))
@@ -320,7 +320,8 @@ async function stubDraft(page, { draftView = view({ applies: false, applies_reas
       state.calls.push('create')
       return route.fulfill({ json: { ...DETAIL, id } })
     }
-    return route.fulfill({ json: { conversations: [], persistent: true, files: true, files_reason: '' } })
+    const conversations = Array.from(chats.keys(), id => ({ ...DETAIL, id }))
+    return route.fulfill({ json: { conversations, persistent: true, files: true, files_reason: '' } })
   })
   return state
 }
@@ -328,31 +329,38 @@ async function stubDraft(page, { draftView = view({ applies: false, applies_reas
 test.describe('Network of a new chat', () => {
   test.beforeEach(async ({ page }) => { await mockChat(page) })
 
-  test('new chats start at All public sites and keep independent network choices', async ({ page }) => {
-    const state = await stubDraft(page, { draftView: view({ applies: false, applies_reason: 'none', preset: 'all', effective: 'all', ceiling: 'all' }) })
-    const openNetwork = () => page.getByTestId('chat-tools-button').click()
-    const selected = preset => expect(page.getByTestId(`chat-network-${preset}`)).toHaveAttribute('aria-checked', 'true')
-    for (const id of ['c1', 'c2']) {
-      await page.goto('/app')
-      await openNetwork()
-      await selected('all')
-      await page.getByTestId('home-input').fill(`Start ${id}`)
-      await page.getByTestId('home-input').press('Enter')
-      await expect(page).toHaveURL(new RegExp(`/app/chats/${id}$`))
-      await openNetwork()
-      await selected('all')
-      if (id === 'c1') {
-        await page.getByTestId('chat-network-off').click()
-        await selected('off')
-        await expect.poll(() => state.puts).toEqual(['off'])
-      }
-    }
-    await page.goto('/app/chats/c1')
-    await openNetwork()
-    await selected('off')
+  const allPublic = view({ applies: false, applies_reason: 'none', preset: 'all', effective: 'all', ceiling: 'all' })
+  const selected = (page, preset) => expect(page.getByTestId(`chat-network-${preset}`)).toHaveAttribute('aria-checked', 'true')
+
+  async function startAtAllPublic(page, id) {
+    await page.goto('/app')
+    await page.getByTestId('chat-tools-button').click()
+    await selected(page, 'all')
+    await page.getByTestId('home-input').fill(`Start ${id}`)
+    await page.getByTestId('home-input').press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/app/chats/${id}$`))
+    await page.getByTestId('chat-tools-button').click()
+    await selected(page, 'all')
+  }
+
+  test('new chats start at All public sites and can turn the network off', async ({ page }) => {
+    const state = await stubDraft(page, { draftView: allPublic })
+    await startAtAllPublic(page, 'c1')
+    await page.getByTestId('chat-network-off').click()
+    await selected(page, 'off')
+    await expect.poll(() => state.puts).toEqual(['off'])
+  })
+
+  test('new chats keep independent network choices when an earlier chat is off', async ({ page }) => {
+    const state = await stubDraft(page, { draftView: allPublic, savedPresets: { c1: 'off' } })
+    await startAtAllPublic(page, 'c2')
+    await page.getByRole('button', { name: 'Expand sidebar' }).click()
+    await page.locator('a[href="/app/chats/c1"][data-testid="sidebar-chat"]').click()
+    await page.getByTestId('chat-tools-button').click()
+    await selected(page, 'off')
     await page.getByTestId('chat-network-all').click()
-    await selected('all')
-    await expect.poll(() => state.puts).toEqual(['off', 'all'])
+    await selected(page, 'all')
+    await expect.poll(() => state.puts).toEqual(['all'])
   })
 
   test('the presets can be picked before the first message, up to the limit', async ({ page }) => {

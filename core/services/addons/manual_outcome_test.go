@@ -37,7 +37,7 @@ var _ = Describe("manual outcome reconciliation", func() {
 			}
 			return nil
 		}
-		st, e := m.apply(op)
+		st, e := m.applyCurrent(ctx, op, false)
 		Expect(e).To(HaveOccurred())
 		Expect(st.Phase).To(Equal("completed"))
 		m.resolveManual(r)

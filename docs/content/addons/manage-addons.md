@@ -696,3 +696,32 @@ operation and the server answers 503. The page then waits longer before each new
 with the time of the next check; **Check now** in the details reads it at once. The Tools
 menu of a chat does the same for the state of the Sandbox: it says that the Sandbox is
 starting and reads its state again by itself, with the same back-off.
+
+### Trusted publishers
+
+Signed-in administrators can open **Add-ons → Host access → Trusted publishers**.
+Import the publisher’s public Sigstore trusted-root file, enter the exact OIDC
+issuer and certificate signer identity, and list one fully qualified OCI
+repository per line. A repository does not include siblings or descendants.
+Review the owner’s SHA-256 fingerprint against one obtained independently
+through an authenticated channel to the publisher. A checksum distributed with
+the file is not independent. Editing the entry requires another review.
+
+Publisher trust applies only to add-ons. If a library index is verified using
+an enrolled publisher, only its add-on entries are available. Backend entries
+in that index cannot be listed or installed through the library. This does not
+disable separately configured backend galleries or change which entries are
+available from an independently public-verified library index.
+
+Adding a publisher does not install an add-on or grant permissions. Removing
+one withdraws that trust for future verification without uninstalling add-ons.
+
+Publisher management needs a named administrator’s browser session; an API key
+is not a substitute. In the installed add-on’s Trust section, a signature
+checked with a repository-scoped publisher is identified separately from a
+digest-only check. Its signer is shown without marking the package official.
+
+A successful preview does not guarantee installation. If publisher verification
+fails when the operation runs, its failed status records the specific refusal
+(for example, an unrecognized publisher or a repository outside the approved
+scope). Reopening the operation does not re-run the install.

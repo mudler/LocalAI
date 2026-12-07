@@ -204,6 +204,9 @@ func (s *Sources) SetEnabled(id string, enabled bool) error {
 func (s *Sources) SetOfficial(on bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.officialOff != !on {
+		s.revision++
+	}
 	s.officialOff = !on
 	changed := false
 	next := make(map[string]Source, len(s.sources))
@@ -265,4 +268,36 @@ func (s *Sources) Conflicts() map[string]string {
 		}
 	}
 	return out
+}
+
+// PublicationRevision is an in-process read token, not a durable authorization.
+func (s *Sources) PublicationRevision() uint64 { s.mu.Lock(); defer s.mu.Unlock(); return s.revision }
+
+// HoldPublication fences source edits and resolver refreshes once the caller
+// has checked their contents. Never call back into Sources while held.
+func (s *Sources) HoldPublication(revision uint64) (func(), bool) {
+	s.mu.Lock()
+	if revision != s.revision {
+		s.mu.Unlock()
+		return nil, false
+	}
+	return s.mu.Unlock, true
+}
+
+// PreparePublication checks the revision and caller before applying any fixed
+// declarations. authorize runs under the store lock and must not re-enter it.
+// On success the caller keeps the lock through its durable journal write.
+func (s *Sources) PreparePublication(revision uint64, raw json.RawMessage, authorize func() error) (release func(), current bool, err error) {
+	release, current = s.HoldPublication(revision)
+	if !current {
+		return nil, false, nil
+	}
+	if err = authorize(); err == nil && raw != nil {
+		err = s.fixedSourcesLocked(raw, true)
+	}
+	if err != nil {
+		release()
+		return nil, true, err
+	}
+	return release, true, nil
 }

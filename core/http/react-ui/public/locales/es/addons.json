@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La verificación del publicador no está disponible.",
+      "publisher_repository_scope": "El repositorio no figura en la lista de este publicador.",
+      "publisher_source_pin": "La firma no cumple la política de firmantes del origen.",
+      "publisher_missing_transparency": "Faltan pruebas de transparencia.",
+      "publisher_repository_binding": "La firma no acredita un repositorio OCI para este archivo.",
+      "publisher_unrecognized": "Publicador no reconocido.",
+      "publisher_signer_mismatch": "La firma no coincide con el emisor o la identidad del publicador.",
+      "publisher_digest_mismatch": "El sujeto firmado no coincide con el repositorio y el resumen del archivo.",
+      "publisher_invalid_evidence": "Firma o pruebas de verificación no válidas."
+    },
+    "title": "Publicadores de confianza",
+    "open": "Añadir publicador de confianza",
+    "label": "Nombre visible",
+    "root": "Archivo público de raíz de confianza de Sigstore",
+    "fingerprint": "Huella SHA-256",
+    "issuer": "Emisor OIDC exacto",
+    "identity": "Identidad exacta del firmante del certificado",
+    "repositories": "Repositorios OCI exactos (uno por línea)",
+    "independent": "Obtenga la huella del publicador por un canal autenticado independiente, no junto al archivo.",
+    "expected": "Huella esperada",
+    "mismatch": "La huella no coincide. Compruébela con el publicador.",
+    "review": "Revisar publicador",
+    "add": "Añadir publicador",
+    "success": "Publicador añadido para estos repositorios.",
+    "remove": "Eliminar publicador",
+    "withdraw": "Se retirará la confianza futura para estos repositorios. No se desinstalarán los complementos.",
+    "previewFailed": "No se pudo revisar el publicador. Compruebe el archivo raíz y los repositorios.",
+    "saveFailed": "No se pudo guardar el publicador.",
+    "listFailed": "No se pudieron cargar los publicadores de confianza.",
+    "removeFailed": "No se pudo eliminar el publicador.",
+    "stale": "La política de publicadores ha cambiado. Revísela de nuevo."
+  },
   "actions": {
     "blocked": "Una acción anterior sobre este complemento aún no está confirmada. Comprueba su estado o descártala primero.",
     "checkStatus": "Comprobar estado",
@@ -400,6 +434,7 @@
     "issuer": "Emisor de la firma",
     "library": "Biblioteca",
     "mode": {
+      "publisher": "Firma y resumen verificados con el publicador de confianza de este repositorio",
       "digest": "Digest comprobado",
       "signed": "Firmado y digest comprobado"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Falló la instalación de {{name}} desde un archivo",
     "failedHint": "El archivo se conserva una hora. Elija Reintentar para usarlo de nuevo.",
     "signed": {
+      "sourcesTitle": "Fuentes de biblioteca solicitadas",
+      "sourcesApprove": "Registrar todas las fuentes de la lista con estas políticas de firmantes",
       "title": "Archivo firmado",
       "signer": "Firmante",
       "issuer": "Identificado mediante",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Editor no verificado",
+    "unknownAuthority": "La firma coincide con el contenido del archivo, pero no se pudieron verificar el editor ni la entrada del registro. ¿Permitir solo este archivo?",
     "question": "No hay ninguna entrada verificada en el registro de transparencia. ¿Permitir solo este archivo?",
     "metadata": "ID y versión indicados en el archivo",
     "expires": "La revisión caduca el",

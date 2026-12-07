@@ -273,6 +273,21 @@ func (m *Manager) CredentialPackage(addonID string) (hostops.Package, bool) {
 	return m.packageIdentities[addonID], m.enabled[addonID]
 }
 
+// InstalledLibraryRequest returns only a committed enabled package's signed request.
+// A callback must not wait on a manager that may be waiting for the process.
+func (m *Manager) InstalledLibraryRequest(id, key string) json.RawMessage {
+	if !m.mu.TryLock() {
+		return nil
+	}
+	defer m.mu.Unlock()
+	st := m.journal.Addons[id]
+	r, ok := currentReceipt(st)
+	if !ok || !st.Installed || !st.DesiredEnabled || r.Verification != "sha256+sigstore" || r.GrantKey() != key {
+		return nil
+	}
+	return slices.Clone(r.Manifest.LibrarySources)
+}
+
 // candidateGeneration is a generation that runs before its operation commits.
 type candidateGeneration struct {
 	generation            uint64
@@ -420,6 +435,9 @@ func VerifiedInstallDefaults(s GrantStage, r packages.PackageReceipt) bool {
 func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r packages.PackageReceipt) (grant []string, blanket string, err error) {
 	m.setPending(r.Manifest.ID, nil)
 	s := m.requests(r)
+	if ctx.Value(queuedDigestOnlyKey{}) == true && r.RequiresPublisherLease() {
+		return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
+	}
 	declared := append(slices.Clone(s.Required), s.Optional...)
 	// A name that is held, denied or unregistered cannot be granted. Missing
 	// holds exactly the declared, registered names that the add-on lacks.
@@ -569,6 +587,9 @@ func (m *Manager) lockedOut(r packages.PackageReceipt) bool {
 // index that lists fewer operations than the package requests is never a
 // grant of the rest.
 func approvalMatches(a HostApproval, r packages.PackageReceipt) bool {
+	if a.PublisherDecision != publisherDecision(r) {
+		return false
+	}
 	if a.ReviewedSourceID != "" && (a.ReviewedSourceID != r.SourceID || a.ReviewedSourceFingerprint != sourceFingerprint(r.SourceURL) ||
 		a.ReviewedSigner != r.Signer || a.ReviewedOfficial != OfficialReceipt(r)) {
 		return false

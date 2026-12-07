@@ -71,9 +71,13 @@ type Installer struct {
 	// SignatureTrust is optional host-provisioned trust, never catalog/artifact input.
 	// Nil preserves public Sigstore TUF trust and all signature requirements.
 	SignatureTrust root.TrustedMaterial
-	Root           string
-	Catalog        catalog.Catalog
-	Host           contract.HostCompatibility
+	// Publishers supplies current scoped alternatives to public trust. A lookup alone permits staging, not publication.
+	Publishers cosignverify.PublisherLookup
+	// AcquirePublisher obtains an owner read lease on the exact current match, serialized against removal. Release must remain valid until called.
+	AcquirePublisher func(context.Context, cosignverify.PublisherMatch) (release func(), err error)
+	Root             string
+	Catalog          catalog.Catalog
+	Host             contract.HostCompatibility
 	// Lookup resolves the tag of a mutable entry to a digest. Nil asks the
 	// registry; tests replace it.
 	Lookup    catalog.DigestLookup
@@ -147,6 +151,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 		report = progress
 	}
 	x := &extraction{seen: map[string]bool{}}
+	var publisher *cosignverify.PublisherMatch
 	verification := "sha256"
 	if strings.HasPrefix(r.Artifact, "oci://") {
 		ref, e := name.ParseReference(strings.TrimPrefix(r.Artifact, "oci://"))
@@ -165,7 +170,15 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 				return out, refused("setting up the signature check", e)
 			}
 			if e = verifier.VerifyImage(ctx, pinned); e != nil {
-				return out, refused("signature check", e)
+				if i.Publishers == nil {
+					return out, refused("signature check", e)
+				}
+				publisher, e = i.checkPublisher(ctx, r.SourceID, r.Digest, func(lookup cosignverify.PublisherLookup) (*cosignverify.PublisherMatch, error) {
+					return verifier.VerifyPublisherImage(ctx, lookup, pinned)
+				})
+				if e != nil {
+					return out, e
+				}
 			}
 			verification = "sha256+sigstore"
 		}
@@ -228,7 +241,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			return out, e
 		}
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, false)
 	if e != nil {
 		return out, e
 	}
@@ -249,11 +262,18 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 	if verification == "sha256+sigstore" {
 		verified := r.Policy
 		policy = &verified
-		if !catalog.IsOfficialSource(r.SourceID, r.SourceURL) {
+		if publisher != nil {
+			verification = PublisherVerification
+			signer = r.Policy.SignerLabel()
+		} else if !catalog.IsOfficialSource(r.SourceID, r.SourceURL) {
 			signer = r.Policy.SignerLabel()
 		}
 	}
-	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Policy: policy, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+	var indexPublisher *cosignverify.PublisherMatch
+	if match := trusted.IndexPublisher(); match.Revision != 0 {
+		indexPublisher = &match
+	}
+	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{IndexPublisher: indexPublisher, Publisher: publisher, Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Policy: policy, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }
 
 // newStageDir makes the private package folder when it is missing and a new
@@ -343,7 +363,7 @@ func (i *Installer) extractImage(ctx context.Context, img v1.Image, dir string, 
 // stagedImages are the verified images of a staged package.
 type stagedImages struct{ icon, glyph *PackageIcon }
 
-func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, []PackageSkill, error) {
+func (i *Installer) inspectStage(dir string, signedBundle bool) (contract.Manifest, stagedImages, []PackageSkill, error) {
 	manifestPath := filepath.Join(dir, "manifest.json")
 	manifestInfo, e := os.Lstat(manifestPath)
 	if e != nil || !manifestInfo.Mode().IsRegular() || manifestInfo.Size() > contract.DefaultLimits().ManifestBytes {
@@ -356,6 +376,9 @@ func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, [
 	m, e := contract.ParseManifest(b)
 	if e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e
+	}
+	if m.LibrarySources != nil && !signedBundle {
+		return contract.Manifest{}, stagedImages{}, nil, fmt.Errorf("librarySources requires a verified signed bundle")
 	}
 	if e = contract.ValidateManifest(m, i.Host); e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e

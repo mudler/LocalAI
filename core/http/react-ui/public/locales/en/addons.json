@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Publisher verification is unavailable.",
+      "publisher_repository_scope": "Repository is not in this publisher’s list.",
+      "publisher_source_pin": "Signature does not match the source signer policy.",
+      "publisher_missing_transparency": "Missing transparency evidence.",
+      "publisher_repository_binding": "Signature does not establish an OCI repository for this file.",
+      "publisher_unrecognized": "Publisher not recognized.",
+      "publisher_signer_mismatch": "Signature does not match the publisher issuer or identity.",
+      "publisher_digest_mismatch": "The signed subject does not match the repository and digest of this file.",
+      "publisher_invalid_evidence": "Invalid signature or verification evidence."
+    },
+    "title": "Trusted publishers",
+    "open": "Add trusted publisher",
+    "label": "Display name",
+    "root": "Public Sigstore trusted-root file",
+    "fingerprint": "SHA-256 fingerprint",
+    "issuer": "Exact OIDC issuer",
+    "identity": "Exact certificate signer identity",
+    "repositories": "Exact OCI repositories (one per line)",
+    "independent": "Obtain the fingerprint from the publisher through an independent authenticated channel, not alongside the file.",
+    "expected": "Expected fingerprint",
+    "mismatch": "Fingerprint does not match. Check it with the publisher.",
+    "review": "Review publisher",
+    "add": "Add publisher",
+    "success": "Publisher added for these repositories.",
+    "remove": "Remove publisher",
+    "withdraw": "Removing this publisher withdraws future trust for these repositories. Installed add-ons stay installed.",
+    "previewFailed": "Could not review publisher. Check the trusted-root file and exact scope.",
+    "saveFailed": "Could not save publisher.",
+    "listFailed": "Could not load trusted publishers.",
+    "removeFailed": "Could not remove publisher.",
+    "stale": "Publisher policy changed. Review again."
+  },
   "actions": {
     "blocked": "An earlier action on this add-on is not confirmed yet. Check its status or dismiss it first.",
     "checkStatus": "Check status",
@@ -400,6 +434,7 @@
     "issuer": "Signer issuer",
     "library": "Library",
     "mode": {
+      "publisher": "Signature and digest checked with a repository-scoped publisher",
       "digest": "Digest checked",
       "signed": "Signed and digest checked"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Installing {{name}} from a file failed",
     "failedHint": "The file is kept for one hour. Choose Try again to use it once more.",
     "signed": {
+      "sourcesTitle": "Requested library sources",
+      "sourcesApprove": "Register all listed sources with these signer policies",
       "title": "Signed file",
       "signer": "Signer",
       "issuer": "Signed in through",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "Publisher unverified",
+    "unknownAuthority": "The file signature matches its contents, but the publisher and log entry could not be verified. Allow only this file?",
     "question": "There is no verified transparency entry. Allow only this file?",
     "metadata": "File-supplied ID and version",
     "expires": "Review expires",

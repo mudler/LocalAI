@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -230,6 +231,9 @@ func undoStatus(code string) (int, string) {
 // operationCauseMessage is the text for the cause of a failed install or
 // upgrade. The type tells the causes apart; the server log has the detail.
 func operationCauseMessage(code string) string {
+	if msg := cosignverify.PublisherRefusalMessage(code); msg != "" {
+		return msg
+	}
 	switch code {
 	case managerpkg.CauseLibraryUnavailable:
 		return "The library could not be read. Check that it is reachable and refresh it, then try again with a new operation ID. Nothing was installed"

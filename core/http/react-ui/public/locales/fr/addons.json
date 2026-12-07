@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La vérification de l’éditeur est indisponible.",
+      "publisher_repository_scope": "Le dépôt ne figure pas dans la liste de cet éditeur.",
+      "publisher_source_pin": "La signature ne respecte pas la politique de signature de la source.",
+      "publisher_missing_transparency": "Preuve de transparence manquante.",
+      "publisher_repository_binding": "La signature n’atteste aucun dépôt OCI pour ce fichier.",
+      "publisher_unrecognized": "Éditeur non reconnu.",
+      "publisher_signer_mismatch": "La signature ne correspond pas à l’émetteur ou à l’identité de l’éditeur.",
+      "publisher_digest_mismatch": "Le sujet signé ne correspond pas au dépôt et à l’empreinte du fichier.",
+      "publisher_invalid_evidence": "Signature ou preuve de vérification non valide."
+    },
+    "title": "Éditeurs de confiance",
+    "open": "Ajouter un éditeur de confiance",
+    "label": "Nom affiché",
+    "root": "Fichier public de racine de confiance Sigstore",
+    "fingerprint": "Empreinte SHA-256",
+    "issuer": "Émetteur OIDC exact",
+    "identity": "Identité exacte du signataire du certificat",
+    "repositories": "Dépôts OCI exacts (un par ligne)",
+    "independent": "Obtenez l’empreinte auprès de l’éditeur par un canal authentifié indépendant, et non avec le fichier.",
+    "expected": "Empreinte attendue",
+    "mismatch": "L’empreinte ne correspond pas. Vérifiez-la auprès de l’éditeur.",
+    "review": "Examiner l’éditeur",
+    "add": "Ajouter l’éditeur",
+    "success": "Éditeur ajouté pour ces dépôts.",
+    "remove": "Retirer l’éditeur",
+    "withdraw": "Cet éditeur ne sera plus approuvé pour ces dépôts. Les extensions installées seront conservées.",
+    "previewFailed": "Examen impossible. Vérifiez le fichier de racine et les dépôts.",
+    "saveFailed": "Impossible d’enregistrer l’éditeur.",
+    "listFailed": "Impossible de charger les éditeurs de confiance.",
+    "removeFailed": "Impossible de retirer l’éditeur.",
+    "stale": "La politique des éditeurs a changé. Vérifiez-la à nouveau."
+  },
   "actions": {
     "blocked": "Une action précédente sur ce module n'est pas encore confirmée. Vérifiez son état ou ignorez-la d'abord.",
     "checkStatus": "Vérifier l'état",
@@ -404,6 +438,7 @@
     "issuer": "Émetteur du signataire",
     "library": "Bibliothèque",
     "mode": {
+      "publisher": "Signature et empreinte vérifiées avec l’éditeur approuvé pour ce dépôt",
       "digest": "Empreinte vérifiée",
       "signed": "Signé et empreinte vérifiée"
     },
@@ -1078,6 +1113,8 @@
     "failedTitle": "L’installation de {{name}} à partir d’un fichier a échoué",
     "failedHint": "Le fichier est conservé une heure. Choisissez Réessayer pour l’utiliser à nouveau.",
     "signed": {
+      "sourcesTitle": "Sources de bibliothèque demandées",
+      "sourcesApprove": "Enregistrer toutes les sources de la liste avec ces règles relatives aux signataires",
       "title": "Fichier signé",
       "signer": "Signataire",
       "issuer": "Identifié via",
@@ -1477,6 +1514,7 @@
   },
   "manual": {
     "title": "Éditeur non vérifié",
+    "unknownAuthority": "La signature correspond au contenu du fichier, mais ni l’éditeur ni l’entrée du journal n’ont pu être vérifiés. Autoriser uniquement ce fichier ?",
     "question": "Aucune entrée du journal de transparence n’a été vérifiée. Autoriser uniquement ce fichier ?",
     "metadata": "Identifiant et version indiqués dans le fichier",
     "expires": "Expiration de la vérification",

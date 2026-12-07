@@ -407,18 +407,31 @@ bundle states. A bundle that states no signer is refused. The server uses the
 public Sigstore trust root, so a host with no copy of it needs network access
 for this step.
 
-A transparency entry that the server **cannot verify** is not a missing entry.
-For example, a test bundle may contain a promise signed by a log key the server
-does not trust. Without that key the server cannot distinguish a valid promise
-from a damaged one, even if the package digest and payload signature match.
-Such a file is refused; there is no one-file approval for it. An unknown
-publisher is not evidence that the log entry is valid. Uploading the file
-never makes its certificate authority or log key trusted.
-
 For a **new** add-on with no prior installation, retained data or inherited
-grants, an authenticated administrator may see **Publisher unverified**. This
-is available only if the transparency entry is absent and every other required
-signature, payload and compatibility check passes. Compare the whole-file
+grants, an authenticated administrator may see **Publisher unverified** in two cases:
+
+- The transparency entry is absent, but the currently valid signing certificate,
+  SCT, identity and payload signature pass the host's other checks.
+- For a compatible bundle from an unfamiliar authority, the payload signature
+  matches the exact OCI digest using the public key in the file. The publisher
+  and transparency entry **are not verified**. Upload only the ZIP; no key,
+  trust root or extra setting is needed. A signature made by an attacker with
+  their own key can pass this integrity check. Approve only a file you obtained
+  independently and intended to install.
+
+This second case is limited to a current P-256 code-signing leaf, one SCT and
+one SHA-256 hashedrekord inclusion promise from unfamiliar authorities. The
+owner checks the signature, certificate identity claims against the stated
+policy, and the log record’s certificate, signature and digest bindings. It
+cannot authenticate the certificate issuer, SCT, log promise or signing time:
+consistent forgeries are indistinguishable from genuine private-authority
+signatures. The publisher's claims confer no signer or library privileges.
+The ordinary host trust must be available to distinguish unfamiliar keys.
+Known issuer or log conflicts, configured library claims, expired certificates,
+additional entries, inclusion proofs and unsupported formats are refused
+rather than dropping evidence. Ordinary verified installs are unchanged.
+
+Compare the whole-file
 SHA-256 and the file-supplied ID and version. **Allow this file once** does
 not install anything. Select the operations, review their credential hosts,
 approve the permissions, then choose **Confirm install**. Cancelling leaves
@@ -688,7 +701,7 @@ with an add-on already there. Name the file with `--addon-preinstall` or
 |---|---|
 | `trustedRoot` | Required. A Sigstore trusted root file, at most 1 MiB. Signatures are verified against it, offline. |
 | `id`, `bundle` | The add-on and the absolute path of its signed bundle. At most 32 add-ons, each listed once. |
-| `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and `identity` are required. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this `issuer` and `identity`, whatever the bundle states. |
+| `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and either an exact `identity` or an anchored `identityRegex` are required. A pattern requires `sourceRepository` (an exact HTTPS caller repository); an exact identity can also pin the caller. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this deployment signer policy, whatever the bundle states. |
 | `required` | Optional. `true` stops anyone from turning off, removing or purging the add-on. See [Required add-ons](#required-add-ons). |
 | `credentialHosts` | Optional. The registry hosts for which the add-on may set a credential with `credentials.set`, when the policy file grants that operation. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
 

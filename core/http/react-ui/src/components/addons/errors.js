@@ -13,6 +13,18 @@ const REQUIRED = 'required_by_deployment'
 // Refusals of a signed file that may not take the place of what is here.
 const FILE_REFUSALS = { identity_changed: 'errors.identityChanged', incompatible_data_format: 'errors.incompatibleData' }
 
+// Only lifecycle refusal codes emitted by the owner get publisher wording.
+export const PUBLISHER_REFUSALS = new Set([
+  'publisher_unavailable', 'publisher_repository_scope', 'publisher_source_pin',
+  'publisher_missing_transparency', 'publisher_repository_binding', 'publisher_unrecognized',
+  'publisher_signer_mismatch', 'publisher_digest_mismatch', 'publisher_invalid_evidence',
+  'publisher_policy_changed',
+])
+
+export function publisherRefusalWords(code, t) {
+  return code === 'publisher_policy_changed' ? t('publisher.stale') : t(`publisher.refusals.${code}`)
+}
+
 const HOST_REFUSALS = new Set(['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged'])
 
 export function lockWords(reason, t) {
@@ -38,6 +50,7 @@ export function describeInstallRefusal(error, t) {
 // refusal (403 or 400) shows the server's own reason when the body has one,
 // untranslated, and the generic text only when it has none.
 export function describeError(error, t) {
+  if (PUBLISHER_REFUSALS.has(error?.type)) return publisherRefusalWords(error.type, t)
   const kind = error && error.kind
   // HTTP exceptions wrap the wire error; a refused queue item carries it directly.
   const details = error?.details || error
@@ -66,7 +79,7 @@ export function describeError(error, t) {
 // none: the list on the page shows the new state.
 export function describeOutcome(outcome, t, error) {
   // A failed install or upgrade of an add-on that needs a newer LocalAI says so.
-  if (error && (HOST_REFUSALS.has(error.type) || error.type === NEEDS_NEWER_HOST || error.type === REQUIRED || Object.hasOwn(FILE_REFUSALS, error.type || ''))) return describeError(error, t)
+  if (error && (PUBLISHER_REFUSALS.has(error.type) || HOST_REFUSALS.has(error.type) || error.type === NEEDS_NEWER_HOST || error.type === REQUIRED || Object.hasOwn(FILE_REFUSALS, error.type || ''))) return describeError(error, t)
   switch (outcome) {
     case 'completed': return ''
     case 'failed': return t('actions.failed')

@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "게시자를 검증할 수 없습니다.",
+      "publisher_repository_scope": "이 게시자의 목록에 없는 저장소입니다.",
+      "publisher_source_pin": "서명이 출처의 서명자 정책과 일치하지 않습니다.",
+      "publisher_missing_transparency": "투명성 증거가 없습니다.",
+      "publisher_repository_binding": "서명으로 이 파일의 OCI 저장소를 확인할 수 없습니다.",
+      "publisher_unrecognized": "인식할 수 없는 게시자입니다.",
+      "publisher_signer_mismatch": "서명이 게시자의 발급자 또는 신원과 일치하지 않습니다.",
+      "publisher_digest_mismatch": "서명된 대상이 이 파일의 저장소 및 다이제스트와 일치하지 않습니다.",
+      "publisher_invalid_evidence": "서명 또는 검증 증거가 유효하지 않습니다."
+    },
+    "title": "신뢰할 수 있는 게시자",
+    "open": "신뢰할 수 있는 게시자 추가",
+    "label": "표시 이름",
+    "root": "Sigstore 공개 신뢰 루트 파일",
+    "fingerprint": "SHA-256 지문",
+    "issuer": "정확한 OIDC 발급자",
+    "identity": "인증서 서명자의 정확한 신원",
+    "repositories": "정확한 OCI 저장소(줄마다 하나씩)",
+    "independent": "파일과 함께 제공된 지문 대신 별도로 인증된 채널을 통해 게시자에게 지문을 받으세요.",
+    "expected": "예상 지문",
+    "mismatch": "지문이 일치하지 않습니다. 게시자에게 확인하세요.",
+    "review": "게시자 검토",
+    "add": "게시자 추가",
+    "success": "이 저장소에 대한 게시자를 추가했습니다.",
+    "remove": "게시자 제거",
+    "withdraw": "이 저장소에서는 앞으로 이 게시자를 신뢰하지 않습니다. 설치된 애드온은 그대로 유지됩니다.",
+    "previewFailed": "게시자를 검토할 수 없습니다. 루트 파일과 저장소를 확인하세요.",
+    "saveFailed": "게시자를 저장할 수 없습니다.",
+    "listFailed": "신뢰할 수 있는 게시자를 불러올 수 없습니다.",
+    "removeFailed": "게시자를 제거할 수 없습니다.",
+    "stale": "게시자 정책이 변경되었습니다. 다시 검토하세요."
+  },
   "actions": {
     "blocked": "이 애드온에 대한 이전 작업이 아직 확인되지 않았습니다. 먼저 상태를 확인하거나 무시하세요.",
     "checkStatus": "상태 확인",
@@ -400,6 +434,7 @@
     "issuer": "서명 발급자",
     "library": "라이브러리",
     "mode": {
+      "publisher": "이 저장소의 게시자 정책으로 서명 및 다이제스트 확인됨",
       "digest": "다이제스트 확인됨",
       "signed": "서명됨, 다이제스트 확인됨"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "파일에서 {{name}}을(를) 설치하지 못했습니다",
     "failedHint": "파일은 한 시간 동안 보관됩니다. 다시 시도를 눌러 같은 파일을 다시 사용하세요.",
     "signed": {
+      "sourcesTitle": "요청된 라이브러리 소스",
+      "sourcesApprove": "이 서명자 정책을 적용하여 목록의 모든 소스 등록",
       "title": "서명된 파일",
       "signer": "서명자",
       "issuer": "로그인 제공자",
@@ -1472,6 +1509,7 @@
   },
   "manual": {
     "title": "게시자 미확인",
+    "unknownAuthority": "서명이 파일 내용과 일치하지만 게시자와 로그 항목은 확인할 수 없습니다. 이 파일만 허용하시겠습니까?",
     "question": "투명성 로그에 검증된 항목이 없습니다. 이 파일만 허용하시겠습니까?",
     "metadata": "파일에 명시된 ID 및 버전",
     "expires": "검토 만료 시각",

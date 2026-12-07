@@ -20,9 +20,12 @@ import (
 // package could not read what its predecessor wrote.
 func CheckCompatible(prev, next packages.PackageReceipt) error {
 	if prev.Manifest.ID == "" {
+		if prev.ScopedPublisher() || next.ScopedPublisher() {
+			return ErrIdentityChanged
+		}
 		return nil
 	}
-	if prev.Manifest.ID != next.Manifest.ID || prev.SourceID != next.SourceID || prev.Channel != next.Channel || prev.Verification != next.Verification {
+	if prev.Manifest.ID != next.Manifest.ID || prev.SourceID != next.SourceID || prev.Channel != next.Channel || prev.Verification != next.Verification || !prev.SamePublisher(next) {
 		return ErrIdentityChanged
 	}
 	if next.Manifest.DataFormat.Max < prev.Manifest.DataFormat.Max {
@@ -31,13 +34,14 @@ func CheckCompatible(prev, next packages.PackageReceipt) error {
 	return nil
 }
 
-// CheckSigner adds to CheckCompatible for a signed bundle that names a library
+// CheckSigner checks scoped publishers even for known sources. It also
+// compares signer policy for a signed bundle that names a library
 // the host does not have. Nothing there vouches for the library name, which the
 // signature does not cover, so only the recorded signer shows that the package
 // comes from who made the installed one. Call it for an add-on that is
 // installed or has retained data, with its last receipt.
 func CheckSigner(prev packages.PackageReceipt, next packages.StagedPackage) error {
-	if prev.Manifest.ID != "" && next.UnknownSource() && !prev.SameSigner(next.Receipt()) {
+	if prev.Manifest.ID != "" && (!prev.SamePublisher(next.Receipt()) || (next.UnknownSource() && !prev.SameSigner(next.Receipt()))) {
 		return ErrIdentityChanged
 	}
 	return nil

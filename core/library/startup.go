@@ -79,7 +79,9 @@ func ApplyGalleries(store *catalog.Sources, kind catalog.Kind, galleries []confi
 		if e, ok := state[g.URL]; ok && len(e.Mirrors) > 0 {
 			g.Mirrors = e.Mirrors
 		}
-		out = append(out, g)
+		if item := fixedGallery(g, state[g.URL]); item.URL != "" {
+			out = append(out, item)
+		}
 		have[g.URL] = true
 	}
 	for _, e := range store.Entries() {
@@ -88,10 +90,61 @@ func ApplyGalleries(store *catalog.Sources, kind catalog.Kind, galleries []confi
 		}
 	}
 	for _, e := range extra {
-		out = append(out, config.Gallery{Name: e.Name, URL: e.URL, Mirrors: e.Mirrors, Library: e.Format != catalog.FormatGallery})
+		out = append(out, fixedGallery(config.Gallery{Name: e.Name, URL: e.URL, Mirrors: e.Mirrors, Library: e.Format != catalog.FormatGallery}, e))
 		have[e.URL] = true
 	}
 	return out
+}
+
+// fixedGallery installs the two reviewed policies together. Other sources keep
+// the existing gallery configuration, including its revocation settings.
+func fixedGallery(g config.Gallery, e catalog.Source) config.Gallery {
+	if !e.Fixed || g.Library != (e.Format != catalog.FormatGallery) {
+		return g
+	}
+	convert := func(p catalog.VerificationPolicy) *config.GalleryVerification {
+		return &config.GalleryVerification{Issuer: p.Issuer, Identity: p.Identity, IdentityRegex: p.IdentityRegex, SourceRepository: p.SourceRepository}
+	}
+	// A flag-defined gallery is independent operator policy. Never replace a
+	// conflicting signer or revocation cutoff with the package declaration.
+	// Preserve the operator definition; it does not satisfy fixed-source readiness.
+	prior := g.ArtifactVerification
+	if prior == nil {
+		prior = g.Verification
+	}
+	if prior != nil && *prior != *convert(e.Policy) {
+		return g
+	}
+	if e.Kind == catalog.KindBackend {
+		p := e.Policy
+		if e.ImagePolicy != nil {
+			p = *e.ImagePolicy
+		}
+		if g.Verification != nil && *g.Verification != *convert(p) {
+			return g
+		}
+		g.Verification = convert(p)
+	}
+	g.ArtifactVerification = convert(e.Policy)
+	return g
+}
+
+// FixedGalleryActive checks the actual live reader, not just its stored definition.
+func FixedGalleryActive(src catalog.Source, models, backends []config.Gallery) bool {
+	if !src.Fixed || src.Format != catalog.FormatGallery || (src.Kind != catalog.KindModel && src.Kind != catalog.KindBackend) {
+		return false
+	}
+	list := models
+	if src.Kind == catalog.KindBackend {
+		list = backends
+	}
+	want := fixedGallery(config.Gallery{Name: src.Name, URL: src.URL}, src)
+	for _, g := range list {
+		if g.URL == src.URL {
+			return !g.Library && g.Equal(want)
+		}
+	}
+	return false
 }
 
 // readsAsGallery says whether the server hands a source to the gallery reader.
@@ -153,7 +206,11 @@ func Reconcile(store *catalog.Sources, models, backends []config.Gallery, droppe
 func ReconcileInfos(infos []Info, models, backends []config.Gallery) ([]config.Gallery, []config.Gallery) {
 	entries := make([]catalog.Source, 0, len(infos))
 	for _, in := range infos {
-		entries = append(entries, catalog.Source{
+		var policy catalog.VerificationPolicy
+		if in.Policy != nil {
+			policy = *in.Policy
+		}
+		entries = append(entries, catalog.Source{Fixed: in.Fixed, Policy: policy, ImagePolicy: in.ImagePolicy,
 			ID: in.ID, Name: in.Name, URL: in.URL, Kind: in.Kind, Format: in.Format,
 			Enabled: in.Enabled, Default: in.Default, Removed: in.Removed, Suspended: in.Suspended, Mirrors: in.Mirrors,
 		})
@@ -185,13 +242,15 @@ func reconcileKind(entries []catalog.Source, kind catalog.Kind, current []config
 			if ok && len(e.Mirrors) > 0 && !slices.Equal(e.Mirrors, g.Mirrors) {
 				g.Mirrors = e.Mirrors
 			}
-			out = append(out, g)
+			if item := fixedGallery(g, e); item.URL != "" {
+				out = append(out, item)
+			}
 			have[g.URL] = true
 		}
 	}
 	for _, e := range entries {
 		if _, ok := live[e.URL]; ok && e.Kind == kind && readsAsGallery(kind, e) && !have[e.URL] {
-			out = append(out, config.Gallery{Name: e.Name, URL: e.URL, Mirrors: e.Mirrors, Library: e.Format != catalog.FormatGallery})
+			out = append(out, fixedGallery(config.Gallery{Name: e.Name, URL: e.URL, Mirrors: e.Mirrors, Library: e.Format != catalog.FormatGallery}, e))
 			have[e.URL] = true
 		}
 	}

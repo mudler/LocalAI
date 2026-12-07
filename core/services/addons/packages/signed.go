@@ -4,6 +4,7 @@ package packages
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,8 @@ type signedBundle struct {
 	// held is the policy label comes from, which the receipt records.
 	held          catalog.VerificationPolicy
 	unknownSource bool
+	manualReason  string
+	publisher     *cosignverify.PublisherMatch
 	// verified is the signer requirement the bundle itself states and passed.
 	verified catalog.VerificationPolicy
 }
@@ -43,7 +46,7 @@ func (i *Installer) openSigned(ctx context.Context, path string, trusted root.Tr
 }
 
 func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.TrustedMaterial, required *catalog.VerificationPolicy, manual bool) (signedBundle, error) {
-	var missing bool
+	var reason string
 	var out signedBundle
 	if e := ctx.Err(); e != nil {
 		return out, e
@@ -93,25 +96,35 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 	}
 
 	digest := b.Layout().Root().Digest
+	pins := make([]cosignverify.Policy, 0, len(policies))
 	for _, p := range policies {
 		if !p.RequireSignature || p.Check() != nil || !p.ValidForAddon() {
 			return out, refused("there is no valid add-on signer policy", p.Check())
 		}
+		pins = append(pins, p.CosignPolicy())
+	}
+	var publisher *cosignverify.PublisherMatch
+	for _, pin := range pins {
 		var verifier *cosignverify.Verifier
 		material := trusted
 		if material == nil {
 			material = i.SignatureTrust
 		}
 		if material != nil {
-			verifier, e = cosignverify.NewVerifierWithTrustedMaterial(p.CosignPolicy(), nil, nil, material)
+			verifier, e = cosignverify.NewVerifierWithTrustedMaterial(pin, nil, nil, material)
 		} else {
-			verifier, e = cosignverify.NewVerifier(p.CosignPolicy(), nil, nil)
+			verifier, e = cosignverify.NewVerifier(pin, nil, nil)
 		}
 		if e == nil {
 			if manual {
 				e = verifier.VerifyManualFileDigest(digest, b.Signature())
 				if errors.Is(e, cosignverify.ErrMissingTransparency) {
-					missing = true
+					reason = MissingTransparency
+					continue
+				}
+				// Unauthenticated identity claims cannot satisfy a configured library pin.
+				if errors.Is(e, cosignverify.ErrUnknownAuthority) && !known && required == nil {
+					reason = UnknownAuthority
 					continue
 				}
 			} else {
@@ -119,11 +132,23 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 			}
 		}
 		if e != nil {
-			return out, refused("signature check", e)
+			// An explicit trust root is exclusive, notably for deployment seeds.
+			if trusted != nil || manual || i.Publishers == nil {
+				return out, refused("signature check", e)
+			}
+			// No combining successes across trust paths: one private record must
+			// satisfy every policy, including pins already tried on the public path.
+			publisher, e = i.checkPublisher(ctx, "local-file", digest.String(), func(lookup cosignverify.PublisherLookup) (*cosignverify.PublisherMatch, error) {
+				return b.VerifyPublisher(ctx, lookup, pins...)
+			})
+			if e != nil {
+				return out, e
+			}
+			break
 		}
 	}
 	if manual {
-		if !missing {
+		if reason == "" {
 			return out, ErrPackage
 		} // verified files use StageSigned
 		if i.Catalog.Sources == nil || i.Catalog.Sources.Removed(claim.ID) || (!known && i.Catalog.Sources.URLInUse(claim.URL)) {
@@ -132,11 +157,11 @@ func (i *Installer) checkSigned(ctx context.Context, path string, trusted root.T
 		if !known && catalog.CheckAddonSource(catalog.Source{ID: claim.ID, Name: claim.ID, URL: claim.URL, Enabled: true, Policy: first}) != nil {
 			return out, ErrPackage
 		}
-		return signedBundle{Bundle: b}, nil
+		return signedBundle{Bundle: b, manualReason: reason}, nil
 	}
 	// The label of the library's own policy, when there is one, so that the
 	// receipt equals the one of an install from that library.
-	return signedBundle{Bundle: b, label: policies[len(policies)-1].SignerLabel(), held: policies[len(policies)-1], unknownSource: !known, verified: first}, nil
+	return signedBundle{Bundle: b, publisher: publisher, label: policies[len(policies)-1].SignerLabel(), held: policies[len(policies)-1], unknownSource: !known, verified: first}, nil
 }
 
 // InspectSigned verifies a signed bundle as StageSigned does, without
@@ -234,7 +259,7 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 		}
 		return out, fmt.Errorf("%w: unpacking the bundle: %w", ErrPackage, e)
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, manualDigest == "")
 	if e != nil {
 		return out, fmt.Errorf("%w: checking the package of the bundle: %w", ErrPackage, e)
 	}
@@ -249,10 +274,10 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 	if e = ctx.Err(); e != nil {
 		return out, e
 	}
-	report(Progress{Phase: "verified", Bytes: size})
 	if manualDigest != "" {
-		return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+		return StagedPackage{&stagedState{owner: i, dir: dir, manualReason: b.manualReason, receipt: PackageReceipt{Digest: manualDigest, SourceID: zipformat.SourceID, Selection: m.Version, Verification: ManualVerification, Origin: "manual one-file approval, publisher unverified", Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 	}
+	report(Progress{Phase: "verified", Bytes: size})
 	// The update check resolves the selection in the library, so it must not be
 	// a string that only the unsigned descriptor states.
 	selection := d.Library.Channel
@@ -260,11 +285,22 @@ func (i *Installer) extractBundle(ctx context.Context, b signedBundle, report fu
 		selection = m.Version
 	}
 	signer := b.label
-	if catalog.IsOfficialSource(d.Library.ID, d.Library.URL) {
+	verification := "sha256+sigstore"
+	if b.publisher != nil {
+		verification = PublisherVerification
+	} else if catalog.IsOfficialSource(d.Library.ID, d.Library.URL) {
 		signer = ""
+	}
+	var filePolicy string
+	if b.publisher != nil {
+		pins, _ := json.Marshal(struct {
+			Bundle        catalog.VerificationPolicy
+			UnknownSource bool
+		}{b.verified, b.unknownSource})
+		filePolicy = fmt.Sprintf("%x", sha256.Sum256(pins))
 	}
 	library := catalog.Source{ID: d.Library.ID, Name: d.Library.ID, URL: d.Library.URL, Enabled: true, Policy: b.verified}
 	return StagedPackage{&stagedState{owner: i, dir: dir, unknownSource: b.unknownSource, library: library, receipt: PackageReceipt{
-		Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
-		Reference: d.Reference, Verification: "sha256+sigstore", Signer: signer, Policy: &b.held, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+		NewPublisherLibrary: b.publisher != nil && b.unknownSource, PublisherFilePolicy: filePolicy, Publisher: b.publisher, Digest: d.Digest, SourceID: d.Library.ID, SourceURL: d.Library.URL, Channel: d.Library.Channel, Selection: selection,
+		Reference: d.Reference, Verification: verification, Signer: signer, Policy: &b.held, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
 }
