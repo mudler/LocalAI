@@ -102,8 +102,9 @@ func baseEnv() []string {
 
 // childEnv is the environment of coli. The API key keeps other local users
 // off the loopback port. TMPDIR is where coli keeps its pid and stop files.
-// The model's env is appended last and dedupeEnv keeps the last value of each
-// variable, so it wins over the host's and over the defaults run.sh exports.
+// The model's env is appended last: os/exec keeps the last value of a
+// duplicate variable, so it wins over the host's and over the defaults run.sh
+// exports.
 func childEnv(c loadConfig, key, stateDir string) []string {
 	env := append(baseEnv(),
 		"COLI_API_KEY="+key,
@@ -113,29 +114,7 @@ func childEnv(c loadConfig, key, stateDir string) []string {
 	if stateDir != "" {
 		env = append(env, "TMPDIR="+stateDir)
 	}
-	return dedupeEnv(append(env, c.env...))
-}
-
-// dedupeEnv keeps the last value of every variable and drops the rest, so the
-// child sees exactly one value per key.
-func dedupeEnv(env []string) []string {
-	seen := make(map[string]struct{}, len(env))
-	out := make([]string, 0, len(env))
-	for i := len(env) - 1; i >= 0; i-- {
-		k, _, ok := strings.Cut(env[i], "=")
-		if !ok || k == "" {
-			continue
-		}
-		if _, dup := seen[k]; dup {
-			continue
-		}
-		seen[k] = struct{}{}
-		out = append(out, env[i])
-	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
-	return out
+	return append(env, c.env...)
 }
 
 // engineEnvKnobs are the colibri variables that size or place the engine. They

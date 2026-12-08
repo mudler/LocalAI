@@ -161,7 +161,9 @@ the host environment and over the defaults that the image's `run.sh` exports.
 the environment before it starts its gateway, so they cannot work as environment
 variables. The backend turns one into `coli serve --cap` instead, whether it comes
 from `env` or from the host environment. `options: [cap:N]` takes priority over both,
-and a value below 1 is ignored, as colibri ignores it. The engine knobs that reach
+and a value below 1 is ignored, as colibri ignores it. For an OLMoE model the backend
+does not send `COLI_PLAN_CAP`: OLMoE sizes its expert cache from the available RAM, and
+a cap turns that off. The engine knobs that reach
 `coli serve` are in the `engine_env` field of the backend's start log line.
 
 ## Requests

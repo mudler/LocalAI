@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -118,6 +119,21 @@ var _ = Describe("parseLoad", func() {
 		Expect(c.env).To(BeEmpty())
 	})
 
+	It("does not send the plan cap for OLMoE, which sizes its own cache", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"model_type":"olmoe"}`), 0o600)).To(Succeed())
+		load := func(env map[string]string, extra ...string) []string {
+			c, err := parseLoad(&pb.ModelOptions{ModelFile: dir,
+				Options: append([]string{"coli_path:" + self, "python:none"}, extra...), EnvVars: env})
+			Expect(err).ToNot(HaveOccurred())
+			return c.serveArgs()
+		}
+		Expect(load(map[string]string{"COLI_PLAN_CAP": "8"})).ToNot(ContainElement("--cap"))
+		// A measured cap and the cap option are still sent, as colibri uses them.
+		Expect(load(map[string]string{"COLI_PROFILE_CAP": "9"})).To(ContainElements("--cap", "9"))
+		Expect(load(nil, "cap:16")).To(ContainElements("--cap", "16"))
+	})
+
 	It("plans the import of a GGUF into a sibling directory", func() {
 		dir := GinkgoT().TempDir()
 		gguf := filepath.Join(dir, "Big-Model-Q2_K-00001-of-00003.gguf")
@@ -158,7 +174,9 @@ var _ = Describe("childEnv", func() {
 		DeferCleanup(func() { _ = os.Unsetenv("KV8") })
 		Expect(os.Setenv("KV8", "0")).To(Succeed())
 
-		env := childEnv(loadConfig{env: []string{"KV8=1", "RAM_GB=48", "CUDA_EXPERT_GB=14.5"}}, "key", "")
+		cmd := exec.Command("coli")
+		cmd.Env = childEnv(loadConfig{env: []string{"KV8=1", "RAM_GB=48", "CUDA_EXPERT_GB=14.5"}}, "key", "")
+		env := cmd.Environ() // what the child gets
 
 		Expect(env).To(ContainElements("KV8=1", "RAM_GB=48", "CUDA_EXPERT_GB=14.5"))
 		Expect(env).ToNot(ContainElement("KV8=0"))

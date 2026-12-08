@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -33,6 +34,7 @@ type loadConfig struct {
 	modelID string
 	args    []string // extra `coli serve` flags
 	env     []string // extra environment, KEY=VALUE
+	planCap int      // --cap asked for by COLI_PLAN_CAP; 0 when none
 
 	startTimeout time.Duration
 	stopTimeout  time.Duration
@@ -41,7 +43,31 @@ type loadConfig struct {
 // serveArgs is the command line of `coli serve`, without host, port and key.
 func (c loadConfig) serveArgs() []string {
 	a := []string{"serve", "--model", c.modelDir, "--model-id", c.modelID}
-	return append(a, c.args...)
+	a = append(a, c.args...)
+	// Decided here and not in parseLoad: the config.json of a GGUF exists only
+	// after the import.
+	if c.planCap > 0 {
+		if isOLMoE(c.modelDir) {
+			xlog.Warn("colibri: not using COLI_PLAN_CAP: OLMoE sizes its own cache, and a cap turns that off", "cap", c.planCap)
+		} else {
+			a = append(a, "--cap", strconv.Itoa(c.planCap))
+		}
+	}
+	return a
+}
+
+// isOLMoE reports whether the model directory holds an OLMoE model. colibri
+// ignores COLI_PLAN_CAP for it, because an explicit cap turns off the RAM
+// auto-sizing of its expert cache.
+func isOLMoE(modelDir string) bool {
+	b, err := os.ReadFile(filepath.Join(modelDir, "config.json"))
+	if err != nil {
+		return false
+	}
+	var cfg struct {
+		ModelType string `json:"model_type"`
+	}
+	return json.Unmarshal(b, &cfg) == nil && cfg.ModelType == "olmoe"
 }
 
 // command returns the program and the arguments that run coli with args.
@@ -209,9 +235,7 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 		c.env = append(c.env, k+"="+envVars[k])
 	}
 	// A cap in the environment is a request for the same thing `--cap` is, and
-	// only the flag reaches the engine. The model config comes before the host
-	// environment and the measured profile before the plan, the way the
-	// gateway's cap shim reads them. An explicit cap option wins over both.
+	// only the flag reaches the engine. An explicit cap option wins over it.
 	if prev, set := seen["--cap"]; set {
 		for _, k := range planCapEnv {
 			if _, given := envVars[k]; given {
@@ -219,8 +243,12 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 			}
 		}
 	} else if k, n, ok := capFromEnv(envVars); ok {
-		c.args = append(c.args, "--cap", strconv.Itoa(n))
-		xlog.Debug("colibri: using --cap from the environment", "variable", k, "cap", n)
+		if k == "COLI_PLAN_CAP" {
+			c.planCap = n // serveArgs drops it for OLMoE
+		} else {
+			c.args = append(c.args, "--cap", strconv.Itoa(n))
+		}
+		xlog.Debug("colibri: cap from the environment", "variable", k, "cap", n)
 	}
 	if t := opts.GetThreads(); t > 0 {
 		if _, set := envVars["OMP_NUM_THREADS"]; !set {
@@ -232,7 +260,7 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 
 // capFromEnv resolves the cap that a plan-cap variable asks for. The model
 // config comes before the host environment and the measured profile before the
-// plan, the way the gateway's cap shim reads them. A value below 1 is ignored,
+// plan, the order of the gateway's cap shim. A value below 1 is ignored,
 // the same way the gateway ignores it, so `COLI_PLAN_CAP=0` keeps its upstream
 // meaning (no planned cap) instead of becoming an explicit `--cap 0`.
 func capFromEnv(envVars map[string]string) (string, int, bool) {
