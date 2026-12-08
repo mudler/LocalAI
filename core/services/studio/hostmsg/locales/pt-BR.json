@@ -205,5 +205,6 @@
   "reminder.unchanged": "Não consegui mudar este lembrete. Mude-o na página da vigia.",
   "addon_action.hint": "Responda com uma destas palavras: {words}.",
   "addon_action.sent": "Recebido: {label}.",
+  "addon_post.from": "Do add-on {name}:",
   "addon_action.gone": "Esta ação não está mais disponível."
 }

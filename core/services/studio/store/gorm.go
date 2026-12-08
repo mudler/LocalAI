@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -118,7 +119,9 @@ type entryRow struct {
 	// connection delivered; empty otherwise. The column came after the table
 	// existed, so AutoMigrate adds it and older rows read as empty.
 	Sender string `gorm:"type:text"`
-	At     time.Time
+	// Addon is the JSON of the add-on of a message it posted; empty otherwise.
+	Addon string `gorm:"type:text"`
+	At    time.Time
 }
 
 func (entryRow) TableName() string { return "studio_entries" }
@@ -161,6 +164,13 @@ func toEntryRow(id string, seq int64, e session.Entry) (entryRow, error) {
 			return entryRow{}, err
 		}
 		r.Sender = string(raw)
+	}
+	if e.Addon != nil {
+		raw, err := json.Marshal(e.Addon)
+		if err != nil {
+			return entryRow{}, err
+		}
+		r.Addon = string(raw)
 	}
 	return r, nil
 }
@@ -1117,6 +1127,20 @@ func (s *gormStore) Entries(ctx context.Context, id string, after int64, limit i
 	if err := q.Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	return toEntries(rows)
+}
+
+// LastEntries implements session.TailStore.
+func (s *gormStore) LastEntries(ctx context.Context, id string, n int) ([]session.Entry, error) {
+	var rows []entryRow
+	if err := s.db.WithContext(ctx).Where("chat_id = ?", id).Order("seq DESC").Limit(n).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	slices.Reverse(rows)
+	return toEntries(rows)
+}
+
+func toEntries(rows []entryRow) ([]session.Entry, error) {
 	out := make([]session.Entry, 0, len(rows))
 	for _, r := range rows {
 		e := session.Entry{
@@ -1155,6 +1179,13 @@ func (s *gormStore) Entries(ctx context.Context, id string, after int64, limit i
 				return nil, err
 			}
 			e.Sender = &sd
+		}
+		if r.Addon != "" {
+			var m session.AddonMessage
+			if err := json.Unmarshal([]byte(r.Addon), &m); err != nil {
+				return nil, err
+			}
+			e.Addon = &m
 		}
 		out = append(out, e)
 	}

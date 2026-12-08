@@ -922,6 +922,16 @@ func (s *jsonStore) AppendEntries(_ context.Context, id string, entries []sessio
 	return nil
 }
 
+// LastEntries implements session.TailStore.
+func (s *jsonStore) LastEntries(_ context.Context, id string, n int) ([]session.Entry, error) {
+	c, unlock, err := s.lock(id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return slices.Clone(c.entries[max(0, len(c.entries)-n):]), nil
+}
+
 func (s *jsonStore) Entries(_ context.Context, id string, after int64, limit int) ([]session.Entry, error) {
 	c, unlock, err := s.lock(id)
 	if err != nil {

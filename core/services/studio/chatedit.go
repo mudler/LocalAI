@@ -283,6 +283,13 @@ func (s *Service) Fork(ctx context.Context, user, conv string, upTo int64, title
 	var kept []session.Entry
 	for _, e := range entries {
 		if (upTo == 0 || e.Seq <= upTo) && e.Role != session.RoleCheckpoint && e.Role != session.RoleGoal && e.Role != session.RoleFailure && !session.DisplayOnly(e.Role) {
+			if e.Addon != nil && len(e.Addon.Actions) > 0 {
+				// The actions belong to the source chat: a copy cannot answer
+				// them.
+				m := *e.Addon
+				m.Actions = nil
+				e.Addon = &m
+			}
 			kept = append(kept, e)
 		}
 	}

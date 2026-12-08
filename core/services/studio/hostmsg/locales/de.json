@@ -205,5 +205,6 @@
   "reminder.unchanged": "Ich konnte diese Erinnerung nicht ändern. Ändere sie auf der Seite der Beobachtung.",
   "addon_action.hint": "Antworte mit einem dieser Wörter: {words}.",
   "addon_action.sent": "Erhalten: {label}.",
+  "addon_post.from": "Vom Add-on {name}:",
   "addon_action.gone": "Diese Aktion ist nicht mehr verfügbar."
 }

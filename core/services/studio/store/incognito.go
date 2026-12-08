@@ -194,6 +194,15 @@ func (s *Incognito) Entries(ctx context.Context, chatID string, after int64, lim
 	return s.pick(chatID).Entries(ctx, chatID, after, limit)
 }
 
+// LastEntries implements session.TailStore.
+func (s *Incognito) LastEntries(ctx context.Context, chatID string, n int) ([]session.Entry, error) {
+	st := s.pick(chatID)
+	if t, ok := st.(session.TailStore); ok {
+		return t.LastEntries(ctx, chatID, n)
+	}
+	return st.Entries(ctx, chatID, 0, 0)
+}
+
 func (s *Incognito) SavePartial(ctx context.Context, chatID string, turn int, text string) error {
 	return s.pick(chatID).SavePartial(ctx, chatID, turn, text)
 }

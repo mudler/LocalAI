@@ -215,6 +215,9 @@ func ModelText(e Entry) string { return ModelTextIn(e, Place{}) }
 // ModelTextIn is ModelText for a chat with place p: the files of a user
 // message are named as that chat's tools see them (GuestPathIn).
 func ModelTextIn(e Entry, p Place) string {
+	if e.Role == RoleAddon {
+		return AddonText(e)
+	}
 	text := e.Text
 	if e.Role == RoleUser && (len(e.Attachments) > 0 || e.Note != "") {
 		text = ComposeMessageIn(e.Text, e.Note, e.Attachments, p)
