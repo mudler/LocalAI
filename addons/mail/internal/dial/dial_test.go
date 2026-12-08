@@ -40,6 +40,21 @@ var _ = Describe("the guarded dialer", func() {
 		}
 	})
 
+	It("allows a private mail host only when AllowPrivate is set; metadata and self stay refused", func() {
+		d := dial.New(dial.Options{})
+		_, err := d.Open(ctx, account.Endpoint{Host: "10.1.2.3", Port: 993, Security: account.TLS})
+		Expect(err).To(MatchError(dial.ErrBlocked))
+
+		open := dial.New(dial.Options{AllowPrivate: true, Timeout: 200 * time.Millisecond})
+		_, err = open.Open(ctx, account.Endpoint{Host: "10.1.2.3", Port: 993, Security: account.TLS})
+		Expect(err).NotTo(MatchError(dial.ErrBlocked))
+
+		for _, host := range []string{"169.254.169.254", "127.0.0.1"} {
+			_, err = open.Open(ctx, account.Endpoint{Host: host, Port: 993, Security: account.TLS})
+			Expect(err).To(MatchError(dial.ErrBlocked), host)
+		}
+	})
+
 	It("refuses a port that is not a mail port", func() {
 		d := dial.New(dial.Options{})
 		for _, port := range []int{25, 22, 80, 443, 6379} {
