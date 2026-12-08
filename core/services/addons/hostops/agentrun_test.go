@@ -100,6 +100,16 @@ func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string
 	return "", false
 }
 
+func (r *fakeRunner) Tools(_ context.Context, _, _, agentID string) ([]contract.DelegationTool, error) {
+	switch agentID {
+	case "ag1":
+		return []contract.DelegationTool{{Name: "search", Source: contract.ToolSourceMCP, Server: "crm"}, {Name: "web_search", Source: contract.ToolSourceHost}}, nil
+	case "ag2":
+		return nil, nil
+	}
+	return nil, errors.New("the tools cannot be read")
+}
+
 func (r *fakeRunner) end(run, delegation string, st AgentRunState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -153,8 +163,31 @@ var _ = Describe("agent.run and agent.result", func() {
 			Expect(code).To(Equal(http.StatusOK), "%+v", out)
 			var view map[string]json.RawMessage
 			Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
-			Expect(string(view["agents"])).To(MatchJSON(`[{"id":"ag1","name":"Researcher"},{"id":"ag2","name":"Writer"}]`))
+			Expect(string(view["agents"])).To(MatchJSON(`[{"id":"ag1","name":"Researcher","tools":null},{"id":"ag2","name":"Writer","tools":null}]`))
 			Expect(string(view["agent"])).To(MatchJSON(`{"name":"Researcher","tools":0}`))
+		})
+
+		It("lists the tools of each only after the person agreed, as names and sources", func() {
+			get := func(op string) []map[string]json.RawMessage {
+				f.live("notes", op, "ann")
+				code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+				Expect(code).To(Equal(http.StatusOK), "%+v", out)
+				var view struct {
+					Agents []map[string]json.RawMessage `json:"agents"`
+				}
+				Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+				return view.Agents
+			}
+			for _, a := range get("before") {
+				Expect(string(a["tools"])).To(Equal("null"), "a choice saved before says nothing")
+			}
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "ag1"}, {Agent: "ag2"}}, time.Now(), delegations.ShowToolNames())
+			Expect(err).NotTo(HaveOccurred())
+			agents := get("after")
+			Expect(string(agents[0]["tools"])).To(MatchJSON(`[{"name":"search","source":"mcp","server":"crm"},{"name":"web_search","source":"host"}]`))
+			Expect(string(agents[1]["tools"])).To(MatchJSON(`[]`), "no tool is not the same as unknown")
+			Expect(agents[0]).To(HaveLen(3), "id, name and tools only")
 		})
 
 		It("runs the one that is named, and names it in the result", func() {

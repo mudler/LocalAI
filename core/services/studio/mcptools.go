@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -135,8 +136,12 @@ func (s *Service) modelMCPTools(ctx context.Context, a workspace.Actor, rec sess
 		return nil, missing
 	}
 	src := s.modelMCPSource(ctx, a.Principal, rec.Model, only)
+	namer, _ := exec.(mcpendpoint.ServerNamer)
 	for i := range tools {
 		tools[i].Source = src
+		if namer != nil {
+			tools[i].Server = namer.ServerOf(tools[i].Name)
+		}
 	}
 	return tools, missing
 }

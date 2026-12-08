@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Your choices for this add-on",
     "intro": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees only the names, and you can stop it at any time.",
+    "introAgent": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees the names of what you choose and the names of the tools you tick, with where each comes from, and you can stop it at any time.",
+    "namesHidden": "It does not see the names of your ticked tools yet. Save to let it.",
     "connection": "Connection it may message you on",
     "model": "Model it may run for you",
     "none": "None",

@@ -164,19 +164,22 @@ export default function AddonDelegation({ app }) {
     const stillThere = allowedTools(choices[r.agent]?.tools, was.agentTools)
     return !same(r.agentTools, stillThere) || (was.agentTools || []).length !== stillThere.length
   })
-  const changed = view && (reconfirm || stale || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') || agentsChanged)
+  // A choice saved before the page said that the add-on sees the tool names
+  // can be saved as it is, which says yes to that.
+  const namesHidden = asks.agent && kept.length > 0 && !view?.toolNamesShown
+  const changed = view && (reconfirm || stale || namesHidden || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') || agentsChanged)
   const modelChoices = draft.model && !models.includes(draft.model) ? [draft.model, ...models] : models
   const several = draft.agents.length > 1
   const canAdd = picks.length === draft.agents.length && draft.agents.length < MAX_AGENTS && agents.length > draft.agents.length
   const save = () => run({
-    op: 'set', addonId: app.id, binding: draft.binding, model: draft.model,
+    op: 'set', addonId: app.id, binding: draft.binding, model: draft.model, showToolNames: true,
     agents: picks.map(r => ({ agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [] })),
   })
 
   return (
     <section className="ao-pane__section" aria-labelledby="ao-pane-delegation" data-testid="app-delegation">
       <h3 className="ao-section__title" id="ao-pane-delegation">{t('delegation.title')}</h3>
-      <p className="ao-quiet ao-pane__text">{t('delegation.intro')}</p>
+      <p className="ao-quiet ao-pane__text" data-testid="delegation-intro">{t(asks.agent ? 'delegation.introAgent' : 'delegation.intro')}</p>
       {asks.connection && (
         <div className="ao-field">
           <label htmlFor={bindingId}>{t('delegation.connection')}</label>
@@ -253,6 +256,7 @@ export default function AddonDelegation({ app }) {
             </div>
           )}
           <p className="ao-quiet">{t('delegation.agentNote')}</p>
+          {namesHidden && <p className="ao-quiet" data-testid="delegation-names-hidden">{t('delegation.namesHidden')}</p>}
         </>
       )}
       {stale && <Callout tone="warn" role="alert" className="ao-callout" testId="delegation-stale">{t('delegation.stale')}</Callout>}

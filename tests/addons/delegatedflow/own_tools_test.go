@@ -339,10 +339,19 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 			choice(full, ordersTool, markTool),
 			choice(noGrant, ordersTool, markTool),
 			choice(unticked, ordersTool),
-		}})
+		}, "showToolNames": true})
 		Expect(code).To(Equal(200), "%v", out)
 		linked := use(map[string]any{"tool": "link"})
 		Expect(linked.Delegation).NotTo(BeEmpty())
+		// The add-on is told which tools each agent has now: ticked, and not
+		// refused by the act policy of the run.
+		orders := contract.DelegationTool{Name: ordersTool, Source: contract.ToolSourceAddon}
+		mark := contract.DelegationTool{Name: markTool, Source: contract.ToolSourceAddon}
+		Expect(linked.Agents).To(Equal([]contract.DelegationAgentRef{
+			{ID: full, Name: "Clerk", Tools: []contract.DelegationTool{mark, orders}},
+			{ID: noGrant, Name: "Reader", Tools: []contract.DelegationTool{orders}},
+			{ID: unticked, Name: "Careful", Tools: []contract.DelegationTool{orders}},
+		}))
 
 		By("an agent with the act.addons grant and both tools ticked")
 		s, offered, answers := run(full)

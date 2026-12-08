@@ -193,6 +193,7 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 	if req.Name == "" {
 		req.Name = t.Name
 	}
+	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
 	run := t.Run
 	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		v := pol.Decide(req)

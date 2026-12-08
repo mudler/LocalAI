@@ -129,7 +129,7 @@ func (s *FileStore) SetAgent(ctx context.Context, userID, addonID, agent string,
 	return s.SetAgents(ctx, userID, addonID, []DelegatedAgent{{Agent: agent, Tools: choice.Tools, Acts: choice.Acts}}, now)
 }
 
-func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time) (Delegation, error) {
+func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out Delegation
@@ -140,7 +140,7 @@ func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents 
 			i = len(st.Delegations) - 1
 		}
 		d := &st.Delegations[i]
-		d.setAgents(agents, stamp(now))
+		d.choose(agents, stamp(now), opts)
 		out = *d
 		return true, nil
 	})

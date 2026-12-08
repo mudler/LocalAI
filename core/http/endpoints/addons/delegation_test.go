@@ -306,6 +306,17 @@ var _ = Describe("the delegation routes", func() {
 		Entry("too many agents", 400, `{"delegatedAgents":[`+strings.Repeat(`{"agent":"ag2"},`, contract.MaxDelegatedAgents)+`{"agent":"ag2"}]}`),
 	)
 
+	It("keeps whether the caller agreed that the add-on sees the tool names", func() {
+		code, out, body := req(http.MethodPut, "runner", `{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.ToolNamesShown).To(BeFalse(), "a client that did not say so")
+		code, out, body = req(http.MethodPut, "runner", `{"agent":"ag2","showToolNames":true}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.ToolNamesShown).To(BeTrue())
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.ToolNamesShown()).To(BeTrue())
+	})
+
 	It("refuses an agent where the caller may not use saved agents", func() {
 		deps.Agents, deps.AgentTools = nil, nil
 		build()

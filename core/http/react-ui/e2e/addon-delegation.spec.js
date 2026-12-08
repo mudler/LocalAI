@@ -12,7 +12,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], writes: [], ...initial }
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, writes: [], ...initial }
   const tools = {
     ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
@@ -26,6 +26,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
     toolChoices: tools[pick || state.agent] || [],
     toolActs: acts[pick || state.agent] || [],
+    toolNamesShown: state.toolNamesShown,
     // The first agent as above, then the others.
     delegatedAgents: state.agent
       ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm }, ...state.more]
@@ -39,10 +40,10 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     if (refused) return route.fulfill({ status: refused.status, json: refused.json })
     if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [], more: [] })
     else {
-      const { delegatedAgents, ...body } = req.postDataJSON()
+      const { delegatedAgents, showToolNames, ...body } = req.postDataJSON()
       const [first, ...more] = delegatedAgents || [body]
       Object.assign(state, {
-        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, ...body,
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), ...body,
         agent: first.agent, agentTools: first.agentTools,
         more: more.map(a => ({ agent: a.agent, agentTools: a.agentTools, toolsChanged: [], reconfirm: false })),
       })
@@ -95,7 +96,7 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
-    expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] } })
+    expect(state.writes[0]).toEqual({ method: 'PUT', confirm: 'notes', body: { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'], showToolNames: true } })
     await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
     await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
     await page.getByTestId('delegation-stop').click()
@@ -116,7 +117,7 @@ test.describe('What a person delegates to an add-on', () => {
     await page.getByTestId('delegation-tool-crm_lookup').check()
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
-    expect(state.writes[0].body).toEqual({ binding: '', model: '', agent: 'ag1', agentTools: ['crm_lookup', 'web_search'], agentToolHashes: { crm_lookup: 'c1', web_search: 's1' }, agentActs: ['act.spend'] })
+    expect(state.writes[0].body).toEqual({ binding: '', model: '', agent: 'ag1', agentTools: ['crm_lookup', 'web_search'], agentToolHashes: { crm_lookup: 'c1', web_search: 's1' }, agentActs: ['act.spend'], showToolNames: true })
     await expect(page.getByTestId('delegation-reconfirm')).toHaveCount(0)
   })
 
@@ -163,7 +164,7 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(blocks.nth(0).getByTestId('delegation-tool-write_file')).toHaveCount(0)
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
-    expect(state.writes[0].body).toEqual({ binding: '', model: '', delegatedAgents: [
+    expect(state.writes[0].body).toEqual({ binding: '', model: '', showToolNames: true, delegatedAgents: [
       { agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] },
       { agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] },
     ] })
@@ -178,6 +179,20 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(blocks).toHaveCount(1)
     await page.getByTestId('delegation-save').click()
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
-    expect(state.writes[1].body).toEqual({ binding: '', model: '', agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] })
+    expect(state.writes[1].body).toEqual({ binding: '', model: '', agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [], showToolNames: true })
+  })
+
+  test('says that the add-on sees the ticked tool names, and asks again for a choice made before', async ({ page }) => {
+    const state = await setup(page, {
+      delegable: ['agent.run', 'agent.result'],
+      initial: { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', agent: 'ag1', agentTools: ['web_search'] },
+    })
+    await expect(page.getByTestId('delegation-intro')).toContainText('names of the tools you tick')
+    await expect(page.getByTestId('delegation-names-hidden')).toBeVisible()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body.showToolNames).toBe(true)
+    await expect(page.getByTestId('delegation-names-hidden')).toHaveCount(0)
+    await expect(page.getByTestId('delegation-save')).toBeDisabled()
   })
 })

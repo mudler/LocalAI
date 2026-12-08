@@ -40,8 +40,8 @@ const (
 var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp}
 
 // DelegatedAgentsFeatureLevel is the feature level of several delegated
-// agents: DelegationView.Agents and AgentRunRequest.AgentID. It adds no
-// manifest field. An add-on that cannot work without them declares the level,
+// agents: DelegationView.Agents, with the tools of each, and
+// AgentRunRequest.AgentID. It adds no manifest field. An add-on that cannot work without them declares the level,
 // so an older host refuses to install it. An add-on that works with both asks
 // DelegationView.ListsAgents and sends AgentID only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
@@ -94,10 +94,41 @@ type DelegationView struct {
 func (v DelegationView) ListsAgents() bool { return v.Agents != nil }
 
 // DelegationAgentRef is one delegated agent as an add-on may see it: the ID
-// that AgentRunOp takes and the name the person gave it.
+// that AgentRunOp takes, the name the person gave it and the tools its runs
+// have now.
 type DelegationAgentRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Tools are the tools that the person ticked and that a run would have
+	// now. Nil (null or absent) means the host does not say: it is older,
+	// the person has not saved their choice since they were told that the
+	// add-on sees the names, or the tools could not be read. An empty list
+	// means a run has no tool.
+	Tools []DelegationTool `json:"tools"`
+}
+
+// ToolsKnown reports whether the host says which tools the agent has.
+func (a DelegationAgentRef) ToolsKnown() bool { return a.Tools != nil }
+
+// The kinds of source of a DelegationTool.
+const (
+	// ToolSourceMCP is an MCP server of the agent's model configuration.
+	ToolSourceMCP = "mcp"
+	// ToolSourceConnector is an MCP connector of the person.
+	ToolSourceConnector = "connector"
+	// ToolSourceAddon is an installed add-on.
+	ToolSourceAddon = "addon"
+	// ToolSourceHost is LocalAI itself.
+	ToolSourceHost = "host"
+)
+
+// DelegationTool is the name of a tool and where it comes from. It carries no
+// description, schema, address or credential.
+type DelegationTool struct {
+	Name   string `json:"name"`
+	Source string `json:"source"`
+	// Server is the configured name of the MCP server, for ToolSourceMCP.
+	Server string `json:"server,omitempty"`
 }
 
 // DelegationAgent names the delegated agent as an add-on may see it. Tools

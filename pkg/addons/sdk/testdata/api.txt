@@ -303,6 +303,8 @@ contract: field DelegationAgent.Tools int "json:\"tools\""
 contract: type DelegationAgentRef struct
 contract: field DelegationAgentRef.ID string "json:\"id\""
 contract: field DelegationAgentRef.Name string "json:\"name\""
+contract: field DelegationAgentRef.Tools []contract.DelegationTool "json:\"tools\""
+contract: method (DelegationAgentRef) ToolsKnown() bool
 contract: type DelegationBinding struct
 contract: field DelegationBinding.ID string "json:\"id,omitempty\""
 contract: field DelegationBinding.Kind string "json:\"kind\""
@@ -538,6 +540,10 @@ contract: method (ConnectorKind) ServesThreadHistory() bool
 contract: type DataSettings struct
 contract: field DataSettings.Cache []string "json:\"cache,omitempty\""
 contract: method (*DataSettings) CachePaths() []string
+contract: type DelegationTool struct
+contract: field DelegationTool.Name string "json:\"name\""
+contract: field DelegationTool.Source string "json:\"source\""
+contract: field DelegationTool.Server string "json:\"server,omitempty\""
 contract: type ExecutionDescriptor struct
 contract: field ExecutionDescriptor.Class string "json:\"class\""
 contract: field ExecutionDescriptor.Title string "json:\"title,omitempty\""

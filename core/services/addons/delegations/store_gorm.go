@@ -69,7 +69,7 @@ func (s *GormStore) SetAgent(ctx context.Context, userID, addonID, agent string,
 	return s.SetAgents(ctx, userID, addonID, []DelegatedAgent{{Agent: agent, Tools: choice.Tools, Acts: choice.Acts}}, now)
 }
 
-func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time) (Delegation, error) {
+func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error) {
 	var out Delegation
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
@@ -79,7 +79,7 @@ func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agent
 		if !ok {
 			d = Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
 		}
-		d.setAgents(agents, stamp(now))
+		d.choose(agents, stamp(now), opts)
 		if err := tx.Save(&d).Error; err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}

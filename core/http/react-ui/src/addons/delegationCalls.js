@@ -61,6 +61,9 @@ export function delegationRequest(call) {
       const body = list.length > 1
         ? { binding, model, delegatedAgents: list.map(agentChoice) }
         : { binding, model, ...agentChoice(list[0] || {}) }
+      // The person agreed, on this page, that the add-on sees the names of
+      // the tools they tick.
+      if (call.showToolNames && list.some(a => name(a.agent))) body.showToolNames = true
       return { method: 'PUT', path, headers: confirm, body }
     }
     case 'clear':

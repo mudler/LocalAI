@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
 
@@ -87,6 +88,23 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
 	return pol, true, nil
+}
+
+// Tools lists the tools that a run of the agent would have now.
+func (r addonAgentRunner) Tools(ctx context.Context, owner, delegation, agentID string) ([]contract.DelegationTool, error) {
+	svc := r.a.studioService
+	if svc == nil {
+		return nil, studio.ErrAgentsOff
+	}
+	list, err := svc.AddonRunEffectiveTools(ctx, owner, delegation, agentID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.DelegationTool, 0, len(list))
+	for _, t := range list {
+		out = append(out, contract.DelegationTool{Name: t.Name, Source: t.Kind, Server: t.Server})
+	}
+	return out, nil
 }
 
 // addonRunLimits are the limits of the agent runs of one delegation, from the

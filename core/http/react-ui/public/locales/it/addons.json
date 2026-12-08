@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Le tue scelte per questo add-on",
     "intro": "Questo add-on chiede di agire per te quando non lo stai usando. Scegli cosa può usare. Vede solo i nomi, e puoi fermarlo in qualsiasi momento.",
+    "introAgent": "Questo componente aggiuntivo chiede di agire per te quando non lo usi. Scegli cosa può usare. Vede i nomi di ciò che scegli e i nomi degli strumenti che spunti, con la loro provenienza, e puoi fermarlo in qualsiasi momento.",
+    "namesHidden": "Non vede ancora i nomi degli strumenti spuntati. Salva per consentirlo.",
     "connection": "Connessione su cui può scriverti",
     "model": "Modello che può usare per te",
     "none": "Nessuno",

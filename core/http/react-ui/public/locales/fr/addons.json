@@ -1477,6 +1477,8 @@
   "delegation": {
     "title": "Vos choix pour ce module",
     "intro": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il ne voit que les noms, et vous pouvez l'arrêter à tout moment.",
+    "introAgent": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il voit les noms de ce que vous choisissez et les noms des outils que vous cochez, avec leur provenance, et vous pouvez l'arrêter à tout moment.",
+    "namesHidden": "Il ne voit pas encore les noms des outils cochés. Enregistrez pour l'autoriser.",
     "connection": "Connexion sur laquelle il peut vous écrire",
     "model": "Modèle qu'il peut utiliser pour vous",
     "none": "Aucun",

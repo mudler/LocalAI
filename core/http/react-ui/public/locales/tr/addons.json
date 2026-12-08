@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Bu eklenti için seçimleriniz",
     "intro": "Bu eklenti, siz kullanmıyorken sizin adınıza işlem yapmak istiyor. Neleri kullanabileceğini seçin. Yalnızca adları görür ve istediğiniz zaman durdurabilirsiniz.",
+    "introAgent": "Bu eklenti, siz onu kullanmazken sizin adınıza işlem yapmak istiyor. Neyi kullanabileceğini seçin. Seçtiklerinizin adlarını ve işaretlediğiniz araçların adlarını ve kaynaklarını görür; istediğiniz zaman durdurabilirsiniz.",
+    "namesHidden": "İşaretlediğiniz araçların adlarını henüz görmüyor. İzin vermek için kaydedin.",
     "connection": "Size yazabileceği bağlantı",
     "model": "Sizin için çalıştırabileceği model",
     "none": "Yok",

@@ -172,7 +172,7 @@ func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 	h.sent = map[string][]time.Time{}
 	h.runs = agentRuns{started: map[string][]time.Time{}, admitting: map[string]*admitLock{}}
 	for _, s := range []Spec{
-		{Op: contract.DelegationGetOp, Scope: ScopeDelegated, Handler: h.get},
+		{Op: contract.DelegationGetOp, Scope: ScopeDelegated, Timeout: toolsWait + 10*time.Second, Handler: h.get},
 		{Op: contract.ConnectorNotifyOp, Scope: ScopeDelegated, Handler: h.notify},
 		{Op: contract.ConnectorActionsOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxActionsWait+10) * time.Second, Handler: h.actions},
 		{Op: contract.ModelChatOp, Scope: ScopeDelegated, Timeout: chatTimeout, Handler: h.chat},
@@ -229,8 +229,34 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			}
 			view.Agents = append(view.Agents, contract.DelegationAgentRef{ID: a.Agent, Name: name})
 		}
+		h.addTools(ctx, d, view.Agents)
 	}
 	return json.Marshal(view)
+}
+
+// toolsWait bounds the reading of the tools of all the agents of one
+// delegation, which may have to ask MCP servers.
+const toolsWait = 15 * time.Second
+
+// addTools tells the add-on the tools of each agent, once the person agreed
+// to it. An agent whose tools cannot be read keeps a nil list: unknown.
+func (h *DelegatedHost) addTools(ctx context.Context, d delegations.Delegation, agents []contract.DelegationAgentRef) {
+	if !d.ToolNamesShown() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, toolsWait)
+	defer cancel()
+	for i := range agents {
+		tools, err := h.Agents.Tools(ctx, d.UserID, d.ID, agents[i].ID)
+		if err != nil {
+			xlog.Warn("the tools of a delegated agent could not be read", "addon", d.AddonID, "error", err)
+			continue
+		}
+		if tools == nil {
+			tools = []contract.DelegationTool{}
+		}
+		agents[i].Tools = tools
+	}
 }
 
 // allow counts one message of the delegation against NotifyPerHour. The

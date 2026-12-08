@@ -146,6 +146,10 @@ func (r *runner) Going(_ context.Context, _, delegation string) (int, error) {
 	return n, nil
 }
 
+func (r *runner) Tools(context.Context, string, string, string) ([]contract.DelegationTool, error) {
+	return []contract.DelegationTool{}, nil
+}
+
 func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
 	if r.gone.Load() || agentID != "ag1" {
 		return "", false
@@ -154,18 +158,19 @@ func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) 
 }
 
 type status struct {
-	Delegation   string                      `json:"delegation"`
-	Binding      *contract.DelegationBinding `json:"binding"`
-	Model        string                      `json:"model"`
-	Notification string                      `json:"notification"`
-	Buttons      bool                        `json:"buttons"`
-	Answer       *contract.ActionEvent       `json:"answer"`
-	Chat         *contract.ChatResult        `json:"chat"`
-	Agent        *contract.DelegationAgent   `json:"agent"`
-	Run          *contract.AgentRunResult    `json:"run"`
-	Refusals     []string                    `json:"refusals"`
-	Done         bool                        `json:"done"`
-	Marked       []string                    `json:"marked"`
+	Delegation   string                        `json:"delegation"`
+	Binding      *contract.DelegationBinding   `json:"binding"`
+	Model        string                        `json:"model"`
+	Notification string                        `json:"notification"`
+	Buttons      bool                          `json:"buttons"`
+	Answer       *contract.ActionEvent         `json:"answer"`
+	Chat         *contract.ChatResult          `json:"chat"`
+	Agent        *contract.DelegationAgent     `json:"agent"`
+	Run          *contract.AgentRunResult      `json:"run"`
+	Refusals     []string                      `json:"refusals"`
+	Done         bool                          `json:"done"`
+	Marked       []string                      `json:"marked"`
+	Agents       []contract.DelegationAgentRef `json:"agents"`
 }
 
 var _ = Describe("an add-on acting for a person with no request in progress", func() {

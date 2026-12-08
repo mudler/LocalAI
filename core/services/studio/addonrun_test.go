@@ -137,6 +137,48 @@ var _ = Describe("an agent run that an add-on started", func() {
 		Expect(err).To(HaveOccurred())
 	})
 
+	It("says which ticked tools a run would have now, by name and source only", func() {
+		x := newRig(sayOK, 0)
+		ag := agent(x)
+		allow(x, ag.ID, "crm_lookup", "doc_search", "gone_tool")
+		got, err := x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		// Not mail_send, which was not ticked, and not a tool the agent does
+		// not have. Only an MCP server of the model is named.
+		Expect(got).To(Equal([]studio.AddonRunEffectiveTool{
+			{Name: "crm_lookup", Kind: "mcp", Server: "crm"},
+			{Name: "doc_search", Kind: "connector"},
+		}))
+
+		// The agent has a grant that the person did not agree to: a run does
+		// not hold it, so neither does the answer.
+		x.mu.Lock()
+		x.policy.Acts = nil
+		x.mu.Unlock()
+		got, err = x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		allow(x, ag.ID, "crm_lookup", "doc_search")
+
+		// The agent loses the grant that its outside tools need: they would
+		// be refused in a run, so none of them is effective.
+		ag.Builtins = []string{}
+		_, err = x.svc.SaveAgent(ctx, alice, ag)
+		Expect(err).NotTo(HaveOccurred())
+		got, err = x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		Expect(got).NotTo(BeNil())
+
+		// Another delegation, and another agent, have nothing.
+		got, err = x.svc.AddonRunEffectiveTools(ctx, alice, "dlg_bbbbbbbbbbbbbbbbbbbb", ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		got, err = x.svc.AddonRunEffectiveTools(ctx, alice, dlg, "other")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+	})
+
 	It("offers and runs only the allowed tools: no MCP server, connector or built-in tool the person did not allow", func() {
 		x := newRig(every, 0)
 		ag := agent(x)

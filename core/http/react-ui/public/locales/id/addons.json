@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Pilihan Anda untuk add-on ini",
     "intro": "Add-on ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Ia hanya melihat nama, dan Anda dapat menghentikannya kapan saja.",
+    "introAgent": "Pengaya ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Pengaya ini melihat nama pilihan Anda dan nama alat yang Anda centang beserta asalnya, dan Anda dapat menghentikannya kapan saja.",
+    "namesHidden": "Pengaya ini belum melihat nama alat yang Anda centang. Simpan untuk mengizinkannya.",
     "connection": "Koneksi tempat ia boleh mengirimi Anda pesan",
     "model": "Model yang boleh dijalankannya untuk Anda",
     "none": "Tidak ada",

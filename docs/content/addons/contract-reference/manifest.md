@@ -120,7 +120,8 @@ level**: one integer that counts the additive manifest features it understands.
   `execution.profiles`. For such a profile, the host puts the image and the limits in the
   `custom` field of the options of a call. The model cannot set that field.
 - Level 24 adds no manifest field: a person can delegate several agents to an add-on, and
-  `delegation.get` and `agent.run` name them (see
+  `delegation.get` and `agent.run` name them, and `delegation.get` gives the names of the
+  tools of each (see
   [Delegated operations]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}})).
   Declare it only if the add-on cannot work without; otherwise detect it at run time.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer

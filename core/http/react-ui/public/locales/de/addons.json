@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Deine Auswahl für dieses Add-on",
     "intro": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle, was es nutzen darf. Es sieht nur die Namen, und du kannst es jederzeit stoppen.",
+    "introAgent": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle aus, was es verwenden darf. Es sieht die Namen deiner Auswahl und die Namen der Werkzeuge, die du ankreuzt, mit ihrer Herkunft, und du kannst es jederzeit stoppen.",
+    "namesHidden": "Es sieht die Namen deiner angekreuzten Werkzeuge noch nicht. Speichere, um das zu erlauben.",
     "connection": "Verbindung, über die es dir schreiben darf",
     "model": "Modell, das es für dich ausführen darf",
     "none": "Keine",

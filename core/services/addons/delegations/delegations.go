@@ -58,8 +58,35 @@ type MoreAgents struct {
 	// leaves the list behind; its UpdatedAt then differs and the list no
 	// longer counts, so a choice the person replaced there never comes back.
 	At     int64            `json:"at"`
-	Agents []DelegatedAgent `json:"agents"`
+	Agents []DelegatedAgent `json:"agents,omitempty"`
+	// ToolNames says that the person saved the choice after being told that
+	// the add-on sees the names of the tools they tick.
+	ToolNames bool `json:"toolNames,omitempty"`
 }
+
+// current is More when it belongs to the record as it is.
+func (d Delegation) current() *MoreAgents {
+	if d.More == nil || d.More.At != d.UpdatedAt.UnixMicro() {
+		return nil
+	}
+	return d.More
+}
+
+// ToolNamesShown reports whether the add-on may be told the names of the
+// ticked tools.
+func (d Delegation) ToolNamesShown() bool {
+	m := d.current()
+	return d.Agent != "" && m != nil && m.ToolNames
+}
+
+// SetOption changes how a choice of agents is stored.
+type SetOption func(*setOptions)
+
+type setOptions struct{ toolNames bool }
+
+// ShowToolNames records that the person agreed that the add-on sees the names
+// of the tools they ticked.
+func ShowToolNames() SetOption { return func(o *setOptions) { o.toolNames = true } }
 
 // DelegatedAgent is one agent the person chose, with the tools its runs may
 // call and the act grants it held then.
@@ -75,8 +102,8 @@ func (d Delegation) Agents() []DelegatedAgent {
 		return nil
 	}
 	out := []DelegatedAgent{{Agent: d.Agent, Tools: d.AgentTools, Acts: d.AgentActs}}
-	if d.More != nil && d.More.At == d.UpdatedAt.UnixMicro() {
-		out = append(out, d.More.Agents...)
+	if m := d.current(); m != nil {
+		out = append(out, m.Agents...)
 	}
 	return out
 }
@@ -97,7 +124,7 @@ func stamp(now time.Time) time.Time { return now.UTC().Truncate(time.Microsecond
 
 // setAgents replaces the delegated agents of d at the time at. An entry
 // without an agent or with one already listed is dropped.
-func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time) {
+func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, toolNames bool) {
 	var kept []DelegatedAgent
 	seen := map[string]bool{}
 	for _, a := range list {
@@ -114,13 +141,22 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time) {
 		return
 	}
 	d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
-	if len(kept) > 1 {
-		d.More = &MoreAgents{At: at.UnixMicro(), Agents: kept[1:]}
+	if len(kept) > 1 || toolNames {
+		d.More = &MoreAgents{At: at.UnixMicro(), Agents: kept[1:], ToolNames: toolNames}
 	}
 }
 
 // touch moves d to the time at and keeps its agents.
-func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at) }
+func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at, d.ToolNamesShown()) }
+
+// choose is setAgents with the options of a choice.
+func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOption) {
+	var o setOptions
+	for _, f := range opts {
+		f(&o)
+	}
+	d.setAgents(list, at, o.toolNames)
+}
 
 // AgentTool is a tool the person allowed: its name, who serves it and a
 // digest of its definition.
@@ -192,7 +228,7 @@ type Store interface {
 	// add-on, each with the tools its runs may call, creates the delegation
 	// when none exists, and keeps its ID, binding and model. An empty list
 	// clears them.
-	SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time) (Delegation, error)
+	SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error)
 	// SetAgent is SetAgents for one agent; an empty agent clears them.
 	SetAgent(ctx context.Context, userID, addonID, agent string, choice AgentChoice, now time.Time) (Delegation, error)
 	// Delete removes it. Deleting nothing is not an error.

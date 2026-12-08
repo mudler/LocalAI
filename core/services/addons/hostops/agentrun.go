@@ -73,6 +73,9 @@ type AgentRunner interface {
 	// State reads a run that the delegation started.
 	State(ctx context.Context, owner, delegation, runID string) (AgentRunState, error)
 	// AgentName names the owner's agent; false when it no longer exists.
+	// Tools lists the tools that the person ticked and that a run of the
+	// agent would have now.
+	Tools(ctx context.Context, owner, delegation, agentID string) ([]contract.DelegationTool, error)
 	AgentName(ctx context.Context, owner, agentID string) (string, bool)
 	// Going counts the runs of the delegation that have not ended, from the
 	// record of the runs: also those another process started, or this one

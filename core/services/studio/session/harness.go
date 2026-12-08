@@ -105,4 +105,11 @@ type Tool struct {
 	// keeps a tool only while its source is the one the person allowed. The
 	// harness does not read it.
 	Source string
+	// Server is the configured name of the MCP server of a model that serves
+	// the tool, or empty. The harness does not read it.
+	Server string
+	// ActRefused says that the act policy of an unattended run refuses every
+	// call of the tool as it was built. The harness does not read it: the
+	// tool itself refuses.
+	ActRefused bool
 }

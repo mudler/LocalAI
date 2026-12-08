@@ -98,3 +98,10 @@ test('delegation: several agents go each with their own tools and what the perso
   assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], { agent: 'ag2', agentTools: ['web_search'], toolChoices: agents[2].toolChoices }] }), TypeError)
   assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], agents[0]] }), TypeError)
 })
+
+test('delegation: the agreement to show the tool names goes only with an agent', () => {
+  const agents = [{ agent: 'ag1', agentTools: [], toolChoices: [], toolActs: [] }]
+  assert.equal(delegationRequest({ op: 'set', addonId: 'notes', agents, showToolNames: true }).body.showToolNames, true)
+  assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents }).body, false)
+  assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents: [], showToolNames: true }).body, false)
+})

@@ -1473,6 +1473,8 @@
   "delegation": {
     "title": "Suas escolhas para este complemento",
     "intro": "Este complemento pede para agir por você quando você não o está usando. Escolha o que ele pode usar. Ele vê apenas os nomes, e você pode pará-lo a qualquer momento.",
+    "introAgent": "Este complemento pede para agir por você quando você não está usando. Escolha o que ele pode usar. Ele vê os nomes do que você escolhe e os nomes das ferramentas que você marca, com a origem de cada uma, e você pode pará-lo a qualquer momento.",
+    "namesHidden": "Ele ainda não vê os nomes das ferramentas marcadas. Salve para permitir.",
     "connection": "Conexão pela qual ele pode lhe escrever",
     "model": "Modelo que ele pode usar por você",
     "none": "Nenhum",

@@ -183,7 +183,7 @@ let them do that for the person who chose to allow it. Their scope is
 
 | Operation | Risk word | Does |
 |---|---|---|
-| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name}` of each) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools)) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
 | `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
@@ -296,6 +296,29 @@ and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
 | 5xx | `conflict` with a fixed sentence; the details go only to the host log |
 
 No model chosen is `conflict`. Streaming is not offered.
+
+#### Delegated agent tools
+
+With each delegated agent, `delegation.get` gives `tools`: what a run of that
+agent would have now, so that an add-on can tell the person what is still
+missing. Each is `{name, source, server}`:
+
+- `name` is the name of the tool.
+- `source` is `mcp` (an MCP server of the agent's model), `connector` (an MCP
+  connector of the person), `addon` or `host`.
+- `server` is the configured name of the MCP server, only for `mcp`.
+
+A tool is listed when the person ticked it, it is still as they ticked it, and
+the act policy of the run does not refuse it. A tool that the policy checks by
+action, such as `job`, is listed when some of its actions work. There is no
+description, schema, address or credential, no connector or add-on is named
+apart from what the tool name says, and no unticked tool is listed.
+
+`tools` is `null` when the host does not say: the person has not saved their
+choice since the page told them that the add-on sees these names
+(`showToolNames` on the route), or the tools could not be read in 15 seconds. A
+host below feature level 24 sends no `agents` at all. An empty list means a run
+has no tool. In Go, `DelegationAgentRef.ToolsKnown` tells the two apart.
 
 **`agent.run`** runs a saved agent that the person chose, with no live
 request. The run is an unattended run of the person, as a trigger run or an
@@ -424,8 +447,8 @@ cluster-wide.
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, agentTools, toolsChanged, reconfirm, agentGone}`; the top-level fields of the same names describe the first |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, agentTools, toolsChanged, reconfirm, agentGone}`; the top-level fields of the same names describe the first |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 
 A change needs the person's own browser session (`X-LocalAI-Confirm` set to the

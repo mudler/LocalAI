@@ -104,6 +104,28 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(none.Binding).To(Equal("b1"))
 	})
 
+	It("remembers that the person agreed to show the tool names, until the agents are chosen without it", func() {
+		one := []delegations.DelegatedAgent{{Agent: "agent-1"}}
+		d, err := s.SetAgents(ctx, "u1", "notes", one, now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.ToolNamesShown()).To(BeFalse())
+		d, err = s.SetAgents(ctx, "u1", "notes", one, now, delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.ToolNamesShown()).To(BeTrue())
+		_, err = s.Put(ctx, "u1", "notes", "b1", "", now.Add(time.Minute))
+		Expect(err).NotTo(HaveOccurred())
+		got, _, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.ToolNamesShown()).To(BeTrue(), "a change of the connection keeps it")
+		Expect(got.Agents()).To(HaveLen(1))
+		d, err = s.SetAgents(ctx, "u1", "notes", one, now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.ToolNamesShown()).To(BeFalse())
+		d, err = s.SetAgents(ctx, "u1", "notes", nil, now, delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.ToolNamesShown()).To(BeFalse(), "no agent, nothing to show")
+	})
+
 	It("keeps the agent and its allowed tools beside the binding and the model", func() {
 		ws, rf := delegations.AgentTool{Name: "web_search", Source: "host", Hash: "h1"}, delegations.AgentTool{Name: "read_file", Source: "host", Hash: "h2"}
 		d, err := s.SetAgent(ctx, "u1", "notes", "agent-1", delegations.AgentChoice{Tools: []delegations.AgentTool{ws, rf, ws}, Acts: []string{"act.spend", "act.files", "act.spend"}}, now)
