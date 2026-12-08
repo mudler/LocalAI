@@ -575,7 +575,7 @@ definitions:
   addons.DelegationToolOption:
     properties:
       description:
-        example: Search the web.
+        example: Tell the time of day.
         type: string
       hash:
         description: |-
@@ -598,7 +598,7 @@ definitions:
           Source is the name of the group the tool comes from: the built-in
           group, the add-on or the MCP server. SourceKind is "builtin", "addon"
           or "mcp".
-        example: Web
+        example: Utilities
         type: string
       sourceKind:
         enum:
@@ -611,7 +611,7 @@ definitions:
         description: |-
           Title is a readable name of the tool and Description what it says it
           does: the words of whoever serves it, to show as plain text.
-        example: Web search
+        example: Current time
         type: string
       writes:
         description: |-

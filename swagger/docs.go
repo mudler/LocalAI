@@ -28146,7 +28146,7 @@ const docTemplate = `{
             "properties": {
                 "description": {
                     "type": "string",
-                    "example": "Search the web."
+                    "example": "Tell the time of day."
                 },
                 "hash": {
                     "description": "Hash digests who serves the tool and its definition. The page sends it\nback with a save, so the server can tell that the tool is still the\none the person saw. Origin names who serves it and stays on the\nserver.",
@@ -28164,7 +28164,7 @@ const docTemplate = `{
                 "source": {
                     "description": "Source is the name of the group the tool comes from: the built-in\ngroup, the add-on or the MCP server. SourceKind is \"builtin\", \"addon\"\nor \"mcp\".",
                     "type": "string",
-                    "example": "Web"
+                    "example": "Utilities"
                 },
                 "sourceKind": {
                     "type": "string",
@@ -28178,7 +28178,7 @@ const docTemplate = `{
                 "title": {
                     "description": "Title is a readable name of the tool and Description what it says it\ndoes: the words of whoever serves it, to show as plain text.",
                     "type": "string",
-                    "example": "Web search"
+                    "example": "Current time"
                 },
                 "writes": {
                     "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",

@@ -135,12 +135,12 @@ type DelegationToolOption struct {
 	Origin string `json:"-"`
 	// Title is a readable name of the tool and Description what it says it
 	// does: the words of whoever serves it, to show as plain text.
-	Title       string `json:"title" example:"Web search"`
-	Description string `json:"description" example:"Search the web."`
+	Title       string `json:"title" example:"Current time"`
+	Description string `json:"description" example:"Tell the time of day."`
 	// Source is the name of the group the tool comes from: the built-in
 	// group, the add-on or the MCP server. SourceKind is "builtin", "addon"
 	// or "mcp".
-	Source     string `json:"source" example:"Web"`
+	Source     string `json:"source" example:"Utilities"`
 	SourceKind string `json:"sourceKind" example:"builtin" enums:"builtin,addon,mcp"`
 }
 

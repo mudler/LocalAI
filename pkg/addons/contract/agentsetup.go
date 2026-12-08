@@ -74,6 +74,22 @@ type DelegationCapability struct {
 	NotifyPurposes []NotifyPurpose `json:"notifyPurposes,omitempty"`
 }
 
+// Clone copies capabilities.delegation, so that a reader cannot change the
+// manifest the host keeps. It is nil for a nil receiver.
+func (d *DelegationCapability) Clone() *DelegationCapability {
+	if d == nil {
+		return nil
+	}
+	out := *d
+	out.AgentRoles, out.NotifyPurposes = slices.Clone(d.AgentRoles), slices.Clone(d.NotifyPurposes)
+	if d.AgentSetup != nil {
+		setup := *d.AgentSetup
+		setup.Skills, setup.Acts = slices.Clone(setup.Skills), slices.Clone(setup.Acts)
+		out.AgentSetup = &setup
+	}
+	return &out
+}
+
 // AgentSetup is a suggestion of changes to an agent. Nothing in it is applied
 // without the person.
 type AgentSetup struct {

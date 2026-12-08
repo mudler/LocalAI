@@ -520,7 +520,7 @@ func build(s Snapshot, admin bool) App {
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
 	if d := m.Capabilities.Delegation; d != nil {
-		a.Delegation = cloneDelegation(d)
+		a.Delegation = d.Clone()
 	}
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
@@ -707,14 +707,4 @@ func resourceTools(m contract.Manifest) *contract.ResourceTools {
 		r.List = &l
 	}
 	return &r
-}
-
-// cloneDelegation copies capabilities.delegation, so a caller of the list
-// cannot change the manifest the host keeps.
-func cloneDelegation(d *contract.DelegationCapability) *contract.DelegationCapability {
-	out := &contract.DelegationCapability{AgentRoles: slices.Clone(d.AgentRoles), NotifyPurposes: slices.Clone(d.NotifyPurposes)}
-	if s := d.AgentSetup; s != nil {
-		out.AgentSetup = &contract.AgentSetup{Skills: slices.Clone(s.Skills), Instructions: s.Instructions, Acts: slices.Clone(s.Acts)}
-	}
-	return out
 }
