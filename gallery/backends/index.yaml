@@ -8742,8 +8742,6 @@
   license: mit
   mirrors:
     - oci://localai/localai-backends:latest-windows-amd64-llama-cpp
-  # Unpinned until backend-jobs-windows pushes the image once; pin it with
-  # backendcatalog --repin afterwards.
   mutable: true
   name: windows-llama-cpp
   os: windows
@@ -44294,4 +44292,73 @@
   urls:
     - https://github.com/JustVugg/colibri
     - https://github.com/mudler/LocalAI/tree/master/backend/go/colibri
+  version: 0.0.0-development
+- alias: bluetts
+  capabilities:
+    default: cpu-bluetts
+  channel: latest
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  id: bluetts
+  kind: backend
+  license: mit
+  name: bluetts
+  schemaVersion: 1
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  version: 0.0.0-latest
+- alias: bluetts
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-cpu-bluetts
+  capabilities:
+    default: cpu-bluetts
+  channel: latest
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  id: cpu-bluetts
+  kind: backend
+  license: mit
+  mirrors:
+    - oci://localai/localai-backends:latest-cpu-bluetts
+  mutable: true
+  name: cpu-bluetts
+  os: linux
+  schemaVersion: 1
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  version: 0.0.0-latest
+- alias: bluetts
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-cpu-bluetts
+  capabilities:
+    default: cpu-bluetts-development
+  channel: development
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  id: cpu-bluetts-development
+  kind: backend
+  license: mit
+  mirrors:
+    - oci://localai/localai-backends:master-cpu-bluetts
+  mutable: true
+  name: cpu-bluetts-development
+  os: linux
+  schemaVersion: 1
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
   version: 0.0.0-development

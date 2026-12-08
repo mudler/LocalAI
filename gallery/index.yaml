@@ -34138,6 +34138,29 @@
     - filename: voices/streaming_model/en-Davis_man.pt
       sha256: 67561d63bfa2153616e4c02fd967007c182593fc53738a6ad94bf5f84e8832ac
       uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Davis_man.pt
+- name: bluetts-v3
+  description: |
+    BlueTTS v3 ONNX text-to-speech. The BlueTTS backend downloads the model
+    bundle from Hugging Face when it is first loaded.
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  tags:
+    - text-to-speech
+    - tts
+    - CPU
+    - ONNX
+  backend: bluetts
+  config_file:
+    backend: bluetts
+    options:
+      - model_id:notmax123/BlueV3-onnx
+      - voice:noa
+      - language:he
+    parameters:
+      model: ""
+  overrides:
+    known_usecases:
+      - tts
 - url: github:mudler/LocalAI/gallery/pocket-tts.yaml@master
   name: pocket-tts
   license: mit
