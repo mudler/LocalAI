@@ -33,6 +33,7 @@ const (
 	SourceTrigger   = "trigger"   // a trigger and its runs
 	SourceConnector = "connector" // a connector, such as a mail or chat account
 	SourceSystem    = "system"    // LocalAI itself, such as the conversion of old data
+	SourceAddon     = "addon"     // an add-on, for the person who allowed it
 )
 
 // Statuses of a notification.
@@ -42,10 +43,13 @@ const (
 )
 
 // Limits. A user keeps at most MaxPerUser notifications, none older than MaxAge
-// when the newest one was added.
+// when the newest one was added. Rows with an Origin are counted apart: a user
+// keeps at most MaxPerOrigin of each origin, and they take no place of the
+// MaxPerUser, so one origin can push out only its own rows.
 const (
-	MaxPerUser = 500
-	MaxAge     = 90 * 24 * time.Hour
+	MaxPerUser   = 500
+	MaxPerOrigin = 20
+	MaxAge       = 90 * 24 * time.Hour
 
 	MaxTitleRunes = 140
 	MaxBodyRunes  = 320
@@ -65,8 +69,13 @@ type Notification struct {
 	Principal string `json:"-"`
 	Kind      string `json:"kind"`
 	Status    string `json:"status"`
-	// Source is what sent it: SourceTrigger, SourceConnector or SourceSystem.
+	// Source is what sent it: SourceTrigger, SourceConnector, SourceSystem or
+	// SourceAddon.
 	Source string `json:"source,omitempty"`
+	// Origin is the add-on that wrote the row, empty for the host's own rows.
+	// It sets the budget the row is counted in (MaxPerOrigin). Not sent to
+	// clients.
+	Origin string `json:"-"`
 	Title  string `json:"title"`
 	Body   string `json:"body"`
 	// Link is the in-app path that opens the thing, for example /app/chats/<id>.
@@ -103,8 +112,9 @@ const OpChanged = "changed"
 // Store is the storage of notifications.
 type Store interface {
 	// Add stores n (its ID is ignored), gives it an ID that grows with each
-	// call, and trims the principal's rows to MaxPerUser and to MaxAge counted
-	// back from n.Created, in the same step.
+	// call, and trims the principal's rows to MaxAge counted back from
+	// n.Created, and to MaxPerUser, or for a row with an Origin the rows of
+	// that origin to MaxPerOrigin, in the same step.
 	Add(ctx context.Context, n Notification) (int64, error)
 	// List returns the principal's notifications, newest first. A limit of zero
 	// or less means no limit.
@@ -126,6 +136,10 @@ type Store interface {
 	// delete methods hide a keyed row instead of removing it, and lists and
 	// counts skip hidden rows.
 	Upsert(ctx context.Context, n Notification, mode UpsertMode) (Notification, UpsertResult, error)
+	// Origins lists the origins that have rows.
+	Origins(ctx context.Context) ([]string, error)
+	// DeleteOrigin removes every row of the origin, of every principal.
+	DeleteOrigin(ctx context.Context, origin string) error
 }
 
 func cutRunes(s string, n int) string {
