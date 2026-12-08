@@ -2,8 +2,12 @@ package utils_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 
 	. "github.com/mudler/LocalAI/pkg/utils"
 	. "github.com/onsi/ginkgo/v2"
@@ -11,40 +15,89 @@ import (
 )
 
 var _ = Describe("NormalizeAudioBase64", func() {
-	It("transcodes Ogg Opus to WAV", func() {
+	fixture := func(name string) string {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		Expect(err).NotTo(HaveOccurred())
+		return base64.StdEncoding.EncodeToString(data)
+	}
+	normalize := func(in string) (string, int64, error) {
+		return NormalizeAudioBase64(context.Background(), in, MaxTranscodedAudioBytes)
+	}
+
+	DescribeTable("transcodes to WAV", func(name string) {
 		if _, err := FFmpegPath(); err != nil {
 			Skip("ffmpeg not available")
 		}
-		ogg, err := os.ReadFile("testdata/tiny_opus.ogg")
+		out, used, err := normalize(fixture(name))
 		Expect(err).NotTo(HaveOccurred())
-		Expect(ogg[:4]).To(Equal([]byte("OggS")))
-
-		out, err := NormalizeAudioBase64(base64.StdEncoding.EncodeToString(ogg))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(used).To(BeNumerically(">", 0))
 		raw, err := base64.StdEncoding.DecodeString(out)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(bytes.HasPrefix(raw, []byte("RIFF"))).To(BeTrue())
 		Expect(raw[8:12]).To(Equal([]byte("WAVE")))
-	})
+	},
+		Entry("Ogg Opus", "tiny_opus.ogg"),
+		// AAC ADTS shares the MPEG frame sync, so it must not pass as MP3.
+		Entry("AAC ADTS", "tiny_aac.aac"),
+	)
 
-	It("leaves WAV and FLAC untouched", func() {
-		for _, magic := range [][]byte{[]byte("RIFF\x00\x00\x00\x00WAVEfmt "), []byte("fLaC\x00\x00")} {
-			in := base64.StdEncoding.EncodeToString(magic)
-			out, err := NormalizeAudioBase64(in)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(out).To(Equal(in))
-		}
-	})
-
-	It("does not pass AAC ADTS through as MP3", func() {
+	It("rejects audio over the limit", func() {
 		if _, err := FFmpegPath(); err != nil {
 			Skip("ffmpeg not available")
 		}
-		in := base64.StdEncoding.EncodeToString([]byte{0xFF, 0xF1, 0x50, 0x80, 0x00, 0x1F, 0xFC})
-		out, err := NormalizeAudioBase64(in)
-		// Garbage ADTS fails in ffmpeg; the point is that it was sent there.
-		if err == nil {
-			Expect(out).NotTo(Equal(in))
+		_, _, err := NormalizeAudioBase64(context.Background(), fixture("tiny_aac.aac"), 100)
+		Expect(err).To(MatchError(ErrAudioTooLong))
+	})
+
+	It("leaves other formats untouched", func() {
+		for _, data := range []string{
+			"RIFF\x00\x00\x00\x00WAVEfmt ",
+			"fLaC\x00\x00",
+			// Playlists and scripts must never reach ffmpeg.
+			"#EXTM3U\nfile:///etc/passwd\n",
+			"ffconcat version 1.0\nfile /etc/passwd\n",
+		} {
+			in := base64.StdEncoding.EncodeToString([]byte(data))
+			out, used, err := normalize(in)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(Equal(in))
+			Expect(used).To(BeZero())
 		}
+	})
+
+	Describe("the ffmpeg run", func() {
+		var argsFile string
+
+		BeforeEach(func() {
+			if runtime.GOOS == "windows" {
+				Skip("the stand-in for ffmpeg is a shell script")
+			}
+			dir := GinkgoT().TempDir()
+			argsFile = filepath.Join(dir, "args")
+			script := filepath.Join(dir, "ffmpeg")
+			Expect(os.WriteFile(script, []byte("#!/bin/sh\necho \"$*\" > '"+argsFile+"'\nexit 1\n"), 0o700)).To(Succeed())
+			GinkgoT().Setenv(FFmpegPathEnv, script)
+		})
+
+		DescribeTable("names the demuxer and allows only local files", func(header, demuxer string) {
+			_, _, err := normalize(base64.StdEncoding.EncodeToString([]byte(header)))
+			Expect(err).To(HaveOccurred())
+			args, err := os.ReadFile(argsFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(strings.TrimSpace(string(args))).To(ContainSubstring("-protocol_whitelist file -f " + demuxer + " -i "))
+		},
+			Entry("Ogg", "OggS\x00\x02", "ogg"),
+			Entry("WebM", "\x1a\x45\xdf\xa3\x00", "matroska"),
+			Entry("MP4", "\x00\x00\x00\x18ftypM4A ", "mov"),
+			Entry("AAC", "\xff\xf1\x50\x80", "aac"),
+		)
+
+		It("does not start once the context has ended", func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			_, _, err := NormalizeAudioBase64(ctx, fixture("tiny_opus.ogg"), MaxTranscodedAudioBytes)
+			Expect(err).To(MatchError(context.Canceled))
+			Expect(argsFile).NotTo(BeAnExistingFile())
+		})
 	})
 })

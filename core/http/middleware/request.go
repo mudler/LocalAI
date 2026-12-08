@@ -3,10 +3,12 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -667,6 +669,12 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 
 	// Decode each request's message content
 	imgIndex, vidIndex, audioIndex := 0, 0, 0
+	// Shared by all audio parts, so many small clips cannot add up either.
+	audioBudget := utils.MaxTranscodedAudioBytes
+	audioCtx := input.Context
+	if audioCtx == nil {
+		audioCtx = context.Background()
+	}
 	for i, m := range input.Messages {
 		nrOfImgsInMessage := 0
 		nrOfVideosInMessage := 0
@@ -713,13 +721,20 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 						xlog.Error("Failed encoding audio", "error", err)
 						continue CONTENT
 					}
-					base64 = normalizeAudio(base64)
+					base64, err = normalizeAudio(audioCtx, base64, &audioBudget)
+					if err != nil {
+						return err
+					}
 					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, base64) // TODO: make sure that we only return base64 stuff
 					audioIndex++
 					nrOfAudiosInMessage++
 				case "input_audio":
 					// TODO: make sure that we only return base64 stuff
-					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, normalizeAudio(pp.InputAudio.Data))
+					audio, err := normalizeAudio(audioCtx, pp.InputAudio.Data, &audioBudget)
+					if err != nil {
+						return err
+					}
+					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, audio)
 					audioIndex++
 					nrOfAudiosInMessage++
 				case "image_url", "image":
@@ -1054,13 +1069,20 @@ func MergeOpenResponsesConfig(config *config.ModelConfig, input *schema.OpenResp
 }
 
 // normalizeAudio transcodes audio llama.cpp can't decode (Ogg/WebM Opus from
-// browser recordings) to WAV. On failure it logs and keeps the original so the
-// backend reports its own error.
-func normalizeAudio(b64 string) string {
-	out, err := utils.NormalizeAudioBase64(b64)
+// browser recordings) to WAV and charges the result to budget. A request over
+// the budget is rejected. Any other failure is logged and keeps the original,
+// so the backend reports its own error.
+func normalizeAudio(ctx context.Context, b64 string, budget *int64) (string, error) {
+	out, used, err := utils.NormalizeAudioBase64(ctx, b64, *budget)
+	if errors.Is(err, utils.ErrAudioTooLong) {
+		return "", echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf(
+			"audio is too long: a request can hold at most %s of Ogg, WebM, MP4 or AAC audio",
+			time.Duration(utils.MaxTranscodedAudioBytes/32000)*time.Second))
+	}
 	if err != nil {
 		xlog.Warn("Failed converting audio to wav, passing it through", "error", err)
-		return b64
+		return b64, nil
 	}
-	return out
+	*budget -= used
+	return out, nil
 }
