@@ -22115,7 +22115,7 @@ paths:
         unattended) to the add-on. With toolCalls the add-on may also
         run the ticked tools that only read itself, with no model (tool.call). With
         conversations it may post messages into the conversations in which the person
-        used it (conversation.post). With inbox it may add notifications to the person's
+        used it (conversation.post). With inbox it may add notifications to the person''s
         inbox (inbox.post). One agent is given with agent, agentTools,
         agentToolHashes and agentActs; several with delegatedAgents, at most 16,
         each checked in the same way, and only for an add-on that declares feature
