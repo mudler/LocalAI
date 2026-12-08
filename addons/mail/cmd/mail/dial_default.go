@@ -18,6 +18,7 @@ import (
 // mailtest build tag swaps this file for one that lets an end-to-end test
 // reach servers on loopback; a release is never built with that tag.
 func dialOptions() dial.Options {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv(contract.EgressAllowPrivateEnv)))
+	v, _ := os.LookupEnv(contract.EgressAllowPrivateEnv) //nolint:forbidigo // host passes chats_egress_allow_private on the add-on process wire; it is the contract, not configuration
+	v = strings.ToLower(strings.TrimSpace(v))
 	return dial.Options{AllowPrivate: v == "1" || v == "true"}
 }
