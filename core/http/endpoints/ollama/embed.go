@@ -42,15 +42,18 @@ func EmbedEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				return ollamaError(c, 500, fmt.Sprintf("embedding failed: %v", err))
 			}
 
-			embeddings, err := embedFn()
+			embeddings, tokens, err := embedFn()
 			if err != nil {
 				xlog.Error("Ollama embed computation failed", "error", err)
 				return ollamaError(c, 500, fmt.Sprintf("embedding computation failed: %v", err))
 			}
 
 			allEmbeddings = append(allEmbeddings, embeddings)
-			// Rough token count estimate
-			promptEvalCount += len(s) / 4
+			// Some backends report no count; estimate so the client still gets one.
+			if tokens == 0 {
+				tokens = len(s) / 4
+			}
+			promptEvalCount += tokens
 		}
 
 		totalDuration := time.Since(startTime)
@@ -61,6 +64,8 @@ func EmbedEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			TotalDuration:   totalDuration.Nanoseconds(),
 			PromptEvalCount: promptEvalCount,
 		}
+
+		middleware.StampUsage(c, input.Model, promptEvalCount, 0)
 
 		return c.JSON(200, resp)
 	}

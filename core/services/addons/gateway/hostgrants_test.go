@@ -311,6 +311,7 @@ var _ = Describe("The host access owner service", func() {
 		})
 		It("holds the approval of a signed file to the reviewed library and signer", func() {
 			f := newHGFixture()
+			f.mgr.release.PublisherDecision = "owner-reviewed-decision"
 			f.mgr.release.SignedSourceID, f.mgr.release.SourceFingerprint = "their-library", "reviewed-address"
 			f.mgr.release.Signer, f.mgr.release.Official = "builder@example.invalid", false
 			v := data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "local-file", AddonID: "newone", Version: "file1"})))
@@ -320,6 +321,7 @@ var _ = Describe("The host access owner service", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(f.mgr.submitted).To(HaveLen(1))
 			ap := f.mgr.submitted[0].Approval
+			Expect(ap.PublisherDecision).To(Equal("owner-reviewed-decision"))
 			Expect(ap.ReviewedSourceID).To(Equal("their-library"))
 			Expect(ap.ReviewedSourceFingerprint).To(Equal("reviewed-address"))
 			Expect(ap.ReviewedSigner).To(Equal("builder@example.invalid"))

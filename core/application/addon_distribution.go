@@ -2,12 +2,15 @@
 package application
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
@@ -232,5 +235,34 @@ func (a *Application) registerAddonCredentialOps(b *hostops.Broker) error {
 			return g.audit.Append(hostgrants.AuditEntry{Event: event, AddonID: addonID, Ops: []string{op}, Host: host, OperationID: operationID, Reason: outcome})
 		}
 	}
-	return hostops.RegisterCredentials(b, store, audit)
+	// Bound verification work per owner; concurrent polls retry rather than queueing pulls.
+	slot := make(chan struct{}, 1)
+	return hostops.RegisterCredentialsWithProbe(b, store, audit, func(ctx context.Context, id, key string, hosts []string) (json.RawMessage, error) {
+		if a.addonManager == nil || a.addonSources == nil {
+			return nil, managedcreds.ErrUnavailable
+		}
+		select {
+		case slot <- struct{}{}:
+			defer func() { <-slot }()
+		default:
+			return nil, managedcreds.ErrUnavailable
+		}
+		raw := a.addonManager.InstalledLibraryRequest(id, key)
+		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+		defer cancel()
+		result := a.addonSources.ProbeFixedSources(ctx, raw, hosts, gallery.CountSignedIndex)
+		if !bytes.Equal(raw, a.addonManager.InstalledLibraryRequest(id, key)) {
+			result.Ready = false
+		}
+		for _, row := range result.Sources {
+			if row.Kind == catalog.KindAddon {
+				continue
+			}
+			src, ok := a.addonSources.Configured(row.ID)
+			if !ok || !library.FixedGalleryActive(src, a.applicationConfig.Galleries, a.applicationConfig.BackendGalleries) {
+				result.Ready = false
+			}
+		}
+		return json.Marshal(result)
+	})
 }

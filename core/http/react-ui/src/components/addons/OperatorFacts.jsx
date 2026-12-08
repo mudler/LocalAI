@@ -20,12 +20,14 @@ export function OperatorFacts({ addon, api, language, actions, check, upgraded, 
   const { t } = useTranslation('addons')
   const working = busy(actions, addon, ['start', 'stop', 'enable', 'disable', 'uninstall']) || isUpgrading(upgradeOp)
   const compat = addon.compatibility || {}
+  const scoped = addon.verification === 'sha256+sigstore-publisher'
   return (
     <div className="ao-facts-body" data-testid="addon-manage">
       <section className="ao-section" aria-labelledby="manage-trust">
         <h3 id="manage-trust" className="ao-section__title">{t('manage.trust')}</h3>
         <dl className="dk-kv ao-kv">
-          <dt>{t('trust.verification')}</dt><dd>{t(`trust.mode.${addon.verification === 'sha256+sigstore' ? 'signed' : 'digest'}`)}</dd>
+          <dt>{t('trust.verification')}</dt><dd>{t(`trust.mode.${scoped ? 'publisher' : addon.verification === 'sha256+sigstore' ? 'signed' : 'digest'}`)}</dd>
+          {addon.signer && <><dt>{t('file.signed.signer')}</dt><dd className="ao-wrap">{addon.signer}</dd></>}
           <dt>{t('trust.library')}</dt><dd data-testid="trust-library">{isLocalFile(addon.sourceId) ? t('file.sourceValue') : (addon.sourceId || '—')}</dd>
           {addon.channel && (<><dt>{t('trust.channel')}</dt><dd>{addon.channel}</dd></>)}
           {addon.selection && (<><dt>{t('trust.selection')}</dt><dd>{addon.selection}</dd></>)}

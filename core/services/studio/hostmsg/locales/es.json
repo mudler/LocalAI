@@ -205,5 +205,6 @@
   "reminder.unchanged": "No pude cambiar este recordatorio. Cámbialo en la página de la vigilancia.",
   "addon_action.hint": "Responde con una de estas palabras: {words}.",
   "addon_action.sent": "Recibido: {label}.",
+  "addon_post.from": "Del complemento {name}:",
   "addon_action.gone": "Esta acción ya no está disponible."
 }

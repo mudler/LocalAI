@@ -181,7 +181,7 @@ test.describe('Network of the commands', () => {
     await page.getByTestId('chat-tools-button').click()
     await expect(page.getByTestId('chat-network-allowed-note')).toHaveCount(0)
     await page.getByTestId('chat-network-panel-toggle').click()
-    await expect(page.getByTestId('chat-network-allowed')).toContainText('They apply when the network is on.')
+    await expect(page.getByTestId('chat-network-allowed')).toContainText('They are allowed without asking, unless you switch the network to Off for this chat.')
   })
 
   test('where commands run on this machine, the row says they use its network', async ({ page }) => {
@@ -684,5 +684,36 @@ test.describe('The network of the commands on the add-on page', () => {
     await expect(editor.getByTestId('settings-hosts-item')).toHaveCount(3)
     await page.getByRole('button', { name: 'Apply' }).click()
     await expect.poll(() => settings.log.hostSettings).toEqual([{ chats_egress_allowed_hosts: 'api.example.org, git.example.org:8443, xn--bcher-kva.example' }])
+  })
+
+  test('the Always allowed hosts list takes IP addresses and ranges, and still refuses private and metadata addresses', async ({ page }) => {
+    const settings = await stubNetworkAdmin(page, {
+      settings: { chats_egress_allow_private: false, chats_egress_ceiling: 'all', chats_egress_allowed_hosts: '' },
+      egress: { allowed_hosts: [] },
+    })
+    await page.goto('/app/addons?detail=sandbox&view=settings')
+    const editor = page.getByTestId('settings-hosts')
+    const input = editor.getByTestId('settings-hosts-input')
+
+    await input.fill('10.0.0.5:8080')
+    await input.press('Enter')
+    await expect(editor.getByTestId('settings-hosts-error')).toContainText('private network switch')
+    await input.fill('169.254.169.254')
+    await input.press('Enter')
+    await expect(editor.getByTestId('settings-hosts-error')).toContainText('can never be allowed')
+    await input.fill('203.0.113.0/40')
+    await input.press('Enter')
+    await expect(editor.getByTestId('settings-hosts-error')).toContainText('prefix length')
+    await expect(editor.getByTestId('settings-hosts-item')).toHaveCount(0)
+
+    await input.fill('93.184.216.34, 93.184.216.35:8443, [2606:2800:220:1::1]:8443, 2606:2800:220:1::2, 93.184.217.77/24')
+    await editor.getByTestId('settings-hosts-add').click()
+    await expect(editor.getByTestId('settings-hosts-item')).toHaveText([
+      '93.184.216.34', '93.184.216.35:8443', '[2606:2800:220:1::1]:8443', '[2606:2800:220:1::2]', '93.184.217.0/24',
+    ])
+    await page.getByRole('button', { name: 'Apply' }).click()
+    await expect.poll(() => settings.log.hostSettings).toEqual([
+      { chats_egress_allowed_hosts: '93.184.216.34, 93.184.216.35:8443, [2606:2800:220:1::1]:8443, [2606:2800:220:1::2], 93.184.217.0/24' },
+    ])
   })
 })

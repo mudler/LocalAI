@@ -337,7 +337,8 @@
     "source": {
       "trigger": "Tetikleyici",
       "connector": "Bağlayıcı",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Eklenti: {{name}}"
     },
     "itemUnread": "{{title}}, okunmamış",
     "arrived": "Yeni bildirim: {{title}}",
@@ -1307,7 +1308,7 @@
       "rowOff": "Kapalı: yönetici ağ erişimine izin vermedi.",
       "runner": "komutları çalıştıran eklenti"
     },
-    "allowedHostsOff": "Ağ açıkken geçerlidir.",
+    "allowedHostsOff": "Bu sohbet için ağı Kapalı yapmadığın sürece sormadan izin verilirler.",
     "allowedHostsNote": "Yöneticinin eklediği özel alan adları: {{count}}.",
     "customDomains": "Özel seçeneği, paket kayıt sistemlerine ve yöneticinin belirlediği şu alan adlarına erişir:",
     "denyDestination": "Bu sohbette {{host}} adresini engelle",

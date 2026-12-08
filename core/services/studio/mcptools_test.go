@@ -26,6 +26,9 @@ type fakeMCP struct {
 	calls [][2]string // tool name, JSON arguments
 }
 
+// ServerOf names the server of the model that serves a tool.
+func (f *fakeMCP) ServerOf(string) string { return "crm" }
+
 func (f *fakeMCP) DiscoverTools(context.Context) ([]functions.Function, error) {
 	return f.fns, f.discoverErr
 }

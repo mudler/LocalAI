@@ -17,10 +17,10 @@ See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
 new file mode 100644
-index 000000000..49494b4a0
+index 000000000..59c384add
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,252 @@
 +#pragma once
 +
 +// LocalAI: MUL_MAT_ID mat-vec for 2-8 tokens that reads each expert once per window.
@@ -96,6 +96,13 @@ index 000000000..49494b4a0
 +
 +    // only the first entry of an expert does the work, for all entries of that expert
 +    const int expert = s_ids[entry];
++    if (expert < 0) { // a negative id skips the slot, its rows of the result are zero (upstream #33618)
++        const int row = rows_per_block*blockIdx.x + tid;
++        if (tid < rows_per_block && uint32_t(row) < nrows_x) {
++            dst[(entry % nslots)*stride_channel_dst + (entry / nslots)*stride_col_dst + row] = 0.0f;
++        }
++        return;
++    }
 +    int cols[max_cols];
 +    int ncols = 0;
 +    for (int e = 0; e < nentries; ++e) {
@@ -267,10 +274,10 @@ index 000000000..49494b4a0
 +    }
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 6c0b1b243..3d5970119 100644
+index 412c2f4dd..25db4c20c 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1210,6 +1210,8 @@ static void mul_mat_vec_q_moe_launch(
+@@ -1239,6 +1239,8 @@ static void mul_mat_vec_q_moe_launch(
      }
  }
  
@@ -279,7 +286,7 @@ index 6c0b1b243..3d5970119 100644
  template <ggml_type type>
  static void mul_mat_vec_q_switch_ncols_dst(
          const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, float * dst,
-@@ -1300,6 +1302,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
+@@ -1329,6 +1331,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
          return idle * 8 <= iters_wide * 2;
      };
  

@@ -206,6 +206,18 @@ var _ = Describe("dispatch failure responses on the registered route", func() {
 			Expect(forbidden).To(ContainSubstring(cause))
 		}
 	})
+	It("returns a bounded publisher refusal without the underlying verifier text", func() {
+		w := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/api/addons/dispatch", nil), w)
+		err := fmt.Errorf("sensitive verifier detail: %w: %w", managerpkg.ErrOperationFailed, &managerpkg.FailureCause{Code: "publisher_invalid_evidence"})
+		Expect(resultError(c, err)).To(Succeed())
+		Expect(w.Code).To(Equal(http.StatusForbidden))
+		var out AddonErrorResponse
+		Expect(json.Unmarshal(w.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.Error.Type).To(Equal("publisher_invalid_evidence"))
+		Expect(out.Error.Message).To(Equal("Invalid signature or verification evidence."))
+		Expect(w.Body.String()).NotTo(ContainSubstring("sensitive verifier detail"))
+	})
 	It("reports an unavailable read as plain unavailability", func() {
 		call := serve(&gateway.Gateway{Revalidate: allow, Admission: openAdmission{}, Resolver: boundResolver{}, Runtime: deadRuntime{}})
 		code, body := call("read-op", "read")

@@ -106,20 +106,91 @@ static void test_modes() {
     CHECK(parse_mode("") == mode::invalid && parse_mode("yes please") == mode::invalid);
 
     const uint64_t GiB = 1ull << 30;
-    CHECK(choose_direct(mode::on, false, 1, 100 * GiB));
-    CHECK(!choose_direct(mode::off, true, 100 * GiB, 1));
-    // auto: a file that fits in half the memory goes through the page cache
-    CHECK(!choose_direct(mode::automatic, false, 40 * GiB, 120 * GiB));
-    CHECK(choose_direct(mode::automatic, false, 40 * GiB, 16 * GiB));
-    CHECK(choose_direct(mode::automatic, true, 1 * GiB, 120 * GiB));
-    CHECK(!choose_direct(mode::automatic, false, 40 * GiB, 0)); // memory unknown
+    auto direct = [](mode m, bool streaming, uint64_t file, uint64_t mem, uint64_t avail, uint64_t cached) {
+        return choose_direct(m, streaming, file, mem, avail, cached).direct;
+    };
+    auto why = [](mode m, bool streaming, uint64_t file, uint64_t mem, uint64_t avail, uint64_t cached) {
+        return choose_direct(m, streaming, file, mem, avail, cached).why;
+    };
+    // forced: the memory does not matter
+    CHECK(direct(mode::on, false, 1, 100 * GiB, 100 * GiB, 0));
+    CHECK(why(mode::on, true, 1, 100 * GiB, 100 * GiB, 0) == direct_reason::forced_on);
+    CHECK(!direct(mode::off, true, 100 * GiB, 1, 1, 0));
+    CHECK(why(mode::off, true, 100 * GiB, 1, 1, 0) == direct_reason::forced_off);
+    // auto, not streaming: a file that fits in half the memory goes through the page cache
+    CHECK(!direct(mode::automatic, false, 40 * GiB, 120 * GiB, 0, 0));
+    CHECK(why(mode::automatic, false, 40 * GiB, 120 * GiB, 0, 0) == direct_reason::fits);
+    CHECK(direct(mode::automatic, false, 40 * GiB, 16 * GiB, 0, 0));
+    CHECK(why(mode::automatic, false, 40 * GiB, 16 * GiB, 0, 0) == direct_reason::too_big);
+    CHECK(!direct(mode::automatic, false, 40 * GiB, 0, 0, 0)); // memory unknown
+    // auto, streaming: the page cache when the free memory holds the file and the margin
+    CHECK(!direct(mode::automatic, true, 44 * GiB, 120 * GiB, 90 * GiB, 0));
+    CHECK(why(mode::automatic, true, 44 * GiB, 120 * GiB, 90 * GiB, 0) == direct_reason::spare_ram);
+    CHECK(!direct(mode::automatic, true, 44 * GiB, 120 * GiB, 48 * GiB, 0));            // exactly file + margin
+    CHECK(direct(mode::automatic, true, 44 * GiB, 120 * GiB, 48 * GiB - 1, 0));         // one byte short
+    CHECK(direct(mode::automatic, true, 44 * GiB, 120 * GiB, 12 * GiB, 0));             // tight
+    CHECK(why(mode::automatic, true, 44 * GiB, 120 * GiB, 12 * GiB, 0) == direct_reason::tight);
+    // the files already read through the page cache count against the free memory
+    CHECK(!direct(mode::automatic, true, 20 * GiB, 120 * GiB, 50 * GiB, 20 * GiB));
+    CHECK(direct(mode::automatic, true, 20 * GiB, 120 * GiB, 40 * GiB, 20 * GiB));
+    // free memory not known (not Linux): direct, as before
+    CHECK(direct(mode::automatic, true, 1 * GiB, 120 * GiB, 0, 0));
+    CHECK(why(mode::automatic, true, 1 * GiB, 120 * GiB, 0, 0) == direct_reason::memory_unknown);
+    for (direct_reason r : { direct_reason::forced_on, direct_reason::forced_off, direct_reason::fits, direct_reason::too_big,
+                             direct_reason::spare_ram, direct_reason::tight, direct_reason::memory_unknown }) {
+        CHECK(direct_reason_text(r)[0] != 0);
+    }
+}
+
+static void test_mem_available() {
+    const std::string meminfo =
+        "MemTotal:       130000000 kB\n"
+        "MemFree:         2000000 kB\n"
+        "MemAvailable:   94371840 kB\n"
+        "Buffers:           12345 kB\n";
+    CHECK(parse_mem_available(meminfo) == 94371840ull * 1024);
+    CHECK(parse_mem_available("MemTotal: 1 kB\n") == 0);
+    CHECK(parse_mem_available("MemAvailable: kB\n") == 0);
+    CHECK(parse_mem_available("XMemAvailable: 5 kB\n") == 0);
+    CHECK(parse_mem_available("") == 0);
+
+    const uint64_t GiB = 1ull << 30;
+    CHECK(parse_cgroup_bytes("max\n") == 0);
+    CHECK(parse_cgroup_bytes("34359738368\n") == 32 * GiB);
+    CHECK(parse_cgroup_bytes("") == 0);
+    CHECK(usable_memory(90 * GiB, 0, 0) == 90 * GiB);                 // no cgroup limit
+    CHECK(usable_memory(90 * GiB, 32 * GiB, 20 * GiB) == 12 * GiB);   // the limit is smaller
+    CHECK(usable_memory(10 * GiB, 64 * GiB, 20 * GiB) == 10 * GiB);   // MemAvailable is smaller
+    CHECK(usable_memory(90 * GiB, 32 * GiB, 40 * GiB) == 1);          // over the limit: no room, but known
+    CHECK(usable_memory(0, 32 * GiB, 20 * GiB) == 12 * GiB);          // no MemAvailable
+    CHECK(usable_memory(0, 0, 0) == 0);                               // not known
+}
+
+static void test_preload() {
+    CHECK(preload_slots_per_layer(1000, 40) == 25);
+    CHECK(preload_slots_per_layer(1010, 40) == 25); // the rest stays free
+    CHECK(preload_slots_per_layer(8, 40) == 0);
+    CHECK(preload_slots_per_layer(0, 40) == 0);
+    CHECK(preload_slots_per_layer(1000, 0) == 0);
+
+    // the most used experts, returned in index order
+    const std::vector<uint32_t> counts = { 0, 5, 1, 9, 0, 5, 2 };
+    CHECK((preload_pick(counts, 3) == std::vector<int32_t>{ 1, 3, 5 }));
+    // ties go to the lower index
+    CHECK((preload_pick(counts, 2) == std::vector<int32_t>{ 1, 3 }));
+    // a budget above the used experts takes every used one and no unused one
+    CHECK((preload_pick(counts, 10) == std::vector<int32_t>{ 1, 2, 3, 5, 6 }));
+    CHECK(preload_pick(counts, 0).empty());
+    CHECK(preload_pick({ 0, 0, 0 }, 2).empty());
 }
 
 int main() {
+    test_preload();
     test_coalesce();
     test_plan_chunks();
     test_direct_span();
     test_modes();
+    test_mem_available();
     if (failures == 0) {
         std::printf("moe_stream_io_test: ok\n");
     }

@@ -8,11 +8,11 @@ import "encoding/json"
 type SystemOneRequest struct {
 	// State is the text (or any JSON value) to extract from. A non-string
 	// value is rendered to its JSON representation before NER.
-	State json.RawMessage `json:"state"`
+	State json.RawMessage `json:"state" swaggertype:"object"`
 	// Images holds PNG/JPEG data URLs validated by the shared decision contract. RawMessage
 	// distinguishes absence from explicit null and an empty array. Unsupported
 	// image input must be rejected, never silently discarded.
-	Images json.RawMessage `json:"images,omitempty"`
+	Images json.RawMessage `json:"images,omitempty" swaggertype:"array,string"`
 	// Questions maps question IDs to their definitions.
 	Questions map[string]SystemOneQuestion `json:"questions"`
 	// Model names the NER model to use. Optional.
@@ -33,9 +33,9 @@ type SystemOneRequest struct {
 //   - score: an array of level descriptions (each rendered text is a NER label)
 type SystemOneQuestion struct {
 	Type         string          `json:"type"`
-	Instructions json.RawMessage `json:"instructions,omitempty"`
+	Instructions json.RawMessage `json:"instructions,omitempty" swaggertype:"string"`
 	Instr        string          `json:"instr,omitempty"`
-	Criteria     json.RawMessage `json:"criteria,omitempty"`
+	Criteria     json.RawMessage `json:"criteria,omitempty" swaggertype:"object"`
 }
 
 // SystemOneResponse is the shared response shape for /v1/systemone and

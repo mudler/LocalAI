@@ -388,6 +388,41 @@ var _ = Describe("gRPCPredictOpts chat_template_kwargs metadata", func() {
 		Expect(blob).To(HaveKeyWithValue("enable_thinking", true))
 	})
 
+	DescribeTable("a model default of none against the request's enable_thinking",
+		func(requestEffort string, metadata map[string]string, forwarded string) {
+			cfg := baseCfg()
+			cfg.ReasoningEffort = "none" // the model's default
+			cfg.ApplyReasoningEffort(requestEffort)
+			cfg.RequestMetadata = metadata
+			opts := gRPCPredictOpts(cfg, "/tmp/models")
+			var blob map[string]any
+			Expect(json.Unmarshal([]byte(opts.Metadata["chat_template_kwargs"]), &blob)).To(Succeed())
+			if forwarded == "" {
+				Expect(opts.Metadata).ToNot(HaveKey("reasoning_effort"))
+				Expect(blob).ToNot(HaveKey("reasoning_effort"))
+				Expect(blob).To(HaveKeyWithValue("enable_thinking", true))
+				return
+			}
+			Expect(opts.Metadata).To(HaveKeyWithValue("reasoning_effort", forwarded))
+			Expect(blob).To(HaveKeyWithValue("reasoning_effort", forwarded))
+		},
+		Entry("the request asks to think", "", map[string]string{"enable_thinking": "true"}, ""),
+		Entry("no request override", "", nil, "none"),
+		Entry("the request turns thinking off", "", map[string]string{"enable_thinking": "false"}, "none"),
+		Entry("the request sends the effort too", "none", map[string]string{"enable_thinking": "true"}, "none"),
+		Entry("the request sends the effort as metadata", "", map[string]string{"enable_thinking": "true", "reasoning_effort": "none"}, "none"),
+	)
+
+	It("drops a none effort from the config kwargs when the request asks to think", func() {
+		cfg := baseCfg()
+		cfg.ChatTemplateKwargs = map[string]any{"reasoning_effort": "none"}
+		cfg.RequestMetadata = map[string]string{"enable_thinking": "true"}
+		opts := gRPCPredictOpts(cfg, "/tmp/models")
+		var blob map[string]any
+		Expect(json.Unmarshal([]byte(opts.Metadata["chat_template_kwargs"]), &blob)).To(Succeed())
+		Expect(blob).ToNot(HaveKey("reasoning_effort"))
+	})
+
 	It("does not let a client clobber the blob via a chat_template_kwargs metadata key", func() {
 		cfg := baseCfg()
 		cfg.ChatTemplateKwargs = map[string]any{"preserve_thinking": true}

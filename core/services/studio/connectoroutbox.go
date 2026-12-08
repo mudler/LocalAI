@@ -41,6 +41,9 @@ type Post struct {
 	// the queue could not be sent. A message that goes at once reports its
 	// error as the result of Connectors.Post.
 	OnFail func(error)
+	// Sent is called with the platform's ID of a sent message, when it gives
+	// one.
+	Sent func(messageID string)
 }
 
 type outItem struct {
@@ -128,7 +131,15 @@ func (c *Connectors) sendPost(ctx context.Context, b connectors.Binding, it outI
 		k := c.kindOf(ctx, b)
 		req.Text, req.Actions = withActions(it.Text, it.Actions, it.Hint, k != nil && k.Actions)
 	}
-	return c.send(ctx, b, req)
+	req.Kind = b.Kind
+	resp, err := c.o.Transport.Call(ctx, BindingConnectorScope(b), req)
+	if err == nil && resp.Error != nil {
+		err = resp.Error
+	}
+	if err == nil && it.Sent != nil && resp.MessageID != "" {
+		it.Sent(resp.MessageID)
+	}
+	return err
 }
 
 // withActions gives the text and the buttons of a message: the buttons for a

@@ -28,6 +28,34 @@ type ToolExecutor interface {
 	HasTools() bool
 }
 
+// ServerNamer is an executor that knows which configured server serves a
+// tool.
+type ServerNamer interface {
+	// ServerOf is the name of the server that a call of tool goes to, or
+	// empty.
+	ServerOf(tool string) string
+}
+
+// ServerOf implements ServerNamer.
+func (e *LocalToolExecutor) ServerOf(tool string) string {
+	for _, t := range e.tools {
+		if t.ToolName == tool {
+			return t.ServerName
+		}
+	}
+	return ""
+}
+
+// ServerOf implements ServerNamer.
+func (e *DistributedToolExecutor) ServerOf(tool string) string {
+	for _, t := range e.toolDefs {
+		if t.ToolName == tool {
+			return t.ServerName
+		}
+	}
+	return ""
+}
+
 // LocalToolExecutor uses in-process MCP sessions for tool operations.
 type LocalToolExecutor struct {
 	tools []MCPToolInfo

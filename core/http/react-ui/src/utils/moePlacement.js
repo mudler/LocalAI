@@ -3,8 +3,9 @@
 //
 //   cpu_moe:true       keep every expert on the CPU.
 //   n_cpu_moe:N        keep the experts of the first N layers on the CPU.
-//   moe_cache_mib:N    MiB of GPU cache for experts held in host memory
-//                      (experimental; 0 or absent is off).
+//   moe_cache_mib:N    MiB of GPU cache for experts held in host memory.
+//                      Absent is automatic (the backend sizes a cache when
+//                      it leaves experts in host memory), 0 is off.
 //
 // The list also holds many unrelated entries, so every function here leaves
 // those exactly as they are, in the same order. Pure functions, so the rules can
@@ -57,7 +58,7 @@ function splitEntry(entry) {
 //             layers), 'all', or 'other' when the entries cannot be edited
 //             safely (see `elsewhere`).
 //   layers    the N of n_cpu_moe, or null.
-//   cacheMib  the moe_cache_mib value, 0 when off.
+//   cacheMib  the moe_cache_mib value: null when absent (automatic), 0 when off.
 //   elsewhere the entries that make this 'other': a spelling this section does
 //             not write, a value it cannot read, an entry given twice, or
 //             cpu_moe together with n_cpu_moe. Empty when it can edit.
@@ -67,7 +68,7 @@ export function parseMoeOptions(options) {
   const elsewhere = []
   let all = false
   let layers = null
-  let cacheMib = 0
+  let cacheMib = null
 
   for (const raw of list) {
     const { name, value } = splitEntry(raw)
@@ -98,27 +99,28 @@ export function parseMoeOptions(options) {
 // Whether the list sets anything this section owns.
 export function hasMoeOptions(options) {
   const parsed = parseMoeOptions(options)
-  return parsed.experts !== 'gpu' || parsed.cacheMib > 0
+  return parsed.experts !== 'gpu' || parsed.cacheMib !== null
 }
 
 // The list after a choice.
 //
 //   experts   'gpu' | 'some' | 'all'
 //   layers    the N for 'some'
-//   cacheMib  GPU cache in MiB; 0 removes the entry. Ignored (removed) when the
-//             experts are on the GPU, because a cache only helps experts held
-//             in host memory.
+//   cacheMib  GPU cache in MiB. null (or absent) removes the entry, which is
+//             automatic; 0 writes moe_cache_mib:0, which is off. It is kept
+//             whatever the experts are: automatic placement may still leave
+//             experts in host memory.
 //
 // An entry that already says what is wanted stays as written (cpu_moe:1 is not
 // rewritten to cpu_moe:true). Unrelated entries keep their order and text; a new
 // entry goes at the end. Returns undefined for an empty list, so the key is
 // unset rather than saved as [].
-export function setMoeOptions(options, { experts, layers = 1, cacheMib = 0 }) {
+export function setMoeOptions(options, { experts, layers = 1, cacheMib = null }) {
   const list = Array.isArray(options) ? options : []
   const wanted = {
     cpu_moe: experts === 'all' ? 'true' : null,
     n_cpu_moe: experts === 'some' ? String(Math.max(0, Math.floor(Number(layers) || 0))) : null,
-    moe_cache_mib: experts !== 'gpu' && cacheMib > 0 ? String(Math.floor(cacheMib)) : null,
+    moe_cache_mib: Number.isFinite(cacheMib) && cacheMib >= 0 ? String(Math.floor(cacheMib)) : null,
   }
   const kept = {}
   const out = []

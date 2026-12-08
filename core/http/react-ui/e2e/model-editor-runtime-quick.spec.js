@@ -222,6 +222,22 @@ test.describe('Runtime tuning: quick setup', () => {
     expect(lastPatch(state).options).toEqual(['kv_unified:true', 'paged_serving:true', 'max_prefill_tokens:auto', 'draft_max:8', 'kv_pool_tokens:65536'])
   })
 
+  test('the expert cache RAM tier and no_host say what Default means, and Off writes 0', async ({ page }) => {
+    const state = await open(page)
+    await page.getByTestId('rt-group-engine_advanced-toggle').click()
+    // Default is automatic: the experts of a streamed model are sized by the backend.
+    await expect(field(page, 'options-moe_cache_host_mib-')).toHaveText('Default (Auto)')
+    await expect(field(page, 'options-moe_cache_host_mib-0')).toHaveText('Off')
+    await expect(field(page, 'options-moe_cache_host_mib-fixed')).toBeVisible()
+    await expect(field(page, 'options-moe_cache_host_mib-field')).toContainText('ignores a number here')
+    await expect(field(page, 'options-no_host-')).toHaveText('Default (on while streaming from the SSD)')
+    await field(page, 'options-moe_cache_host_mib-0').click()
+    await field(page, 'options-no_host-true').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(expect.arrayContaining(['moe_cache_host_mib:0', 'no_host:true']))
+  })
+
   test('Custom keeps the values as they are', async ({ page }) => {
     await open(page)
     await choice(page, 'custom').click()

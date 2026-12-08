@@ -50,7 +50,7 @@ index ceaf9bdc4..86dadc39c 100644
          {"--spec-draft-sampling"}, "{greedy,probabilistic}",
          string_format("how the draft is sampled: greedy takes its argmax, probabilistic samples it and has "
 diff --git a/common/common.h b/common/common.h
-index bd7ea5f7e..7feffe986 100644
+index ba3c2bcf6..84548bce1 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -672,6 +672,8 @@ struct common_params {
@@ -149,7 +149,7 @@ index 949114f35..1d9ea4ed9 100644
  
  common_speculative_draft_params & common_speculative_get_draft_params(common_speculative * spec, llama_seq_id seq_id);
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index cd26620c2..252b14847 100644
+index 8bad0915a..7ce4e86a5 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,5 +1,6 @@
@@ -167,7 +167,7 @@ index cd26620c2..252b14847 100644
      llama_tokens spec_prompt;
      std::vector<int32_t> spec_i_batch;
      common_prompt_checkpoint spec_ckpt;
-@@ -1652,6 +1654,19 @@ private:
+@@ -1649,6 +1651,19 @@ private:
          if (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              try {
                  spec.reset(common_speculative_init(params_base.speculative, params_base.n_parallel));
@@ -187,7 +187,7 @@ index cd26620c2..252b14847 100644
              } catch (const std::exception & e) {
                  SRV_ERR("failed to initialize speculative decoding context: %s\n", e.what());
                  if (params_base.speculative.has_synth()) {
-@@ -2116,7 +2131,67 @@ private:
+@@ -2113,7 +2128,67 @@ private:
      }
  
      int64_t n_paged_attach = 0, n_paged_attach_tokens = 0;

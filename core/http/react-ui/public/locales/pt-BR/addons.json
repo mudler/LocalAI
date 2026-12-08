@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "A verificação do publicador está indisponível.",
+      "publisher_repository_scope": "O repositório não está na lista deste publicador.",
+      "publisher_source_pin": "A assinatura não atende à política de signatários da origem.",
+      "publisher_missing_transparency": "Faltam provas de transparência.",
+      "publisher_repository_binding": "A assinatura não comprova um repositório OCI para este arquivo.",
+      "publisher_unrecognized": "Publicador não reconhecido.",
+      "publisher_signer_mismatch": "A assinatura não corresponde ao emissor ou à identidade do publicador.",
+      "publisher_digest_mismatch": "O objeto assinado não corresponde ao repositório e ao resumo do arquivo.",
+      "publisher_invalid_evidence": "Assinatura ou prova de verificação inválida."
+    },
+    "title": "Publicadores confiáveis",
+    "open": "Adicionar publicador confiável",
+    "label": "Nome de exibição",
+    "root": "Arquivo público de raiz de confiança do Sigstore",
+    "fingerprint": "Impressão digital SHA-256",
+    "issuer": "Emissor OIDC exato",
+    "identity": "Identidade exata do signatário do certificado",
+    "repositories": "Repositórios OCI exatos (um por linha)",
+    "independent": "Obtenha a impressão digital do publicador por um canal autenticado independente, não junto ao arquivo.",
+    "expected": "Impressão digital esperada",
+    "mismatch": "A impressão digital não corresponde. Verifique com o publicador.",
+    "review": "Revisar publicador",
+    "add": "Adicionar publicador",
+    "success": "Publicador adicionado para estes repositórios.",
+    "remove": "Remover publicador",
+    "withdraw": "A confiança futura nesses repositórios será retirada. Os complementos instalados serão mantidos.",
+    "previewFailed": "Não foi possível revisar o publicador. Confira o arquivo raiz e os repositórios.",
+    "saveFailed": "Não foi possível salvar o publicador.",
+    "listFailed": "Não foi possível carregar os publicadores confiáveis.",
+    "removeFailed": "Não foi possível remover o publicador.",
+    "stale": "A política de publicadores mudou. Revise novamente."
+  },
   "actions": {
     "blocked": "Uma ação anterior neste complemento ainda não foi confirmada. Verifique o estado dela ou descarte-a primeiro.",
     "checkStatus": "Verificar estado",
@@ -400,6 +434,7 @@
     "issuer": "Emissor da assinatura",
     "library": "Biblioteca",
     "mode": {
+      "publisher": "Assinatura e resumo verificados com o publicador confiável deste repositório",
       "digest": "Digest verificado",
       "signed": "Assinado e digest verificado"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Falha ao instalar {{name}} a partir de um arquivo",
     "failedHint": "O arquivo fica guardado por uma hora. Escolha Tentar de novo para usá-lo outra vez.",
     "signed": {
+      "sourcesTitle": "Fontes de biblioteca solicitadas",
+      "sourcesApprove": "Registrar todas as fontes listadas com estas políticas de signatários",
       "title": "Arquivo assinado",
       "signer": "Signatário",
       "issuer": "Identificado por",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Atualização disponível",
         "blocked": "Atualização bloqueada",
-        "needsReenable": "Desativado"
+        "needsReenable": "Desativado",
+        "needsSetup": "Precisa de configuração"
       },
       "reenableTitle": "Este plugin agora roda código no sandbox dos seus chats",
       "reenableBody": "Uma atualização adicionou código a ele, então ele fica desativado nos seus chats até você ativá-lo novamente.",
@@ -1316,7 +1354,10 @@
       "removed": "{{name}} removido.",
       "rollbackTitle": "Reverter {{name}}?",
       "rollbackBody": "A versão instalada antes desta volta. Os chats a usam a partir da próxima mensagem.",
-      "rolledBack": "{{name}} revertido."
+      "rolledBack": "{{name}} revertido.",
+      "setupTitle": "Este plugin precisa das suas configurações",
+      "setupBody": "Os conectores dele ficam desligados até você preenchê-las.",
+      "setup": "Configurar"
     },
     "details": {
       "loadFailed": "Não foi possível carregar este plugin."
@@ -1330,8 +1371,13 @@
       "unset": "Não definido",
       "save": "Salvar",
       "saved": "Salvo.",
-      "secretTitle": "Configurações secretas chegam em uma versão futura",
-      "secretBody": "O LocalAI ainda não consegue armazenar estas: {{names}}. As partes do plugin que precisam delas são ignoradas."
+      "needsSetup": "Este plugin precisa das suas configurações antes de se conectar.",
+      "secretKept": "Salvo. Deixe vazio para manter.",
+      "secretSet": "Salvo",
+      "secretClear": "Remover",
+      "reenter": "Digite novamente para enviá-lo aos endereços abaixo.",
+      "addresses": "Conecta-se a",
+      "sends": "Envia: {{names}}"
     },
     "update": {
       "title": "Atualizar {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "O limite de marketplaces ou instalações foi atingido.",
       "fetch_failed": "O LocalAI não conseguiu ler o plugin ou o marketplace. O log do servidor mostra a causa.",
       "plugins_unavailable": "Plugins não estão disponíveis neste servidor.",
-      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo."
+      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo.",
+      "confirm_address": "O endereço mudou. Confira e salve novamente.",
+      "secret_again": "Digite o segredo novamente para o novo endereço."
     },
     "job": {
       "installed": "{{name}} está instalado.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Suas escolhas para este complemento",
     "intro": "Este complemento pede para agir por você quando você não o está usando. Escolha o que ele pode usar. Ele vê apenas os nomes, e você pode pará-lo a qualquer momento.",
+    "introAgent": "Este complemento pede para agir por você quando você não está usando. Escolha o que ele pode usar. Ele vê os nomes do que você escolhe e os nomes das ferramentas que você marca, com a origem de cada uma, e você pode pará-lo a qualquer momento.",
+    "namesHidden": "Ele ainda não vê os nomes das ferramentas marcadas. Salve para permitir.",
     "connection": "Conexão pela qual ele pode lhe escrever",
     "model": "Modelo que ele pode usar por você",
     "none": "Nenhum",
     "noConnections": "Você ainda não tem conexões. Adicione uma em Chats > Conexões.",
     "modelNote": "As chamadas dele contam no seu uso e na sua cota.",
     "agent": "Agente que ele pode executar por você",
+    "agentNumbered": "Agente {{number}} que ele pode executar por você",
+    "agentToolsOf": "Agente cujas ferramentas ele pode usar",
+    "agentToolsOfNumbered": "Agente {{number}} cujas ferramentas ele pode usar",
+    "addAgent": "Adicionar outro agente",
+    "removeAgent": "Remover este agente",
     "agentTools": "Ferramentas que ele pode usar nessas execuções",
     "agentToolsNote": "Só as ferramentas que você marcar são executadas. As que apenas leem começam marcadas; uma ferramenta que pode escrever, enviar ou gastar fica desligada até você marcá-la. Uma ferramenta que você adicionar ao agente depois fica desligada até você marcá-la aqui.",
     "toolWrites": "pode escrever ou agir",
     "noTools": "Este agente não tem ferramentas.",
     "noAgents": "Você ainda não tem agentes salvos. Crie um em Agentes.",
     "agentGone": "O agente escolhido não existe mais, então as execuções são recusadas. Escolha outro ou nenhum.",
+    "agentUnavailable": "As ferramentas deste agente não podem ser lidas agora, por exemplo porque a pasta dele foi excluída. Sua escolha para ele é mantida. Corrija o agente ou remova-o aqui.",
+    "agentUnreadable": "As ferramentas deste agente não podem ser lidas agora, por exemplo porque a pasta dele foi excluída. Corrija o agente antes de escolhê-lo.",
+    "oneAgentOnly": "Esta versão do complemento pode usar apenas um agente, por isso as execuções dele são recusadas. Remova os outros e salve.",
     "reconfirm": "Algo mudou desde a sua escolha: as ferramentas do agente ou o que ele pode fazer. As execuções mantêm só o que você confirmou. Revise as ferramentas e salve de novo.",
     "toolsChanged": "Estas ferramentas mudaram e agora estão desligadas:",
     "stale": "O agente mudou enquanto esta página estava aberta: as ferramentas dele ou o que ele pode fazer. Nada foi salvo. Revise as ferramentas e salve de novo.",
     "agentNote": "Ele roda como você, com o modelo e as instruções do agente. As execuções contam no seu uso e na sua cota e aparecem no histórico do agente, onde você pode pará-las.",
+    "toolCalls": "Permitir que leia com as ferramentas marcadas",
+    "toolCallsNote": "Ele executa por conta própria as ferramentas marcadas que apenas leem, sem o agente nem um modelo, mesmo quando você não o está usando, e vê o que elas retornam. Uma ferramenta que pode escrever, enviar ou gastar nunca é executada assim.",
+    "conversations": "Permitir que este add-on escreva nas suas conversas",
+    "conversationsNote": "Somente em conversas em que você usou uma das ferramentas dele, neste app web ou em um chat direto da sua conexão. As mensagens levam o nome dele. Seu agente as lê como informação, não como instruções suas.",
+    "inbox": "Permitir que este add-on envie notificações para você",
+    "inboxNote": "Elas aparecem nas suas notificações do LocalAI, marcadas com o nome dele, e nos navegadores em que você ativou as notificações. Ele não pode ler suas notificações.",
     "save": "Salvar",
     "stop": "Parar",
     "saved": "Salvo.",
@@ -1490,5 +1554,12 @@
     "stale": "Esta revisão não é mais válida. Revise o arquivo novamente.",
     "strict": "A política de implantação exige um publicador verificado.",
     "refused": "Não foi possível verificar este arquivo."
+  },
+  "waiting": {
+    "title_one": "{{count}} alteração aguarda sua confirmação",
+    "title_other": "{{count}} alterações aguardam sua confirmação",
+    "supporting": "Um chat ou um agente propôs estas alterações. Nada foi alterado ainda: revise cada uma e confirme ou cancele.",
+    "connection": "com {{name}}",
+    "expires": "expira {{time}}"
   }
 }

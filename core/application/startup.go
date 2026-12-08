@@ -526,18 +526,6 @@ func New(opts ...config.AppOption) (*Application, error) {
 		xlog.Error("error loading config files", "error", err)
 	}
 
-	// Bring the controller's stored revisions back in line with the
-	// configuration just loaded. An inference request may only establish a
-	// revision, never replace one, so a model whose stored value has drifted
-	// stays unroutable until something republishes it. This has to run after
-	// the load above: the loader is empty until then, and a resync against an
-	// empty loader silently reconciles nothing.
-	if revisionStore != nil {
-		if err := modeladmin.ResyncModelConfigRevisions(options.Context, application.ModelConfigLoader(), options, revisionStore); err != nil {
-			xlog.Warn("Failed to resync model config revisions", "error", err)
-		}
-	}
-
 	if err := gallery.RegisterBackends(options.SystemState, application.ModelLoader()); err != nil {
 		xlog.Error("error registering external backends", "error", err)
 	}
@@ -611,6 +599,15 @@ func New(opts ...config.AppOption) (*Application, error) {
 
 	if err := application.ModelConfigLoader().PreloadWithContext(options.Context, options.SystemState.Model.ModelsPath); err != nil {
 		xlog.Error("error downloading models", "error", err)
+	}
+
+	// Reconcile stored revisions after both config sources are loaded and
+	// preloading has finalized artifact bindings. Inference can establish a
+	// revision but cannot replace one that is stale after an offline edit.
+	if revisionStore != nil {
+		if err := modeladmin.ResyncModelConfigRevisions(options.Context, application.ModelConfigLoader(), options, revisionStore); err != nil {
+			xlog.Warn("Failed to resync model config revisions", "error", err)
+		}
 	}
 
 	// Catch up on model config changes whose invalidation this frontend

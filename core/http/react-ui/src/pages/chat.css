@@ -950,38 +950,6 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 /* The keyboard hint lives in the status line here, not in the bar. */
 .cx-dock .home-input-hint { visibility: hidden; }
 
-/* The two boxes of the footer, the context box and the privacy panel: a
-   popover over the composer, a bottom sheet on a phone. The popover keeps the
-   kit's surface; it is only allowed to grow taller than a menu, up to the room
-   over the footer, so the box scrolls only on a short window. The box sizes
-   to its content and never scrolls sideways: a long value wraps or is cut
-   with an ellipsis. */
-.popover.cx-pop-surface { max-height: min(640px, calc(100dvh - 96px)); }
-.cx-pop {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  width: 360px;
-  max-width: 100%;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--sp-4);
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.cx-pop:focus { outline: none; }
-.cx-pop[data-sheet] { width: auto; padding: 0; }
-.cx-pop__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) 0; }
-.cx-pop__title { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: 600; color: var(--dk-text); }
-.cx-pop__close { flex: none; }
-.cx-pop__eyebrow { margin: 0 0 var(--sp-2); color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.cx-pop__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }
-.cx-pop__link { color: var(--dk-accent-text); font-weight: 500; }
-
 /* The context box. */
 .cx-meter-pop__ctx { display: grid; gap: var(--sp-2); color: var(--dk-text); }
 .cx-meter-pop__headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); margin: 0; }
@@ -1028,101 +996,6 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 .cx-meter-pop__privacy[data-tone="ok"] .cx-pshield { color: var(--dk-ok-text); }
 .cx-meter-pop__privacy[data-tone="warn"] .cx-pshield { color: var(--dk-warn-text); }
 .cx-meter-pop__privacy[data-tone="error"] .cx-pshield { color: var(--dk-error-text); }
-.cx-pop-sheet.ui-pane { height: auto; max-height: 90dvh; }
-
-/* The shield of the privacy level: the kit's shield with a tick, an
-   exclamation mark or a question mark inside, drawn like a kit icon. */
-.cx-pshield { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* The pill in the footer: the colour of its level on the kit's tinted
-   surfaces, plus the shape inside the shield and the label, so the level never
-   rests on colour alone. */
-.cx-privacy {
-  --cx-pv-fg: var(--dk-error-text);
-  --cx-pv-bg: var(--dk-error-wash);
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  /* 22 px tall, but it takes no more height than the line: the footer does
-     not grow, or jump, when the shield arrives after the first paint. */
-  height: 22px;
-  margin: -3px 0;
-  padding: 0 var(--sp-2) 0 6px;
-  border: 1px solid color-mix(in srgb, var(--cx-pv-fg) 28%, var(--cx-pv-bg));
-  border-radius: var(--radius-full);
-  background: var(--cx-pv-bg);
-  color: var(--cx-pv-fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color var(--dur-instant) var(--ease-out), box-shadow var(--dur-instant) var(--ease-out);
-}
-.cx-privacy[data-tone="ok"] { --cx-pv-fg: var(--dk-ok-text); --cx-pv-bg: var(--dk-ok-wash); }
-.cx-privacy[data-tone="warn"] { --cx-pv-fg: var(--dk-warn-text); --cx-pv-bg: var(--dk-warn-wash); }
-.cx-privacy:hover, .cx-privacy[aria-expanded="true"] { border-color: color-mix(in srgb, var(--cx-pv-fg) 55%, var(--cx-pv-bg)); }
-.cx-privacy:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
-.cx-privacy .cx-pshield { width: 16px; height: 16px; }
-.cx-privacy__label { white-space: nowrap; }
-
-/* The privacy panel. */
-.cx-privacy-pop { width: 400px; }
-.cx-privacy-pop__head { display: flex; align-items: flex-start; gap: var(--sp-3); }
-.cx-privacy-pop__head .cx-pop__close { margin: -4px -8px 0 auto; }
-.cx-privacy-pop__tile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-md);
-  background: var(--dk-error-wash);
-  color: var(--dk-error-text);
-}
-.cx-privacy-pop__head[data-tone="ok"] .cx-privacy-pop__tile { background: var(--dk-ok-wash); color: var(--dk-ok-text); }
-.cx-privacy-pop__head[data-tone="warn"] .cx-privacy-pop__tile { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
-.cx-privacy-pop__tile .cx-pshield { width: 26px; height: 26px; }
-.cx-privacy-pop__intro { display: grid; gap: 2px; min-width: 0; }
-.cx-privacy-pop__summary { margin: 0; color: var(--dk-text); }
-.cx-privacy-pop__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.cx-privacy-pop__row { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-2) 0; }
-.cx-privacy-pop__row + .cx-privacy-pop__row { border-top: 1px solid color-mix(in srgb, var(--dk-edge) 60%, transparent); }
-.cx-privacy-pop__mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--dk-warn-wash);
-  color: var(--dk-warn-text);
-}
-.cx-privacy-pop__row[data-mark="ok"] .cx-privacy-pop__mark { background: var(--dk-ok-wash); color: var(--dk-ok-text); }
-.cx-privacy-pop__row[data-mark="warn"] .cx-privacy-pop__mark { background: var(--dk-error-wash); color: var(--dk-error-text); }
-.cx-privacy-pop__mark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.cx-privacy-pop__text { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
-.cx-privacy-pop__title { color: var(--dk-text); font-size: var(--fs-small); font-weight: 500; }
-.cx-privacy-pop__detail { color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); overflow-wrap: anywhere; }
-.cx-privacy-pop__act {
-  flex: none;
-  align-self: center;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--dk-accent-text);
-  font: inherit;
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.cx-privacy-pop__act:hover { background: var(--dk-hover); }
-.cx-privacy-pop__act:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
-
 /* A narrow line: the percentage takes the place of used / limit, and the bar
    gets shorter. Narrower still, the speed goes to the details. */
 @container cx-foot (max-width: 559px) {
@@ -1132,10 +1005,6 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
   /* With no known limit there is no percentage: the count keeps its word. */
   .cx-meter[data-limit] .cx-meter__text { display: inline; }
   .cx-meter[data-limit] .cx-meter__short { display: none; }
-}
-@container cx-foot (max-width: 699px) {
-  .cx-privacy__label { display: none; }
-  .cx-privacy { padding: 0 5px; }
 }
 @container cx-foot (max-width: 439px) {
   .cx-meter__speed { display: none; }
@@ -1151,8 +1020,7 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
   .cx-foot__hint { display: none; }
   .cx-meter { position: relative; }
   .cx-meter::after { content: ""; position: absolute; inset: -10px -4px; }
-  .cx-privacy::after { content: ""; position: absolute; inset: -11px -8px; }
-  .cx-privacy-pop__act, .cx-meter-pop__privacy { min-height: 44px; }
+  .cx-meter-pop__privacy { min-height: 44px; }
 }
 
 /* ---- Header ----------------------------------------------------------------- */
@@ -2408,6 +2276,14 @@ html[data-handoff='fade']::view-transition-new(root) {
 .cx-hostnote__label { color: var(--color-text-secondary); font-weight: 600; }
 .cx-hostnote__text, .cx-hostnote__more { min-width: 0; overflow-wrap: anywhere; }
 .cx-hostnote__count { font-variant-numeric: tabular-nums; }
+
+/* A message that an add-on posted: set apart from the answers. */
+.cx-addon-msg { display: grid; gap: var(--sp-2); max-width: 720px; min-width: 0; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--color-border-default); border-radius: var(--r-xl); }
+.cx-addon-msg p { margin: 0; }
+.cx-addon-msg__from, .cx-addon-msg__note { color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-addon-msg__from { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
+.cx-addon-msg__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cx-addon-msg__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 
 /* A background of ui.json (chatBackground) sits under the whole chat view. The
    thread, which is long text, also gets a panel in the page colour, so the

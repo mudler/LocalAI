@@ -44,9 +44,17 @@ var _ = Describe("DeleteUserCascade", Label("auth"), func() {
 			{Token: "t-mine", Notification: "n1", AddonID: "notes", Delegation: mine.ID, UserID: target.ID, Binding: "b1", Chat: "c", Action: "a", Label: "A", CreatedAt: now, ExpiresAt: now.Add(time.Hour)},
 			{Token: "t-theirs", Notification: "n2", AddonID: "notes", Delegation: theirs.ID, UserID: other.ID, Binding: "b2", Chat: "c", Action: "a", Label: "A", CreatedAt: now, ExpiresAt: now.Add(time.Hour)},
 		})).To(Succeed())
+		myChat, err := store.Conversation(ctx, mine, "chat-1", now)
+		Expect(err).ToNot(HaveOccurred())
+		theirChat, err := store.Conversation(ctx, theirs, "chat-2", now)
+		Expect(err).ToNot(HaveOccurred())
 
 		Expect(auth.DeleteUserCascade(db, target.ID)).ToNot(HaveOccurred())
 
+		_, still, _ := store.ConversationByHandle(ctx, myChat.Handle)
+		Expect(still).To(BeFalse())
+		_, still, _ = store.ConversationByHandle(ctx, theirChat.Handle)
+		Expect(still).To(BeTrue())
 		_, ok, _ := store.ByID(ctx, mine.ID)
 		Expect(ok).To(BeFalse())
 		_, ok, _ = store.ActionByToken(ctx, "t-mine")

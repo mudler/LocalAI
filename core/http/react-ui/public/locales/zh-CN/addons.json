@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "发布者验证不可用。",
+      "publisher_repository_scope": "仓库不在此发布者的列表中。",
+      "publisher_source_pin": "签名不符合来源的签名者策略。",
+      "publisher_missing_transparency": "缺少透明度证明。",
+      "publisher_repository_binding": "签名无法证明此文件的 OCI 仓库。",
+      "publisher_unrecognized": "无法识别发布者。",
+      "publisher_signer_mismatch": "签名与发布者的签发者或身份不匹配。",
+      "publisher_digest_mismatch": "签名主题与此文件的仓库和摘要不匹配。",
+      "publisher_invalid_evidence": "签名或验证证据无效。"
+    },
+    "title": "受信任的发布者",
+    "open": "添加受信任的发布者",
+    "label": "显示名称",
+    "root": "Sigstore 公共信任根文件",
+    "fingerprint": "SHA-256 指纹",
+    "issuer": "准确的 OIDC 签发者",
+    "identity": "准确的证书签名者身份",
+    "repositories": "确切的 OCI 仓库（每行一个）",
+    "independent": "通过独立且经过身份验证的渠道向发布者获取指纹，不要使用随文件提供的指纹。",
+    "expected": "预期指纹",
+    "mismatch": "指纹不匹配。请向发布者核实。",
+    "review": "审核发布者",
+    "add": "添加发布者",
+    "success": "已为这些仓库添加发布者。",
+    "remove": "移除发布者",
+    "withdraw": "今后这些仓库将不再信任该发布者。已安装的插件不会被卸载。",
+    "previewFailed": "无法审核发布者。请检查信任根文件和仓库。",
+    "saveFailed": "无法保存发布者。",
+    "listFailed": "无法加载受信任的发布者。",
+    "removeFailed": "无法移除发布者。",
+    "stale": "发布者策略已更改。请重新审核。"
+  },
   "actions": {
     "blocked": "此附加组件上先前的操作尚未确认。请先检查其状态或忽略它。",
     "checkStatus": "检查状态",
@@ -400,6 +434,7 @@
     "issuer": "签名颁发者",
     "library": "库",
     "mode": {
+      "publisher": "已按此仓库的发布者策略验证签名和摘要",
       "digest": "摘要已校验",
       "signed": "已签名且摘要已校验"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "从文件安装 {{name}} 失败",
     "failedHint": "文件会保留一小时。选择“重试”即可再次使用它。",
     "signed": {
+      "sourcesTitle": "请求的库来源",
+      "sourcesApprove": "按这些签名者策略注册列出的所有来源",
       "title": "已签名文件",
       "signer": "签名者",
       "issuer": "登录提供方",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "有可用更新",
         "blocked": "更新被阻止",
-        "needsReenable": "已关闭"
+        "needsReenable": "已关闭",
+        "needsSetup": "需要设置"
       },
       "reenableTitle": "此插件现在会在你的聊天沙箱中运行代码",
       "reenableBody": "一次更新为其添加了代码，因此在你重新启用之前，它在你的对话中处于关闭状态。",
@@ -1316,7 +1354,10 @@
       "removed": "已移除 {{name}}。",
       "rollbackTitle": "回滚 {{name}}？",
       "rollbackBody": "将恢复此版本之前安装的版本。对话从下一条消息起使用该版本。",
-      "rolledBack": "已回滚 {{name}}。"
+      "rolledBack": "已回滚 {{name}}。",
+      "setupTitle": "此插件需要您的设置",
+      "setupBody": "在您填写之前，它的连接器保持关闭。",
+      "setup": "设置"
     },
     "details": {
       "loadFailed": "无法加载此插件。"
@@ -1330,8 +1371,13 @@
       "unset": "未设置",
       "save": "保存",
       "saved": "已保存。",
-      "secretTitle": "机密设置将在后续版本中提供",
-      "secretBody": "LocalAI 暂时无法存储以下设置：{{names}}。插件中需要它们的部分将被跳过。"
+      "needsSetup": "此插件需要先完成您的设置才能连接。",
+      "secretKept": "已保存。留空以保留。",
+      "secretSet": "已保存",
+      "secretClear": "移除",
+      "reenter": "请重新输入，以便发送到下面的地址。",
+      "addresses": "连接到",
+      "sends": "发送：{{names}}"
     },
     "update": {
       "title": "更新 {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "已达到市场或安装数量的上限。",
       "fetch_failed": "LocalAI 无法读取该插件或市场。原因见服务器日志。",
       "plugins_unavailable": "此服务器不提供插件功能。",
-      "rate_limited": "当前插件审核过多。请稍候再试。"
+      "rate_limited": "当前插件审核过多。请稍候再试。",
+      "confirm_address": "地址已更改。请核对后再次保存。",
+      "secret_again": "请为新地址重新输入密钥。"
     },
     "job": {
       "installed": "{{name}} 已安装。",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "你为此插件做的选择",
     "intro": "此插件请求在你不使用它时代你执行操作。选择它可以使用的内容。它只能看到名称，你可以随时停止。",
+    "introAgent": "此插件请求在您未使用它时代您执行操作。请选择它可以使用的内容。它能看到您所选内容的名称，以及您勾选的工具的名称和来源，您可以随时停止它。",
+    "namesHidden": "它目前还看不到您勾选的工具名称。保存即可允许。",
     "connection": "它可以给你发消息的连接",
     "model": "它可以为你运行的模型",
     "none": "无",
     "noConnections": "你还没有连接。请在 聊天 > 连接 中添加。",
     "modelNote": "它的调用计入你的用量和配额。",
     "agent": "可以替你运行的智能体",
+    "agentNumbered": "它可以代您运行的代理 {{number}}",
+    "agentToolsOf": "它可以使用其工具的智能体",
+    "agentToolsOfNumbered": "它可以使用其工具的智能体 {{number}}",
+    "addAgent": "添加另一个代理",
+    "removeAgent": "移除此代理",
     "agentTools": "这些运行中可以使用的工具",
     "agentToolsNote": "只有勾选的工具会运行。只读的工具默认勾选；可以写入、发送或花费的工具在你勾选前保持关闭。之后添加到智能体的工具在你在此勾选前保持关闭。",
     "toolWrites": "可写入或执行操作",
     "noTools": "此智能体没有工具。",
     "noAgents": "你还没有保存的智能体。请在“智能体”中创建一个。",
     "agentGone": "你选择的智能体已不存在，因此其运行会被拒绝。请选择其他智能体或不选。",
+    "agentUnavailable": "目前无法读取此智能体的工具，例如其文件夹已被删除。你为它做的选择会保留。请修复该智能体，或在此移除。",
+    "agentUnreadable": "目前无法读取此智能体的工具，例如其文件夹已被删除。请先修复该智能体再选择。",
+    "oneAgentOnly": "此版本的附加组件只能使用一个智能体，因此它的运行会被拒绝。请移除其他智能体并保存。",
     "reconfirm": "自你选择以来有变化：智能体的工具或它被允许做的事。它的运行只保留你确认过的内容。请检查工具并再次保存。",
     "toolsChanged": "以下工具已变化，现已关闭：",
     "stale": "此页面打开期间智能体发生了变化：它的工具或它被允许做的事。没有保存任何内容。请检查工具并再次保存。",
     "agentNote": "它以你的身份运行，使用智能体自己的模型和指令。运行计入你的用量和配额，并显示在智能体的运行记录中，你可以在那里停止它们。",
+    "toolCalls": "允许它用勾选的工具读取",
+    "toolCallsNote": "它会自行运行勾选的只读工具，不经过智能体或模型，即使您没有在使用它，并能看到返回结果。可能写入、发送或花费的工具绝不会这样运行。",
+    "conversations": "允许此插件在你的会话中发消息",
+    "conversationsNote": "仅限你使用过它的工具的会话，包括本网页应用或你的连接上的私聊。它的消息会标明其名称。你的智能体将其视为信息，而不是你的指令。",
+    "inbox": "允许此插件向你发送通知",
+    "inboxNote": "通知会标明插件名称，显示在你的 LocalAI 通知中，以及你开启了通知的浏览器上。它无法读取你的通知。",
     "save": "保存",
     "stop": "停止",
     "saved": "已保存。",
@@ -1490,5 +1554,12 @@
     "stale": "此审核已失效。请重新审核文件。",
     "strict": "部署策略要求发布者必须经过验证。",
     "refused": "无法验证此文件。"
+  },
+  "waiting": {
+    "title_one": "{{count}} 项更改等待你确认",
+    "title_other": "{{count}} 项更改等待你确认",
+    "supporting": "这些更改由聊天或智能体提出。目前尚未更改任何内容：请逐项检查后确认或取消。",
+    "connection": "通过 {{name}}",
+    "expires": "{{time}} 过期"
   }
 }

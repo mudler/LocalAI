@@ -152,12 +152,23 @@ func ParseEgressAllowedHosts(s string, allowPrivate bool) ([]EgressAllowedHost, 
 		if f == "" {
 			continue
 		}
-		if strings.Contains(f, "://") || strings.ContainsAny(f, "/?#@") {
+		if strings.Contains(f, "://") || strings.ContainsAny(f, "?#@") {
 			return nil, fmt.Errorf("%q: write the host name only, without a scheme or path", f)
 		}
 		host, port, err := splitAllowedHost(f)
 		if err != nil {
 			return nil, fmt.Errorf("%q: %w", f, err)
+		}
+		if strings.Contains(host, "/") {
+			e, err := parseAllowedRange(f, host, port, allowPrivate)
+			if err != nil {
+				return nil, err
+			}
+			if !seen[e] {
+				seen[e] = true
+				out = append(out, e)
+			}
+			continue
 		}
 		prefix := ""
 		if host == "*" {
@@ -205,8 +216,36 @@ func ParseEgressAllowedHosts(s string, allowPrivate bool) ([]EgressAllowedHost, 
 	return out, nil
 }
 
-// ParseAllowedDestinations returns canonical exact DNS names pinned to a numeric TCP port.
-// This separate list is never interpreted as an expansion of the global ports.
+// parseAllowedRange reads an address range (CIDR) of the always-allowed list,
+// such as 203.0.113.0/24 or [2001:db8::/32]:443. A range matches only a
+// connection made to an IP address, never a name that resolves into it, so
+// DNS cannot move a name into or out of the range. A range that starts in a
+// private network needs the private switch, as an address does.
+func parseAllowedRange(entry, host string, port int, allowPrivate bool) (EgressAllowedHost, error) {
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	p, err := netip.ParsePrefix(host)
+	if err != nil || p.Addr().Zone() != "" || p.Bits() < 1 {
+		return EgressAllowedHost{}, fmt.Errorf("%q: write the host name only, without a scheme or path; an address range is written as 203.0.113.0/24", entry)
+	}
+	if p.Addr().Is4In6() {
+		return EgressAllowedHost{}, fmt.Errorf("%q: write an IPv4 range in dotted form", entry)
+	}
+	p = p.Masked()
+	if !safehttp.Allowed(p.Addr(), true) {
+		return EgressAllowedHost{}, fmt.Errorf("%q is a cloud metadata or unspecified address and can never be allowed", entry)
+	}
+	if !allowPrivate && !safehttp.Allowed(p.Addr(), false) {
+		return EgressAllowedHost{}, fmt.Errorf("%q is a private address range: turn on the private network switch first", entry)
+	}
+	return EgressAllowedHost{Host: p.String(), Port: port}, nil
+}
+
+// ParseAllowedDestinations returns canonical destinations pinned to a numeric
+// TCP port: an exact DNS name, or a public IP address (IPv4, or IPv6 in
+// brackets, as 203.0.113.7:22 and [2001:db8::7]:22). This separate list is
+// never interpreted as an expansion of the global ports. A private, loopback,
+// link-local or metadata address is refused: a destination grant never
+// reaches a private network.
 func ParseAllowedDestinations(raw string) ([]EgressAllowedHost, error) {
 	if !isASCII(raw) {
 		return nil, fmt.Errorf("allowed destinations must be ASCII; write international hostnames in punycode")
@@ -218,15 +257,21 @@ func ParseAllowedDestinations(raw string) ([]EgressAllowedHost, error) {
 	seen := map[EgressAllowedHost]bool{}
 	var out []EgressAllowedHost
 	for entry := range strings.SplitSeq(raw, ",") {
-		host, portText, ok := strings.Cut(strings.TrimSpace(entry), ":")
+		shape := fmt.Errorf("%q: write an exact DNS hostname or IP address and a decimal TCP port (1–65535), as host:port or [v6-address]:port", entry)
+		entry = strings.TrimSpace(entry)
+		host, portText, ok := cutDestination(entry)
 		port, err := strconv.ParseUint(portText, 10, 16)
 		if !ok || err != nil || port == 0 || strings.TrimSpace(host) != host || strings.ContainsAny(host, "[]*") {
-			return nil, fmt.Errorf("%q: write an exact DNS hostname and a decimal TCP port (1–65535)", entry)
+			return nil, shape
 		}
 		name, err := guard.CheckHost(host, 443) // validate the name without expanding the global port policy
-		_, ipErr := netip.ParseAddr(name)
-		if err != nil || ipErr == nil || !dnsLabels(name) {
-			return nil, fmt.Errorf("%q: expected an exact DNS hostname", entry)
+		if a, aerr := netip.ParseAddr(host); aerr == nil {
+			if err != nil {
+				return nil, fmt.Errorf("%q is a private, loopback, link-local or metadata address: an exact destination never reaches a private network; use Always allowed hosts with the private network switch", entry)
+			}
+			name = a.String()
+		} else if err != nil || !dnsLabels(name) {
+			return nil, fmt.Errorf("%q: expected an exact DNS hostname or IP address", entry)
 		}
 		dest := EgressAllowedHost{Host: name, Port: int(port)}
 		if !seen[dest] {
@@ -238,6 +283,32 @@ func ParseAllowedDestinations(raw string) ([]EgressAllowedHost, error) {
 		}
 	}
 	return out, nil
+}
+
+// cutDestination splits "host:port" or "[v6]:port". A bare IPv6 literal has
+// no port and is refused by the caller.
+func cutDestination(entry string) (host, port string, ok bool) {
+	if strings.HasPrefix(entry, "[") {
+		h, p, err := net.SplitHostPort(entry)
+		return h, p, err == nil && strings.Contains(h, ":")
+	}
+	if strings.Count(entry, ":") != 1 {
+		return "", "", false
+	}
+	return strings.Cut(entry, ":")
+}
+
+// Range says whether the entry is an address range (CIDR).
+func (h EgressAllowedHost) Range() bool { return strings.Contains(h.Host, "/") }
+
+// Literal says whether the entry names an IP address or an address range, as
+// opposed to a DNS name or a pattern of names.
+func (h EgressAllowedHost) Literal() bool {
+	if h.Range() {
+		return true
+	}
+	_, err := netip.ParseAddr(h.Host)
+	return err == nil
 }
 
 // Pattern distinguishes wildcard grants from the legacy exact-host exception.
@@ -253,6 +324,14 @@ func (h EgressAllowedHost) Matches(host string, port int) bool {
 	name, err := g.CheckHost(host, 443)
 	if err != nil {
 		return false
+	}
+	if h.Range() {
+		a, err := netip.ParseAddr(name)
+		if err != nil {
+			return false
+		}
+		p, err := netip.ParsePrefix(h.Host)
+		return err == nil && p.Contains(a.Unmap())
 	}
 	if !h.Pattern() {
 		return h.Host == name

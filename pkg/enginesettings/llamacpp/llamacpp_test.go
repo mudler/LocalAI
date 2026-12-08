@@ -508,8 +508,8 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(p.Name).To(ContainSubstring("recommended"))
 			Expect(p.Profile).To(BeTrue())
 			// It writes nothing: every placement setting is unset.
-			Expect(p.Settings).To(HaveLen(5))
-			for _, k := range []string{"gpu_layers", "override_tensor", "n_cpu_ffn", "moe_cache_cpu_share", "fit"} {
+			Expect(p.Settings).To(HaveLen(6))
+			for _, k := range []string{"gpu_layers", "override_tensor", "n_cpu_ffn", "moe_cache_cpu_share", "moe_cache_host_mib", "fit"} {
 				Expect(p.Settings).To(HaveKeyWithValue(k, BeNil()), k)
 			}
 			Expect(p.Clears).To(ConsistOf("cpu_moe", "n_cpu_moe", "moe_cache_mib"))

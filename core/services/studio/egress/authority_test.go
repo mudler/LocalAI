@@ -53,7 +53,7 @@ var _ = Describe("TestAddonSettingsAuthorityWildcards", func() {
 	}
 	It("keeps network off, configured ports and resolved-private checks ahead of wildcard grants", func() {
 		s := egress.Settings{Ceiling: egress.PresetAll, AllowPrivate: true, AllowedHosts: []egress.AllowedHost{{Host: "*"}}}
-		Expect(egress.Decide(s, egress.Chat{Preset: egress.PresetOff}, tlsReq("example.com"), reg).Action).NotTo(Equal(egress.Allow))
+		Expect(egress.Decide(s, egress.Chat{Preset: egress.PresetOff, ExplicitOff: true}, tlsReq("example.com"), reg).Action).NotTo(Equal(egress.Allow))
 		r := tlsReq("example.com")
 		r.Port = 8443
 		Expect(egress.Decide(s, egress.Chat{Preset: egress.PresetAll}, r, reg).Reason).To(Equal(egress.ReasonPort))

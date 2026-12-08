@@ -48,8 +48,8 @@ const fixedStay = async (page) => {
 test('nav.json: without nav.json the sidebar is the default one', async ({ page }) => {
   await page.goto('/app')
   await expect(rail(page).getByTestId('nav-section')).toHaveCount(0)
-  await expect(entries(page).first()).toHaveText('New chat')
-  await expect(entries(page).nth(1)).toHaveText('Home')
+  // New chat is the plus beside Recent, not a row: Home is the first entry.
+  await expect(entries(page).first()).toHaveText('Home')
   await expect(rail(page).locator('.sidebar-section-title')).toContainText(['Workspace', 'Build'])
   await fixedStay(page)
 })
@@ -88,8 +88,7 @@ test('nav.json: every fixed entry stays when the file hides everything', async (
   await writeNav(request, [{ id: 'home' }, ...['pages', 'files', 'agents', 'connections', 'memory', 'skills', 'models', 'addons', 'new-chat', 'chats', 'settings', 'palette'].map(id => ({ id, hidden: true }))])
   await page.goto('/app')
   await expect(rail(page).getByTestId('nav-section')).toHaveCount(1)
-  await expect(entries(page).first()).toHaveText('New chat')
-  await expect(entries(page).nth(1)).toHaveText('Home')
+  await expect(entries(page).first()).toHaveText('Home')
   await fixedStay(page)
   await expect(rail(page).getByTestId('operate-updates-badge').or(rail(page).getByRole('link', { name: /administration/i }))).toBeVisible()
 })
@@ -172,7 +171,8 @@ test('nav.json: the editor reorders, renames, hides, groups and links, and it su
 
   // A group, then a page link, a chat link and an address.
   await page.getByTestId('nav-add-group').click()
-  const groupName = page.locator('[data-kind="group"]').getByTestId('nav-row-name')
+  // The rows start with the groups of the default sidebar; the new one is last.
+  const groupName = page.locator('[data-kind="group"]').getByTestId('nav-row-name').last()
   await expect(groupName).toBeFocused()
   await page.keyboard.type('Tools') // the new name is selected, so typing replaces it
   await expect(groupName).toHaveValue('Tools')
@@ -196,7 +196,7 @@ test('nav.json: the editor reorders, renames, hides, groups and links, and it su
   const preview = page.getByTestId('nav-preview')
   await expect(preview.getByTestId('nav-preview-item').filter({ hasText: 'Recipes' })).toBeVisible()
   await expect(preview.getByTestId('nav-preview-item').filter({ hasText: /^Agents$/ })).toHaveCount(0)
-  await expect(preview.getByTestId('nav-preview-group')).toHaveText(['Tools'])
+  await expect(preview.getByTestId('nav-preview-group')).toHaveText(['Workspace', 'Build', 'Tools'])
 
   await page.getByTestId('wk-save-nav').click()
   await expect(page.getByText('Saved.')).toBeVisible()
@@ -210,7 +210,7 @@ test('nav.json: the editor reorders, renames, hides, groups and links, and it su
   expect(saved.some(i => i.type === 'url' && i.url === 'https://localai.io/docs' && i.label === 'Docs')).toBe(true)
 
   // The other tab changes without a reload (the change feed).
-  await expect(rail(other).getByTestId('nav-group')).toHaveText('Tools')
+  await expect(rail(other).getByTestId('nav-group')).toHaveText(['Workspace', 'Build', 'Tools'])
   await expect(rail(other).locator('.nav-label').filter({ hasText: /^Recipes$/ })).toBeVisible()
   await expect(rail(other).locator('.nav-label').filter({ hasText: /^Agents$/ })).toHaveCount(0)
   await expect(rail(other).getByTestId('nav-custom-link')).toHaveCount(3)
@@ -259,4 +259,32 @@ test('nav.json: a save merges with a change the assistant made while the tab was
   expect(saved.items.find(i => i.id === 'files')).toEqual({ id: 'files', label: 'Documents' })
   expect(saved.items.find(i => i.id === 'skills')).toEqual({ id: 'skills', hidden: true })
   expect(saved.items.some(i => i.url === 'https://localai.io/')).toBe(true)
+})
+
+test('nav.json: the editor starts from the rows of the default sidebar, with its groups', async ({ page }) => {
+  await page.goto('/app')
+  await expect(rail(page).locator('.sidebar-section-title').first()).toHaveText('Workspace')
+  const drawn = await rail(page).locator('.sidebar-nav .nav-item[href]:not(.nav-item--sub):not(.nav-chat-all)').evaluateAll(els => els.map(e => e.textContent.trim()))
+  await page.goto('/app/account?tab=navigation')
+  await expect(page.getByTestId('nav-rows').getByTestId('nav-row-name').first()).toBeVisible()
+  const rows = await page.getByTestId('nav-rows').getByTestId('nav-row-name').evaluateAll(els => els.map(e => e.value))
+  expect(rows.slice(0, 2)).toEqual(['Home', 'Workspace'])
+  expect(rows).toContain('Build')
+  expect(rows.at(-1)).toBe('Models')
+  // The same entries in the same order, apart from the ones this server hides.
+  const shown = rows.filter(r => drawn.includes(r))
+  expect(shown).toEqual(drawn.filter(d => rows.includes(d)))
+  await expect(page.getByTestId('wk-save-nav')).toBeDisabled()
+})
+
+test('nav.json: a file written with the earlier default order draws that order', async ({ page, request }) => {
+  const earlier = ['home', 'files', 'projects', 'pages', 'agents', 'connections', 'memory', 'skills', 'models', 'addons']
+  await writeNav(request, earlier.map(id => ({ id })))
+  await page.goto('/app')
+  await expect(rail(page).getByTestId('nav-section')).toHaveCount(1)
+  const labels = await rail(page).getByTestId('nav-section').locator('.nav-label').allTextContents()
+  // Add-ons and Pages depend on what this server offers.
+  const order = ['Home', 'Files', 'Projects', 'Agents', 'Connections', 'Knowledge', 'Skills', 'Models']
+  expect(labels.filter(l => order.includes(l))).toEqual(order)
+  await expect(rail(page).locator('.sidebar-section-title', { hasText: /^(Workspace|Build)$/ })).toHaveCount(0)
 })

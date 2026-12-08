@@ -117,6 +117,7 @@ func pluginInstallOf(v plugins.InstallView) localaitools.PluginInstall {
 	return localaitools.PluginInstall{
 		ID: v.ID, Plugin: v.PluginID, Version: v.Version, Scope: v.Scope, Owner: v.Owner, SHA: v.SourceSHA,
 		RunsCode: v.RunsCode, State: v.State, UpdateSHA: v.UpdateSHA, Enabled: v.Enabled, NeedsReenable: v.NeedsReenable,
+		NeedsSetup: v.NeedsSetup,
 	}
 }
 
@@ -205,7 +206,7 @@ func (c *Client) SetPluginEnabled(ctx context.Context, installID string, on bool
 	if err != nil {
 		return nil, err
 	}
-	return &localaitools.PluginState{Install: st.InstallID, Enabled: st.Enabled, NeedsReenable: st.NeedsReenable}, nil
+	return &localaitools.PluginState{Install: st.InstallID, Enabled: st.Enabled, NeedsReenable: st.NeedsReenable, NeedsSetup: st.NeedsSetup}, nil
 }
 
 func (c *Client) RemovePlugin(ctx context.Context, installID string) error {

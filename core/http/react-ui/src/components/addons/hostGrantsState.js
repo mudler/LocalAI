@@ -95,6 +95,7 @@ export function normalizePreview(payload) {
     // The registry hosts the add-on asks to set credentials for.
     credentialHosts: list(p.credentialHosts),
     // An unsigned package that asks for control: its approval needs a tick of its own.
+    librarySources: Array.isArray(p.librarySources) ? p.librarySources : [],
     acknowledgeUnsignedRequired: p.acknowledgeUnsignedRequired === true,
     blockedRequired,
     canInstall: p.canInstall !== false && blockedRequired.length === 0,
@@ -135,8 +136,9 @@ export function approvedOps(preview, ticked) {
 }
 
 // The body of the install or upgrade that carries the approval.
-export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade, acknowledgeUnsigned } = {}) {
+export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade, acknowledgeUnsigned, approveLibrarySources } = {}) {
   const approve = { digest: preview.digest, ops: approvedOps(preview, ticked), revision: preview.revision, nonce: preview.nonce }
+  if (!preview.locked && approveLibrarySources && preview.librarySources?.length) approve.approveLibrarySources = true
   if (!preview.locked && blanketAck) approve.blanketAck = true
   if (!preview.locked && acknowledgeUnsigned) approve.acknowledgeUnsigned = true
   // Only an install from a file can be a downgrade, and only after a tick.

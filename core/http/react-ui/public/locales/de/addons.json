@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Die Herausgeberprüfung ist nicht verfügbar.",
+      "publisher_repository_scope": "Das Repository steht nicht auf der Liste dieses Herausgebers.",
+      "publisher_source_pin": "Die Signatur entspricht nicht der Signaturrichtlinie der Quelle.",
+      "publisher_missing_transparency": "Der Transparenznachweis fehlt.",
+      "publisher_repository_binding": "Die Signatur belegt kein OCI-Repository für diese Datei.",
+      "publisher_unrecognized": "Herausgeber nicht erkannt.",
+      "publisher_signer_mismatch": "Die Signatur entspricht nicht dem Aussteller oder der Identität des Herausgebers.",
+      "publisher_digest_mismatch": "Der signierte Gegenstand entspricht nicht dem Repository und Digest der Datei.",
+      "publisher_invalid_evidence": "Signatur oder Prüfnachweis ungültig."
+    },
+    "title": "Vertrauenswürdige Herausgeber",
+    "open": "Vertrauenswürdigen Herausgeber hinzufügen",
+    "label": "Anzeigename",
+    "root": "Öffentliche Sigstore-Vertrauensstammdatei",
+    "fingerprint": "SHA-256-Fingerabdruck",
+    "issuer": "Exakter OIDC-Aussteller",
+    "identity": "Exakte Identität des Zertifikatssignierers",
+    "repositories": "Exakte OCI-Repositories (eins pro Zeile)",
+    "independent": "Beziehen Sie den Fingerabdruck über einen unabhängigen, authentifizierten Kanal vom Herausgeber, nicht zusammen mit der Datei.",
+    "expected": "Erwarteter Fingerabdruck",
+    "mismatch": "Der Fingerabdruck stimmt nicht überein. Fragen Sie beim Herausgeber nach.",
+    "review": "Herausgeber prüfen",
+    "add": "Herausgeber hinzufügen",
+    "success": "Herausgeber für diese Repositories hinzugefügt.",
+    "remove": "Herausgeber entfernen",
+    "withdraw": "Künftig wird diesem Herausgeber für diese Repositories nicht mehr vertraut. Installierte Add-ons bleiben erhalten.",
+    "previewFailed": "Prüfung fehlgeschlagen. Prüfen Sie die Vertrauensstammdatei und die Repository-Namen.",
+    "saveFailed": "Herausgeber konnte nicht gespeichert werden.",
+    "listFailed": "Vertrauenswürdige Herausgeber konnten nicht geladen werden.",
+    "removeFailed": "Herausgeber konnte nicht entfernt werden.",
+    "stale": "Die Herausgeberrichtlinie hat sich geändert. Prüfen Sie erneut."
+  },
   "actions": {
     "blocked": "Eine frühere Aktion für dieses Add-on ist noch nicht bestätigt. Prüfe zuerst ihren Status oder verwirf sie.",
     "checkStatus": "Status prüfen",
@@ -400,6 +434,7 @@
     "issuer": "Aussteller der Signatur",
     "library": "Bibliothek",
     "mode": {
+      "publisher": "Signatur und Digest mit dem für dieses Repository vertrauenswürdigen Herausgeber geprüft",
       "digest": "Digest geprüft",
       "signed": "Signiert und Digest geprüft"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Die Installation von {{name}} aus einer Datei ist fehlgeschlagen",
     "failedHint": "Die Datei bleibt eine Stunde erhalten. Wählen Sie „Erneut versuchen“, um sie noch einmal zu verwenden.",
     "signed": {
+      "sourcesTitle": "Angeforderte Bibliotheksquellen",
+      "sourcesApprove": "Alle aufgeführten Quellen mit diesen Richtlinien für Unterzeichner registrieren",
       "title": "Signierte Datei",
       "signer": "Unterzeichner",
       "issuer": "Angemeldet über",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Update verfügbar",
         "blocked": "Update blockiert",
-        "needsReenable": "Ausgeschaltet"
+        "needsReenable": "Ausgeschaltet",
+        "needsSetup": "Einrichtung nötig"
       },
       "reenableTitle": "Dieses Plugin führt jetzt Code in der isolierten Umgebung Ihrer Chats aus",
       "reenableBody": "Ein Update hat Code hinzugefügt. Daher ist es in Ihren Chats ausgeschaltet, bis Sie es wieder einschalten.",
@@ -1316,7 +1354,10 @@
       "removed": "{{name}} entfernt.",
       "rollbackTitle": "{{name}} zurücksetzen?",
       "rollbackBody": "Die zuvor installierte Version wird wiederhergestellt. Chats verwenden sie ab ihrer nächsten Nachricht.",
-      "rolledBack": "{{name}} zurückgesetzt."
+      "rolledBack": "{{name}} zurückgesetzt.",
+      "setupTitle": "Dieses Plugin braucht Ihre Einstellungen",
+      "setupBody": "Seine Konnektoren bleiben aus, bis Sie sie ausfüllen.",
+      "setup": "Einrichten"
     },
     "details": {
       "loadFailed": "Dieses Plugin konnte nicht geladen werden."
@@ -1330,8 +1371,13 @@
       "unset": "Nicht gesetzt",
       "save": "Speichern",
       "saved": "Gespeichert.",
-      "secretTitle": "Geheime Einstellungen kommen in einer späteren Version",
-      "secretBody": "LocalAI kann diese noch nicht speichern: {{names}}. Die Teile des Plugins, die sie benötigen, werden übersprungen."
+      "needsSetup": "Dieses Plugin braucht Ihre Einstellungen, bevor es sich verbinden kann.",
+      "secretKept": "Gespeichert. Leer lassen, um es zu behalten.",
+      "secretSet": "Gespeichert",
+      "secretClear": "Entfernen",
+      "reenter": "Geben Sie dies erneut ein, um es an die Adressen unten zu senden.",
+      "addresses": "Verbindet sich mit",
+      "sends": "Sendet: {{names}}"
     },
     "update": {
       "title": "{{name}} aktualisieren",
@@ -1416,7 +1462,9 @@
       "limit_reached": "Das Limit für Marktplätze oder Installationen ist erreicht.",
       "fetch_failed": "LocalAI konnte das Plugin oder den Marktplatz nicht lesen. Die Ursache steht im Server-Log.",
       "plugins_unavailable": "Plugins sind auf diesem Server nicht verfügbar.",
-      "rate_limited": "Gerade zu viele Plugin-Prüfungen. Warte einen Moment und versuche es erneut."
+      "rate_limited": "Gerade zu viele Plugin-Prüfungen. Warte einen Moment und versuche es erneut.",
+      "confirm_address": "Die Adresse hat sich geändert. Prüfen Sie sie und speichern Sie erneut.",
+      "secret_again": "Geben Sie das Geheimnis für die neue Adresse erneut ein."
     },
     "job": {
       "installed": "{{name}} ist installiert.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Deine Auswahl für dieses Add-on",
     "intro": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle, was es nutzen darf. Es sieht nur die Namen, und du kannst es jederzeit stoppen.",
+    "introAgent": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle aus, was es verwenden darf. Es sieht die Namen deiner Auswahl und die Namen der Werkzeuge, die du ankreuzt, mit ihrer Herkunft, und du kannst es jederzeit stoppen.",
+    "namesHidden": "Es sieht die Namen deiner angekreuzten Werkzeuge noch nicht. Speichere, um das zu erlauben.",
     "connection": "Verbindung, über die es dir schreiben darf",
     "model": "Modell, das es für dich ausführen darf",
     "none": "Keine",
     "noConnections": "Du hast noch keine Verbindungen. Füge eine unter Chats > Verbindungen hinzu.",
     "modelNote": "Seine Aufrufe zählen zu deiner Nutzung und deinem Kontingent.",
     "agent": "Agent, den es für dich ausführen darf",
+    "agentNumbered": "Agent {{number}}, den es für dich ausführen darf",
+    "agentToolsOf": "Agent, dessen Werkzeuge es nutzen darf",
+    "agentToolsOfNumbered": "Agent {{number}}, dessen Werkzeuge es nutzen darf",
+    "addAgent": "Weiteren Agenten hinzufügen",
+    "removeAgent": "Diesen Agenten entfernen",
     "agentTools": "Werkzeuge, die es bei diesen Läufen nutzen darf",
     "agentToolsNote": "Nur die angehakten Werkzeuge laufen. Werkzeuge, die nur lesen, sind vorab angehakt; ein Werkzeug, das schreiben, senden oder Geld ausgeben kann, bleibt aus, bis du es anhakst. Ein Werkzeug, das der Agent später bekommt, bleibt aus, bis du es hier anhakst.",
     "toolWrites": "kann schreiben oder handeln",
     "noTools": "Dieser Agent hat keine Werkzeuge.",
     "noAgents": "Du hast noch keine gespeicherten Agenten. Lege einen unter Agenten an.",
     "agentGone": "Der gewählte Agent existiert nicht mehr, daher werden seine Läufe abgelehnt. Wähle einen anderen oder keinen.",
+    "agentUnavailable": "Die Werkzeuge dieses Agenten können gerade nicht gelesen werden, zum Beispiel weil sein Ordner gelöscht wurde. Deine Wahl für ihn bleibt erhalten. Repariere den Agenten oder entferne ihn hier.",
+    "agentUnreadable": "Die Werkzeuge dieses Agenten können gerade nicht gelesen werden, zum Beispiel weil sein Ordner gelöscht wurde. Repariere den Agenten, bevor du ihn auswählst.",
+    "oneAgentOnly": "Diese Version des Add-ons kann nur einen Agenten verwenden, daher werden seine Läufe abgelehnt. Entferne die anderen und speichere.",
     "reconfirm": "Seit deiner Wahl hat sich etwas geändert: die Werkzeuge des Agenten oder was er tun darf. Seine Läufe behalten nur, was du bestätigt hast. Prüfe die Werkzeuge und speichere erneut.",
     "toolsChanged": "Diese Werkzeuge haben sich geändert und sind jetzt aus:",
     "stale": "Der Agent hat sich geändert, während diese Seite offen war: seine Werkzeuge oder was er tun darf. Nichts wurde gespeichert. Prüfe die Werkzeuge und speichere erneut.",
     "agentNote": "Er läuft als du, mit dem Modell und den Anweisungen des Agenten. Die Läufe zählen gegen deine Nutzung und dein Kontingent und erscheinen im Verlauf des Agenten, wo du sie stoppen kannst.",
+    "toolCalls": "Mit den angehakten Werkzeugen lesen lassen",
+    "toolCallsNote": "Es führt die angehakten Werkzeuge, die nur lesen, selbst aus, ohne den Agenten oder ein Modell, auch wenn Sie es nicht verwenden, und sieht deren Ergebnisse. Ein Werkzeug, das schreiben, senden oder Geld ausgeben kann, läuft so nie.",
+    "conversations": "Dieses Add-on in deine Unterhaltungen schreiben lassen",
+    "conversationsNote": "Nur in Unterhaltungen, in denen du eines seiner Werkzeuge verwendet hast, in dieser Web-App oder in einem Direktchat deiner Verbindung. Seine Nachrichten tragen seinen Namen. Dein Agent liest sie als Information, nicht als deine Anweisungen.",
+    "inbox": "Dieses Add-on dir Benachrichtigungen senden lassen",
+    "inboxNote": "Sie erscheinen in deinen LocalAI-Benachrichtigungen, mit seinem Namen gekennzeichnet, und in Browsern, in denen du Benachrichtigungen eingeschaltet hast. Es kann deine Benachrichtigungen nicht lesen.",
     "save": "Speichern",
     "stop": "Stoppen",
     "saved": "Gespeichert.",
@@ -1490,5 +1554,12 @@
     "stale": "Diese Prüfung ist nicht mehr gültig. Prüfe die Datei erneut.",
     "strict": "Die Bereitstellungsrichtlinie verlangt einen verifizierten Herausgeber.",
     "refused": "Diese Datei konnte nicht verifiziert werden."
+  },
+  "waiting": {
+    "title_one": "{{count}} Änderung wartet auf deine Bestätigung",
+    "title_other": "{{count}} Änderungen warten auf deine Bestätigung",
+    "supporting": "Ein Chat oder ein Agent hat diese Änderungen vorgeschlagen. Geändert ist noch nichts: prüfe jede und bestätige oder verwirf sie.",
+    "connection": "mit {{name}}",
+    "expires": "läuft ab {{time}}"
   }
 }

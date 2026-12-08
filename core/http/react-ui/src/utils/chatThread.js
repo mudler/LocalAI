@@ -10,6 +10,7 @@
 //   goal      a goal line: the goal changed, or the chat went on with it
 //   thread    the earlier messages of a messaging thread, before the message
 //             that addressed the bot (connector chats only)
+//   addon     a message an add-on posted into the chat
 //   hostnote  something the host did on its own about a connector message
 //
 // A tool call with an app keeps the key chatLive gives it (tool-<seq>) in the
@@ -99,6 +100,12 @@ export function threadRows(messages, live, opts = {}) {
     // Lines only a connector chat has, for the owner's eyes: the earlier
     // messages of the thread that the model read, and what the host did on its
     // own about a message. The model never gets either.
+    // A message an add-on posted: its own row, never part of the answer.
+    if (m.role === 'addon') {
+      flush(m.seq)
+      rows.push({ kind: 'addon', key: `ad-${m.seq}`, msg: m })
+      continue
+    }
     if (m.role === 'thread' || m.role === 'hostnote') {
       flush(m.seq)
       rows.push({ kind: m.role, key: `${m.role === 'thread' ? 'th' : 'hn'}-${m.seq}`, msg: m })

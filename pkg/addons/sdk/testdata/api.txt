@@ -43,11 +43,20 @@ protocol: func StartupChannel() (*os.File, error)
 protocol: func StopWithParent(parent context.Context, rest io.Reader) (context.Context, context.CancelFunc)
 protocol: func ToolOf(env contract.Envelope) (string, error)
 protocol: func Upstream(status int, hint string, cause error) error
+hostclient: func AgentResult(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentResultRequest) (contract.AgentRunResult, error)
+hostclient: func CallTool(ctx context.Context, h hostclient.Doer, operationID string, req contract.ToolCallRequest) (contract.ToolCallResult, error)
 hostclient: type Client struct
 hostclient: method (*Client) Do(ctx context.Context, operationID string, op string, args any, out any) error
+hostclient: func Conversation(ctx context.Context, h hostclient.Doer, operationID string) (contract.ConversationView, error)
+hostclient: func Delegation(ctx context.Context, h hostclient.Doer, operationID string) (contract.DelegationView, error)
+hostclient: type Doer interface
+hostclient: imethod Doer.Do(ctx context.Context, operationID string, op string, args any, out any) error
 hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
 hostclient: func New(startup protocol.Startup) *hostclient.Client
+hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
+hostclient: func PostToInbox(ctx context.Context, h hostclient.Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error)
+hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
 idle: var ErrNoTools error
 idle: func Run(args []string) int
 idle: type Runtime struct
@@ -99,6 +108,26 @@ events: type Watcher struct
 events: method (*Watcher) Events(ctx context.Context, req contract.EventsRequest) (contract.EventsResponse, error)
 events: method (*Watcher) Handle(typ string, s events.Source) error
 events: method (*Watcher) OnDeliver(addonID string, subs []contract.EventSubscription, f func(ctx context.Context, e contract.DeliveredEvent) error)
+contract: type AgentResultRequest struct
+contract: field AgentResultRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field AgentResultRequest.Run string "json:\"run\""
+contract: field AgentResultRequest.WaitSeconds int "json:\"waitSeconds,omitempty\""
+contract: method (AgentResultRequest) Validate() error
+contract: type AgentRunRequest struct
+contract: field AgentRunRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field AgentRunRequest.AgentID string "json:\"agentId,omitempty\""
+contract: field AgentRunRequest.Input string "json:\"input,omitempty\""
+contract: field AgentRunRequest.Data json.RawMessage "json:\"data,omitempty\" swaggertype:\"object\""
+contract: field AgentRunRequest.Post bool "json:\"post,omitempty\""
+contract: field AgentRunRequest.WaitSeconds int "json:\"waitSeconds,omitempty\""
+contract: method (AgentRunRequest) Validate() error
+contract: type AgentRunResult struct
+contract: field AgentRunResult.Delegation string "json:\"delegation\""
+contract: field AgentRunResult.Run string "json:\"run\""
+contract: field AgentRunResult.Agent string "json:\"agent\""
+contract: field AgentRunResult.Status string "json:\"status\""
+contract: field AgentRunResult.Reply string "json:\"reply,omitempty\""
+contract: field AgentRunResult.Reason string "json:\"reason,omitempty\""
 contract: type Capabilities struct
 contract: field Capabilities.Service bool "json:\"service,omitempty\""
 contract: field Capabilities.Tools []string "json:\"tools,omitempty\""
@@ -127,6 +156,36 @@ contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
 contract: method (*Capabilities) UnmarshalJSON(b []byte) error
+contract: type ConversationPostRequest struct
+contract: field ConversationPostRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field ConversationPostRequest.Conversation string "json:\"conversation\""
+contract: field ConversationPostRequest.Text string "json:\"text\""
+contract: field ConversationPostRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
+contract: field ConversationPostRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
+contract: method (*ConversationPostRequest) Validate() error
+contract: type ConversationPostResult struct
+contract: field ConversationPostResult.Delegation string "json:\"delegation\""
+contract: field ConversationPostResult.Notification string "json:\"notification\""
+contract: field ConversationPostResult.Queued bool "json:\"queued\""
+contract: field ConversationPostResult.Buttons bool "json:\"buttons\""
+contract: type ConversationView struct
+contract: field ConversationView.Delegation string "json:\"delegation\""
+contract: field ConversationView.Conversation string "json:\"conversation\""
+contract: field ConversationView.Reason string "json:\"reason,omitempty\""
+contract: field ConversationView.Connection *contract.DelegationBinding "json:\"connection,omitempty\""
+contract: type DelegationView struct
+contract: field DelegationView.Delegation string "json:\"delegation\""
+contract: field DelegationView.Binding *contract.DelegationBinding "json:\"binding\""
+contract: field DelegationView.Model string "json:\"model\""
+contract: field DelegationView.Agent *contract.DelegationAgent "json:\"agent,omitempty\""
+contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agents\""
+contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
+contract: field DelegationView.Conversations *bool "json:\"conversations\""
+contract: field DelegationView.Inbox *bool "json:\"inbox\""
+contract: method (DelegationView) ListsAgents() bool
+contract: method (DelegationView) SupportsConversations() bool
+contract: method (DelegationView) SupportsInbox() bool
+contract: method (DelegationView) SupportsToolCalls() bool
 contract: type DeliveredEvent struct
 contract: field DeliveredEvent.ID string "json:\"id\""
 contract: field DeliveredEvent.Type string "json:\"type\""
@@ -185,6 +244,19 @@ contract: field EventsResponse.Cursor string "json:\"cursor,omitempty\""
 contract: field EventsResponse.RetryAfter int "json:\"retry_after,omitempty\""
 contract: field EventsResponse.Reset bool "json:\"reset,omitempty\""
 contract: method (EventsResponse) Validate(req contract.EventsRequest, d contract.EventDeclaration) error
+contract: type InboxPostRequest struct
+contract: field InboxPostRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field InboxPostRequest.Key string "json:\"key,omitempty\""
+contract: field InboxPostRequest.Title string "json:\"title,omitempty\""
+contract: field InboxPostRequest.Body string "json:\"body,omitempty\""
+contract: field InboxPostRequest.Status string "json:\"status,omitempty\""
+contract: field InboxPostRequest.Page string "json:\"page,omitempty\""
+contract: field InboxPostRequest.Announce bool "json:\"announce,omitempty\""
+contract: field InboxPostRequest.Withdraw bool "json:\"withdraw,omitempty\""
+contract: method (*InboxPostRequest) Validate() error
+contract: type InboxPostResult struct
+contract: field InboxPostResult.Delegation string "json:\"delegation\""
+contract: field InboxPostResult.Outcome string "json:\"outcome\""
 contract: type Limits struct
 contract: field Limits.ManifestBytes int64 "json:\"manifestBytes\""
 contract: field Limits.EnvelopeBytes int64 "json:\"envelopeBytes\""
@@ -240,6 +312,18 @@ contract: imethod Runtime.OpenOutput(context.Context, contract.Envelope, string)
 contract: imethod Runtime.Preview(context.Context, contract.Envelope) (contract.Preview, error)
 contract: imethod Runtime.Read(context.Context, contract.Envelope) (contract.Result, error)
 contract: imethod Runtime.Receipt(context.Context, string) (contract.Receipt, error)
+contract: type ToolCallRequest struct
+contract: field ToolCallRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field ToolCallRequest.AgentID string "json:\"agentId,omitempty\""
+contract: field ToolCallRequest.Name string "json:\"name\""
+contract: field ToolCallRequest.Arguments json.RawMessage "json:\"arguments,omitempty\""
+contract: method (*ToolCallRequest) Validate() error
+contract: type ToolCallResult struct
+contract: field ToolCallResult.Delegation string "json:\"delegation\""
+contract: field ToolCallResult.Name string "json:\"name\""
+contract: field ToolCallResult.OK bool "json:\"ok\""
+contract: field ToolCallResult.Output string "json:\"output\""
+contract: field ToolCallResult.Truncated bool "json:\"truncated,omitempty\""
 contract: type ToolProgress struct
 contract: field ToolProgress.Message string "json:\"message\""
 contract: field ToolProgress.Percent *int "json:\"percent,omitempty\""
@@ -265,6 +349,19 @@ contract: field CredentialSlot.ResourceArgument string "json:\"resourceArgument,
 contract: field CredentialSlot.ResourceLabel string "json:\"resourceLabel,omitempty\""
 contract: field CredentialSlot.ResourceOptional bool "json:\"resourceOptional,omitempty\""
 contract: method (CredentialSlot) CredentialResource(d contract.ToolDefinition, arguments json.RawMessage) (key string, found bool, err error)
+contract: type DelegationAgent struct
+contract: field DelegationAgent.Name string "json:\"name\""
+contract: field DelegationAgent.Tools int "json:\"tools\""
+contract: type DelegationAgentRef struct
+contract: field DelegationAgentRef.ID string "json:\"id\""
+contract: field DelegationAgentRef.Name string "json:\"name\""
+contract: field DelegationAgentRef.Tools []contract.DelegationTool "json:\"tools\""
+contract: method (DelegationAgentRef) ToolsKnown() bool
+contract: type DelegationBinding struct
+contract: field DelegationBinding.ID string "json:\"id,omitempty\""
+contract: field DelegationBinding.Kind string "json:\"kind\""
+contract: field DelegationBinding.Name string "json:\"name\""
+contract: field DelegationBinding.Buttons bool "json:\"buttons,omitempty\""
 contract: type EventAnchor struct
 contract: field EventAnchor.Time string "json:\"time\""
 contract: field EventAnchor.Zone string "json:\"zone,omitempty\""
@@ -309,6 +406,7 @@ contract: method (Localized) Languages() []string
 contract: method (Localized) MarshalJSON() ([]byte, error)
 contract: method (*Localized) UnmarshalJSON(b []byte) error
 contract: type Manifest struct
+contract: field Manifest.LibrarySources json.RawMessage "json:\"librarySources,omitempty\""
 contract: field Manifest.SchemaVersion int "json:\"schemaVersion\""
 contract: field Manifest.ID string "json:\"id\""
 contract: field Manifest.Version string "json:\"version\""
@@ -335,6 +433,9 @@ contract: method (Manifest) RequiredFeatureLevel() uint64
 contract: method (Manifest) ResourceNouns(tag string) (noun string, plural string)
 contract: method (Manifest) RunsInWSL() bool
 contract: method (Manifest) SubscribesTo(typ string) bool
+contract: type MessageAction struct
+contract: field MessageAction.ID string "json:\"id\""
+contract: field MessageAction.Label string "json:\"label\""
 contract: type ModelSearch struct
 contract: field ModelSearch.Source contract.ModelSearchSource "json:\"source\""
 contract: field ModelSearch.Sorts []string "json:\"sorts,omitempty\""
@@ -494,6 +595,11 @@ contract: method (ConnectorKind) ServesThreadHistory() bool
 contract: type DataSettings struct
 contract: field DataSettings.Cache []string "json:\"cache,omitempty\""
 contract: method (*DataSettings) CachePaths() []string
+contract: type DelegationTool struct
+contract: field DelegationTool.Name string "json:\"name\""
+contract: field DelegationTool.Source string "json:\"source\""
+contract: field DelegationTool.Server string "json:\"server,omitempty\""
+contract: field DelegationTool.ReadOnly bool "json:\"readOnly,omitempty\""
 contract: type ExecutionDescriptor struct
 contract: field ExecutionDescriptor.Class string "json:\"class\""
 contract: field ExecutionDescriptor.Title string "json:\"title,omitempty\""

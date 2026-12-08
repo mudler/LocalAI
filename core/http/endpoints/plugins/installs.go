@@ -281,7 +281,7 @@ func (h *Handlers) Remove(c echo.Context) error {
 
 // GetMyState returns the caller's state of an install.
 // @Summary My state of a plugin
-// @Description Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's settings, and which secret settings are set.
+// @Description Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's plain settings, which secret settings are set (never their values), whether the plugin needs setup, and the address each MCP server that uses a setting connects to.
 // @Tags Plugins
 // @Produce json
 // @Param id path string true "Install ID"
@@ -303,18 +303,18 @@ func (h *Handlers) GetMyState(c echo.Context) error {
 
 // SetMyState changes the caller's state of an install.
 // @Summary Turn a plugin on or off for me
-// @Description Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. Secret settings are not supported yet (422).
+// @Description Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. config replaces the plain settings and secrets sets the sensitive ones. A server whose address has a new scheme or host must be repeated in addresses (else 409 confirm_address), and a secret saved before is not sent there until it is sent again (409 secret_again). With dryRun nothing is stored.
 // @Tags Plugins
 // @Accept json
 // @Produce json
 // @Param id path string true "Install ID"
 // @Param request body MyStateRequest true "Changes"
 // @Success 200 {object} plugins.MyState "The state"
-// @Failure 400 {object} schema.ErrorResponse "A setting the plugin does not have"
+// @Failure 400 {object} schema.ErrorResponse "A setting the plugin does not have, a value it does not take, or an address that is not allowed"
 // @Failure 403 {object} schema.ErrorResponse "A personal install of another user"
 // @Failure 404 {object} schema.ErrorResponse "No such install"
-// @Failure 409 {object} schema.ErrorResponse "needs_reenable"
-// @Failure 422 {object} schema.ErrorResponse "Secret settings (unsupported)"
+// @Failure 409 {object} schema.ErrorResponse "needs_reenable, confirm_address or secret_again"
+// @Failure 422 {object} schema.ErrorResponse "This server cannot keep secrets (unsupported)"
 // @Router /api/plugins/installs/{id}/me [put]
 func (h *Handlers) SetMyState(c echo.Context) error {
 	svc, a, ok := h.prepare(c)
@@ -327,6 +327,7 @@ func (h *Handlers) SetMyState(c echo.Context) error {
 	}
 	s, err := svc.SetMyState(c.Request().Context(), a, c.Param("id"), plugins.SetMyStateRequest{
 		Enabled: req.Enabled, Reenable: req.Reenable, Config: req.Config, Secrets: req.Secrets,
+		Addresses: req.Addresses, DryRun: req.DryRun,
 	})
 	if err != nil {
 		return fail(c, err)

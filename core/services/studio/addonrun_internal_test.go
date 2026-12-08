@@ -31,7 +31,7 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 		ran = map[string]int{}
 		allowed.Store([]AddonRunTool{addonRunToolOf(tool("web_search")), addonRunToolOf(tool("spawn_agent"))})
 		s = &Service{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-		s.d.AddonRunPolicy = func(_ context.Context, owner, id string) (AddonRunPolicy, bool, error) {
+		s.d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (AddonRunPolicy, bool, error) {
 			if owner != "alice" || id != "dlg_x" {
 				return AddonRunPolicy{}, false, nil
 			}

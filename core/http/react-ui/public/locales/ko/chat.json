@@ -384,6 +384,7 @@
       "write": "저장함",
       "create": "만듦",
       "change": "변경함",
+      "proposed": "제안됨",
       "move": "이동함",
       "delete": "삭제함",
       "search": "검색함",
@@ -852,16 +853,10 @@
     "noneOff": "기본 도구",
     "toolsOff_one": "{{count}}개 꺼짐",
     "toolsOff_other": "{{count}}개 꺼짐",
-    "effort": "노력 {{level}}",
     "saveAs": "현재 프리셋을 다음 이름으로 저장…",
     "manage": "프리셋 관리",
     "agentReason": "저장된 에이전트가 이 채팅의 모델과 도구를 정합니다.",
     "modelMissing": "이 프리셋의 모델 “{{model}}”이(가) 설치되어 있지 않습니다. 현재 모델을 유지합니다.",
-    "line": {
-      "noTools": "도구 없음",
-      "toolCount_one": "도구 {{count}}개",
-      "toolCount_other": "도구 {{count}}개"
-    },
     "update": "“{{name}}” 업데이트",
     "saveNew": "새로 저장…",
     "reset": "초기화",
@@ -1090,5 +1085,12 @@
       "noToolsDetail": "웹 검색, 애드온, MCP 서버가 꺼져 있습니다.",
       "other": "다른 이유"
     }
+  },
+  "addonMessage": {
+    "from": "애드온 {{name}}에서 보냄",
+    "answered": "선택: {{label}}",
+    "closed": "이 작업은 종료되었습니다.",
+    "gone": "이 작업은 더 이상 사용할 수 없습니다.",
+    "failed": "선택을 저장하지 못했습니다."
   }
 }

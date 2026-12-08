@@ -201,14 +201,33 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
 
   stateRef.current = { apps: list.apps, instances }
 
+  const acquire = useCallback(() => {
+    let done = false
+    setConsumers(n => n + 1)
+    return () => { if (!done) { done = true; setConsumers(n => Math.max(0, n - 1)) } }
+  }, [])
+
   // The host's approval frame for a stored proposal of an add-on. Confirm and
   // Cancel are the frame's own; the add-on's card only draws the details.
+  // The open dialog keeps the add-on loaded and its list read: the button that
+  // opened it goes away once the change is decided, and without a hold of its
+  // own the dialog would close before it says the outcome.
   const presentApproval = useCallback((addonId, generation, proposalId) => {
+    const keep = () => {
+      const app = stateRef.current.apps.find(a => a.id === addonId)
+      const held = app ? manager.hold(app) : null
+      const done = acquire()
+      return () => { held?.release(); done() }
+    }
     return pushLayer(addonId, generation, 'dialog', {
       title: t('approval.title'),
-      render: ({ close }) => <ApprovalFrame addonId={addonId} proposalId={proposalId} onClose={close} />,
+      render: ({ close }) => (
+        <Keep keep={keep}>
+          <ApprovalFrame addonId={addonId} proposalId={proposalId} onClose={close} />
+        </Keep>
+      ),
     })
-  }, [pushLayer, t])
+  }, [pushLayer, manager, acquire, t])
   presentRef.current = presentApproval
 
   // Runs one declared chat action. A component target opens the add-on's
@@ -257,12 +276,6 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     return true
   }, [pushLayer, presentApproval, t])
 
-  const acquire = useCallback(() => {
-    let done = false
-    setConsumers(n => n + 1)
-    return () => { if (!done) { done = true; setConsumers(n => Math.max(0, n - 1)) } }
-  }, [])
-
   const value = useMemo(() => ({
     // Whether the server said if add-ons are on: until then `allowed` is false
     // only because the answer is not in yet.
@@ -302,6 +315,15 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
       ))}
     </RegistryContext.Provider>
   )
+}
+
+// Holds something for as long as its children are on screen. `keep` takes it
+// and returns the release.
+function Keep({ keep, children }) {
+  // Once per open layer: a later render brings a new `keep` for the same thing.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => keep(), [])
+  return children
 }
 
 // The content of a layer. The add-on's render runs here, as a component under

@@ -108,6 +108,9 @@
 .pl-form { display: flex; flex-direction: column; gap: var(--sp-4); }
 .pl-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .pl-field__label { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; }
+.pl-field__row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.pl-field__warn { display: block; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--color-warning); }
+.pl-address { overflow-wrap: anywhere; user-select: all; }
 .pl-field__help { display: block; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
 
 @media (max-width: 640px) {

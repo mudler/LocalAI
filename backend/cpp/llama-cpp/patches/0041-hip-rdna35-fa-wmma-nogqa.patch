@@ -16,7 +16,7 @@ the pin uses the WMMA kernel for MHA prompts on RDNA3.5. See
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index 851c3f90e..1ea77f03c 100644
+index dd8163e5b..b2641b727 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
 @@ -4,6 +4,7 @@
@@ -27,7 +27,7 @@ index 851c3f90e..1ea77f03c 100644
  
  #if !defined(GGML_USE_MUSA)
  
-@@ -869,6 +870,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
+@@ -872,6 +873,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
          }
      }
  

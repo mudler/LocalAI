@@ -30,7 +30,7 @@ var _ = Describe("the add-on of a chat that an agent run started", func() {
 		st, err := store.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
 		svc, err := studiosvc.New(studiosvc.Deps{Store: st, Provider: provider.New(), StateDir: GinkgoT().TempDir(), Harness: h,
-			AddonRunPolicy: func(_ context.Context, _, id string) (studiosvc.AddonRunPolicy, bool, error) {
+			AddonRunPolicy: func(_ context.Context, _, id, _ string) (studiosvc.AddonRunPolicy, bool, error) {
 				if taken || id != "dlg_1" {
 					return studiosvc.AddonRunPolicy{}, false, nil
 				}

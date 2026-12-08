@@ -99,6 +99,9 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	// preset: a wider ceiling, or a private host with the private switch on.
 	attended := rec.Origin == "" && rec.Kind != session.KindSubAgent
 	asks := attended && !pol.chat.ExplicitOff && (ceiling.Rank() > preset.Rank() || set.AllowPrivate)
+	if listed := set.Listed(provider); preset == egress.PresetOff && !pol.chat.ExplicitOff && len(listed) > 0 {
+		return egress.DescribeListedOnly(listed, asks, name) + " curl, pip and git work in " + name + " only for those hosts.", nil
+	}
 	if capped {
 		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name, provider) + " " + egress.Hint(preset, web, name), nil
 	}

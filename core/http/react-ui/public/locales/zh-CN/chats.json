@@ -337,7 +337,8 @@
     "source": {
       "trigger": "触发器",
       "connector": "连接器",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "插件：{{name}}"
     },
     "itemUnread": "{{title}}，未读",
     "arrived": "新通知：{{title}}",
@@ -1307,7 +1308,7 @@
       "rowOff": "关闭：管理员尚未允许网络访问。",
       "runner": "运行命令的附加组件"
     },
-    "allowedHostsOff": "网络开启时生效。",
+    "allowedHostsOff": "除非你在此聊天中把网络切换为关闭，否则无需询问即被允许。",
     "allowedHostsNote": "管理员添加的域名：{{count}} 个。",
     "customDomains": "自定义可以访问软件包仓库和管理员设置的以下域名：",
     "denyDestination": "在此聊天中屏蔽 {{host}}",

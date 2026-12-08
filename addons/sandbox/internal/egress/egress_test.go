@@ -253,6 +253,30 @@ var _ = Describe("the proxy", func() {
 		Expect(sni).To(Equal(2))
 	})
 
+	It("lets a TLS tunnel to an IP address through without a server name, since a client sends none to an address", func() {
+		port := portOf(tlsSrv.URL)
+		f := newFixture(port, allow, egress.Limits{})
+		end := f.proxy.Begin(context.Background(), "alice", "c1", "op1")
+		defer end()
+		c, br, resp := connect(f, fmt.Sprintf("127.0.0.1:%d", port))
+		Expect(resp.StatusCode).To(Equal(http.StatusOK))
+		tc := tls.Client(&bufConn{Conn: c, r: br}, &tls.Config{ServerName: "127.0.0.1", InsecureSkipVerify: true}) //nolint:gosec // a test server
+		_ = tc.SetDeadline(time.Now().Add(5 * time.Second))
+		Expect(tc.Handshake()).To(Succeed())
+		_, _ = io.WriteString(tc, "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+		r, err := http.ReadResponse(bufio.NewReader(tc), nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(body(r)).To(Equal("secure"))
+		_ = tc.Close()
+
+		// A name in the hello is still not the address of the tunnel.
+		c2, br2, resp2 := connect(f, fmt.Sprintf("127.0.0.1:%d", port))
+		Expect(resp2.StatusCode).To(Equal(http.StatusOK))
+		tc2 := tls.Client(&bufConn{Conn: c2, r: br2}, &tls.Config{ServerName: "other.test", InsecureSkipVerify: true}) //nolint:gosec // a test server
+		_ = tc2.SetDeadline(time.Now().Add(5 * time.Second))
+		Expect(tc2.Handshake()).NotTo(Succeed())
+	})
+
 	It("checks the TLS server name on a port other than the TLS port, and lets other protocols through", func() {
 		port := portOf(tlsSrv.URL)
 		f := newFixture(0, allow, egress.Limits{}) // the TLS port stays 443

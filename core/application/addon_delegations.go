@@ -11,6 +11,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
 
@@ -48,6 +50,17 @@ func (a *Application) AddonDelegationsStore() (delegations.Store, error) {
 	return a.addonDelegations, a.addonDelegationsErr
 }
 
+// addonDelegationsOrNil is the store for a user that does without it when it
+// cannot be opened.
+func (a *Application) addonDelegationsOrNil() delegations.Store {
+	s, err := a.AddonDelegationsStore()
+	if err != nil {
+		xlog.Warn("The add-on delegations are unavailable", "error", err)
+		return nil
+	}
+	return s
+}
+
 // AddonDelegationOwner is the name a delegation of user is stored under: the
 // owner name of the chats and the connector bindings, so a delegation and
 // the binding it names agree on who owns them. Without accounts there is one
@@ -65,10 +78,79 @@ const errNoChatHere = "this add-on owner runs no models; model.chat needs a comb
 // errNoAgentsHere is the answer of agent.run on a process that runs no chats.
 const errNoAgentsHere = "this add-on owner runs no agents; agent.run needs a combined or distributed process"
 
-// addonRunPolicy reads what the owner delegated for the agent runs of an
-// add-on, for the chats of those runs. A delegation of another owner reads
-// as none.
-func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID string) (studio.AddonRunPolicy, bool, error) {
+// errNoConversationsHere is the answer of the conversation operations on a
+// process that runs no chats.
+const errNoConversationsHere = "this add-on owner runs no chats; conversations need a combined or distributed process"
+
+// addonConversations posts into the chats, which start after the broker: they
+// are looked up at each call.
+type addonConversations struct{ a *Application }
+
+func (c addonConversations) Place(ctx context.Context, owner, chatID string) (hostops.ConversationPlace, error) {
+	svc, err := (addonAgentRunner{a: c.a}).svc()
+	if err != nil {
+		return hostops.ConversationPlace{}, err
+	}
+	p, err := svc.AddonConversationPlace(ctx, owner, chatID)
+	if errors.Is(err, session.ErrNotFound) {
+		return hostops.ConversationPlace{}, hostops.ErrNotFound
+	}
+	if err != nil {
+		return hostops.ConversationPlace{}, err
+	}
+	out := hostops.ConversationPlace{ChatID: p.ChatID, Reason: p.Reason, Closed: p.Closed, PlatformChat: p.Chat, Thread: p.Thread}
+	if p.Binding != nil {
+		b := p.Binding.Binding
+		out.Connection = &hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: b.NotifyChat, Enabled: b.Enabled, Buttons: p.Binding.Buttons}
+	}
+	return out, nil
+}
+
+func (c addonConversations) Post(ctx context.Context, owner string, in hostops.ConversationMessage) (bool, error) {
+	svc, err := (addonAgentRunner{a: c.a}).svc()
+	if err != nil {
+		return false, err
+	}
+	store, err := c.a.AddonDelegationsStore()
+	if err != nil {
+		return false, err
+	}
+	// The place the operation checked; the service reads it again under the
+	// claim of the chat and refuses when it moved.
+	place := studio.AddonPlace{ChatID: in.Place.ChatID, Chat: in.Place.PlatformChat, Thread: in.Place.Thread}
+	if b := in.Place.Connection; b != nil {
+		ab := studio.AddonBinding{Buttons: b.Buttons}
+		ab.Binding.ID = b.ID
+		place.Binding = &ab
+	}
+	queued, err := svc.PostAddonConversation(ctx, owner, studio.AddonPost{Place: place, AddonID: in.AddonID, Notification: in.Notification,
+		Text: in.Text, Actions: in.Actions, Code: in.Code, OnFail: func() {
+			if len(in.Actions) == 0 {
+				return
+			}
+			if err := store.DeleteNotification(context.Background(), in.Notification); err != nil {
+				xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
+			}
+		}})
+	switch {
+	case errors.Is(err, studio.ErrAddonBusy):
+		return false, hostops.Refusal("the assistant is answering in the conversation; try again later")
+	case errors.Is(err, studio.ErrAddonPlaceChanged):
+		return false, hostops.Refusal("the conversation changed; try again later")
+	case errors.Is(err, studio.ErrBindingOff):
+		return false, hostops.Refusal("the connection of the conversation is turned off")
+	case errors.Is(err, studio.ErrOutboxFull):
+		return false, hostops.Refusal("too many messages wait for the connection of the conversation")
+	case errors.Is(err, session.ErrNotFound):
+		return false, hostops.ErrNotFound
+	}
+	return queued, err
+}
+
+// addonRunPolicy reads what the owner delegated for the runs of one agent,
+// for the chats of those runs. A delegation of another owner reads as none.
+// An agent the delegation does not name gets no tool and no grant.
+func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, agentID string) (studio.AddonRunPolicy, bool, error) {
 	store, err := a.AddonDelegationsStore()
 	if err != nil {
 		return studio.AddonRunPolicy{}, false, err
@@ -77,11 +159,68 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID st
 	if err != nil || !ok || d.UserID != owner {
 		return studio.AddonRunPolicy{}, false, err
 	}
-	pol := studio.AddonRunPolicy{AddonID: d.AddonID, AgentID: d.Agent, Acts: d.AgentActs}
-	for _, t := range d.AgentTools {
+	pol := studio.AddonRunPolicy{AddonID: d.AddonID}
+	ag, found := d.AgentByID(agentID)
+	if !found {
+		return pol, true, nil
+	}
+	pol.AgentID, pol.Acts = ag.Agent, ag.Acts
+	for _, t := range ag.Tools {
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
 	return pol, true, nil
+}
+
+// Tools lists the tools that a run of the agent would have now.
+func (r addonAgentRunner) Tools(ctx context.Context, owner, delegation, agentID string) ([]contract.DelegationTool, error) {
+	svc := r.a.studioService
+	if svc == nil {
+		return nil, studio.ErrAgentsOff
+	}
+	list, err := svc.AddonRunEffectiveTools(ctx, owner, delegation, agentID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.DelegationTool, 0, len(list))
+	for _, t := range list {
+		out = append(out, contract.DelegationTool{Name: t.Name, Source: t.Kind, Server: t.Server, ReadOnly: t.ReadOnly})
+	}
+	return out, nil
+}
+
+// callAddonTool runs one reading tool for tool.call.
+func (a *Application) callAddonTool(ctx context.Context, owner string, in hostops.ToolCall) (hostops.ToolOutcome, error) {
+	svc, err := (addonAgentRunner{a: a}).svc()
+	if err != nil {
+		return hostops.ToolOutcome{}, err
+	}
+	out, failed, err := svc.CallAddonTool(ctx, owner, in.Delegation, in.AgentID, in.Tool, in.Arguments)
+	switch {
+	case errors.Is(err, studio.ErrAddonToolNotAllowed):
+		return hostops.ToolOutcome{}, hostops.ErrToolNotAllowed
+	case errors.Is(err, studio.ErrAddonToolWrites):
+		return hostops.ToolOutcome{}, hostops.ErrToolWrites
+	case errors.Is(err, studio.ErrAddonRunAgentGone):
+		return hostops.ToolOutcome{}, hostops.ErrAgentGone
+	case errors.Is(err, studio.ErrAgentFolderMissing):
+		return hostops.ToolOutcome{}, hostops.Refusal("a folder of the agent is missing")
+	case errors.Is(err, studio.ErrAddonRunsOff):
+		return hostops.ToolOutcome{}, hostops.Refusal("the person may not run agents now")
+	case errors.Is(err, studio.ErrAgentsOff):
+		return hostops.ToolOutcome{}, hostops.Refusal("saved agents are off on this server")
+	}
+	return hostops.ToolOutcome{OK: !failed, Output: out}, err
+}
+
+// addonToolLimits are the limits of the direct tool calls of one delegation.
+func (a *Application) addonToolLimits() (perHour, atOnce int) {
+	return a.applicationConfig.EffectiveChatsAddonToolCallsPerHour(), a.applicationConfig.EffectiveChatsAddonToolCallsAtOnce()
+}
+
+// addonRunLimits are the limits of the agent runs of one delegation, from the
+// runtime settings as they are now.
+func (a *Application) addonRunLimits() (perHour, atOnce int) {
+	return a.applicationConfig.EffectiveChatsAddonRunsPerHour(), a.applicationConfig.EffectiveChatsAddonRunsAtOnce()
 }
 
 // addonAgentRunner runs the delegated agents as unattended runs of the
@@ -122,7 +261,7 @@ func (r addonAgentRunner) State(ctx context.Context, owner, delegation, run stri
 	if errors.Is(err, studio.ErrAddonRunNotFound) {
 		return hostops.AgentRunState{}, hostops.ErrRunNotFound
 	}
-	return hostops.AgentRunState{Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
+	return hostops.AgentRunState{AgentID: st.AgentID, Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
 }
 
 func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (int, error) {
@@ -203,6 +342,16 @@ func (a *Application) RegisterAddonDelegated() error {
 		},
 	}
 	h.Agents = addonAgentRunner{a: a}
+	h.Conversations = addonConversations{a: a}
+	// The inbox is the notification center, which every role that runs
+	// add-ons has, with the chats on or off.
+	if n := a.notifier; n != nil {
+		h.Inbox = n
+	}
+	h.Addon = a.addonFacts
+	h.MayUse = a.addonOwnerMayUse
+	h.RunLimits = a.addonRunLimits
+	h.CallTool, h.ToolLimits = a.callAddonTool, a.addonToolLimits
 	if c := a.applicationConfig.Context; c != nil {
 		h.Done = c.Done()
 	}
@@ -211,8 +360,45 @@ func (a *Application) RegisterAddonDelegated() error {
 		// to a frontend, as for connector.inbound.
 		h.ChatOff = errNoChatHere
 		h.AgentsOff = errNoAgentsHere
+		h.ConversationsOff = errNoConversationsHere
 	}
 	return hostops.RegisterDelegated(a.addonHostOps.Broker, h)
+}
+
+// addonFacts is the host's record of an enabled add-on: the name it is shown
+// by and its declared pages.
+func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.AddonFacts, bool, error) {
+	if a.addonManager == nil {
+		return hostops.AddonFacts{}, false, nil
+	}
+	list, err := a.addonManager.EnabledApps(ctx)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	for _, app := range list {
+		if app.ID != addonID || !app.Enabled {
+			continue
+		}
+		facts := hostops.AddonFacts{Name: app.Title}
+		if app.UI != nil {
+			facts.Pages = app.UI.Pages
+		}
+		return facts, true, nil
+	}
+	return hostops.AddonFacts{}, false, nil
+}
+
+// addonOwnerMayUse refuses an owner whose account is off or who may no longer
+// use the add-on.
+func (a *Application) addonOwnerMayUse(ctx context.Context, owner, addonID string) error {
+	check := a.studioAddonAccess()
+	if check == nil {
+		if owner != studio.AnonymousPrincipal {
+			return errors.New("no such account")
+		}
+		return nil
+	}
+	return check(ctx, owner, addonID)
 }
 
 // delegatedBinding reads a binding for the delegated operations.

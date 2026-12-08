@@ -155,6 +155,14 @@ var Consumers = []Consumer{
 		Enforcement: "connector.inbound is authorized by the live credential of the add-on's own incarnation and by the stored binding, which must name that add-on and be on; the owner and the agent come from the binding, and an argument that names a user, an actor or an owner is refused; the route takes the bot token per call and the add-on keeps none",
 	},
 	{
+		ID:       "addon-tool-call",
+		Surface:  "the host operation tool.call: an add-on runs one reading tool of an agent the person delegated to it, with no model",
+		Files:    []string{"core/services/addons/hostops/toolcall.go"},
+		Evidence: []string{"core/services/studio/addoncall.go"},
+		Decision: Route,
+		Actor:    "the person of the stored delegation, never an argument of the add-on",
+	},
+	{
 		ID:          "studio-chats-assistant",
 		Surface:     "the LocalAI Assistant tools of an assistant chat on the server-side chat loop, offered to an administrator while the assistant setting is on",
 		Files:       []string{"core/application/studio_assistant.go", "core/services/studio/localaigroups.go"},

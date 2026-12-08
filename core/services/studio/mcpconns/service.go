@@ -115,6 +115,8 @@ type session struct {
 	// private is true when the session was opened while the administrator
 	// allowed private addresses. It must not outlive that permission.
 	private bool
+	// hidden are the values scrub removes from the server's answers.
+	hidden []string
 }
 
 // Service is the connectors of the users and the MCP sessions they open. The
@@ -527,7 +529,7 @@ func (s *Service) Test(ctx context.Context, user, id string) (Probe, error) {
 	p := Probe{Tools: make([]string, 0, len(cn.tools)), Details: make([]ToolInfo, 0, len(cn.tools))}
 	for _, t := range cn.tools {
 		p.Tools = append(p.Tools, t.Name)
-		p.Details = append(p.Details, ToolInfo{Name: t.Name, Description: t.Description})
+		p.Details = append(p.Details, ToolInfo{Name: t.Name, Description: scrub(t.Description, sec.Redact)})
 	}
 	return p, nil
 }
@@ -561,7 +563,7 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	if err != nil {
 		return nil, errors.New(redact(err.Error(), c, sec))
 	}
-	se := &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate()}
+	se := &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate(), hidden: sec.Redact}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -688,7 +690,10 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 				schema = raw
 			}
 		}
-		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: t.Description, Schema: schema, Meta: t.Meta,
+		if len(se.hidden) > 0 {
+			schema = json.RawMessage(scrub(string(schema), se.hidden))
+		}
+		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: scrub(t.Description, se.hidden), Schema: schema, Meta: t.Meta,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 				out, _, err := s.call(ctx, c, se, name, args)
 				return out, err
@@ -766,7 +771,11 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	if res.IsError {
 		out = "tool error: " + out
 	}
-	return out, mcpapps.FromCallResult(res), nil
+	full := mcpapps.FromCallResult(res)
+	if len(se.hidden) > 0 && full != nil {
+		full = json.RawMessage(scrub(string(full), se.hidden))
+	}
+	return scrub(out, se.hidden), full, nil
 }
 
 // ReadResource reads a ui:// resource of the user's own enabled connector.
@@ -805,5 +814,7 @@ func (s *Service) ReadResource(ctx context.Context, user, id, uri string) (mcpap
 	s.mu.Lock()
 	se.last = s.o.Clock()
 	s.mu.Unlock()
-	return mcpapps.FromReadResult(res, uri)
+	out, err := mcpapps.FromReadResult(res, uri)
+	out.HTML = scrub(out.HTML, se.hidden)
+	return out, err
 }

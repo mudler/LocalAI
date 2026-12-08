@@ -83,6 +83,8 @@ var clusterSettingKeys = []string{
 	"chats_loop_min_interval", "chats_loop_max_runs", "chats_loop_max_per_chat", "chats_loop_max_per_user",
 	"chats_loop_daily_runs", "chats_loop_daily_script_checks",
 	"chats_trigger_run_limit", "chats_trigger_max_per_user", "chats_trigger_max_daily_cap",
+	"chats_addon_runs_per_hour", "chats_addon_runs_at_once",
+	"chats_addon_tool_calls_per_hour", "chats_addon_tool_calls_at_once",
 	"chats_saved_agents", "plugins_user_installs", "plugins_model_tiers",
 	"plugins_hook_timeout_seconds", "plugins_max_bytes",
 	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",

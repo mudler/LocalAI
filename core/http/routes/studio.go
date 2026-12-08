@@ -418,5 +418,6 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/:id/jobs/:job/kill", h.StopJob)
 	e.POST(base+"/:id/compact", h.Compact)
 	e.POST(base+"/:id/clear", h.Clear)
+	e.POST(base+"/:id/addon-actions", h.AnswerAddonAction)
 	e.GET(base+"/:id/events", h.Events)
 }

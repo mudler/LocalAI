@@ -81,6 +81,20 @@ var _ = Describe("verification of an exported bundle", func() {
 		Expect(VerifyDigest(policy, authority, digest, blob)).To(Succeed())
 	})
 
+	It("checks the caller on disposable certificates of the same signer offline", func() {
+		policy.Identity, policy.IdentityRegex, policy.SourceRepository = "", `^builder@example\.invalid$`, callerRepo
+		for _, repo := range []string{callerRepo, otherCaller} {
+			signed, err := authority.BundleFor(hexValue, identity, issuer, repo)
+			Expect(err).NotTo(HaveOccurred())
+			err = VerifyDigest(policy, authority, digest, signed)
+			if repo == callerRepo {
+				Expect(err).NotTo(HaveOccurred())
+			} else {
+				Expect(err).To(MatchError(ErrPolicyRejected))
+			}
+		}
+	})
+
 	It("rejects another identity", func() {
 		policy.Identity = "attacker@example.invalid"
 		Expect(VerifyDigest(policy, authority, digest, blob)).To(MatchError(ErrPolicyRejected))

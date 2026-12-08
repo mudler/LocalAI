@@ -77,8 +77,8 @@
       "add": "Hinzufügen",
       "listLabel": "Immer erlaubte Hosts",
       "remove": "{{host}} entfernen",
-      "empty": "Noch kein Host. Geben Sie einen Hostnamen ein, oder Host:Port, um den Port festzulegen.",
-      "hint": "Nur genaue Namen. Mit :Port erlauben Sie nur einen Port; sonst gelten die Netzwerk-Ports für Befehle.",
+      "empty": "Noch kein Host. Geben Sie einen Hostnamen oder eine IP-Adresse ein, oder fügen Sie :Port an, um den Port festzulegen.",
+      "hint": "Hostnamen, *.domain-Muster, IP-Adressen und Adressbereiche (203.0.113.0/24). Mit :Port legen Sie einen Port fest; schreiben Sie eine IPv6-Adresse vor einem Port in eckige Klammern. Ein aufgeführter Host ist ohne Rückfrage erlaubt, auch in Läufen, die niemand beobachtet.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Geben Sie einen Hostnamen ein.",
@@ -87,6 +87,8 @@
         "port": "\"{{value}}\": Der Port muss zwischen 1 und 65535 liegen; 22 und 25 werden immer abgelehnt.",
         "private": "\"{{value}}\" ist eine private oder lokale Adresse. Schalten Sie zuerst den Schalter für das private Netzwerk ein.",
         "numeric": "\"{{value}}\": Schreiben Sie eine IP-Adresse als vier Dezimalzahlen.",
+        "range": "\"{{value}}\": Die Präfixlänge muss bei IPv4 zwischen 1 und 32 und bei IPv6 zwischen 1 und 128 liegen.",
+        "metadata": "\"{{value}}\" ist eine Cloud-Metadaten-Adresse oder eine unspezifizierte Adresse. Sie kann nie erlaubt werden.",
         "duplicate": "\"{{value}}\" steht schon in der Liste.",
         "full": "Die Liste enthält höchstens {{max}} Hosts."
       }

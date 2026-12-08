@@ -21,7 +21,7 @@ import (
 
 const (
 	defaultNotifications = 50
-	maxNotifications     = notify.MaxPerUser
+	maxNotifications     = notify.MaxListed
 	maxNotificationIDs   = 500
 	heartbeat            = 15 * time.Second
 )
@@ -70,10 +70,10 @@ func notificationOut(n notify.Notification) schema.ChatsNotification {
 
 // List lists the inbox.
 // @Summary List your notifications.
-// @Description The inbox: backend updates, finished operations, and one item for each run of a trigger that finished, failed or needs you. Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.
+// @Description The inbox: backend updates, finished operations, one item for each run of a trigger that finished, failed or needs you, and the notifications of add-ons you allowed (source addon). Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.
 // @Tags notifications
 // @Param unread query bool false "only the unread ones"
-// @Param limit query int false "most items to return (default 50, at most 500)"
+// @Param limit query int false "most items to return (default 50, at most 1500)"
 // @Success 200 {object} schema.ChatsNotificationList "The notifications"
 // @Router /api/notifications [get]
 // @Router /api/chats/notifications [get]

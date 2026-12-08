@@ -372,3 +372,13 @@ func HumanSession(c echo.Context, id string) bool {
 	}
 	return humanSurface(c, settings{mode: auth.AddonModeNamedUser}, a, id)
 }
+
+// OwnerSession is HumanSession for a route that also serves the owner of an
+// instance without accounts: mode is the ownership mode of the deployment.
+func OwnerSession(c echo.Context, mode, id string) bool {
+	a, err := auth.AddonActorForMode(c, mode)
+	if err != nil {
+		return false
+	}
+	return humanSurface(c, settings{mode: mode}, a, id)
+}

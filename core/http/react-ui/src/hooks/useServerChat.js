@@ -10,6 +10,7 @@ import { newOptimistic, adoptedSeq } from '../utils/optimisticSend'
 import { emitSound } from '../utils/soundBus'
 import { rememberIncognitoChat, setIncognitoMarker } from '../utils/incognito'
 import { createTokenBuffer } from '../utils/tokenBuffer'
+import { PROPOSAL_SETTLED } from '../utils/proposalSettled'
 
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
@@ -17,7 +18,7 @@ const EVENT_KINDS = [
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
-  'paused', 'loops', 'cleared', 'goal', 'dock', 'resync',
+  'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync',
 ]
 
 // How long a message that was not sent takes to leave (the fade in chat.css).
@@ -238,6 +239,18 @@ export function useServerChat({ seed = null } = {}) {
     }
   }, [setError, track])
 
+  // A change the chat left waiting was decided in the approval frame: the
+  // server noted it in the chat, so the transcript is read again (not during a
+  // turn, whose own end reads it).
+  useEffect(() => {
+    const on = () => {
+      const id = activeRef.current
+      if (id && !runningRef.current) refreshChat(id)
+    }
+    globalThis.addEventListener?.(PROPOSAL_SETTLED, on)
+    return () => globalThis.removeEventListener?.(PROPOSAL_SETTLED, on)
+  }, [refreshChat])
+
   const refreshDetail = useCallback(async (id) => {
     try {
       const d = await chatsApi.get(id)
@@ -339,6 +352,8 @@ export function useServerChat({ seed = null } = {}) {
         setUsage(u => (u ? { ...u, used: 0 } : u))
         refreshChat(id)
       },
+      // An add-on posted a message, or one of its actions was answered.
+      posted: () => refreshChat(id),
       paused: (e) => setPausedSteps(e.steps || 0),
       // The goal changed, here or in another tab: the chat carries it and the
       // transcript its line.

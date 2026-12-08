@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { Button } from '../ui'
 import { LEVEL_GLYPH, LEVEL_TONE, reasonView } from '../../utils/chatReach'
+import './privacy.css'
 
 // The docs section that says how the level is decided.
 export const REACH_DOCS = 'https://localai.io/features/chats/#where-the-data-of-a-chat-goes'

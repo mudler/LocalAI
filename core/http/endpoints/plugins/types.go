@@ -109,8 +109,15 @@ type MyStateRequest struct {
 	Reenable bool `json:"reenable,omitempty"`
 	// Config replaces the non-sensitive settings of the plugin.
 	Config json.RawMessage `json:"config,omitempty" swaggertype:"object"`
-	// Secrets sets sensitive settings. Not supported yet (422).
+	// Secrets sets sensitive settings, which are sealed and never returned.
+	// An empty value clears one; a key left out keeps its value.
 	Secrets map[string]string `json:"secrets,omitempty"`
+	// Addresses repeats, by MCP server name, the address the caller was
+	// shown. It is required for a server whose scheme or host is new.
+	Addresses map[string]string `json:"addresses,omitempty"`
+	// DryRun stores nothing and returns the state the values would give,
+	// with the address each server would connect to.
+	DryRun bool `json:"dryRun,omitempty"`
 }
 
 // ChatPluginsRequest sets the installs switched off in one chat.

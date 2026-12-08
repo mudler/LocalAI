@@ -1,0 +1,2 @@
+addon__tracker__update-item: confirmed
+{"kind":"applied","tool":"addon__tracker__update-item","applied":{"id":"t2df028cd858e11585979e41c7c04f2fc","addonId":"tracker","resourceId":"r0123456789abcdef0123456789abcde","action":"write","count":1,"undoable":false,"reason":"the add-on keeps no change set for it"},"note":"The person confirmed this change in the web UI. The change was made. It cannot be undone: see the reason. Tell the person plainly what changed and that it cannot be undone."}

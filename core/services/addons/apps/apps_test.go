@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -204,6 +205,29 @@ var _ = Describe("apps list", func() {
 		Expect(list[0].JobsTool).To(BeEmpty())
 		Expect(list[1].JobsTool).To(Equal("job"))
 	})
+	It("offers several delegated agents only to an add-on that declares their feature level", func() {
+		of := func(id string, level uint64, ops ...string) Snapshot {
+			s := snapshot(id, true, "running", nil)
+			s.Receipt.Manifest.FeatureLevel = level
+			s.Receipt.Manifest.Capabilities.HostOperations = &contract.HostOperations{Required: ops}
+			return s
+		}
+		list := Build([]Snapshot{
+			of("a-new", contract.DelegatedAgentsFeatureLevel, contract.AgentRunOp),
+			of("b-old", 0, contract.AgentRunOp),
+			of("c-older", contract.DelegatedAgentsFeatureLevel-1, contract.AgentRunOp),
+			of("d-none", contract.DelegatedAgentsFeatureLevel, contract.ModelChatOp),
+			// tool.call names the agent in every call.
+			of("e-reader", contract.ConversationToolsFeatureLevel, contract.ToolCallOp),
+			of("f-reader", 0, contract.ToolCallOp),
+		}, false)
+		Expect(list[0].SeveralAgents).To(BeTrue())
+		Expect(list[1].SeveralAgents).To(BeFalse())
+		Expect(list[2].SeveralAgents).To(BeFalse())
+		Expect(list[3].SeveralAgents).To(BeFalse())
+		Expect(list[4].SeveralAgents).To(BeTrue())
+		Expect(list[5].SeveralAgents).To(BeFalse())
+	})
 	It("lists the host controls an add-on is entitled to, whatever its ID", func() {
 		bash := contract.ToolDefinition{Name: "bash", Description: "Run.", Kind: contract.ToolKindAction, Shadows: "bash",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"],"additionalProperties":false}`)}
@@ -297,6 +321,15 @@ var _ = Describe("apps list", func() {
 		}
 		Expect(byID["signed"].Admin.Signer).To(Equal("signer@registry.example"))
 		Expect(byID["plain"].Admin.Signer).To(BeEmpty())
+		scoped := from("scoped", packages.PublisherVerification, "ci@example.org")
+		scoped.Receipt.SourceID, scoped.Receipt.SourceURL = catalog.OfficialLibraryID, catalog.OfficialLibraryURL
+		scoped.Receipt.Publisher = &cosignverify.PublisherMatch{ProfileID: "test", Repository: "registry.example/team/build"}
+		snaps := []Snapshot{scoped}
+		admin := Build(snaps, true)[0].Admin
+		Expect(admin.Official).To(BeFalse())
+		Expect(admin.Signer).To(Equal("ci@example.org"))
+		Expect(BuildInstalled(snaps)[0].Signer).To(Equal(admin.Signer))
+		Expect(Build(snaps, false)[0].Admin).To(BeNil())
 		raw, err := json.Marshal(byID["plain"])
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(raw)).NotTo(ContainSubstring("signer"))

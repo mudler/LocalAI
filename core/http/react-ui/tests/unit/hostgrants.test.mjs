@@ -282,3 +282,12 @@ test('hostgrants: a preview lists the registry hosts the add-on asks to set cred
   assert.deepEqual(normalizePreview({ ...PREVIEW, credentialHosts: ['registry.example', 7] }).credentialHosts, ['registry.example'])
   assert.deepEqual(normalizePreview(PREVIEW).credentialHosts, [])
 })
+
+test('fixed library sources need explicit approval and an unlocked preview', () => {
+  const sources = [{ id: 'models', kind: 'model', policy: { issuer: 'fixture' } }]
+  const preview = normalizePreview({ ...PREVIEW, librarySources: sources })
+  assert.deepEqual(preview.librarySources, sources)
+  assert.equal(approvalBody(preview, [], {}).approve.approveLibrarySources, undefined)
+  assert.equal(approvalBody(preview, [], { approveLibrarySources: true }).approve.approveLibrarySources, true)
+  assert.equal(approvalBody({ ...preview, locked: true }, [], { approveLibrarySources: true }).approve.approveLibrarySources, undefined)
+})

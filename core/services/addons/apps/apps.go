@@ -309,6 +309,10 @@ type App struct {
 	// delegate to the add-on; the list says that it asks, never that it holds
 	// a grant.
 	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
+	// SeveralAgents says that the add-on asks for agent.run or tool.call and
+	// declares contract.DelegatedAgentsFeatureLevel, so a person may delegate
+	// more than one agent to it.
+	SeveralAgents bool `json:"severalAgents,omitempty"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
@@ -508,6 +512,8 @@ func build(s Snapshot, admin bool) App {
 			}
 		}
 	}
+	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
+	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
 	}
@@ -550,7 +556,8 @@ func build(s Snapshot, admin bool) App {
 	if admin {
 		a.Admin = &AdminView{CanStart: !s.Enabled && !s.Unavailable, HostOperations: s.HostOperations, CanStop: s.Enabled && !s.Required, Required: s.Required, ManagementURL: "/app/addons?manage=" + url.QueryEscape(id),
 			SourceID: s.Receipt.SourceID, Official: catalog.IsOfficialPackage(s.Receipt.SourceID, s.Receipt.SourceURL, s.Receipt.Verification)}
-		if s.Receipt.Verification == "sha256+sigstore" && !a.Admin.Official {
+		if !a.Admin.Official && (s.Receipt.Verification == "sha256+sigstore" ||
+			s.Receipt.Verification == packages.PublisherVerification && s.Receipt.Publisher != nil) {
 			a.Admin.Signer = s.Receipt.Signer
 		}
 	}

@@ -78,8 +78,8 @@
       "add": "Add",
       "listLabel": "Always allowed hosts",
       "remove": "Remove {{host}}",
-      "empty": "No host yet. Write a host name, or host:port to pin the port.",
-      "hint": "Exact names only. Add :port to allow one port; otherwise the network ports of commands apply.",
+      "empty": "No host yet. Write a host name or an IP address, or add :port to pin the port.",
+      "hint": "Host names, *.domain patterns, IP addresses and address ranges (203.0.113.0/24). Add :port to pin one port; write an IPv6 address in brackets before a port. A listed host is allowed with no question, also in runs nobody watches.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Write a host name.",
@@ -88,6 +88,8 @@
         "port": "\"{{value}}\": the port must be 1 to 65535, and 22 and 25 are always refused.",
         "private": "\"{{value}}\" is a private or local address. Turn on the private network switch first.",
         "numeric": "\"{{value}}\": write an IP address as four decimal numbers.",
+        "range": "\"{{value}}\": the prefix length must be 1 to 32 for IPv4 and 1 to 128 for IPv6.",
+        "metadata": "\"{{value}}\" is a cloud metadata or unspecified address. It can never be allowed.",
         "duplicate": "\"{{value}}\" is already on the list.",
         "full": "The list holds at most {{max}} hosts."
       }

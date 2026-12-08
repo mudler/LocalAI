@@ -685,7 +685,7 @@
       "rowOff": "꺼짐: 관리자가 네트워크 접근을 허용하지 않았습니다.",
       "runner": "명령을 실행하는 애드온"
     },
-    "allowedHostsOff": "네트워크가 켜져 있을 때 적용됩니다.",
+    "allowedHostsOff": "이 채팅에서 네트워크를 끄지 않는 한 묻지 않고 허용됩니다.",
     "allowedHostsNote": "관리자가 추가한 도메인: {{count}}개.",
     "customDomains": "사용자 지정은 패키지 레지스트리와 관리자가 정한 다음 도메인에 연결됩니다:",
     "denyDestination": "이 채팅에서 {{host}} 차단",
@@ -745,7 +745,8 @@
     "source": {
       "trigger": "트리거",
       "connector": "커넥터",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "애드온: {{name}}"
     },
     "itemUnread": "{{title}}, 읽지 않음",
     "arrived": "새 알림: {{title}}",

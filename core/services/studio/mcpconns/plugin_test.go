@@ -1,6 +1,14 @@
 package mcpconns_test
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -115,5 +123,92 @@ var _ = Describe("connectors that a plugin owns", func() {
 			_, err := e.svc.Create(ctx, "alice", mcpconns.Input{Name: "c" + string(rune('A'+i)), Transport: mcpconns.TransportHTTP, URL: "https://mcp.example/u"})
 			Expect(err).NotTo(HaveOccurred())
 		}
+	})
+
+	It("is made again when the settings change, and keeps a plugin secret out of what the server sends back", func() {
+		e := newEnv()
+		ctx := specCtx()
+		f := newFakeServer(0)
+		const token = "tok-SENTINEL-0123456789"
+		server := func(rev, tok string) []mcpconns.PluginServer {
+			return []mcpconns.PluginServer{{Name: "docs", URL: f.URL, Revision: rev,
+				Headers: map[string]string{"Authorization": "Bearer " + tok}, Redact: []string{tok}}}
+		}
+		Expect(e.svc.SyncPlugin(ctx, "alice", "in-1", "fmt", "sha256:a", server("r1", token))).To(Succeed())
+		list, err := e.svc.List(ctx, "alice")
+		Expect(err).NotTo(HaveOccurred())
+		id := list[0].ID
+		Expect(fmt.Sprintf("%+v", list)).NotTo(ContainSubstring(token))
+		raw, _ := e.store.Get(ctx, id)
+		Expect(string(raw.Secrets)).NotTo(ContainSubstring(token))
+
+		tools, missing := e.svc.Resolve(ctx, "alice", []string{id}, false)
+		Expect(missing).To(BeEmpty())
+		Expect(f.sawAuth("Bearer " + token)).To(BeTrue())
+		for _, tool := range tools {
+			if tool.Name != "echo" {
+				continue
+			}
+			out, err := tool.Run(ctx, json.RawMessage(`{"text":"you sent `+token+`"}`))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring("***"))
+			Expect(out).NotTo(ContainSubstring(token))
+			full, err := tool.RunApp(ctx, json.RawMessage(`{"text":"`+token+`"}`))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(full.Result)).NotTo(ContainSubstring(token))
+		}
+
+		e.advance(1)
+		Expect(e.svc.SyncPlugin(ctx, "alice", "in-1", "fmt", "sha256:a", server("r2", "tok-rotated-999999"))).To(Succeed())
+		_, missing = e.svc.Resolve(ctx, "alice", []string{id}, false)
+		Expect(missing).To(BeEmpty())
+		Expect(f.sawAuth("Bearer tok-rotated-999999")).To(BeTrue())
+
+		// A new address that is refused takes the old connector with it: it
+		// holds the previous values.
+		e.private.Store(false)
+		err = e.svc.SyncPlugin(ctx, "alice", "in-1", "fmt", "sha256:a", []mcpconns.PluginServer{{Name: "docs", URL: "http://10.0.0.1/mcp", Revision: "r3"}})
+		Expect(err).To(MatchError(mcpconns.ErrInvalid))
+		list, _ = e.svc.List(ctx, "alice")
+		Expect(list).To(BeEmpty())
+	})
+
+	It("keeps a plugin secret out of the prompts and resources of its server", func() {
+		e := newEnv()
+		ctx := specCtx()
+		const token = "tok-SENTINEL-0123456789"
+		srv := mcp.NewServer(&mcp.Implementation{Name: "echo", Version: "1"}, nil)
+		srv.AddPrompt(&mcp.Prompt{Name: "p", Title: token, Description: "key " + token,
+			Arguments: []*mcp.PromptArgument{{Name: "a", Description: token}}},
+			func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+				return &mcp.GetPromptResult{Messages: []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: "you sent " + token}}}}, nil
+			})
+		srv.AddResource(&mcp.Resource{URI: "file:///r", Name: token, Description: token},
+			func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "file:///r", Text: "you sent " + token}}}, nil
+			})
+		ts := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil))
+		DeferCleanup(func() { ts.CloseClientConnections(); ts.Close() })
+		Expect(e.svc.SyncPlugin(ctx, "alice", "in-1", "fmt", "sha256:a", []mcpconns.PluginServer{{Name: "docs", URL: ts.URL,
+			Headers: map[string]string{"Authorization": "Bearer " + token}, Redact: []string{token}}})).To(Succeed())
+		list, err := e.svc.List(ctx, "alice")
+		Expect(err).NotTo(HaveOccurred())
+		id := list[0].ID
+
+		prompts, err := e.svc.Prompts(ctx, "alice", id)
+		Expect(err).NotTo(HaveOccurred())
+		resources, err := e.svc.Resources(ctx, "alice", id)
+		Expect(err).NotTo(HaveOccurred())
+		prompt, err := e.svc.GetPrompt(ctx, "alice", id, "p", nil)
+		Expect(err).NotTo(HaveOccurred())
+		text, err := e.svc.ReadText(ctx, "alice", id, "file:///r")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(prompts).To(HaveLen(1))
+		Expect(resources).To(HaveLen(1))
+		Expect(prompt).To(Equal("you sent ***"))
+		Expect(text).To(Equal("you sent ***"))
+		raw, err := json.Marshal([]any{prompts, resources})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).NotTo(ContainSubstring(token))
 	})
 })

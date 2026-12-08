@@ -331,10 +331,10 @@ export const FIELDS = [
     desc: 'Exact host names added to the package registries list, comma separated, for example an internal mirror. They count as registries, so they need a chat on the Custom choice (HTTPS only), and chats see them in their Custom list. To allow a host for any request, use Always allowed hosts. No patterns.',
     placeholder: 'pypi.mirror.example.org', default: '', apply: 'live' },
   { key: 'chats_egress_allowed_destinations', group: 'tools', kind: 'text', label: 'Allowed destinations',
-    desc: 'Enter each exact domain name followed by a colon and a TCP port from 1 to 65535. Separate entries with commas. Use the ASCII form (punycode) for international names. Each entry lets this provider connect through the proxy to that host and port, not just a particular operation. Leave empty to keep the usual network rules.',
-    placeholder: 'git.example.org:22, api.example.org:8443', default: '', apply: 'live' },
+    desc: 'Enter each exact domain name or public IP address followed by a colon and a TCP port from 1 to 65535 (an IPv6 address goes in brackets: [2001:db8::7]:22). Separate entries with commas. Use the ASCII form (punycode) for international names. Each entry lets this provider connect through the proxy to that host and port, not just a particular operation, with no question asked, in any chat or run. Private addresses are never granted here. Leave empty to keep the usual network rules.',
+    placeholder: 'git.example.org:22, 203.0.113.7:8443', default: '', apply: 'live' },
   { key: 'chats_egress_allowed_hosts', group: 'tools', was: 'chats', kind: 'hosts', max: 64, label: 'Always allowed hosts',
-    desc: 'Exact hosts, *.domain (descendants only, not the apex), or * (public destinations only), optionally with :port. Wildcards obey the network ceiling, allowed ports and private-address guard even when private access is enabled. Extra package registries still require exact names. Chats on the Custom choice see this list. The owner validates every change.',
+    desc: 'Exact hosts, IP addresses, address ranges such as 203.0.113.0/24, *.domain (descendants only, not the apex), or * (public destinations only), optionally with :port. A listed host is allowed with no question, also in runs nobody watches. A range matches connections made to an IP address, not names that resolve into it. Wildcards obey the network ceiling, allowed ports and private-address guard even when private access is enabled. Extra package registries still require exact names. Chats on the Custom choice see this list. The owner validates every change.',
     placeholder: 'api.example.org', default: '', apply: 'live' },
   // The step limit of a chat turn (core/config/runtime_settings_registry.go;
   // read when a turn starts, so live). A model's agent.max_iterations wins.
@@ -365,6 +365,20 @@ export const FIELDS = [
   { key: 'chats_trigger_max_daily_cap', group: 'tools', was: 'chats', kind: 'int', label: 'Highest daily limit of a trigger',
     desc: 'The most runs a day that one trigger may be set to (1 to 1000). A trigger set higher runs at this limit.',
     placeholder: '1000', default: 1000, min: 1, max: 1000, apply: 'live' },
+  // The agent runs of add-ons (core/config/runtime_settings_registry.go; read
+  // at each start, so live).
+  { key: 'chats_addon_runs_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs per hour',
+    desc: 'How many runs of your agents one add-on may start in an hour for one person who lets it (1 to 1000). All the agents that the person lets the add-on run share this limit.',
+    placeholder: '120', default: 120, min: 1, max: 1000, apply: 'live' },
+  { key: 'chats_addon_runs_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs at once',
+    desc: 'How many of those runs may be going at the same time (1 to 32). A further start is refused until one ends.',
+    placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
+  { key: 'chats_addon_tool_calls_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls per hour',
+    desc: 'How many reading tools one add-on may call directly in an hour for one person who lets it (1 to 10000).',
+    placeholder: '600', default: 600, min: 1, max: 10000, apply: 'live' },
+  { key: 'chats_addon_tool_calls_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls at once',
+    desc: 'How many of those calls may be going at the same time (1 to 32). A further call is refused until one ends.',
+    placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
   // The approvals of the automations (core/config/runtime_settings_registry.go;
   // read before each step of a run, so live).
   { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',

@@ -205,5 +205,6 @@
   "reminder.unchanged": "Non ho potuto cambiare questo promemoria. Cambialo dalla pagina della sorveglianza.",
   "addon_action.hint": "Rispondi con una di queste parole: {words}.",
   "addon_action.sent": "Ricevuto: {label}.",
+  "addon_post.from": "Dall'add-on {name}:",
   "addon_action.gone": "Questa azione non è più disponibile."
 }

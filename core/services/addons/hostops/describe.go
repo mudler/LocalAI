@@ -64,12 +64,16 @@ var descriptions = map[string]description{
 	"events.emit":            {"Report changes", "Tell your watches when something in the add-on is added, changed or removed.", RiskRead},
 	"events.subscribe":       {"React to events", "Receive the events of other add-ons that it subscribes to, with the data of each event.", RiskRead},
 	"client.list":            {"List paired clients", "List the names of the paired clients that may use this add-on.", RiskRead},
-	"delegation.get":         {"See your choices", "See which connection and model you chose for the add-on.", RiskRead},
+	"delegation.get":         {"See your choices", "See which connection, model and agents you chose for the add-on, and the names of the tools you ticked.", RiskRead},
 	"connector.notify":       {"Message you", "Send you messages, with buttons, on the connection you choose for the add-on, also when you are not using it.", RiskNetwork},
 	"connector.actions":      {"Read your answers", "Read which button of its messages you or an allowed sender tapped.", RiskRead},
 	"model.chat":             {"Use your model", "Run the model you choose for the add-on, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
-	"agent.run":              {"Run your agent", "Run the saved agent you choose for the add-on, with only the tools you allow, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
+	"agent.run":              {"Run your agent", "Run the saved agents you choose for the add-on, with only the tools you allow, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
 	"agent.result":           {"Read your agent's runs", "Read the state and the reply of the agent runs that the add-on started.", RiskRead},
+	"conversation.get":       {"Know where you use it", "When you use one of its tools in a conversation, get a reference that lets it post back there later. The reference says nothing about the conversation.", RiskRead},
+	"conversation.post":      {"Post into your conversations", "Write messages into the conversations in which you used it, if you allow it, also on the connection they are on. It cannot read them.", RiskChangesData},
+	"inbox.post":             {"Notify you in LocalAI", "Add notifications to your LocalAI inbox, if you allow it, also when you are not using it. Browsers where you turned notifications on get them too.", RiskChangesData},
+	"tool.call":              {"Read with your tools", "Run the reading tools you tick for your agents, without the model, and see what they return, also when you are not using it. It never runs a tool that writes, sends or spends.", RiskRead},
 }
 
 // DescribeOperation gives the short title, one plain sentence and the risk word of a

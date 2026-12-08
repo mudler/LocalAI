@@ -14,7 +14,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  min-height: var(--ctl-h);
+  min-height: 32px;
   padding: 0 var(--sp-2);
   border-radius: var(--r-md);
   color: var(--dk-muted);
@@ -33,7 +33,7 @@
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
-  height: var(--ctl-h);
+  height: 32px;
   padding: 0 var(--sp-3);
   border: 1px solid var(--dk-edge);
   border-radius: var(--r-md);
@@ -55,23 +55,28 @@
   font: 500 var(--fs-meta) / var(--lh-meta) var(--font-mono);
 }
 
+/* A row of the list: the height, the gap and the icon column of the entries
+   under it. */
 .admin-nav__title {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  margin: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-1);
+  gap: var(--spacing-sm);
+  height: 32px;
+  margin: 0 var(--spacing-sm) 2px;
+  padding: 0 var(--spacing-sm);
   color: var(--dk-text);
   font-size: var(--fs-body);
   font-weight: 600;
 }
+.admin-nav__title > .lai-icon { width: 20px; height: 20px; font-size: 1rem; flex: none; }
 .admin-group[data-divider="true"],
-.admin-group--external { margin-top: var(--sp-2); border-top: 1px solid var(--color-border-divider); }
+.admin-group--external { margin-top: var(--sp-2); padding-top: 2px; border-top: 1px solid var(--color-border-divider); }
 .admin-group--external .nav-item { color: var(--dk-muted); font-size: var(--fs-small); }
 .admin-group[data-open="false"] .sidebar-section-items { display: none; }
 .admin-group .sidebar-section-toggle:disabled { cursor: default; }
 .admin-group .sidebar-section-toggle .admin-badge { margin-left: auto; margin-right: var(--sp-2); }
-.admin-group .sidebar-section-title { padding-top: var(--sp-3); }
+/* Every heading takes the space of the main sidebar's, a folding one too. */
+.admin-group .sidebar-section-title { height: 34px; padding-block: var(--sp-3) var(--sp-1); line-height: 18px; }
 
 /* The count at the end of an item. Colour backs the number, never replaces it. */
 .admin-badge { margin-left: auto; }
@@ -84,6 +89,9 @@
 @media (max-width: 639px) {
   .admin-search__key { display: none; }
 }
+@media (max-width: 1023px) {
+  .admin-back, .admin-nav__title { min-height: 44px; }
+}
 
 /* The icon rail has no heading or label column, so a folded group opens in
    full: its pages are icons like the others. */
@@ -93,7 +101,7 @@
   .sidebar.collapsed .admin-search__label,
   .sidebar.collapsed .admin-search__key,
   .sidebar.collapsed .admin-nav__title .nav-label { display: none; }
-  .sidebar.collapsed .admin-nav__title { justify-content: center; padding-inline: 0; }
+  .sidebar.collapsed .admin-nav__title { justify-content: center; margin-inline: 0; padding-inline: 0; }
   .sidebar.collapsed .admin-search-row { padding-inline: var(--sp-2); }
   .sidebar.collapsed .admin-back { justify-content: center; }
   .sidebar.collapsed .admin-group { border-top: 0; }
@@ -104,7 +112,7 @@
   .sidebar:not(.open) .admin-search__label,
   .sidebar:not(.open) .admin-search__key,
   .sidebar:not(.open) .admin-nav__title .nav-label { display: none; }
-  .sidebar:not(.open) .admin-nav__title { justify-content: center; padding-inline: 0; }
+  .sidebar:not(.open) .admin-nav__title { justify-content: center; margin-inline: 0; padding-inline: 0; }
   .sidebar:not(.open) .admin-back { justify-content: center; }
   .sidebar:not(.open) .admin-group { border-top: 0; }
 }

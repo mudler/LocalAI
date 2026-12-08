@@ -793,7 +793,7 @@ type ChatsPendingEdit struct {
 type ChatsMessage struct {
 	Seq  int64  `json:"seq"`
 	Turn int    `json:"turn"`
-	Role string `json:"role"` // user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread or hostnote
+	Role string `json:"role"` // user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread, hostnote or addon
 	// Text is what was written. For a user line it is the text you typed:
 	// the files you attached are in Attachments.
 	Text string `json:"text"`
@@ -839,7 +839,34 @@ type ChatsMessage struct {
 	// about a message of a messaging connection. Text is the sentence the
 	// sender was told, when there was one.
 	HostNote *ChatsHostNote `json:"host_note,omitempty"`
-	At       time.Time      `json:"at"`
+	// Addon is set on an addon line: a message that an add-on posted into the
+	// chat (conversation.post). Text is its words. They are not yours and the
+	// model reads them as data.
+	Addon *ChatsAddonMessage `json:"addon,omitempty"`
+	At    time.Time          `json:"at"`
+}
+
+// ChatsAddonMessage says which add-on posted a line and what it offers to
+// answer with.
+type ChatsAddonMessage struct {
+	// ID is the add-on.
+	ID      string             `json:"id" example:"notes"`
+	Actions []ChatsAddonButton `json:"actions,omitempty"`
+	// Open says that an action can still be chosen. Answered is the token of
+	// the chosen one. With neither, the actions have ended.
+	Open     bool   `json:"open,omitempty"`
+	Answered string `json:"answered,omitempty"`
+}
+
+// ChatsAddonButton is one action of an add-on message.
+type ChatsAddonButton struct {
+	Token string `json:"token"`
+	Label string `json:"label" example:"Approve"`
+}
+
+// ChatsAddonAnswer chooses an action of an add-on message.
+type ChatsAddonAnswer struct {
+	Token string `json:"token"`
 }
 
 // ChatsSender is who wrote a message that came from a messaging connection.
@@ -1691,7 +1718,9 @@ type ChatsBuiltinToolList struct {
 
 // ChatsNotification is one item of the inbox. Kind is run_ended, run_failed or
 // needs_attention; Status is ok or failed. Source is what sent it: trigger,
-// connector or system (empty on items stored before sources existed). Link is
+// connector, system or addon (empty on items stored before sources existed). An
+// addon item has Params {addon, name}, the add-on as the server knows it, and a
+// Link, when it has one, to a page of that add-on. Link is
 // the in-app path that opens what it is about. Code and Params are set on the
 // items that the UI words itself, in the language of the person (the update
 // digest and the results of automatic updates, for example): Code names the
@@ -3565,9 +3594,9 @@ type ChatsEgress struct {
 	// the add-on declares. Set with addon.
 	Network    *ChatsEgressNetwork   `json:"network,omitempty"`
 	Registries []ChatsEgressRegistry `json:"registries"`
-	// AllowedHosts is the administrator's always-allowed list (host or
-	// host:port), read only here: it applies when the effective preset is
-	// registries or all.
+	// AllowedHosts is the administrator's always-allowed list (a host, an IP
+	// address or an address range, with an optional :port), read only here:
+	// it applies in every chat unless the person switched the network off.
 	AllowedHosts        []string          `json:"allowed_hosts"`
 	AllowedDestinations []string          `json:"allowed_destinations,omitempty"`
 	Rules               []ChatsEgressRule `json:"rules"`

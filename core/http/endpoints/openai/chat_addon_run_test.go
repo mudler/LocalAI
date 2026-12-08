@@ -74,7 +74,7 @@ var _ = Describe("ChatEndpoint for the turns of an add-on's agent run", func() {
 		ag, err := agents.NewJSON(GinkgoT().TempDir())
 		Expect(err).NotTo(HaveOccurred())
 		r.svc, err = studio.New(studio.Deps{Store: st, Agents: ag, Provider: p, StateDir: GinkgoT().TempDir(),
-			AddonRunPolicy: func(_ context.Context, o, id string) (studio.AddonRunPolicy, bool, error) {
+			AddonRunPolicy: func(_ context.Context, o, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				if o != owner || id != dlg {
 					return studio.AddonRunPolicy{}, false, nil
 				}

@@ -251,6 +251,12 @@ decides the level (`GET /api/chats/{id}/reach`, and
 `GET /api/chats/draft/reach` for a new chat) and reads it again when the
 model, the tools or the network of the chat change.
 
+Home shows the same shield under its message box, for the chat that your next
+message creates. For a new chat the page also counts two choices that the
+server does not know yet: a network that you picked for commands, and the
+tools that the project attaches. Dictation and Live send audio to their own
+models, which the shield does not rate.
+
 | Level | When |
 |---|---|
 | **Local only** (shield with a tick) | Every model a turn can reach runs on a backend of this instance or of its cluster, and nothing that is on in the chat is known to send data outside. |

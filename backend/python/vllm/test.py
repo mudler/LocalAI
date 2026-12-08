@@ -693,7 +693,11 @@ class TestReasoningSplit(unittest.TestCase):
         self.assertEqual(r, "reasoned")
         self.assertEqual(c, "")
 
-    def test_unknown_token_layout_keeps_previous_behaviour(self):
+    def test_no_token_pair_keeps_parser_verdict(self):
+        """Engine parsers expose no token pair and return content=None when the
+        completion was all reasoning. Re-emitting the raw text as content puts
+        the framing tokens on the wire when the request ends on finish=length.
+        """
         class _Bare:
             pass
         import sys, os
@@ -703,7 +707,20 @@ class TestReasoningSplit(unittest.TestCase):
             _Bare(), "raw", "prompt", "raw", None,
         )
         self.assertEqual(r, "raw")
-        self.assertEqual(c, "raw")
+        self.assertEqual(c, "")
+
+    def test_no_token_pair_keeps_parser_content(self):
+        """With a token pair absent, a parsed answer is still returned as is."""
+        class _Bare:
+            pass
+        import sys, os
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from backend import BackendServicer
+        r, c = BackendServicer._split_reasoning(
+            _Bare(), "<|message_model|>answer", "prompt", "thinking", "answer",
+        )
+        self.assertEqual(r, "thinking")
+        self.assertEqual(c, "answer")
 
 
 class TestReasoningParserConstruction(unittest.TestCase):
@@ -747,6 +764,46 @@ class TestReasoningParserConstruction(unittest.TestCase):
         self.assertIsInstance(
             s._new_reasoning_parser({"enable_thinking": False}), _Old,
         )
+
+
+class TestRequestPriority(unittest.TestCase):
+    """PredictOptions.Priority reaches engine.generate(). LocalAI serves the
+    higher class first, vLLM the lowest value."""
+
+    def _engine_priority(self, request_priority, priority_scheduling=None):
+        import sys, os
+        from types import SimpleNamespace
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from backend import BackendServicer
+        servicer = BackendServicer()
+        if priority_scheduling is not None:
+            servicer.priority_scheduling = priority_scheduling
+        servicer.tokenizer = None
+        servicer.tool_parser_cls = None
+        servicer.reasoning_parser_cls = None
+        servicer.stream_parser_cls = None
+        generate = TestStreamingToolParser._make_generate(["ok"])
+        seen = {}
+
+        def record(*args, **kwargs):
+            seen.update(kwargs)
+            return generate()
+
+        servicer.llm = SimpleNamespace(generate=record)
+        TestStreamingToolParser._collect(
+            servicer, backend_pb2.PredictOptions(Prompt="x", Priority=request_priority))
+        return seen["priority"]
+
+    def test_sign_is_flipped_under_priority_scheduling(self):
+        for request_priority, expected in ((1, -1), (0, 0), (-1, 1)):
+            with self.subTest(priority=request_priority):
+                self.assertEqual(self._engine_priority(request_priority, True), expected)
+
+    def test_other_policies_get_zero(self):
+        self.assertEqual(self._engine_priority(1, False), 0)
+
+    def test_unloaded_servicer_gets_zero(self):
+        self.assertEqual(self._engine_priority(1), 0)
 
 
 class TestStreamingReasoningSplit(unittest.TestCase):

@@ -124,3 +124,17 @@ var _ = Describe("the refusal of an unacknowledged unsigned file", func() {
 		Expect(typed.Status).To(Equal(403))
 	})
 })
+
+var _ = Describe("publisher refusal after approval", func() {
+	It("forwards only a known code and local message", func() {
+		const code = "publisher_repository_scope"
+		err := fmt.Errorf("raw verifier detail: %w", &addons.FailureCause{Code: code})
+		var typed *gateway.HostGrantsError
+		Expect(errors.As(typeApprovalError(err), &typed)).To(BeTrue())
+		Expect(typed.Type).To(Equal(code))
+		Expect(typed.Status).To(Equal(403))
+		Expect(typed.Message).To(Equal("Repository is not in this publisher’s list."))
+		Expect(gateway.IsOperationCause(code)).To(BeTrue())
+		Expect(gateway.IsOperationCause("publisher_arbitrary")).To(BeFalse())
+	})
+})

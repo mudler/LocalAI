@@ -258,8 +258,7 @@ them as `tool_outcomes`. They reset when the server restarts.
 ### Confirming a held write in the chat
 
 A write tool waits for a person when the write mode of its connection is **ask first**.
-In the web UI the owner confirms it on the Add-ons page, or right from the web chat that
-made the call: the card of the held change has a **Review and confirm** button that opens
+In the web UI the owner confirms it in the inbox or on the Add-ons page, which both list every change that waits for them (`GET /api/addons/proposals?state=pending`, read again when the tab is shown, every minute, and when a change is decided), each with a **Review and confirm** button; each waiting change also counts in the badge of the inbox entry. Or right from the web chat that made the call: the card of the held change has a **Review and confirm** button that opens
 the host approval of that proposal (see [Changes that wait in a web
 chat]({{% relref "/features/chats-and-agents/chats-tools#changes-that-wait-in-a-web-chat" %}})). In a messaging chat the host
 now asks in the chat itself, when the bot has `proposals.confirm` enabled and at least one
@@ -301,8 +300,11 @@ err)` from its runtime (the 400 answer carries the `X-Addon-Upstream-Status` and
 sentence must hold no token and no text the service sent back.
 
 A write that waits for a person (the write mode of the connection is **propose**, or the
-tool always asks) says so in one sentence. In the web UI the user confirms or cancels it
-on the Add-ons page. In a messaging chat the model tells the sender that the change waits
+tool always asks) comes back to the chat as a `proposal` document: the reference of the
+stored proposal and a `note` that says nothing changed and who can confirm it. The sample
+of the effects stays with the proposal, so the document fits what the chat stores of a
+tool's output and the web chat can draw the card of the held change from it. In the web UI
+the user confirms or cancels it with the **Review and confirm** button on that card. A plain write confirmed there (a tool without chat outputs) is noted in the chat that made the call as an `applied` document with the same operation ID (`NoteApplied`, best effort: a failed note never changes the receipt), so the card draws it as made and the next turn tells the model; a tool with chat outputs keeps its own delivery. In a messaging chat the model tells the sender that the change waits
 for the owner, who confirms it in the web UI: a chat turn never confirms a change.
 
 ### Tools that replace a built-in tool

@@ -351,12 +351,24 @@ var flags = []es.Flag{
 	{
 		Key: "moe_cache_cpu_share", Target: es.TargetOption, Path: "options", Option: "moe_cache_cpu_share",
 		CLI: []string{"--moe-cache-cpu-share"}, Type: es.TypeFloat, Min: es.F64(0), Max: es.F64(1), Default: "0", Group: GroupAdvanced,
-		Doc: "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
+		Doc: "With the MoE expert cache: once the cache is full, the share of cache misses the CPU computes instead of copying the experts to the GPU. " +
+			"It can help when the CPU reads the experts in system memory faster than the GPU gets them, for example with fast RAM, PCIe 4, or experts that are not pinned. " +
+			"Not verified together with the host tier (moe_cache_host_mib).",
 	},
 	{
 		Key: "moe_cache_host_mib", Target: es.TargetOption, Path: "options", Option: "moe_cache_host_mib",
-		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeInt, Min: es.F64(0), Default: "0", Group: GroupAdvanced,
-		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeString, Min: es.F64(0), Default: "auto", Group: GroupAdvanced,
+		Named: []es.Named{{Value: "0", Word: "off"}},
+		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. " +
+			"Left unset, disk streaming sizes it by itself. " +
+			"The backend ignores a number here when there is no GPU expert cache and the memory fit is off.",
+	},
+	{
+		Key: "no_host", Target: es.TargetOption, Path: "options", Option: "no_host",
+		CLI: []string{"--no-host"}, Type: es.TypeBool, Default: "off", Group: GroupAdvanced,
+		BareOption: true,
+		Doc: "Keep the weights in pageable memory instead of the pinned host buffer of the GPU. " +
+			"Disk streaming sets it by itself when it reads the experts from the SSD, whatever is set here.",
 	},
 	{
 		Key: "lazy_mode", Target: es.TargetOption, Path: "options", Option: "lazy_mode",

@@ -29,6 +29,10 @@ type fakeRunner struct {
 	// hold, when set, keeps the next count waiting after it counted: the
 	// count is sent on entered and returned when release closes.
 	hold *countHold
+	// toolsStuck, when set, keeps Tools waiting whatever its context says,
+	// as a connect to an MCP server does.
+	toolsStuck chan struct{}
+	toolsReads int
 }
 
 type countHold struct {
@@ -51,7 +55,7 @@ func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (s
 	r.starts = append(r.starts, in)
 	r.owners = append(r.owners, owner)
 	id := fmt.Sprintf("run-%d", len(r.starts))
-	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{Running: true}}
+	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{AgentID: in.AgentID, Running: true}}
 	return id, nil
 }
 
@@ -91,10 +95,30 @@ func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error)
 }
 
 func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool) {
-	if agentID == "ag1" {
+	switch agentID {
+	case "ag1":
 		return "Researcher", true
+	case "ag2":
+		return "Writer", true
 	}
 	return "", false
+}
+
+func (r *fakeRunner) Tools(_ context.Context, _, _, agentID string) ([]contract.DelegationTool, error) {
+	r.mu.Lock()
+	r.toolsReads++
+	stuck := r.toolsStuck
+	r.mu.Unlock()
+	if stuck != nil {
+		<-stuck
+	}
+	switch agentID {
+	case "ag1":
+		return []contract.DelegationTool{{Name: "search", Source: contract.ToolSourceMCP, Server: "crm"}, {Name: "web_search", Source: contract.ToolSourceHost}}, nil
+	case "ag2":
+		return nil, nil
+	}
+	return nil, errors.New("the tools cannot be read")
 }
 
 func (r *fakeRunner) end(run, delegation string, st AgentRunState) {
@@ -130,6 +154,182 @@ var _ = Describe("agent.run and agent.result", func() {
 		ExpectWithOffset(1, json.Unmarshal(out.Result, &r)).To(Succeed())
 		return r
 	}
+
+	Describe("with several delegated agents", func() {
+		var id string
+		BeforeEach(func() {
+			id = f.delegate("ann", "notes", "", "")
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "ag1"}, {Agent: "ag2"}, {Agent: "deleted"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+		})
+		start := func(op string, args map[string]any) (int, contract.HostResponse) {
+			args["delegation"], args["input"] = id, "x"
+			return f.call("notes", op, contract.AgentRunOp, args)
+		}
+
+		It("lists them by ID and name, and nothing else", func() {
+			f.live("notes", "g", "ann")
+			code, out := f.call("notes", "g", contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var view map[string]json.RawMessage
+			Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+			Expect(string(view["agents"])).To(MatchJSON(`[{"id":"ag1","name":"Researcher","tools":null},{"id":"ag2","name":"Writer","tools":null}]`))
+			Expect(string(view["agent"])).To(MatchJSON(`{"name":"Researcher","tools":0}`))
+		})
+
+		It("lists the tools of each only after the person agreed, as names and sources", func() {
+			get := func(op string) []map[string]json.RawMessage {
+				f.live("notes", op, "ann")
+				code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+				Expect(code).To(Equal(http.StatusOK), "%+v", out)
+				var view struct {
+					Agents []map[string]json.RawMessage `json:"agents"`
+				}
+				Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+				return view.Agents
+			}
+			for _, a := range get("before") {
+				Expect(string(a["tools"])).To(Equal("null"), "a choice saved before says nothing")
+			}
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "ag1"}, {Agent: "ag2"}}, time.Now(), delegations.ShowToolNames())
+			Expect(err).NotTo(HaveOccurred())
+			agents := get("after")
+			Expect(string(agents[0]["tools"])).To(MatchJSON(`[{"name":"search","source":"mcp","server":"crm"},{"name":"web_search","source":"host"}]`))
+			Expect(string(agents[1]["tools"])).To(MatchJSON(`[]`), "no tool is not the same as unknown")
+			Expect(agents[0]).To(HaveLen(3), "id, name and tools only")
+		})
+
+		It("runs the one that is named, and names it in the result", func() {
+			code, out := start("a", map[string]any{"agentId": "ag2"})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(result(out).Agent).To(Equal("Writer"))
+			Expect(fr.starts).To(HaveLen(1))
+			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+			code, out = f.call("notes", "r", contract.AgentResultOp, map[string]any{"delegation": id, "run": "run-1"})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(result(out).Agent).To(Equal("Writer"))
+		})
+
+		It("asks for a name when none is given, and starts nothing", func() {
+			code, out := start("a", map[string]any{})
+			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+			Expect(out.Error.Message).To(ContainSubstring("several agents"))
+			Expect(out.Error.Message).To(ContainSubstring("agentId"))
+			Expect(fr.starts).To(BeEmpty())
+		})
+
+		It("refuses every other ID with the same words, and starts nothing", func() {
+			_, bobs := f.store.SetAgent(context.Background(), "bob", "notes", "ag-of-bob", delegations.AgentChoice{}, time.Now())
+			Expect(bobs).NotTo(HaveOccurred())
+			var messages []string
+			for i, other := range []string{"ag-of-bob", "nothing", "ag3"} {
+				code, out := start(fmt.Sprintf("a%d", i), map[string]any{"agentId": other})
+				refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+				messages = append(messages, out.Error.Message)
+			}
+			Expect(messages).To(HaveEach(messages[0]))
+			Expect(fr.starts).To(BeEmpty())
+		})
+
+		It("shares the limits across the agents", func() {
+			f.host.RunLimits = func() (int, int) { return 10, 1 }
+			code, _ := start("a", map[string]any{"agentId": "ag1"})
+			Expect(code).To(Equal(http.StatusOK))
+			code, out := start("b", map[string]any{"agentId": "ag2"})
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		})
+
+		It("needs no name once only one of them still exists", func() {
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "deleted"}, {Agent: "ag2"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+			code, out := start("a", map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+		})
+
+		It("does not take an agent ID that is not an ID", func() {
+			code, out := start("a", map[string]any{"agentId": "../ag1"})
+			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+		})
+	})
+
+	It("answers in time, with one reading at a time, when the tools do not come", func() {
+		wait, grace := toolsWait, toolsGrace
+		toolsWait, toolsGrace = 50*time.Millisecond, 50*time.Millisecond
+		stuck := make(chan struct{})
+		fr.toolsStuck = stuck
+		DeferCleanup(func() {
+			close(stuck)
+			toolsWait, toolsGrace = wait, grace
+		})
+		f.delegate("ann", "notes", "", "")
+		_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+			[]delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now(), delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		for _, op := range []string{"a", "b", "c"} {
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var v contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+			Expect(v.Agents).To(HaveLen(1))
+			Expect(v.Agents[0].ToolsKnown()).To(BeFalse())
+		}
+		fr.mu.Lock()
+		defer fr.mu.Unlock()
+		Expect(fr.toolsReads).To(Equal(1))
+	})
+
+	It("names no tool of a person who may no longer run agents", func() {
+		f.delegate("ann", "notes", "", "")
+		_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+			[]delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now(), delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		f.denied["ann"] = true
+		f.live("notes", "a", "ann")
+		code, out := f.call("notes", "a", contract.DelegationGetOp, map[string]any{})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		var v contract.DelegationView
+		Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+		Expect(v.Agents).To(HaveLen(1))
+		Expect(v.Agents[0].ToolsKnown()).To(BeFalse())
+		fr.mu.Lock()
+		defer fr.mu.Unlock()
+		Expect(fr.toolsReads).To(BeZero())
+	})
+
+	It("always sends the list of agents, so that an add-on can tell this host from an older one", func() {
+		get := func(op string) contract.DelegationView {
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var v contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+			return v
+		}
+		v := get("none")
+		Expect(v.Delegation).To(BeEmpty())
+		Expect(v.ListsAgents()).To(BeTrue())
+		f.delegate("ann", "notes", "", "m")
+		v = get("no-agent")
+		Expect(v.Delegation).NotTo(BeEmpty())
+		Expect(v.ListsAgents()).To(BeTrue())
+		Expect(v.Agents).To(BeEmpty())
+	})
+
+	It("lets a caller name the only delegated agent, or leave it out", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		for op, args := range map[string]map[string]any{"a": {}, "b": {"agentId": "ag1"}} {
+			args["delegation"], args["input"] = id, "x"
+			code, out := f.call("notes", op, contract.AgentRunOp, args)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		}
+		code, out := f.call("notes", "c", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x", "agentId": "ag2"})
+		refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+	})
 
 	It("starts the delegated agent as the owner, with the input as data, and reads its reply", func() {
 		id := withAgent("ann", "notes", "", "ag1")
@@ -231,10 +431,40 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(out.Error.Message).To(ContainSubstring("an hour"))
 	})
 
+	It("applies the limits that the host gives at each start", func() {
+		perHour, atOnce := 3, 1
+		f.host.RunLimits = func() (int, int) { return perHour, atOnce }
+		id := withAgent("ann", "notes", "", "ag1")
+		start := func(op string) (int, contract.HostResponse) {
+			return f.call("notes", op, contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		}
+		code, _ := start("a")
+		Expect(code).To(Equal(http.StatusOK))
+		code, out := start("b")
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("at most 1 agent runs at once; wait for one to end"))
+		atOnce = 10 // a raise applies to the next start
+		for _, op := range []string{"c", "d"} {
+			code, _ = start(op)
+			Expect(code).To(Equal(http.StatusOK))
+		}
+		code, out = start("e")
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("at most 3 agent runs an hour"))
+	})
+
+	It("keeps the default limits when the host gives none", func() {
+		f.host.RunLimits = func() (int, int) { return 0, -1 }
+		perHour, atOnce := f.host.runLimits()
+		Expect([]int{perHour, atOnce}).To(Equal([]int{120, 4}))
+	})
+
 	It("counts and admits the starts of one delegation one at a time", func() {
 		id := withAgent("ann", "notes", "", "ag1")
-		code, _ := f.call("notes", "bg-first", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
-		Expect(code).To(Equal(http.StatusOK))
+		for i := 0; i < AgentRunsAtOnce-1; i++ {
+			code, _ := f.call("notes", fmt.Sprintf("bg-first%d", i), contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+			Expect(code).To(Equal(http.StatusOK))
+		}
 		// One place is left. A start counts, and waits before it is admitted.
 		hold := &countHold{entered: make(chan struct{}), release: make(chan struct{})}
 		fr.mu.Lock()
@@ -295,8 +525,9 @@ var _ = Describe("agent.run and agent.result", func() {
 		// place too, as after a restart or on another process.
 		other := withAgent("bob", "notes", "", "ag1")
 		fr.mu.Lock()
-		fr.states["elsewhere-1|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
-		fr.states["elsewhere-2|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		for i := 0; i < AgentRunsAtOnce; i++ {
+			fr.states[fmt.Sprintf("elsewhere-%d|%s", i, other)] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		}
 		fr.mu.Unlock()
 		code, out := f.call("notes", "bg-other", contract.AgentRunOp, map[string]any{"delegation": other, "input": "x"})
 		refusedWith(code, out, http.StatusConflict, contract.HostConflict)

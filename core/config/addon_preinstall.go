@@ -2,7 +2,6 @@
 package config
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/internal/strictjson"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -33,6 +34,8 @@ type AddonPreinstallEntry struct {
 	ID       string
 	Bundle   string
 	Required bool
+	// LibrarySourcesDigest authorizes fixed declarations in this signed OCI root only.
+	LibrarySourcesDigest string
 	// CredentialHosts are normalised host or host:port names.
 	CredentialHosts []string
 	Library         AddonPreinstallLibrary
@@ -41,9 +44,15 @@ type AddonPreinstallEntry struct {
 // AddonPreinstallLibrary is the library an entry belongs to. Its signer is the
 // one the bundle must satisfy.
 type AddonPreinstallLibrary struct {
-	ID, URL, Channel, Issuer, Identity string
+	ID, URL, Channel, Issuer, Identity, IdentityRegex, SourceRepository string
 }
 
+// SignerPolicy is the single policy used to verify a seed and bind its grants.
+func (l AddonPreinstallLibrary) SignerPolicy() catalog.VerificationPolicy {
+	return catalog.VerificationPolicy{RequireSignature: true, Issuer: l.Issuer, Identity: l.Identity, IdentityRegex: l.IdentityRegex, SourceRepository: l.SourceRepository}
+}
+
+var preinstallDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 var preinstallSourceID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 // ResolveAddonPreinstall reads the preinstall file once, at startup. An empty
@@ -86,45 +95,6 @@ func loadAddonPreinstall(path string) (AddonPreinstall, error) {
 	return parseAddonPreinstall(data)
 }
 
-// strictObject decodes one JSON object whose keys are exactly of the allowed
-// set, each at most once and never null. encoding/json matches struct fields
-// without case and lets a later duplicate win, which a deployment file must not.
-func strictObject(data []byte, allowed ...string) (map[string]json.RawMessage, error) {
-	d := json.NewDecoder(bytes.NewReader(data))
-	if t, err := d.Token(); err != nil || t != json.Delim('{') {
-		return nil, fmt.Errorf("expected an object")
-	}
-	out := map[string]json.RawMessage{}
-	for d.More() {
-		t, err := d.Token()
-		if err != nil {
-			return nil, err
-		}
-		key, ok := t.(string)
-		if !ok || !slices.Contains(allowed, key) {
-			return nil, fmt.Errorf("unknown field %q", key)
-		}
-		if _, dup := out[key]; dup {
-			return nil, fmt.Errorf("field %q appears twice", key)
-		}
-		var value json.RawMessage
-		if err := d.Decode(&value); err != nil {
-			return nil, err
-		}
-		if string(value) == "null" {
-			return nil, fmt.Errorf("field %q is null", key)
-		}
-		out[key] = value
-	}
-	if _, err := d.Token(); err != nil {
-		return nil, err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return nil, fmt.Errorf("unexpected trailing data")
-	}
-	return out, nil
-}
-
 // preinstallField decodes an optional field; an absent one keeps the zero value.
 func preinstallField(o map[string]json.RawMessage, name string, into any) error {
 	raw, ok := o[name]
@@ -139,7 +109,7 @@ func preinstallField(o map[string]json.RawMessage, name string, into any) error 
 
 func parseAddonPreinstall(data []byte) (AddonPreinstall, error) {
 	var out AddonPreinstall
-	o, err := strictObject(data, "schemaVersion", "trustedRoot", "addons")
+	o, err := strictjson.Object(data, "schemaVersion", "trustedRoot", "addons")
 	if err != nil {
 		return out, err
 	}
@@ -186,15 +156,18 @@ func parseAddonPreinstall(data []byte) (AddonPreinstall, error) {
 
 func parseAddonPreinstallEntry(data []byte) (AddonPreinstallEntry, error) {
 	var out AddonPreinstallEntry
-	o, err := strictObject(data, "id", "bundle", "required", "credentialHosts", "library")
+	o, err := strictjson.Object(data, "id", "bundle", "required", "credentialHosts", "library", "librarySourcesDigest")
 	if err != nil {
 		return out, err
 	}
 	var hosts []string
-	for name, into := range map[string]any{"id": &out.ID, "bundle": &out.Bundle, "required": &out.Required, "credentialHosts": &hosts} {
+	for name, into := range map[string]any{"id": &out.ID, "bundle": &out.Bundle, "required": &out.Required, "credentialHosts": &hosts, "librarySourcesDigest": &out.LibrarySourcesDigest} {
 		if err := preinstallField(o, name, into); err != nil {
 			return out, err
 		}
+	}
+	if out.LibrarySourcesDigest != "" && !preinstallDigest.MatchString(out.LibrarySourcesDigest) {
+		return out, fmt.Errorf("librarySourcesDigest requires a sha256 package digest")
 	}
 	if !contract.ValidAddonID(out.ID) {
 		return out, fmt.Errorf("invalid add-on id")
@@ -215,12 +188,12 @@ func parseAddonPreinstallEntry(data []byte) (AddonPreinstallEntry, error) {
 			out.CredentialHosts = append(out.CredentialHosts, host)
 		}
 	}
-	l, err := strictObject(o["library"], "id", "url", "channel", "issuer", "identity")
+	l, err := strictjson.Object(o["library"], "id", "url", "channel", "issuer", "identity", "identityRegex", "sourceRepository")
 	if err != nil {
 		return out, fmt.Errorf("library: %w", err)
 	}
 	lib := &out.Library
-	for name, into := range map[string]any{"id": &lib.ID, "url": &lib.URL, "channel": &lib.Channel, "issuer": &lib.Issuer, "identity": &lib.Identity} {
+	for name, into := range map[string]any{"id": &lib.ID, "url": &lib.URL, "channel": &lib.Channel, "issuer": &lib.Issuer, "identity": &lib.Identity, "identityRegex": &lib.IdentityRegex, "sourceRepository": &lib.SourceRepository} {
 		if err := preinstallField(l, name, into); err != nil {
 			return out, fmt.Errorf("library: %w", err)
 		}
@@ -233,8 +206,12 @@ func parseAddonPreinstallEntry(data []byte) (AddonPreinstallEntry, error) {
 	if err != nil || (u.Scheme != "oci" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return out, fmt.Errorf("library: url must be an oci:// or https:// address without a user")
 	}
-	if lib.Issuer == "" || lib.Identity == "" {
-		return out, fmt.Errorf("library: issuer and identity are required")
+	policy := lib.SignerPolicy()
+	if err := policy.Check(); err != nil {
+		return out, fmt.Errorf("library: %w", err)
+	}
+	if !policy.ValidForAddon() {
+		return out, fmt.Errorf("library: an identityRegex requires a sourceRepository")
 	}
 	return out, nil
 }

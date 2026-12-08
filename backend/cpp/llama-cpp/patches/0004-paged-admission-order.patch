@@ -12,7 +12,7 @@ Every hook runs only when common_params::paged_serving (and paged_order or
 prefill_cap) is set. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/common/common.h b/common/common.h
-index 1d623433e..14f3b2076 100644
+index b46caaf3e..a7845a2b2 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -671,6 +671,9 @@ struct common_params {
@@ -26,7 +26,7 @@ index 1d623433e..14f3b2076 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 580e8b426..3c76db0f8 100644
+index a06ac5cab..e4c99705e 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -387,6 +387,9 @@ struct server_slot {
@@ -49,7 +49,7 @@ index 580e8b426..3c76db0f8 100644
      }
  
      void init_sampler() const {
-@@ -1601,6 +1607,8 @@ private:
+@@ -1598,6 +1604,8 @@ private:
          }
  
          // setup slots
@@ -58,7 +58,7 @@ index 580e8b426..3c76db0f8 100644
          SRV_INF("initializing, n_slots = %d, n_ctx_slot = %d, kv_unified = '%s'\n",
                  params_base.n_parallel, n_ctx_slot(), params_base.kv_unified ? "true" : "false");
  
-@@ -2128,8 +2136,8 @@ private:
+@@ -2125,8 +2133,8 @@ private:
      }
  
      // drop the cached cells of one idle or waiting slot, other than id_keep
@@ -69,7 +69,7 @@ index 580e8b426..3c76db0f8 100644
              return true;
          }
          for (auto & slot : slots) {
-@@ -2142,6 +2150,98 @@ private:
+@@ -2139,6 +2147,98 @@ private:
          return false;
      }
  
@@ -168,7 +168,7 @@ index 580e8b426..3c76db0f8 100644
      // true when the slot may start (or resume) filling n_tokens cells now
      bool paged_admit(server_slot & slot, int64_t n_tokens) {
          while (true) {
-@@ -2156,8 +2256,10 @@ private:
+@@ -2153,8 +2253,10 @@ private:
                  if (paged_running(other)) {
                      v.n_active++;
                      v.n_pending += serving_policy::slot_claim(paged_prompt_left(other), paged_reserve(other), other.stats.n_gen);
@@ -181,7 +181,7 @@ index 580e8b426..3c76db0f8 100644
                  }
              }
              // a preempted request waits for extra room, so it is not preempted again right away
-@@ -2165,6 +2267,13 @@ private:
+@@ -2162,6 +2264,13 @@ private:
                                                                : serving_policy::slot_claim(n_tokens, paged_reserve(slot), slot.stats.n_gen);
              const auto res = serving_policy::admit(v, n_need);
              if (res == serving_policy::admit_result::ADMIT) {
@@ -195,7 +195,7 @@ index 580e8b426..3c76db0f8 100644
                  if (slot.paged_t_preempted > 0) {
                      SLT_INF(slot, "paged: resuming after waiting %.1f s\n", (ggml_time_us() - slot.paged_t_preempted) / 1e6);
                      slot.paged_t_preempted = 0;
-@@ -2180,11 +2289,12 @@ private:
+@@ -2177,11 +2286,12 @@ private:
                  slot.paged_wait = false;
                  return true;
              }
@@ -209,7 +209,7 @@ index 580e8b426..3c76db0f8 100644
                  SLT_INF(slot, "paged: waiting for %" PRId64 " free cells (used = %" PRId64 ", pending = %" PRId64 ", pool = %" PRId64 ", waits = %" PRId64 ")\n",
                          n_need, v.n_used, v.n_pending, v.n_pool, ++n_paged_wait);
              }
-@@ -2215,7 +2325,7 @@ private:
+@@ -2212,7 +2322,7 @@ private:
              if (!serving_policy::pool_short(llama_n_ctx(ctx_tgt), n_used, n_demand)) {
                  return;
              }
@@ -218,7 +218,7 @@ index 580e8b426..3c76db0f8 100644
                  continue;
              }
              if (!params_base.paged_preempt) {
-@@ -3695,6 +3805,11 @@ private:
+@@ -3692,6 +3802,11 @@ private:
  
                      server_slot * slot = plan.id_slot == -1 ? nullptr : get_slot_by_id(plan.id_slot);
  
@@ -230,7 +230,7 @@ index 580e8b426..3c76db0f8 100644
                      //
                      // slot scheduling logic
                      //
-@@ -3729,7 +3844,9 @@ private:
+@@ -3726,7 +3841,9 @@ private:
                      if (plan.update_cache && prompt_cache) {
                          if (params_base.paged_serving) {
                              // LocalAI paged serving: save the slot's prompt now, load the cache at admission
@@ -241,7 +241,7 @@ index 580e8b426..3c76db0f8 100644
                              slot->prompt_clear();
                              prompt_cache->update();
                              slot->paged_cache_load = true;
-@@ -3748,7 +3865,10 @@ private:
+@@ -3745,7 +3862,10 @@ private:
                          break; // drop the task
                      }
  

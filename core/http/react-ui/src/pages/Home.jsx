@@ -14,6 +14,10 @@ import BrandName from '../components/BrandName'
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useDraftReach } from '../hooks/useChatReach'
+import { levelOf } from '../utils/chatReach'
+// eslint-disable-next-line no-unused-vars -- used as JSX
+import PrivacyControl from '../components/chat/PrivacyControl'
 // eslint-disable-next-line no-unused-vars
 import { SlashHelpCard } from '../components/chat/CommandCards'
 import { parseInvocation } from '../utils/slashCommands'
@@ -27,7 +31,6 @@ import ReasoningChips from '../components/chat/ReasoningChips'
 import { settingsWithEffort } from '../utils/chatSettings'
 import { useSetups } from '../hooks/useSetups'
 import { captureSetup, cleanName, isEdited } from '../utils/setups'
-import { toolsOnLabels } from '../utils/setupSummary'
 // eslint-disable-next-line no-unused-vars
 import SetupTabs from '../components/chat/SetupTabs'
 // eslint-disable-next-line no-unused-vars
@@ -128,6 +131,8 @@ export default function Home() {
   // is for administrators, and nobody else may read it.
   const [loadedModels, setLoadedModels] = useState(null)
   const loadedList = useMemo(() => loadedModels || [], [loadedModels])
+  // The panel of the privacy shield under the composer.
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   // An old chat address names a model (/app/chats?model=…, /app/chat/<model>)
   // and lands here: the picker starts on it.
   const [searchParams] = useSearchParams()
@@ -256,9 +261,6 @@ export default function Home() {
   }, [agentPicked])
 
   const captureNow = (name, model = setupModel) => captureSetup({ name, model, tools: switches.draftSwitches(), effort: draftEffort })
-  // What the Tools badge counts: built-ins, add-ons, servers and connectors
-  // that are on and usable, named as the Tools menu names them.
-  const toolLabels = toolsOnLabels(switches, (b) => tc(`tools.builtin.${b.group}`, { defaultValue: b.title || b.group }))
 
   useEffect(() => {
     if (!setups.error) return
@@ -618,6 +620,20 @@ export default function Home() {
     }
   }, [selectedModel, addToast, navigate, t])
 
+  // Where the data of the chat about to be created can go, as the footer of
+  // the chat page says it for a new chat.
+  const reach = useDraftReach({
+    enabled: hasFeature('chats'), model: draftModel, agentId,
+    projectId: incognito ? '' : (composer.pickedAgent?.project_id || projectId),
+    switches, egress,
+  })
+  const shield = reach.loaded ? levelOf(reach.failed ? null : reach.reach) : null
+  const onReachAction = (action) => {
+    if (action.kind === 'model') pickerRef.current?.open()
+    else if (action.kind === 'builtin' && action.group) switches.toggleBuiltin(action.group, false)
+    else if (action.kind === 'mcp' && action.mcpKey) switches.toggleMCP(action.mcpKey, false)
+  }
+
   const handleStopModel = async (modelName) => {
     setConfirmDialog({
       title: t('stopDialog.title'),
@@ -658,11 +674,12 @@ export default function Home() {
 
   // ----- Conversations -----------------------------------------------------
 
-  // The newest chat the server keeps. The list is best effort: a server without
-  // chats leaves the strip empty.
+  // The newest chats the server keeps. The widget shows five and the resume
+  // list shows eight before "Show more", so ask for enough to fill them; the
+  // list is best effort, a server without chats leaves the strip empty.
   useEffect(() => {
     let live = true
-    chatsApi.list(1, 'chat', 'person').then(r => {
+    chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
       setConversations(resumeItems(r.conversations))
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
@@ -881,6 +898,9 @@ export default function Home() {
         </header>
 
         <div className="home-compose" ref={composeRef}>
+          {/* The notices stay above the tabs, which sit on the card. */}
+          {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
+          {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
           {setupsShown && (
             <SetupTabs
               list={setups.list}
@@ -894,8 +914,6 @@ export default function Home() {
               onManage={() => setManageOpen(true)}
             />
           )}
-          {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
-          {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
           <ChatComposer
             composer={composer}
             sandboxProfile={sandboxProfile}
@@ -939,23 +957,29 @@ export default function Home() {
           )}
           {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
           {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-          {setupsShown && !agentPicked && (activeSetup || naming) ? (
-            <SetupStatusLine
-              active={activeSetup || null}
-              edited={setupEdited}
-              model={selectedModel}
-              toolLabels={toolLabels}
-              effort={draftEffort}
-              warm={loadedIds.has(selectedModel)}
-              warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
-              naming={naming}
-              onUpdate={updateSetup}
-              onStartNaming={() => setNaming(true)}
-              onCancelNaming={() => setNaming(false)}
-              onSaveAs={(name) => saveSetupAs(cleanName(name))}
-              onReset={() => activeSetup && applySetup(activeSetup)}
-            />
-          ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+          {/* The shield keeps its place while a new answer is on the way. */}
+          <div className="home-status">
+            {draftModel && hasFeature('chats') && (
+              <span className="home-status__shield">
+                <PrivacyControl level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
+              </span>
+            )}
+            <div className="home-status__line">
+              {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
+                <SetupStatusLine
+                  active={activeSetup || null}
+                  edited={setupEdited}
+                  warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
+                  naming={naming}
+                  onUpdate={updateSetup}
+                  onStartNaming={() => setNaming(true)}
+                  onCancelNaming={() => setNaming(false)}
+                  onSaveAs={(name) => saveSetupAs(cleanName(name))}
+                  onReset={() => activeSetup && applySetup(activeSetup)}
+                />
+              ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+            </div>
+          </div>
           {setupsShown && agentPicked && (
             <SetupReason
               id="setup-chip-reason"

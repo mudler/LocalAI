@@ -76,6 +76,9 @@ const (
 	// transcript has a new marker and the next turn starts fresh. Read the
 	// transcript again.
 	KindCleared EventKind = "cleared"
+	// KindPosted says that an add-on posted a message into the chat, or that
+	// one of its actions was answered: read the transcript again.
+	KindPosted EventKind = "posted"
 	// KindGoal says that the chat's goal changed: it was set, replaced,
 	// cleared, paused, resumed, reached or blocked, or it counted a turn.
 	// Text is the state ("" when cleared). Read the chat again.

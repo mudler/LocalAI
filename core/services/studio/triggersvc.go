@@ -951,6 +951,8 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		delete(h.sup, chatID)
 		h.mu.Unlock()
 	}()
+	// A run that ended another way leaves no count of its tool calls behind.
+	defer h.svc.toolTally.Delete(chatID)
 	runLimit := h.RunLimitOf(t) // read as the run starts: a change applies to the next run
 	end := h.svc.awaitTurn(t.Owner, chatID, events, runLimit, h.done)
 	switch end.How {
@@ -958,7 +960,7 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		return
 	case TurnTimedOut:
 		h.stopRun(chatID)
-		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens)
+		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens, false)
 	default:
 		status, reason := outcome(end.Info.Last, end.ErrText)
 		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
@@ -966,7 +968,12 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 			// to grant it before the run can do its job.
 			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
 		}
-		h.finishRun(run, t, chatID, status, reason, end.Tokens)
+		recordOnly := false
+		if status == triggers.StatusDone && reason == "" {
+			reason = h.svc.failedCalls(chatID)
+			recordOnly = reason != ""
+		}
+		h.finishRun(run, t, chatID, status, reason, end.Tokens, recordOnly)
 	}
 }
 
@@ -993,11 +1000,13 @@ const finishTimeout = 30 * time.Second
 // does it when it exists; otherwise the store is written directly, which is what
 // Runner.Finish does.
 func (h *Triggers) finish(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string) {
-	h.finishRun(run, t, chatID, status, reason, 0)
+	h.finishRun(run, t, chatID, status, reason, 0, false)
 }
 
-// finishRun is finish that also records the tokens the run used.
-func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string, tokens int) {
+// finishRun is finish that also records the tokens the run used. A recordOnly
+// reason is a remark on a done run: it is stored with the run, and the owner is
+// told the answer as if there were none, so a silent answer stays silent.
+func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string, tokens int, recordOnly bool) {
 	// The store may hang; do not hold the runner for good.
 	ctx, cancel := context.WithTimeout(context.Background(), finishTimeout)
 	defer cancel()
@@ -1037,11 +1046,15 @@ func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string
 		h.retire(ctx, t)
 		return
 	}
-	body := reason
+	told := reason
+	if recordOnly {
+		told = ""
+	}
+	body := told
 	if body == "" || status == triggers.StatusBlocked {
 		// A blocked run's reason is for the record; the answer is what the run said.
 		if body = h.svc.finalText(ctx, chatID); body == "" {
-			body = reason
+			body = told
 		}
 	}
 	if !h.report(ctx, t, cur, body) {

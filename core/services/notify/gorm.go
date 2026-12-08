@@ -30,6 +30,8 @@ type notificationRow struct {
 	// Payload is the JSON list of ids of a set row, empty for any other row.
 	Payload string
 	Hidden  bool `gorm:"not null;default:false"`
+	// Origin is NULL or empty on the host's own rows.
+	Origin string `gorm:"size:64;index"`
 }
 
 func (notificationRow) TableName() string { return "studio_notifications" }
@@ -47,13 +49,16 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	return &gormStore{db: db}, nil
 }
 
+// hostRows selects the rows of no origin, which share MaxPerUser.
+const hostRows = "(origin IS NULL OR origin = '')"
+
 // notSticky selects the rows that a trim may remove: every row but the sets.
 const notSticky = "(payload IS NULL OR payload = '')"
 
 func (r notificationRow) toNotification() Notification {
 	n := Notification{ID: r.ID, Principal: r.Principal, Kind: r.Kind, Status: r.Status, Source: r.Source, Title: r.Title,
 		Body: r.Body, Link: r.Link, Read: r.IsRead, Created: r.Created, Code: r.Code, Params: decodeParams(r.Params),
-		Ids: decodeIds(r.Payload), Hidden: r.Hidden}
+		Ids: decodeIds(r.Payload), Hidden: r.Hidden, Origin: r.Origin}
 	if r.DedupeKey != nil {
 		n.Key = *r.DedupeKey
 	}
@@ -66,7 +71,7 @@ func newRow(n Notification) (notificationRow, error) {
 		return notificationRow{}, err
 	}
 	row := notificationRow{Principal: n.Principal, Kind: n.Kind, Status: n.Status, Source: n.Source, Title: n.Title, Body: n.Body,
-		Link: n.Link, Created: n.Created, Code: n.Code, Params: params, Payload: encodeIds(n.Ids)}
+		Link: n.Link, Created: n.Created, Code: n.Code, Params: params, Payload: encodeIds(n.Ids), Origin: n.Origin}
 	if n.Key != "" {
 		k := n.Key
 		row.DedupeKey = &k
@@ -75,19 +80,30 @@ func newRow(n Notification) (notificationRow, error) {
 }
 
 // trim removes the rows of the principal that are past MaxAge counted back from
-// at, then the rows past MaxPerUser. Set rows stay.
-func trim(tx *gorm.DB, principal string, at time.Time) error {
+// at, then the rows past the budget of origin: MaxPerUser for the host's own
+// rows, MaxPerOrigin for the rows of an add-on. Set rows stay.
+func trim(tx *gorm.DB, principal, origin string, at time.Time) error {
 	if err := tx.Where("principal = ? AND created < ? AND "+notSticky, principal, at.Add(-MaxAge)).Delete(&notificationRow{}).Error; err != nil {
 		return err
 	}
-	// The MaxPerUser-th newest id is the oldest one that stays.
+	budget := func() *gorm.DB {
+		q := tx.Where("principal = ? AND "+notSticky, principal)
+		if origin == "" {
+			return q.Where(hostRows)
+		}
+		return q.Where("origin = ?", origin)
+	}
+	most := MaxPerUser
+	if origin != "" {
+		most = MaxPerOrigin
+	}
+	// The most-th newest id is the oldest one that stays.
 	var edge []int64
-	if err := tx.Model(&notificationRow{}).Where("principal = ? AND "+notSticky, principal).Order("id DESC").
-		Offset(MaxPerUser-1).Limit(1).Pluck("id", &edge).Error; err != nil {
+	if err := budget().Model(&notificationRow{}).Order("id DESC").Offset(most-1).Limit(1).Pluck("id", &edge).Error; err != nil {
 		return err
 	}
 	if len(edge) == 1 {
-		return tx.Where("principal = ? AND id < ? AND "+notSticky, principal, edge[0]).Delete(&notificationRow{}).Error
+		return budget().Where("id < ?", edge[0]).Delete(&notificationRow{}).Error
 	}
 	return nil
 }
@@ -102,7 +118,7 @@ func (s *gormStore) Add(ctx context.Context, n Notification) (int64, error) {
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		return trim(tx, n.Principal, n.Created)
+		return trim(tx, n.Principal, n.Origin, n.Created)
 	})
 	return row.ID, err
 }
@@ -145,7 +161,7 @@ func (s *gormStore) Upsert(ctx context.Context, n Notification, mode UpsertMode)
 			}
 			if err := tx.Model(&notificationRow{}).Where("id = ?", found[0].ID).Updates(map[string]any{
 				"kind": n.Kind, "status": n.Status, "source": n.Source, "title": n.Title, "body": n.Body, "link": n.Link,
-				"code": n.Code, "params": params, "payload": encodeIds(n.Ids)}).Error; err != nil {
+				"code": n.Code, "params": params, "payload": encodeIds(n.Ids), "origin": n.Origin}).Error; err != nil {
 				return err
 			}
 			out = *old
@@ -168,7 +184,7 @@ func (s *gormStore) Upsert(ctx context.Context, n Notification, mode UpsertMode)
 			return err
 		}
 		out = row.toNotification()
-		return trim(tx, n.Principal, n.Created)
+		return trim(tx, n.Principal, n.Origin, n.Created)
 	})
 	if err != nil {
 		return Notification{}, "", err
@@ -263,4 +279,17 @@ func (s *gormStore) Delete(ctx context.Context, principal string, ids []int64) e
 
 func (s *gormStore) DeleteAll(ctx context.Context, principal string, readOnly bool) (int, error) {
 	return s.remove(ctx, principal, nil, false, readOnly)
+}
+
+func (s *gormStore) Origins(ctx context.Context) ([]string, error) {
+	var out []string
+	err := s.db.WithContext(ctx).Model(&notificationRow{}).Where("origin <> ''").Distinct().Pluck("origin", &out).Error
+	return out, err
+}
+
+func (s *gormStore) DeleteOrigin(ctx context.Context, origin string) error {
+	if origin == "" {
+		return nil
+	}
+	return s.db.WithContext(ctx).Where("origin = ?", origin).Delete(&notificationRow{}).Error
 }

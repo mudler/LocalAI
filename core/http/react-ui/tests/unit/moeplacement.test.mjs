@@ -5,8 +5,8 @@ import { cacheLabel, hasMoeOptions, isLlamaCppBackend, parseMoeOptions, setMoeOp
 const others = ['context_shift:true', 'parallel:2', 'devices:CUDA1,CUDA2']
 
 test('moe options: a list with no expert entry means experts on the GPU', () => {
-  assert.deepEqual(parseMoeOptions(undefined), { experts: 'gpu', layers: null, cacheMib: 0, elsewhere: [] })
-  assert.deepEqual(parseMoeOptions(others), { experts: 'gpu', layers: null, cacheMib: 0, elsewhere: [] })
+  assert.deepEqual(parseMoeOptions(undefined), { experts: 'gpu', layers: null, cacheMib: null, elsewhere: [] })
+  assert.deepEqual(parseMoeOptions(others), { experts: 'gpu', layers: null, cacheMib: null, elsewhere: [] })
   assert.equal(hasMoeOptions(others), false)
 })
 
@@ -22,6 +22,12 @@ test('moe options: cpu_moe is read in every spelling the backend accepts', () =>
 test('moe options: n_cpu_moe and moe_cache_mib are read as whole numbers', () => {
   assert.deepEqual(parseMoeOptions(['n_cpu_moe:12', 'moe_cache_mib:4096']), { experts: 'some', layers: 12, cacheMib: 4096, elsewhere: [] })
   assert.equal(hasMoeOptions(['moe_cache_mib:2048']), true)
+})
+
+test('moe options: no cache entry is automatic (null), moe_cache_mib:0 is off', () => {
+  assert.equal(parseMoeOptions(['cpu_moe:true']).cacheMib, null)
+  assert.equal(parseMoeOptions(['moe_cache_mib:0']).cacheMib, 0)
+  assert.equal(hasMoeOptions(['moe_cache_mib:0']), true)
 })
 
 test('moe options: entries this section cannot rewrite are reported as set elsewhere', () => {
@@ -52,13 +58,15 @@ test('moe options: a changed value is replaced in place, not moved', () => {
   assert.deepEqual(setMoeOptions(['n_cpu_moe:4', 'parallel:2'], { experts: 'some', layers: 9 }), ['n_cpu_moe:9', 'parallel:2'])
 })
 
-test('moe options: the cache is written for experts on the CPU and removed with Off', () => {
+test('moe options: the cache is written in MiB, Off writes 0, Auto removes the entry', () => {
   assert.deepEqual(setMoeOptions(['cpu_moe:true'], { experts: 'all', cacheMib: 2 * 1024 }), ['cpu_moe:true', 'moe_cache_mib:2048'])
-  assert.deepEqual(setMoeOptions(['cpu_moe:true', 'moe_cache_mib:2048', 'parallel:2'], { experts: 'all', cacheMib: 0 }), ['cpu_moe:true', 'parallel:2'])
+  assert.deepEqual(setMoeOptions(['cpu_moe:true', 'moe_cache_mib:2048', 'parallel:2'], { experts: 'all', cacheMib: 0 }), ['cpu_moe:true', 'moe_cache_mib:0', 'parallel:2'])
+  assert.deepEqual(setMoeOptions(['cpu_moe:true', 'moe_cache_mib:0', 'parallel:2'], { experts: 'all', cacheMib: null }), ['cpu_moe:true', 'parallel:2'])
+  assert.deepEqual(setMoeOptions(['cpu_moe:true'], { experts: 'all' }), ['cpu_moe:true'])
 })
 
-test('moe options: moving experts back to the GPU removes the cache too, and an empty list is undefined', () => {
-  assert.deepEqual(setMoeOptions(['parallel:2', 'cpu_moe:true', 'moe_cache_mib:4096'], { experts: 'gpu', cacheMib: 4096 }), ['parallel:2'])
+test('moe options: the cache entry stays when the experts go back to the GPU, and an empty list is undefined', () => {
+  assert.deepEqual(setMoeOptions(['parallel:2', 'cpu_moe:true', 'moe_cache_mib:4096'], { experts: 'gpu', cacheMib: 4096 }), ['parallel:2', 'moe_cache_mib:4096'])
   assert.equal(setMoeOptions(['cpu_moe:true', 'moe_cache_mib:4096'], { experts: 'gpu' }), undefined)
   assert.equal(setMoeOptions(undefined, { experts: 'gpu' }), undefined)
 })

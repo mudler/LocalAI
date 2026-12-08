@@ -822,7 +822,7 @@
       "min": 0,
       "max": 1,
       "default": "0",
-      "doc": "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
+      "doc": "With the MoE expert cache: once the cache is full, the share of cache misses the CPU computes instead of copying the experts to the GPU. It can help when the CPU reads the experts in system memory faster than the GPU gets them, for example with fast RAM, PCIe 4, or experts that are not pinned. Not verified together with the host tier (moe_cache_host_mib).",
       "group": "engine_advanced"
     },
     {
@@ -833,10 +833,29 @@
       "cli": [
         "--moe-cache-host-mib"
       ],
-      "type": "int",
+      "type": "string",
+      "named": [
+        {
+          "value": "0",
+          "word": "off"
+        }
+      ],
       "min": 0,
-      "default": "0",
-      "doc": "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+      "default": "auto",
+      "doc": "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Left unset, disk streaming sizes it by itself. The backend ignores a number here when there is no GPU expert cache and the memory fit is off.",
+      "group": "engine_advanced"
+    },
+    {
+      "key": "no_host",
+      "target": "option",
+      "path": "options",
+      "option": "no_host",
+      "cli": [
+        "--no-host"
+      ],
+      "type": "bool",
+      "default": "off",
+      "doc": "Keep the weights in pageable memory instead of the pinned host buffer of the GPU. Disk streaming sets it by itself when it reads the experts from the SSD, whatever is set here.",
       "group": "engine_advanced"
     },
     {
@@ -2081,6 +2100,32 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_PREFETCH",
       "hardware": "Any GPU, for mixture-of-experts models that run partly from disk"
+    },
+    {
+      "key": "localai_moe_cache_preload",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_cache_preload",
+      "type": "bool",
+      "default": "on",
+      "doc": "When a model uses a MoE cache, one prompt-size batch at load counts the experts each layer uses and copies the most used ones into the cache on the device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+      "hardware": "Any GPU, for mixture-of-experts models with a MoE cache"
+    },
+    {
+      "key": "localai_mmq_fused_iq",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmq_fused_iq",
+      "type": "bool",
+      "default": "on",
+      "doc": "Prompt processing of mixture-of-experts models with IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S experts: the gate and up matmuls and the GLU of a layer run as one kernel, which upstream llama.cpp does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4 only. The activations are quantized and the experts sorted once instead of twice, and the GLU kernel is gone. On GB10, Qwen3.8 Flash-Next IQ3_XXS read prompts of 3.9K and 5.8K tokens 2.5% to 2.8% faster at a ubatch of 2048 and 4.0% to 4.8% faster at 4096; decode and prompts of a model streamed from disk did not change. Each value is summed in one block, as in the upstream fused kernel, so the last digits can differ from the unfused path (the same size as changing the ubatch). Off runs the upstream path.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMQ_FUSED_IQ",
+      "hardware": "NVIDIA CUDA, Turing and newer"
     }
   ],
   "groups": [
@@ -2218,6 +2263,7 @@
         "fit": null,
         "gpu_layers": null,
         "moe_cache_cpu_share": null,
+        "moe_cache_host_mib": null,
         "n_cpu_ffn": null,
         "override_tensor": null
       },
@@ -2449,8 +2495,10 @@
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
         "localai_mmq_few_start": null,
+        "localai_mmq_fused_iq": null,
         "localai_mmq_stream_k_order": null,
         "localai_moe_group_small": null,
+        "localai_moe_cache_preload": null,
         "localai_moe_prefetch": null,
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
@@ -2475,8 +2523,10 @@
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
         "localai_mmq_few_start": false,
+        "localai_mmq_fused_iq": false,
         "localai_mmq_stream_k_order": false,
         "localai_moe_group_small": false,
+        "localai_moe_cache_preload": false,
         "localai_moe_prefetch": false,
         "localai_moe_stream": false,
         "localai_pdl_stage": false,

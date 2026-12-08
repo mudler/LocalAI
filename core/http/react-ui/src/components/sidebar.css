@@ -37,7 +37,27 @@
    (its text lines up with the labels above), then All chats. The rows are
    nav-item--sub, which the collapsed rail already hides. */
 /* A block, so the heading keeps the space the other group headings have. */
+.sidebar-chats__head { display: flex; align-items: center; gap: var(--sp-1); }
 .sidebar-chats__head .sidebar-section-title { display: block; min-width: 0; }
+/* The plus at the right of the heading: New chat, the same as Home. */
+.sidebar-chats__new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  margin-right: var(--spacing-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.sidebar-chats__new:hover { background: var(--dk-hover); color: var(--dk-text); }
+.sidebar-chats__new:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 1px; }
+.sidebar.collapsed .sidebar-chats__new { margin: 0 auto; }
 /* A project heading is a row of the list: the same pitch, on the column of
    the chat titles under it. */
 .sidebar-nav .sidebar-chats h3.sidebar-section-title {

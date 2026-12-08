@@ -339,7 +339,7 @@ func (i *Installer) StageFile(ctx context.Context, p, name string, progress func
 	if e != nil {
 		return out, e
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, false)
 	if e != nil {
 		return out, e
 	}

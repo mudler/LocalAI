@@ -14,6 +14,9 @@
         "loading": "Chargement des réglages de {{engine}}",
         "default": "Par défaut",
         "defaultIs": "Par défaut ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "Activé",
         "off": "Désactivé",
         "auto": "Automatique",
@@ -80,6 +83,7 @@
             "options_n_cpu_ffn": "Couches FFN denses sur CPU",
             "options_moe_cache_cpu_share": "Part CPU du cache MoE",
             "options_moe_cache_host_mib": "Niveau hôte du cache MoE (Mio)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "Chargement différé",
             "options_split_mode": "Répartition multi-GPU",
             "options_device": "Périphériques",
@@ -149,6 +153,8 @@
             "options_localai_metal_fa_gqa": "Réponses plus rapides dans les longs chats sur Apple",
             "options_localai_moe_stream": "Prompts rapides pour les modèles trop grands",
             "options_localai_moe_prefetch": "Lire plus tôt les experts suivants des modèles trop grands",
+            "options_localai_moe_cache_preload": "Remplir le cache MoE au chargement du modèle",
+            "options_localai_mmq_fused_iq": "Lecture des prompts plus rapide pour plus de modèles à mélange d'experts sur NVIDIA",
             "options_spec_adaptive": "Longueur adaptative (ancienne option)",
             "options_spec_mode": "Longueur du brouillon"
         },
@@ -617,7 +623,9 @@
             "options_localai_metal_moe_fewrow": "Modèles MoE avec experts Q8_0 : de 8 à 31 jetons envoyés au même expert partagent une seule lecture de ses poids. OLMoE a décodé 1,5 à 1,7 fois plus vite avec 8 à 16 séquences.",
             "options_localai_metal_fa_gqa": "L'attention de décodage lit chaque élément K/V une fois pour toutes les têtes de requête d'un groupe GQA, à partir d'un KV de 4096 jetons. Jusqu'à 1,10 fois plus rapide avec un contexte de 32K.",
             "options_localai_moe_stream": "Quand un modèle MoE ne tient pas en mémoire, ses experts restent dans le fichier du modèle et le cache MoE garde ceux en cours d'utilisation. Les prompts lisent chaque expert une fois par tranche de 4096 tokens avec plusieurs threads, au lieu d'un défaut de page à la fois. Sur GB10, les prompts ont été 1,6 à 1,7 fois plus rapides qu'avec les experts sur le CPU depuis le mappage, et 2,5 à 5 fois plus rapides que désactivé, avec la même sortie et la moitié de la RAM de pointe. Désactivé lit tout le mappage comme avant.",
-            "options_localai_moe_prefetch": "Pendant qu'une couche d'un modèle MoE exécuté en partie depuis le disque lit un prompt, les experts de la couche suivante qu'elle a le plus utilisés sont lus depuis le disque, autant que le disque en lit pendant ce temps, dans 384 Mio de mémoire hôte pris sur le niveau périphérique du cache MoE. Sur GB10, Jetson Thor et un Apple M4 de 16 Go, les prompts lus depuis le disque ont été de 1,09x à 1,20x plus rapides, et de 0,99x à 1,06x avec le modèle dans le cache de pages, avec la même sortie et une génération à moins de 2 %. Off lit chaque expert quand la couche en a besoin."
+            "options_localai_moe_prefetch": "Pendant qu'une couche d'un modèle MoE exécuté en partie depuis le disque lit un prompt, les experts de la couche suivante qu'elle a le plus utilisés sont lus depuis le disque, autant que le disque en lit pendant ce temps, dans 384 Mio de mémoire hôte pris sur le niveau périphérique du cache MoE. Sur GB10, Jetson Thor et un Apple M4 de 16 Go, les prompts lus depuis le disque ont été de 1,09x à 1,20x plus rapides, et de 0,99x à 1,06x avec le modèle dans le cache de pages, avec la même sortie et une génération à moins de 2 %. Off lit chaque expert quand la couche en a besoin.",
+            "options_localai_moe_cache_preload": "Quand un modèle utilise un cache MoE, au chargement, un lot de la taille d'un prompt compte les experts utilisés par chaque couche et copie les plus utilisés dans le cache sur l'appareil, pour que les premiers prompts ne les lisent pas depuis le fichier du modèle. Sur GB10, avec un modèle MoE de 47 Go en streaming sous un budget de 31 Gio, le premier prompt court a répondu en 0,72 s au lieu de 2,15 s et le premier prompt de 6K tokens en 6,6 s au lieu de 7,8 s, pour 3 s de chargement en plus, avec la même sortie. Les prompts suivants et la génération n'ont pas changé. Désactivé laisse le cache vide au chargement.",
+            "options_localai_mmq_fused_iq": "Traitement du prompt des modèles à mélange d'experts avec des experts IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS ou IQ3_S : les matmuls gate et up et le GLU d'une couche s'exécutent comme un seul noyau, ce que llama.cpp upstream ne fait que pour Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS et NVFP4. Les activations sont quantifiées et les experts triés une fois au lieu de deux, et le noyau du GLU disparaît. Sur GB10, Qwen3.8 Flash-Next IQ3_XXS a lu des prompts de 3,9K et 5,8K tokens de 2,5 % à 2,8 % plus vite avec un ubatch de 2048 et de 4,0 % à 4,8 % plus vite avec 4096 ; la génération et les prompts d'un modèle diffusé depuis le disque n'ont pas changé. Chaque valeur est sommée dans un seul bloc, comme dans le noyau fusionné d'upstream, donc les derniers chiffres peuvent différer du chemin non fusionné (autant qu'en changeant l'ubatch). Désactivé exécute le chemin d'upstream."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Le modèle commence à répondre un peu plus tôt aux longs prompts ; en Automatique, uniquement sur NVIDIA GB10 (DGX Spark). Désactivez-le s'il vous faut des résultats identiques à ceux sans lui, car ils peuvent différer très légèrement.",
@@ -636,6 +644,8 @@
             "options_localai_metal_fa_gqa": "Sur les GPU Apple, les réponses sont plus rapides quand le chat ou le document est long.",
             "options_localai_moe_stream": "Les modèles mixture-of-experts exécutés en partie depuis le disque lisent les prompts plus tôt et utilisent moins de mémoire.",
             "options_localai_moe_prefetch": "Les modèles mixture-of-experts exécutés en partie depuis le disque lisent les prompts plus tôt, dans la même mémoire.",
+            "options_localai_moe_cache_preload": "Les premiers prompts des modèles mixture-of-experts avec un cache MoE sont lus plus tôt, pour quelques secondes de chargement en plus.",
+            "options_localai_mmq_fused_iq": "Les modèles à mélange d'experts aux formats IQ2 et IQ3 lisent les prompts quelques pour cent plus tôt sur les puces graphiques NVIDIA. Dans un choix très serré, les mots retenus peuvent différer, comme avec tout changement de taille de lot.",
             "options_fit_stream": "Que faire quand le modèle ne tient pas dans la mémoire système. Automatique lit les experts depuis le SSD seulement quand le modèle ne tient pas en mémoire. Activé les lit toujours depuis le SSD. Désactivé refuse de charger un tel modèle, avec une erreur claire, au lieu de lire depuis le SSD. La valeur par défaut de toute l'instance est la variable d'environnement LOCALAI_FIT_STREAM, et ce réglage l'emporte sur elle. Le streaming lit seulement depuis le SSD et n'écrit jamais."
         },
         "hardware": "Ne change que {{hardware}}. Ailleurs, ce réglage ne fait rien.",

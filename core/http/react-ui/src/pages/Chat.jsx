@@ -7,7 +7,7 @@ import { useAutoReadAloud } from '../hooks/useAutoReadAloud'
 import { useChatComposer } from '../hooks/useChatComposer'
 import { useComposerArrival } from '../hooks/useComposerTransition'
 import { useChatEgress } from '../hooks/useChatEgress'
-import { useChatReach } from '../hooks/useChatReach'
+import { useChatReach, useDraftReach } from '../hooks/useChatReach'
 import { reachKey } from '../utils/chatReach'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
 import { useLive } from '../hooks/useLive'
@@ -21,6 +21,7 @@ import { isAutomated, knownKind, resolveOrigin } from '../utils/originChats'
 import { foldNotes, isConnectorChat } from '../utils/connectorChat'
 // eslint-disable-next-line no-unused-vars
 import { ConnectorHeader, HostNote, ThreadContext } from '../components/chat/ConnectorChat'
+import AddonMessage from '../components/chat/AddonMessage'
 import { highlightAll, enhanceCodeBlocks } from '../utils/markdown'
 import {
   threadRows, liveAppRows, liveBusy, placeProposals, streamingParts, lastUserText, chatMarkdown, menuChats, downloadFrom, chatFromExport,
@@ -99,6 +100,8 @@ import CommandsConsentCard from '../components/chat/CommandsConsentCard'
 import NetworkConsentCard from '../components/chat/NetworkConsentCard'
 import LoopBar, { LoopList } from '../components/chat/LoopBar'
 import { EgressCardsContext } from '../components/chat/egressCardsContext'
+import { SettledChangesContext } from '../components/chat/settledChangesContext'
+import { settledChanges } from '../utils/addonChange'
 import MessageAttachments from '../components/chat/Attachments'
 import ChatMessage, { ActivityRow, ProposalsRow, StreamingTurn, ErrorCard } from '../components/chat/ChatMessage'
 // eslint-disable-next-line no-unused-vars
@@ -423,7 +426,13 @@ function ChatPage() {
     mcpOff: (switches.servers || []).filter((x) => x.off).map((x) => x.name).concat((switches.connectors || []).filter((c) => c.off).map((c) => `connector:${c.id}`)),
     egress,
   })
-  const reach = useChatReach(activeId, reachDeps, { model: draftModel, agentId, switches: activeId ? null : switches.draftSwitches() })
+  const chatReach = useChatReach(activeId, reachDeps)
+  const draftReach = useDraftReach({
+    enabled: !activeId, model: draftModel, agentId,
+    projectId: incognitoDraft ? '' : (composer.pickedAgent?.project_id || composer.projectId),
+    switches, egress,
+  })
+  const reach = activeId ? chatReach : draftReach
   // The actions of the privacy panel: pick another model, or switch off the
   // tool that sends data out. A link of the panel navigates by itself.
   const onReachAction = useCallback((action) => {
@@ -1132,6 +1141,9 @@ function ChatPage() {
   // tells threadRows that the last turn's answer may still be on its way.
   const streamingTurn = liveBusy(chat.live)
   const thread = useMemo(() => threadRows(messages, NO_LIVE, { streaming: streamingTurn }), [messages, streamingTurn])
+  // Held add-on changes confirmed later in this chat, for the cards of the
+  // turns that left them waiting.
+  const settled = useMemo(() => settledChanges(messages.filter(m => m.role === 'tool').map(m => m.text)), [messages])
   const liveTools = chat.live.tools
   const liveApps = useMemo(() => liveAppRows(messages, { text: '', reasoning: '', tools: liveTools }), [messages, liveTools])
   const placed = useMemo(() => placeProposals([...thread, ...liveApps], { streaming: chat.running }), [thread, liveApps, chat.running])
@@ -1581,6 +1593,7 @@ function ChatPage() {
             )}
             {needsAgent && <div className="cx-agent-needs"><AgentNeedsNotice agentId={needsAgent} /></div>}
             <div className="cx-thread" data-testid="chat-thread" role="region" aria-label={tc('transcript')} hidden={isEmpty}>
+              <SettledChangesContext.Provider value={settled}>
               <EgressCardsContext.Provider value={egressCards}>
               <ChatSendContext.Provider value={sendLive}>
               {rows.map((row, i) => {
@@ -1590,6 +1603,7 @@ function ChatPage() {
                 if (row.kind === 'marker') return <ContextMarker key={row.key} marker={row.marker} before={row.before} after={row.after} />
                 if (row.kind === 'goal') return <GoalMarker key={row.key} msg={row.msg} />
                 if (row.kind === 'thread') return <ThreadContext key={row.key} msg={row.msg} />
+                if (row.kind === 'addon') return <AddonMessage key={row.key} chatId={activeId} msg={row.msg} />
                 if (row.kind === 'hostnote') return <HostNote key={row.key} msg={row.msg} count={row.count} />
                 return [
                   <ChatMessage
@@ -1615,6 +1629,7 @@ function ChatPage() {
               })}
               </ChatSendContext.Provider>
               </EgressCardsContext.Provider>
+              </SettledChangesContext.Provider>
 
               {(chat.running || streaming.text || streaming.reasoning || streaming.tools.length > 0 || streaming.steps.length > 0) && (
                 <StreamingTurn

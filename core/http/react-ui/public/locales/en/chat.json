@@ -607,6 +607,7 @@
       "write": "Saved",
       "create": "Created",
       "change": "Changed",
+      "proposed": "Proposed",
       "move": "Moved",
       "delete": "Deleted",
       "search": "Searched",
@@ -1009,16 +1010,10 @@
     "noneOff": "Default tools",
     "toolsOff_one": "{{count}} switch off",
     "toolsOff_other": "{{count}} switches off",
-    "effort": "Effort {{level}}",
     "saveAs": "Save current setup as…",
     "manage": "Manage setups",
     "agentReason": "A saved agent decides the model and tools of this chat.",
     "modelMissing": "The model “{{model}}” of this setup is not installed. The current model stays.",
-    "line": {
-      "noTools": "No tools",
-      "toolCount_one": "{{count}} tool",
-      "toolCount_other": "{{count}} tools"
-    },
     "update": "Update “{{name}}”",
     "saveNew": "Save as new…",
     "reset": "Reset",
@@ -1233,5 +1228,12 @@
       "noToolsDetail": "Web search, add-ons and MCP servers are off.",
       "other": "Another reason"
     }
+  },
+  "addonMessage": {
+    "from": "From the add-on {{name}}",
+    "answered": "You chose: {{label}}",
+    "closed": "These actions have ended.",
+    "gone": "This action is no longer available.",
+    "failed": "The choice could not be saved."
   }
 }
