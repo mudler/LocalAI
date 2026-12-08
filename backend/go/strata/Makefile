@@ -210,7 +210,7 @@ SRC_DIR=sources/strata
 LLAMA_DIR=sources/llama.cpp
 STAMP=.stamp
 
-.PHONY: strata package-stub engine engine-packages engine-packages-hy4 engine-packages-inkling engine-python engine-source build package test clean purge print-packages print-asset check-pins
+.PHONY: strata package-stub engine engine-packages engine-packages-hy4 engine-packages-inkling engine-python engine-source build package test clean purge print-packages print-asset check-pins check-serve-modules
 
 strata:
 	CGO_ENABLED=0 $(GOCMD) build -ldflags "$(LD_FLAGS)" -tags "$(GO_TAGS)" -o strata ./
@@ -281,13 +281,35 @@ engine-python:
 	./python/bin/python3 -I -c "import regex, jinja2, numpy, yaml, tqdm; print('==> python ok: regex', regex.__version__, 'jinja2', jinja2.__version__, 'numpy', numpy.__version__)"; \
 	touch python/$(STAMP)-$(PBS_RELEASE)-$(PBS_PYTHON)
 
+# Fails when a shipped Python file imports a Strata module that is not shipped.
+# Without it the miss shows up only when a model is loaded ("cannot import name
+# ... from 'serve'"). A serve module is one named by `from serve import`; a
+# tools module is any imported name that has a file in the tools/ folder of the
+# pinned Strata tree.
+define check_modules
+set -e; \
+p=; if [ -d $(SRC_DIR)/terminal/tools ]; then p=terminal/; fi; \
+known=$$(git -C $(SRC_DIR) ls-tree --name-only HEAD $${p}tools/ | sed -n 's|.*/\([A-Za-z0-9_]*\)\.py$$|\1|p'); \
+if [ -z "$$known" ]; then echo "strata: cannot list the tools modules in $(SRC_DIR)" >&2; exit 1; fi; \
+missing=; \
+for m in $$(grep -ho 'from serve import [a-z0-9_]*' strata-src/serve/*.py | awk '{print $$4}' | sort -u); do \
+  [ -f strata-src/serve/$$m.py ] || missing="$$missing serve/$$m.py"; \
+done; \
+for m in $$(sed -n -E 's/^[[:space:]]*(from|import)[[:space:]]+([A-Za-z0-9_]+).*/\2/p' strata-src/tools/*.py strata-src/serve/*.py | sort -u); do \
+  if echo "$$known" | grep -qx "$$m" && [ ! -f strata-src/tools/$$m.py ]; then missing="$$missing tools/$$m.py"; fi; \
+done; \
+if [ -n "$$missing" ]; then echo "strata: modules imported but not shipped:$$missing" >&2; exit 1; fi; \
+echo "==> every Strata module that is imported is shipped"
+endef
+
 # The Strata files the backend uses, fetched at the pinned commit (the commit
 # hash is the integrity check): the three the tokenizer helper imports
 # (tools/strata_tokenizer.py, serve/frontend.py and the serve package marker),
 # the pack tools that build a model's pack from its GGUF files on the first
 # load (tools/iq_pack.py with gguf_reader.py, _paths.py and exit_with_parent.py,
 # which iq_pack.py imports since v0.2.23, and the strata_gguf,
-# strata_quants and strata_quant_tables modules it uses as its GGUF library),
+# strata_gguf_core, strata_quants and strata_quant_tables modules it uses as
+# its GGUF library),
 # and the licence.
 # From Strata v0.2.16 the Python sources are in the terminal/ folder of the
 # repository (terminal/tools, terminal/serve); before, they were at the top.
@@ -313,7 +335,7 @@ engine-source:
 	rm -rf $(SRC_DIR) strata-src; mkdir -p $(SRC_DIR) strata-src; \
 	cd $(SRC_DIR) && git init -q && git remote add origin $(STRATA_REPO) && \
 	git sparse-checkout init --no-cone && \
-	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py && \
+	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py && \
 	git fetch -q --depth 1 --filter=blob:none origin $(STRATA_COMMIT) && \
 	git checkout -q FETCH_HEAD; \
 	cd "$(CURDIR)"; \
@@ -327,11 +349,12 @@ engine-source:
 	mkdir -p strata-src/tools strata-src/serve strata-src/third_party/llama.cpp; \
 	cp $(SRC_DIR)/LICENSE strata-src/LICENSE; \
 	PYSRC=$(SRC_DIR); [ -d $(SRC_DIR)/terminal/tools ] && PYSRC=$(SRC_DIR)/terminal; \
-	cp $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
+	cp $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
 	cp -r $(LLAMA_DIR)/gguf-py strata-src/third_party/llama.cpp/gguf-py; \
 	cp $(LLAMA_DIR)/LICENSE strata-src/third_party/llama.cpp/LICENSE; \
 	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/toolformat.py strata-src/serve/; \
 	touch strata-src/$(STAMP)-$(STRATA_COMMIT)
+	@$(check_modules)
 
 package:
 	bash package.sh
@@ -344,10 +367,9 @@ package-stub: strata engine-source
 
 build: engine strata package
 
-# 打包自检：贴片清单漏文件时，dir 里的 serve 模块会缺 import 目标，而引擎起不来时只报
-# "cannot import name ... from 'serve'"。这里按文件自身声明的 import 反向核对，漏一个就失败。
-check-serve-modules: engine-source
-	@set -e; cd strata-src/serve; 	missing=$$(grep -ho 'from serve import [a-z0-9_]*' *.py | awk '{print $$4}' | sort -u | while read -r m; do [ -f "$$m.py" ] || echo "$$m"; done); 	if [ -n "$$missing" ]; then echo "serve modules imported but not shipped: $$missing"; exit 1; fi; 	echo "==> every serve import has a shipped module"
+# The same check engine-source ends with, on an already fetched tree.
+check-serve-modules:
+	@$(check_modules)
 
 test:
 	CGO_ENABLED=0 $(GOCMD) test ./...
