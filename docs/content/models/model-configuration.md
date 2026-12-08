@@ -802,7 +802,9 @@ It also forwards request `metadata` to the backend, including `enable_thinking` 
 
 `reasoning_effort` is also forwarded to the backend as a `chat_template_kwarg`, so models whose **jinja chat template** keys on it - e.g. gpt-oss (Harmony) or LFM2.5 - honor the **level**, not just the on/off `enable_thinking` flag. This matters for models that ignore `enable_thinking` entirely (LFM2.5 keeps emitting `<think>` for `enable_thinking=false`, but respects `reasoning_effort`).
 
-Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides):
+The llama.cpp backend handles it as the OpenAI `reasoning_effort` field: `none` and `off` turn thinking off, and a level that the chat template does not support is rejected with an error that names the supported levels.
+
+Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides). A request that sends `enable_thinking: "true"` in `metadata` and no effort of its own also overrides a default of `none`:
 
 ```yaml
 name: my-model
