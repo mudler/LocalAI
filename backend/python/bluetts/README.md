@@ -13,7 +13,9 @@ local-ai --external-grpc-backends "bluetts:$(pwd)/backend/python/bluetts/run.sh"
 
 The first model load downloads the default BlueV3 bundle and caches it under
 `~/.cache/localai/bluetts` (override with `BLUE_TTS_CACHE_DIR`). To use a local
-bundle instead, set `parameters.model` to its directory.
+bundle instead, set `parameters.model` to its directory, either absolute or
+relative to LocalAI's models directory. `model_id` in `options` overrides the
+model and is passed as a Hugging Face repository ID or local bundle path.
 
 Model configuration example:
 
@@ -29,4 +31,4 @@ options:
 
 Supported options include `model_id`, `voice` (voice JSON path or bundled voice name), `language`, `providers` (comma-separated ONNX Runtime providers), `precision`, `speed`, `total_step`, `cfg_scale`, `silence_duration`, `normalize_text`, and `peak_limit`. Per-request `TTSRequest.params` can override synthesis settings; `speed` is also read from `params`.
 
-The backend image contains the runtime, not model weights. For offline use, download the BlueV3 bundle and set `model_path`/`ModelPath` to its directory. BlueTTS voice files must come from the matching BlueV3 checkpoint.
+The backend image contains the runtime, not model weights. For offline use, download the BlueV3 bundle and set `parameters.model` to its directory. BlueTTS voice files must come from the matching BlueV3 checkpoint.

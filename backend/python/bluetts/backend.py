@@ -90,6 +90,8 @@ def _resolve_bundle(model):
     model = model or DEFAULT_MODEL
     if os.path.isdir(model):
         root = os.path.abspath(model)
+    elif os.path.isabs(model) or model.startswith(('./', '../', '~/')):
+        raise FileNotFoundError(f'BlueTTS bundle directory not found: {model}')
     else:
         root = snapshot_download(
             repo_id=model,
@@ -123,15 +125,14 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             key, value = opt.split(':', 1)
             options[key.strip()] = value.strip()
 
-        model_path = (getattr(request, 'ModelPath', '') or '').strip()
         model_file = (getattr(request, 'ModelFile', '') or '').strip()
-        model = (
-            options.get('model_id')
-            or model_file
-            or model_path
-            or (getattr(request, 'Model', '') or '').strip()
-            or DEFAULT_MODEL
-        )
+        model_name = (getattr(request, 'Model', '') or '').strip()
+        # ModelFile is ModelPath joined with Model, even for an HF repo ID.
+        # Prefer an actual local bundle, otherwise preserve the original ID.
+        model = options.get('model_id') or model_name or DEFAULT_MODEL
+        if not options.get('model_id') and model_name and not os.path.isdir(model_name):
+            if os.path.isdir(model_file):
+                model = model_file
 
         voice = options.get('voice') or options.get('style_json') or 'noa'
 
