@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Güncelleme var",
         "blocked": "Güncelleme engellendi",
-        "needsReenable": "Kapatıldı"
+        "needsReenable": "Kapatıldı",
+        "needsSetup": "Kurulum gerekli"
       },
       "reenableTitle": "Bu eklenti artık sohbetlerinizin sandbox'ında kod çalıştırıyor",
       "reenableBody": "Bir güncelleme ona kod ekledi, bu yüzden yeniden açana kadar sohbetlerinde kapalı.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}} kaldırıldı.",
       "rollbackTitle": "{{name}} geri alınsın mı?",
       "rollbackBody": "Bundan önce kurulu olan sürüm geri gelir. Sohbetler onu bir sonraki mesajdan itibaren kullanır.",
-      "rolledBack": "{{name}} geri alındı."
+      "rolledBack": "{{name}} geri alındı.",
+      "setupTitle": "Bu eklentinin ayarlarınıza ihtiyacı var",
+      "setupBody": "Siz doldurana kadar bağlayıcıları kapalı kalır.",
+      "setup": "Ayarla"
     },
     "details": {
       "loadFailed": "Bu plugin yüklenemedi."
@@ -1367,8 +1371,13 @@
       "unset": "Ayarlanmadı",
       "save": "Kaydet",
       "saved": "Kaydedildi.",
-      "secretTitle": "Gizli ayarlar sonraki bir sürümde gelecek",
-      "secretBody": "LocalAI bunları henüz saklayamıyor: {{names}}. Plugin'in bunlara ihtiyaç duyan bölümleri atlanır."
+      "needsSetup": "Bu eklentinin bağlanabilmesi için ayarlarınız gerekiyor.",
+      "secretKept": "Kaydedildi. Korumak için boş bırakın.",
+      "secretSet": "Kaydedildi",
+      "secretClear": "Kaldır",
+      "reenter": "Adres değişti. Oraya göndermek için yeniden yazın.",
+      "addresses": "Bağlandığı adres",
+      "sends": "Gönderir: {{names}}"
     },
     "update": {
       "title": "{{name}} güncelle",
@@ -1453,7 +1462,9 @@
       "limit_reached": "Pazar yeri veya kurulum sınırına ulaşıldı.",
       "fetch_failed": "LocalAI plugin'i veya pazar yerini okuyamadı. Nedeni sunucu günlüğünde.",
       "plugins_unavailable": "Bu sunucuda plugin'ler kullanılamıyor.",
-      "rate_limited": "Şu anda çok fazla plugin incelemesi var. Biraz bekleyip tekrar dene."
+      "rate_limited": "Şu anda çok fazla plugin incelemesi var. Biraz bekleyip tekrar dene.",
+      "confirm_address": "Adres değişti. Kontrol edip yeniden kaydedin.",
+      "secret_again": "Yeni adres için gizli değeri yeniden yazın."
     },
     "job": {
       "installed": "{{name}} kuruldu.",

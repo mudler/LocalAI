@@ -1340,7 +1340,8 @@
       "state": {
         "update": "업데이트 가능",
         "blocked": "업데이트 차단됨",
-        "needsReenable": "꺼짐"
+        "needsReenable": "꺼짐",
+        "needsSetup": "설정 필요"
       },
       "reenableTitle": "이 플러그인은 이제 채팅의 샌드박스에서 코드를 실행합니다",
       "reenableBody": "업데이트로 코드가 추가되어, 다시 켤 때까지 내 채팅에서 꺼져 있습니다.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}}을(를) 제거했습니다.",
       "rollbackTitle": "{{name}}을(를) 롤백할까요?",
       "rollbackBody": "이 버전 이전에 설치된 버전으로 돌아갑니다. 채팅은 다음 메시지부터 해당 버전을 사용합니다.",
-      "rolledBack": "{{name}}을(를) 롤백했습니다."
+      "rolledBack": "{{name}}을(를) 롤백했습니다.",
+      "setupTitle": "이 플러그인은 설정이 필요합니다",
+      "setupBody": "설정을 입력할 때까지 커넥터는 꺼져 있습니다.",
+      "setup": "설정하기"
     },
     "details": {
       "loadFailed": "이 플러그인을 불러올 수 없습니다."
@@ -1367,8 +1371,13 @@
       "unset": "설정 안 됨",
       "save": "저장",
       "saved": "저장했습니다.",
-      "secretTitle": "비밀 설정은 이후 버전에서 지원됩니다",
-      "secretBody": "LocalAI는 아직 다음 항목을 저장할 수 없습니다: {{names}}. 이 항목이 필요한 플러그인 부분은 건너뜁니다."
+      "needsSetup": "이 플러그인은 연결하기 전에 설정이 필요합니다.",
+      "secretKept": "저장됨. 유지하려면 비워 두세요.",
+      "secretSet": "저장됨",
+      "secretClear": "삭제",
+      "reenter": "주소가 변경되었습니다. 그 주소로 보내려면 다시 입력하세요.",
+      "addresses": "연결 대상",
+      "sends": "전송: {{names}}"
     },
     "update": {
       "title": "{{name}} 업데이트",
@@ -1453,7 +1462,9 @@
       "limit_reached": "마켓플레이스 또는 설치 수 제한에 도달했습니다.",
       "fetch_failed": "LocalAI가 플러그인 또는 마켓플레이스를 읽을 수 없습니다. 원인은 서버 로그에 있습니다.",
       "plugins_unavailable": "이 서버에서는 플러그인을 사용할 수 없습니다.",
-      "rate_limited": "지금 플러그인 검토가 너무 많습니다. 잠시 후 다시 시도하세요."
+      "rate_limited": "지금 플러그인 검토가 너무 많습니다. 잠시 후 다시 시도하세요.",
+      "confirm_address": "주소가 변경되었습니다. 확인한 후 다시 저장하세요.",
+      "secret_again": "새 주소에 대해 비밀 값을 다시 입력하세요."
     },
     "job": {
       "installed": "{{name}} 설치가 끝났습니다.",

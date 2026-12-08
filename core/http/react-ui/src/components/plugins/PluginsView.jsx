@@ -10,6 +10,7 @@ import BrowseView from './BrowseView'
 import InstalledView from './InstalledView'
 import InstallReview from './InstallReview'
 import MarketplacesView from './MarketplacesView'
+import PluginSettings from './PluginSettings'
 import UpdateReview from './UpdateReview'
 import { jobLanded, pluginOps, resolveView, reviewTarget, VIEWS } from './pluginState'
 import './plugins.css'
@@ -35,6 +36,9 @@ export default function PluginsView({ api = pluginsApi }) {
   const [models, setModels] = useState({})
   const [reviewing, setReviewing] = useState(null)
   const [updating, setUpdating] = useState(null)
+  // The settings sheet lives here: the installs list is drawn again after a
+  // change, and the sheet stays.
+  const [settings, setSettings] = useState(null)
   const installs = useLoad(() => api.installs(), [reload])
 
   const { operations } = useOperations()
@@ -49,6 +53,17 @@ export default function PluginsView({ api = pluginsApi }) {
     seen.current = now
     if (ended) { setModels({}); setReload((n) => n + 1) }
   }, [ops])
+
+  // A plugin the person just installed that waits for values asks for them.
+  const installing = useRef(new Set())
+  useEffect(() => {
+    if (installs.status !== 'ready') return
+    for (const i of installs.data) {
+      if (!installing.current.has(i.plugin)) continue
+      installing.current.delete(i.plugin)
+      if (i.enabled && i.needsSetup) setSettings(i)
+    }
+  }, [installs.status, installs.data])
 
   // The review link the CLI and the MCP tool print for a plugin that runs
   // code (?tab=plugins&plugin=<name@marketplace>) opens its review once; the
@@ -107,6 +122,7 @@ export default function PluginsView({ api = pluginsApi }) {
   const queued = (name, update = null) => (job) => {
     addToast?.(t('plugins.queued', { name }), 'info')
     if (job?.plugin) seen.current.add(job.plugin)
+    if (job?.plugin && update === null) installing.current.add(job.plugin)
     if (!isAdmin && job?.plugin && update !== '') watch(job.plugin, name, update || '')
     changed()
   }
@@ -135,7 +151,7 @@ export default function PluginsView({ api = pluginsApi }) {
         {view === 'installed' && (
           <InstalledView
             list={installs} api={api} isAdmin={isAdmin} userId={user?.id || ''} ops={ops} addToast={addToast} openId={params.get('install') || ''}
-            onChanged={changed} onUpdate={setUpdating} onBrowse={() => select('browse')}
+            onChanged={changed} onUpdate={setUpdating} onSettings={setSettings} onBrowse={() => select('browse')}
           />
         )}
         {view === 'marketplaces' && <MarketplacesView api={api} isAdmin={isAdmin} onChanged={changed} addToast={addToast} />}
@@ -148,6 +164,7 @@ export default function PluginsView({ api = pluginsApi }) {
           onClose={() => setReviewing(null)}
         />
       )}
+      {settings && <PluginSettings key={settings.id} install={settings} api={api} onClose={() => setSettings(null)} onSaved={changed} />}
       {updating && (
         <UpdateReview
           install={updating} api={api}

@@ -115,7 +115,7 @@ export function createPluginsApi({ base = (p) => p, fetch: doFetch = (...a) => g
     rollback: (id) => call(`/api/plugins/installs/${enc(id)}/rollback`, { method: 'POST', headers: confirm(id) }),
     remove: (id) => call(`/api/plugins/installs/${enc(id)}`, { method: 'DELETE' }),
     me: (id, signal) => call(`/api/plugins/installs/${enc(id)}/me`, { signal }),
-    // fields: { enabled, reenable, config }
+    // fields: { enabled, reenable, config, secrets, addresses, dryRun }
     setMe: (id, fields) => call(`/api/plugins/installs/${enc(id)}/me`, { method: 'PUT', body: fields }),
     async setChatOff(chatId, off) {
       const out = await call(`/api/chats/${enc(chatId)}/plugins`, { method: 'PUT', body: { off } })

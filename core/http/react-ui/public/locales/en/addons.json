@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Update available",
         "blocked": "Update blocked",
-        "needsReenable": "Turned off"
+        "needsReenable": "Turned off",
+        "needsSetup": "Needs setup"
       },
       "reenableTitle": "This plugin now runs code in your chats' sandbox",
       "reenableBody": "An update added code to it, so it is off in your chats until you turn it on again.",
@@ -1353,7 +1354,10 @@
       "removed": "Removed {{name}}.",
       "rollbackTitle": "Roll back {{name}}?",
       "rollbackBody": "The version installed before this one comes back. Chats use it from their next message.",
-      "rolledBack": "Rolled back {{name}}."
+      "rolledBack": "Rolled back {{name}}.",
+      "setupTitle": "This plugin needs your settings",
+      "setupBody": "Its connectors stay off until you fill them in.",
+      "setup": "Set up"
     },
     "details": {
       "loadFailed": "Could not load this plugin."
@@ -1367,8 +1371,13 @@
       "unset": "Not set",
       "save": "Save",
       "saved": "Saved.",
-      "secretTitle": "Secret settings come in a later version",
-      "secretBody": "LocalAI cannot store these yet: {{names}}. The parts of the plugin that need them are skipped."
+      "needsSetup": "This plugin needs your settings before it can connect.",
+      "secretKept": "Saved. Leave empty to keep it.",
+      "secretSet": "Saved",
+      "secretClear": "Remove",
+      "reenter": "The address changed. Type this again to send it there.",
+      "addresses": "Connects to",
+      "sends": "Sends: {{names}}"
     },
     "update": {
       "title": "Update {{name}}",
@@ -1453,7 +1462,9 @@
       "limit_reached": "The limit of marketplaces or installs is reached.",
       "fetch_failed": "LocalAI could not read the plugin or the marketplace. The server log has the cause.",
       "plugins_unavailable": "Plugins are not available on this server.",
-      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again."
+      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again.",
+      "confirm_address": "The address changed. Check it and save again.",
+      "secret_again": "Type the secret again for the new address."
     },
     "job": {
       "installed": "{{name}} is installed.",

@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Update verfügbar",
         "blocked": "Update blockiert",
-        "needsReenable": "Ausgeschaltet"
+        "needsReenable": "Ausgeschaltet",
+        "needsSetup": "Einrichtung nötig"
       },
       "reenableTitle": "Dieses Plugin führt jetzt Code in der isolierten Umgebung Ihrer Chats aus",
       "reenableBody": "Ein Update hat Code hinzugefügt. Daher ist es in Ihren Chats ausgeschaltet, bis Sie es wieder einschalten.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}} entfernt.",
       "rollbackTitle": "{{name}} zurücksetzen?",
       "rollbackBody": "Die zuvor installierte Version wird wiederhergestellt. Chats verwenden sie ab ihrer nächsten Nachricht.",
-      "rolledBack": "{{name}} zurückgesetzt."
+      "rolledBack": "{{name}} zurückgesetzt.",
+      "setupTitle": "Dieses Plugin braucht Ihre Einstellungen",
+      "setupBody": "Seine Konnektoren bleiben aus, bis Sie sie ausfüllen.",
+      "setup": "Einrichten"
     },
     "details": {
       "loadFailed": "Dieses Plugin konnte nicht geladen werden."
@@ -1367,8 +1371,13 @@
       "unset": "Nicht gesetzt",
       "save": "Speichern",
       "saved": "Gespeichert.",
-      "secretTitle": "Geheime Einstellungen kommen in einer späteren Version",
-      "secretBody": "LocalAI kann diese noch nicht speichern: {{names}}. Die Teile des Plugins, die sie benötigen, werden übersprungen."
+      "needsSetup": "Dieses Plugin braucht Ihre Einstellungen, bevor es sich verbinden kann.",
+      "secretKept": "Gespeichert. Leer lassen, um es zu behalten.",
+      "secretSet": "Gespeichert",
+      "secretClear": "Entfernen",
+      "reenter": "Die Adresse hat sich geändert. Geben Sie dies erneut ein, um es dorthin zu senden.",
+      "addresses": "Verbindet sich mit",
+      "sends": "Sendet: {{names}}"
     },
     "update": {
       "title": "{{name}} aktualisieren",
@@ -1453,7 +1462,9 @@
       "limit_reached": "Das Limit für Marktplätze oder Installationen ist erreicht.",
       "fetch_failed": "LocalAI konnte das Plugin oder den Marktplatz nicht lesen. Die Ursache steht im Server-Log.",
       "plugins_unavailable": "Plugins sind auf diesem Server nicht verfügbar.",
-      "rate_limited": "Gerade zu viele Plugin-Prüfungen. Warte einen Moment und versuche es erneut."
+      "rate_limited": "Gerade zu viele Plugin-Prüfungen. Warte einen Moment und versuche es erneut.",
+      "confirm_address": "Die Adresse hat sich geändert. Prüfen Sie sie und speichern Sie erneut.",
+      "secret_again": "Geben Sie das Geheimnis für die neue Adresse erneut ein."
     },
     "job": {
       "installed": "{{name}} ist installiert.",

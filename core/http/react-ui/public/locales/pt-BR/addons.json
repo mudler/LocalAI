@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Atualização disponível",
         "blocked": "Atualização bloqueada",
-        "needsReenable": "Desativado"
+        "needsReenable": "Desativado",
+        "needsSetup": "Precisa de configuração"
       },
       "reenableTitle": "Este plugin agora roda código no sandbox dos seus chats",
       "reenableBody": "Uma atualização adicionou código a ele, então ele fica desativado nos seus chats até você ativá-lo novamente.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}} removido.",
       "rollbackTitle": "Reverter {{name}}?",
       "rollbackBody": "A versão instalada antes desta volta. Os chats a usam a partir da próxima mensagem.",
-      "rolledBack": "{{name}} revertido."
+      "rolledBack": "{{name}} revertido.",
+      "setupTitle": "Este plugin precisa das suas configurações",
+      "setupBody": "Os conectores dele ficam desligados até você preenchê-las.",
+      "setup": "Configurar"
     },
     "details": {
       "loadFailed": "Não foi possível carregar este plugin."
@@ -1367,8 +1371,13 @@
       "unset": "Não definido",
       "save": "Salvar",
       "saved": "Salvo.",
-      "secretTitle": "Configurações secretas chegam em uma versão futura",
-      "secretBody": "O LocalAI ainda não consegue armazenar estas: {{names}}. As partes do plugin que precisam delas são ignoradas."
+      "needsSetup": "Este plugin precisa das suas configurações antes de se conectar.",
+      "secretKept": "Salvo. Deixe vazio para manter.",
+      "secretSet": "Salvo",
+      "secretClear": "Remover",
+      "reenter": "O endereço mudou. Digite novamente para enviá-lo para lá.",
+      "addresses": "Conecta-se a",
+      "sends": "Envia: {{names}}"
     },
     "update": {
       "title": "Atualizar {{name}}",
@@ -1453,7 +1462,9 @@
       "limit_reached": "O limite de marketplaces ou instalações foi atingido.",
       "fetch_failed": "O LocalAI não conseguiu ler o plugin ou o marketplace. O log do servidor mostra a causa.",
       "plugins_unavailable": "Plugins não estão disponíveis neste servidor.",
-      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo."
+      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo.",
+      "confirm_address": "O endereço mudou. Confira e salve novamente.",
+      "secret_again": "Digite o segredo novamente para o novo endereço."
     },
     "job": {
       "installed": "{{name}} está instalado.",

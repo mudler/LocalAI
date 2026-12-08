@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Aggiornamento disponibile",
         "blocked": "Aggiornamento bloccato",
-        "needsReenable": "Disattivato"
+        "needsReenable": "Disattivato",
+        "needsSetup": "Da configurare"
       },
       "reenableTitle": "Questo plugin ora esegue codice nella sandbox delle tue chat",
       "reenableBody": "Un aggiornamento vi ha aggiunto codice, quindi è disattivato nelle tue chat finché non lo riattivi.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}} rimosso.",
       "rollbackTitle": "Ripristinare la versione precedente di {{name}}?",
       "rollbackBody": "Torna la versione installata prima di questa. Le chat la usano dal loro prossimo messaggio.",
-      "rolledBack": "Ripristinata la versione precedente di {{name}}."
+      "rolledBack": "Ripristinata la versione precedente di {{name}}.",
+      "setupTitle": "Questo plugin ha bisogno delle tue impostazioni",
+      "setupBody": "I suoi connettori restano spenti finché non le compili.",
+      "setup": "Configura"
     },
     "details": {
       "loadFailed": "Impossibile caricare questo plugin."
@@ -1367,8 +1371,13 @@
       "unset": "Non impostato",
       "save": "Salva",
       "saved": "Salvato.",
-      "secretTitle": "Le impostazioni segrete arriveranno in una versione successiva",
-      "secretBody": "LocalAI non può ancora salvare queste: {{names}}. Le parti del plugin che ne hanno bisogno vengono saltate."
+      "needsSetup": "Questo plugin ha bisogno delle tue impostazioni prima di potersi connettere.",
+      "secretKept": "Salvato. Lascia vuoto per mantenerlo.",
+      "secretSet": "Salvato",
+      "secretClear": "Rimuovi",
+      "reenter": "L'indirizzo è cambiato. Digitalo di nuovo per inviarlo lì.",
+      "addresses": "Si connette a",
+      "sends": "Invia: {{names}}"
     },
     "update": {
       "title": "Aggiorna {{name}}",
@@ -1453,7 +1462,9 @@
       "limit_reached": "È stato raggiunto il limite di marketplace o di installazioni.",
       "fetch_failed": "LocalAI non è riuscito a leggere il plugin o il marketplace. Il log del server riporta la causa.",
       "plugins_unavailable": "I plugin non sono disponibili su questo server.",
-      "rate_limited": "Troppe revisioni di plugin in questo momento. Attendi un attimo e riprova."
+      "rate_limited": "Troppe revisioni di plugin in questo momento. Attendi un attimo e riprova.",
+      "confirm_address": "L'indirizzo è cambiato. Controllalo e salva di nuovo.",
+      "secret_again": "Digita di nuovo il segreto per il nuovo indirizzo."
     },
     "job": {
       "installed": "{{name}} è installato.",

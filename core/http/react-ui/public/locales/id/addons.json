@@ -1340,7 +1340,8 @@
       "state": {
         "update": "Pembaruan tersedia",
         "blocked": "Pembaruan diblokir",
-        "needsReenable": "Nonaktif"
+        "needsReenable": "Nonaktif",
+        "needsSetup": "Perlu disiapkan"
       },
       "reenableTitle": "Plugin ini sekarang menjalankan kode di sandbox chat Anda",
       "reenableBody": "Sebuah pembaruan menambahkan kode ke plugin ini, jadi plugin ini nonaktif di chat Anda sampai Anda mengaktifkannya lagi.",
@@ -1353,7 +1354,10 @@
       "removed": "{{name}} dihapus.",
       "rollbackTitle": "Kembalikan {{name}}?",
       "rollbackBody": "Versi yang terpasang sebelum versi ini kembali. Chat menggunakannya mulai pesan berikutnya.",
-      "rolledBack": "{{name}} dikembalikan."
+      "rolledBack": "{{name}} dikembalikan.",
+      "setupTitle": "Plugin ini memerlukan pengaturan Anda",
+      "setupBody": "Konektornya tetap mati sampai Anda mengisinya.",
+      "setup": "Siapkan"
     },
     "details": {
       "loadFailed": "Tidak dapat memuat plugin ini."
@@ -1367,8 +1371,13 @@
       "unset": "Belum diatur",
       "save": "Simpan",
       "saved": "Tersimpan.",
-      "secretTitle": "Pengaturan rahasia hadir di versi mendatang",
-      "secretBody": "LocalAI belum dapat menyimpan ini: {{names}}. Bagian plugin yang memerlukannya dilewati."
+      "needsSetup": "Plugin ini memerlukan pengaturan Anda sebelum dapat terhubung.",
+      "secretKept": "Tersimpan. Biarkan kosong untuk mempertahankannya.",
+      "secretSet": "Tersimpan",
+      "secretClear": "Hapus",
+      "reenter": "Alamat berubah. Ketik lagi untuk mengirimkannya ke sana.",
+      "addresses": "Terhubung ke",
+      "sends": "Mengirim: {{names}}"
     },
     "update": {
       "title": "Perbarui {{name}}",
@@ -1453,7 +1462,9 @@
       "limit_reached": "Batas marketplace atau pemasangan telah tercapai.",
       "fetch_failed": "LocalAI tidak dapat membaca plugin atau marketplace. Log server berisi penyebabnya.",
       "plugins_unavailable": "Plugin tidak tersedia di server ini.",
-      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi."
+      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi.",
+      "confirm_address": "Alamat berubah. Periksa lalu simpan lagi.",
+      "secret_again": "Ketik lagi rahasianya untuk alamat yang baru."
     },
     "job": {
       "installed": "{{name}} sudah terpasang.",

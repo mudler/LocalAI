@@ -1340,7 +1340,8 @@
       "state": {
         "update": "有可用更新",
         "blocked": "更新被阻止",
-        "needsReenable": "已关闭"
+        "needsReenable": "已关闭",
+        "needsSetup": "需要设置"
       },
       "reenableTitle": "此插件现在会在你的聊天沙箱中运行代码",
       "reenableBody": "一次更新为其添加了代码，因此在你重新启用之前，它在你的对话中处于关闭状态。",
@@ -1353,7 +1354,10 @@
       "removed": "已移除 {{name}}。",
       "rollbackTitle": "回滚 {{name}}？",
       "rollbackBody": "将恢复此版本之前安装的版本。对话从下一条消息起使用该版本。",
-      "rolledBack": "已回滚 {{name}}。"
+      "rolledBack": "已回滚 {{name}}。",
+      "setupTitle": "此插件需要您的设置",
+      "setupBody": "在您填写之前，它的连接器保持关闭。",
+      "setup": "设置"
     },
     "details": {
       "loadFailed": "无法加载此插件。"
@@ -1367,8 +1371,13 @@
       "unset": "未设置",
       "save": "保存",
       "saved": "已保存。",
-      "secretTitle": "机密设置将在后续版本中提供",
-      "secretBody": "LocalAI 暂时无法存储以下设置：{{names}}。插件中需要它们的部分将被跳过。"
+      "needsSetup": "此插件需要先完成您的设置才能连接。",
+      "secretKept": "已保存。留空以保留。",
+      "secretSet": "已保存",
+      "secretClear": "移除",
+      "reenter": "地址已更改。请重新输入，才会发送到该地址。",
+      "addresses": "连接到",
+      "sends": "发送：{{names}}"
     },
     "update": {
       "title": "更新 {{name}}",
@@ -1453,7 +1462,9 @@
       "limit_reached": "已达到市场或安装数量的上限。",
       "fetch_failed": "LocalAI 无法读取该插件或市场。原因见服务器日志。",
       "plugins_unavailable": "此服务器不提供插件功能。",
-      "rate_limited": "当前插件审核过多。请稍候再试。"
+      "rate_limited": "当前插件审核过多。请稍候再试。",
+      "confirm_address": "地址已更改。请核对后再次保存。",
+      "secret_again": "请为新地址重新输入密钥。"
     },
     "job": {
       "installed": "{{name}} 已安装。",
