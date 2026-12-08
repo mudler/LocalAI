@@ -1084,5 +1084,12 @@
       "noToolsDetail": "Websuche, Add-ons und MCP-Server sind aus.",
       "other": "Ein anderer Grund"
     }
+  },
+  "addonMessage": {
+    "from": "Vom Add-on {{name}}",
+    "answered": "Deine Wahl: {{label}}",
+    "closed": "Diese Aktionen sind beendet.",
+    "gone": "Diese Aktion ist nicht mehr verfügbar.",
+    "failed": "Die Wahl konnte nicht gespeichert werden."
   }
 }

@@ -329,6 +329,9 @@ export const chatsApi = {
   // The context commands: compact answers the sizes { before, after } in tokens.
   compact: (id) => postJSON(`${API_CONFIG.endpoints.chat(id)}/compact`, {}),
   clear: (id) => postJSON(`${API_CONFIG.endpoints.chat(id)}/clear`, {}),
+  // Only a same-origin fetch of this page can set the confirmation header, so
+  // no tool or API key answers an add-on for the person.
+  answerAddonAction: (id, token) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/addon-actions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': id }, body: JSON.stringify({ token }) }),
   // The chat's goal: { goal, replaced }. Stop pauses it.
   goal: (id) => fetchJSON(API_CONFIG.endpoints.chatGoal(id)),
   setGoal: (id, text) => fetchJSON(API_CONFIG.endpoints.chatGoal(id), { method: 'PUT', body: JSON.stringify({ text }) }),

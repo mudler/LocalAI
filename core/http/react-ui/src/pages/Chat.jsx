@@ -21,6 +21,7 @@ import { isAutomated, knownKind, resolveOrigin } from '../utils/originChats'
 import { foldNotes, isConnectorChat } from '../utils/connectorChat'
 // eslint-disable-next-line no-unused-vars
 import { ConnectorHeader, HostNote, ThreadContext } from '../components/chat/ConnectorChat'
+import AddonMessage from '../components/chat/AddonMessage'
 import { highlightAll, enhanceCodeBlocks } from '../utils/markdown'
 import {
   threadRows, liveAppRows, liveBusy, placeProposals, streamingParts, lastUserText, chatMarkdown, menuChats, downloadFrom, chatFromExport,
@@ -1596,6 +1597,7 @@ function ChatPage() {
                 if (row.kind === 'marker') return <ContextMarker key={row.key} marker={row.marker} before={row.before} after={row.after} />
                 if (row.kind === 'goal') return <GoalMarker key={row.key} msg={row.msg} />
                 if (row.kind === 'thread') return <ThreadContext key={row.key} msg={row.msg} />
+                if (row.kind === 'addon') return <AddonMessage key={row.key} chatId={activeId} msg={row.msg} />
                 if (row.kind === 'hostnote') return <HostNote key={row.key} msg={row.msg} count={row.count} />
                 return [
                   <ChatMessage

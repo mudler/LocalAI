@@ -793,7 +793,7 @@ type ChatsPendingEdit struct {
 type ChatsMessage struct {
 	Seq  int64  `json:"seq"`
 	Turn int    `json:"turn"`
-	Role string `json:"role"` // user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread or hostnote
+	Role string `json:"role"` // user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread, hostnote or addon
 	// Text is what was written. For a user line it is the text you typed:
 	// the files you attached are in Attachments.
 	Text string `json:"text"`
@@ -839,7 +839,34 @@ type ChatsMessage struct {
 	// about a message of a messaging connection. Text is the sentence the
 	// sender was told, when there was one.
 	HostNote *ChatsHostNote `json:"host_note,omitempty"`
-	At       time.Time      `json:"at"`
+	// Addon is set on an addon line: a message that an add-on posted into the
+	// chat (conversation.post). Text is its words. They are not yours and the
+	// model reads them as data.
+	Addon *ChatsAddonMessage `json:"addon,omitempty"`
+	At    time.Time          `json:"at"`
+}
+
+// ChatsAddonMessage says which add-on posted a line and what it offers to
+// answer with.
+type ChatsAddonMessage struct {
+	// ID is the add-on.
+	ID      string             `json:"id" example:"notes"`
+	Actions []ChatsAddonButton `json:"actions,omitempty"`
+	// Open says that an action can still be chosen. Answered is the token of
+	// the chosen one. With neither, the actions have ended.
+	Open     bool   `json:"open,omitempty"`
+	Answered string `json:"answered,omitempty"`
+}
+
+// ChatsAddonButton is one action of an add-on message.
+type ChatsAddonButton struct {
+	Token string `json:"token"`
+	Label string `json:"label" example:"Approve"`
+}
+
+// ChatsAddonAnswer chooses an action of an add-on message.
+type ChatsAddonAnswer struct {
+	Token string `json:"token"`
 }
 
 // ChatsSender is who wrote a message that came from a messaging connection.

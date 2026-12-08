@@ -1088,5 +1088,12 @@
       "noToolsDetail": "Ricerca web, add-on e server MCP sono disattivati.",
       "other": "Un altro motivo"
     }
+  },
+  "addonMessage": {
+    "from": "Dall'add-on {{name}}",
+    "answered": "Hai scelto: {{label}}",
+    "closed": "Queste azioni sono terminate.",
+    "gone": "Questa azione non è più disponibile.",
+    "failed": "Impossibile salvare la scelta."
   }
 }

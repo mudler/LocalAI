@@ -2277,6 +2277,14 @@ html[data-handoff='fade']::view-transition-new(root) {
 .cx-hostnote__text, .cx-hostnote__more { min-width: 0; overflow-wrap: anywhere; }
 .cx-hostnote__count { font-variant-numeric: tabular-nums; }
 
+/* A message that an add-on posted: set apart from the answers. */
+.cx-addon-msg { display: grid; gap: var(--sp-2); max-width: 720px; min-width: 0; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--color-border-default); border-radius: var(--r-xl); }
+.cx-addon-msg p { margin: 0; }
+.cx-addon-msg__from, .cx-addon-msg__note { color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-addon-msg__from { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
+.cx-addon-msg__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cx-addon-msg__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
 /* A background of ui.json (chatBackground) sits under the whole chat view. The
    thread, which is long text, also gets a panel in the page colour, so the
    messages, code blocks and tool cards read the same over a busy picture as on

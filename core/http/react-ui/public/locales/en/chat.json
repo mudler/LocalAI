@@ -1227,5 +1227,12 @@
       "noToolsDetail": "Web search, add-ons and MCP servers are off.",
       "other": "Another reason"
     }
+  },
+  "addonMessage": {
+    "from": "From the add-on {{name}}",
+    "answered": "You chose: {{label}}",
+    "closed": "These actions have ended.",
+    "gone": "This action is no longer available.",
+    "failed": "The choice could not be saved."
   }
 }

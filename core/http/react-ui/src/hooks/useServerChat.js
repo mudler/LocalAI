@@ -17,7 +17,7 @@ const EVENT_KINDS = [
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
-  'paused', 'loops', 'cleared', 'goal', 'dock', 'resync',
+  'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync',
 ]
 
 // How long a message that was not sent takes to leave (the fade in chat.css).
@@ -339,6 +339,8 @@ export function useServerChat({ seed = null } = {}) {
         setUsage(u => (u ? { ...u, used: 0 } : u))
         refreshChat(id)
       },
+      // An add-on posted a message, or one of its actions was answered.
+      posted: () => refreshChat(id),
       paused: (e) => setPausedSteps(e.steps || 0),
       // The goal changed, here or in another tab: the chat carries it and the
       // transcript its line.

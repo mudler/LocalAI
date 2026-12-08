@@ -1227,5 +1227,12 @@
       "noToolsDetail": "Web araması, eklentiler ve MCP sunucuları kapalı.",
       "other": "Başka bir neden"
     }
+  },
+  "addonMessage": {
+    "from": "{{name}} eklentisinden",
+    "answered": "Seçiminiz: {{label}}",
+    "closed": "Bu eylemler sona erdi.",
+    "gone": "Bu eylem artık kullanılamıyor.",
+    "failed": "Seçim kaydedilemedi."
   }
 }

@@ -1084,5 +1084,12 @@
       "noToolsDetail": "웹 검색, 애드온, MCP 서버가 꺼져 있습니다.",
       "other": "다른 이유"
     }
+  },
+  "addonMessage": {
+    "from": "애드온 {{name}}에서 보냄",
+    "answered": "선택: {{label}}",
+    "closed": "이 작업은 종료되었습니다.",
+    "gone": "이 작업은 더 이상 사용할 수 없습니다.",
+    "failed": "선택을 저장하지 못했습니다."
   }
 }

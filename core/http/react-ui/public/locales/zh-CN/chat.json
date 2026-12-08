@@ -1227,5 +1227,12 @@
       "noToolsDetail": "网页搜索、插件和 MCP 服务器均已关闭。",
       "other": "其他原因"
     }
+  },
+  "addonMessage": {
+    "from": "来自插件 {{name}}",
+    "answered": "你的选择：{{label}}",
+    "closed": "这些操作已结束。",
+    "gone": "此操作已不可用。",
+    "failed": "无法保存你的选择。"
   }
 }

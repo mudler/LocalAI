@@ -1194,5 +1194,12 @@
       "noToolsDetail": "Pencarian web, add-on, dan server MCP mati.",
       "other": "Alasan lain"
     }
+  },
+  "addonMessage": {
+    "from": "Dari add-on {{name}}",
+    "answered": "Pilihan Anda: {{label}}",
+    "closed": "Tindakan ini sudah berakhir.",
+    "gone": "Tindakan ini tidak tersedia lagi.",
+    "failed": "Pilihan tidak dapat disimpan."
   }
 }
