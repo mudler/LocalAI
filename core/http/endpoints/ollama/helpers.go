@@ -48,6 +48,9 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 	if opts.NumPredict != nil {
 		cfg.Maxtokens = opts.NumPredict
 	}
+	if opts.Seed != nil {
+		cfg.Seed = opts.Seed
+	}
 	if opts.RepeatPenalty != 0 {
 		cfg.RepeatPenalty = opts.RepeatPenalty
 	}
