@@ -406,6 +406,7 @@ export const S = {
     'oidc-issuer': { label: 'Provider address', help: 'The issuer URL. LocalAI discovers the rest.' },
     'oidc-client-id': { label: 'Client ID', help: 'Turns sign-in on.' },
     'oidc-client-secret': { label: 'Client secret', help: 'From your identity provider.' },
+    'oidc-groups-claim': { label: 'Groups claim', help: 'The token claim that lists group names.', defaultText: 'groups' },
     'smtp-host': { label: 'Mail server', help: 'Also needs the public web address.' },
     'smtp-port': { label: 'Mail port', help: 'The port of the mail server.' },
     'smtp-user': { label: 'Mail user name', help: '' },

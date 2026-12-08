@@ -58,6 +58,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'oidc-issuer', category: 'signin', type: 'url', section: 'company-sign-in-oidc', example: 'https://login.example.com' },
   { flag: 'oidc-client-id', category: 'signin', type: 'text', section: 'company-sign-in-oidc', needs: 'oidc-issuer' },
   { flag: 'oidc-client-secret', category: 'signin', type: 'secret', section: 'company-sign-in-oidc' },
+  { flag: 'oidc-groups-claim', category: 'signin', type: 'text', section: 'company-sign-in-oidc', needs: 'oidc-issuer' },
   { flag: 'smtp-host', category: 'signin', type: 'text', section: 'email-for-invites-and-password-reset', example: 'smtp.example.com' },
   { flag: 'smtp-port', category: 'signin', type: 'int', section: 'email-for-invites-and-password-reset', min: 1, max: 65535 },
   { flag: 'smtp-user', category: 'signin', type: 'text', section: 'email-for-invites-and-password-reset', example: 'localai@example.com' },
