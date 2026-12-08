@@ -269,9 +269,16 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			other := create(svc, alice)
 			d, err := x.store.SetAgents(ctx, alice, "notes", nil, time.Now(), delegations.AllowConversations())
 			Expect(err).NotTo(HaveOccurred())
-			tok := delegations.NewToken()
-			Expect(x.store.AddActions(ctx, []delegations.Action{{Token: tok, Notification: "n1", AddonID: "notes", Delegation: d.ID, UserID: alice,
-				HostChat: id, Conversation: "cnv_x", Action: "yes", Label: "Yes", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}})).To(Succeed())
+			offer := func(notification string) (string, session.AddonMessage) {
+				c, err := x.store.Conversation(ctx, d, id, time.Now())
+				Expect(err).NotTo(HaveOccurred())
+				tok := delegations.NewToken()
+				Expect(x.store.AddActions(ctx, []delegations.Action{{Token: tok, Notification: notification, AddonID: "notes", Delegation: d.ID, UserID: alice,
+					HostChat: id, Conversation: c.Handle, Action: "yes", Label: "Yes", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}})).To(Succeed())
+				return tok, session.AddonMessage{ID: "notes", Actions: []session.AddonAction{{Token: tok, Label: "Yes"}}}
+			}
+			tok, msg := offer("n1")
+			Expect(svc.AddonActionStateOf(ctx, msg).Open).To(BeTrue())
 
 			_, err = svc.AnswerAddonAction(ctx, "bob", id, tok)
 			Expect(err).To(HaveOccurred())
@@ -281,9 +288,16 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			Expect(err).NotTo(HaveOccurred())
 			_, err = svc.AnswerAddonAction(ctx, alice, id, tok)
 			Expect(err).To(MatchError(studio.ErrAddonActionGone), "consent withdrawn")
+			// The route that saves the choice removes the handles with the
+			// agreement. Agreeing again does not open the old actions.
+			Expect(x.store.DeleteConversations(ctx, d.ID)).To(Succeed())
 			_, err = x.store.SetAgents(ctx, alice, "notes", nil, time.Now(), delegations.AllowConversations())
 			Expect(err).NotTo(HaveOccurred())
+			_, err = svc.AnswerAddonAction(ctx, alice, id, tok)
+			Expect(err).To(MatchError(studio.ErrAddonActionGone), "an action of before the new agreement")
+			Expect(svc.AddonActionStateOf(ctx, msg).Open).To(BeFalse())
 
+			tok, _ = offer("n2")
 			label, err := svc.AnswerAddonAction(ctx, alice, id, tok)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(label).To(Equal("Yes"))

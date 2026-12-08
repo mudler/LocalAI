@@ -535,7 +535,8 @@ buttons}` for a chat on a connection. When no message can go there,
   - `bad_request`: the shape of the request.
 - **Limit:** the 30 messages an hour of `connector.notify`, shared with it.
 - Taking the agreement back, removing the delegation or uninstalling the add-on
-  ends every handle.
+  ends every handle, and closes the actions of the messages posted with them.
+  They stay closed when the person agrees again.
 - **Distributed mode:** any frontend can post. A turn that runs on any of them
   makes the post a `conflict`. A dedicated add-on owner, which runs no chats,
   refuses.

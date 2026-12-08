@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
@@ -69,7 +70,7 @@ func (s *Service) CallAddonTool(ctx context.Context, owner, delegationID, agentI
 	}
 	output, err = tools[j].Run(ctx, args)
 	if err != nil {
-		s.log.Warn("studio: a tool that an add-on called failed", "tool", name, "error", err)
+		s.log.Warn("studio: a tool that an add-on called failed", "tool", name, "error", privacy.Redact(ctx, err.Error()))
 		return "The tool failed.", true, nil
 	}
 	return output, false, nil

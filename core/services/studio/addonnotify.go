@@ -133,7 +133,7 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	// conversation, which need not be the delegated one.
 	allowed := d.Binding == b.ID
 	if a.Conversation != "" {
-		allowed = d.ConversationsAllowed()
+		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
 	}
 	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
 		return v.T("addon_action.gone")

@@ -33,9 +33,13 @@ var _ = Describe("the actions of an add-on message in a chat", func() {
 		chat = s.create("alice")
 		dlg, err := acts.SetAgents(ctx, "alice", "notes", nil, time.Now(), delegations.AllowConversations())
 		Expect(err).NotTo(HaveOccurred())
+		// The handle the message is posted with: its actions stay open only
+		// while it exists.
+		conv, err := acts.Conversation(ctx, dlg, chat, time.Now())
+		Expect(err).NotTo(HaveOccurred())
 		token = delegations.NewToken()
 		Expect(acts.AddActions(ctx, []delegations.Action{{Token: token, Notification: "n1", AddonID: "notes", Delegation: dlg.ID, UserID: "alice",
-			HostChat: chat, Conversation: "cnv_x", Action: "yes", Label: "Approve", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}})).To(Succeed())
+			HostChat: chat, Conversation: conv.Handle, Action: "yes", Label: "Approve", CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}})).To(Succeed())
 		place, err := s.svc.AddonConversationPlace(ctx, "alice", chat)
 		Expect(err).NotTo(HaveOccurred())
 		_, err = s.svc.PostAddonConversation(ctx, "alice", studio.AddonPost{Place: place, AddonID: "notes", Notification: "n1", Text: "Send it?",

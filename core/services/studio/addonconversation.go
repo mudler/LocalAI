@@ -333,7 +333,7 @@ func (s *Service) AnswerAddonAction(ctx context.Context, user, conv, token strin
 	if err != nil {
 		return "", err
 	}
-	if !ok || d.UserID != p || d.AddonID != a.AddonID || !d.ConversationsAllowed() {
+	if !ok || d.UserID != p || d.AddonID != a.AddonID || !d.ConversationsAllowed() || !conversationStands(ctx, st, a) {
 		return "", ErrAddonActionGone
 	}
 	won, err := st.Consume(ctx, token, delegations.Sender{}, contract.ViaUI, time.Now())
@@ -345,6 +345,14 @@ func (s *Service) AnswerAddonAction(ctx context.Context, user, conv, token strin
 	}
 	s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPosted})
 	return a.Label, nil
+}
+
+// conversationStands says whether the handle that the message of an action was
+// posted with still exists. Taking the agreement back removes the handles, so
+// the actions of earlier messages stay closed when the person agrees again.
+func conversationStands(ctx context.Context, st delegations.Store, a delegations.Action) bool {
+	c, ok, err := st.ConversationByHandle(ctx, a.Conversation)
+	return err == nil && ok && c.Delegation == a.Delegation
 }
 
 // AddonActionState says how the actions of one posted message stand: open,
@@ -366,7 +374,7 @@ func (s *Service) AddonActionStateOf(ctx context.Context, m session.AddonMessage
 		case err != nil || !ok:
 		case a.Via != "":
 			return AddonActionState{Answered: x.Token}
-		case a.ConsumedAt == nil && a.ExpiresAt.After(time.Now()):
+		case a.ConsumedAt == nil && a.ExpiresAt.After(time.Now()) && conversationStands(ctx, s.d.AddonDelegations, a):
 			out.Open = true
 		}
 	}
