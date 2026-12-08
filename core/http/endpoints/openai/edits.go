@@ -63,8 +63,8 @@ func saveMultipartFileToTempPNG(dir, prefix string, fh *multipart.FileHeader) (s
 // @Param        prompt           formData  string  true   "Text prompt describing the desired edit"
 // @Param        image            formData  file    false  "Image file to edit"
 // @Param        image[]          formData  file    false  "Repeated image files to edit"
-// @Param        mask             formData  file    false  "Optional mask image file"
-// @Param        size             formData  string  false  "Output image size (e.g. 512x512, 1024x1024)"
+// @Param        mask             formData  file    false  "Optional mask image file: white areas are repainted, black areas are kept"
+// @Param        size             formData  string  false  "Output image size (e.g. 512x512, 1024x1024); empty or auto means 512x512"
 // @Param        n                formData  int     false  "Number of images to generate (clamped to 1)"
 // @Param        steps            formData  int     false  "Number of inference steps (defaults to the model configuration)"
 // @Param        response_format  formData  string  false  "Response format: url or b64_json"
@@ -97,7 +97,8 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		}
 
 		sizeStr := strings.TrimSpace(c.FormValue("size"))
-		if sizeStr == "" {
+		// OpenAI clients send "auto" to leave the size to the server.
+		if sizeStr == "" || sizeStr == "auto" {
 			sizeStr = "512x512"
 		}
 		sizeParts := strings.Split(sizeStr, "x")
@@ -145,7 +146,7 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			}
 		}
 		b64JSON := respFormat == "b64_json" || !privacy.Allows(c.Request().Context(), privacy.StoreContent)
-		if !b64JSON && (appConfig == nil || appConfig.GeneratedContentDir == "") {
+		if !b64JSON && appConfig.GeneratedContentDir == "" {
 			// Nothing under generated-images/ to point a client at; inline the result.
 			b64JSON = true
 		}
@@ -204,6 +205,9 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		}
 
 		if maskHeaders := form.File["mask"]; len(maskHeaders) > 0 {
+			if maskHeaders[0].Size == 0 {
+				return echo.NewHTTPError(http.StatusBadRequest, "empty mask file")
+			}
 			maskRef, err = saveMultipartFileToTempPNG(tmpDir, "refmask", maskHeaders[0])
 			if err != nil {
 				return err
@@ -231,8 +235,13 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		if editCfg.Backend == "" || editCfg.Backend == "stablediffusion" {
 			editCfg.Backend = model.StableDiffusionGGMLBackend
 		}
+		// stablediffusion-ggml applies a mask to the init image (src), not to
+		// the reference images. Without a mask src stays empty, so the edit is
+		// not turned into img2img.
+		src := ""
 		if maskRef != "" {
 			editCfg.Diffusers.EnableParameters = enableParametersWithMask(cfg.Diffusers.EnableParameters, maskRef)
+			src = refImages[0]
 		}
 
 		step := editCfg.Step
@@ -255,7 +264,7 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			seed,
 			prompt,
 			"",
-			"",
+			src,
 			dst,
 			ml,
 			editCfg,

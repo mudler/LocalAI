@@ -26319,6 +26319,104 @@
                 }
             }
         },
+        "/v1/images/edits": {
+            "post": {
+                "description": "Creates an edited or extended image given one or more original images and a prompt.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "images"
+                ],
+                "summary": "Image edits",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Model identifier",
+                        "name": "model",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text prompt describing the desired edit",
+                        "name": "prompt",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Image file to edit",
+                        "name": "image",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Repeated image files to edit",
+                        "name": "image[]",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Optional mask image file: white areas are repainted, black areas are kept",
+                        "name": "mask",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Output image size (e.g. 512x512, 1024x1024); empty or auto means 512x512",
+                        "name": "size",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of images to generate (clamped to 1)",
+                        "name": "n",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of inference steps (defaults to the model configuration)",
+                        "name": "steps",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Response format: url or b64_json",
+                        "name": "response_format",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.OpenAIResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/images/generations": {
             "post": {
                 "tags": [

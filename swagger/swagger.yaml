@@ -41525,6 +41525,74 @@ paths:
       summary: Forecasts numeric time series as quantile trajectories.
       tags:
       - forecast
+  /v1/images/edits:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Creates an edited or extended image given one or more original
+        images and a prompt.
+      parameters:
+      - description: Model identifier
+        in: formData
+        name: model
+        type: string
+      - description: Text prompt describing the desired edit
+        in: formData
+        name: prompt
+        required: true
+        type: string
+      - description: Image file to edit
+        in: formData
+        name: image
+        type: file
+      - description: Repeated image files to edit
+        in: formData
+        name: image[]
+        type: file
+      - description: 'Optional mask image file: white areas are repainted, black areas
+          are kept'
+        in: formData
+        name: mask
+        type: file
+      - description: Output image size (e.g. 512x512, 1024x1024); empty or auto means
+          512x512
+        in: formData
+        name: size
+        type: string
+      - description: Number of images to generate (clamped to 1)
+        in: formData
+        name: "n"
+        type: integer
+      - description: Number of inference steps (defaults to the model configuration)
+        in: formData
+        name: steps
+        type: integer
+      - description: 'Response format: url or b64_json'
+        in: formData
+        name: response_format
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/schema.OpenAIResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Image edits
+      tags:
+      - images
   /v1/images/generations:
     post:
       parameters:

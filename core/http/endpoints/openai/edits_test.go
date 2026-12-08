@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -202,8 +203,8 @@ var _ = Describe("ImageEdits", func() {
 
 		Expect(ImageEditsEndpoint(nil, nil, appConf)(c)).To(Succeed())
 		Expect(rec.Code).To(Equal(http.StatusOK))
-		Expect(gotSrc).To(BeEmpty())
 		Expect(gotRefs).To(HaveLen(1))
+		Expect(gotSrc).To(Equal(gotRefs[0]))
 		Expect(gotParams).To(HavePrefix("negative_prompt,mask:"))
 		Expect(gotParams).ToNot(ContainSubstring("/old/mask.png"))
 		Expect(maskBytes).To(Equal([]byte("MASK_IMG")))
@@ -245,6 +246,49 @@ var _ = Describe("ImageEdits", func() {
 		Expect(ImageEditsEndpoint(nil, nil, appConf)(c)).To(Succeed())
 		Expect(rec.Code).To(Equal(http.StatusOK))
 		Expect(gotStep).To(Equal(4))
+	})
+
+	It("treats size=auto as the default size", func() {
+		var gotWidth, gotHeight int
+		orig := backend.ImageGenerationFunc
+		backend.ImageGenerationFunc = func(ctx context.Context, height, width, step, seed int, positive_prompt, negative_prompt, src, dst string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig, refImages []string) (func() error, error) {
+			gotWidth, gotHeight = width, height
+			return func() error { return os.WriteFile(dst, []byte("PNG"), 0644) }, nil
+		}
+		DeferCleanup(func() { backend.ImageGenerationFunc = orig })
+
+		req := makeEditsMultipartRequest(
+			map[string]string{"model": "qwen-image", "prompt": "edit", "size": "auto"},
+			[]editFilePart{{field: "image", name: "a.png", content: []byte("IMG")}},
+		)
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(req, rec)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Backend: "stablediffusion-ggml"})
+
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(GinkgoT().TempDir()))
+		Expect(ImageEditsEndpoint(nil, nil, appConf)(c)).To(Succeed())
+		Expect(gotWidth).To(Equal(512))
+		Expect(gotHeight).To(Equal(512))
+	})
+
+	It("rejects an empty mask file", func() {
+		req := makeEditsMultipartRequest(
+			map[string]string{"model": "qwen-image", "prompt": "edit"},
+			[]editFilePart{
+				{field: "image", name: "a.png", content: []byte("IMG")},
+				{field: "mask", name: "mask.png"},
+			},
+		)
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(req, rec)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Backend: "stablediffusion-ggml"})
+
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(GinkgoT().TempDir()))
+		err := ImageEditsEndpoint(nil, nil, appConf)(c)
+		var httpErr *echo.HTTPError
+		Expect(errors.As(err, &httpErr)).To(BeTrue())
+		Expect(httpErr.Code).To(Equal(http.StatusBadRequest))
+		Expect(httpErr.Message).To(Equal("empty mask file"))
 	})
 
 	It("rejects an invalid steps value", func() {
