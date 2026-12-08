@@ -28,4 +28,17 @@ int main() {
     assert(decide(outcome::over, outcome::fits) == policy::file_backed);
     assert(decide(outcome::over, outcome::over) == policy::defer);
     assert(decide(outcome::unknown, outcome::fits) == policy::defer);
+
+    // A 16 GiB container: the table (11.5 GiB), the other host allocations (2.4 GiB) and a draft
+    // model (1 GiB), the weights on an integrated GPU that has memory of its own (not shared).
+    constexpr uint64_t G = 1ull << 30, table = 11 * G + G / 2;
+    const int64_t ram = 16 * G;
+    auto load = [&](uint64_t draft, uint64_t mapped) {
+        estimate x{table + 2 * G + G * 2 / 5 + draft, table + draft, {{26 * G, 60 * G, 0, false}}};
+        return check(x, ram, 2 * G, mapped);
+    };
+    assert(load(0, 0) == outcome::fits);           // without the draft counted it looks fine
+    assert(load(G, 0) == outcome::over);           // with it, the table pushes the container over the limit
+    assert(decide(load(G, 0), load(G, table)) == policy::file_backed);
+    assert(decide(load(0, 0), load(0, table)) == policy::normal);
 }
