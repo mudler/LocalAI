@@ -685,7 +685,7 @@
       "rowOff": "Aus: Der Administrator hat keinen Netzwerkzugriff erlaubt.",
       "runner": "dem Add-on, das die Befehle ausführt"
     },
-    "allowedHostsOff": "Sie gelten, wenn das Netzwerk eingeschaltet ist.",
+    "allowedHostsOff": "Sie sind ohne Rückfrage erlaubt, es sei denn, Sie schalten das Netzwerk für diesen Chat auf Aus.",
     "allowedHostsNote": "Von Ihrem Administrator hinzugefügte Domains: {{count}}.",
     "customDomains": "Benutzerdefiniert erreicht die Paket-Registries und diese Domains, die Ihr Administrator festlegt:",
     "denyDestination": "{{host}} in diesem Chat sperren",

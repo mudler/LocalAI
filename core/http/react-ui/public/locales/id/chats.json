@@ -685,7 +685,7 @@
       "rowOff": "Mati: administrator belum mengizinkan akses jaringan.",
       "runner": "add-on yang menjalankan perintah"
     },
-    "allowedHostsOff": "Berlaku saat jaringan aktif.",
+    "allowedHostsOff": "Host tersebut diizinkan tanpa bertanya, kecuali Anda mengatur jaringan ke Nonaktif untuk chat ini.",
     "allowedHostsNote": "Domain yang ditambahkan administrator Anda: {{count}}.",
     "customDomains": "Kustom menjangkau registri paket dan domain berikut, yang ditentukan administrator Anda:",
     "denyDestination": "Blokir {{host}} dalam chat ini",

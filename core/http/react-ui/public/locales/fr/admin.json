@@ -77,8 +77,8 @@
       "add": "Ajouter",
       "listLabel": "Hôtes toujours autorisés",
       "remove": "Retirer {{host}}",
-      "empty": "Aucun hôte pour l'instant. Saisissez un nom d'hôte, ou hôte:port pour fixer le port.",
-      "hint": "Noms exacts uniquement. Ajoutez :port pour n'autoriser qu'un port ; sinon, les ports réseau des commandes s'appliquent.",
+      "empty": "Aucun hôte pour l'instant. Saisissez un nom d'hôte ou une adresse IP, ou ajoutez :port pour fixer le port.",
+      "hint": "Noms d'hôte, motifs *.domaine, adresses IP et plages d'adresses (203.0.113.0/24). Ajoutez :port pour fixer un port ; écrivez une adresse IPv6 entre crochets avant un port. Un hôte de la liste est autorisé sans question, y compris dans les exécutions que personne ne surveille.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Saisissez un nom d'hôte.",
@@ -87,6 +87,8 @@
         "port": "« {{value}} » : le port doit être compris entre 1 et 65535, et 22 et 25 sont toujours refusés.",
         "private": "« {{value}} » est une adresse privée ou locale. Activez d'abord l'interrupteur du réseau privé.",
         "numeric": "« {{value}} » : écrivez une adresse IP sous la forme de quatre nombres décimaux.",
+        "range": "« {{value}} » : la longueur du préfixe doit être de 1 à 32 pour IPv4 et de 1 à 128 pour IPv6.",
+        "metadata": "« {{value}} » est une adresse de métadonnées cloud ou une adresse non spécifiée. Elle ne peut jamais être autorisée.",
         "duplicate": "« {{value}} » est déjà dans la liste.",
         "full": "La liste contient au plus {{max}} hôtes."
       }

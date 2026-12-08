@@ -77,8 +77,8 @@
       "add": "Aggiungi",
       "listLabel": "Host sempre consentiti",
       "remove": "Rimuovi {{host}}",
-      "empty": "Nessun host. Scrivi un nome host, oppure host:porta per fissare la porta.",
-      "hint": "Solo nomi esatti. Aggiungi :porta per consentire una sola porta; altrimenti valgono le porte di rete dei comandi.",
+      "empty": "Nessun host. Scrivi un nome host o un indirizzo IP, oppure aggiungi :porta per fissare la porta.",
+      "hint": "Nomi host, pattern *.dominio, indirizzi IP e intervalli di indirizzi (203.0.113.0/24). Aggiungi :porta per fissare una porta; scrivi un indirizzo IPv6 tra parentesi quadre prima di una porta. Un host in elenco è consentito senza chiedere, anche nelle esecuzioni che nessuno controlla.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Scrivi un nome host.",
@@ -87,6 +87,8 @@
         "port": "\"{{value}}\": la porta deve essere da 1 a 65535, e 22 e 25 sono sempre rifiutate.",
         "private": "\"{{value}}\" è un indirizzo privato o locale. Attiva prima l'interruttore della rete privata.",
         "numeric": "\"{{value}}\": scrivi un indirizzo IP come quattro numeri decimali.",
+        "range": "\"{{value}}\": la lunghezza del prefisso deve essere da 1 a 32 per IPv4 e da 1 a 128 per IPv6.",
+        "metadata": "\"{{value}}\" è un indirizzo di metadati cloud o un indirizzo non specificato. Non può mai essere consentito.",
         "duplicate": "\"{{value}}\" è già nell'elenco.",
         "full": "L'elenco contiene al massimo {{max}} host."
       }

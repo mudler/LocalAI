@@ -685,7 +685,7 @@
       "rowOff": "Désactivé : l’administrateur n’a pas autorisé l’accès au réseau.",
       "runner": "l’extension qui exécute les commandes"
     },
-    "allowedHostsOff": "Ils s’appliquent quand le réseau est activé.",
+    "allowedHostsOff": "Ils sont autorisés sans demander, sauf si vous désactivez le réseau pour ce chat.",
     "allowedHostsNote": "Domaines ajoutés par votre administrateur : {{count}}.",
     "customDomains": "Personnalisé atteint les registres de paquets et ces domaines, définis par votre administrateur :",
     "denyDestination": "Bloquer {{host}} dans ce chat",

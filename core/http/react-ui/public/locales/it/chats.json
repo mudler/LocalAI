@@ -685,7 +685,7 @@
       "rowOff": "Disattivata: l’amministratore non ha consentito l’accesso alla rete.",
       "runner": "l’add-on che esegue i comandi"
     },
-    "allowedHostsOff": "Valgono quando la rete è attiva.",
+    "allowedHostsOff": "Sono consentiti senza chiedere, a meno che tu non imposti la rete su Off per questa chat.",
     "allowedHostsNote": "Domini aggiunti dal tuo amministratore: {{count}}.",
     "customDomains": "Personalizzato raggiunge i registri di pacchetti e questi domini, stabiliti dal tuo amministratore:",
     "denyDestination": "Blocca {{host}} in questa chat",
