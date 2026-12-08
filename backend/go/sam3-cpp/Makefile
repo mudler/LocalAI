@@ -8,7 +8,7 @@ JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || e
 
 # sam3.cpp
 SAM3_REPO?=https://github.com/PABannier/sam3.cpp
-SAM3_VERSION?=3fa249001a82c3ae4a028223c656e5da977cb1b1
+SAM3_VERSION?=f7ff7d03b912ecbaec51c3c109372e2968044ae7
 
 ifeq ($(NATIVE),false)
 	CMAKE_ARGS+=-DGGML_NATIVE=OFF
