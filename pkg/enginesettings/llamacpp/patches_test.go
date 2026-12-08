@@ -66,6 +66,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_moe_stream":           "LLAMA_LOCALAI_MOE_STREAM",
 			"localai_moe_prefetch":         "LLAMA_LOCALAI_MOE_PREFETCH",
 			"localai_moe_cache_preload":    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+			"localai_mmq_fused_iq":         "LLAMA_LOCALAI_MMQ_FUSED_IQ",
 		}))
 	})
 

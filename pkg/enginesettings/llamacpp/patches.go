@@ -150,6 +150,14 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "When a model uses a MoE cache, one prompt-size batch at load counts the experts each layer uses and copies the most used ones into the cache on the " +
 			"device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load.",
 	},
+	{
+		Option: "localai_mmq_fused_iq", Env: "LLAMA_LOCALAI_MMQ_FUSED_IQ",
+		Patch: "0092-cuda-mmq-fused-gate-up-iq.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, Turing and newer",
+		Doc: "Prompt processing of mixture-of-experts models with IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S experts: the gate and up matmuls and the GLU of a layer run as one kernel, " +
+			"which upstream llama.cpp does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4 only. The activations are quantized and the experts sorted once instead of twice, and the GLU kernel is gone. " +
+			"On GB10, Qwen3.8 Flash-Next IQ3_XXS read prompts of 3.9K and 5.8K tokens 2.5% to 2.8% faster at a ubatch of 2048 and 4.0% to 4.8% faster at 4096; decode and prompts of a model streamed from disk did not change. " +
+			"Each value is summed in one block, as in the upstream fused kernel, so the last digits can differ from the unfused path (the same size as changing the ubatch). Off runs the upstream path.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

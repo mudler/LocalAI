@@ -51,6 +51,7 @@ int main() {
         { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM",           "0082" },
         { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH",         "0084" },
         { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",    "0091" },
+        { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ",         "0092" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

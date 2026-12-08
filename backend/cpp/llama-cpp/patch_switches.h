@@ -45,6 +45,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM"           }, // patches/0082 and 0083
     { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH"         }, // patches/0084
     { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD"    }, // patches/0091
+    { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ"         }, // patches/0092
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

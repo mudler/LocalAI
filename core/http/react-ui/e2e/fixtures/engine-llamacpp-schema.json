@@ -2113,6 +2113,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
       "hardware": "Any GPU, for mixture-of-experts models with a MoE cache"
+    },
+    {
+      "key": "localai_mmq_fused_iq",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmq_fused_iq",
+      "type": "bool",
+      "default": "on",
+      "doc": "Prompt processing of mixture-of-experts models with IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S experts: the gate and up matmuls and the GLU of a layer run as one kernel, which upstream llama.cpp does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4 only. The activations are quantized and the experts sorted once instead of twice, and the GLU kernel is gone. On GB10, Qwen3.8 Flash-Next IQ3_XXS read prompts of 3.9K and 5.8K tokens 2.5% to 2.8% faster at a ubatch of 2048 and 4.0% to 4.8% faster at 4096; decode and prompts of a model streamed from disk did not change. Each value is summed in one block, as in the upstream fused kernel, so the last digits can differ from the unfused path (the same size as changing the ubatch). Off runs the upstream path.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMQ_FUSED_IQ",
+      "hardware": "NVIDIA CUDA, Turing and newer"
     }
   ],
   "groups": [
@@ -2482,6 +2495,7 @@
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
         "localai_mmq_few_start": null,
+        "localai_mmq_fused_iq": null,
         "localai_mmq_stream_k_order": null,
         "localai_moe_group_small": null,
         "localai_moe_cache_preload": null,
@@ -2509,6 +2523,7 @@
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
         "localai_mmq_few_start": false,
+        "localai_mmq_fused_iq": false,
         "localai_mmq_stream_k_order": false,
         "localai_moe_group_small": false,
         "localai_moe_cache_preload": false,
