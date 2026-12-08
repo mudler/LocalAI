@@ -96,6 +96,7 @@ decides that a model does not fit and streams it.
 | `fit_stream` | model option, or `LOCALAI_FIT_STREAM` for the whole instance | `auto`, `on`, `off` | `auto` | `auto` streams a model that does not fit. `on` always streams. `off` refuses to load a model that does not fit. |
 | `localai_moe_stream` | model option, or `LLAMA_LOCALAI_MOE_STREAM` | `true`, `false` | `true` | The MoE streaming engine: the prompt reader, and the tier sizes that `fit_stream` picks. `false` streams the whole model file through the memory mapping, as before. |
 | `localai_moe_prefetch` | model option, or `LLAMA_LOCALAI_MOE_PREFETCH` | `true`, `false` | auto | While one layer reads a prompt, read the experts of the next layer that it used most. `fit_stream` takes the 384 MiB it uses from the device tier. Auto reads ahead when the disk can do it in the time the layer computes; `false` reads each expert when the layer needs it. |
+| `localai_moe_cache_preload` | model option, or `LLAMA_LOCALAI_MOE_CACHE_PRELOAD` | `true`, `false` | on | At load, one batch of 512 tokens counts the experts each layer uses and copies the most used ones into the device tier, so the first prompts find them there. About 3 s more load time; `false` leaves the device tier empty at load. |
 | `LLAMA_LOCALAI_MOE_STREAM_DIRECT` | environment variable of the backend | `auto`, `on`, `off` | `auto` | How the prompt reader reads a streamed model. `auto` uses the page cache when the free memory holds the model file and direct I/O when it does not. `on` always uses direct I/O. `off` always uses the page cache. |
 | `moe_cache_mib` | model option | MiB | unset | Size of the device tier. When it is unset, `gpu_layers` is on auto and `fit_stream` leaves experts in host memory, `fit_stream` reserves a cache of a quarter of the host weights, at most 4 GiB, in steps of 256 MiB. It halves the size, up to twice, when that does not fit, and reserves none when no size fits. A number sets the size. `0` is the same as unset on this path: only `fit_stream:off` stops the automatic cache. |
 | `moe_cache_host_mib` | model option | MiB | set by `fit_stream` | Size of the host tier. When you set it, `fit_stream` does not size the tiers. The backend ignores it when there is no device tier (`moe_cache_mib` is 0) and the memory fit is off. |
@@ -223,6 +224,15 @@ direct I/O it was 1.09x to 1.10x faster on the DGX Spark and 1.14x to 1.19x
 on the Jetson AGX Thor, and 1.11x to 1.16x under `fit_stream` with a 24 GiB
 budget on both. With the model in the page cache it was 0.99x to 1.06x.
 Generation ran within 2% of the speed without it, and the text was the same.
+
+The device tier starts empty, so without a fill the first short prompts read
+almost every expert they use from the model file. The fill at load
+(`localai_moe_cache_preload`) puts the experts that one batch of 512 tokens
+uses most into the device tier. On the DGX Spark, under `fit_stream` with a
+31 GiB budget and the model in the page cache, the first short prompt answered
+in 0.72 s instead of 2.15 s, and the first 6000-token prompt in 6.6 s instead
+of 7.8 s. The load took 3 s longer. Later prompts and generation did not
+change, and the text was the same.
 
 Under `fit_stream` the read-ahead does not add memory: the 384 MiB come out
 of the device tier. On the DGX Spark and the Thor they are pinned host

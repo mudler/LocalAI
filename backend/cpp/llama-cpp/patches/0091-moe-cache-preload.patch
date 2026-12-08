@@ -1,0 +1,338 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI MoE cache: fill the cache at load with the experts that one
+prompt-size batch uses most.
+
+The device tier of the MoE cache starts empty. The first short prompts
+therefore read every expert they use from the model file, one batch of
+32 tokens or less at a time. On GB10 the first short prompt took about
+2 s against 0.3 s with the model resident.
+
+At the end of the warmup, one batch of 512 tokens runs with usage
+counting on. The copy callback counts the experts that each layer
+selects. When the experts of a layer are on the device for the batch,
+the most used ones are copied, device to device, into that layer's share
+of the slots (the slots divided by the layers of the group). The fill
+does not read the model file again. While a layer is filled, the batch
+does not copy that layer's experts from the cache, because the banks of
+the layer fill one at a time.
+
+Switch: LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0 (model option
+localai_moe_cache_preload: false) skips the fill. Without a MoE cache
+nothing changes. LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS sets the batch
+size (512, at most the ubatch size; 32 or less skips the fill).
+
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -5,6 +5,7 @@
+ #include "build-info.h"
+ #include "common.h"
+ #include "localai-fit-auto.h" // LocalAI: fit_stream (patches/0061)
++#include "../src/localai-moe-stream.h" // LocalAI: MoE cache preload (patches/0091)
+ 
+ #include "../src/llama-ext.h"
+ 
+@@ -1579,6 +1580,54 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
+             common_batch_set_zero_state(batch, model, zeros);
+             llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
+         }
++        // LocalAI: the MoE cache starts empty, so the first prompts would read
++        // every expert they use from the model file. One prompt-size batch counts
++        // the experts each layer selects and, as it reads them anyway, copies the
++        // most used ones into the cache on the device (patches/0091).
++        // Switch: LLAMA_LOCALAI_MOE_CACHE_PRELOAD (model option localai_moe_cache_preload).
++        bool preload = params.moe_cache_size != 0 || params.localai_fit.moe_cache_mib != 0;
++        if (const char * e = getenv("LLAMA_LOCALAI_MOE_CACHE_PRELOAD")) {
++            const std::string v = e;
++            if (v == "0" || v == "off" || v == "false") {
++                preload = false;
++            }
++        }
++        if (preload && llama_model_has_decoder(model) && !llama_model_has_encoder(model)) {
++            uint32_t n = 512;
++            if (const char * e = getenv("LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS")) {
++                n = (uint32_t) std::max(0, atoi(e));
++            }
++            n = std::min({ n, llama_n_batch(lctx), llama_n_ubatch(lctx), llama_n_ctx_seq(lctx) });
++            // batches of 32 tokens or less go through the cache slots, not the copy that counts
++            if (n > 32) {
++                static const char * text =
++                    "The history of the city goes back to a small fishing village on the river. Merchants came for salt, "
++                    "wool and wine, and the market grew into a port. Explain how a compiler turns source code into machine "
++                    "code: the lexer, the parser, type checking and code generation. Write a recipe for bread with flour, "
++                    "water, salt and yeast, and say how long the dough must rise. The patient had a fever and a cough; the "
++                    "doctor asked about sleep, food and travel. def merge(a, b): return sorted(a + b) # a list in order. "
++                    "Summarize the report: sales rose in the north, costs fell, and the board approved the new budget.";
++                std::vector<llama_token> toks = common_tokenize(vocab, text, false, false);
++                const int32_t n_vocab = llama_vocab_n_tokens(vocab);
++                for (int32_t i = 0; toks.size() < n; ++i) {
++                    toks.push_back((llama_token) ((int64_t) i * 7919 % n_vocab));
++                }
++                toks.resize(n);
++                const int64_t t0 = ggml_time_us();
++                llama_memory_clear(llama_get_memory(lctx), false);
++                localai_moe_cache_count_usage(lctx, true);
++                common_batch batch = common_batch_get_one(lctx, toks);
++                std::vector<float> zeros;
++                common_batch_set_zero_state(batch, model, zeros);
++                llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
++                llama_synchronize(lctx);
++                size_t n_experts = 0;
++                const size_t bytes = localai_moe_cache_preload_stats(lctx, &n_experts);
++                localai_moe_cache_count_usage(lctx, false);
++                LOG_WRN("%s: LocalAI: MoE cache preload: %zu experts, %.2f GiB, batch of %u tokens, %.2f s\n", __func__,
++                    n_experts, bytes / 1073741824.0, n, (ggml_time_us() - t0) / 1e6);
++            }
++        }
+         llama_memory_clear(llama_get_memory(lctx), true);
+         llama_synchronize(lctx);
+         llama_perf_context_reset(lctx);
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -3486,6 +3486,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+                 st.used[id] = true;
+             }
+         }
++        if (lctx->moe_cache) { // LocalAI: count the experts of a preload batch (patches/0091)
++            lctx->moe_cache->note_usage(src, st.ids_data.data(), ids->ne[0], ids->ne[1], ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t));
++        }
+ 
+         st.ids = ids;
+     }
+@@ -3535,6 +3538,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+     if (lctx->moe_cache) {
+         lctx->moe_cache->flush_uploads(backend);
+     }
++    if (lctx->moe_cache) { // LocalAI: fill the cache from the preload batch (patches/0091)
++        lctx->moe_cache->preload_copy(backend, src, dst);
++    }
+ 
+     return true;
+ }
+@@ -5496,3 +5502,30 @@ llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * c
+ llama_context * llama_get_ctx_other(struct llama_context * ctx) {
+     return ctx->get_cparams().ctx_other;
+ }
++
++// LocalAI: patches/0091
++void llama_context::localai_moe_cache_count_usage(bool on) {
++    if (moe_cache) {
++        moe_cache->count_usage(on);
++    }
++}
++
++size_t llama_context::localai_moe_cache_preload_stats(size_t & n_experts) const {
++    n_experts = 0;
++    return moe_cache ? moe_cache->preload_stats(n_experts) : 0;
++}
++
++void localai_moe_cache_count_usage(llama_context * ctx, bool on) {
++    if (ctx != nullptr) {
++        ctx->localai_moe_cache_count_usage(on);
++    }
++}
++
++size_t localai_moe_cache_preload_stats(llama_context * ctx, size_t * n_experts) {
++    size_t n = 0;
++    const size_t bytes = ctx != nullptr ? ctx->localai_moe_cache_preload_stats(n) : 0;
++    if (n_experts != nullptr) {
++        *n_experts = n;
++    }
++    return bytes;
++}
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -276,6 +276,10 @@ private:
+     //
+ 
+ public:
++    // LocalAI: MoE cache preload (patches/0091)
++    void   localai_moe_cache_count_usage(bool on);
++    size_t localai_moe_cache_preload_stats(size_t & n_experts) const;
++
+     uint32_t graph_max_nodes() const;
+ 
+     // can reuse the llm_graph_result instance of the context (for example to update a memory module)
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -6,6 +6,7 @@
+ #include "llama-mmap.h"
+ #include "llama-model.h"
+ #include "localai-moe-stream.h" // LocalAI: patches/0083
++#include "moe_stream_io.h"      // LocalAI: patches/0091
+ 
+ #include "ggml-cpp.h"
+ 
+@@ -1094,6 +1095,14 @@ struct llama_moe_cache::impl {
+     std::vector<moe_cache_reader::range> uploads;
+     moe_cache_pins pins;
+ 
++    // LocalAI: patches/0091, the experts a preload batch selects, per layer
++    bool counting = false;
++    std::vector<std::vector<uint32_t>> usage; // [n_layer][n_expert]
++    std::vector<std::vector<moe_cache_lru::fill>> pre_fills; // [n_layer]
++    std::vector<bool> pre_done;
++    size_t pre_bytes   = 0;
++    size_t pre_experts = 0;
++
+     // LLAMA_MOE_CACHE_TRACE: the selected experts of each slot lookup, for a simulator of the cache
+     FILE * trace = nullptr;
+ 
+@@ -1719,6 +1728,10 @@ struct llama_moe_cache::impl {
+         if (backend != devices[g.id].backend) {
+             return 0;
+         }
++        // LocalAI: the slots of a layer planned by the preload (patches/0091) are filled bank by bank
++        if (counting && pre_done[b.il]) {
++            return 0;
++        }
+ 
+         // large batches only read the cache, so the experts used in generation stay in it
+         const int32_t * slots = g.lru.slot_map[b.il];
+@@ -1873,6 +1886,88 @@ struct llama_moe_cache::impl {
+         return true;
+     }
+ 
++    // LocalAI: patches/0091
++    void note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
++        if (!counting) {
++            return;
++        }
++        const auto it = bindings.find(w);
++        if (it == bindings.end()) {
++            return;
++        }
++        const int32_t il = it->second.il;
++        std::vector<uint32_t> & c = usage[il];
++        if (c.empty()) {
++            c.assign(w->ne[2], 0);
++        }
++        for (int64_t t = 0; t < n_tokens; ++t) {
++            for (int64_t k = 0; k < n_used; ++k) {
++                const int32_t e = ids[t*s1 + k*s0];
++                if (e >= 0 && e < (int32_t) c.size()) {
++                    c[e]++;
++                }
++            }
++        }
++    }
++
++    // fills the device tier (empty but for the experts of the warmup run) with the experts the
++    // preload batch uses most: the same share of the slots for each layer of a group. Called from
++    // the copy callback once dst, the device copy of w for the batch, has the experts the batch
++    // uses: they are copied to the slots on the device, so the fill reads nothing more.
++    void preload_copy(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst) {
++        if (!counting) {
++            return;
++        }
++        const auto it = bindings.find(w);
++        if (it == bindings.end()) {
++            return;
++        }
++        const binding & b = it->second;
++        group & g = groups[layers[b.il].ig];
++        if (backend != devices[g.id].backend || g.n_slots == 0 || usage[b.il].empty()) {
++            return;
++        }
++        if (!pre_done[b.il]) {
++            pre_done[b.il] = true;
++            const int32_t per = localai_moe_stream::preload_slots_per_layer(g.n_slots, (int32_t) g.layers.size());
++            const std::vector<int32_t> pick = localai_moe_stream::preload_pick(usage[b.il], per);
++            auto no_cpu = [](size_t) { return (size_t) 0; };
++            size_t n_hit = 0;
++            pre_fills[b.il].clear();
++            if (!pick.empty() && g.lru.plan(b.il, pick.data(), pick.size(), 1, (int32_t) pick.size(), n_zero, no_cpu, fills, cpu, n_hit)) {
++                pre_fills[b.il] = fills;
++                pre_experts += fills.size();
++            }
++        }
++        const layer & l = layers[b.il];
++        ggml_tensor * bank = g.banks[b.ip];
++        llama_moe_cache_for_each_fill_run(pre_fills[b.il], [&](const moe_cache_lru::fill & f, size_t n) {
++            ggml_reset(ctx_views.get());
++            ggml_tensor * src_view = ggml_view_3d(ctx_views.get(), dst,  dst->ne[0],  dst->ne[1],  n, dst->nb[1],  dst->nb[2],  (size_t) f.expert*dst->nb[2]);
++            ggml_tensor * dst_view = ggml_view_3d(ctx_views.get(), bank, bank->ne[0], bank->ne[1], n, bank->nb[1], bank->nb[2], (size_t) f.slot*bank->nb[2]);
++            ggml_backend_view_init(src_view);
++            ggml_backend_view_init(dst_view);
++            ggml_backend_tensor_copy_async(backend, backend, src_view, dst_view);
++            pre_bytes += ggml_nbytes(src_view);
++            for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
++                if (ggml_tensor * scale_bank = g.scale_banks[b.ip][k]) {
++                    const int64_t rows = g.scale_rows[b.ip][k];
++                    const size_t scale_size = rows*sizeof(float);
++                    ggml_backend_tensor_set_async(backend, scale_bank, l.scales[b.ip][k].data() + f.expert*rows, f.slot*scale_size, n*scale_size);
++                }
++            }
++        });
++    }
++
++    void count_usage(bool on) {
++        counting = on;
++        usage.assign(on ? layers.size() : 0, {});
++        pre_fills.assign(on ? layers.size() : 0, {});
++        pre_done.assign(on ? layers.size() : 0, false);
++        pre_bytes = 0;
++        pre_experts = 0;
++    }
++
+     void log_stats() const {
+         auto log = [](const char * name, const stats & st) {
+             const size_t n = st.hits + st.misses;
+@@ -2014,6 +2109,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
+     }
+ }
+ 
++// LocalAI: patches/0091
++void llama_moe_cache::count_usage(bool on) {
++    pimpl->count_usage(on);
++}
++
++void llama_moe_cache::note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
++    pimpl->note_usage(w, ids, n_used, n_tokens, s0, s1);
++}
++
++void llama_moe_cache::preload_copy(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst) {
++    pimpl->preload_copy(backend, w, dst);
++}
++
++size_t llama_moe_cache::preload_stats(size_t & n_experts) const {
++    n_experts = pimpl->pre_experts;
++    return pimpl->pre_bytes;
++}
++
+ std::map<ggml_backend_buffer_type_t, size_t> llama_moe_cache::memory_breakdown() const {
+     std::map<ggml_backend_buffer_type_t, size_t> res;
+     for (const auto & d : pimpl->devices) {
+--- a/src/llama-moe-cache.h
++++ b/src/llama-moe-cache.h
+@@ -77,6 +77,15 @@ public:
+     // issue the queued uploads, so that the reads of all of them are pipelined with their uploads
+     void flush_uploads(ggml_backend_t backend);
+ 
++    // LocalAI: patches/0091, fill the empty cache with the experts a preload batch uses
++    // count_usage(true): the next large batch counts the experts each layer selects (note_usage) and, once
++    // they are on the device for the batch, copies the most used ones to the slots (preload_copy)
++    // count_usage(false) stops; preload_stats() gives the bytes and experts copied
++    void count_usage(bool on);
++    void note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1);
++    void preload_copy(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst);
++    size_t preload_stats(size_t & n_experts) const;
++
+     std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const;
+ 
+ private:
+--- a/src/localai-moe-stream.h
++++ b/src/localai-moe-stream.h
+@@ -55,3 +55,12 @@ void localai_moe_stream_drain(void);
+ // 0 when the read-ahead is off. fit_stream takes it from the tiers of the MoE cache.
+ LLAMA_API size_t localai_moe_stream_prefetch_bytes(void);
+ LLAMA_API void   localai_moe_stream_set_prefetch_bytes(size_t n);
++
++// patches/0091: the MoE cache starts empty, so the first prompts read every
++// expert they use from the model file. At load, count_usage(ctx, true) makes
++// the next large batch count the experts each layer selects and copy the most
++// used ones, on the device, into the slots of the cache (the same share of the
++// slots per layer). count_usage(ctx, false) stops; preload_stats() returns
++// the bytes copied, 0 without a MoE cache.
++LLAMA_API void   localai_moe_cache_count_usage(struct llama_context * ctx, bool on);
++LLAMA_API size_t localai_moe_cache_preload_stats(struct llama_context * ctx, size_t * n_experts);

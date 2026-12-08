@@ -64,6 +64,7 @@ description. `patch` ignores all of it.
 | `0088-igpu-own-memory.patch` | fit_stream (0061, 0083): an integrated GPU counts as unified memory (its weights charged to the RAM, the device tier capped by the RAM) only when it shares the system RAM, decided by `igpu_shares_system_ram()` in `moe_stream_policy.h` (the device's reported memory against `MemTotal`). An integrated GPU with a large BIOS carve-out is handled like a discrete GPU: a model that fits the device is not streamed, `fit_stream: off` does not refuse it. The devices of the fit are built as `llama_model_load` does (an integrated GPU only when no discrete GPU exists). No switch. Rules below. |
 | `0089-moe-stream-ubatch-first.patch` | MoE streaming fit, prompt ubatch: when the device tier and the compute buffer of the 4096-token prompt ubatch do not fit, `fit_stream` lets the device tier give up to 1 GiB of the tier the fit reserved (never less than one token's experts per layer) before it halves the ubatch. `auto` (default) turns it on for Metal on Apple silicon only. `LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST=on` or `off` forces it. The fit line says when it is on and gives the floor. Rule in `moe_stream_policy.h` (`ubatch_first_on`, `ubatch_tier_floor`, `shrink_for_over`), unit tested. Rules below. |
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
+| `0091-moe-cache-preload.patch` | MoE cache, fill at load: at the end of the warmup of `common_init_from_params`, with a MoE cache on, one batch of 512 tokens runs with usage counting on. The copy callback counts the experts each layer selects and, once a layer's experts are on the device for the batch, copies the most used ones (the slots of the group divided by its layers) into the cache, device to device. The fill reads nothing more from the model file. Same output. On by default when a MoE cache is on; no effect without one. `LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0`, or the model option `localai_moe_cache_preload:false`, leaves the cache empty at load as before. Rules below. |
 
 ## Runtime switches
 
@@ -2732,9 +2733,85 @@ the switches without a GPU test:
 | 0070, 0071 | a Metal device |
 | 0082 `localai_moe_stream` | any GPU (it acts only when a MoE model is streamed) |
 | 0084 `localai_moe_prefetch` | any GPU (it acts only when a MoE model is streamed) |
+| 0091 `localai_moe_cache_preload` | any GPU (it acts only with a MoE cache) |
 
 A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
 so those switches are left out and the editor shows the plain default.
+
+## Rules for 0091 (MoE cache: fill at load)
+
+The device tier of the MoE cache starts empty. Upstream fills it only with
+the experts that batches of 32 tokens or less select (generation and short
+prompts); larger batches read the cache and upload the experts they miss to
+a temporary copy. So the first short prompts after a load read almost every
+expert they use from the model file. On GB10 the first short prompt of the
+47 GB IQ3_XXS model of 0082 took 2.1 s, and later short prompts 0.6 s.
+
+### What it does
+
+At the end of the warmup, when the context has a MoE cache (the hand-set
+`--moe-cache-mib` or the device tier of fit_stream), one batch of 512 tokens
+runs: a fixed text, padded with spread token ids. During the batch:
+
+1. The scheduler copy callback of a large batch reads the selected experts
+   of each layer (`sched_copy_experts`). With counting on, it adds them to
+   per-layer use counts (`note_usage`).
+2. After the callback has put the experts of the layer on the device for
+   the batch, `preload_copy` takes, the first time it sees the layer, the
+   most used experts (`preload_pick`), at most the slots of the group divided
+   by its layers (`preload_slots_per_layer`, both in `moe_stream_io.h`, unit
+   tested). It plans them in the LRU of the cache like a miss, then copies
+   them, device to device, from the batch copy into the slots. Each expert
+   tensor of the layer (gate, up, down) is copied when its callback runs.
+3. While counting, `copy_experts` does not copy a planned layer from the
+   cache to the batch copy: the banks of that layer are filled one at a
+   time, so a slot can be planned and still empty.
+
+Counting stops after the batch, and the memory is cleared. The warning line
+`common_init_from_params: LocalAI: MoE cache preload: N experts, X GiB,
+batch of 512 tokens, T s` gives the result.
+
+- No new read: the batch reads its experts in any case (0082), so the fill
+  costs the batch and the device copies.
+- The same share of slots for each layer keeps the fill from evicting the
+  experts it just put in another layer.
+- The experts of the warmup run (one or two tokens, through the slots) stay
+  unless the fill needs their slots.
+- Batches of 32 tokens or less go through the slots, not the copy callback,
+  so a preload size of 32 or less skips the fill.
+- Skipped with an encoder, and when the model has no decoder.
+
+### Variables
+
+`LLAMA_LOCALAI_MOE_CACHE_PRELOAD` (`0`, `off`, `false` turn it off) is the
+switch, set by the model option `localai_moe_cache_preload`.
+`LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS` (512) is the batch size, at most the
+batch and ubatch sizes and the context, for tuning (`notSwitches`).
+
+### Measurements
+
+GB10, the IQ3_XXS model of 0082, fit_stream with a 31437 MiB budget (the
+memory Strata streaming uses), device tier 21120 MiB, 8K context, page cache
+warm, greedy, n=3, medians. Seconds to the first token / milliseconds of
+prompt processing in the server. Pass 2 sends new prompts to the same server.
+
+| Arm | First short | story | doc6k | prefill4k | Short, pass 2 | story, pass 2 | doc6k, pass 2 | Ready |
+|---|---|---|---|---|---|---|---|---|
+| off | 2.15 / 2038 | 0.68 / 593 | 7.75 / 7632 | 4.23 / 4005 | 0.71 / 574 | 0.69 / 592 | 6.43 / 6314 | 14.3 s |
+| on (512 tokens) | 0.72 / 612 | 0.68 / 571 | 6.56 / 6444 | 4.25 / 4047 | 0.73 / 602 | 0.69 / 585 | 6.39 / 6289 | 17.3 s |
+
+- The fill copies 11728 experts (18.97 GiB) in 2.9 to 3.1 s, the whole
+  added load time. The large-batch hit rate of the run goes from 42% to 76%.
+- The first short prompt now costs what later short prompts cost. The rest
+  of the gap to the resident model (0.2 s) is the path of prompts of 33 to
+  256 tokens.
+- Decode speed did not change (25.6 to 30.2 t/s in all arms).
+- Off and on gave the same text, byte for byte, in all 21 answers.
+- 1024 tokens fill the same experts (11735 against 11728, the device tier
+  is full) for 0.3 s more and gave no gain: first short prompt 0.71 s
+  against 0.68 s with 512 in the same job (n=3). So 512 is the default.
+- A slow preload of 1024 tokens in batches of 32 (an earlier experiment)
+  reached 0.54 s for the first short prompt but cost 12.8 s of load time.
 
 ## Rules for 0002
 

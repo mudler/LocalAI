@@ -144,6 +144,12 @@ var PatchSwitches = []PatchSwitch{
 			"and 0.99x to 1.06x with the model in the page cache, with the same output and decode within 2%. " +
 			"Auto reads ahead when the timing pays; true reads ahead always; false reads on demand.",
 	},
+	{
+		Option: "localai_moe_cache_preload", Env: "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+		Patch: "0091-moe-cache-preload.patch", Default: PatchOn, Hardware: "Any GPU, for mixture-of-experts models with a MoE cache",
+		Doc: "When a model uses a MoE cache, one prompt-size batch at load counts the experts each layer uses and copies the most used ones into the cache on the " +
+			"device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

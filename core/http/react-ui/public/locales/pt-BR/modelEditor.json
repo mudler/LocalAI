@@ -189,6 +189,7 @@
       "options_localai_metal_fa_gqa": "Respostas mais rápidas em conversas longas na Apple",
       "options_localai_moe_stream": "Prompts rápidos para modelos grandes demais",
       "options_localai_moe_prefetch": "Ler antes os próximos especialistas em modelos grandes demais",
+      "options_localai_moe_cache_preload": "Preencher o cache MoE ao carregar o modelo",
       "options_spec_adaptive": "Tamanho adaptativo (opção antiga)",
       "options_spec_mode": "Tamanho do rascunho"
     },
@@ -657,7 +658,8 @@
       "options_localai_metal_moe_fewrow": "Modelos MoE com especialistas Q8_0: de 8 a 31 tokens enviados ao mesmo especialista compartilham uma única leitura dos pesos dele. O OLMoE decodificou de 1,5 a 1,7 vez mais rápido com 8 a 16 sequências.",
       "options_localai_metal_fa_gqa": "A atenção de decodificação lê cada elemento K/V uma vez para todas as cabeças de consulta de um grupo GQA, a partir de um KV de 4096 tokens. Até 1,10 vez mais rápido com contexto de 32K.",
       "options_localai_moe_stream": "Quando um modelo MoE não cabe na memória, seus especialistas ficam no arquivo do modelo e o cache MoE guarda os que estão em uso. Os prompts leem cada especialista uma vez a cada 4096 tokens com várias threads, em vez de uma falha de página por vez. No GB10 os prompts foram de 1,6 a 1,7 vez mais rápidos que com os especialistas na CPU a partir do mapeamento e de 2,5 a 5 vezes mais rápidos que desligado, com a mesma saída e metade do pico de RAM. Desligado lê todo o mapeamento como antes.",
-      "options_localai_moe_prefetch": "Enquanto uma camada de um modelo MoE que roda em parte do disco lê um prompt, os especialistas da camada seguinte que ela mais usou são lidos do disco, tantos quanto o disco lê nesse tempo, em 384 MiB de memória do host tirados do nível do dispositivo do cache MoE. No GB10, no Jetson Thor e num Apple M4 de 16 GB, os prompts lidos do disco ficaram de 1,09x a 1,20x mais rápidos, e de 0,99x a 1,06x com o modelo no cache de páginas, com a mesma saída e a geração dentro de 2%. Off lê cada especialista quando a camada precisa dele."
+      "options_localai_moe_prefetch": "Enquanto uma camada de um modelo MoE que roda em parte do disco lê um prompt, os especialistas da camada seguinte que ela mais usou são lidos do disco, tantos quanto o disco lê nesse tempo, em 384 MiB de memória do host tirados do nível do dispositivo do cache MoE. No GB10, no Jetson Thor e num Apple M4 de 16 GB, os prompts lidos do disco ficaram de 1,09x a 1,20x mais rápidos, e de 0,99x a 1,06x com o modelo no cache de páginas, com a mesma saída e a geração dentro de 2%. Off lê cada especialista quando a camada precisa dele.",
+      "options_localai_moe_cache_preload": "Quando um modelo usa um cache MoE, ao carregar, um lote do tamanho de um prompt conta os especialistas que cada camada usa e copia os mais usados para o cache no dispositivo, assim os primeiros prompts não os leem do arquivo do modelo. No GB10, com um modelo MoE de 47 GB em streaming com um orçamento de 31 GiB, o primeiro prompt curto respondeu em 0,72 s em vez de 2,15 s e o primeiro prompt de 6K tokens em 6,6 s em vez de 7,8 s, com 3 s a mais de carregamento e a mesma saída. Os prompts seguintes e a geração não mudaram. Desligado deixa o cache vazio ao carregar."
     },
     "fieldHints": {
       "options_localai_mmq_stream_k_order": "O modelo começa a responder um pouco antes em prompts longos; no Automático, só na NVIDIA GB10 (DGX Spark). Desative se precisar de resultados idênticos aos de sem ela, pois podem diferir muito pouco.",
@@ -676,6 +678,7 @@
       "options_localai_metal_fa_gqa": "Em GPUs Apple, as respostas ficam mais rápidas quando a conversa ou o documento é longo.",
       "options_localai_moe_stream": "Modelos mixture-of-experts que rodam em parte do disco leem prompts antes e usam menos memória.",
       "options_localai_moe_prefetch": "Modelos mixture-of-experts que rodam em parte do disco leem prompts antes, com a mesma memória.",
+      "options_localai_moe_cache_preload": "Os primeiros prompts de modelos mixture-of-experts com cache MoE são lidos antes, com alguns segundos a mais de carregamento.",
       "options_fit_stream": "O que fazer quando o modelo não cabe na memória do sistema. Automático lê os especialistas do SSD apenas quando o modelo não cabe na memória. Ligado sempre os lê do SSD. Desligado recusa carregar esse modelo, com um erro claro, em vez de ler do SSD. O padrão da instância inteira é a variável de ambiente LOCALAI_FIT_STREAM, e esta configuração tem prioridade sobre ela. O streaming só lê do SSD e nunca grava nele."
     },
     "hardware": "Muda apenas {{hardware}}. Em outro hardware esta configuração não faz nada.",

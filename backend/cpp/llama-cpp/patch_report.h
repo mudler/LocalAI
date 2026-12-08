@@ -117,6 +117,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_metal_fa_gqa",         report_rule::metal          }, // 0071
         { "localai_moe_stream",           report_rule::any_gpu        }, // 0082 and 0083
         { "localai_moe_prefetch",         report_rule::any_gpu        }, // 0084
+        { "localai_moe_cache_preload",    report_rule::any_gpu        }, // 0091
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

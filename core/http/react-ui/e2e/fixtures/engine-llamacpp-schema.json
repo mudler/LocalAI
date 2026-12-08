@@ -2100,6 +2100,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_PREFETCH",
       "hardware": "Any GPU, for mixture-of-experts models that run partly from disk"
+    },
+    {
+      "key": "localai_moe_cache_preload",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_cache_preload",
+      "type": "bool",
+      "default": "on",
+      "doc": "When a model uses a MoE cache, one prompt-size batch at load counts the experts each layer uses and copies the most used ones into the cache on the device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+      "hardware": "Any GPU, for mixture-of-experts models with a MoE cache"
     }
   ],
   "groups": [
@@ -2471,6 +2484,7 @@
         "localai_mmq_few_start": null,
         "localai_mmq_stream_k_order": null,
         "localai_moe_group_small": null,
+        "localai_moe_cache_preload": null,
         "localai_moe_prefetch": null,
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
@@ -2497,6 +2511,7 @@
         "localai_mmq_few_start": false,
         "localai_mmq_stream_k_order": false,
         "localai_moe_group_small": false,
+        "localai_moe_cache_preload": false,
         "localai_moe_prefetch": false,
         "localai_moe_stream": false,
         "localai_pdl_stage": false,

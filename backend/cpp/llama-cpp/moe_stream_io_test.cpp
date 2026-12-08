@@ -166,7 +166,26 @@ static void test_mem_available() {
     CHECK(usable_memory(0, 0, 0) == 0);                               // not known
 }
 
+static void test_preload() {
+    CHECK(preload_slots_per_layer(1000, 40) == 25);
+    CHECK(preload_slots_per_layer(1010, 40) == 25); // the rest stays free
+    CHECK(preload_slots_per_layer(8, 40) == 0);
+    CHECK(preload_slots_per_layer(0, 40) == 0);
+    CHECK(preload_slots_per_layer(1000, 0) == 0);
+
+    // the most used experts, returned in index order
+    const std::vector<uint32_t> counts = { 0, 5, 1, 9, 0, 5, 2 };
+    CHECK((preload_pick(counts, 3) == std::vector<int32_t>{ 1, 3, 5 }));
+    // ties go to the lower index
+    CHECK((preload_pick(counts, 2) == std::vector<int32_t>{ 1, 3 }));
+    // a budget above the used experts takes every used one and no unused one
+    CHECK((preload_pick(counts, 10) == std::vector<int32_t>{ 1, 2, 3, 5, 6 }));
+    CHECK(preload_pick(counts, 0).empty());
+    CHECK(preload_pick({ 0, 0, 0 }, 2).empty());
+}
+
 int main() {
+    test_preload();
     test_coalesce();
     test_plan_chunks();
     test_direct_span();

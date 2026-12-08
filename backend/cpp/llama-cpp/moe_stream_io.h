@@ -16,6 +16,8 @@
 // - direct_span_for(): the aligned superset of a read for O_DIRECT.
 // - parse_mode(), choose_direct() and parse_mem_available(): the auto|on|off
 //   switch of direct I/O and the free memory it reads.
+// - preload_slots_per_layer() and preload_pick(): which experts patches/0091
+//   puts in the MoE cache at load.
 #pragma once
 
 #include <algorithm>
@@ -261,6 +263,39 @@ inline uint64_t usable_memory(uint64_t mem_available, uint64_t cgroup_max, uint6
         return 1; // known, and no room: not 0, which means not known
     }
     return mem_available == 0 ? room : std::min(mem_available, room);
+}
+
+// patches/0091: the MoE cache starts empty, so the first prompts read every
+// expert they use from the model file. At load a preload batch counts how often
+// each layer selects each expert, and the cache is filled with the most used
+// ones. Each layer of a group of the cache gets the same share of its slots,
+// so that no layer evicts another's experts during the fill.
+inline int32_t preload_slots_per_layer(int32_t n_slots, int32_t n_layers) {
+    if (n_layers <= 0 || n_slots <= 0) {
+        return 0;
+    }
+    return n_slots / n_layers;
+}
+
+// the experts to preload in a layer: the at most `budget` experts with the most
+// uses (count > 0), ties to the lower index, returned in index order so that
+// experts next to each other in the file are read together
+inline std::vector<int32_t> preload_pick(const std::vector<uint32_t> & counts, int32_t budget) {
+    std::vector<int32_t> used;
+    for (size_t e = 0; e < counts.size(); ++e) {
+        if (counts[e] > 0) {
+            used.push_back((int32_t) e);
+        }
+    }
+    if (budget <= 0) {
+        return {};
+    }
+    if ((int32_t) used.size() > budget) {
+        std::stable_sort(used.begin(), used.end(), [&](int32_t a, int32_t b) { return counts[a] > counts[b]; });
+        used.resize(budget);
+        std::sort(used.begin(), used.end());
+    }
+    return used;
 }
 
 } // namespace localai_moe_stream
