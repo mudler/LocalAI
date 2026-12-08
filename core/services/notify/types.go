@@ -50,6 +50,10 @@ const (
 	MaxPerUser   = 500
 	MaxPerOrigin = 20
 	MaxAge       = 90 * 24 * time.Hour
+	// MaxListed is the most that one list request returns. The rows of origins
+	// are kept on top of the MaxPerUser, so a list that stopped there would
+	// hide the host's oldest rows: this leaves room for 50 full origins.
+	MaxListed = MaxPerUser + 50*MaxPerOrigin
 
 	MaxTitleRunes = 140
 	MaxBodyRunes  = 320

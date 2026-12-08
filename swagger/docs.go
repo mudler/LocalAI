@@ -9923,7 +9923,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "most items to return (default 50, at most 500)",
+                        "description": "most items to return (default 50, at most 1500)",
                         "name": "limit",
                         "in": "query"
                     }
@@ -20224,7 +20224,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "most items to return (default 50, at most 500)",
+                        "description": "most items to return (default 50, at most 1500)",
                         "name": "limit",
                         "in": "query"
                     }

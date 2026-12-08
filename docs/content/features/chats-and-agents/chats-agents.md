@@ -1239,7 +1239,7 @@ client written for them keeps working; with the chats off they answer `404`.
 panel, and says how many notifications it removes. **Clear read** keeps the
 unread ones. A removed notification cannot be restored. The list answers with
 `total`, everything you keep, because it returns at most `limit` items (50 by
-default, 500 at most); the panel loads more on request. A delete answers with
+default, 1500 at most, so the notifications of add-ons do not hide yours); the panel loads more on request. A delete answers with
 the number removed in `deleted` and the unread count left. You can only ever
 remove your own notifications.
 
