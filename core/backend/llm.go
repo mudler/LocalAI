@@ -270,10 +270,7 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 		withRequestPrivacy(ctx, opts)
 		withRequestPriority(ctx, opts)
 		withPromptCacheSalt(ctx, opts, *c, o)
-		// Merge request-level metadata (overrides config defaults)
-		for k, v := range metadata {
-			opts.Metadata[k] = v
-		}
+		mergeRequestMetadata(opts, metadata)
 		// The prompt was rendered with the sentinel "<__media__>" marker because
 		// middleware templating runs before the backend is loaded and probed.
 		// Once we know the backend's actual media marker, substitute so marker

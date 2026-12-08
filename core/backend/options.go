@@ -840,6 +840,18 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 	return pbOpts
 }
 
+// mergeRequestMetadata lets request metadata override config defaults, except
+// for the keys gRPCPredictOpts derives from the grammar and response_format:
+// backends constrain output from those, so they must not come from the client.
+func mergeRequestMetadata(opts *pb.PredictOptions, metadata map[string]string) {
+	for k, v := range metadata {
+		if k == llguidanceGrammarMetadataKey || k == responseFormatMetadataKey {
+			continue
+		}
+		opts.Metadata[k] = v
+	}
+}
+
 // llguidanceGrammarMetadataKey is the PredictOptions metadata key of the
 // llguidance form of the grammar (backend/cpp/llama-cpp/grammar_engine.h).
 const llguidanceGrammarMetadataKey = "llguidance_grammar"
