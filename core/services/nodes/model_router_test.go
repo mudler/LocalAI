@@ -140,6 +140,9 @@ func (f *fakeModelRouterForSmartRouter) FindNodesWithFreeSlot(_ context.Context,
 func (f *fakeModelRouterForSmartRouter) NarrowByDiskHeadroom(_ context.Context, candidateNodeIDs []string, _ uint64) ([]string, error) {
 	return candidateNodeIDs, nil
 }
+func (f *fakeModelRouterForSmartRouter) NarrowByDiskHeadroomFor(_ context.Context, candidateNodeIDs []string, _ func(BackendNode) uint64) ([]string, error) {
+	return candidateNodeIDs, nil
+}
 func (f *fakeModelRouterForSmartRouter) ReserveVRAM(_ context.Context, _ string, _ uint64) error {
 	return nil
 }

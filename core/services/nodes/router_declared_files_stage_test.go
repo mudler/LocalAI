@@ -118,6 +118,37 @@ var _ = Describe("stageModelFiles declared model files", func() {
 		Expect(stagedPaths()).To(ConsistOf(shards[0], shards[1], shards[2]))
 	})
 
+	It("sizes every file under the key staging uploads it under, and nothing else", func() {
+		// A directory model with the checksum sidecar the frontend writes beside
+		// every file it stages, plus a LoRA adapter, a LoRA base and a declared
+		// file outside the fields.
+		Expect(os.WriteFile(shards[0]+hashSidecarSuffix, []byte("hash"), 0o644)).To(Succeed())
+		extra := filepath.Join(filepath.Dir(mmproj), "extra.bin")
+		adapter := filepath.Join(filepath.Dir(mmproj), "adapter.gguf")
+		base := filepath.Join(filepath.Dir(mmproj), "base.gguf")
+		for _, p := range []string{extra, adapter, base} {
+			Expect(os.WriteFile(p, []byte(p), 0o644)).To(Succeed())
+		}
+		declared["dir"] = []string{extra}
+		o := &pb.ModelOptions{
+			Model: "llama-cpp/models/big", ModelFile: modelDir,
+			LoraAdapters: []string{adapter}, LoraBase: base,
+		}
+
+		var sized []string
+		for _, f := range router.stagingFiles("dir", o) {
+			sized = append(sized, f.key)
+		}
+		_, err := router.stageModelFiles(context.Background(), node, o, "dir")
+		Expect(err).ToNot(HaveOccurred())
+		var staged []string
+		for _, c := range stager.ensureCalls {
+			staged = append(staged, c.key)
+		}
+
+		Expect(sized).To(ConsistOf(staged))
+	})
+
 	It("stages only the named files for a model that declares none", func() {
 		_, err := router.stageModelFiles(context.Background(), node, opts(), "handwritten")
 		Expect(err).ToNot(HaveOccurred())

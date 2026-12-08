@@ -1968,8 +1968,11 @@ func (r *SmartRouter) withoutLoadingNodes(ctx context.Context, modelID string, c
 // caller fails at scheduling time — unless the operator disabled the check, in
 // which case it warns and hands back the original candidates unchanged.
 //
-// modelPayloadBytes stats the same local paths stageModelFiles uploads, which
-// is why the requirement can be answered before a node is chosen at all.
+// stagingFiles stats the same local paths stageModelFiles uploads, which is
+// why the requirement can be answered before a node is chosen at all. When the
+// check is on and no node has room for the whole payload, each node is asked
+// what it already holds (a model unloaded from it keeps its staged files), and
+// only what staging would still write there is demanded.
 func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, modelOpts *pb.ModelOptions, candidateNodeIDs []string) ([]string, error) {
 	// Shared-models mode uploads nothing: every node already mounts this exact
 	// models directory at this exact path (stageModelFiles returns early).
@@ -1981,6 +1984,21 @@ func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, 
 
 	requiredDisk := DiskRequirementFor(r.stagingPayloadBytes(modelID, modelOpts))
 	diskCandidates, diskErr := r.registry.NarrowByDiskHeadroom(ctx, candidateNodeIDs, requiredDisk)
+	if errors.Is(diskErr, ErrInsufficientDisk) && r.diskHeadroomEnabled() {
+		if required, ok := r.stagedDiskRequirement(ctx, modelID, modelOpts); ok {
+			staged, stagedErr := r.registry.NarrowByDiskHeadroomFor(ctx, candidateNodeIDs, required)
+			switch {
+			case ctx.Err() != nil:
+				return nil, ctx.Err()
+			case stagedErr == nil || errors.Is(stagedErr, ErrInsufficientDisk):
+				diskCandidates, diskErr = staged, stagedErr
+			default:
+				// A registry read failure is no verdict on the staged files:
+				// the refusal of the whole payload stands.
+				xlog.Warn("Failed to recheck node disk headroom against the files the nodes hold", "model", modelID, "error", stagedErr)
+			}
+		}
+	}
 
 	// The check runs even when disabled. "Disabled" means do not BLOCK, not do
 	// not LOOK: a safety check that goes quiet when switched off is how the
@@ -2516,66 +2534,6 @@ func loadBudgetError(pe *LoadPhaseTimeoutError, budget time.Duration, source str
 	}
 	return fmt.Errorf("model load budget of %s (from %s) exceeded; "+raise+": %w",
 		budget, origin, config.FlagModelLoadTimeout, err)
-}
-
-// modelPayloadBytes totals the on-disk size of everything the worker will have
-// to read for this model, over the same field set stageModelFiles uploads.
-//
-// Paths that do not exist locally contribute nothing: a backend handed a bare
-// HuggingFace repo id gets an optimistically constructed path that was never
-// materialized and fetches its own weights on the worker. There is no way to
-// size that from here, so it falls back to the plain default budget rather than
-// to a guess (see config.ModelLoadTimeoutForSize).
-func modelPayloadBytes(opts *pb.ModelOptions) int64 {
-	if opts == nil {
-		return 0
-	}
-	paths := []string{
-		opts.ModelFile, opts.MMProj, opts.LoraAdapter, opts.DraftModel,
-		opts.CLIPModel, opts.Tokenizer, opts.AudioPath, opts.LoraBase,
-	}
-	paths = append(paths, opts.LoraAdapters...)
-
-	// The same file can legitimately appear in two fields (a GGUF that is both
-	// ModelFile and Tokenizer, say); counting it twice would inflate the budget.
-	seen := make(map[string]struct{}, len(paths))
-	var total int64
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		if _, dup := seen[p]; dup {
-			continue
-		}
-		seen[p] = struct{}{}
-		total += pathBytes(p)
-	}
-	return total
-}
-
-// pathBytes returns the size of a regular file, the total size of a directory's
-// contents, or 0 if the path cannot be stat'ed.
-func pathBytes(path string) int64 {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return 0
-	}
-	if !fi.IsDir() {
-		return fi.Size()
-	}
-	var total int64
-	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() {
-			return nil
-		}
-		info, infoErr := d.Info()
-		if infoErr != nil {
-			return nil
-		}
-		total += info.Size()
-		return nil
-	})
-	return total
 }
 
 // countStageableFiles returns the number of regular files a model path expands

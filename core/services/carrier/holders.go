@@ -245,6 +245,20 @@ func (h *Files) ListRemoteDir(ctx context.Context, nodeID, keyPrefix string) ([]
 	})
 }
 
+var _ nodes.RemoteFileSizer = (*Files)(nil)
+
+// RemoteFileSize asks the route of the node. A route that cannot tell (S3
+// staging) answers errors.ErrUnsupported.
+func (h *Files) RemoteFileSize(ctx context.Context, nodeID, key string) (int64, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (int64, error) {
+		sizer, ok := r.Files.(nodes.RemoteFileSizer)
+		if !ok {
+			return 0, errors.ErrUnsupported
+		}
+		return sizer.RemoteFileSize(ctx, nodeID, key)
+	})
+}
+
 func (h *Files) ReleaseRemoteRequest(ctx context.Context, nodeID, requestID string, keys []string) error {
 	return call0(ctx, h.t, nodeID, func(r *WorkerRoute) error {
 		return r.Files.ReleaseRemoteRequest(ctx, nodeID, requestID, keys)
