@@ -1,4 +1,4 @@
-// The requests behind the "Your choices" section of an add-on's details: the
+// The requests behind "Your setup" of an add-on's page: the
 // connection, the model and the saved agents with their allowed tools that the
 // person delegates to one add-on, for the delegated host operations
 // (connector.notify, connector.actions, model.chat, agent.run, tool.call, conversation.post, inbox.post). A change carries the own-session confirmation header, which
@@ -33,8 +33,11 @@ function agentChoice(call) {
     agentToolHashes[n] = hash
   }
   const agentActs = agent && !call.unavailable && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
-  const roles = keys(call.roles, 'The roles are not valid')
-  return roles.length ? { agent, agentTools, agentToolHashes, agentActs, roles } : { agent, agentTools, agentToolHashes, agentActs }
+  // An agent given without roles keeps the stored ones; an empty list takes
+  // them away, so a list that was given is sent as it is.
+  return Array.isArray(call.roles)
+    ? { agent, agentTools, agentToolHashes, agentActs, roles: keys(call.roles, 'The roles are not valid') }
+    : { agent, agentTools, agentToolHashes, agentActs }
 }
 
 // keys reads a list of role or purpose IDs: each declared by the add-on, so
@@ -66,10 +69,21 @@ export function delegationRequest(call) {
   const confirm = { ...json, 'Content-Type': 'application/json', 'X-LocalAI-Confirm': addonId }
   switch (op) {
     case 'get': {
-      // agent asks for the tools of one of the person's agents.
+      // agent asks for the tools of one of the person's agents; with, for the
+      // tools it would have after suggested changes that are not saved.
       const agent = name(call.agent)
       need(agent.length <= 64, 'The choice is too long')
-      return { method: 'GET', path: agent ? `${path}?agent=${encodeURIComponent(agent)}` : path, headers: json }
+      const query = new URLSearchParams()
+      if (agent) {
+        query.set('agent', agent)
+        for (const c of Array.isArray(call.with) ? call.with : []) {
+          if (c?.op === 'addAddon') query.set('withAddon', 'true')
+          else if (c?.op === 'addSkill') query.append('withSkill', name(c.value))
+          else if (c?.op === 'grant') query.append('withGrant', name(c.value))
+        }
+      }
+      // A space stays %20, as encodeURIComponent writes it.
+      return { method: 'GET', path: agent ? `${path}?${query.toString().replace(/\+/g, '%20')}` : path, headers: json }
     }
     case 'set': {
       const binding = name(call.binding), model = name(call.model)
@@ -82,7 +96,7 @@ export function delegationRequest(call) {
       need(new Set(list.map(a => name(a.agent))).size === list.length, 'An agent is chosen twice')
       // One agent, or none, keeps the single-agent form of the request; roles
       // go only in the list form.
-      const withRoles = list.some(a => Array.isArray(a?.roles) && a.roles.length > 0)
+      const withRoles = list.some(a => name(a?.agent) && Array.isArray(a.roles))
       const body = list.length > 1 || withRoles
         ? { binding, model, delegatedAgents: list.map(agentChoice) }
         : { binding, model, ...agentChoice(list[0] || {}) }
@@ -135,9 +149,12 @@ export function asksFor(delegable) {
 }
 
 // toolOptions reads the tools of an agent that the server offers: each is
-// { name, writes, hash }. writes marks a tool that may write, send or spend;
-// a tool not known to only read counts as one. hash digests the tool as the
-// person sees it, and goes back with a save.
+// { name, writes, private, hash } and what the server says of it for the
+// person: title, description, source and sourceKind. writes marks a tool that
+// may write, send or spend; a tool not known to only read counts as one.
+// private marks one that reads the person's own files, documents or
+// collections. hash digests the tool as the person sees it, and goes back
+// with a save; nothing else of this does.
 export function toolOptions(choices) {
   const out = []
   const seen = new Set()
@@ -212,4 +229,10 @@ export function agentSetupRequest(call) {
     }
   }
   throw new TypeError('Unknown agent setup operation')
+}
+
+// Whether an add-on asks a person for anything, so there is a setup to show.
+export function asksForSomething(delegable) {
+  const asks = asksFor(delegable)
+  return Boolean(asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox)
 }

@@ -247,12 +247,12 @@ provider of both tools. When another add-on already replaces one of them, the in
 dialog says so for each tool ("This add-on replaces the built-in web_search. Another add-on
 (...) already does."), and you choose which one serves in **Settings > Tools**. The
 add-on asks for the `tool-providers` [host control]({{% relref "/addons/contract-reference/apps-and-pages#host-controls" %}}),
-so the **Settings** tab of its details also shows the `web_search` and `web_fetch` rows of
+so the **Settings** tab of its page also shows the `web_search` and `web_fetch` rows of
 Settings > Tools, with the same choice, and those rows on Settings > Tools link to it.
 
 ### Providers
 
-An administrator sets the providers on the **Settings** tab of the Web add-on's details
+An administrator sets the providers on the **Settings** tab of the Web add-on's page
 on the Add-ons page (the Web page links to it). The tab lists the six providers in the
 order they are tried; a switch takes a provider in or out of the order, and Up and Down
 move it. A provider without what it needs is

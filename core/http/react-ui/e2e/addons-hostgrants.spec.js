@@ -736,7 +736,7 @@ test.describe('Host access: page', () => {
     await page.goto('/app/addons?tab=access')
     await page.getByTestId('deny-entry').fill('Egress Check')
     await page.getByTestId('deny-add').click()
-    await expect(page.getByTestId('deny-error')).toContainText('Write an operation such as')
+    await expect(page.getByTestId('deny-error')).toContainText('Write one operation such as')
     expect(host.log.filter(l => l.path === '/deny')).toHaveLength(0)
   })
 

@@ -162,6 +162,15 @@ export function coreRequestUrl(path, basePath = '') {
 const APP_PATH = /^\/app(?:\/[A-Za-z0-9._~%-]+)*\/?$/
 const APP_QUERY = /^[A-Za-z0-9._~%&=+,:@/-]{0,1024}$/
 
+// isAddonEntry says that an address is an add-on and nothing more: no tab of
+// the host's page and no request for its setup.
+export function isAddonEntry(address) {
+  const m = /^\/app\/addons\/[a-z][a-z0-9-]{0,63}\/?(\?[^#]*)?(#.*)?$/.exec(address)
+  if (!m) return false
+  const query = new URLSearchParams(m[1] || '')
+  return !query.has('tab') && !query.has('setup')
+}
+
 // appAddress returns an address of the web app (/app/..., with an optional
 // query and hash) or null. Dot segments, other schemes and API routes never pass.
 export function appAddress(input) {
@@ -497,7 +506,11 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
         const state = typeof from === 'string' && from.startsWith('/app') && from.length <= 2048 && typeof fromLabel === 'string' && fromLabel.length <= 80
           ? { from, fromLabel }
           : undefined
-        bindings.navigate?.(target, { replace: options?.replace === true, ...(state ? { state } : {}) })
+        // The bare address of an add-on has always meant "go to that add-on".
+        // The host's page of it is at that address now, so say which is meant.
+        const entry = isAddonEntry(target)
+        const carried = entry ? { ...state, addonEntry: true } : state
+        bindings.navigate?.(target, { replace: options?.replace === true, ...(carried ? { state: carried } : {}) })
         return true
       },
       current: () => {

@@ -209,7 +209,7 @@ The module exports `createAddon(sdk)` and nothing it needs comes from anywhere e
 | `notify` | `info`, `success`, `warning`, `error`. |
 | `markDirty(flag)`, `isDirty()` | Unsaved edits. The shell asks before it leaves or replaces the page. |
 | `layers` | `openDialog(spec)` and `openPanel(spec)`: the host draws the dialog or side panel and owns its focus, Escape and unmount. |
-| `delegation` | `openSetup({ role })` asks the host to show the person where they set this add-on up: its connections, its agents and their roles, and what it suggests for an agent. `role` is optional, one of the add-on's `agentRoles`. A host with the setup panel shows it; any other opens the add-on's details. It resolves to `{opened, via}` (`via` is `panel`, `page` or `none`); a second ask within two seconds is `{opened: false, reason: 'too_soon'}`. `onSetupChanged(fn)` calls `fn`, with no argument, after the person changes the setup in the host; read `delegation.get` again. The add-on can only ask: it never ticks, applies or reads anything here. See [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}}). |
+| `delegation` | `openSetup({ role })` asks the host to show the person where they set this add-on up: its connections, its agents and their roles, and what it suggests for an agent. `role` is optional, one of the add-on's `agentRoles`. LocalAI draws its setup panel over the current page, when the add-on asks the person for something; a host without the panel opens the add-on's details. It resolves to `{opened, via}` (`via` is `panel`, `page` or `none`); a second ask within two seconds is `{opened: false, reason: 'too_soon'}`. `onSetupChanged(fn)` calls `fn`, with no argument, after the person changes the setup in the host; read `delegation.get` again. The add-on can only ask: it never ticks, applies or reads anything here. See [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}}). |
 | `signal`, `onDispose(fn)` | The signal aborts when the add-on is withdrawn; disposers run once. |
 
 A chat action is `{id, label, icon, open(context)}`, where `id` must be one of
@@ -358,7 +358,7 @@ as well, and so does closing the tab.
 
 ### Navigation entries
 
-A page named in `ui.navigation` is linked in the detail view of the add-on and under its
+A page named in `ui.navigation` is linked on the page of the add-on in Add-ons and under its
 pinned entry while the add-on is enabled, not failed and compatible with the host SDK. The same registry keeps
 the validated chat actions per add-on and generation and removes them with the add-on.
 Declared chat actions are drawn by the host in the chat page (see
@@ -407,10 +407,10 @@ text, history, the model or any host state.
 | `chat.composer.actions` | In an overflow menu next to the attach buttons of the composer. Actions of placement `composer` are menu items. Components are drawn in the menu. | `conversationId`, `disabled` |
 | `chat.message.actions` | In the action row of each message. Actions of placement `message` are icon buttons. | `conversationId`, `messageId`, `role` |
 | `app.nav` | On the Add-ons page, below the tile grid. Under the legacy switch: at the end of the second navigation row of the Add-ons hub, after the links of `ui.navigation`. | none |
-| `settings.sections` | On the add-on's own page: the **Settings** tab of its details on the Add-ons page (`/app/addons?detail=<id>&view=settings`), one section for each component. Only the add-on's own sections are drawn there, and only for an administrator. | none |
+| `settings.sections` | On the add-on's own page: the **Settings** tab of its page in Add-ons (`/app/addons/<id>?tab=settings`), one section for each component. Only the add-on's own sections are drawn there, and only for an administrator. | none |
 | `files.preview` | On the Files page, in the preview of the selected file, between its size and its download link. The first component that handles the file's extension is drawn; the host's own view stays. | `path`, `name`, `extension` |
 
-A `settings.sections` component is drawn on the Settings tab of its add-on's details, not
+A `settings.sections` component is drawn on the Settings tab of its add-on's page, not
 on the Settings page. The Settings page has an **Add-ons** group, shown when at least one
 add-on declares a section, that lists those add-ons, each with a link to its Settings tab.
 An add-on that has a page of its own gets a **Settings** link from the host above that

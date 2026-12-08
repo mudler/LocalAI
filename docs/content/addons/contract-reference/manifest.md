@@ -506,6 +506,8 @@ draw the same thing.
   a core page or a page of another add-on. Only addresses under `/app` pass; any
   other address, scheme or API route is refused. The only `state` a page may pass is
   the way back, `{ from, fromLabel }`, which the Model Editor reads.
+  The bare address of an add-on, `/app/addons/<id>` with no `tab` or `setup`, goes to
+  that add-on's main page.
 - `sdk.portal(children, node)`: draws children into a node outside the add-on's own
   tree, for a full-screen sheet.
 - `sdk.userSettings`: `get()` and `set(key, value)`, the settings that the add-on declared

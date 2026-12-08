@@ -149,7 +149,7 @@ test.describe('Network of the commands', () => {
     await expect(list.getByRole('button')).toHaveCount(0)
     const edit = page.getByTestId('chat-network-edit-domains')
     await expect(edit).toHaveText('Edit domains')
-    await expect(edit).toHaveAttribute('href', '/app/addons?detail=sandbox&view=settings&section=network')
+    await expect(edit).toHaveAttribute('href', '/app/addons/sandbox?tab=settings&section=network')
     await expect(page.getByTestId('chat-network-custom-admin')).toHaveCount(0)
     await shot(page, 'network-custom-domains')
   })
@@ -220,7 +220,7 @@ test.describe('Network of the commands', () => {
     await expect(page.getByTestId('chat-network-limit-admin')).toContainText('An administrator can turn it on in the settings of Devbox.')
     const link = page.getByTestId('chat-network-limit-admin-link')
     await expect(link).toHaveText('Open the settings of Devbox')
-    await expect(link).toHaveAttribute('href', '/app/addons?detail=devbox&view=settings')
+    await expect(link).toHaveAttribute('href', '/app/addons/devbox?tab=settings')
   })
 
   test('a blocked host asks on a card that comes back after a reload and can be answered', async ({ page }) => {
@@ -496,7 +496,7 @@ test.describe('A card the administrator\'s limit cannot admit', () => {
     await expect(blocked).toContainText('Network access is off for commands on this server.', { timeout: 15_000 })
     await expect(blocked.getByTestId('chat-network-consent-host')).toHaveText('example.com:443')
     await expect(blocked.getByTestId('chat-network-blocked-admin')).toContainText('An administrator can turn it on in the settings of Sandbox.')
-    await expect(blocked.getByTestId('chat-network-blocked-admin-link')).toHaveAttribute('href', '/app/addons?detail=sandbox&view=settings')
+    await expect(blocked.getByTestId('chat-network-blocked-admin-link')).toHaveAttribute('href', '/app/addons/sandbox?tab=settings')
     await expect(page.getByTestId('chat-network-consent')).toHaveCount(0)
     await expect(page.getByTestId('chat-network-consent-once')).toHaveCount(0)
     await shot(page, 'network-card-ceiling-off-dark')
@@ -507,7 +507,7 @@ test.describe('A card the administrator\'s limit cannot admit', () => {
     }
     await page.getByTestId('chat-tools-button').click()
     await expect(page.getByTestId('chat-network')).toContainText('Off: the administrator has not allowed network access.')
-    await expect(page.getByTestId('chat-network-limit-admin-link')).toHaveAttribute('href', '/app/addons?detail=sandbox&view=settings')
+    await expect(page.getByTestId('chat-network-limit-admin-link')).toHaveAttribute('href', '/app/addons/sandbox?tab=settings')
     await expect(page.getByTestId('chat-network-all')).toBeDisabled()
   })
 
@@ -554,7 +554,7 @@ test.describe('The network of the commands on the add-on page', () => {
   test('the old address of the network block opens the Settings tab of the add-on that draws it', async ({ page }) => {
     await stubNetworkAdmin(page)
     await page.goto('/app/settings?group=tools#settings-egress')
-    await expect(page).toHaveURL(/\/app\/addons\?detail=sandbox&view=settings$/)
+    await expect(page).toHaveURL(/\/app\/addons\/sandbox\?tab=settings$/)
     await expect(page.getByTestId('host-control-network-policy')).toBeVisible({ timeout: 15_000 })
   })
 
@@ -579,9 +579,9 @@ test.describe('The network of the commands on the add-on page', () => {
     const rows = page.getByTestId('settings-network-addon')
     await expect(rows).toHaveCount(2)
     await expect(rows.first()).toContainText('Sandbox keeps the network settings of the commands it runs on its own page.')
-    await expect(rows.nth(1).getByTestId('settings-network-addon-link')).toHaveAttribute('href', '/app/addons?detail=devbox&view=settings')
+    await expect(rows.nth(1).getByTestId('settings-network-addon-link')).toHaveAttribute('href', '/app/addons/devbox?tab=settings')
     // The bash row points to the add-on that serves it and draws its row.
-    await expect(page.getByTestId('settings-tools-bash-addon-link')).toHaveAttribute('href', '/app/addons?detail=sandbox&view=settings')
+    await expect(page.getByTestId('settings-tools-bash-addon-link')).toHaveAttribute('href', '/app/addons/sandbox?tab=settings')
     // A search finds no network setting here either.
     await page.getByRole('searchbox').first().fill('Always allowed hosts')
     await expect(page.getByTestId('settings-results-title')).toHaveText('No settings found')

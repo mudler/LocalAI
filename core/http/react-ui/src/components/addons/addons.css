@@ -20,7 +20,7 @@
 .ao-panel { min-width: 0; }
 .ao-family a { color: var(--dk-accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .ao-family a:hover { text-decoration-thickness: 2px; }
-.ao-quiet { color: var(--dk-muted); }
+.ao-quiet { color: var(--dk-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .ao-mono { font-family: var(--font-mono); font-size: var(--fs-meta); }
 .ao-kv { margin: 0; }
 .ao-wrap { overflow-wrap: anywhere; word-break: break-all; }
@@ -66,7 +66,6 @@
 }
 .ao-tile + .ao-tile { border-top: 1px solid var(--dk-edge); }
 .ao-tile:has(.ao-tile__open:hover) { background: color-mix(in oklab, var(--dk-hover) 45%, transparent); }
-.ao-tile[data-selected="true"] { background: var(--dk-accent-wash); }
 .ao-tile__open {
   min-width: 0;
   display: flex;
@@ -182,31 +181,20 @@
   font-weight: 700;
 }
 
-/* ---- Details pane ---------------------------------------------------------
-   Docked beside the list from 1280 px (400 px, sticky); an overlay from the
-   right below that; a bottom sheet on a phone. It slides in with transform
-   and opacity. */
+/* ---- The parts of an add-on shown on its page ------------------------------ */
 
 .ao-split__list { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-.ao-pane__inner { display: contents; }
-.ao-pane__identity { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-.ao-pane__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-meta); color: var(--dk-muted); }
-.ao-pane__where { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
-/* The details sit in the shared SidePane, which pads its body once. */
-.ao-pane__body { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
 .ao-pane__text { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
 .ao-pane__section { display: flex; flex-direction: column; gap: var(--sp-2); }
 .ao-pane__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.ao-pane__facts { margin: 0; }
-/* Key-value facts in the pane: sans, no rules between rows; mono only for
+/* Key-value facts on the page: sans, no rules between rows; mono only for
    what a person may copy (ids, digests), which carry .dk-mono themselves. */
-.ao-detail .ao-kv { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); row-gap: var(--sp-2); }
+.ao-detail .ao-kv { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); column-gap: var(--sp-4); row-gap: var(--sp-2); }
 .ao-detail .ao-kv dt,
-.ao-detail .ao-kv dd { padding: 0; border-top: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+.ao-detail .ao-kv dd { padding: 0; border-top: 0; font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
 .ao-detail .ao-kv dd { font-family: var(--font-sans); }
 .ao-detail .ao-kv dd.dk-mono,
 .ao-detail .ao-kv .dk-mono { font-family: var(--font-mono); font-size: var(--fs-meta); }
-.ao-pane__danger { padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); }
 .ao-adds { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: var(--fs-small); line-height: var(--lh-small); }
 .ao-adds li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; overflow-wrap: anywhere; }
 .ao-adds .lai-icon { width: 16px; height: 16px; margin-top: 1px; color: var(--dk-muted); }
@@ -216,7 +204,7 @@
 .ao-shots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-2); }
 .ao-shots img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--dk-edge); border-radius: var(--r-md); background: var(--dk-inset); }
 
-/* ---- Sections of the pane (operator facts) ---------------------------------- */
+/* ---- Sections of the operator facts ---------------------------------------- */
 
 .ao-detail .ao-section { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0; }
 .ao-detail .ao-section__title,
@@ -419,11 +407,9 @@
   .ao-recovery__acts .dk-btn { flex: 1 1 auto; }
 }
 
-/* ---- The Settings tab of the details ---------------------------------------
-   The add-on's own settings section and the server settings of its feature.
-   A settings form needs more room than the facts, so the pane widens. */
+/* ---- The Settings tab of an add-on -----------------------------------------
+   The add-on's own settings section and the server settings of its feature. */
 
-.ao-pane__tabs { padding: 0 var(--sp-4); background: var(--dk-card); }
 .ao-settings { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
 .ao-host-controls { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 /* The controls sit in a fieldset so one attribute can disable them all; the browser's own border, padding and min-width are not wanted. */
@@ -487,11 +473,8 @@
 .ao-plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .ao-warn-text { color: var(--dk-warn-text, var(--dk-warn)); }
 .ao-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.ao-field > span { color: var(--dk-text); font-size: var(--fs-small); }
-.ao-tools { border: 0; margin: 0; padding: 0; }
-.ao-tools > legend { padding: 0; font-size: var(--fs-small); }
-.ao-tools code { overflow-wrap: anywhere; }
-.ao-tools__writes { margin-inline-start: var(--sp-2); font-size: var(--fs-small); color: var(--dk-warn); }
+.ao-field > span, .ao-field > label { color: var(--dk-text); font-size: var(--fs-small); line-height: var(--lh-small); }
+.ao-field .dk-input, .ao-field .dk-select { font-size: var(--fs-small); }
 
 .ao-deny-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .ao-deny-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--dk-edge); border-radius: var(--r-sm); min-width: 0; }
