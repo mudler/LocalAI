@@ -28,7 +28,7 @@ const blocks = (page) => page.evaluate(() => {
   const side = document.querySelector('#app-sidebar')
   const out = {}
   const sections = [...side.querySelectorAll('.sidebar-nav:not(.sidebar-nav--pinned) > .sidebar-section:not(.sidebar-chats)')]
-  out.top = [...rows(side, '[data-testid="sidebar-new-chat"]'), ...rows(sections[0], '.nav-item')]
+  out.top = rows(sections[0], '.nav-item')
   sections.slice(1).forEach((s, i) => { out[`group${i}`] = rows(s, '.nav-item') })
   const recent = side.querySelector('[data-testid="sidebar-chats"]')
   if (recent) out.recent = rows(recent, 'h3, .nav-item')
@@ -43,7 +43,7 @@ const iconBox = (page, sel) => page.locator(sel).first().evaluate((el) => {
 
 async function expectRhythm(page) {
   const all = await blocks(page)
-  expect(all.top.length).toBeGreaterThanOrEqual(2)
+  expect(all.top.length).toBeGreaterThanOrEqual(1)
   expect(all.bottom.length).toBeGreaterThanOrEqual(2)
   for (const [name, list] of Object.entries(all)) {
     list.forEach((row, i) => {

@@ -298,8 +298,9 @@
   overflow-y: auto;
 }
 /* Collapsed: the rail centres the floating collapse button at the top (see
-   .sidebar-header above), so the first icon starts below it. */
-.sidebar.collapsed .sidebar-nav {
+   .sidebar-header above), so the first icon starts below it. The pinned
+   lists at the bottom are not at the top: they keep the plain inset. */
+.sidebar.collapsed .sidebar-nav:not(.sidebar-nav--pinned) {
   padding-top: calc(var(--control-h) + var(--sp-3));
 }
 
