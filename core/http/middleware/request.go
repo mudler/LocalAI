@@ -713,12 +713,13 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 						xlog.Error("Failed encoding audio", "error", err)
 						continue CONTENT
 					}
+					base64 = normalizeAudio(base64)
 					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, base64) // TODO: make sure that we only return base64 stuff
 					audioIndex++
 					nrOfAudiosInMessage++
 				case "input_audio":
 					// TODO: make sure that we only return base64 stuff
-					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, pp.InputAudio.Data)
+					input.Messages[i].StringAudios = append(input.Messages[i].StringAudios, normalizeAudio(pp.InputAudio.Data))
 					audioIndex++
 					nrOfAudiosInMessage++
 				case "image_url", "image":
@@ -1050,4 +1051,16 @@ func MergeOpenResponsesConfig(config *config.ModelConfig, input *schema.OpenResp
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("unable to validate configuration after merging: %v", err))
 	}
 	return nil
+}
+
+// normalizeAudio transcodes audio llama.cpp can't decode (Ogg/WebM Opus from
+// browser recordings) to WAV. On failure it logs and keeps the original so the
+// backend reports its own error.
+func normalizeAudio(b64 string) string {
+	out, err := utils.NormalizeAudioBase64(b64)
+	if err != nil {
+		xlog.Warn("Failed converting audio to wav, passing it through", "error", err)
+		return b64
+	}
+	return out
 }
