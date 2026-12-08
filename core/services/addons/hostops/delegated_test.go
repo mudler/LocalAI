@@ -84,7 +84,7 @@ func newDelegatedFixture() *delegatedFixture {
 		},
 	}
 	Expect(RegisterDelegated(f.b, f.host)).To(Succeed())
-	auth := NewStaticAuthority(map[string][]string{"notes": {"connector.notify", "connector.actions", "delegation.", "model.", "agent."}, "other": {"connector.", "model.", "delegation.", "agent."}, "nogrant": {"events."}})
+	auth := NewStaticAuthority(map[string][]string{"notes": {"connector.notify", "connector.actions", "delegation.", "model.", "agent.", "tool.", "conversation."}, "other": {"connector.", "model.", "delegation.", "agent.", "tool.", "conversation."}, "nogrant": {"events."}})
 	for _, id := range []string{"notes", "other", "nogrant"} {
 		f.handlers[id] = f.b.HandlerForRuntime(id, "secret-"+id, auth, 0, "")
 	}

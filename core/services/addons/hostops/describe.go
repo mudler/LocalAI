@@ -70,6 +70,9 @@ var descriptions = map[string]description{
 	"model.chat":             {"Use your model", "Run the model you choose for the add-on, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
 	"agent.run":              {"Run your agent", "Run the saved agents you choose for the add-on, with only the tools you allow, also when you are not using it. It counts against your usage and quota.", RiskRunsJobs},
 	"agent.result":           {"Read your agent's runs", "Read the state and the reply of the agent runs that the add-on started.", RiskRead},
+	"conversation.get":       {"Know where you use it", "When you use one of its tools in a conversation, get a reference that lets it post back there later. The reference says nothing about the conversation.", RiskRead},
+	"conversation.post":      {"Post into your conversations", "Write messages into the conversations in which you used it, if you allow it, also on the connection they are on. It cannot read them.", RiskChangesData},
+	"tool.call":              {"Read with your tools", "Run the reading tools you tick for your agents, without the model, and see what they return, also when you are not using it. It never runs a tool that writes, sends or spends.", RiskRead},
 }
 
 // DescribeOperation gives the short title, one plain sentence and the risk word of a

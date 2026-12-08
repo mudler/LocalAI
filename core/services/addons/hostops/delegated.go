@@ -85,13 +85,25 @@ type DelegatedHost struct {
 	// hour and have at once. It is asked at each start. Nil keeps
 	// AgentRunsPerHour and AgentRunsAtOnce.
 	RunLimits func() (perHour, atOnce int)
+	// CallTool runs one reading tool of a delegated agent for tool.call, after
+	// checking that the person ticked it and that it only reads. Nil refuses
+	// the operation, as AgentsOff does.
+	CallTool func(ctx context.Context, owner string, in ToolCall) (ToolOutcome, error)
+	// ToolLimits gives how many tool calls one delegation may make in an hour
+	// and have at once. It is asked at each call.
+	ToolLimits func() (perHour, atOnce int)
+	// Conversations serves conversation.get and conversation.post. Nil refuses
+	// them. ConversationsOff, when set, says why this process serves neither.
+	Conversations    ConversationHost
+	ConversationsOff string
 	// Done, when closed, stops the watch of the runs that are going.
 	Done <-chan struct{}
 	Now  func() time.Time
 
-	mu   sync.Mutex
-	sent map[string][]time.Time
-	runs agentRuns
+	mu    sync.Mutex
+	sent  map[string][]time.Time
+	runs  agentRuns
+	tools toolCalls
 	// listing shares the reading of the tools of one delegation.
 	listing singleflight.Group
 }
@@ -175,6 +187,7 @@ func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 	}
 	h.sent = map[string][]time.Time{}
 	h.runs = agentRuns{started: map[string][]time.Time{}, admitting: map[string]*admitLock{}}
+	h.tools = toolCalls{started: map[string][]time.Time{}, running: map[string]int{}}
 	for _, s := range []Spec{
 		{Op: contract.DelegationGetOp, Scope: ScopeDelegated, Timeout: toolsWait + 10*time.Second, Handler: h.get},
 		{Op: contract.ConnectorNotifyOp, Scope: ScopeDelegated, Handler: h.notify},
@@ -182,6 +195,9 @@ func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 		{Op: contract.ModelChatOp, Scope: ScopeDelegated, Timeout: chatTimeout, Handler: h.chat},
 		{Op: contract.AgentRunOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxAgentWait+10) * time.Second, Handler: h.agentRun},
 		{Op: contract.AgentResultOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxAgentWait+10) * time.Second, Handler: h.agentResult},
+		{Op: contract.ConversationGetOp, Scope: ScopeDelegated, Handler: h.conversationGet},
+		{Op: contract.ConversationPostOp, Scope: ScopeDelegated, Handler: h.conversationPost},
+		{Op: contract.ToolCallOp, Scope: ScopeDelegated, Timeout: toolCallTimeout, Handler: h.toolCall},
 	} {
 		if err := b.Register(s); err != nil {
 			return err
@@ -208,7 +224,7 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	}
 	// An empty list, not an absent one: it tells the add-on that this host
 	// takes agent IDs.
-	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}}
+	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool)}
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)
@@ -217,6 +233,8 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 		return nil, err
 	}
 	view.Delegation, view.Model = d.ID, d.Model
+	*view.ToolCalls = d.ToolCallsAllowed()
+	*view.Conversations = d.ConversationsAllowed()
 	if d.Binding != "" {
 		if b, err := h.binding(ctx, d); err == nil {
 			view.Binding = &contract.DelegationBinding{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons}
@@ -358,40 +376,62 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		if !b.Buttons {
 			post.Code = delegations.NewCode()
 		}
-		rows := make([]delegations.Action, 0, len(req.Actions))
-		for _, a := range req.Actions {
-			tok := delegations.NewToken()
-			// A kind with buttons takes taps only. Without buttons the
-			// answer is the label and the code of this message.
-			word := ""
-			if post.Code != "" {
-				word = contract.ReplyWord(a.Label + " " + post.Code)
-			}
-			rows = append(rows, delegations.Action{Token: tok, Notification: notification, AddonID: c.AddonID, Delegation: d.ID, UserID: d.UserID,
-				Binding: b.ID, Chat: b.NotifyChat, Action: a.ID, Label: a.Label, Word: word,
-				CreatedAt: now.UTC(), ExpiresAt: now.UTC().Add(time.Duration(req.ExpiresInSeconds) * time.Second)})
-			post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + tok, Label: a.Label})
+		rows := actionRows(c.AddonID, d, notification, post.Code, delegations.Action{Binding: b.ID, Chat: b.NotifyChat}, req.Actions, req.ExpiresInSeconds, now)
+		for _, r := range rows {
+			post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + r.Token, Label: r.Label})
 		}
-		// The actions exist before the message, so a fast tap finds them.
-		if err := h.Store.AddActions(ctx, rows); err != nil {
+		if err := h.addActions(ctx, rows, now); err != nil {
 			return nil, err
-		}
-		if err := h.Store.Sweep(ctx, now); err != nil {
-			xlog.Warn("add-on actions: could not remove old actions", "error", err)
 		}
 	}
 	queued, err := h.Post(ctx, post)
 	if err != nil {
-		if len(req.Actions) > 0 {
-			// Nobody saw the message: its actions must not take an answer.
-			if derr := h.Store.DeleteNotification(ctx, notification); derr != nil {
-				xlog.Warn("add-on actions: could not remove the actions of a message that was not sent", "error", derr)
-			}
-		}
+		h.dropActions(ctx, notification, len(req.Actions))
 		return nil, err
 	}
 	xlog.Info("add-on notification sent", "addon", c.AddonID, "binding", b.ID, "actions", len(req.Actions), "queued", queued)
 	return json.Marshal(contract.NotifyResult{Delegation: d.ID, Notification: notification, Queued: queued, Buttons: b.Buttons})
+}
+
+// actionRows are the records of the actions of one message. to holds where the
+// message goes. A place with buttons takes taps only; without buttons code is
+// set and the answer is the label and the code of this message.
+func actionRows(addonID string, d delegations.Delegation, notification, code string, to delegations.Action, actions []contract.MessageAction, expires int, now time.Time) []delegations.Action {
+	rows := make([]delegations.Action, 0, len(actions))
+	for _, a := range actions {
+		r := to
+		r.Token, r.Notification, r.AddonID, r.Delegation, r.UserID = delegations.NewToken(), notification, addonID, d.ID, d.UserID
+		r.Action, r.Label = a.ID, a.Label
+		if code != "" {
+			r.Word = contract.ReplyWord(a.Label + " " + code)
+		}
+		r.CreatedAt, r.ExpiresAt = now.UTC(), now.UTC().Add(time.Duration(expires)*time.Second)
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// addActions stores the actions before the message goes, so a fast tap finds
+// them.
+func (h *DelegatedHost) addActions(ctx context.Context, rows []delegations.Action, now time.Time) error {
+	if err := h.Store.AddActions(ctx, rows); err != nil {
+		return err
+	}
+	if err := h.Store.Sweep(ctx, now); err != nil {
+		xlog.Warn("add-on actions: could not remove old actions", "error", err)
+	}
+	return nil
+}
+
+// dropActions removes the actions of a message nobody saw: they must not take
+// an answer.
+func (h *DelegatedHost) dropActions(ctx context.Context, notification string, n int) {
+	if n == 0 {
+		return
+	}
+	if err := h.Store.DeleteNotification(ctx, notification); err != nil {
+		xlog.Warn("add-on actions: could not remove the actions of a message that was not sent", "error", err)
+	}
 }
 
 func (h *DelegatedHost) actions(ctx context.Context, c Call) (json.RawMessage, error) {
@@ -417,11 +457,13 @@ func (h *DelegatedHost) actions(ctx context.Context, c Call) (json.RawMessage, e
 			for _, r := range rows {
 				ev := contract.ActionEvent{Notification: r.Notification, Action: r.Action, Delegation: r.Delegation,
 					Binding: contract.DelegationBinding{ID: r.Binding}, Sender: contract.ActionSender{ID: r.SenderID, Name: r.SenderName, Username: r.SenderUsername},
-					Via: r.Via}
+					Via: r.Via, Conversation: r.Conversation}
 				if r.ConsumedAt != nil {
 					ev.At = r.ConsumedAt.UTC().Format(time.RFC3339)
 				}
-				if b, err := h.Binding(ctx, r.Binding); err == nil {
+				if r.Binding == "" {
+					ev.Binding = contract.DelegationBinding{}
+				} else if b, err := h.Binding(ctx, r.Binding); err == nil {
 					ev.Binding.Kind, ev.Binding.Name = b.Kind, b.Name
 				}
 				out.Actions = append(out.Actions, ev)
