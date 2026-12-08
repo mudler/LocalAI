@@ -57,6 +57,10 @@ var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActions
 // asks DelegationView.ListsAgents and sends it only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
 
+// ViaWeb is the ActionEvent.Via of an action that the person clicked in the
+// web chat.
+const ViaWeb = "web"
+
 // ConversationToolsFeatureLevel is the feature level of ToolCallOp,
 // ConversationGetOp and ConversationPostOp, with DelegationView.ToolCalls,
 // DelegationView.Conversations and DelegationTool.ReadOnly. It adds no

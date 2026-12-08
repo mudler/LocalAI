@@ -26,9 +26,6 @@ import (
 // or a chat in which every message came from an account the person paired.
 // Group chats and channels take none.
 
-// viaWeb is the Via of an action that the person clicked in the web UI.
-const viaWeb = "web"
-
 var (
 	// ErrAddonBusy means a turn is running or about to go on, so the chat
 	// takes no message now.
@@ -339,7 +336,7 @@ func (s *Service) AnswerAddonAction(ctx context.Context, user, conv, token strin
 	if !ok || d.UserID != p || d.AddonID != a.AddonID || !d.ConversationsAllowed() {
 		return "", ErrAddonActionGone
 	}
-	won, err := st.Consume(ctx, token, delegations.Sender{}, viaWeb, time.Now())
+	won, err := st.Consume(ctx, token, delegations.Sender{}, contract.ViaWeb, time.Now())
 	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
 		return "", err
 	}
