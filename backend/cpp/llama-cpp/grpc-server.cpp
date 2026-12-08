@@ -4331,6 +4331,14 @@ public:
             std::vector<server_tokens> inputs;
             if (has_mtmd) {
                 // multimodal
+#if LOCALAI_HAS_MTMD_CHAT_PROMPT
+                if (chat_session.has_template()) {
+                    // The chat template renders a media marker that is new for each
+                    // request, so only the session knows it. Splitting the rendered
+                    // text on the default marker finds no media and mtmd rejects it.
+                    inputs.push_back(process_mtmd_chat_prompt(ctx_server.impl->mctx, chat_session, files, ctx_server.impl->init_opt));
+                } else
+#endif
                 inputs.push_back(process_mtmd_prompt(ctx_server.impl->mctx, prompt_str, files LOCALAI_MTMD_INIT_OPT_ARG(ctx_server.impl->init_opt)));
             } else {
                  // Everything else, including multimodal completions.
@@ -4946,6 +4954,14 @@ public:
             std::vector<server_tokens> inputs;
             if (has_mtmd) {
                 // multimodal
+#if LOCALAI_HAS_MTMD_CHAT_PROMPT
+                if (chat_session.has_template()) {
+                    // The chat template renders a media marker that is new for each
+                    // request, so only the session knows it. Splitting the rendered
+                    // text on the default marker finds no media and mtmd rejects it.
+                    inputs.push_back(process_mtmd_chat_prompt(ctx_server.impl->mctx, chat_session, files, ctx_server.impl->init_opt));
+                } else
+#endif
                 inputs.push_back(process_mtmd_prompt(ctx_server.impl->mctx, prompt_str, files LOCALAI_MTMD_INIT_OPT_ARG(ctx_server.impl->init_opt)));
             } else {
                  // Everything else, including multimodal completions.

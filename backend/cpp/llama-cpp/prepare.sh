@@ -291,6 +291,13 @@ if grep -q "common_chat_session & out_session" llama.cpp/tools/server/server-com
 else
     HAS_CHAT_SESSION=0
 fi
+# Chat requests carry a media marker that is new for each request; only the
+# session knows it, so the media must be split with process_mtmd_chat_prompt.
+if grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_MTMD_CHAT_PROMPT=1
+else
+    HAS_MTMD_CHAT_PROMPT=0
+fi
 # Multimodal rerank (query_files/doc_files on format_prompt_rerank,
 # ggml-org/llama.cpp#29625). Forks that branched earlier keep the old signature.
 if grep -q "query_files" llama.cpp/tools/server/server-common.h; then
@@ -428,6 +435,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_LEGACY_LOAD_MODE ${LEGACY_LOAD_MODE}
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
+#define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
