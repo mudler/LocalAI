@@ -42,6 +42,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -214,6 +215,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		chatBody atomic.Value
 		opSeq    int
 		convs    *chatsFake
+		inbox    *notify.Service
 		// inChat is the chat the next call of the person is made from.
 		inChat string
 		// owners is who owns which binding.
@@ -259,6 +261,9 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(err).NotTo(HaveOccurred())
 		store, err = delegations.NewGormStore(db)
 		Expect(err).NotTo(HaveOccurred())
+		rows, err := notify.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		inbox = notify.NewService(notify.Options{Store: rows})
 		box = &outbox{}
 		agents = &runner{started: map[string]time.Time{}}
 		chats.Store(0)
@@ -271,7 +276,12 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(hostops.RegisterDelegated(broker, &hostops.DelegatedHost{
 			Store:     store,
 			Principal: func(a contract.Actor) string { return a.UserID },
-			Allowed:   func(_ context.Context, owner, _ string) bool { return owner == alice || owner == bob },
+			Inbox:     inbox,
+			MayUse:    func(context.Context, string, string) error { return nil },
+			Addon: func(context.Context, string) (hostops.AddonFacts, bool, error) {
+				return hostops.AddonFacts{Name: "Reference"}, true, nil
+			},
+			Allowed: func(_ context.Context, owner, _ string) bool { return owner == alice || owner == bob },
 			Binding: func(_ context.Context, id string) (hostops.NotifyBinding, error) {
 				o, ok := owners[id]
 				if !ok {
@@ -295,7 +305,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 				return hostops.ToolOutcome{OK: true, Output: owner + " read with " + in.Tool}, nil
 			},
 		})).To(Succeed())
-		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool."}})}
+		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool.", "inbox."}})}
 		sup, err := addonruntime.NewSupervisor(addonruntime.Config{
 			StateRoot: GinkgoT().TempDir(), DataRoot: GinkgoT().TempDir(), Limits: limits, ReadyTimeout: 10 * time.Second, StableHealth: time.Second,
 			HostOps: &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: grant},
@@ -368,6 +378,29 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		raw, err := call("peek", alice, map[string]any{"name": "web_search", "arguments": map[string]any{"query": "x"}})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(raw)).To(ContainSubstring("alice read with web_search"))
+	})
+
+	It("keeps a notification in the person's inbox, and none once they stop", func() {
+		ctx := context.Background()
+		_, err := store.SetAgents(ctx, alice, addonID, nil, time.Now(), delegations.AllowInbox())
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := call("tell", alice, map[string]any{"order": "A-2"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(contract.InboxCreated))
+		raw, err = call("tell", alice, map[string]any{"order": "A-2", "failed": true})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(contract.InboxRenewed))
+		list, err := inbox.List(ctx, alice, false, 0)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].Title).To(Equal("Order A-2 could not be shipped"))
+		Expect(list[0].Params).To(HaveKeyWithValue("name", "Reference"))
+
+		Expect(store.Delete(ctx, alice, addonID)).To(Succeed())
+		raw, err = call("tell", alice, map[string]any{"order": "A-3"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(`"allowed":false`))
+		Expect(inbox.List(ctx, alice, false, 0)).To(HaveLen(1))
 	})
 
 	It("gives no handle outside a chat, and none without the agreement", func() {

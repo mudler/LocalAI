@@ -13,7 +13,7 @@
   "capabilities": {
     "service": true,
     "actions": true,
-    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek"],
+    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek", "tell"],
     "toolDefinitions": [
       {"name": "link", "kind": "read", "uiOnly": true, "description": "Learn the delegation of the person.",
        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
@@ -30,11 +30,13 @@
       {"name": "watch", "kind": "read", "description": "Watch an order and report back in this conversation when it ships.",
        "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "additionalProperties": false}},
       {"name": "peek", "kind": "read", "uiOnly": true, "description": "Read with one tool of a delegated agent, without a model.",
-       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}
+       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}},
+      {"name": "tell", "kind": "read", "uiOnly": true, "description": "Keep a notification about an order in the person's inbox.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}, "failed": {"type": "boolean"}, "withdraw": {"type": "boolean"}}, "additionalProperties": false}}
     ],
     "hostOperations": {
       "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"],
-      "optional": ["conversation.get", "conversation.post", "tool.call"]
+      "optional": ["conversation.get", "conversation.post", "tool.call", "inbox.post"]
     }
   }
 }

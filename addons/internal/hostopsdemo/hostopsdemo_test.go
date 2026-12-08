@@ -32,6 +32,7 @@ type fakeHost struct {
 	noHandle string
 	post     contract.ConversationPostRequest
 	call     contract.ToolCallRequest
+	told     []contract.InboxPostRequest
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -66,12 +67,21 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
 		}
 		res = contract.ToolCallResult{Delegation: h.call.Delegation, Name: h.call.Name, OK: true, Output: "two orders"}
+	case contract.InboxPostOp:
+		var req contract.InboxPostRequest
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &req)
+		if err := req.Validate(); err != nil {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
+		}
+		h.told = append(h.told, req)
+		res = contract.InboxPostResult{Delegation: req.Delegation, Outcome: contract.InboxCreated}
 	case contract.DelegationGetOp:
 		var on *bool
 		if !h.older {
 			on = new(true)
 		}
-		res = contract.DelegationView{ToolCalls: on, Conversations: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
+		res = contract.DelegationView{ToolCalls: on, Conversations: on, Inbox: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
 	case contract.ConnectorNotifyOp:
 		res = contract.NotifyResult{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Notification: "n1"}
 	case contract.ConnectorActionsOp:
@@ -242,6 +252,24 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		_, err := r.Read(context.Background(), contract.Envelope{Request: contract.Request{OperationID: "op", Arguments: json.RawMessage(`{"tool":"peek","name":"find"}`)}})
 		Expect(err).To(HaveOccurred())
 		Expect(read(r, "status", nil)["refusals"]).To(Equal([]any{"tool.call: " + contract.HostScope}))
+	})
+
+	It("keeps one notification about an order, by its key", func() {
+		h := &fakeHost{}
+		r := hostopsdemo.New(h)
+		Expect(read(r, "tell", map[string]any{"order": "A-2"})["outcome"]).To(Equal(contract.InboxCreated))
+		read(r, "tell", map[string]any{"order": "A-2", "failed": true})
+		read(r, "tell", map[string]any{"order": "A-2", "withdraw": true})
+		Expect(h.told).To(HaveLen(3))
+		for _, req := range h.told {
+			Expect(req.Key).To(Equal("order-A-2"))
+		}
+		Expect(h.told[1].Status).To(Equal(contract.InboxStatusFailed))
+		Expect(h.told[2].Withdraw).To(BeTrue())
+
+		old := &fakeHost{older: true}
+		Expect(read(hostopsdemo.New(old), "tell", nil)["allowed"]).To(BeFalse())
+		Expect(old.calls).To(Equal([]string{contract.DelegationGetOp}))
 	})
 
 	It("serves its tools for models: it lists the orders and marks one", func() {

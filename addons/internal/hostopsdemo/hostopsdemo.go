@@ -21,10 +21,12 @@
 //     request in progress, writes there (conversation.post).
 //  5. The tool "peek" reads with one tool the person ticked, with no model
 //     (tool.call).
-//  6. The tool "status" reports each step and every refusal of the host.
+//  6. The tool "tell" keeps one notification about an order in the person's
+//     LocalAI inbox, updates it by its key and withdraws it (inbox.post).
+//  7. The tool "status" reports each step and every refusal of the host.
 //
-// Steps 4 and 5 are optional: the add-on first looks at what delegation.get
-// says, so it still works on a host that has neither.
+// Steps 4, 5 and 6 are optional: the add-on first looks at what delegation.get
+// says, so it still works on a host that has none of them.
 //
 // It also declares two tools for models, a read tool "orders" and an action
 // "mark". An agent that the person gave this add-on, with those tools ticked,
@@ -74,6 +76,8 @@ type Status struct {
 	Conversation *contract.ConversationView       `json:"conversation,omitempty"`
 	Posted       *contract.ConversationPostResult `json:"posted,omitempty"`
 	Peek         *contract.ToolCallResult         `json:"peek,omitempty"`
+	// Told is what inbox.post did.
+	Told *contract.InboxPostResult `json:"told,omitempty"`
 	// Marked are the orders that the action "mark" handled.
 	Marked []string `json:"marked,omitempty"`
 }
@@ -120,6 +124,9 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		// Name and Arguments are the tool that "peek" calls.
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
+		// Failed and Withdraw change what "tell" says about the order.
+		Failed   bool `json:"failed"`
+		Withdraw bool `json:"withdraw"`
 	}
 	if json.Unmarshal(e.Request.Arguments, &args) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -167,6 +174,8 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		return r.watch(ctx, e.Request.OperationID, args.Order)
 	case "peek":
 		return r.peek(ctx, e.Request.OperationID, args.Name, args.Arguments)
+	case "tell":
+		return r.tell(ctx, e.Request.OperationID, args.Order, args.Failed, args.Withdraw)
 	case "status":
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -403,4 +412,41 @@ func (r *Runtime) peek(ctx context.Context, operationID, name string, arguments 
 	r.st.Peek = &got
 	r.mu.Unlock()
 	return result(got)
+}
+
+// tell keeps one notification for each order: the key makes a later call update
+// it, and a change of status brings it to the person's eyes again. An add-on
+// with pages of its own also sets Page, such as "orders/A-1"; this one has none.
+// Here it runs in a request of the person to learn the delegation; the post
+// itself needs only the stored delegation ID, at any later time.
+func (r *Runtime) tell(ctx context.Context, operationID, order string, failed, withdraw bool) (contract.Result, error) {
+	d, err := hostclient.Delegation(ctx, r.host, operationID)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	if !d.SupportsInbox() || !*d.Inbox {
+		return result(map[string]bool{"allowed": false})
+	}
+	if order == "" {
+		order = "A-1"
+	}
+	req := contract.InboxPostRequest{Delegation: d.Delegation, Key: "order-" + order}
+	switch {
+	case withdraw:
+		req.Withdraw = true
+	case failed:
+		req.Title, req.Status = "Order "+order+" could not be shipped", contract.InboxStatusFailed
+		req.Body = "The carrier refused the parcel."
+	default:
+		req.Title = "Order " + order + " has shipped"
+	}
+	told, err := hostclient.PostToInbox(ctx, r.host, backgroundID(), req)
+	if err != nil {
+		r.refused(contract.InboxPostOp, err)
+		return contract.Result{}, err
+	}
+	r.mu.Lock()
+	r.st.Told = &told
+	r.mu.Unlock()
+	return result(told)
 }
