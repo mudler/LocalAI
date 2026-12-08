@@ -3579,7 +3579,10 @@
       "reports a drain that does not end in the bound",
       "refuses an empty user or add-on",
       "lists a grant on a refused add-on, by add-on, with the owners, and nothing else",
-      "is unavailable when the access cannot be read"
+      "is unavailable when the access cannot be read",
+      "noted",
+      "the note fails and the write stays made",
+      "does not note a held plain write in a chat when a chat turn confirms it"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -3950,7 +3953,10 @@
           "reports a drain that does not end in the bound",
           "refuses an empty user or add-on",
           "lists a grant on a refused add-on, by add-on, with the owners, and nothing else",
-          "is unavailable when the access cannot be read"
+          "is unavailable when the access cannot be read",
+          "does not note a held plain write in a chat when a chat turn confirms it",
+          "noted",
+          "the note fails and the write stays made"
         ]
       },
       {
