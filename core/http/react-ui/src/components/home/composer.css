@@ -21,6 +21,9 @@
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
+  /* The header of the card (agent, model, project) has a line under it. */
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--dk-edge);
 }
 /* The chips and the menus are ListPicker's (components/ui/picker.css): the
    model, agent and setup pickers draw it, and the Tools, Skills and effort

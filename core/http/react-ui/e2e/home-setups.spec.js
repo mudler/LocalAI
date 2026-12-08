@@ -120,6 +120,24 @@ test.describe('Home setups', () => {
     await expect(page.getByTestId('setup-manage-name-my-default')).toHaveValue('My default')
   })
 
+  test('the tabs sit on the top edge of the card, the active one joined to it', async ({ page }) => {
+    await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
+    await open(page)
+    const tab = page.getByTestId('setup-tab-coding')
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    const tabBox = await tab.boundingBox()
+    const card = page.locator('.home-compose .home-cmd')
+    const cardBox = await card.boundingBox()
+    // No gap: the tab ends on the card's first pixel row, so it covers the
+    // card's top edge, and it starts at the card's left edge.
+    expect(Math.abs(tabBox.y + tabBox.height - (cardBox.y + 1))).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(tabBox.x - cardBox.x)).toBeLessThanOrEqual(1)
+    // The card has a square corner under the tabs and the same surface as the tab.
+    expect(await card.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('0px')
+    const surfaces = await Promise.all([tab, card].map((l) => l.evaluate((el) => getComputedStyle(el).backgroundColor)))
+    expect(surfaces[0]).toBe(surfaces[1])
+  })
+
   test('the default setup is applied on open', async ({ page }) => {
     await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
     await open(page)

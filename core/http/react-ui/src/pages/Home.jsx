@@ -898,6 +898,9 @@ export default function Home() {
         </header>
 
         <div className="home-compose" ref={composeRef}>
+          {/* The notices stay above the tabs, which sit on the card. */}
+          {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
+          {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
           {setupsShown && (
             <SetupTabs
               list={setups.list}
@@ -911,8 +914,6 @@ export default function Home() {
               onManage={() => setManageOpen(true)}
             />
           )}
-          {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
-          {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
           <ChatComposer
             composer={composer}
             sandboxProfile={sandboxProfile}
