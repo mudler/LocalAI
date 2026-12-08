@@ -447,9 +447,11 @@ anything. No request of the person need be in progress.
   tool ran and failed. `output` is cut at 64 KiB, on a character boundary, and
   `truncated` says so. A call that has no answer after two minutes is a
   `conflict`, and keeps its place among the calls at once until the tool ends.
-- **The person's agreement.** The person ticks **Let this add-on run the ticked
-  reading tools itself** in **Your choices for this add-on** (`toolCalls` on the
-  route). It is off until they do, also for a delegation that already exists.
+- **Manifest:** ask for `delegation.get` and `tool.call` in
+  `capabilities.hostOperations`. Any add-on may ask; it gets nothing until the
+  person agrees.
+- **The person's agreement.** The person ticks **Let it read with the ticked
+  tools** in **Your choices for this add-on** (`toolCalls` on the route). It is off until they do, also for a delegation that already exists.
   `delegation.get` gives it as `toolCalls`.
 - **Checks, at every call:** the delegation, the person's `agents` feature, the
   agent, the ticked tool, and that its source and definition are still as
@@ -480,6 +482,10 @@ An add-on that was used in a conversation can write back there later, for
 example when a long task ends. The person ticks **Let this add-on write in your
 conversations** (`conversations` on the route); `delegation.get` gives it as
 `conversations`. It needs the `chats` feature and nothing else chosen.
+
+**Manifest:** ask for `conversation.get` and `conversation.post` in
+`capabilities.hostOperations`, and for `connector.actions` to read the choices
+the person makes. Any add-on may ask; it gets nothing until the person agrees.
 
 **`conversation.get`** takes no argument and works **only while the host calls
 one of the add-on's tools**; pass the operation ID of that call. It answers
