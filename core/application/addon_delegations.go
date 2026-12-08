@@ -102,9 +102,38 @@ func (r addonAgentRunner) Tools(ctx context.Context, owner, delegation, agentID 
 	}
 	out := make([]contract.DelegationTool, 0, len(list))
 	for _, t := range list {
-		out = append(out, contract.DelegationTool{Name: t.Name, Source: t.Kind, Server: t.Server})
+		out = append(out, contract.DelegationTool{Name: t.Name, Source: t.Kind, Server: t.Server, ReadOnly: t.ReadOnly})
 	}
 	return out, nil
+}
+
+// callAddonTool runs one reading tool for tool.call.
+func (a *Application) callAddonTool(ctx context.Context, owner string, in hostops.ToolCall) (hostops.ToolOutcome, error) {
+	svc, err := (addonAgentRunner{a: a}).svc()
+	if err != nil {
+		return hostops.ToolOutcome{}, err
+	}
+	out, failed, err := svc.CallAddonTool(ctx, owner, in.Delegation, in.AgentID, in.Tool, in.Arguments)
+	switch {
+	case errors.Is(err, studio.ErrAddonToolNotAllowed):
+		return hostops.ToolOutcome{}, hostops.ErrToolNotAllowed
+	case errors.Is(err, studio.ErrAddonToolWrites):
+		return hostops.ToolOutcome{}, hostops.ErrToolWrites
+	case errors.Is(err, studio.ErrAddonRunAgentGone):
+		return hostops.ToolOutcome{}, hostops.ErrAgentGone
+	case errors.Is(err, studio.ErrAgentFolderMissing):
+		return hostops.ToolOutcome{}, hostops.Refusal("a folder of the agent is missing")
+	case errors.Is(err, studio.ErrAddonRunsOff):
+		return hostops.ToolOutcome{}, hostops.Refusal("the person may not run agents now")
+	case errors.Is(err, studio.ErrAgentsOff):
+		return hostops.ToolOutcome{}, hostops.Refusal("saved agents are off on this server")
+	}
+	return hostops.ToolOutcome{OK: !failed, Output: out}, err
+}
+
+// addonToolLimits are the limits of the direct tool calls of one delegation.
+func (a *Application) addonToolLimits() (perHour, atOnce int) {
+	return a.applicationConfig.EffectiveChatsAddonToolCallsPerHour(), a.applicationConfig.EffectiveChatsAddonToolCallsAtOnce()
 }
 
 // addonRunLimits are the limits of the agent runs of one delegation, from the
@@ -233,6 +262,7 @@ func (a *Application) RegisterAddonDelegated() error {
 	}
 	h.Agents = addonAgentRunner{a: a}
 	h.RunLimits = a.addonRunLimits
+	h.CallTool, h.ToolLimits = a.callAddonTool, a.addonToolLimits
 	if c := a.applicationConfig.Context; c != nil {
 		h.Done = c.Done()
 	}

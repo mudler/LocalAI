@@ -373,6 +373,12 @@ export const FIELDS = [
   { key: 'chats_addon_runs_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs at once',
     desc: 'How many of those runs may be going at the same time (1 to 32). A further start is refused until one ends.',
     placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
+  { key: 'chats_addon_tool_calls_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls per hour',
+    desc: 'How many reading tools one add-on may call directly in an hour for one person who lets it (1 to 10000).',
+    placeholder: '600', default: 600, min: 1, max: 10000, apply: 'live' },
+  { key: 'chats_addon_tool_calls_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls at once',
+    desc: 'How many of those calls may be going at the same time (1 to 32). A further call is refused until one ends.',
+    placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
   // The approvals of the automations (core/config/runtime_settings_registry.go;
   // read before each step of a run, so live).
   { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',

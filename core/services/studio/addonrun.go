@@ -530,25 +530,44 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 // the delegation, whose act policy then applies to them, or a name that is no
 // delegation.
 func (s *Service) addonRunPreview(ctx context.Context, owner, agentID, originID string) (session.ChatRecord, []session.Tool, error) {
+	_, rec, built, done, err := s.addonRunBuild(ctx, owner, agentID, originID)
+	if err != nil {
+		return session.ChatRecord{}, nil, err
+	}
+	done()
+	// These are for listing: none of them can be called from here.
+	tools := slices.Clone(built)
+	for i := range tools {
+		tools[i].Run = nil
+	}
+	return rec, tools, nil
+}
+
+// addonRunBuild is addonRunPreview for a caller that also runs a tool: it
+// returns the context the tools run in, and done, which closes it.
+func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID string) (context.Context, session.ChatRecord, []session.Tool, func(), error) {
 	var none session.ChatRecord
+	fail := func(err error) (context.Context, session.ChatRecord, []session.Tool, func(), error) {
+		return nil, none, nil, nil, err
+	}
 	if s.d.Agents == nil {
-		return none, nil, ErrAgentsOff
+		return fail(ErrAgentsOff)
 	}
 	ag, err := s.ownAgent(ctx, owner, agentID)
 	if err != nil {
-		return none, nil, err
+		return fail(err)
 	}
 	if s.d.Files.Available() {
 		// As for a chat: the tools of an agent cannot be listed without the
 		// person's home, and a person may choose an agent before they ever
 		// opened a chat.
 		if err := s.d.Files.EnsureHome(ctx, principal(owner)); err != nil {
-			return none, nil, err
+			return fail(err)
 		}
 	}
 	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
 	if err != nil {
-		return none, nil, err
+		return fail(err)
 	}
 	rec.ID = "addon-run-preview-" + ag.ID
 	rec.Origin, rec.OriginID = session.OriginAddon, originID
@@ -560,29 +579,25 @@ func (s *Service) addonRunPreview(ctx context.Context, owner, agentID, originID 
 	ctx = context.WithValue(ctx, addonRunPreviewKey{}, true)
 	ctx = context.WithValue(ctx, previewChatKey{}, rec)
 	ctx, closeScope := s.executionScope(ctx, rec.Principal, rec.ID)
-	defer closeScope()
 	x, err := s.previewAccess(ctx, rec)
 	if err != nil {
-		return none, nil, err
+		closeScope()
+		return fail(err)
 	}
 	tt, err := s.chatTools(ctx, x)
 	if err != nil {
-		return none, nil, err
+		closeScope()
+		return fail(err)
 	}
-	// These are for listing: their access has no chat behind it, so none of
-	// them can be called.
-	tools := slices.Clone(tt.Tools)
-	for i := range tools {
-		tools[i].Run = nil
-	}
-	return rec, tools, nil
+	return ctx, rec, tt.Tools, closeScope, nil
 }
 
 // previewAccess is chatAccess for a chat that is not stored. A fenced chat
 // gets the same folder scopes and the same refusals, but no folder of its own
 // is made for it, so its fence holds less than the fence of a run: nothing is
-// written, and the tools built on it are only listed, never called. Their
-// definitions do not depend on the folders, so they are those of a run.
+// written. The definitions of the tools do not depend on the folders, so they
+// are those of a run. A tool that is called on it (tool.call, which runs only tools that
+// read) reaches no more than the same tool of a run.
 func (s *Service) previewAccess(ctx context.Context, rec session.ChatRecord) (session.Access, error) {
 	scopes, _, err := s.chatScopes(ctx, rec, false)
 	if err != nil {
@@ -640,6 +655,8 @@ type AddonRunEffectiveTool struct {
 	Kind string
 	// Server is the MCP server, for contract.ToolSourceMCP.
 	Server string
+	// ReadOnly says that tool.call runs it.
+	ReadOnly bool
 }
 
 // AddonRunEffectiveTools lists the tools that a run of the agent for the
@@ -668,7 +685,7 @@ func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationI
 			continue
 		}
 		seen[t.Name] = true
-		e := AddonRunEffectiveTool{Name: t.Name, Kind: toolSourceKind(t)}
+		e := AddonRunEffectiveTool{Name: t.Name, Kind: toolSourceKind(t), ReadOnly: addonCallable(t)}
 		if e.Kind == contract.ToolSourceMCP {
 			e.Server = t.Server
 		}

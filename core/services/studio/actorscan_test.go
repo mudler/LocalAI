@@ -109,10 +109,10 @@ var viewAllowlist = map[string]string{
 	// own actor still has on each mount of the turn's view, to stop a turn
 	// that lost a folder. Nothing it builds is handed to a turn.
 	"folderaccess.go:Service.narrowed": "re-checks the mounts of a running turn after an owner revoked a folder",
-	// A listing, not an access: no turn has it and the tools built on it lose
-	// their Run before they leave addonRunPreview. Its fence is that of
-	// chatAccess without the chat folder, which the preview does not make.
-	"addonrun.go:Service.previewAccess": "builds the fenced access under which the tools of a run are listed for the person",
+	// No turn has it. The tools built on it lose their Run in addonRunPreview;
+	// tool.call runs one that only reads. Its fence is that of chatAccess
+	// without the chat folder, which is not made for it.
+	"addonrun.go:Service.previewAccess": "builds the fenced access under which the tools of a run are listed for the person, and one that only reads is called",
 	// Not converted yet: each is the work of a later lane of the agent folder
 	// plan, and must take the chat's access there.
 }

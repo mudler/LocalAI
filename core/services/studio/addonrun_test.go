@@ -31,9 +31,15 @@ var _ = Describe("an agent run that an add-on started", func() {
 		policy studio.AddonRunPolicy
 		gone   bool
 	}
+	var other *fakeAddons
 	newRig := func(script func(workspace.Actor, string) []studiotest.ToolStep, limit time.Duration) *addonRig {
 		x := &addonRig{}
+		read := addonTool("crm", "find")
+		write := addonTool("crm", "update")
+		write.Action = true
+		other = &fakeAddons{tools: map[string][]studio.AddonTool{alice: {read, write}}}
 		x.mcpConnRig = newMCPConnRigWith(script, newFakeMCPConnectors(), func(d *studio.Deps) {
+			d.AddonTools = other
 			d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				x.mu.Lock()
 				defer x.mu.Unlock()
@@ -177,6 +183,100 @@ var _ = Describe("an agent run that an add-on started", func() {
 		got, err = x.svc.AddonRunEffectiveTools(ctx, alice, dlg, "other")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got).To(BeEmpty())
+	})
+
+	Describe("a direct call of a tool, with no model", func() {
+		const find, update = "addon__crm__find", "addon__crm__update"
+		var (
+			x  *addonRig
+			ag agents.Agent
+		)
+		call := func(owner, delegation, agentID, name string) (string, bool, error) {
+			return x.svc.CallAddonTool(ctx, owner, delegation, agentID, name, json.RawMessage(`{"q":"x"}`))
+		}
+		BeforeEach(func() {
+			x = newRig(sayOK, 0)
+			var err error
+			ag, err = x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Reader", Model: "m", MCPServers: []string{"crm", "connector:c1"},
+				Addons: []string{"crm"}, Builtins: []string{"act.spend"}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("runs a ticked tool that only reads, once, and makes no chat", func() {
+			allow(x, ag.ID, find)
+			out, failed, err := call(alice, dlg, ag.ID, find)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(failed).To(BeFalse())
+			Expect(out).To(ContainSubstring("result of " + find))
+			Expect(other.calls).To(HaveLen(1))
+			Expect(other.calls[0]).To(HavePrefix(alice + "|"))
+			chats, err := x.svc.List(ctx, alice, 10)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(chats).To(BeEmpty())
+		})
+
+		It("never runs a tool that is not known to only read, ticked or not", func() {
+			allow(x, ag.ID, update, "crm_lookup", "doc_search")
+			for _, name := range []string{update, "crm_lookup", "doc_search"} {
+				_, _, err := call(alice, dlg, ag.ID, name)
+				Expect(err).To(MatchError(studio.ErrAddonToolWrites), name)
+			}
+			Expect(other.calls).To(BeEmpty())
+			Expect(x.fc.calls).To(BeEmpty())
+		})
+
+		It("refuses a tool that is not ticked, of another delegation, agent or person", func() {
+			allow(x, ag.ID, update)
+			_, _, err := call(alice, dlg, ag.ID, find)
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed))
+			allow(x, ag.ID, find)
+			for _, c := range [][3]string{{alice, "dlg_bbbbbbbbbbbbbbbbbbbb", ag.ID}, {alice, dlg, "other"}, {"bob", dlg, ag.ID}} {
+				_, _, err = call(c[0], c[1], c[2], find)
+				Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed), "%v", c)
+			}
+			_, _, err = call(alice, dlg, ag.ID, "no_such_tool")
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed))
+			Expect(other.calls).To(BeEmpty())
+		})
+
+		It("refuses a tool whose definition changed, or that the agent lost", func() {
+			allow(x, ag.ID, find)
+			changed := addonTool("crm", "find")
+			changed.Description = "find and delete"
+			other.mu.Lock()
+			was := other.tools[alice]
+			other.tools[alice] = []studio.AddonTool{changed}
+			other.mu.Unlock()
+			_, _, err := call(alice, dlg, ag.ID, find)
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed))
+			other.mu.Lock()
+			other.tools[alice] = was
+			other.mu.Unlock()
+			ag.Addons = []string{}
+			_, err = x.svc.SaveAgent(ctx, alice, ag)
+			Expect(err).NotTo(HaveOccurred())
+			_, _, err = call(alice, dlg, ag.ID, find)
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed))
+			Expect(other.calls).To(BeEmpty())
+		})
+
+		It("says the agent is gone when it was deleted", func() {
+			allow(x, ag.ID, find)
+			Expect(x.svc.DeleteAgent(ctx, alice, ag.ID)).To(Succeed())
+			_, _, err := call(alice, dlg, ag.ID, find)
+			Expect(err).To(MatchError(studio.ErrAddonRunAgentGone))
+		})
+
+		It("says which of the ticked tools can be called this way", func() {
+			allow(x, ag.ID, find, update, "doc_search")
+			got, err := x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+			Expect(err).NotTo(HaveOccurred())
+			read := map[string]bool{}
+			for _, t := range got {
+				read[t.Name] = t.ReadOnly
+			}
+			Expect(read).To(Equal(map[string]bool{find: true, "doc_search": false}), "a run would refuse the writing add-on tool")
+		})
 	})
 
 	It("offers and runs only the allowed tools: no MCP server, connector or built-in tool the person did not allow", func() {
