@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -19,6 +20,21 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
+
+// duringAppend runs once while an add-on line is being written, as another
+// frontend would between the claim of the chat and its release.
+type duringAppend struct {
+	store.Store
+	once sync.Once
+	then func()
+}
+
+func (d *duringAppend) AppendEntry(ctx context.Context, conv string, e session.Entry) (int64, error) {
+	if e.Role == session.RoleAddon && d.then != nil {
+		d.once.Do(d.then)
+	}
+	return d.Store.AppendEntry(ctx, conv, e)
+}
 
 var _ = Describe("messages of an add-on in a conversation", func() {
 	ctx := context.Background()
@@ -112,6 +128,26 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 				}
 			}
 			Expect(marked).To(Equal(1))
+		})
+
+		It("answers a message that another frontend queued while the line was written", func() {
+			st, err := store.NewJSON("")
+			Expect(err).NotTo(HaveOccurred())
+			mid := &duringAppend{Store: st}
+			h := &studiotest.GateHarness{Gate: make(chan struct{}, 8)}
+			h.Gate <- struct{}{}
+			one := newServiceOn(mid, h)
+			two := newServiceOn(st, &studiotest.GateHarness{})
+			id := create(one, alice)
+			mid.then = func() { Expect(sent(two, alice, id, "are you there?").Started).To(BeFalse()) }
+			_, err = one.PostAddonConversation(ctx, alice, post(place(one, alice, id), "news"))
+			Expect(err).NotTo(HaveOccurred())
+			until("the waiting message to run", func() bool {
+				left, err := st.Pending(ctx, alice, id)
+				Expect(err).NotTo(HaveOccurred())
+				return len(left) == 0
+			})
+			idle(one, alice, id)
 		})
 
 		It("waits while a turn runs, on this frontend or another", func() {

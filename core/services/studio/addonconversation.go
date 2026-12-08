@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -229,6 +230,12 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 	if last == "" {
 		last = store.TurnDone
 	}
+	// Messages that already wait, such as those of a stopped turn, stay as
+	// they are.
+	held, err := s.d.Store.Pending(ctx, p, conv)
+	if err != nil {
+		return false, err
+	}
 	// The claim holds the chat against a turn of any frontend while the line
 	// is written.
 	runID := newID()
@@ -246,11 +253,28 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 	}
 	queued, err = s.writeAddonMessage(ctx, p, owner, in)
 	release()
+	if err == nil {
+		s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPosted})
+	}
+	s.startArrived(context.WithoutCancel(ctx), p, conv, held)
 	if err != nil {
 		return false, err
 	}
-	s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPosted})
 	return queued, nil
+}
+
+// startArrived runs a message that another frontend queued while the chat was
+// claimed for a post: it saw a running turn and started none.
+func (s *Service) startArrived(ctx context.Context, p, conv string, held []store.Pending) {
+	now, err := s.d.Store.Pending(ctx, p, conv)
+	if err == nil && slices.ContainsFunc(now, func(m store.Pending) bool {
+		return !slices.ContainsFunc(held, func(h store.Pending) bool { return h.ID == m.ID })
+	}) {
+		_, err = s.startFromPending(ctx, p, conv)
+	}
+	if err != nil {
+		s.log.Warn("studio: could not run a message that arrived during a post", "chat", conv, "error", err)
+	}
 }
 
 func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in AddonPost) (bool, error) {
