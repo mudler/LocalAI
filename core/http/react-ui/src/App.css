@@ -218,7 +218,7 @@
 
 /* Sidebar */
 .sidebar {
-  position: fixed;
+  position: fixed; /* also the anchor of the absolutely-positioned header */
   top: 0;
   left: 0;
   width: var(--sidebar-width);
@@ -248,6 +248,28 @@
   padding: var(--sp-2) var(--spacing-sm) var(--sp-1);
 }
 
+/* The default sidebar's header holds only the collapse and close buttons.
+   It floats over the first nav row instead of taking a row of its own, so
+   no space above the nav is unused. The admin sidebar has a real header
+   row and keeps the layout above. */
+.sidebar-header:not(.admin-header):not(.mobile-header-slot) {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--spacing-sm);
+  z-index: 2;
+  padding: 0;
+}
+/* Collapsed: the rail (64px) is barely wider than the button (36px), so
+   right-anchoring puts the button beside the first icon. Centre it in the
+   rail, above the first icon, which the nav starts below (see
+   .sidebar.collapsed .sidebar-nav). */
+.sidebar.collapsed .sidebar-header:not(.admin-header) {
+  top: var(--sp-3);
+  right: 0;
+  left: 0;
+  justify-content: center;
+}
+
 
 .sidebar-close-btn {
   display: none;
@@ -269,8 +291,18 @@
 
 .sidebar-nav {
   flex: 1;
-  padding: var(--spacing-xs) 0;
+  /* A small top inset: the first row is not flush with the top edge. The
+     floating buttons sit at the top inset (see .sidebar-header above) and
+     end where the first row ends. */
+  padding: var(--sp-2) 0 var(--spacing-xs);
   overflow-y: auto;
+}
+/* Collapsed: the rail centres the floating collapse button at the top (see
+   .sidebar-header above), so the first icon starts below it. The pinned
+   lists at the bottom are not at the top: they keep the plain inset. The
+   Administration sidebar has a real header row above its list. */
+.sidebar.collapsed .sidebar-nav:not(.sidebar-nav--pinned):not(.admin-nav) {
+  padding-top: calc(var(--control-h) + var(--sp-3));
 }
 
 /* A short nav pinned under the scrolling one (Administration). It keeps the
@@ -670,14 +702,11 @@
   display: none;
 }
 .language-switcher-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  min-width: 220px;
-  /* The menu opens upwards from the sidebar footer, inside a scrollable
-     sidebar. Cap its height to the viewport so it stays within the sidebar
-     box instead of being clipped at the top on short windows. */
-  max-height: calc(100dvh - 64px);
+  /* Drawn on the page (a portal), above the sidebar and its drawer, and
+     placed by the switcher from the button (LanguageSwitcher.jsx). */
+  position: fixed;
+  /* Cap the height to the viewport so a short window scrolls the list. */
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-surface-float);
@@ -690,11 +719,6 @@
   z-index: 1000;
   transform-origin: bottom left;
   animation: dk-pop-in var(--dk-dur-2) var(--dk-ease-spring) both;
-}
-.sidebar.collapsed .language-switcher-menu {
-  left: calc(100% + 8px);
-  bottom: 0;
-  transform-origin: bottom left;
 }
 .language-switcher-menu li {
   margin: 0;

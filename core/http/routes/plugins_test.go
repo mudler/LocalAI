@@ -469,7 +469,7 @@ var _ = Describe("Plugin routes", func() {
 			Expect(me.Enabled).To(BeTrue())
 			Expect(s.call(http.MethodGet, "/api/plugins/installs/"+id+"/me", "alice-key", "", &me).Code).To(Equal(http.StatusOK))
 			Expect(me.Enabled).To(BeTrue())
-			Expect(s.call(http.MethodPut, "/api/plugins/installs/"+id+"/me", "alice", `{"secrets":{"k":"v"}}`, nil).Code).To(Equal(http.StatusUnprocessableEntity))
+			Expect(s.call(http.MethodPut, "/api/plugins/installs/"+id+"/me", "alice", `{"secrets":{"k":"v"}}`, nil).Code).To(Equal(http.StatusBadRequest), "a setting the plugin does not declare")
 			Expect(s.call(http.MethodPut, "/api/plugins/installs/"+id+"/me", "alice", `{"enabled":"yes"}`, nil).Code).To(Equal(http.StatusBadRequest))
 
 			Expect(s.call(http.MethodPost, "/api/plugins/installs/"+id+"/update/preview", "alice", "", nil).Code).To(Equal(http.StatusForbidden))

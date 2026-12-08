@@ -152,7 +152,11 @@ type Requirements struct {
 	FeatureLevel uint64 `json:"featureLevel,omitempty"`
 }
 
+// IndexPublisher returns the owner-verified index dependency, never an index-supplied claim.
+func (r Release) IndexPublisher() cosignverify.PublisherMatch { return r.indexPublisher }
+
 type Release struct {
+	indexPublisher cosignverify.PublisherMatch
 	// Kind says what the entry installs: addon (the default when absent),
 	// backend or model. See ReadIndex for how a reader treats a kind it does
 	// not know.
@@ -347,7 +351,7 @@ func (c Catalog) Search(ctx context.Context, q Query) (Page, error) {
 		if !src.readByCatalog() || (q.SourceID != "" && q.SourceID != id) {
 			continue
 		}
-		cache, ok := s.cache[id]
+		cache, ok := s.currentCache(id)
 		if !ok {
 			// Its first refresh has not finished. A request that names this
 			// library has nothing to show; any other listing goes on without it.
@@ -440,7 +444,7 @@ func (c Catalog) ResolveKind(ctx context.Context, kind Kind, sourceID, addonID, 
 	if !ok || !src.readByCatalog() {
 		return Release{}, ErrUnavailable
 	}
-	cache, ok := s.cache[sourceID]
+	cache, ok := s.currentCache(sourceID)
 	if !ok {
 		return Release{}, ErrUnavailable
 	}
@@ -492,7 +496,7 @@ func (c Catalog) KindReleases(ctx context.Context, kind Kind, sourceID, addonID 
 	if !ok || !src.readByCatalog() {
 		return nil, ErrUnavailable
 	}
-	cache, ok := s.cache[sourceID]
+	cache, ok := s.currentCache(sourceID)
 	if !ok {
 		return nil, ErrUnavailable
 	}

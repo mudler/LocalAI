@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MIT
+
+package hostclient
+
+import (
+	"context"
+
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
+
+// Doer calls one host operation. *Client is one; a test can use its own.
+type Doer interface {
+	Do(ctx context.Context, operationID, op string, args, out any) error
+}
+
+// Delegation asks what the person of a live request delegated to the add-on.
+// operationID is the one of that request. Keep the delegation ID for the calls
+// that are made later; View.Delegation is empty when the person chose nothing.
+func Delegation(ctx context.Context, h Doer, operationID string) (contract.DelegationView, error) {
+	var v contract.DelegationView
+	err := h.Do(ctx, operationID, contract.DelegationGetOp, nil, &v)
+	return v, err
+}
+
+// RunAgent starts a run of a delegated agent. With several delegated agents
+// req.AgentID names one of DelegationView.Agents; set it only when
+// DelegationView.ListsAgents is true, because an older host refuses it. No
+// request of the person need be in progress: operationID is then a fresh one.
+func RunAgent(ctx context.Context, h Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error) {
+	var r contract.AgentRunResult
+	err := h.Do(ctx, operationID, contract.AgentRunOp, req, &r)
+	return r, err
+}
+
+// AgentResult reads the state of a run that the delegation started.
+func AgentResult(ctx context.Context, h Doer, operationID string, req contract.AgentResultRequest) (contract.AgentRunResult, error) {
+	var r contract.AgentRunResult
+	err := h.Do(ctx, operationID, contract.AgentResultOp, req, &r)
+	return r, err
+}
+
+// CallTool runs one reading tool of a delegated agent, with no model. Use it
+// only when DelegationView.SupportsToolCalls is true. A tool that the person
+// did not tick, that changed since, or that is not known to only read is
+// refused. No request of the person need be in progress.
+func CallTool(ctx context.Context, h Doer, operationID string, req contract.ToolCallRequest) (contract.ToolCallResult, error) {
+	var r contract.ToolCallResult
+	err := h.Do(ctx, operationID, contract.ToolCallOp, req, &r)
+	return r, err
+}
+
+// Conversation asks for the handle of the conversation of the tool call that is
+// in progress; operationID is its operation ID. Keep the handle with the work
+// that will report later. An empty handle says in Reason why the add-on cannot
+// post there. Use it only when DelegationView.SupportsConversations is true.
+func Conversation(ctx context.Context, h Doer, operationID string) (contract.ConversationView, error) {
+	var v contract.ConversationView
+	err := h.Do(ctx, operationID, contract.ConversationGetOp, contract.ConversationGetRequest{}, &v)
+	return v, err
+}
+
+// PostToConversation posts a message into a conversation. No request of the
+// person need be in progress. A "conflict" error can pass, such as while the
+// assistant is answering: try again later.
+func PostToConversation(ctx context.Context, h Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error) {
+	var r contract.ConversationPostResult
+	err := h.Do(ctx, operationID, contract.ConversationPostOp, req, &r)
+	return r, err
+}
+
+// PostToInbox adds, updates or withdraws a notification in the delegating
+// person's inbox. Use it only when DelegationView.SupportsInbox is true. No
+// request of the person need be in progress.
+func PostToInbox(ctx context.Context, h Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error) {
+	var r contract.InboxPostResult
+	err := h.Do(ctx, operationID, contract.InboxPostOp, req, &r)
+	return r, err
+}

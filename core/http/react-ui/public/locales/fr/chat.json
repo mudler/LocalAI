@@ -382,6 +382,7 @@
       "write": "Enregistré",
       "create": "Créé",
       "change": "Modifié",
+      "proposed": "Proposé",
       "move": "Déplacé",
       "delete": "Supprimé",
       "search": "Recherché",
@@ -851,17 +852,10 @@
     "toolsOff_one": "{{count}} désactivé",
     "toolsOff_many": "{{count}} désactivés",
     "toolsOff_other": "{{count}} désactivés",
-    "effort": "Effort {{level}}",
     "saveAs": "Enregistrer le profil actuel sous…",
     "manage": "Gérer les profils",
     "agentReason": "Un agent enregistré choisit le modèle et les outils de ce chat.",
     "modelMissing": "Le modèle « {{model}} » de ce profil n’est pas installé. Le modèle actuel est conservé.",
-    "line": {
-      "noTools": "Aucun outil",
-      "toolCount_one": "{{count}} outil",
-      "toolCount_many": "{{count}} d’outils",
-      "toolCount_other": "{{count}} outils"
-    },
     "update": "Mettre à jour « {{name}} »",
     "saveNew": "Enregistrer comme nouveau…",
     "reset": "Réinitialiser",
@@ -1093,5 +1087,12 @@
       "noToolsDetail": "La recherche web, les add-ons et les serveurs MCP sont désactivés.",
       "other": "Une autre raison"
     }
+  },
+  "addonMessage": {
+    "from": "De l'extension {{name}}",
+    "answered": "Votre choix : {{label}}",
+    "closed": "Ces actions sont terminées.",
+    "gone": "Cette action n'est plus disponible.",
+    "failed": "Impossible d'enregistrer le choix."
   }
 }

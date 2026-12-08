@@ -214,7 +214,7 @@ func (m *Manager) checkManualTarget(ctx context.Context, a contract.Actor, rc pa
 		return ErrForbidden
 	}
 	id := rc.Manifest.ID
-	if _, ok := m.journal.Addons[id]; ok || !m.emptyManualData(id) {
+	if _, ok := m.journal.Addons[id]; ok || !m.emptyAddonData(id) {
 		return ErrManualReview
 	}
 	if required := m.required.Load(); required != nil {
@@ -237,7 +237,7 @@ func (m *Manager) checkManualTarget(ctx context.Context, a contract.Actor, rc pa
 
 // Only ENOENT or a readable empty directory is evidence of no retained data.
 // Check the parent too: a dangling link must not look like a missing target.
-func (m *Manager) emptyManualData(id string) bool {
+func (m *Manager) emptyAddonData(id string) bool {
 	parent := filepath.Join(m.config.Root, "data")
 	p := filepath.Join(parent, id)
 	for _, path := range []string{parent, p} {

@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
@@ -102,7 +103,10 @@ type Deps struct {
 	// AddonRunPolicy reads what the owner delegated to an add-on for its
 	// agent runs (see addonrun.go), by delegation ID. ok is false when the
 	// delegation is gone. Nil: an add-on run has no tool.
-	AddonRunPolicy func(ctx context.Context, owner, delegationID string) (AddonRunPolicy, bool, error)
+	AddonRunPolicy func(ctx context.Context, owner, delegationID, agentID string) (AddonRunPolicy, bool, error)
+	// AddonDelegations keeps the actions of the messages that add-ons post
+	// into chats. Nil: those actions cannot be answered.
+	AddonDelegations delegations.Store
 	// AddonRunLimit bounds an agent run that an add-on started, read at each
 	// run so a runtime change applies. Nil or zero: DefaultRunLimit.
 	AddonRunLimit func() time.Duration
@@ -551,6 +555,10 @@ type Service struct {
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map
+	// toolTally counts, for each chat of a trigger run, the calls of its
+	// tools and how many of them failed, until the run ends: a run
+	// whose tools failed is done, but says so.
+	toolTally sync.Map
 	// addonRunsState keeps why the add-on runs this process watched ended.
 	addonRunsState addonRuns
 

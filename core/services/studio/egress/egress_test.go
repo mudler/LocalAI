@@ -133,8 +133,10 @@ var _ = Describe("Decide", func() {
 				Expect(v.Reason).To(Equal(r.reason))
 				Expect(v.AllowPrivate).To(BeFalse())
 			},
-			Entry("preset off: nothing", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("api.example.com"), true, egress.Ask, egress.ReasonCard}),
-			Entry("preset off, unattended", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("api.example.com"), false, egress.Block, egress.ReasonUnattended}),
+			Entry("a chat with no preset of its own still allows a listed host, with no card", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("api.example.com"), true, egress.Allow, egress.ReasonAllowedHost}),
+			Entry("the same in a run nobody watches", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("api.example.com"), false, egress.Allow, egress.ReasonAllowedHost}),
+			Entry("an unlisted host in a run nobody watches is blocked, never asked", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("other.example.com"), false, egress.Block, egress.ReasonUnattended}),
+			Entry("an unlisted host in a chat a person watches still asks", hrow{egress.PresetAll, egress.PresetOff, listed, tlsReq("other.example.com"), true, egress.Ask, egress.ReasonCard}),
 			Entry("preset registries allows a listed host", hrow{egress.PresetAll, egress.PresetRegistries, listed, tlsReq("api.example.com"), true, egress.Allow, egress.ReasonAllowedHost}),
 			Entry("preset registries allows plain HTTP to it", hrow{egress.PresetAll, egress.PresetRegistries, listed, httpReq("api.example.com"), true, egress.Allow, egress.ReasonAllowedHost}),
 			Entry("preset registries still blocks an unlisted host", hrow{egress.PresetRegistries, egress.PresetRegistries, listed, tlsReq("other.example.com"), true, egress.Block, egress.ReasonCeiling}),
@@ -454,8 +456,6 @@ var _ = Describe("destination decisions", func() {
 		c.ExplicitOff = true
 		blocked(egress.ReasonOff)
 		c.ExplicitOff = false
-		c.Preset = egress.PresetOff
-		blocked(egress.ReasonOff)
 		c.Preset = egress.PresetAll
 		s.Ceiling = egress.PresetOff
 		blocked(egress.ReasonCeiling)

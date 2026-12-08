@@ -72,3 +72,52 @@ var _ = Describe("host client", func() {
 		Entry(nil, "http://[::1]:80"),
 	)
 })
+
+var _ = Describe("the typed calls of the delegated agents", func() {
+	var (
+		got []contract.HostRequest
+		c   *Client
+	)
+	BeforeEach(func() {
+		got = nil
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req contract.HostRequest
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			got = append(got, req)
+			result := `{"delegation":"dlg_aaaaaaaaaaaaaaaaaaaa","run":"r1","agent":"Writer","status":"done","reply":"ok"}`
+			if req.Op == contract.DelegationGetOp {
+				result = `{"delegation":"dlg_aaaaaaaaaaaaaaaaaaaa","agents":[{"id":"a1","name":"Researcher"},{"id":"a2","name":"Writer"}]}`
+			}
+			_ = json.NewEncoder(w).Encode(contract.HostResponse{Result: json.RawMessage(result)})
+		}))
+		DeferCleanup(srv.Close)
+		c = New(startupFor(srv.URL))
+	})
+
+	It("reads the agents and runs the one named", func() {
+		ctx := context.Background()
+		v, err := Delegation(ctx, c, "live-1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v.ListsAgents()).To(BeTrue())
+		Expect(v.Agents).To(HaveLen(2))
+
+		run, err := RunAgent(ctx, c, "bg1", contract.AgentRunRequest{Delegation: v.Delegation, AgentID: v.Agents[1].ID, Input: "x"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(run.Agent).To(Equal("Writer"))
+		run, err = AgentResult(ctx, c, "bg2", contract.AgentResultRequest{Delegation: v.Delegation, Run: run.Run})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(run.Status).To(Equal(contract.AgentRunDone))
+
+		Expect(got).To(HaveLen(3))
+		Expect([]string{got[0].Op, got[1].Op, got[2].Op}).To(Equal([]string{contract.DelegationGetOp, contract.AgentRunOp, contract.AgentResultOp}))
+		Expect(got[0].OperationID).To(Equal("live-1"))
+		Expect(string(got[0].Arguments)).To(Equal(`{}`))
+		Expect(string(got[1].Arguments)).To(MatchJSON(`{"delegation":"dlg_aaaaaaaaaaaaaaaaaaaa","agentId":"a2","input":"x"}`))
+	})
+
+	It("says there are no host operations on a client the host did not give", func() {
+		var none *Client
+		_, err := Delegation(context.Background(), none, "live-1")
+		Expect(err).To(MatchError(ErrNoHostOps))
+	})
+})

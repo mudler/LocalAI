@@ -18,8 +18,23 @@ const GDRIVE = app({
   ui: { sdk: { min: 1, max: 2 }, entry: `/api/addons/gdrive/assets/${'b'.repeat(64)}/gdrive.js` },
 })
 
+// The entry as the server stores it for a held write (studioAddonText in
+// core/application/addon_gateway.go; its exact form is pinned by a fixture
+// that a Go test and tests/unit/chatchange.test.mjs share).
 function held(op) {
-  return `addon__gdrive__update-file: {"file":"Plan.md"}\n${JSON.stringify({ kind: 'proposal', proposal: { id: op } })}`
+  const doc = {
+    kind: 'proposal', tool: 'addon__gdrive__update-file',
+    proposal: { id: op, addonId: 'gdrive', resourceId: '', action: 'write', digest: DIGEST, state: 'pending', count: 0, expiresAt: '0001-01-01T00:00:00Z', hold: 'write_mode_propose', connection: 'as Work' },
+    note: `The add-on gdrive proposed a change (write, proposal ${op}). It will be made as Work; say which connection in your message. Nothing has been changed. Do not say the change was made.`,
+  }
+  return `addon__gdrive__update-file: {"file":"Plan.md"}\n${JSON.stringify(doc)}`
+}
+
+// The entry the host notes in the chat once the person confirmed the held
+// change in the browser (AppliedOutputResult): same operation ID.
+function confirmedEntry(op) {
+  const doc = { kind: 'applied', tool: 'addon__gdrive__update-file', applied: { id: op, addonId: 'gdrive', action: 'write', count: 1, undoable: false, reason: 'the add-on keeps no change set for it' }, note: 'The person confirmed this change in the web UI. The change was made.' }
+  return `addon__gdrive__update-file: confirmed\n${JSON.stringify(doc)}`
 }
 
 function applied(op) {
@@ -45,7 +60,7 @@ async function openTurn(page, toolText, { apps = [GDRIVE] } = {}) {
     { seq: 3, turn: 1, role: 'assistant', text: 'The change waits for your confirmation.', at: AT },
   ]
   await page.route('**/api/chats/c1/events', route => route.abort())
-  await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, route => route.fulfill({ json: { messages: history } }))
+  await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, route => route.fulfill({ json: { messages: s.confirms.length ? [...history, { seq: 4, turn: 1, role: 'tool', text: confirmedEntry(PROPOSAL), at: AT }] : history } }))
   await page.route('**/api/chats/c1', route => route.fulfill({ json: detail }))
   await page.route(/\/api\/chats(\?.*)?$/, route => route.fulfill({ json: { conversations: [detail], persistent: true, files: true, files_reason: '' } }))
   await page.route(/\/api\/addons\/apps$/, route => route.fulfill({ json: { apps } }))
@@ -81,8 +96,12 @@ async function shoot(page, name) {
 test.describe('Chat: a held add-on change', () => {
   test('opens the approval of its proposal from the chat, and Confirm confirms exactly that proposal', async ({ page }) => {
     const s = await openTurn(page, held(PROPOSAL))
-    // The card says the change waits; it was neither made nor failed.
+    // The card says the change waits; it was neither made nor failed, and the
+    // step says it was proposed, not changed.
     await expect(card(page).getByText('1 change waits for your confirmation')).toBeVisible()
+    const step = page.getByTestId('chat-activity').locator('.cx-fold__label')
+    await expect(step).toContainText('Proposed')
+    await expect(step).not.toContainText('Changed')
     await expect(card(page).getByText('Google Drive · 1 not applied', { exact: true })).toBeVisible()
     const review = card(page).getByTestId('addon-change-review')
     await expect(review).toHaveText('Review and confirm')
@@ -100,8 +119,17 @@ test.describe('Chat: a held add-on change', () => {
     expect(s.proposalReads.length).toBeGreaterThan(0)
     expect(new Set(s.proposalReads)).toEqual(new Set([PROPOSAL]))
     await frame.getByTestId('approval-confirm').click()
+    await expect.poll(() => s.confirms).toEqual([{ id: PROPOSAL, header: PROPOSAL, body: { digest: DIGEST } }])
+    // The chat reads its entries again (the host noted the confirmation at its
+    // end): the card of the turn that left the change waiting draws it as made
+    // and offers no Review any more.
+    await expect(card(page).first().getByText('Made 1 change')).toBeVisible()
+    await expect(card(page).getByText('1 change waits for your confirmation')).toHaveCount(0)
+    await expect(card(page).getByTestId('addon-change-review')).toHaveCount(0)
+    // The button that opened the approval is gone; the dialog stays and says
+    // the outcome.
+    await expect(frame).toBeVisible()
     await expect(frame.getByTestId('approval-state')).toHaveText('Applied')
-    expect(s.confirms).toEqual([{ id: PROPOSAL, header: PROPOSAL, body: { digest: DIGEST } }])
   })
 
   test('on a phone the card with its button fits the screen', async ({ page }) => {

@@ -965,10 +965,13 @@
       "sliderShort": "{{count}} এর {{total}}",
       "noSlider": "এই মডেলের স্তরের সংখ্যা রিপোর্ট করা হয়নি, তাই কোনো স্লাইডার নেই। স্তরের সংখ্যা লিখুন।",
       "cache": "বিশেষজ্ঞ ক্যাশ",
+      "cacheDefault": "Default (Auto)",
+      "cacheDefaultSize": "Default ({{size}})",
       "cacheOff": "বন্ধ",
       "cacheMib": "MiB-এ বিশেষজ্ঞ ক্যাশে",
       "cachePlaceholder": "মাইন্ড দ্য বগস",
-      "cacheHint": "এটি সিস্টেম মেমরিতে বিশেষজ্ঞদের জন্য GPU-এ একটি ক্যাশ। এটি GPU মেমরি নেয়। খুব ছোট একটি ক্যাশ বারবার মেমরি অ্যাক্সেস করে। পরীক্ষামূলক।",
+      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
+      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
       "elsewhere": "বিশেষ অবস্থান অপশন তালিকার ({{entries}}) অন্যান্য এন্ট্রি দ্বারা নির্ধারিত হয়। এগুলো সম্পূর্ণ এডিটরে পরিবর্তন করুন। এই বিভাগ এগুলো যেমন আছে তেমনই রেখে দেয়।",
       "estimateNote": "এই অনুমানে বিশেষজ্ঞের প্লেসমেন্ট অন্তর্ভুক্ত নেই।"
     }

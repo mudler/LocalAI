@@ -480,6 +480,23 @@ curl http://localhost:8080/v1/images/generations -H "Content-Type: application/j
 }'
 ```
 
+##### OpenAI-compatible image edits
+
+`POST /v1/images/edits` accepts the OpenAI multipart shape, so clients such as Open WebUI can edit images without a translation layer. One or more input images are sent as `image` (or repeated `image[]`), together with `prompt` and optional `mask`, `size` (empty or `auto` means 512x512), `n` (clamped to 1 for now), `steps` (a LocalAI extension; the default is the `step` of the model configuration, or 25) and `response_format` (`url` or `b64_json`).
+
+Uploaded images are passed to the backend as reference images, so the model must support reference-conditioned editing (Flux Kontext, Qwen-Image-Edit, Qwen-Image 2.1) — the same models documented above with `ref_images`. Text-to-image checkpoints ignore the reference images and simply generate a new picture.
+
+The mask convention differs from OpenAI. LocalAI repaints the **white** areas of the mask and keeps the black areas; transparency is not read as the edit area, so convert an OpenAI-style transparent mask to a black and white image first. With a mask, the first image is also the one that is repainted. The `stablediffusion-ggml` backend applies the mask.
+
+```bash
+curl http://localhost:8080/v1/images/edits \
+  -F model=flux.1-kontext-dev \
+  -F prompt="change 'flux.cpp' to 'LocalAI'" \
+  -F image=@/path/to/your/image.png \
+  -F size=1024x1024 \
+  -F response_format=b64_json
+```
+
 #### Depth to Image
 
 https://huggingface.co/docs/diffusers/using-diffusers/depth2img

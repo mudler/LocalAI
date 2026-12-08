@@ -57,6 +57,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   const [downgrade, setDowngrade] = useState(false)
   // The tick of an unsigned package that asks for control. It holds for one
   // preview, so another file or a new review starts unticked.
+  const [sourceReview, setSourceReview] = useState(null)
   const [ackedFor, setAckedFor] = useState('')
 
   // A new add-on of a batch is a new question: the person lands on the dialog
@@ -78,6 +79,8 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   const needsAck = host.status === 'ready' && host.preview.acknowledgeUnsignedRequired
   const ackKey = needsAck ? `${entry.key}/${host.preview.nonce}` : ''
   const acked = needsAck && ackedFor === ackKey
+  const sources = host.preview?.librarySources || []
+  const sourcesApproved = Boolean(host.preview?.nonce && sourceReview === host.preview.nonce)
   const gate = local ? fileGate(local, { downgradeTicked: downgrade, locked: Boolean(host.preview && host.preview.locked) }) : { allowed: true }
   const start = () => {
     if (queued) {
@@ -88,7 +91,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
     if (local) {
       // A file installs only with the approval of this dialog, with or without
       // host operations: the owner refuses a file install that has none.
-      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade, acknowledgeUnsigned: acked })
+      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade, approveLibrarySources: sourcesApproved, acknowledgeUnsigned: acked })
       return actions.installAndTurnOn(entry, { approval: approval.current, turnOn: !local.installed })
     }
     approval.current = showHost || host.preview?.locked
@@ -124,7 +127,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         <>
           {step === 'ask' && <Button onClick={onClose} data-autofocus="true">{t('catalog.cancel')}</Button>}
           {step === 'ask' && several && <Button variant="ghost" onClick={onSkip} disabled={sending} data-testid="install-skip">{t('queue.skip')}</Button>}
-          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed || (needsAck && !acked)} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
+          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed || (sources.length > 0 && !sourcesApproved) || (needsAck && !acked)} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
           {running && <Button onClick={onClose} data-testid="install-dismiss">{t('catalog.close')}</Button>}
           {running && <Button variant="primary" icon="download" busy disabled>{step === 'install' ? t('flow.installing', { name: entry.title }) : t('flow.turningOn', { name: entry.title })}</Button>}
           {step === 'failed' && <Button onClick={onClose}>{t('catalog.close')}</Button>}
@@ -152,6 +155,10 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               <p>{local.newLibrary ? t('file.signed.newLibrary', { library: local.libraryId }) : t('file.signed.knownLibrary', { library: local.libraryId })}</p>
             </Callout>
           )}
+          {local && sources.length > 0 && <Callout tone="warn" title={t('file.signed.sourcesTitle')}>
+            <pre>{JSON.stringify(sources, null, 2)}</pre>
+            <label><input type="checkbox" className="dk-check" disabled={host.preview.locked} checked={sourcesApproved} onChange={(e) => setSourceReview(e.target.checked ? host.preview.nonce : null)} />{' '}{t('file.signed.sourcesApprove')}</label>
+          </Callout>}
           {local && !local.signed && (
             <Callout tone="warn" testId="install-unsigned" title={t('file.unsignedTitle')}>
               {needsAck ? t('file.unsignedControlNotice') : t('file.unsignedNotice')}

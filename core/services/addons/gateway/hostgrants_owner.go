@@ -94,6 +94,7 @@ type nonceRecord struct {
 // previewReview is what a preview showed, kept with its nonce so the install
 // is held to it (see addons.HostApproval).
 type previewReview struct {
+	publisherDecision, requestedSource           string
 	sourceID, sourceFingerprint, version, signer string
 	official                                     bool
 	// signedFile holds the approval to the reviewed library and signer: for a
@@ -509,11 +510,11 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	if rel.Unpinned {
 		digest = UnpinnedDigest
 	}
-	v := HostGrantsPreviewView{AddonID: rel.AddonID, Title: rel.Title, Digest: digest, Version: rel.Version, Installed: rel.Installed,
+	v := HostGrantsPreviewView{LibrarySources: rel.LibrarySources, AddonID: rel.AddonID, Title: rel.Title, Digest: digest, Version: rel.Version, Installed: rel.Installed,
 		Official: rel.Official, Signer: rel.Signer, Revision: doc.Revision, CredentialHosts: rel.CredentialHosts, AcknowledgeUnsignedRequired: rel.AcknowledgeUnsignedRequired, Ops: []HostOpView{}, BlockedReq: xslices.NonNil(plan.BlockedRequired), Added: []string{},
 		Requested: HostRequested{Required: xslices.NonNil(sorted(rel.Required)), Optional: xslices.NonNil(sorted(rel.Optional))}}
 	v.Locked, v.LockedReason = o.cfg.Locked, o.lockedReason()
-	var review previewReview
+	review := previewReview{publisherDecision: rel.PublisherDecision, requestedSource: r.SourceID}
 	before := unique(installed.Required, installed.Optional)
 	for _, op := range declared {
 		ov := HostOpView{Name: op, Required: req[op], Hint: slices.Contains(hint, op)}
@@ -660,10 +661,12 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 	case !ok:
 		return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "The approval expired or does not match; review the package again")
 	}
-	if o.cfg.Locked {
-		if review.sourceID != sourceID || review.version != version {
+	if o.cfg.Locked || review.publisherDecision != "" {
+		if review.requestedSource != sourceID || review.version != version {
 			return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "Review the selected release again")
 		}
+	}
+	if o.cfg.Locked {
 		if review.refusal != nil {
 			return HostApproval{}, review.refusal
 		}
@@ -677,7 +680,7 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 			ap.Ops = review.lockedDefaults
 		}
 	}
-	out := HostApproval{AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
+	out := HostApproval{PublisherDecision: review.publisherDecision, ApproveLibrarySources: ap.ApproveLibrarySources && review.signedFile && !o.cfg.Locked, AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
 		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
 	if o.cfg.Locked || review.signedFile {
 		// Bind the install to the reviewed source, so a package that differs

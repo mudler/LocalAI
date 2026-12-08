@@ -239,7 +239,7 @@ test('strings: the overrides on the list show in the sidebar, Home and the chat;
   await stubChat(page)
   await page.goto('/app')
   await expect(page.getByTestId('home-headline')).toHaveText('Rise and shine')
-  await expect(page.getByTestId('sidebar-new-chat')).toHaveText('New thread')
+  await expect(page.getByTestId('sidebar-new-chat')).toHaveAttribute('aria-label', 'New thread')
   await expect(page.locator('#sidebar-chats-title')).toHaveText('Lately')
   await expect(page.locator('.sidebar-nav .nav-item').filter({ hasText: 'Start' })).toHaveCount(1)
   await expect(page.getByTestId('home-input')).toHaveAttribute('placeholder', /^Ask .+ anything$/)

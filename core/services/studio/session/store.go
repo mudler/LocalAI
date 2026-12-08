@@ -303,7 +303,9 @@ type Entry struct {
 	// delivered. It is nil for every other line and for lines stored before
 	// it existed. It is for display: the model never reads it.
 	Sender *Sender `json:",omitempty"`
-	At     time.Time
+	// Addon is set on a RoleAddon entry.
+	Addon *AddonMessage `json:",omitempty"`
+	At    time.Time
 }
 
 // Sender is the person behind a user message that came from a messaging

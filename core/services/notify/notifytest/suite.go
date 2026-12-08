@@ -3,6 +3,7 @@ package notifytest
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -269,6 +270,103 @@ func RunKeyed(newStore NewStore) {
 		o.Key = "updates.result.backends.def"
 		_, res, _ = s.Upsert(ctx, o, notify.ModeOnce)
 		Expect(res).To(Equal(notify.ResultCreated), "another key")
+	})
+	It("keeps the rows of an origin in a budget of their own", func() {
+		s := newStore()
+		_, err := s.Add(ctx, note("u1", "host", t0))
+		Expect(err).NotTo(HaveOccurred())
+		of := func(origin, title string) notify.Notification {
+			n := note("u1", title, t0)
+			n.Origin, n.Source = origin, notify.SourceAddon
+			return n
+		}
+		_, err = s.Add(ctx, of("other", "other"))
+		Expect(err).NotTo(HaveOccurred())
+		for i := range notify.MaxPerOrigin + 5 {
+			n := of("noisy", fmt.Sprintf("n%d", i))
+			if i%2 == 0 {
+				n.Key = fmt.Sprintf("k%d", i)
+				_, _, err = s.Upsert(ctx, n, notify.ModeKeyed)
+			} else {
+				_, err = s.Add(ctx, n)
+			}
+			Expect(err).NotTo(HaveOccurred())
+		}
+		list, err := s.List(ctx, "u1", false, 0)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(notify.MaxPerOrigin+2), "%v", titles(list))
+		Expect(titles(list)).To(ContainElements("host", "other"))
+		Expect(titles(list)).NotTo(ContainElement("n0"), "the oldest of the origin goes")
+	})
+	It("takes no place of the host rows for the rows of an origin", func() {
+		s := newStore()
+		first := note("u1", "first", t0)
+		_, err := s.Add(ctx, first)
+		Expect(err).NotTo(HaveOccurred())
+		addon := note("u1", "addon", t0)
+		addon.Origin = "notes"
+		_, err = s.Add(ctx, addon)
+		Expect(err).NotTo(HaveOccurred())
+		for i := range notify.MaxPerUser - 1 {
+			_, err = s.Add(ctx, note("u1", fmt.Sprintf("h%d", i), t0))
+			Expect(err).NotTo(HaveOccurred())
+		}
+		list, err := s.List(ctx, "u1", false, 0)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(notify.MaxPerUser + 1))
+		Expect(titles(list)).To(ContainElements("first", "addon"))
+	})
+	It("renews a keyed row on a change of its status or on demand, and removes it", func() {
+		s := newStore()
+		n := note("u1", "running", t0)
+		n.Key, n.Origin = "k", "notes"
+		first, res, err := s.Upsert(ctx, n, notify.ModeKeyed)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal(notify.ResultCreated))
+		Expect(s.MarkRead(ctx, "u1", []int64{first.ID})).To(Succeed())
+		n.Title = "still running"
+		got, res, _ := s.Upsert(ctx, n, notify.ModeKeyed)
+		Expect(res).To(Equal(notify.ResultUpdated))
+		Expect(got.ID).To(Equal(first.ID))
+		_, res, _ = s.Upsert(ctx, n, notify.ModeKeyed)
+		Expect(res).To(Equal(notify.ResultUnchanged))
+		n.Status = notify.StatusFailed
+		got, res, _ = s.Upsert(ctx, n, notify.ModeKeyed)
+		Expect(res).To(Equal(notify.ResultRevived))
+		Expect(got.ID).To(BeNumerically(">", first.ID))
+		_, res, _ = s.Upsert(ctx, n, notify.ModeKeyedRenew)
+		Expect(res).To(Equal(notify.ResultRevived))
+		list, _ := s.List(ctx, "u1", false, 0)
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].Origin).To(Equal("notes"))
+		Expect(list[0].Read).To(BeFalse())
+		_, res, err = s.Upsert(ctx, notify.Notification{Principal: "u1", Key: "k"}, notify.ModeRemove)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal(notify.ResultRemoved))
+		_, res, _ = s.Upsert(ctx, notify.Notification{Principal: "u1", Key: "k"}, notify.ModeRemove)
+		Expect(res).To(Equal(notify.ResultUnchanged))
+		list, _ = s.List(ctx, "u1", false, 0)
+		Expect(list).To(BeEmpty())
+	})
+	It("lists the origins and removes the rows of one from every inbox", func() {
+		s := newStore()
+		for _, p := range []string{"u1", "u2"} {
+			_, err := s.Add(ctx, note(p, "host", t0))
+			Expect(err).NotTo(HaveOccurred())
+			n := note(p, "addon", t0)
+			n.Origin = "notes"
+			_, err = s.Add(ctx, n)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		origins, err := s.Origins(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(origins).To(Equal([]string{"notes"}))
+		Expect(s.DeleteOrigin(ctx, "")).To(Succeed())
+		Expect(s.DeleteOrigin(ctx, "notes")).To(Succeed())
+		for _, p := range []string{"u1", "u2"} {
+			list, _ := s.List(ctx, p, false, 0)
+			Expect(titles(list)).To(Equal([]string{"host"}))
+		}
 	})
 	It("needs a key", func() {
 		_, _, err := newStore().Upsert(ctx, note("u1", "no key", t0), notify.ModeSet)

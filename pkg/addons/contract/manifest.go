@@ -167,7 +167,15 @@ func (r VersionRange) isHostAPI() bool {
 // an event of type resource or with a path.
 // Level 22: capabilities.toolDefinitions[].execution.customProfiles (the
 // provider runs profiles an administrator added).
-const HostFeatureLevel uint64 = 22
+// Level 23: librarySources.
+// Level 24: several delegated agents (DelegationView.Agents and
+// AgentRunRequest.AgentID) and the tools of each (DelegationAgentRef.Tools).
+// Not a manifest field: an add-on declares the level to be given several
+// agents, see DelegatedAgentsFeatureLevel.
+// Level 25: tool.call, conversation.get and conversation.post. Not a manifest
+// field, see ConversationToolsFeatureLevel.
+// Level 26: inbox.post. Not a manifest field, see InboxFeatureLevel.
+const HostFeatureLevel uint64 = 26
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -212,6 +220,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.LibrarySources != nil {
+		return 23
+	}
 	for _, d := range m.Capabilities.ToolDefinitions {
 		if d.Execution != nil && d.Execution.CustomProfiles {
 			return CustomProfilesFeatureLevel
@@ -322,12 +333,14 @@ type HostCompatibility struct {
 	Arch         string `json:"arch"`
 }
 type Manifest struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	ID            string `json:"id"`
-	Version       string `json:"version"`
-	Executable    string `json:"executable"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
+	// LibrarySources requests fixed libraries at signed-file installation only.
+	LibrarySources json.RawMessage `json:"librarySources,omitempty"`
+	SchemaVersion  int             `json:"schemaVersion"`
+	ID             string          `json:"id"`
+	Version        string          `json:"version"`
+	Executable     string          `json:"executable"`
+	OS             string          `json:"os"`
+	Arch           string          `json:"arch"`
 	// OSSettings is absent for an executable that runs natively on OS and Arch
 	// with no OS-specific setting (feature level 10). With
 	// osSettings.windows.execution "wsl2", OS and Arch are those of the Windows
@@ -633,7 +646,7 @@ var assetPath = regexp.MustCompile(`^[a-zA-Z0-9_./-]+$`)
 // so an add-on with one of these IDs would have its asset URLs captured by the
 // host route of the same name. A test derives the registered segments from the
 // real routes and requires each to be listed here.
-var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files"}
+var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files", "trusted-publishers"}
 
 // ReservedAddonIDs returns a copy of the reserved add-on IDs.
 func ReservedAddonIDs() []string { return append([]string(nil), reservedAddonIDs...) }

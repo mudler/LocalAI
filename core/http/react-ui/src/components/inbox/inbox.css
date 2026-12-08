@@ -19,7 +19,9 @@
   /* InboxPanel.jsx sets these from the entry that opened the panel. */
   bottom: var(--nx-bottom, var(--sp-2));
   left: var(--nx-left, var(--sp-2));
-  z-index: var(--dk-z-popover);
+  /* Under the dialog veil: a dialog opened from the panel (the approval of a
+     waiting add-on change) must come on top of it, not behind it. */
+  z-index: calc(var(--dk-z-veil) - 1);
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - var(--sp-8)));
@@ -177,6 +179,37 @@
 .nx-waiting .nx-item__title { color: var(--color-text-primary); font-weight: var(--font-weight-medium, 600); }
 .nx-waiting .nx-item__go { opacity: 1; }
 
+/* The add-on changes that wait for a confirmation: a head like the one of the
+   chat proposals, then one row per change with its Review and confirm button. */
+.nx-awaiting {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--dk-warn-wash);
+}
+.nx-awaiting__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nx-awaiting__title { margin: 0; font-size: var(--fs-body); color: var(--color-text-primary); font-weight: var(--font-weight-medium, 600); }
+.nx-awaiting__list { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.nx-awaiting__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-md);
+  background: var(--dk-card);
+}
+.nx-awaiting__what { display: flex; flex-direction: column; min-width: 0; }
+.nx-awaiting__addon { font-weight: 600; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.nx-awaiting__facts { color: var(--color-text-secondary); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.nx-awaiting__action { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
 .nx-tile {
   display: grid;
   place-items: center;
@@ -190,6 +223,7 @@
 .nx-tile--ok { background: var(--dk-ok-wash); color: var(--dk-ok-text); }
 .nx-tile--error { background: var(--dk-error-wash); color: var(--dk-error-text); }
 .nx-tile--accent { background: var(--dk-accent-wash); color: var(--dk-accent-text); }
+.nx-tile--addon { background: none; }
 
 .nx-item__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nx-item__title {
@@ -291,7 +325,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: var(--dk-z-veil);
+    z-index: calc(var(--dk-z-veil) - 2);
     background: var(--dk-scrim);
   }
   .nx-panel {
@@ -299,7 +333,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: var(--dk-z-dialog);
+    z-index: calc(var(--dk-z-veil) - 1);
     width: auto;
     max-height: 88dvh;
     border-width: 1px 0 0;

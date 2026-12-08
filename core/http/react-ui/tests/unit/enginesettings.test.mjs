@@ -95,7 +95,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq'])
   // Every switch is a bool of the LocalAI backend with its variable and hardware.
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
@@ -121,6 +121,8 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_metal_fa_gqa': 'Apple Metal',
     'options.localai_moe_stream': 'Any GPU, for mixture-of-experts models that run partly from disk',
     'options.localai_moe_prefetch': 'Any GPU, for mixture-of-experts models that run partly from disk',
+    'options.localai_moe_cache_preload': 'Any GPU, for mixture-of-experts models with a MoE cache',
+    'options.localai_mmq_fused_iq': 'NVIDIA CUDA, Turing and newer',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')
@@ -490,7 +492,7 @@ test('engine settings: placement is Auto until a field, a tensor placement or an
   // Auto removes every one of them and keeps the rest.
   const placed = {
     gpu_layers: 999, context_size: 8192,
-    options: ['keep:1', '-ot:exps=CPU', 'override_tensor:token_embd=CPU', 'cpu_moe:true', 'moe_cache_mib:2048', 'n_cpu_ffn:2', 'fit:off'],
+    options: ['keep:1', '-ot:exps=CPU', 'override_tensor:token_embd=CPU', 'cpu_moe:true', 'moe_cache_mib:2048', 'moe_cache_cpu_share:0.5', 'moe_cache_host_mib:4096', 'n_cpu_ffn:2', 'fit:off'],
   }
   const after = withProfile(schema, placed, resolveProfile(auto, 'discrete'))
   assert.equal(after.gpu_layers, undefined)
@@ -508,7 +510,7 @@ test('engine settings: the patches profile reads Recommended, Upstream llama.cpp
   assert.ok(schema.patchProfiles.every(p => p.profile && p.set === PATCHES_SET))
   const [recommended, upstream] = schema.patchProfiles
   const switches = schema.items.filter(i => i.group === PATCHES_GROUP)
-  assert.equal(switches.length, 16)
+  assert.equal(switches.length, 18)
   // Both profiles name every switch of the group, so a new switch is part of them.
   assert.deepEqual(Object.keys(recommended.settings).sort(), switches.map(i => i.id).sort())
   assert.deepEqual(Object.keys(upstream.settings).sort(), switches.map(i => i.id).sort())
@@ -567,7 +569,7 @@ test('engine settings: picking a patches profile writes or removes the switches 
   const edited = { ...up, options: up.options.filter(e => e !== 'localai_pdl_stage:false') }
   assert.equal(held(edited), CUSTOM_PROFILE)
   const changes = describeChanges(schema, { context_size: 8192, options: ['keep:1'] }, up)
-  assert.equal(changes.length, 16)
+  assert.equal(changes.length, 18)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

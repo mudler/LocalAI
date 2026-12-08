@@ -42,6 +42,9 @@ func fileOwner(ctx context.Context) string {
 	return v
 }
 
+// SetApplyLibraries sets the owner live-apply callback at startup, before reconciliation.
+func (m *Manager) SetApplyLibraries(fn func() error) { m.applyLibraries = fn }
+
 // SetUploads sets the staging area of local files. The first call wins.
 // It is read under the manager lock and outside it, so it has its own guard.
 func (m *Manager) SetUploads(s *uploads.Store) {
@@ -78,6 +81,16 @@ const (
 	fileAddressInUse   = "library_url_in_use"
 )
 
+// These refusals may trigger the existing, independent manual-file diagnostic.
+// A reason code alone is never permission to approve an upload.
+func mayInspectManualFile(code string) bool {
+	switch code {
+	case fileBundleRefused, "publisher_unrecognized", "publisher_missing_transparency", "publisher_repository_binding":
+		return true
+	}
+	return false
+}
+
 // stageBundle stages a signed bundle that an administrator uploaded. No
 // deployment names a signer here, so it is verified against the one it states,
 // which the dialog then shows. It adds no library: only a completed install
@@ -111,6 +124,11 @@ func (m *Manager) stageBundle(ctx context.Context, path string) (packages.Staged
 		}
 		return none, &packages.FileError{Code: code, Msg: msg}
 	}
+	if raw := staged.Receipt().Manifest.LibrarySources; raw != nil {
+		if m.catalog.Sources == nil || m.catalog.Sources.CheckFixedBundle(raw, staged.Library()) != nil {
+			return refuse(fileBundleRefused, "The requested library sources are invalid or conflict with host configuration")
+		}
+	}
 	if staged.UnknownSource() {
 		// The administrator's removal of a library wins over a file naming it.
 		if m.SeedLibraryRemoved(staged.Library().ID) {
@@ -129,7 +147,17 @@ func (m *Manager) stageBundle(ctx context.Context, path string) (packages.Staged
 }
 
 // signedStage reports whether a stage of an uploaded file passed a signature check.
-func signedStage(r packages.PackageReceipt) bool { return r.Verification == "sha256+sigstore" }
+func signedStage(r packages.PackageReceipt) bool {
+	return r.Verification == "sha256+sigstore" || r.Verification == packages.PublisherVerification && r.Publisher != nil
+}
+
+// A file approval binds the declarations through the signed manifest digest.
+func (m *Manager) approvedFileSources(cmd LifecycleCommand, r packages.PackageReceipt) bool {
+	a := cmd.Approval
+	return cmd.Action == "install" && cmd.SourceID == zipformat.SourceID && signedStage(r) && !m.grantsLocked.Load() &&
+		a != nil && !a.FromIndex && !a.Unpinned && a.ApproveLibrarySources && a.Digest == r.Digest &&
+		a.ReviewedSourceID == r.SourceID && a.ReviewedSigner == r.Signer && a.ReviewedSourceFingerprint == sourceFingerprint(r.SourceURL) && approvalMatches(*a, r)
+}
 
 // CauseUnsignedNotAcknowledged: an unsigned package asks for control of the
 // instance and nobody confirmed that they trust it.
@@ -175,7 +203,7 @@ func (m *Manager) fileIdentityRefusal(id string, staged packages.StagedPackage) 
 func (m *Manager) addFileLibrary(staged packages.StagedPackage) {
 	r := staged.Receipt()
 	// An install that was not from a signed file has no stage here.
-	if r.Manifest.ID == "" || m.catalog.Sources == nil {
+	if r.Manifest.ID == "" || r.Manifest.LibrarySources != nil || m.catalog.Sources == nil {
 		return
 	}
 	var err error
@@ -248,8 +276,9 @@ func (m *Manager) previewFile(ctx context.Context, fileID string) (HostAccessRel
 	m.mu.Lock()
 	installed := m.journal.Addons[rc.Manifest.ID].Installed
 	m.mu.Unlock()
-	out := HostAccessRelease{AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
+	out := HostAccessRelease{PublisherDecision: publisherDecision(rc), AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
 		Official: OfficialReceipt(rc), Signer: rc.Signer, Installed: installed, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
+	out.LibrarySources = rc.Manifest.LibrarySources
 	out.AcknowledgeUnsignedRequired = needsUnsignedAck(rc)
 	if signedStage(rc) {
 		out.SourceFingerprint, out.SignedSourceID = sourceFingerprint(rc.SourceURL), rc.SourceID

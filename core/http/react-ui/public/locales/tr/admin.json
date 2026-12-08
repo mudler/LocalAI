@@ -77,8 +77,8 @@
       "add": "Ekle",
       "listLabel": "Her zaman izin verilen ana makineler",
       "remove": "{{host}} öğesini kaldır",
-      "empty": "Henüz ana makine yok. Bir ana makine adı ya da portu sabitlemek için host:port yaz.",
-      "hint": "Yalnızca tam adlar. Bir porta izin vermek için :port ekle; aksi halde komutların ağ portları geçerli olur.",
+      "empty": "Henüz ana makine yok. Bir ana makine adı ya da IP adresi yaz veya portu sabitlemek için :port ekle.",
+      "hint": "Ana makine adları, *.alanadı desenleri, IP adresleri ve adres aralıkları (203.0.113.0/24). Bir portu sabitlemek için :port ekle; porttan önce IPv6 adresini köşeli parantez içine yaz. Listedeki bir ana makineye sormadan izin verilir, kimsenin izlemediği çalıştırmalarda da.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Bir ana makine adı yaz.",
@@ -87,6 +87,8 @@
         "port": "\"{{value}}\": port 1 ile 65535 arasında olmalı ve 22 ile 25 her zaman reddedilir.",
         "private": "\"{{value}}\" özel veya yerel bir adres. Önce özel ağ anahtarını aç.",
         "numeric": "\"{{value}}\": bir IP adresini dört ondalık sayı olarak yaz.",
+        "range": "\"{{value}}\": önek uzunluğu IPv4 için 1 ile 32, IPv6 için 1 ile 128 arasında olmalı.",
+        "metadata": "\"{{value}}\" bir bulut meta veri adresi veya belirtilmemiş bir adres. Buna asla izin verilemez.",
         "duplicate": "\"{{value}}\" zaten listede.",
         "full": "Liste en fazla {{max}} ana makine alır."
       }

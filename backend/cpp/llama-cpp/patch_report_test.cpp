@@ -46,7 +46,7 @@ static nlohmann::json gb10_report() {
     return nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GB10","arch":"sm_121","integrated":true,
         "switches":{"localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
         "localai_moe_group_small":{"state":"on","detail":"q5_0,mxfp4"},
-        "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},
+        "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},"localai_mmq_fused_iq":{"state":"on"},
         "localai_rdna35_q6k_mmq":{"state":"not_used"},"localai_rdna35_fa_wmma_nogqa":{"state":"not_used"}}}]})");
 }
 
@@ -83,6 +83,8 @@ int main() {
         EXPECT(state_of(r, "localai_fa_ncols2") == "off");
         EXPECT(state_of(r, "localai_moe_stream") == "on");
         EXPECT(state_of(r, "localai_moe_prefetch") == "on");
+        EXPECT(state_of(r, "localai_moe_cache_preload") == "on");
+        EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
     }
 
@@ -160,6 +162,7 @@ int main() {
         EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
         EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");
+        EXPECT(state_of(r, "localai_moe_cache_preload") == "not_used");
         EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
     }
 

@@ -77,8 +77,8 @@
       "add": "Tambah",
       "listLabel": "Host yang selalu diizinkan",
       "remove": "Hapus {{host}}",
-      "empty": "Belum ada host. Tulis nama host, atau host:port untuk mengunci port.",
-      "hint": "Hanya nama yang tepat. Tambahkan :port untuk mengizinkan satu port; jika tidak, port jaringan perintah yang berlaku.",
+      "empty": "Belum ada host. Tulis nama host atau alamat IP, atau tambahkan :port untuk mengunci port.",
+      "hint": "Nama host, pola *.domain, alamat IP, dan rentang alamat (203.0.113.0/24). Tambahkan :port untuk mengunci satu port; tulis alamat IPv6 dalam tanda kurung siku sebelum port. Host yang terdaftar diizinkan tanpa pertanyaan, termasuk dalam proses yang tidak diawasi siapa pun.",
       "count": "{{n}}/{{max}}",
       "errors": {
         "empty": "Tulis nama host.",
@@ -87,6 +87,8 @@
         "port": "\"{{value}}\": port harus 1 sampai 65535, dan 22 serta 25 selalu ditolak.",
         "private": "\"{{value}}\" adalah alamat privat atau lokal. Aktifkan dulu sakelar jaringan privat.",
         "numeric": "\"{{value}}\": tulis alamat IP sebagai empat angka desimal.",
+        "range": "\"{{value}}\": panjang prefiks harus 1 sampai 32 untuk IPv4 dan 1 sampai 128 untuk IPv6.",
+        "metadata": "\"{{value}}\" adalah alamat metadata cloud atau alamat tak tertentu. Alamat ini tidak pernah bisa diizinkan.",
         "duplicate": "\"{{value}}\" sudah ada di daftar.",
         "full": "Daftar memuat paling banyak {{max}} host."
       }

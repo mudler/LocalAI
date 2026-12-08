@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -77,11 +78,16 @@ func ffmpegEnv(goos string, environ []string) []string {
 }
 
 func ffmpegCommand(args []string) (string, error) {
+	return ffmpegCommandContext(context.Background(), args)
+}
+
+// ffmpegCommandContext runs ffmpeg and kills it when ctx ends.
+func ffmpegCommandContext(ctx context.Context, args []string) (string, error) {
 	bin, err := FFmpegPath()
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(bin, args...) // #nosec G204 -- the program is ffmpeg from PATH or the operator's LOCALAI_FFMPEG_PATH; the arguments are built by this file
+	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- the program is ffmpeg from PATH or the operator's LOCALAI_FFMPEG_PATH; the arguments are built by this file
 	cmd.Env = ffmpegEnv(runtime.GOOS, os.Environ())
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -258,10 +264,9 @@ func AudioResample(src string, sampleRate int) (string, error) {
 // size and the parsed duration say "audio", and only the file length says the
 // truth. A plain size check does not work either, since the file is not empty.
 func wavAudioBytes(path string) int64 {
-	// #nosec G304 -- the only caller passes AudioResample's own dst, a name
-	// this package derives from src by string substitution and has just had
-	// ffmpeg write. Nothing outside chooses it, and the file being inspected is
-	// one we created moments earlier.
+	// #nosec G304 -- callers pass an output path this package chose and has just
+	// had ffmpeg write. Nothing outside chooses it, and the file being inspected
+	// is one we created moments earlier.
 	f, err := os.Open(path)
 	if err != nil {
 		return -1

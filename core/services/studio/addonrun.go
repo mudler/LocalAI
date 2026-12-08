@@ -14,9 +14,14 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
+	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Runs of a saved agent that an add-on starts for the person who delegated
@@ -33,8 +38,8 @@ import (
 //   - The input: what the add-on sends is data, framed as the payload of an
 //     event, never instructions of the person.
 
-// AddonRunPolicy is what the person delegated to an add-on for its agent
-// runs: the agent, the tools its runs may call as the person saw them, and
+// AddonRunPolicy is what the person delegated to an add-on for the runs of
+// one agent: the agent (empty when it is not one they delegated), the tools its runs may call as the person saw them, and
 // the act grants the agent held then.
 type AddonRunPolicy struct {
 	AddonID string
@@ -139,6 +144,8 @@ type AddonRunInput struct {
 
 // AddonRunState is the state of a run.
 type AddonRunState struct {
+	// AgentID is the agent that ran.
+	AgentID string
 	Running bool
 	// Status is "done", "failed" or "stopped" once the run ended.
 	Status string
@@ -253,6 +260,16 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 	if err != nil || rec.Origin != session.OriginAddon || rec.OriginID != delegation || delegation == "" {
 		return AddonRunState{}, ErrAddonRunNotFound
 	}
+	st, err := s.addonRunState(ctx, owner, runID)
+	if err != nil {
+		return AddonRunState{}, err
+	}
+	st.AgentID = rec.AgentID
+	return st, nil
+}
+
+// addonRunState reads how far the run of the chat runID is.
+func (s *Service) addonRunState(ctx context.Context, owner, runID string) (AddonRunState, error) {
 	turn, reply, later, err := s.addonRunTurn(ctx, runID)
 	if err != nil {
 		return AddonRunState{}, err
@@ -322,7 +339,7 @@ func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRec
 	if rec.Origin != session.OriginAddon || s.d.AddonRunPolicy == nil {
 		return ""
 	}
-	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID)
+	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID, rec.AgentID)
 	if err != nil || !ok {
 		return ""
 	}
@@ -426,12 +443,12 @@ func addonRunMessage(in AddonRunInput) string {
 
 // addonRunDelegation reads the delegation of a run's chat. ok is false when
 // the run may use no tool and hold no grant: the delegation is gone, cannot
-// be read, or names another agent now.
+// be read, or no longer names the agent of the run.
 func (s *Service) addonRunDelegation(ctx context.Context, rec session.ChatRecord) (AddonRunPolicy, bool) {
 	if s.d.AddonRunPolicy == nil {
 		return AddonRunPolicy{}, false
 	}
-	pol, ok, err := s.d.AddonRunPolicy(ctx, rec.Principal, rec.OriginID)
+	pol, ok, err := s.d.AddonRunPolicy(ctx, rec.Principal, rec.OriginID, rec.AgentID)
 	if err != nil || !ok || pol.AgentID == "" || pol.AgentID != rec.AgentID {
 		return AddonRunPolicy{}, false
 	}
@@ -456,7 +473,9 @@ func (s *Service) addonRunPolicy(ctx context.Context, rec session.ChatRecord) (m
 // addonRunActs is the act ceiling of a run: the grants its agent holds now,
 // but never one it did not hold when the person chose.
 func (s *Service) addonRunActs(ctx context.Context, rec session.ChatRecord, ceiling []string) []string {
-	if preview, _ := ctx.Value(addonRunPreviewKey{}).(bool); preview {
+	// The list the person chooses from is of no delegation yet: it shows the
+	// agent as it is.
+	if preview, _ := ctx.Value(addonRunPreviewKey{}).(bool); preview && rec.OriginID == addonRunNoDelegation {
 		return ceiling
 	}
 	pol, ok := s.addonRunDelegation(ctx, rec)
@@ -467,6 +486,9 @@ func (s *Service) addonRunActs(ctx context.Context, rec session.ChatRecord, ceil
 }
 
 type addonRunPreviewKey struct{}
+
+// addonRunNoDelegation is the origin of a preview that is of no delegation.
+const addonRunNoDelegation = "preview"
 
 // limitAddonRunTools cuts the tools of a turn of an add-on run to the ones
 // the person allowed, and wraps each with a check of the delegation at the
@@ -503,39 +525,116 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 	return out
 }
 
+// addonRunPreview builds the tools that a turn of a run of the owner's agent
+// for an add-on would have before the person's choice cuts them. originID is
+// the delegation, whose act policy then applies to them, or a name that is no
+// delegation.
+func (s *Service) addonRunPreview(ctx context.Context, owner, agentID, originID string) (session.ChatRecord, []session.Tool, error) {
+	_, rec, built, done, err := s.addonRunBuild(ctx, owner, agentID, originID)
+	if err != nil {
+		return session.ChatRecord{}, nil, err
+	}
+	done()
+	// These are for listing: none of them can be called from here.
+	tools := slices.Clone(built)
+	for i := range tools {
+		tools[i].Run = nil
+	}
+	return rec, tools, nil
+}
+
+// addonRunBuild is addonRunPreview for a caller that also runs a tool: it
+// returns the context the tools run in, and done, which closes it.
+func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID string) (context.Context, session.ChatRecord, []session.Tool, func(), error) {
+	var none session.ChatRecord
+	fail := func(err error) (context.Context, session.ChatRecord, []session.Tool, func(), error) {
+		return nil, none, nil, nil, err
+	}
+	if s.d.Agents == nil {
+		return fail(ErrAgentsOff)
+	}
+	ag, err := s.ownAgent(ctx, owner, agentID)
+	if err != nil {
+		return fail(err)
+	}
+	if s.d.Files.Available() {
+		// As for a chat: the tools of an agent cannot be listed without the
+		// person's home, and a person may choose an agent before they ever
+		// opened a chat.
+		if err := s.d.Files.EnsureHome(ctx, principal(owner)); err != nil {
+			return fail(err)
+		}
+	}
+	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
+	if err != nil {
+		return fail(err)
+	}
+	rec.ID = "addon-run-preview-" + ag.ID
+	rec.Origin, rec.OriginID = session.OriginAddon, originID
+	// As the chat of a run is after its first turn started: in the project of
+	// a project agent, and marked when the agent is fenced. Without the mark
+	// chatScopes would write it to a chat that is not stored.
+	rec.ProjectID = ag.ProjectID
+	rec.ScopedAgent = fencedAgent(ag) || slices.Contains(ag.BuiltinsOff, builtins.GroupFiles)
+	ctx = context.WithValue(ctx, addonRunPreviewKey{}, true)
+	ctx = context.WithValue(ctx, previewChatKey{}, rec)
+	ctx, closeScope := s.executionScope(ctx, rec.Principal, rec.ID)
+	x, err := s.previewAccess(ctx, rec)
+	if err != nil {
+		closeScope()
+		return fail(err)
+	}
+	tt, err := s.chatTools(ctx, x)
+	if err != nil {
+		closeScope()
+		return fail(err)
+	}
+	return ctx, rec, tt.Tools, closeScope, nil
+}
+
+// previewAccess is chatAccess for a chat that is not stored. A fenced chat
+// gets the same folder scopes and the same refusals, but no folder of its own
+// is made for it, so its fence holds less than the fence of a run: nothing is
+// written. The definitions of the tools do not depend on the folders, so they
+// are those of a run. A tool that is called on it (tool.call, which runs only tools that
+// read) reaches no more than the same tool of a run.
+func (s *Service) previewAccess(ctx context.Context, rec session.ChatRecord) (session.Access, error) {
+	scopes, _, err := s.chatScopes(ctx, rec, false)
+	if err != nil {
+		return session.Access{}, err
+	}
+	if len(scopes) == 0 {
+		return s.chatAccess(ctx, rec)
+	}
+	base := userChatActor(rec.Principal, rec.ID)
+	readOnly, _, err := s.scopedRoots(ctx, base, scopes)
+	if err != nil {
+		return session.Access{}, err
+	}
+	actor, err := fenceScopes(base, scopes, 0, readOnly)
+	if err != nil {
+		return session.Access{}, err
+	}
+	// An agent with no files works in its chat folder, which does not exist.
+	work := session.ChatsPath(rec.Principal) + "/" + rec.ID
+	if sc := scopes[len(scopes)-1]; !sc.chatOnly {
+		work = sc.primary().path
+	}
+	return session.NewAccess(actor, workspace.View{Mounts: []workspace.Mount{{Path: work, At: session.GuestHome, Mode: workspace.ModeRead}}})
+}
+
 // AddonRunTools lists the tools a run of the owner's agent for an add-on can
 // be given: the tools a turn of such a run builds, before the person's
 // choice cuts them, with the act grants the agent holds. The person picks
 // from this list; nothing else can be allowed.
 func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (AddonRunChoices, error) {
-	if s.d.Agents == nil {
-		return AddonRunChoices{}, ErrAgentsOff
-	}
-	ag, err := s.ownAgent(ctx, owner, agentID)
-	if err != nil {
-		return AddonRunChoices{}, err
-	}
-	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
-	if err != nil {
-		return AddonRunChoices{}, err
-	}
-	rec.ID = "addon-run-preview-" + ag.ID
-	rec.Origin, rec.OriginID = session.OriginAddon, "preview"
-	ctx = context.WithValue(ctx, addonRunPreviewKey{}, true)
-	ctx = context.WithValue(ctx, previewChatKey{}, rec)
-	ctx, closeScope := s.executionScope(ctx, rec.Principal, rec.ID)
-	defer closeScope()
-	x, err := s.chatAccess(ctx, rec)
-	if err != nil {
-		return AddonRunChoices{}, err
-	}
-	tt, err := s.chatTools(ctx, x)
+	rec, tools, err := s.addonRunPreview(ctx, owner, agentID, addonRunNoDelegation)
 	if err != nil {
 		return AddonRunChoices{}, err
 	}
 	out := AddonRunChoices{Acts: actNames(s.chatGrants(ctx, rec))}
 	seen := map[string]bool{}
-	for _, t := range tt.Tools {
+	for _, t := range tools {
 		if !seen[t.Name] {
 			seen[t.Name] = true
 			out.Tools = append(out.Tools, addonRunToolOf(t))
@@ -547,6 +646,66 @@ func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (Add
 		out.Acts = []string{}
 	}
 	return out, nil
+}
+
+// AddonRunEffectiveTool is a tool that a run would have, by name and source.
+type AddonRunEffectiveTool struct {
+	Name string
+	// Kind is one of the contract.ToolSource values.
+	Kind string
+	// Server is the MCP server, for contract.ToolSourceMCP.
+	Server string
+	// ReadOnly says that tool.call runs it.
+	ReadOnly bool
+}
+
+// AddonRunEffectiveTools lists the tools that a run of the agent for the
+// delegation would have now: those the person ticked, that are still as they
+// ticked them, and that the act policy of the run does not refuse.
+func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationID, agentID string) ([]AddonRunEffectiveTool, error) {
+	if s.d.AddonRunPolicy == nil {
+		return nil, ErrAgentsOff
+	}
+	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, delegationID, agentID)
+	if err != nil {
+		return nil, err
+	}
+	out := []AddonRunEffectiveTool{}
+	if !ok || pol.AgentID != agentID || len(pol.Tools) == 0 {
+		return out, nil
+	}
+	_, tools, err := s.addonRunPreview(ctx, owner, agentID, delegationID)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, t := range tools {
+		now := addonRunToolOf(t)
+		if seen[t.Name] || t.ActRefused || !slices.ContainsFunc(pol.Tools, func(a AddonRunTool) bool { return a.Name == t.Name && a.Same(now) }) {
+			continue
+		}
+		seen[t.Name] = true
+		e := AddonRunEffectiveTool{Name: t.Name, Kind: toolSourceKind(t), ReadOnly: addonCallable(t)}
+		if e.Kind == contract.ToolSourceMCP {
+			e.Server = t.Server
+		}
+		out = append(out, e)
+	}
+	slices.SortFunc(out, func(a, b AddonRunEffectiveTool) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+// toolSourceKind says where a tool comes from, without naming it.
+func toolSourceKind(t session.Tool) string {
+	switch {
+	case strings.HasPrefix(t.Source, "mcp:"):
+		return contract.ToolSourceMCP
+	case strings.HasPrefix(t.Source, mcpconns.Prefix):
+		return contract.ToolSourceConnector
+	case mcpendpoint.IsAddonToolName(t.Name) || (t.Provider != "" && t.Provider != BuiltinProvider):
+		return contract.ToolSourceAddon
+	}
+	return contract.ToolSourceHost
 }
 
 // previewChatKey carries a chat record that is not stored, for a preview of

@@ -1,7 +1,7 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
 
 diff --git a/common/common.h b/common/common.h
-index 80af1672c..446e6a210 100644
+index a8a42d082..0daa4cd8d 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -679,6 +679,16 @@ struct common_params {
@@ -22,10 +22,10 @@ index 80af1672c..446e6a210 100644
      // llama-connect params
      bool        server_connect      = false;
 diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
-index 6167e9a9b..f106914b6 100644
+index 01d875ca4..7e84d50f0 100644
 --- a/tools/server/server-common.cpp
 +++ b/tools/server/server-common.cpp
-@@ -850,6 +850,11 @@ std::string server_tokens::detokenize(const llama_context * ctx, bool special) c
+@@ -855,6 +855,11 @@ std::string server_tokens::detokenize(const llama_context * ctx, bool special) c
  }
  
  size_t server_tokens::get_common_prefix(const server_tokens & b) const {
@@ -37,7 +37,7 @@ index 6167e9a9b..f106914b6 100644
      const size_t max_idx = std::min(tokens.size(), b.tokens.size());
  
      // the blocks with equal hashes are not compared again
-@@ -926,18 +931,33 @@ void server_tokens::update_hashes() {
+@@ -931,18 +936,33 @@ void server_tokens::update_hashes() {
      const size_t n_blocks = tokens.size() / hash_block_size;
  
      for (size_t k = hashes.size(); k < n_blocks; k++) {
@@ -74,7 +74,7 @@ index 6167e9a9b..f106914b6 100644
  
      // the tokens after the last full block and the length, so it never equals a chain entry
      const prefix_hash tail = hash_range(prev, n_blocks * hash_block_size, n);
-@@ -1027,6 +1047,9 @@ server_tokens server_tokens::clone() const {
+@@ -1032,6 +1052,9 @@ server_tokens server_tokens::clone() const {
      res.has_mtmd = has_mtmd;
      res.tokens   = tokens;
      res.hashes   = hashes;
@@ -85,10 +85,10 @@ index 6167e9a9b..f106914b6 100644
          size_t idx = it->first;
          const mtmd::input_chunk_ptr & chunk = it->second;
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index ada7c2389..f76d534c9 100644
+index c03968d1c..4cf0da3be 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
-@@ -195,6 +195,13 @@ private: // disallow accessing these members directly, risking out-of-sync
+@@ -196,6 +196,13 @@ private: // disallow accessing these members directly, risking out-of-sync
      // set_token() drops the entries after the change, the next append brings them back
      std::vector<prefix_hash> hashes;
  
@@ -102,7 +102,7 @@ index ada7c2389..f76d534c9 100644
      void update_hashes();
  
      // hash of the tokens in [i_begin, i_end), chained after prev
-@@ -279,6 +286,16 @@ public:
+@@ -280,6 +287,16 @@ public:
  
      const std::vector<prefix_hash> & get_prefix_hashes() const { return hashes; }
  
@@ -119,7 +119,7 @@ index ada7c2389..f76d534c9 100644
      // hash of the first n tokens, n does not need to be at a block boundary
      prefix_hash get_hash(size_t n) const;
  
-@@ -540,6 +557,15 @@ struct server_prompt_cache_disk_stats {
+@@ -551,6 +568,15 @@ struct server_prompt_cache_disk_stats {
      uint64_t t_save       = 0; // in microseconds
      uint64_t t_load       = 0; // in microseconds
  
@@ -136,7 +136,7 @@ index ada7c2389..f76d534c9 100644
      uint64_t n_files = 0;
      uint64_t size    = 0; // in bytes
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 6481f724f..cd26620c2 100644
+index ffbe9fd00..8bad0915a 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1181,6 +1181,16 @@ public:
@@ -188,7 +188,7 @@ index 6481f724f..cd26620c2 100644
  
          spec.reset();
          spec_init.reset();
-@@ -1766,6 +1780,27 @@ private:
+@@ -1763,6 +1777,27 @@ private:
  
                  prompt_cache->disk = std::make_unique<server_prompt_cache_disk>(
                          params_base.cache_disk_path, server_prompt_cache_disk_compat(params_base), limit_size, mctx != nullptr);
@@ -216,7 +216,7 @@ index 6481f724f..cd26620c2 100644
              }
          } else {
              SRV_TRC("%s", "prompt cache is disabled - use `--cache-ram N` to enable it\n");
-@@ -2983,6 +3018,11 @@ private:
+@@ -2980,6 +3015,11 @@ private:
      }
  
      void send_final_response(server_slot & slot) {
@@ -228,7 +228,7 @@ index 6481f724f..cd26620c2 100644
          auto res = std::make_unique<server_task_result_cmpl_final>();
  
          res->id      = slot.task->id;
-@@ -4139,6 +4179,9 @@ private:
+@@ -4136,6 +4176,9 @@ private:
  
                          slot->prompt.clear();
                          slot->prompt.tokens = std::move(restored);

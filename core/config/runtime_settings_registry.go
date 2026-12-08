@@ -1102,6 +1102,40 @@ var runtimeSettingsFields = []fieldSpec{
 			o.chatsLimitsMu.Unlock()
 		}),
 
+	// The agent runs of add-ons: read at each start, so no restart.
+	loopIntField("chats_addon_runs_per_hour", MaxChatsAddonRunsPerHour,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonRunsPerHour },
+		(*ApplicationConfig).EffectiveChatsAddonRunsPerHour,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonRunsPerHour = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_runs_at_once", MaxChatsAddonRunsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonRunsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAddonRunsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonRunsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_tool_calls_per_hour", MaxChatsAddonToolCallsPerHour,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonToolCallsPerHour },
+		(*ApplicationConfig).EffectiveChatsAddonToolCallsPerHour,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonToolCallsPerHour = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_tool_calls_at_once", MaxChatsAddonToolCallsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonToolCallsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAddonToolCallsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonToolCallsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
+
 	// Offers from the assistant: stored as the negation for UI clarity. Read
 	// at each turn, so no restart.
 	field("chats_suggestions",

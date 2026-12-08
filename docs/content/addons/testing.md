@@ -738,3 +738,10 @@ travel as query values. Add-on-local navigation adapter coverage stays in place.
 The execution-status viewer defaults to `viewer.html`. Use `-o /path/to/viewer.html`
 to choose an output location explicitly; it does not read environment variables.
 `-check` alone verifies the model without writing a file.
+
+After `sh scripts/addons/prepare.sh --integration`, run
+`sh scripts/addons/publishers_ui.sh` to exercise publisher enrollment through a
+browser against a temporary owner on loopback. The test imports the fixture
+Sigstore root, compares its fingerprint, reloads the saved record and removes
+it. A separate browser authenticates with a legacy API key and checks that the
+management UI stays hidden and the HTTP routes refuse access.

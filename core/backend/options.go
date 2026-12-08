@@ -808,7 +808,14 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 	}
 	// Build the generic chat_template_kwargs blob (model config map + coerced
 	// metadata) for llama.cpp and write it LAST so a client cannot clobber it.
-	if blob := c.ResolveChatTemplateKwargs(metadata); len(blob) > 0 {
+	blob := c.ResolveChatTemplateKwargs(metadata)
+	// A model default of "none" must not undo a request's enable_thinking=true.
+	// It can come from reasoning_effort or from the chat_template_kwargs map.
+	if effort, ok := blob["reasoning_effort"].(string); ok && c.DefaultEffortOverridden(effort) {
+		delete(blob, "reasoning_effort")
+		delete(metadata, "reasoning_effort")
+	}
+	if len(blob) > 0 {
 		b, err := json.Marshal(blob)
 		if err != nil {
 			xlog.Warn("failed to marshal chat_template_kwargs", "error", err)
@@ -838,6 +845,18 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 
 	// Logprobs and TopLogprobs are set by the caller if provided
 	return pbOpts
+}
+
+// mergeRequestMetadata lets request metadata override config defaults, except
+// for the keys gRPCPredictOpts derives from the grammar and response_format:
+// backends constrain output from those, so they must not come from the client.
+func mergeRequestMetadata(opts *pb.PredictOptions, metadata map[string]string) {
+	for k, v := range metadata {
+		if k == llguidanceGrammarMetadataKey || k == responseFormatMetadataKey {
+			continue
+		}
+		opts.Metadata[k] = v
+	}
 }
 
 // llguidanceGrammarMetadataKey is the PredictOptions metadata key of the

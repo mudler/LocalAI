@@ -30,12 +30,13 @@ type Installed struct {
 	Enabled bool   `json:"enabled"`
 	State   string `json:"state" enums:"running,starting,failed,stopped"`
 	// SourceID, Channel, Selection, Verification and Digest say where the
-	// package came from and how it was verified. Verification is sha256 or
-	// sha256+sigstore.
+	// package came from and how it was verified. Signer is only populated
+	// from a signature-verified receipt.
 	SourceID      string        `json:"sourceId,omitempty"`
 	Channel       string        `json:"channel,omitempty"`
 	Selection     string        `json:"selection,omitempty"`
 	Verification  string        `json:"verification"`
+	Signer        string        `json:"signer,omitempty"`
 	Digest        string        `json:"digest"`
 	Platform      Platform      `json:"platform"`
 	Compatibility Compatibility `json:"compatibility"`
@@ -134,7 +135,7 @@ func BuildInstalled(snaps []Snapshot) []Installed {
 		m, r := s.Receipt.Manifest, s.Receipt
 		out = append(out, Installed{
 			ID: s.AddonID, HostOperations: s.HostOperations, Title: a.Title, Description: a.Description, Icon: a.Icon, Version: m.Version, InstalledAt: s.InstalledAt, Generation: s.Generation,
-			Enabled: s.Enabled, State: a.State, SourceID: r.SourceID, Channel: r.Channel, Selection: r.Selection, Verification: r.Verification, Digest: r.Digest,
+			Enabled: s.Enabled, State: a.State, SourceID: r.SourceID, Channel: r.Channel, Selection: r.Selection, Verification: r.Verification, Signer: a.Admin.Signer, Digest: r.Digest,
 			Platform:      Platform{OS: m.OS, Arch: m.Arch},
 			Compatibility: Compatibility{Host: m.Host, API: m.API, Protocol: m.Protocol, DataFormat: m.DataFormat},
 			Tools:         a.Tools, ToolCount: a.ToolCount, Shadows: a.Shadows, SkillShadows: a.SkillShadows, HasUI: a.HasUI, MainPage: a.MainPage, LaunchMode: a.LaunchMode, Operation: a.Operation,

@@ -146,6 +146,27 @@ var _ = Describe("the plugin skill layer in a chat", func() {
 		Expect(out).To(ContainSubstring("shell ${HOME}."), "a shell variable stays as written")
 	})
 
+	It("puts a person's plain setting into a skill body and never a secret one", func() {
+		const token = "tok-SENTINEL-0123456789"
+		m := plugins.Model{Name: "cfg", Version: "1",
+			Skills:     []plugins.SkillRef{{Name: "use", Description: "Use it.", Dir: "skills/use", Path: "skills/use/SKILL.md", UserInvocable: true}},
+			UserConfig: []plugins.OptionRef{{Key: "region", Type: "string"}, {Key: "token", Type: "string", Sensitive: true}},
+		}
+		id, _ := px.install("in-cfg", m, "", map[string]string{
+			"skills/use/SKILL.md": "---\nname: use\ndescription: Use it.\n---\nRegion ${user_config.region}, key ${user_config.token}.\n",
+		})
+		px.enable("alice", id, true)
+		_, err := px.svc.SetMyState(ctx, plugins.Actor{ID: "alice"}, id, plugins.SetMyStateRequest{
+			Config: json.RawMessage(`{"region":"north"}`), Secrets: map[string]string{"token": token}})
+		Expect(err).NotTo(HaveOccurred())
+		out, err := load("cfg:use")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("Region north, key [sensitive option token]."))
+		Expect(out).NotTo(ContainSubstring(token))
+		prompt, _ := turn(chatRec())
+		Expect(prompt).NotTo(ContainSubstring(token))
+	})
+
 	It("expands the variables of a plugin skill sent with /", func() {
 		directive, inv, err := svc.skillDirective(ctx, "alice", chatRec(), "fmt:notes", false)
 		Expect(err).NotTo(HaveOccurred())

@@ -142,6 +142,7 @@ func fail(c echo.Context, status int, typ, msg string) error {
 // chatRules maps the errors of the chat service. Another user's conversation
 // is the same answer as a missing one.
 var chatRules = []errRule{
+	fixed(http.StatusConflict, "action_gone", "This action is no longer available", studiosvc.ErrAddonActionGone),
 	fixed(http.StatusNotFound, typeNotFound, "conversation not found", session.ErrNotFound),
 	fixed(http.StatusConflict, typeConflict, "the message was already delivered to the model", store.ErrDelivered),
 	fixed(http.StatusNotFound, typeNotFound, "agent template not found", studiosvc.ErrNoTemplate),
@@ -460,7 +461,9 @@ func (h *Handlers) Messages(c echo.Context) error {
 		return failFor(c, err)
 	}
 	entries = h.svc.ResolveAttachments(c.Request().Context(), userID(c), c.Param("id"), entries)
-	return c.JSON(http.StatusOK, messageList(h.svc.Principal(userID(c)), entries))
+	out := messageList(h.svc.Principal(userID(c)), entries)
+	h.addonActionStates(c.Request().Context(), entries, out)
+	return c.JSON(http.StatusOK, out)
 }
 
 // attachmentsOf maps the files of a message to the API's shape.
@@ -533,6 +536,12 @@ func messageList(principal string, entries []session.Entry) schema.ChatsMessageL
 		}
 		if e.Role == session.RoleHostNote {
 			m.HostNote = &schema.ChatsHostNote{Code: e.Note}
+		}
+		if e.Role == session.RoleAddon && e.Addon != nil {
+			m.Addon = &schema.ChatsAddonMessage{ID: e.Addon.ID}
+			for _, a := range e.Addon.Actions {
+				m.Addon.Actions = append(m.Addon.Actions, schema.ChatsAddonButton{Token: a.Token, Label: a.Label})
+			}
 		}
 		if e.Role == session.RoleFailure {
 			f := session.ParseFailure(e)

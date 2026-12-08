@@ -76,6 +76,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/chats/:id/send-now", FeatureChats},
 	{"POST", "/api/chats/:id/compact", FeatureChats},
 	{"POST", "/api/chats/:id/clear", FeatureChats},
+	{"POST", "/api/chats/:id/addon-actions", FeatureChats},
 	{"POST", "/api/chats/:id/stop", FeatureChats},
 	{"GET", "/api/chats/:id/events", FeatureChats},
 	{"GET", "/api/chats/:id/loops", FeatureChats},
@@ -406,6 +407,10 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/addons/files/review", FeatureAddons},
 	{"GET", "/api/addons/files/:fileId", FeatureAddons},
 	{"DELETE", "/api/addons/files/:fileId", FeatureAddons},
+	{"GET", "/api/addons/trusted-publishers", FeatureAddons},
+	{"POST", "/api/addons/trusted-publishers/preview", FeatureAddons},
+	{"POST", "/api/addons/trusted-publishers", FeatureAddons},
+	{"DELETE", "/api/addons/trusted-publishers/:id", FeatureAddons},
 	{"GET", "/api/addons/host-grants", FeatureAddons},
 	{"POST", "/api/addons/host-grants/preview", FeatureAddons},
 	{"POST", "/api/addons/host-grants/install", FeatureAddons},
@@ -447,6 +452,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/images/inpainting", FeatureImages},
 	{"POST", "/v1/images/upscale", FeatureImages},
 	{"POST", "/images/upscale", FeatureImages},
+	{"POST", "/v1/images/edits", FeatureImages},
+	{"POST", "/images/edits", FeatureImages},
 
 	// Audio transcription
 	{"POST", "/v1/audio/transcriptions", FeatureAudioTranscription},

@@ -125,6 +125,8 @@
   "automatedRunning": "স্বয়ংক্রিয় চ্যাট চলছে: {{count}}",
   "inboxUnread_one": "অ্যালার্ট, {{count}} অপ্রাপিত",
   "inboxUnread_other": "অ্যালার্ট, {{count}} অপ্রাপিত",
+  "inboxWaiting_one": "{{count}}টি পরিবর্তন আপনার নিশ্চিতকরণের অপেক্ষায়",
+  "inboxWaiting_other": "{{count}}টি পরিবর্তন আপনার নিশ্চিতকরণের অপেক্ষায়",
   "inboxArrived": "নতুন বিজ্ঞপ্তি: {{title}}",
   "inboxArrivedMany_one": "{{count}} নতুন বিজ্ঞপ্তি",
   "inboxArrivedMany_other": "{{count}} নতুন বিজ্ঞপ্তি",

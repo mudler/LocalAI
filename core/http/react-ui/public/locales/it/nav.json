@@ -126,6 +126,8 @@
   "automatedRunning": "Chat automatiche in corso: {{count}}",
   "inboxUnread_one": "Notifiche, {{count}} da leggere",
   "inboxUnread_other": "Notifiche, {{count}} da leggere",
+  "inboxWaiting_one": "{{count}} modifica attende la tua conferma",
+  "inboxWaiting_other": "{{count}} modifiche attendono la tua conferma",
   "inboxArrived": "Nuova notifica: {{title}}",
   "inboxArrivedMany_one": "{{count}} nuova notifica",
   "inboxArrivedMany_other": "{{count}} nuove notifiche",

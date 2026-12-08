@@ -384,6 +384,7 @@
       "write": "Gespeichert",
       "create": "Erstellt",
       "change": "Geändert",
+      "proposed": "Vorgeschlagen",
       "move": "Verschoben",
       "delete": "Gelöscht",
       "search": "Gesucht",
@@ -852,16 +853,10 @@
     "noneOff": "Standardwerkzeuge",
     "toolsOff_one": "{{count}} Schalter aus",
     "toolsOff_other": "{{count}} Schalter aus",
-    "effort": "Aufwand {{level}}",
     "saveAs": "Aktuelles Setup speichern als…",
     "manage": "Setups verwalten",
     "agentReason": "Ein gespeicherter Agent bestimmt Modell und Werkzeuge dieses Chats.",
     "modelMissing": "Das Modell „{{model}}“ dieses Setups ist nicht installiert. Das aktuelle Modell bleibt.",
-    "line": {
-      "noTools": "Keine Werkzeuge",
-      "toolCount_one": "{{count}} Werkzeug",
-      "toolCount_other": "{{count}} Werkzeuge"
-    },
     "update": "„{{name}}“ aktualisieren",
     "saveNew": "Als neu speichern…",
     "reset": "Zurücksetzen",
@@ -1090,5 +1085,12 @@
       "noToolsDetail": "Websuche, Add-ons und MCP-Server sind aus.",
       "other": "Ein anderer Grund"
     }
+  },
+  "addonMessage": {
+    "from": "Vom Add-on {{name}}",
+    "answered": "Deine Wahl: {{label}}",
+    "closed": "Diese Aktionen sind beendet.",
+    "gone": "Diese Aktion ist nicht mehr verfügbar.",
+    "failed": "Die Wahl konnte nicht gespeichert werden."
   }
 }

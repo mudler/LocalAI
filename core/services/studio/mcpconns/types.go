@@ -77,6 +77,9 @@ type Connector struct {
 	// PluginDigest is the package it was made from. All three are empty for
 	// a connector the user made.
 	PluginInstallID, PluginServer, PluginDigest string
+	// PluginRevision is the revision of the person's plugin settings it was
+	// made from.
+	PluginRevision string
 }
 
 // Secrets is what is sealed.
@@ -84,6 +87,9 @@ type Secrets struct {
 	Token   string            `json:"token,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
+	// Redact are secret values that are only a part of a header, from the
+	// settings of a plugin. Redaction knows them on their own.
+	Redact []string `json:"redact,omitempty"`
 }
 
 // Store keeps connectors.

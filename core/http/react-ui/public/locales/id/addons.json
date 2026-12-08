@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifikasi penerbit tidak tersedia.",
+      "publisher_repository_scope": "Repositori tidak ada dalam daftar penerbit ini.",
+      "publisher_source_pin": "Tanda tangan tidak memenuhi kebijakan penanda tangan sumber.",
+      "publisher_missing_transparency": "Bukti transparansi tidak tersedia.",
+      "publisher_repository_binding": "Tanda tangan tidak membuktikan repositori OCI untuk berkas ini.",
+      "publisher_unrecognized": "Penerbit tidak dikenal.",
+      "publisher_signer_mismatch": "Tanda tangan tidak sesuai dengan penerbit OIDC atau identitas penerbit.",
+      "publisher_digest_mismatch": "Subjek yang ditandatangani tidak cocok dengan repositori dan digest berkas.",
+      "publisher_invalid_evidence": "Tanda tangan atau bukti verifikasi tidak valid."
+    },
+    "title": "Penerbit tepercaya",
+    "open": "Tambahkan penerbit tepercaya",
+    "label": "Nama tampilan",
+    "root": "Berkas akar kepercayaan publik Sigstore",
+    "fingerprint": "Sidik jari SHA-256",
+    "issuer": "Penerbit OIDC persis",
+    "identity": "Identitas persis penanda tangan sertifikat",
+    "repositories": "Repositori OCI persis (satu per baris)",
+    "independent": "Dapatkan sidik jari dari penerbit melalui saluran independen yang terautentikasi, bukan bersama berkas.",
+    "expected": "Sidik jari yang diharapkan",
+    "mismatch": "Sidik jari tidak cocok. Konfirmasikan dengan penerbit.",
+    "review": "Tinjau penerbit",
+    "add": "Tambahkan penerbit",
+    "success": "Penerbit ditambahkan untuk repositori ini.",
+    "remove": "Hapus penerbit",
+    "withdraw": "Penerbit ini tidak lagi dipercaya untuk repositori ini. Pengaya yang sudah terpasang tidak dihapus.",
+    "previewFailed": "Tidak dapat meninjau penerbit. Periksa berkas akar dan repositori.",
+    "saveFailed": "Tidak dapat menyimpan penerbit.",
+    "listFailed": "Tidak dapat memuat penerbit tepercaya.",
+    "removeFailed": "Tidak dapat menghapus penerbit.",
+    "stale": "Kebijakan penerbit berubah. Tinjau kembali."
+  },
   "actions": {
     "blocked": "Aksi sebelumnya pada add-on ini belum dikonfirmasi. Periksa statusnya atau abaikan terlebih dahulu.",
     "checkStatus": "Periksa status",
@@ -400,6 +434,7 @@
     "issuer": "Penerbit tanda tangan",
     "library": "Pustaka",
     "mode": {
+      "publisher": "Tanda tangan dan digest diperiksa dengan penerbit tepercaya untuk repositori ini",
       "digest": "Digest diperiksa",
       "signed": "Bertanda tangan dan digest diperiksa"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Pemasangan {{name}} dari berkas gagal",
     "failedHint": "Berkas disimpan satu jam. Pilih Coba lagi untuk memakainya sekali lagi.",
     "signed": {
+      "sourcesTitle": "Sumber pustaka yang diminta",
+      "sourcesApprove": "Daftarkan semua sumber yang tercantum dengan kebijakan penanda tangan ini",
       "title": "Berkas bertanda tangan",
       "signer": "Penanda tangan",
       "issuer": "Masuk melalui",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Pembaruan tersedia",
         "blocked": "Pembaruan diblokir",
-        "needsReenable": "Nonaktif"
+        "needsReenable": "Nonaktif",
+        "needsSetup": "Perlu disiapkan"
       },
       "reenableTitle": "Plugin ini sekarang menjalankan kode di sandbox chat Anda",
       "reenableBody": "Sebuah pembaruan menambahkan kode ke plugin ini, jadi plugin ini nonaktif di chat Anda sampai Anda mengaktifkannya lagi.",
@@ -1316,7 +1354,10 @@
       "removed": "{{name}} dihapus.",
       "rollbackTitle": "Kembalikan {{name}}?",
       "rollbackBody": "Versi yang terpasang sebelum versi ini kembali. Chat menggunakannya mulai pesan berikutnya.",
-      "rolledBack": "{{name}} dikembalikan."
+      "rolledBack": "{{name}} dikembalikan.",
+      "setupTitle": "Plugin ini memerlukan pengaturan Anda",
+      "setupBody": "Konektornya tetap mati sampai Anda mengisinya.",
+      "setup": "Siapkan"
     },
     "details": {
       "loadFailed": "Tidak dapat memuat plugin ini."
@@ -1330,8 +1371,13 @@
       "unset": "Belum diatur",
       "save": "Simpan",
       "saved": "Tersimpan.",
-      "secretTitle": "Pengaturan rahasia hadir di versi mendatang",
-      "secretBody": "LocalAI belum dapat menyimpan ini: {{names}}. Bagian plugin yang memerlukannya dilewati."
+      "needsSetup": "Plugin ini memerlukan pengaturan Anda sebelum dapat terhubung.",
+      "secretKept": "Tersimpan. Biarkan kosong untuk mempertahankannya.",
+      "secretSet": "Tersimpan",
+      "secretClear": "Hapus",
+      "reenter": "Ketik lagi untuk mengirimkannya ke alamat di bawah.",
+      "addresses": "Terhubung ke",
+      "sends": "Mengirim: {{names}}"
     },
     "update": {
       "title": "Perbarui {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "Batas marketplace atau pemasangan telah tercapai.",
       "fetch_failed": "LocalAI tidak dapat membaca plugin atau marketplace. Log server berisi penyebabnya.",
       "plugins_unavailable": "Plugin tidak tersedia di server ini.",
-      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi."
+      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi.",
+      "confirm_address": "Alamat berubah. Periksa lalu simpan lagi.",
+      "secret_again": "Ketik lagi rahasianya untuk alamat yang baru."
     },
     "job": {
       "installed": "{{name}} sudah terpasang.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Pilihan Anda untuk add-on ini",
     "intro": "Add-on ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Ia hanya melihat nama, dan Anda dapat menghentikannya kapan saja.",
+    "introAgent": "Pengaya ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Pengaya ini melihat nama pilihan Anda dan nama alat yang Anda centang beserta asalnya, dan Anda dapat menghentikannya kapan saja.",
+    "namesHidden": "Pengaya ini belum melihat nama alat yang Anda centang. Simpan untuk mengizinkannya.",
     "connection": "Koneksi tempat ia boleh mengirimi Anda pesan",
     "model": "Model yang boleh dijalankannya untuk Anda",
     "none": "Tidak ada",
     "noConnections": "Anda belum punya koneksi. Tambahkan di Obrolan > Koneksi.",
     "modelNote": "Panggilannya dihitung dalam penggunaan dan kuota Anda.",
     "agent": "Agen yang boleh dijalankan untuk Anda",
+    "agentNumbered": "Agen {{number}} yang boleh dijalankan untuk Anda",
+    "agentToolsOf": "Agen yang alatnya boleh digunakan",
+    "agentToolsOfNumbered": "Agen {{number}} yang alatnya boleh digunakan",
+    "addAgent": "Tambahkan agen lain",
+    "removeAgent": "Hapus agen ini",
     "agentTools": "Alat yang boleh dipakai dalam proses ini",
     "agentToolsNote": "Hanya alat yang Anda centang yang berjalan. Alat yang hanya membaca sudah tercentang; alat yang dapat menulis, mengirim, atau membelanjakan tetap mati sampai Anda mencentangnya. Alat yang ditambahkan ke agen nanti tetap mati sampai Anda mencentangnya di sini.",
     "toolWrites": "dapat menulis atau bertindak",
     "noTools": "Agen ini tidak punya alat.",
     "noAgents": "Anda belum punya agen tersimpan. Buat satu di Agen.",
     "agentGone": "Agen yang Anda pilih sudah tidak ada, jadi prosesnya ditolak. Pilih agen lain atau tidak ada.",
+    "agentUnavailable": "Alat agen ini tidak dapat dibaca saat ini, misalnya karena foldernya dihapus. Pilihan Anda untuknya tetap disimpan. Perbaiki agen, atau hapus di sini.",
+    "agentUnreadable": "Alat agen ini tidak dapat dibaca saat ini, misalnya karena foldernya dihapus. Perbaiki agen sebelum memilihnya.",
+    "oneAgentOnly": "Versi add-on ini hanya dapat memakai satu agen, sehingga jalannya ditolak. Hapus yang lain lalu simpan.",
     "reconfirm": "Ada yang berubah sejak Anda memilih: alat agen atau apa yang boleh dilakukannya. Prosesnya hanya memakai yang sudah Anda konfirmasi. Periksa alatnya dan simpan lagi.",
     "toolsChanged": "Alat-alat ini berubah dan sekarang mati:",
     "stale": "Agen berubah saat halaman ini terbuka: alatnya atau apa yang boleh dilakukannya. Tidak ada yang disimpan. Periksa alatnya dan simpan lagi.",
     "agentNote": "Agen berjalan sebagai Anda, dengan model dan instruksi agen itu sendiri. Prosesnya dihitung dalam penggunaan dan kuota Anda dan tampil di riwayat agen, tempat Anda bisa menghentikannya.",
+    "toolCalls": "Izinkan membaca dengan alat yang dicentang",
+    "toolCallsNote": "Add-on menjalankan sendiri alat dicentang yang hanya membaca, tanpa agen atau model, juga saat Anda tidak menggunakannya, dan melihat hasilnya. Alat yang dapat menulis, mengirim, atau membelanjakan tidak pernah dijalankan dengan cara ini.",
+    "conversations": "Izinkan add-on ini menulis di percakapan Anda",
+    "conversationsNote": "Hanya di percakapan tempat Anda memakai salah satu alatnya, di aplikasi web ini atau di chat langsung pada koneksi Anda. Pesannya ditandai dengan namanya. Agen Anda membacanya sebagai informasi, bukan instruksi Anda.",
+    "inbox": "Izinkan add-on ini mengirimi Anda notifikasi",
+    "inboxNote": "Notifikasi muncul di notifikasi LocalAI Anda, ditandai dengan namanya, dan di peramban tempat Anda mengaktifkan notifikasi. Add-on ini tidak dapat membaca notifikasi Anda.",
     "save": "Simpan",
     "stop": "Hentikan",
     "saved": "Tersimpan.",
@@ -1490,5 +1554,12 @@
     "stale": "Tinjauan ini tidak lagi berlaku. Tinjau kembali berkas tersebut.",
     "strict": "Kebijakan penerapan mengharuskan penerbit terverifikasi.",
     "refused": "Berkas ini tidak dapat diverifikasi."
+  },
+  "waiting": {
+    "title_one": "{{count}} perubahan menunggu konfirmasi Anda",
+    "title_other": "{{count}} perubahan menunggu konfirmasi Anda",
+    "supporting": "Sebuah chat atau agen mengusulkan perubahan ini. Belum ada yang diubah: tinjau masing-masing lalu konfirmasi atau batalkan.",
+    "connection": "dengan {{name}}",
+    "expires": "berakhir {{time}}"
   }
 }

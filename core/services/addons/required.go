@@ -23,6 +23,8 @@ type RequiredAddon struct {
 	Channel   string
 	// Signer is the label a receipt records for the entry's signer.
 	Signer string
+	// Binding is required for caller-pinned policies: a signer label alone is insufficient.
+	Binding string
 }
 
 func (r RequiredAddon) matches(p packages.PackageReceipt) bool {
@@ -31,7 +33,7 @@ func (r RequiredAddon) matches(p packages.PackageReceipt) bool {
 	sameAddress := p.SourceURL == r.SourceURL ||
 		(catalog.IsOfficialSource(r.SourceID, r.SourceURL) && catalog.IsOfficialSource(p.SourceID, p.SourceURL))
 	return p.Manifest.ID == r.ID && p.Verification == "sha256+sigstore" && p.SourceID == r.SourceID &&
-		sameAddress && p.Channel == r.Channel && p.Signer == r.Signer
+		sameAddress && p.Channel == r.Channel && p.Signer == r.Signer && (r.Binding == "" || p.LibraryIdentity() == r.Binding)
 }
 
 // SetRequired sets what the deployment requires. It is held in memory only and

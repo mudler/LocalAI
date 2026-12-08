@@ -111,8 +111,10 @@ test.describe('Chats that no person started', () => {
     const { lists } = await mockOriginChats(page)
     await noWellKnown(page, 'home')
     await page.goto('/app')
-    await expect(page.getByTestId('home-conversation')).toHaveCount(1)
+    // Both chats a person started, the newest first; none of the automated ones.
+    await expect(page.getByTestId('home-conversation')).toHaveCount(2)
     await expect(page.getByTestId('home-conversation').first()).toContainText('Plan the week')
+    await expect(page.getByTestId('home-conversation').nth(1)).toContainText('Compare the quotes')
     expect(lists).toContain('person')
   })
 

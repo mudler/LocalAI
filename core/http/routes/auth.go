@@ -503,12 +503,13 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		user := auth.GetUser(c)
 		if user != nil {
 			userResp := map[string]any{
-				"id":        user.ID,
-				"email":     user.Email,
-				"name":      user.Name,
-				"avatarUrl": user.AvatarURL,
-				"role":      user.Role,
-				"provider":  user.Provider,
+				"id":             user.ID,
+				"email":          user.Email,
+				"name":           user.Name,
+				"avatarUrl":      user.AvatarURL,
+				"role":           user.Role,
+				"provider":       user.Provider,
+				"browserSession": auth.GetSource(c) == auth.UsageSourceWeb && !auth.HeaderAuthenticated(c),
 			}
 			if authEnabled {
 				userResp["permissions"] = auth.GetPermissionMapForUser(db, user)

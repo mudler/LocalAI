@@ -121,7 +121,7 @@ func (m *Manager) finishFile(ctx context.Context, actor contract.Actor, id strin
 	if e != nil {
 		defer store.ReleaseEventually(entry.ID, actor.UserID)
 		var fe *packages.FileError
-		if interactive && errors.As(e, &fe) && fe.Code == fileBundleRefused && m.manualAdmin(ctx, actor) == nil {
+		if interactive && errors.As(e, &fe) && mayInspectManualFile(fe.Code) && m.manualAdmin(ctx, actor) == nil {
 			p, _, err := store.Open(entry.ID, actor.UserID)
 			if err != nil {
 				return FileView{}, err

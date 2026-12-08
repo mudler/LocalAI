@@ -37,6 +37,39 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(ok.Validate()).To(Succeed())
 	})
 
+	It("checks the arguments of a tool call", func() {
+		r := ToolCallRequest{Name: "web_search"}
+		Expect(r.Validate()).To(Succeed())
+		Expect(string(r.Arguments)).To(Equal("{}"))
+		for _, bad := range []ToolCallRequest{
+			{},
+			{Name: strings.Repeat("a", 129)},
+			{Name: "x", Delegation: "someone-else"},
+			{Name: "x", AgentID: "a b"},
+			{Name: "x", Arguments: json.RawMessage(`[1]`)},
+			{Name: "x", Arguments: json.RawMessage(`null`)},
+			{Name: "x", Arguments: json.RawMessage(`{"q":"` + strings.Repeat("x", MaxToolArgumentsBytes) + `"}`)},
+		} {
+			Expect(bad.Validate()).To(HaveOccurred(), "%.80v", bad)
+		}
+	})
+
+	It("checks a post into a conversation as it checks a notification", func() {
+		const handle = "cnv_abcdefghijklmnopqrst"
+		r := ConversationPostRequest{Conversation: handle, Text: "done"}
+		Expect(r.Validate()).To(Succeed())
+		Expect(r.ExpiresInSeconds).To(Equal(DefaultNotifyExpiry))
+		for _, bad := range []ConversationPostRequest{
+			{Text: "x"},
+			{Conversation: "chat-1", Text: "x"},
+			{Conversation: handle},
+			{Conversation: handle, Text: "hidden\u202etext"},
+			{Conversation: handle, Text: "x", Actions: make([]MessageAction, MaxMessageActions+1)},
+		} {
+			Expect(bad.Validate()).To(HaveOccurred(), "%+v", bad)
+		}
+	})
+
 	It("compares reply words without case, spaces or end punctuation", func() {
 		Expect(ReplyWord("  Snooze   Later! ")).To(Equal("snooze later"))
 		Expect(ReplyWord("OK.")).To(Equal("ok"))
@@ -122,6 +155,33 @@ var _ = Describe("Delegated host operations", func() {
 	It("keeps the argument names clear of identity and authority names", func() {
 		for _, name := range []string{"delegation", "text", "actions", "expiresInSeconds", "waitSeconds", "limit", "model", "messages", "tools", "tool_choice", "response_format", "max_tokens", "temperature", "top_p", "stop", "seed"} {
 			Expect(ForbiddenToolProperty(name)).To(BeFalse(), name)
+		}
+	})
+})
+
+var _ = Describe("several delegated agents", func() {
+	It("is a feature level of this host that no manifest field needs", func() {
+		Expect(HostFeatureLevel).To(BeNumerically(">=", DelegatedAgentsFeatureLevel))
+	})
+
+	It("tells a host that lists the agents from an older one", func() {
+		var old, none, one DelegationView
+		Expect(json.Unmarshal([]byte(`{"delegation":"dlg_aaaaaaaaaaaaaaaaaaaa","agent":{"name":"A","tools":1}}`), &old)).To(Succeed())
+		Expect(old.ListsAgents()).To(BeFalse())
+		Expect(old.Agent.Name).To(Equal("A"))
+		Expect(json.Unmarshal([]byte(`{"delegation":"","agents":[]}`), &none)).To(Succeed())
+		Expect(none.ListsAgents()).To(BeTrue())
+		Expect(json.Unmarshal([]byte(`{"delegation":"d","agents":[{"id":"a1","name":"A"}]}`), &one)).To(Succeed())
+		Expect(one.Agents).To(Equal([]DelegationAgentRef{{ID: "a1", Name: "A"}}))
+	})
+
+	It("keeps the request of a run as it was when no agent is named", func() {
+		b, err := json.Marshal(AgentRunRequest{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Input: "x"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).NotTo(ContainSubstring("agentId"))
+		Expect(AgentRunRequest{Input: "x", AgentID: "a1"}.Validate()).To(Succeed())
+		for _, bad := range []string{"a b", "../a", strings.Repeat("a", 65)} {
+			Expect(AgentRunRequest{Input: "x", AgentID: bad}.Validate()).NotTo(Succeed(), bad)
 		}
 	})
 })

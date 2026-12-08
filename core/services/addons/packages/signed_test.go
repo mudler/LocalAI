@@ -33,6 +33,12 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+type lookupPublisher func(context.Context, string) ([]cosignverify.PublisherProfile, error)
+
+func (f lookupPublisher) LookupPublishers(ctx context.Context, r string) ([]cosignverify.PublisherProfile, error) {
+	return f(ctx, r)
+}
+
 type noNetwork struct{}
 
 func (noNetwork) RoundTrip(*http.Request) (*http.Response, error) {
@@ -147,6 +153,57 @@ var _ = Describe("a signed bundle", func() {
 		Expect(remote.WriteIndex(ref.Context().Tag(strings.Replace(digest, ":", "-", 1)), index)).To(Succeed())
 	})
 
+	It("stages private OCI and detached proofs but cannot publish under stale policy", func() {
+		ref, e := name.ParseReference(strings.TrimPrefix(artifact, "oci://"))
+		Expect(e).NotTo(HaveOccurred())
+		repo := ref.Context().Name()
+		root, e := authority.TrustedRootJSON()
+		Expect(e).NotTo(HaveOccurred())
+		profile := cosignverify.PublisherProfile{ID: "id", Revision: 1, Issuer: issuer, Identity: signer, TrustedRootJSON: root, Repositories: []string{repo}}
+		inst.SignatureTrust, e = signing.New()
+		Expect(e).NotTo(HaveOccurred())
+		inst.Publishers = lookupPublisher(func(_ context.Context, requested string) ([]cosignverify.PublisherProfile, error) {
+			Expect(requested).To(Equal(repo))
+			return []cosignverify.PublisherProfile{profile}, nil
+		})
+		image, e := inst.Stage(ctx, release, nil)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(image.Receipt().Publisher.Repository).To(Equal(repo))
+		Expect(image.Receipt().Verification).To(Equal(packages.PublisherVerification))
+		Expect(image.Receipt().LibraryIdentity()).To(BeEmpty())
+		Expect(inst.Discard(image)).To(Succeed())
+		raw, e := v1.NewHash(digest)
+		Expect(e).NotTo(HaveOccurred())
+		statement, e := cosignverify.RepositoryStatement(repo, raw)
+		Expect(e).NotTo(HaveOccurred())
+		sig, e := authority.Bundle(fmt.Sprintf("%x", sha256.Sum256(statement)), signer, issuer)
+		Expect(e).NotTo(HaveOccurred())
+		path := write(desc, sig)
+		refuse(write(desc, signature), nil, "does not establish an OCI repository")
+		other := policyFor(attacker)
+		refuse(path, &other, "source signer policy")
+		stage := staged(path, nil)
+		defer inst.Discard(stage)
+		_, e = inst.Commit(ctx, stage)
+		Expect(e).To(MatchError(ContainSubstring("policy unavailable")))
+		match := stage.Receipt().Publisher
+		match.Revision++
+		inst.AcquirePublisher = func(_ context.Context, m cosignverify.PublisherMatch) (func(), error) {
+			Expect(m.Revision).To(Equal(uint64(1)))
+			return nil, errors.New("removed")
+		}
+		_, e = inst.Commit(ctx, stage)
+		Expect(e).To(MatchError(ContainSubstring("policy changed")))
+		released := false
+		inst.AcquirePublisher = func(_ context.Context, m cosignverify.PublisherMatch) (func(), error) {
+			Expect(m.Digest).To(Equal(digest))
+			return func() { released = true }, nil
+		}
+		rc, e := inst.Commit(ctx, stage)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(released).To(BeTrue())
+		Expect(rc.Publisher.Repository).To(Equal(repo))
+	})
 	It("gives the receipt that the library install gives", func() {
 		s, err := inst.Stage(ctx, release, nil)
 		Expect(err).NotTo(HaveOccurred())
@@ -240,6 +297,15 @@ var _ = Describe("a signed bundle", func() {
 		other := policyFor(signer)
 		refuse(write(d, sign(attacker)), &other, "signature check")
 		staged(write(d, signature), &other)
+	})
+
+	It("checks the caller in the certificate against the signed-file preview policy", func() {
+		const caller = "https://code.invalid/fixture/release"
+		d := unknown(desc)
+		d.Library.Identity, d.Library.IdentityRegex, d.Library.SourceRepository = "", `^builder@example\.invalid$`, caller
+		cert, err := authority.BundleFor(strings.TrimPrefix(digest, "sha256:"), signer, issuer, caller+"-other")
+		Expect(err).NotTo(HaveOccurred())
+		refuse(write(d, cert), nil, "signature check")
 	})
 
 	It("refuses another signer, and a stated policy that cannot verify an add-on", func() {

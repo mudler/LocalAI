@@ -8,6 +8,8 @@ import (
 	"io"
 	"time"
 
+	"github.com/mudler/xlog"
+
 	"github.com/mudler/LocalAI/core/services/plugins/content"
 	"github.com/mudler/LocalAI/core/services/plugins/store"
 )
@@ -37,6 +39,8 @@ type InstallView struct {
 	// Enabled and NeedsReenable are the caller's own state.
 	Enabled       bool `json:"enabled"`
 	NeedsReenable bool `json:"needsReenable"`
+	// NeedsSetup is set while the plugin waits for the caller's settings.
+	NeedsSetup bool `json:"needsSetup"`
 }
 
 // InstallDetail is one install with what its package contributes.
@@ -103,6 +107,7 @@ func (s *Service) ListInstalls(ctx context.Context, a Actor, all bool) ([]Instal
 		v := installView(in, mine[in.ID])
 		if pkg, err := s.st.Package(ctx, in.Digest); err == nil {
 			v.Name, v.Version, v.Description = pkg.Name, pkg.Version, pkg.Description
+			v.NeedsSetup = s.needsSetup(ctx, a.ID, in, pkg, mine[in.ID])
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return nil, err
 		}
@@ -119,6 +124,27 @@ func installView(in store.Install, us store.UserState) InstallView {
 		InstalledBy: in.InstalledBy, CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt,
 		Enabled: us.Enabled, NeedsReenable: us.NeedsReenable,
 	}
+}
+
+// needsSetup reports whether the plugin waits for settings of principal. An
+// install of another user, which an administrator lists, never does. Values
+// that cannot be read now do not fail the list.
+func (s *Service) needsSetup(ctx context.Context, principal string, in store.Install, pkg store.Package, us store.UserState) bool {
+	if in.Scope == store.ScopeUser && in.Owner != principal {
+		return false
+	}
+	m, err := modelOf(pkg)
+	if err != nil || len(m.UserConfig) == 0 {
+		return false
+	}
+	us.Principal, us.InstallID = principal, in.ID
+	set, err := s.settings(ctx, m, us)
+	if err != nil {
+		xlog.Warn("plugins: read the settings of a plugin", "install", in.ID, "error", err)
+		return false
+	}
+	_, _, needs := s.setupOf(m, in.Digest, set)
+	return needs
 }
 
 // GetInstall returns one install the caller can see, with its package.
@@ -144,6 +170,7 @@ func (s *Service) GetInstall(ctx context.Context, a Actor, id string) (InstallDe
 		CodeReasons: pkg.CodeReasons, CodeFiles: pkg.CodeFiles, Skipped: pkg.Skipped, Hosts: m.Hosts(),
 	}
 	d.Name, d.Version, d.Description = pkg.Name, pkg.Version, pkg.Description
+	d.NeedsSetup = s.needsSetup(ctx, a.ID, in, pkg, us)
 	return d, nil
 }
 

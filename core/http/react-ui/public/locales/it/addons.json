@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifica dell’autore non disponibile.",
+      "publisher_repository_scope": "Il repository non è nell’elenco di questo autore.",
+      "publisher_source_pin": "La firma non corrisponde ai criteri del firmatario della fonte.",
+      "publisher_missing_transparency": "Mancano le prove di trasparenza.",
+      "publisher_repository_binding": "La firma non attesta un repository OCI per questo file.",
+      "publisher_unrecognized": "Autore non riconosciuto.",
+      "publisher_signer_mismatch": "La firma non corrisponde all’emittente o all’identità dell’autore.",
+      "publisher_digest_mismatch": "Il soggetto firmato non corrisponde al repository e al digest del file.",
+      "publisher_invalid_evidence": "Firma o prove di verifica non valide."
+    },
+    "title": "Autori attendibili",
+    "open": "Aggiungi autore attendibile",
+    "label": "Nome visualizzato",
+    "root": "File pubblico della radice di fiducia Sigstore",
+    "fingerprint": "Impronta SHA-256",
+    "issuer": "Emittente OIDC esatto",
+    "identity": "Identità esatta del firmatario del certificato",
+    "repositories": "Repository OCI esatti (uno per riga)",
+    "independent": "Ottieni l’impronta dall’autore tramite un canale autenticato indipendente, non insieme al file.",
+    "expected": "Impronta prevista",
+    "mismatch": "L’impronta non corrisponde. Verificala con l’autore.",
+    "review": "Esamina autore",
+    "add": "Aggiungi autore",
+    "success": "Autore aggiunto per questi repository.",
+    "remove": "Rimuovi autore",
+    "withdraw": "L’autore non sarà più attendibile per questi repository. Le estensioni installate rimarranno installate.",
+    "previewFailed": "Impossibile esaminare l’autore. Controlla il file della radice e i repository.",
+    "saveFailed": "Impossibile salvare l’autore.",
+    "listFailed": "Impossibile caricare gli autori attendibili.",
+    "removeFailed": "Impossibile rimuovere l’autore.",
+    "stale": "I criteri degli autori sono cambiati. Ripeti la verifica."
+  },
   "actions": {
     "blocked": "Un'azione precedente su questo componente non è ancora confermata. Controlla prima il suo stato o ignorala.",
     "checkStatus": "Controlla lo stato",
@@ -400,6 +434,7 @@
     "issuer": "Emittente della firma",
     "library": "Libreria",
     "mode": {
+      "publisher": "Firma e digest verificati con l’autore attendibile per questo repository",
       "digest": "Digest verificato",
       "signed": "Firmato e digest verificato"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Installazione di {{name}} da un file non riuscita",
     "failedHint": "Il file resta per un’ora. Scegli Riprova per usarlo di nuovo.",
     "signed": {
+      "sourcesTitle": "Fonti di libreria richieste",
+      "sourcesApprove": "Registra tutte le fonti elencate con queste regole per i firmatari",
       "title": "File firmato",
       "signer": "Firmatario",
       "issuer": "Accesso tramite",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Aggiornamento disponibile",
         "blocked": "Aggiornamento bloccato",
-        "needsReenable": "Disattivato"
+        "needsReenable": "Disattivato",
+        "needsSetup": "Da configurare"
       },
       "reenableTitle": "Questo plugin ora esegue codice nella sandbox delle tue chat",
       "reenableBody": "Un aggiornamento vi ha aggiunto codice, quindi è disattivato nelle tue chat finché non lo riattivi.",
@@ -1316,7 +1354,10 @@
       "removed": "{{name}} rimosso.",
       "rollbackTitle": "Ripristinare la versione precedente di {{name}}?",
       "rollbackBody": "Torna la versione installata prima di questa. Le chat la usano dal loro prossimo messaggio.",
-      "rolledBack": "Ripristinata la versione precedente di {{name}}."
+      "rolledBack": "Ripristinata la versione precedente di {{name}}.",
+      "setupTitle": "Questo plugin ha bisogno delle tue impostazioni",
+      "setupBody": "I suoi connettori restano spenti finché non le compili.",
+      "setup": "Configura"
     },
     "details": {
       "loadFailed": "Impossibile caricare questo plugin."
@@ -1330,8 +1371,13 @@
       "unset": "Non impostato",
       "save": "Salva",
       "saved": "Salvato.",
-      "secretTitle": "Le impostazioni segrete arriveranno in una versione successiva",
-      "secretBody": "LocalAI non può ancora salvare queste: {{names}}. Le parti del plugin che ne hanno bisogno vengono saltate."
+      "needsSetup": "Questo plugin ha bisogno delle tue impostazioni prima di potersi connettere.",
+      "secretKept": "Salvato. Lascia vuoto per mantenerlo.",
+      "secretSet": "Salvato",
+      "secretClear": "Rimuovi",
+      "reenter": "Digitalo di nuovo per inviarlo agli indirizzi qui sotto.",
+      "addresses": "Si connette a",
+      "sends": "Invia: {{names}}"
     },
     "update": {
       "title": "Aggiorna {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "È stato raggiunto il limite di marketplace o di installazioni.",
       "fetch_failed": "LocalAI non è riuscito a leggere il plugin o il marketplace. Il log del server riporta la causa.",
       "plugins_unavailable": "I plugin non sono disponibili su questo server.",
-      "rate_limited": "Troppe revisioni di plugin in questo momento. Attendi un attimo e riprova."
+      "rate_limited": "Troppe revisioni di plugin in questo momento. Attendi un attimo e riprova.",
+      "confirm_address": "L'indirizzo è cambiato. Controllalo e salva di nuovo.",
+      "secret_again": "Digita di nuovo il segreto per il nuovo indirizzo."
     },
     "job": {
       "installed": "{{name}} è installato.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Le tue scelte per questo add-on",
     "intro": "Questo add-on chiede di agire per te quando non lo stai usando. Scegli cosa può usare. Vede solo i nomi, e puoi fermarlo in qualsiasi momento.",
+    "introAgent": "Questo componente aggiuntivo chiede di agire per te quando non lo usi. Scegli cosa può usare. Vede i nomi di ciò che scegli e i nomi degli strumenti che spunti, con la loro provenienza, e puoi fermarlo in qualsiasi momento.",
+    "namesHidden": "Non vede ancora i nomi degli strumenti spuntati. Salva per consentirlo.",
     "connection": "Connessione su cui può scriverti",
     "model": "Modello che può usare per te",
     "none": "Nessuno",
     "noConnections": "Non hai ancora connessioni. Aggiungine una in Chat > Connessioni.",
     "modelNote": "Le sue chiamate contano sul tuo uso e sulla tua quota.",
     "agent": "Agente che può eseguire per te",
+    "agentNumbered": "Agente {{number}} che può eseguire per te",
+    "agentToolsOf": "Agente di cui può usare gli strumenti",
+    "agentToolsOfNumbered": "Agente {{number}} di cui può usare gli strumenti",
+    "addAgent": "Aggiungi un altro agente",
+    "removeAgent": "Rimuovi questo agente",
     "agentTools": "Strumenti che può usare in queste esecuzioni",
     "agentToolsNote": "Vengono eseguiti solo gli strumenti che spunti. Gli strumenti che leggono soltanto partono spuntati; uno strumento che può scrivere, inviare o spendere resta spento finché non lo spunti. Uno strumento aggiunto in seguito all'agente resta spento finché non lo spunti qui.",
     "toolWrites": "può scrivere o agire",
     "noTools": "Questo agente non ha strumenti.",
     "noAgents": "Non hai ancora agenti salvati. Creane uno in Agenti.",
     "agentGone": "L'agente scelto non esiste più, quindi le sue esecuzioni vengono rifiutate. Scegline un altro o nessuno.",
+    "agentUnavailable": "Gli strumenti di questo agente non possono essere letti ora, per esempio perché la sua cartella è stata eliminata. La tua scelta per lui è conservata. Sistema l’agente o rimuovilo qui.",
+    "agentUnreadable": "Gli strumenti di questo agente non possono essere letti ora, per esempio perché la sua cartella è stata eliminata. Sistema l’agente prima di sceglierlo.",
+    "oneAgentOnly": "Questa versione dell’add-on può usare un solo agente, quindi le sue esecuzioni vengono rifiutate. Rimuovi gli altri e salva.",
     "reconfirm": "Qualcosa è cambiato dalla tua scelta: gli strumenti dell'agente o ciò che può fare. Le sue esecuzioni tengono solo ciò che hai confermato. Controlla gli strumenti e salva di nuovo.",
     "toolsChanged": "Questi strumenti sono cambiati e ora sono spenti:",
     "stale": "L'agente è cambiato mentre questa pagina era aperta: i suoi strumenti o ciò che può fare. Non è stato salvato nulla. Controlla gli strumenti e salva di nuovo.",
     "agentNote": "Viene eseguito come te, con il modello e le istruzioni dell'agente. Le esecuzioni contano sul tuo utilizzo e sulla tua quota e compaiono nella cronologia dell'agente, dove puoi fermarle.",
+    "toolCalls": "Consenti di leggere con gli strumenti selezionati",
+    "toolCallsNote": "Esegue da sé gli strumenti selezionati che leggono soltanto, senza l'agente né un modello, anche quando non lo stai usando, e vede ciò che restituiscono. Uno strumento che può scrivere, inviare o spendere non viene mai eseguito così.",
+    "conversations": "Consenti a questo add-on di scrivere nelle tue conversazioni",
+    "conversationsNote": "Solo nelle conversazioni in cui hai usato uno dei suoi strumenti, in questa app web o in una chat diretta della tua connessione. I suoi messaggi riportano il suo nome. Il tuo agente li legge come informazioni, non come tue istruzioni.",
+    "inbox": "Consenti a questo add-on di inviarti notifiche",
+    "inboxNote": "Compaiono nelle tue notifiche di LocalAI, con il suo nome, e nei browser in cui hai attivato le notifiche. Non può leggere le tue notifiche.",
     "save": "Salva",
     "stop": "Ferma",
     "saved": "Salvato.",
@@ -1490,5 +1554,12 @@
     "stale": "Questa revisione non è più valida. Esamina di nuovo il file.",
     "strict": "I criteri di distribuzione richiedono un editore verificato.",
     "refused": "Non è stato possibile verificare questo file."
+  },
+  "waiting": {
+    "title_one": "{{count}} modifica attende la tua conferma",
+    "title_other": "{{count}} modifiche attendono la tua conferma",
+    "supporting": "Una chat o un agente ha proposto queste modifiche. Non è ancora cambiato nulla: controlla ognuna e confermala o annullala.",
+    "connection": "con {{name}}",
+    "expires": "scade {{time}}"
   }
 }

@@ -291,6 +291,13 @@ if grep -q "common_chat_session & out_session" llama.cpp/tools/server/server-com
 else
     HAS_CHAT_SESSION=0
 fi
+# Chat requests carry a media marker that is new for each request; only the
+# session knows it, so the media must be split with process_mtmd_chat_prompt.
+if grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_MTMD_CHAT_PROMPT=1
+else
+    HAS_MTMD_CHAT_PROMPT=0
+fi
 # Multimodal rerank (query_files/doc_files on format_prompt_rerank,
 # ggml-org/llama.cpp#29625). Forks that branched earlier keep the old signature.
 if grep -q "query_files" llama.cpp/tools/server/server-common.h; then
@@ -413,6 +420,13 @@ if grep -q "moe_cache_host_size" llama.cpp/common/common.h; then
 else
     HAS_MOE_CACHE_HOST=0
 fi
+# The no_host switch of common_params (keeps weights out of the pinned host
+# buffer). Forks that branched before it lack the field.
+if grep -Eq "bool[[:space:]]+no_host[[:space:]]*(=|;)" llama.cpp/common/common.h; then
+    HAS_NO_HOST=1
+else
+    HAS_NO_HOST=0
+fi
 # Devices a loaded model uses (src/llama-ext.h: llama_model_n_devices and
 # llama_model_get_device). Forks that branched earlier report no devices.
 if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
@@ -428,6 +442,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_LEGACY_LOAD_MODE ${LEGACY_LOAD_MODE}
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
+#define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
@@ -463,6 +478,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}
 #define LOCALAI_HAS_MOE_STREAM ${HAS_MOE_STREAM}
 #define LOCALAI_HAS_MOE_CACHE_HOST ${HAS_MOE_CACHE_HOST}
+#define LOCALAI_HAS_NO_HOST ${HAS_NO_HOST}
 #define LOCALAI_HAS_MODEL_DEVICES ${HAS_MODEL_DEVICES}
 EOF
 

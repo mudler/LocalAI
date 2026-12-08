@@ -25,6 +25,9 @@ import (
 // method fails the guard until it is added here, so no door to an add-on can
 // skip the check by accident.
 var actorMethods = map[string]string{
+	"Publishers":     "exempt: host policy only; the owner checks the named administrator",
+	"publisherLocal": "exempt: the owner checks the named administrator and human surface",
+	"checkPublisher": "exempt: the publisher administration check itself",
 	"Dispatch":       "H3: allowAddon before dispatchLocal (read, progress, preparation, act behind it)",
 	"Act":            "H3: allowAddon before actLocal",
 	"Relay":          "H3: allowAddon on the owner for status, json, asset, icon and glyph (status and json also pass Dispatch; asset, icon and glyph also H1); file: the request names no add-on, Artifacts asks with the record's add-on",

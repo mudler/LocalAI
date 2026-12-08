@@ -1176,7 +1176,7 @@ with the chats off (`LOCALAI_DISABLE_CHATS`) the bell, the update notices and
 browser push still work, and an item that points into a chat stays in the list,
 says **Chats are off** and opens nothing. Each item has a kind
 (`run_ended`, `run_failed` or `needs_attention`), a status (`ok` or `failed`),
-a source (`trigger`, `connector` or `system`; empty on items stored before
+a source (`trigger`, `connector`, `system` or `addon`; empty on items stored before
 sources existed), a short title and text, and a link to what it is about (a chat, the Updates page or the Models page).
 A chat that a run started is unread until you open it: opening the chat marks
 its notifications read.
@@ -1207,7 +1207,7 @@ panel but is not in the count. An administrator also sees an **Activity** tab in
 - A notification that arrives while the panel is open slides in at the top
   and is highlighted for a few seconds.
 
-You keep at most 500 notifications, none older than 90 days. The age limit applies when you read: an older notification is not listed or counted, and it is deleted the next time one is added. The exception is a set item (see below), which no trim removes.
+You keep at most 500 notifications, none older than 90 days. The age limit applies when you read: an older notification is not listed or counted, and it is deleted the next time one is added. The exception is a set item (see below), which no trim removes. An add-on that you let [notify you]({{% relref "/addons/contract-reference/host-operations#notify-the-person-feature-level-26" %}}) keeps at most 20 of its own on top of the 500, so it never removes one of LocalAI.
 
 ### Items that LocalAI keeps up to date
 
@@ -1239,7 +1239,7 @@ client written for them keeps working; with the chats off they answer `404`.
 panel, and says how many notifications it removes. **Clear read** keeps the
 unread ones. A removed notification cannot be restored. The list answers with
 `total`, everything you keep, because it returns at most `limit` items (50 by
-default, 500 at most); the panel loads more on request. A delete answers with
+default, 1500 at most, so the notifications of add-ons do not hide yours); the panel loads more on request. A delete answers with
 the number removed in `deleted` and the unread count left. You can only ever
 remove your own notifications.
 

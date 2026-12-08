@@ -40,13 +40,14 @@ const (
 // PackageFacts is the trusted identity and format of the package that wrote
 // the data. A restore and an upgrade compare against it.
 type PackageFacts struct {
-	Digest       string `json:"digest"`
-	SourceID     string `json:"sourceId"`
-	Channel      string `json:"channel,omitempty"`
-	Verification string `json:"verification"`
-	Version      string `json:"version"`
-	Generation   uint64 `json:"generation"`
-	DataFormat   uint64 `json:"dataFormat"`
+	PublisherPrincipal string `json:"publisherPrincipal,omitempty"`
+	Digest             string `json:"digest"`
+	SourceID           string `json:"sourceId"`
+	Channel            string `json:"channel,omitempty"`
+	Verification       string `json:"verification"`
+	Version            string `json:"version"`
+	Generation         uint64 `json:"generation"`
+	DataFormat         uint64 `json:"dataFormat"`
 }
 
 // Manifest describes one backup. Its sha256 is the digest of the receipt.
@@ -257,7 +258,7 @@ func replaceJSON(path string, v any) error {
 
 func factsOf(info Info) PackageFacts {
 	return PackageFacts{
-		Digest: info.Receipt.Digest, SourceID: info.Receipt.SourceID, Channel: info.Receipt.Channel,
+		PublisherPrincipal: info.Receipt.PublisherPrincipal(), Digest: info.Receipt.Digest, SourceID: info.Receipt.SourceID, Channel: info.Receipt.Channel,
 		Verification: info.Receipt.Verification, Version: info.Receipt.Manifest.Version,
 		Generation: info.Generation, DataFormat: info.Receipt.Manifest.DataFormat.Max,
 	}

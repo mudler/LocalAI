@@ -26,10 +26,11 @@ test('delegation: a malformed call is refused before it is sent', () => {
 })
 
 test('delegation: the choices follow what the manifest asks for', () => {
-  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false })
-  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false })
-  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true })
-  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false })
+  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true, run: true, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['tool.call']), { connection: false, model: false, agent: true, run: false, toolCalls: true, conversations: false, inbox: false })
 })
 
 test('delegation: a connection that cannot carry a message says why', () => {
@@ -75,4 +76,59 @@ test('delegation: after a change, only the tools that are as the person saw them
   const before = [{ name: 'a', hash: '1' }, { name: 'b', hash: '2' }, { name: 'c', hash: '3' }]
   const after = [{ name: 'a', hash: '1' }, { name: 'b', hash: '9' }, { name: 'd', hash: '4' }]
   assert.deepEqual([...unchangedTools(before, after)], ['a'])
+})
+
+test('delegation: several agents go each with their own tools and what the person saw', () => {
+  const agents = [
+    { agent: 'ag1', agentTools: ['web_search'], toolChoices: [{ name: 'web_search', hash: 's1' }], toolActs: ['act.spend'] },
+    { agent: '', agentTools: [] },
+    { agent: 'ag2', agentTools: ['write_file'], toolChoices: [{ name: 'write_file', hash: 'w1' }], toolActs: [] },
+  ]
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents }).body, {
+    binding: '', model: '', delegatedAgents: [
+      { agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] },
+      { agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] },
+    ],
+  })
+  // One, or none, keeps the single-agent form.
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents: agents.slice(0, 2) }).body,
+    { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] })
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents: [] }).body,
+    { binding: '', model: '', agent: '', agentTools: [], agentToolHashes: {}, agentActs: [] })
+  // A tool of one agent is not seen through another.
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], { agent: 'ag2', agentTools: ['web_search'], toolChoices: agents[2].toolChoices }] }), TypeError)
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], agents[0]] }), TypeError)
+})
+
+test('delegation: the agreement to show the tool names goes only with an agent', () => {
+  const agents = [{ agent: 'ag1', agentTools: [], toolChoices: [], toolActs: [] }]
+  assert.equal(delegationRequest({ op: 'set', addonId: 'notes', agents, showToolNames: true }).body.showToolNames, true)
+  assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents }).body, false)
+  assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents: [], showToolNames: true }).body, false)
+})
+
+test('delegation: an agent that cannot be read goes with the tool names alone', () => {
+  const r = delegationRequest({ op: 'set', addonId: 'notes', agent: 'ag1', agentTools: ['web_search'], toolActs: ['act.spend'], unavailable: true })
+  assert.deepEqual(r.body, { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: {}, agentActs: [] })
+})
+
+test('delegation: direct tool calls are sent only when the person allows them for an agent', () => {
+  const toolChoices = [{ name: 'web_search', writes: false, hash: 's1' }]
+  const choice = { op: 'set', addonId: 'notes', agent: 'ag1', agentTools: ['web_search'], toolChoices }
+  assert.equal(delegationRequest({ ...choice, toolCalls: true }).body.toolCalls, true)
+  assert.equal('toolCalls' in delegationRequest(choice).body, false)
+  assert.equal('toolCalls' in delegationRequest({ op: 'set', addonId: 'notes', model: 'm', toolCalls: true }).body, false)
+})
+
+test('delegation: writing in conversations is asked for and agreed on its own', () => {
+  assert.equal(asksFor(['conversation.get', 'conversation.post']).conversations, true)
+  assert.equal(delegationRequest({ op: 'set', addonId: 'notes', conversations: true }).body.conversations, true)
+  assert.equal('conversations' in delegationRequest({ op: 'set', addonId: 'notes', model: 'm' }).body, false)
+})
+
+test('delegation: notifying is asked for and agreed on its own', () => {
+  assert.equal(asksFor(['inbox.post']).inbox, true)
+  const body = (call) => delegationRequest({ op: 'set', addonId: 'notes', ...call }).body
+  assert.equal(body({ inbox: true }).inbox, true)
+  assert.equal('inbox' in body({ inbox: false }), false)
 })

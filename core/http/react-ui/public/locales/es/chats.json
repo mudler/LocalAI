@@ -685,7 +685,7 @@
       "rowOff": "Desactivada: el administrador no ha permitido el acceso a la red.",
       "runner": "el complemento que ejecuta los comandos"
     },
-    "allowedHostsOff": "Se aplican cuando la red está activada.",
+    "allowedHostsOff": "Se permiten sin preguntar, a menos que pongas la red en Desactivada para este chat.",
     "allowedHostsNote": "Dominios añadidos por tu administrador: {{count}}.",
     "customDomains": "Personalizado llega a los registros de paquetes y a estos dominios, definidos por tu administrador:",
     "denyDestination": "Bloquear {{host}} en este chat",
@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Disparador",
       "connector": "Conector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Complemento: {{name}}"
     },
     "itemUnread": "{{title}}, sin leer",
     "arrived": "Nueva notificación: {{title}}",

@@ -384,6 +384,7 @@
       "write": "Salvato",
       "create": "Creato",
       "change": "Modificato",
+      "proposed": "Proposto",
       "move": "Spostato",
       "delete": "Eliminato",
       "search": "Cercato",
@@ -853,17 +854,10 @@
     "toolsOff_one": "{{count}} spento",
     "toolsOff_many": "{{count}} spenti",
     "toolsOff_other": "{{count}} spenti",
-    "effort": "Impegno {{level}}",
     "saveAs": "Salva il profilo attuale come…",
     "manage": "Gestisci i profili",
     "agentReason": "Un agente salvato decide il modello e gli strumenti di questa chat.",
     "modelMissing": "Il modello “{{model}}” di questo profilo non è installato. Resta il modello attuale.",
-    "line": {
-      "noTools": "Nessuno strumento",
-      "toolCount_one": "{{count}} strumento",
-      "toolCount_many": "{{count}} di strumenti",
-      "toolCount_other": "{{count}} strumenti"
-    },
     "update": "Aggiorna “{{name}}”",
     "saveNew": "Salva come nuovo…",
     "reset": "Reimposta",
@@ -1095,5 +1089,12 @@
       "noToolsDetail": "Ricerca web, add-on e server MCP sono disattivati.",
       "other": "Un altro motivo"
     }
+  },
+  "addonMessage": {
+    "from": "Dall'add-on {{name}}",
+    "answered": "Hai scelto: {{label}}",
+    "closed": "Queste azioni sono terminate.",
+    "gone": "Questa azione non è più disponibile.",
+    "failed": "Impossibile salvare la scelta."
   }
 }

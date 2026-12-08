@@ -129,7 +129,13 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	// The person may have taken the binding away from the add-on, or cleared
 	// the delegation, since the message was sent.
 	d, ok, err := store.ByID(ctx, a.Delegation)
-	if err != nil || !ok || d.Binding != b.ID || d.UserID != b.Owner || d.AddonID != a.AddonID {
+	// A message posted into a conversation goes on the connection of that
+	// conversation, which need not be the delegated one.
+	allowed := d.Binding == b.ID
+	if a.Conversation != "" {
+		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
+	}
+	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
 		return v.T("addon_action.gone")
 	}
 	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername}, via, c.o.Clock())

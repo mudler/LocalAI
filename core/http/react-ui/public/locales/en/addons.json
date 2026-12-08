@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Publisher verification is unavailable.",
+      "publisher_repository_scope": "Repository is not in this publisher’s list.",
+      "publisher_source_pin": "Signature does not match the source signer policy.",
+      "publisher_missing_transparency": "Missing transparency evidence.",
+      "publisher_repository_binding": "Signature does not establish an OCI repository for this file.",
+      "publisher_unrecognized": "Publisher not recognized.",
+      "publisher_signer_mismatch": "Signature does not match the publisher issuer or identity.",
+      "publisher_digest_mismatch": "The signed subject does not match the repository and digest of this file.",
+      "publisher_invalid_evidence": "Invalid signature or verification evidence."
+    },
+    "title": "Trusted publishers",
+    "open": "Add trusted publisher",
+    "label": "Display name",
+    "root": "Public Sigstore trusted-root file",
+    "fingerprint": "SHA-256 fingerprint",
+    "issuer": "Exact OIDC issuer",
+    "identity": "Exact certificate signer identity",
+    "repositories": "Exact OCI repositories (one per line)",
+    "independent": "Obtain the fingerprint from the publisher through an independent authenticated channel, not alongside the file.",
+    "expected": "Expected fingerprint",
+    "mismatch": "Fingerprint does not match. Check it with the publisher.",
+    "review": "Review publisher",
+    "add": "Add publisher",
+    "success": "Publisher added for these repositories.",
+    "remove": "Remove publisher",
+    "withdraw": "Removing this publisher withdraws future trust for these repositories. Installed add-ons stay installed.",
+    "previewFailed": "Could not review publisher. Check the trusted-root file and exact scope.",
+    "saveFailed": "Could not save publisher.",
+    "listFailed": "Could not load trusted publishers.",
+    "removeFailed": "Could not remove publisher.",
+    "stale": "Publisher policy changed. Review again."
+  },
   "actions": {
     "blocked": "An earlier action on this add-on is not confirmed yet. Check its status or dismiss it first.",
     "checkStatus": "Check status",
@@ -400,6 +434,7 @@
     "issuer": "Signer issuer",
     "library": "Library",
     "mode": {
+      "publisher": "Signature and digest checked with a repository-scoped publisher",
       "digest": "Digest checked",
       "signed": "Signed and digest checked"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Installing {{name}} from a file failed",
     "failedHint": "The file is kept for one hour. Choose Try again to use it once more.",
     "signed": {
+      "sourcesTitle": "Requested library sources",
+      "sourcesApprove": "Register all listed sources with these signer policies",
       "title": "Signed file",
       "signer": "Signer",
       "issuer": "Signed in through",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Update available",
         "blocked": "Update blocked",
-        "needsReenable": "Turned off"
+        "needsReenable": "Turned off",
+        "needsSetup": "Needs setup"
       },
       "reenableTitle": "This plugin now runs code in your chats' sandbox",
       "reenableBody": "An update added code to it, so it is off in your chats until you turn it on again.",
@@ -1316,7 +1354,10 @@
       "removed": "Removed {{name}}.",
       "rollbackTitle": "Roll back {{name}}?",
       "rollbackBody": "The version installed before this one comes back. Chats use it from their next message.",
-      "rolledBack": "Rolled back {{name}}."
+      "rolledBack": "Rolled back {{name}}.",
+      "setupTitle": "This plugin needs your settings",
+      "setupBody": "Its connectors stay off until you fill them in.",
+      "setup": "Set up"
     },
     "details": {
       "loadFailed": "Could not load this plugin."
@@ -1330,8 +1371,13 @@
       "unset": "Not set",
       "save": "Save",
       "saved": "Saved.",
-      "secretTitle": "Secret settings come in a later version",
-      "secretBody": "LocalAI cannot store these yet: {{names}}. The parts of the plugin that need them are skipped."
+      "needsSetup": "This plugin needs your settings before it can connect.",
+      "secretKept": "Saved. Leave empty to keep it.",
+      "secretSet": "Saved",
+      "secretClear": "Remove",
+      "reenter": "Type this again to send it to the addresses below.",
+      "addresses": "Connects to",
+      "sends": "Sends: {{names}}"
     },
     "update": {
       "title": "Update {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "The limit of marketplaces or installs is reached.",
       "fetch_failed": "LocalAI could not read the plugin or the marketplace. The server log has the cause.",
       "plugins_unavailable": "Plugins are not available on this server.",
-      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again."
+      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again.",
+      "confirm_address": "The address changed. Check it and save again.",
+      "secret_again": "Type the secret again for the new address."
     },
     "job": {
       "installed": "{{name}} is installed.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Your choices for this add-on",
     "intro": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees only the names, and you can stop it at any time.",
+    "introAgent": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees the names of what you choose and the names of the tools you tick, with where each comes from, and you can stop it at any time.",
+    "namesHidden": "It does not see the names of your ticked tools yet. Save to let it.",
     "connection": "Connection it may message you on",
     "model": "Model it may run for you",
     "none": "None",
     "noConnections": "You have no connections yet. Add one in Chats > Connections.",
     "modelNote": "Its calls count against your usage and quota.",
     "agent": "Agent it may run for you",
+    "agentNumbered": "Agent {{number}} it may run for you",
+    "agentToolsOf": "Agent whose tools it may use",
+    "agentToolsOfNumbered": "Agent {{number}} whose tools it may use",
+    "addAgent": "Add another agent",
+    "removeAgent": "Remove this agent",
     "agentTools": "Tools it may use in these runs",
     "agentToolsNote": "Only the tools you tick run. Tools that only read start ticked; a tool that may write, send or spend stays off until you tick it. A tool you add to the agent later stays off until you tick it here.",
     "toolWrites": "may write or act",
     "noTools": "This agent has no tools.",
     "noAgents": "You have no saved agents yet. Create one in Agents.",
     "agentGone": "The agent you chose no longer exists, so its runs are refused. Choose another or none.",
+    "agentUnavailable": "The tools of this agent cannot be read now, for example because its folder was deleted. Your choice for it is kept. Fix the agent, or remove it here.",
+    "agentUnreadable": "The tools of this agent cannot be read now, for example because its folder was deleted. Fix the agent before you choose it.",
+    "oneAgentOnly": "This version of the add-on can use only one agent, so its runs are refused. Remove the others and save.",
     "reconfirm": "Something changed since you chose: the agent's tools or what it is allowed to do. Its runs keep only what you confirmed. Check the tools and save again.",
     "toolsChanged": "These tools changed and are off now:",
     "stale": "The agent changed while this page was open: its tools or what it is allowed to do. Nothing was saved. Review the tools and save again.",
     "agentNote": "It runs as you, with the agent's own model and instructions. Its runs count against your usage and quota and show in the agent's run history, where you can stop them.",
+    "toolCalls": "Let it read with the ticked tools",
+    "toolCallsNote": "It runs the ticked tools that only read by itself, without the agent or a model, also when you are not using it, and sees what they return. A tool that may write, send or spend never runs this way.",
+    "conversations": "Let this add-on write in your conversations",
+    "conversationsNote": "Only in conversations where you used one of its tools, in this web app or in a direct chat on your connection. Its messages are marked with its name. Your agent reads them as information, not as your instructions.",
+    "inbox": "Let this add-on send you notifications",
+    "inboxNote": "They appear in your LocalAI notifications, marked with its name, and on browsers where you turned notifications on. It cannot read your notifications.",
     "save": "Save",
     "stop": "Stop",
     "saved": "Saved.",
@@ -1490,5 +1554,12 @@
     "stale": "This review is no longer valid. Review the file again.",
     "strict": "Deployment policy requires a verified publisher.",
     "refused": "This file could not be verified."
+  },
+  "waiting": {
+    "title_one": "{{count}} change waits for your confirmation",
+    "title_other": "{{count}} changes wait for your confirmation",
+    "supporting": "A chat or an agent proposed these changes. Nothing has been changed yet: review each one and confirm or cancel it.",
+    "connection": "with {{name}}",
+    "expires": "expires {{time}}"
   }
 }

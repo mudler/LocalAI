@@ -91,6 +91,9 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 		xlog.Debug("Parameter Config", "config", modelConfig)
 		items := []schema.Item{}
+		// Each input is a separate backend call and tokenization, so usage is
+		// the sum of the counts.
+		promptTokens := 0
 
 		for i, s := range modelConfig.InputToken {
 			// get the model function to call for the result
@@ -99,13 +102,14 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 				return err
 			}
 
-			embeddings, err := embedFn()
+			embeddings, tokens, err := embedFn()
 			if err != nil {
 				if backend.IsEmbeddingPoolingCompatibilityError(err) {
 					return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 				}
 				return err
 			}
+			promptTokens += tokens
 			items = append(items, embeddingItem(embeddings, i, input.EncodingFormat))
 		}
 
@@ -116,13 +120,14 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 				return err
 			}
 
-			embeddings, err := embedFn()
+			embeddings, tokens, err := embedFn()
 			if err != nil {
 				if backend.IsEmbeddingPoolingCompatibilityError(err) {
 					return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 				}
 				return err
 			}
+			promptTokens += tokens
 			items = append(items, embeddingItem(embeddings, i, input.EncodingFormat))
 		}
 
@@ -135,18 +140,16 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			Data:    items,
 			Object:  "list",
 		}
+		if promptTokens > 0 {
+			resp.Usage = &schema.OpenAIUsage{PromptTokens: promptTokens, TotalTokens: promptTokens}
+		}
 
 		jsonResult, _ := json.Marshal(resp)
 		xlog.Debug("Response", "response", string(jsonResult))
 
-		// LocalAI's embeddings endpoint does not currently track per-call
-		// token counts (the gRPC Embedding RPC returns a vector, not a
-		// usage block), so we stamp with zeros. The point of stamping is
-		// that the billing pipeline still sees the request and emits the
-		// localai_billed_requests_total counter; without this the call
-		// would be silently dropped by the unrecorded-counter path. When
-		// embeddings learn to report usage, swap the zeros for real counts.
-		middleware.StampUsage(c, input.Model, 0, 0)
+		// Stamp the count, or zero. A zero stamp still records the request in
+		// localai_billed_requests_total; embeddings have no completion tokens.
+		middleware.StampUsage(c, input.Model, promptTokens, 0)
 
 		// Return the prediction in the response body
 		return c.JSON(200, resp)

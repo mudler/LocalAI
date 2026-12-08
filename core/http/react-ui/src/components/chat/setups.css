@@ -1,15 +1,22 @@
 /* Setups: the tabs on the composer, the status line and the Manage sheet.
    The menu rows and every control come from the kit and the Tools menu. */
-.setup-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+/* The tabs sit on the top edge of the composer card, as folder tabs: no gap,
+   and the active one has the card's surface and edge, so it reads as part of
+   the card. The row overlaps the card by its 1px edge to hide that edge under
+   the active tab. */
+.setup-tabs { position: relative; z-index: 1; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; margin-bottom: -1px; min-width: 0; }
+/* The card under the tabs has a square top-left corner, where the first tab starts. */
+.home-compose:has(> .setup-tabs) .home-cmd { border-top-left-radius: 0; }
 .setup-tab {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
   height: var(--ctl-h);
   max-width: 14rem;
+  min-width: 0;
   padding: 0 var(--sp-3);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-md) var(--r-md) 0 0;
   background: none;
   color: var(--color-text-secondary);
   font: inherit;
@@ -18,21 +25,17 @@
   cursor: pointer;
 }
 .setup-tab:hover:not(:disabled) { background: var(--dk-hover); color: var(--dk-text); }
-.setup-tab[aria-pressed="true"] { background: var(--dk-card); box-shadow: inset 0 0 0 1px var(--dk-edge); color: var(--dk-text); font-weight: 600; }
+.setup-tab[aria-pressed="true"] { background: var(--dk-card); box-shadow: inset 1px 0 0 var(--dk-edge), inset -1px 0 0 var(--dk-edge), inset 0 1px 0 var(--dk-edge); color: var(--dk-text); font-weight: 600; }
 .setup-tab:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
 .setup-tab:disabled { opacity: .6; cursor: default; }
 .setup-tab__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setup-tab__warn { color: var(--dk-warn-text); }
-.setup-tabs .home-chip { background: none; box-shadow: none; color: var(--color-text-secondary); }
+.setup-tabs .home-chip { align-self: center; background: none; box-shadow: none; color: var(--color-text-secondary); }
 .setup-tabs .home-chip:hover:not(:disabled) { background: var(--dk-hover); color: var(--dk-text); }
 @media (pointer: coarse) { .setup-tab { height: 44px; } }
 .setup-menu__foot { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--dk-edge); }
 
 .setup-line { flex-wrap: wrap; row-gap: var(--sp-1); }
-.setup-line__what { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
-.setup-line__what .home-dot { flex: none; }
-.setup-line__text { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
-.setup-line__name { color: var(--color-text-primary); font-weight: 500; }
 .setup-line__actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
 .setup-line__form { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .setup-line__form .dk-input { width: 14rem; max-width: 100%; }

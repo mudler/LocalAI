@@ -308,16 +308,6 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
 
         {/* Navigation */}
         <nav className="sidebar-nav">
-          {chatsInSidebar && (
-            <button
-              type="button" className="nav-item nav-item--link nav-new-chat" data-testid="sidebar-new-chat"
-              title={collapsed ? newChatLabel : undefined}
-              onClick={() => { navigate('/app'); onClose?.() }}
-            >
-              <Icon name="plus" className="nav-icon" aria-hidden="true" />
-              <span className="nav-label">{newChatLabel}</span>
-            </button>
-          )}
           {/* Top-level items */}
           {(() => {
             if (legacy) {
@@ -362,9 +352,9 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
             ))
           })()}
 
-          {/* Recent chats and All chats. */}
+          {/* Recent chats (with the New chat plus), and All chats. */}
           {chatsInSidebar && (
-            <SidebarChats onClose={onClose} collapsed={collapsed} />
+            <SidebarChats onClose={onClose} collapsed={collapsed} newChatLabel={newChatLabel} />
           )}
           {!collapsed && <NavLegend />}
 

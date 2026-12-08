@@ -254,3 +254,31 @@ var _ = Describe("Registry credential operations", func() {
 		Expect(status).To(Equal(http.StatusOK), "the places are free again")
 	})
 })
+
+var _ = Describe("fixed library readiness request", func() {
+	It("runs only on opt-in for the committed package and its present granted hosts", func() {
+		store := &fakeCredentials{held: []managedcreds.HostStatus{{Host: "approved.example", Present: true}, {Host: "removed.example", Present: true}}}
+		n := 0
+		c := credentialOps{store: store, probe: func(_ context.Context, id, key string, hosts []string) (json.RawMessage, error) {
+			n++
+			Expect(hosts).To(Equal([]string{"approved.example"}))
+			Expect(id).To(Equal("fixture"))
+			Expect(key).To(Equal("key"))
+			return json.RawMessage(`{"ready":false,"sources":[]}`), nil
+		}}
+		call := Call{AddonID: "fixture", Credential: CredentialScope{Key: "key", Hosts: []string{"approved.example", "empty.example"}}, Arguments: json.RawMessage(`{}`)}
+		b, err := c.status(context.Background(), call)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).NotTo(ContainSubstring("libraryReadiness"))
+		call.Arguments = json.RawMessage(`{"verifyLibrarySources":true}`)
+		call.Uncommitted = true
+		_, err = c.status(context.Background(), call)
+		Expect(err).To(MatchError(errNotCommitted))
+		Expect(n).To(BeZero())
+		call.Uncommitted = false
+		b, err = c.status(context.Background(), call)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(ContainSubstring(`"libraryReadiness":{"ready":false`))
+		Expect(n).To(Equal(1))
+	})
+})

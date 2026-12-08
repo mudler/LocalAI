@@ -106,5 +106,7 @@ func serverName(b []byte) (string, error) {
 			list = list[3+nl:]
 		}
 	}
-	return "", errNotHello
+	// A well-formed hello with no server name: a client that connects to an
+	// IP address sends none. sniMatches decides whether that is acceptable.
+	return "", nil
 }

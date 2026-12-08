@@ -6,12 +6,11 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
-	"crypto"
-	"encoding/hex"
+	"crypto/sha256"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/registry"
@@ -21,44 +20,13 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/tarball"
 	"github.com/mudler/LocalAI/pkg/addons/bundle"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/LocalAI/tests/addons/fixtures/signing"
-	"github.com/sigstore/sigstore-go/pkg/root"
 )
 
 // WriteTrust stores the fixture authority as a trusted_root.json file.
 func WriteTrust(path string, a *signing.Authority) error {
-	logs := func(in map[string]*root.TransparencyLog) (map[string]*root.TransparencyLog, error) {
-		for id, l := range in {
-			raw, err := hex.DecodeString(id)
-			if err != nil {
-				return nil, err
-			}
-			l.ID, l.HashFunc, l.SignatureHashFunc, l.BaseURL = raw, crypto.SHA256, crypto.SHA256, "https://log.invalid"
-			if l.ValidityPeriodStart.IsZero() {
-				l.ValidityPeriodStart = time.Now().Add(-time.Hour)
-			}
-		}
-		return in, nil
-	}
-	cas := a.FulcioCertificateAuthorities()
-	for _, c := range cas {
-		if ca, ok := c.(*root.FulcioCertificateAuthority); ok {
-			ca.URI, ca.ValidityPeriodStart = "https://ca.invalid", time.Now().Add(-time.Hour)
-		}
-	}
-	ct, err := logs(a.CTLogs())
-	if err != nil {
-		return err
-	}
-	rekor, err := logs(a.RekorLogs())
-	if err != nil {
-		return err
-	}
-	tr, err := root.NewTrustedRoot(root.TrustedRootMediaType01, cas, ct, nil, rekor)
-	if err != nil {
-		return err
-	}
-	raw, err := tr.MarshalJSON()
+	raw, err := a.TrustedRootJSON()
 	if err != nil {
 		return err
 	}
@@ -113,6 +81,32 @@ func Image(files map[string][]byte) (v1.Image, error) {
 
 // Write exports b to path as a signed linux/amd64 bundle.
 func Write(ctx context.Context, path string, b Bundle) error {
+	return write(ctx, b, func(d bundle.Descriptor, content bundle.OCIContent) error {
+		return writeSigned(ctx, path, b, d, content, d.Digest[7:])
+	})
+}
+
+// WritePublisherPair signs the same OCI layout twice with the same authority.
+// Only the first signature covers the repository statement.
+func WritePublisherPair(ctx context.Context, positive, negative, repo string, b Bundle) error {
+	return write(ctx, b, func(d bundle.Descriptor, content bundle.OCIContent) error {
+		d.Reference = "oci://" + repo + ":latest"
+		digest, err := v1.NewHash(d.Digest)
+		if err != nil {
+			return err
+		}
+		statement, err := cosignverify.RepositoryStatement(repo, digest)
+		if err != nil {
+			return err
+		}
+		if err = writeSigned(ctx, positive, b, d, content, fmt.Sprintf("%x", sha256.Sum256(statement))); err != nil {
+			return err
+		}
+		return writeSigned(ctx, negative, b, d, content, digest.Hex)
+	})
+}
+
+func write(ctx context.Context, b Bundle, export func(bundle.Descriptor, bundle.OCIContent) error) error {
 	img, err := Image(b.Files)
 	if err != nil {
 		return err
@@ -130,18 +124,22 @@ func Write(ctx context.Context, path string, b Bundle) error {
 	if err != nil {
 		return err
 	}
-	sig, err := b.Authority.BundleFor(digest.Hex, b.Signer, b.Issuer, b.SourceRepository)
-	if err != nil {
-		return err
-	}
 	library := b.Library
 	library.Issuer, library.Identity = b.Issuer, b.Signer
 	if b.IdentityRegex != "" {
 		library.Identity, library.IdentityRegex, library.SourceRepository = "", b.IdentityRegex, b.SourceRepository
 	}
+	return export(bundle.Descriptor{Format: bundle.Format, AddonID: b.AddonID, Version: b.Version, OS: "linux", Arch: "amd64",
+		Reference: "oci://" + ref.Name(), Digest: digest.String(), Library: library}, bundle.Remote(ref.Context()))
+}
+
+func writeSigned(ctx context.Context, path string, b Bundle, d bundle.Descriptor, content bundle.OCIContent, signedHex string) error {
+	sig, err := b.Authority.BundleFor(signedHex, b.Signer, b.Issuer, b.SourceRepository)
+	if err != nil {
+		return err
+	}
 	var out bytes.Buffer
-	if err = bundle.Write(ctx, &out, bundle.Descriptor{Format: bundle.Format, AddonID: b.AddonID, Version: b.Version, OS: "linux", Arch: "amd64",
-		Reference: "oci://" + ref.Name(), Digest: digest.String(), Library: library}, bundle.Remote(ref.Context()), sig); err != nil {
+	if err = bundle.Write(ctx, &out, d, content, sig); err != nil {
 		return err
 	}
 	return os.WriteFile(path, out.Bytes(), 0o600)

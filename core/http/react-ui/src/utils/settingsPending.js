@@ -110,7 +110,7 @@ export function runChecks(changes, initial, draft) {
       const entries = hostEntries(to)
       const allowPrivate = !!draft?.chats_egress_allow_private
       const bad = entries.find(e => { const r = checkHost(e, { allowPrivate }); return r.error && r.error !== 'duplicate' && r.error !== 'full' })
-      if (bad) checks.push({ level: 'error', text: `${field.label}: "${bad}" is not a valid host or whole-label pattern. Write host, *.domain or *, optionally with :port; no scheme or path.` })
+      if (bad) checks.push({ level: 'error', text: `${field.label}: "${bad}" is not a valid host, IP address, address range or whole-label pattern. Write host, 203.0.113.7, 203.0.113.0/24, *.domain or *, optionally with :port; no scheme or path.` })
       else if (entries.length > MAX_ALLOWED_HOSTS) checks.push({ level: 'error', text: `${field.label}: at most ${MAX_ALLOWED_HOSTS} hosts.` })
       else checks.push({ level: 'ok', text: `${field.label}: ${entries.length} ${entries.length === 1 ? 'host' : 'hosts'}.` })
     }

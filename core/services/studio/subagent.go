@@ -263,7 +263,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	// The deferred tools are gated like the typed ones (the action policy of
 	// an unattended run), then hidden behind the three tool-search tools. The
 	// connector tools were gated in scopedHostTools.
-	deferred := slices.Concat(s.gateBuiltinActs(ctx, rec, aDeferred), connDeferred, addonDeferred)
+	deferred := slices.Concat(s.gateBuiltinActs(ctx, rec, aDeferred), s.tallyTools(rec, slices.Concat(connDeferred, addonDeferred)))
 	if len(connDeferred) > 0 {
 		aDeferredGroups = append(slices.Clone(aDeferredGroups), toolSearchConnectors)
 	}

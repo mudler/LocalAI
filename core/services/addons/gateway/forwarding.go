@@ -51,8 +51,8 @@ type ForwardedRequest struct {
 	Connection string `json:"connection,omitempty"`
 	// HumanSurface says the receiving frontend found the request to come from
 	// the administrator's own browser tab (see WithHumanSurface). It is
-	// covered by the signature and the owner honors it only for a host access
-	// call. Omitted when false, so other requests sign as before.
+	// covered by the signature and honored only for host access and publisher
+	// management calls. Omitted when false, so other requests sign as before.
 	HumanSurface bool `json:"humanSurface,omitempty"`
 	// ChatTurn says the call ran inside a chat turn on the frontend (see
 	// WithChatTurn). It is covered by the signature, and the owner restores
@@ -97,9 +97,10 @@ func (m *ForwardedRequest) Sign(key ed25519.PrivateKey) {
 // audience at each owner startup before accepting envelopes. An audience must
 // never be reused across verifier instances.
 type ForwardVerifier struct {
-	OwnerID    string
-	Keys       map[string]ed25519.PublicKey
-	Revalidate func(context.Context, contract.Actor) error
+	OwnerID        string
+	Keys           map[string]ed25519.PublicKey
+	PublisherAdmin func(context.Context, contract.Actor) error
+	Revalidate     func(context.Context, contract.Actor) error
 	// Account is the account check of a forwarded sharing call of a kind
 	// that is not an add-on. Without it such a call is checked with
 	// Revalidate, the add-ons feature included.
@@ -136,6 +137,11 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 	check := v.Revalidate
 	if v.Account != nil && forwardedSharing(message.Body) {
 		check = v.Account
+	}
+	// Publisher management retains the named credential even on a host whose
+	// other add-on actions use the synthetic local owner.
+	if v.PublisherAdmin != nil && forwardedPublisher(message.Body) {
+		check = v.PublisherAdmin
 	}
 	if err := ClassifyCheck(check(ctx, a)); err != nil {
 		return contract.Actor{}, err
@@ -174,8 +180,9 @@ func forwardedSharing(body []byte) bool {
 
 // VerifierConfig is copied at bootstrap; request callers cannot choose an audience.
 type VerifierConfig struct {
-	Keys       map[string]ed25519.PublicKey
-	Revalidate func(context.Context, contract.Actor) error
+	Keys           map[string]ed25519.PublicKey
+	PublisherAdmin func(context.Context, contract.Actor) error
+	Revalidate     func(context.Context, contract.Actor) error
 	// Account is the account check of the sharing calls, see
 	// ForwardVerifier.Account.
 	Account func(context.Context, contract.Actor) error
@@ -189,7 +196,7 @@ func NewForwardVerifier(c VerifierConfig) (*ForwardVerifier, error) {
 	if _, err := rand.Read(seed[:]); err != nil {
 		return nil, err
 	}
-	v := &ForwardVerifier{OwnerID: hex.EncodeToString(seed[:]), Keys: make(map[string]ed25519.PublicKey), Revalidate: c.Revalidate, Account: c.Account}
+	v := &ForwardVerifier{OwnerID: hex.EncodeToString(seed[:]), Keys: make(map[string]ed25519.PublicKey), Revalidate: c.Revalidate, Account: c.Account, PublisherAdmin: c.PublisherAdmin}
 	for id, key := range c.Keys {
 		if id == "" || len(key) != ed25519.PublicKeySize {
 			return nil, ErrForbidden

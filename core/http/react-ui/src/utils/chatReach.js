@@ -55,7 +55,14 @@ const backendWords = (r, t) => r.detail || t('privacy.reason.autoBackend')
 // { kind: 'model' | 'builtin' | 'mcp' | 'link', label, group?, mcpKey?, to? };
 // the page decides what each kind does. t is the translation function of the
 // chat namespace.
-export function reasonView(r, t, { isAdmin = false } = {}) {
+export function reasonView(r, t, options = {}) {
+  const view = viewOf(r, t, options)
+  // A switch that the chat cannot change (a project or an agent holds it)
+  // gets no action.
+  return r?.locked && (view.action?.kind === 'builtin' || view.action?.kind === 'mcp') ? { ...view, action: null } : view
+}
+
+function viewOf(r, t, { isAdmin = false } = {}) {
   const code = r?.code || ''
   const mark = reasonMark(r)
   const key = `${code}:${r?.subject || ''}:${r?.via || ''}:${r?.group || ''}`

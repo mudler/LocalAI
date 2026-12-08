@@ -701,7 +701,7 @@ with an add-on already there. Name the file with `--addon-preinstall` or
 |---|---|
 | `trustedRoot` | Required. A Sigstore trusted root file, at most 1 MiB. Signatures are verified against it, offline. |
 | `id`, `bundle` | The add-on and the absolute path of its signed bundle. At most 32 add-ons, each listed once. |
-| `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and `identity` are required. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this `issuer` and `identity`, whatever the bundle states. |
+| `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and either an exact `identity` or an anchored `identityRegex` are required. A pattern requires `sourceRepository` (an exact HTTPS caller repository); an exact identity can also pin the caller. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this deployment signer policy, whatever the bundle states. |
 | `required` | Optional. `true` stops anyone from turning off, removing or purging the add-on. See [Required add-ons](#required-add-ons). |
 | `credentialHosts` | Optional. The registry hosts for which the add-on may set a credential with `credentials.set`, when the policy file grants that operation. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
 

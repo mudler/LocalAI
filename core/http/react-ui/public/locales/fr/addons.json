@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La vérification de l’éditeur est indisponible.",
+      "publisher_repository_scope": "Le dépôt ne figure pas dans la liste de cet éditeur.",
+      "publisher_source_pin": "La signature ne respecte pas la politique de signature de la source.",
+      "publisher_missing_transparency": "Preuve de transparence manquante.",
+      "publisher_repository_binding": "La signature n’atteste aucun dépôt OCI pour ce fichier.",
+      "publisher_unrecognized": "Éditeur non reconnu.",
+      "publisher_signer_mismatch": "La signature ne correspond pas à l’émetteur ou à l’identité de l’éditeur.",
+      "publisher_digest_mismatch": "Le sujet signé ne correspond pas au dépôt et à l’empreinte du fichier.",
+      "publisher_invalid_evidence": "Signature ou preuve de vérification non valide."
+    },
+    "title": "Éditeurs de confiance",
+    "open": "Ajouter un éditeur de confiance",
+    "label": "Nom affiché",
+    "root": "Fichier public de racine de confiance Sigstore",
+    "fingerprint": "Empreinte SHA-256",
+    "issuer": "Émetteur OIDC exact",
+    "identity": "Identité exacte du signataire du certificat",
+    "repositories": "Dépôts OCI exacts (un par ligne)",
+    "independent": "Obtenez l’empreinte auprès de l’éditeur par un canal authentifié indépendant, et non avec le fichier.",
+    "expected": "Empreinte attendue",
+    "mismatch": "L’empreinte ne correspond pas. Vérifiez-la auprès de l’éditeur.",
+    "review": "Examiner l’éditeur",
+    "add": "Ajouter l’éditeur",
+    "success": "Éditeur ajouté pour ces dépôts.",
+    "remove": "Retirer l’éditeur",
+    "withdraw": "Cet éditeur ne sera plus approuvé pour ces dépôts. Les extensions installées seront conservées.",
+    "previewFailed": "Examen impossible. Vérifiez le fichier de racine et les dépôts.",
+    "saveFailed": "Impossible d’enregistrer l’éditeur.",
+    "listFailed": "Impossible de charger les éditeurs de confiance.",
+    "removeFailed": "Impossible de retirer l’éditeur.",
+    "stale": "La politique des éditeurs a changé. Vérifiez-la à nouveau."
+  },
   "actions": {
     "blocked": "Une action précédente sur ce module n'est pas encore confirmée. Vérifiez son état ou ignorez-la d'abord.",
     "checkStatus": "Vérifier l'état",
@@ -404,6 +438,7 @@
     "issuer": "Émetteur du signataire",
     "library": "Bibliothèque",
     "mode": {
+      "publisher": "Signature et empreinte vérifiées avec l’éditeur approuvé pour ce dépôt",
       "digest": "Empreinte vérifiée",
       "signed": "Signé et empreinte vérifiée"
     },
@@ -1078,6 +1113,8 @@
     "failedTitle": "L’installation de {{name}} à partir d’un fichier a échoué",
     "failedHint": "Le fichier est conservé une heure. Choisissez Réessayer pour l’utiliser à nouveau.",
     "signed": {
+      "sourcesTitle": "Sources de bibliothèque demandées",
+      "sourcesApprove": "Enregistrer toutes les sources de la liste avec ces règles relatives aux signataires",
       "title": "Fichier signé",
       "signer": "Signataire",
       "issuer": "Identifié via",
@@ -1307,7 +1344,8 @@
       "state": {
         "update": "Mise à jour disponible",
         "blocked": "Mise à jour bloquée",
-        "needsReenable": "Désactivé"
+        "needsReenable": "Désactivé",
+        "needsSetup": "À configurer"
       },
       "reenableTitle": "Ce plugin exécute désormais du code dans le bac à sable de vos chats",
       "reenableBody": "Une mise à jour y a ajouté du code. Il reste donc désactivé dans vos chats jusqu'à ce que vous le réactiviez.",
@@ -1320,7 +1358,10 @@
       "removed": "{{name}} supprimé.",
       "rollbackTitle": "Revenir à la version précédente de {{name}} ?",
       "rollbackBody": "La version installée avant celle-ci est rétablie. Les chats l'utilisent à partir de leur prochain message.",
-      "rolledBack": "{{name}} est revenu à la version précédente."
+      "rolledBack": "{{name}} est revenu à la version précédente.",
+      "setupTitle": "Ce plugin a besoin de vos réglages",
+      "setupBody": "Ses connecteurs restent désactivés tant que vous ne les avez pas remplis.",
+      "setup": "Configurer"
     },
     "details": {
       "loadFailed": "Impossible de charger ce plugin."
@@ -1334,8 +1375,13 @@
       "unset": "Non défini",
       "save": "Enregistrer",
       "saved": "Enregistré.",
-      "secretTitle": "Les paramètres secrets arrivent dans une version ultérieure",
-      "secretBody": "LocalAI ne peut pas encore les stocker : {{names}}. Les parties du plugin qui en ont besoin sont ignorées."
+      "needsSetup": "Ce plugin a besoin de vos réglages avant de pouvoir se connecter.",
+      "secretKept": "Enregistré. Laissez vide pour le conserver.",
+      "secretSet": "Enregistré",
+      "secretClear": "Supprimer",
+      "reenter": "Saisissez-le à nouveau pour l’envoyer aux adresses ci-dessous.",
+      "addresses": "Se connecte à",
+      "sends": "Envoie : {{names}}"
     },
     "update": {
       "title": "Mettre à jour {{name}}",
@@ -1420,7 +1466,9 @@
       "limit_reached": "La limite de marketplaces ou d'installations est atteinte.",
       "fetch_failed": "LocalAI n'a pas pu lire le plugin ou la marketplace. Le journal du serveur indique la cause.",
       "plugins_unavailable": "Les plugins ne sont pas disponibles sur ce serveur.",
-      "rate_limited": "Trop de vérifications de plugins en ce moment. Patientez un instant et réessayez."
+      "rate_limited": "Trop de vérifications de plugins en ce moment. Patientez un instant et réessayez.",
+      "confirm_address": "L'adresse a changé. Vérifiez-la et enregistrez de nouveau.",
+      "secret_again": "Saisissez de nouveau le secret pour la nouvelle adresse."
     },
     "job": {
       "installed": "{{name}} est installé.",
@@ -1440,22 +1488,38 @@
   "delegation": {
     "title": "Vos choix pour ce module",
     "intro": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il ne voit que les noms, et vous pouvez l'arrêter à tout moment.",
+    "introAgent": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il voit les noms de ce que vous choisissez et les noms des outils que vous cochez, avec leur provenance, et vous pouvez l'arrêter à tout moment.",
+    "namesHidden": "Il ne voit pas encore les noms des outils cochés. Enregistrez pour l'autoriser.",
     "connection": "Connexion sur laquelle il peut vous écrire",
     "model": "Modèle qu'il peut utiliser pour vous",
     "none": "Aucun",
     "noConnections": "Vous n'avez pas encore de connexion. Ajoutez-en une dans Discussions > Connexions.",
     "modelNote": "Ses appels comptent dans votre usage et votre quota.",
     "agent": "Agent qu'il peut exécuter pour vous",
+    "agentNumbered": "Agent {{number}} qu'il peut exécuter pour vous",
+    "agentToolsOf": "Agent dont il peut utiliser les outils",
+    "agentToolsOfNumbered": "Agent {{number}} dont il peut utiliser les outils",
+    "addAgent": "Ajouter un autre agent",
+    "removeAgent": "Retirer cet agent",
     "agentTools": "Outils qu'il peut utiliser pendant ces exécutions",
     "agentToolsNote": "Seuls les outils cochés s'exécutent. Les outils qui ne font que lire sont cochés d'office ; un outil qui peut écrire, envoyer ou dépenser reste désactivé tant que vous ne le cochez pas. Un outil ajouté plus tard à l'agent reste désactivé tant que vous ne le cochez pas ici.",
     "toolWrites": "peut écrire ou agir",
     "noTools": "Cet agent n'a aucun outil.",
     "noAgents": "Vous n'avez pas encore d'agent enregistré. Créez-en un dans Agents.",
     "agentGone": "L'agent choisi n'existe plus, ses exécutions sont donc refusées. Choisissez-en un autre ou aucun.",
+    "agentUnavailable": "Les outils de cet agent ne peuvent pas être lus pour le moment, par exemple parce que son dossier a été supprimé. Votre choix pour lui est conservé. Réparez l’agent ou retirez-le ici.",
+    "agentUnreadable": "Les outils de cet agent ne peuvent pas être lus pour le moment, par exemple parce que son dossier a été supprimé. Réparez l’agent avant de le choisir.",
+    "oneAgentOnly": "Cette version du module ne peut utiliser qu’un seul agent, ses exécutions sont donc refusées. Retirez les autres et enregistrez.",
     "reconfirm": "Quelque chose a changé depuis votre choix : les outils de l'agent ou ce qu'il a le droit de faire. Ses exécutions ne gardent que ce que vous avez confirmé. Vérifiez les outils et enregistrez à nouveau.",
     "toolsChanged": "Ces outils ont changé et sont désactivés :",
     "stale": "L'agent a changé pendant que cette page était ouverte : ses outils ou ce qu'il a le droit de faire. Rien n'a été enregistré. Vérifiez les outils et enregistrez à nouveau.",
     "agentNote": "Il s'exécute en votre nom, avec le modèle et les instructions de l'agent. Ses exécutions comptent dans votre usage et votre quota et apparaissent dans l'historique de l'agent, où vous pouvez les arrêter.",
+    "toolCalls": "Le laisser lire avec les outils cochés",
+    "toolCallsNote": "Il exécute lui-même les outils cochés qui ne font que lire, sans l'agent ni modèle, même quand vous ne l'utilisez pas, et voit leurs résultats. Un outil qui peut écrire, envoyer ou dépenser ne s'exécute jamais ainsi.",
+    "conversations": "Autoriser cette extension à écrire dans vos conversations",
+    "conversationsNote": "Uniquement dans les conversations où vous avez utilisé l'un de ses outils, dans cette application web ou dans une discussion directe de votre connexion. Ses messages portent son nom. Votre agent les lit comme une information, pas comme vos instructions.",
+    "inbox": "Autoriser cette extension à vous envoyer des notifications",
+    "inboxNote": "Elles apparaissent dans vos notifications LocalAI, marquées de son nom, et dans les navigateurs où vous avez activé les notifications. Elle ne peut pas lire vos notifications.",
     "save": "Enregistrer",
     "stop": "Arrêter",
     "saved": "Enregistré.",
@@ -1495,5 +1559,12 @@
     "stale": "Cette vérification n’est plus valide. Examinez à nouveau le fichier.",
     "strict": "La politique de déploiement exige un éditeur vérifié.",
     "refused": "Ce fichier n’a pas pu être vérifié."
+  },
+  "waiting": {
+    "title_one": "{{count}} modification attend votre confirmation",
+    "title_other": "{{count}} modifications attendent votre confirmation",
+    "supporting": "Un chat ou un agent a proposé ces modifications. Rien n’a encore été modifié : vérifiez chacune puis confirmez-la ou annulez-la.",
+    "connection": "avec {{name}}",
+    "expires": "expire à {{time}}"
   }
 }

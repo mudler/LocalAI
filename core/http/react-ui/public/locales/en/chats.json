@@ -337,7 +337,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, unread",
     "arrived": "New notification: {{title}}",
@@ -1307,7 +1308,7 @@
       "rowOff": "Off: the administrator has not allowed network access.",
       "runner": "the add-on that runs commands"
     },
-    "allowedHostsOff": "They apply when the network is on.",
+    "allowedHostsOff": "They are allowed without asking, unless you switch the network to Off for this chat.",
     "allowedHostsNote": "Custom domains added by your administrator: {{count}}.",
     "customDomains": "Custom reaches the package registries and these domains, set by your administrator:",
     "denyDestination": "Block {{host}} in this chat",

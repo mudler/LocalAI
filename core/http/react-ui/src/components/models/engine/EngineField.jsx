@@ -17,6 +17,9 @@ function defaultLabel(t, item) {
   // A caller that has the default in translated words (a default that
   // depends on other settings) passes it as defaultText.
   if (item.defaultText) return t('engineSettings.defaultIs', { value: item.defaultText })
+  // A default that is words, not a value, with its own translation.
+  const words = t(`engineSettings.defaultTexts.${item.id.replace(/\./g, '_')}`, { defaultValue: '' })
+  if (words) return t('engineSettings.defaultIs', { value: words })
   const d = item.default
   if (d === undefined || d === null || d === '') return t('engineSettings.default')
   if (d === true || d === 'true') return t('engineSettings.defaultIs', { value: t('engineSettings.on') })

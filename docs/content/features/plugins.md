@@ -91,7 +91,7 @@ Plugin text is data from its author: skills and commands go into the prompt like
 The **Plugins** tab of the Add-ons page shows to everyone who has the `plugins` feature. It has three views.
 
 - **Browse** lists the plugins of the active marketplaces as cards, with a search, a marketplace filter, a category filter and **Hide code plugins**. A card shows what the plugin adds once that is known: the number of skills, commands, agents and hooks, and **Connects to `<host>`** for each remote MCP server. A plugin that runs code shows **Runs code** and **Needs an isolated sandbox**: its code runs only in the isolated sandbox of a chat, which an installed add-on that runs code provides. Whether a plugin runs code comes from an install of it, else from the last review of it by anyone (which also gives what it adds), else, for the curated marketplace only, from its `runsCode` claim, which the card marks **Per the curated list**. With none of these the card says **Not checked yet**. The review of the version to install always decides. A user sees **Install** on a plugin that is not known to run code; a plugin that runs code says that an administrator can install it.
-- **Installed** lists the installs for everyone and your own, each with your switch, **Update** when a newer version waits, and a menu with **Details**, **Settings**, **Roll back** and **Remove**. Details list the components, the components that are not supported with the reason, and the code files as text. Settings edit the plugin's settings that are not secret; secret settings come in a later version. An install whose update added code shows "This plugin now runs code in your chats' sandbox" and stays off until you press **Turn on again**.
+- **Installed** lists the installs for everyone and your own, each with your switch, **Update** when a newer version waits, and a menu with **Details**, **Settings**, **Roll back** and **Remove**. Details list the components, the components that are not supported with the reason, and the code files as text. Settings edit your [settings of the plugin](#plugin-settings-userconfig). An install whose update added code shows "This plugin now runs code in your chats' sandbox" and stays off until you press **Turn on again**.
 - **Marketplaces** lists the marketplaces with their state and when each was read. Administrators add, refresh, turn off and remove them.
 
 **Install** opens a review. LocalAI fetches the plugin and checks it, then shows "Community plugin, not signed", the version, the commit and the size, what it adds and, for a plugin that runs code, the full text of each code file. The plugin ID and the content digest are under **Package details**. Such a plugin needs a tick that you read the code and accept that it runs in the Sandbox, and it is installed for everyone. An administrator chooses **Everyone** or **Only me** for a plugin that runs no code. The install runs in the background. An administrator follows it on the operations list. A user, who cannot see that list, gets a message on the Plugins tab when the install shows in the Installed list. When it fails or is cancelled, or the wait runs out, the notifications say how it ended. The person who started an install or an update always gets a notification of its end.
@@ -113,6 +113,59 @@ A chat keeps the plugins it switched off (`plugins_off`, install IDs, at most 20
 | Skills | The plugin layer of the chat's skills, named `<plugin>:<skill>`. See [Skills]({{% relref "/features/chats-and-agents/chats-skills#skills" %}}). |
 | Commands | `/<plugin>:<command> <arguments>`. See [Run a plugin command]({{% relref "/features/chats-and-agents/chats-skills#run-a-plugin-command" %}}). A command that runs a shell command needs a later version. |
 | MCP servers (`http`, `sse`) | One connector per server and user, owned by the plugin. See [Connectors of a plugin]({{% relref "/features/chat-apps/mcp-servers#connectors-of-a-plugin" %}}). A `ws` server is not supported; a `stdio` server comes in a later version. |
+
+## Plugin settings (userConfig)
+
+A plugin can declare values that each person gives, such as a server address and a token, in the `userConfig` object of its `plugin.json`:
+
+```json
+{
+  "userConfig": {
+    "address": { "type": "string", "title": "Server address", "description": "For example https://mcp.example.com", "required": true },
+    "token": { "type": "string", "title": "API token", "description": "A token of that server", "required": true, "sensitive": true }
+  }
+}
+```
+
+and use them in a remote MCP server:
+
+```json
+{
+  "mcpServers": {
+    "api": {
+      "type": "http",
+      "url": "${user_config.address}/mcp",
+      "headers": { "Authorization": "Bearer ${user_config.token}" }
+    }
+  }
+}
+```
+
+The web UI asks for the values when you turn such a plugin on, or after you install it for yourself. While a value is missing, the plugin shows **Needs setup** and the servers that need it have no connector. Its skills stay available.
+
+The values are yours. Each person gives their own, also for an install for everyone, and no other account reads them through LocalAI, an administrator's included. An install for everyone that replaces your own install does not take your values over.
+
+Where `${user_config.KEY}` is replaced:
+
+| Place | Plain value | Sensitive value |
+|---|---|---|
+| Header values of an `http` or `sse` server | yes | yes |
+| URL of an `http` or `sse` server | yes | no: a server that does this gets no connector |
+| Skill and command text | yes | no: the text shows `[sensitive option KEY]` |
+
+An optional setting that you leave empty removes the header that uses it.
+
+### Addresses
+
+Under the fields, the form shows the address that each server connects to with your values, and the sensitive settings it sends there. Save stores only the values for the addresses on screen. The same rules as for your own connectors apply: `http` or `https`, no user name in the address, and no private address unless an administrator allows it (`mcp_connectors_allow_private`).
+
+A sensitive value that you saved goes to a scheme, host or port only if you typed it for that one. When you change the address, type the token again. When an update of the plugin moves a server to another host, or makes a server ask for a sensitive value that it did not get before, the server stops, the plugin shows **Needs setup**, and you check the address and type the token again. Another path on the same scheme, host and port does not need this.
+
+### Secrets
+
+Sensitive values are sealed with the same key as the headers of your connectors. The API never returns them: it lists the names that are set. LocalAI also removes them from connection errors and from what the plugin's server sends back to a chat. The server that you gave the value to has it, so give each plugin a token with only the rights it needs.
+
+To replace a token, type the new one and save; the connector reconnects with it. To remove it, press **Remove** next to the field. Turning the plugin off keeps your values; removing the plugin deletes them. If the sealing key of the server changes, the values cannot be read and the plugin asks for them again.
 
 ## REST API
 
@@ -137,7 +190,7 @@ All routes are under `/api/plugins` and need the `plugins` feature, which is on 
 | `POST /api/plugins/installs/{id}/update` | owner or administrator | `{"token": "...", "approved_files": [...]}`. Answers `202` with `jobID`. |
 | `POST /api/plugins/installs/{id}/rollback` | owner or administrator | Sets the previous version again. |
 | `DELETE /api/plugins/installs/{id}` | owner or administrator | Removes the install and the switches of its users. |
-| `GET /api/plugins/installs/{id}/me` | user | The caller's switch and settings. |
+| `GET /api/plugins/installs/{id}/me` | user | The caller's switch, plain settings, the names of the secrets that are set, `needsSetup`, and the address of each server that uses a setting. |
 | `PUT /api/plugins/installs/{id}/me` | user | `{"enabled": true, "reenable": false, "config": {...}}`. |
 | `PUT /api/chats/{id}/plugins` | user | `{"off": ["<install ID>"]}`: the installs switched off in one chat, at most 200. |
 
@@ -145,7 +198,17 @@ A preview token works once, for 15 minutes, and only for the caller who made the
 
 The install or the update of a plugin that runs code needs the administrator's own browser session. The request must be a same-origin request of the web UI, without an API key, and carry the header `X-LocalAI-Confirm` with the plugin ID (install) or the install ID (update and rollback). A request with an API key or from an MCP client gets `403` with the type `not_human_surface`.
 
-An install for everyone starts off for each user. A user turns it on with `PUT /api/plugins/installs/{id}/me`. When an update adds code, the install stops for each user and the request to turn it on again answers `409 needs_reenable` until it sends `"reenable": true`. Secret settings of a plugin are not supported yet (`422`).
+An install for everyone starts off for each user. A user turns it on with `PUT /api/plugins/installs/{id}/me`. When an update adds code, the install stops for each user and the request to turn it on again answers `409 needs_reenable` until it sends `"reenable": true`. The same request keeps the [settings](#plugin-settings-userconfig): `config` replaces the plain values, and `secrets` sets sensitive ones (`""` removes one, a key left out stays). Send `"dryRun": true` to see the addresses without storing anything, then repeat them in `addresses`:
+
+```bash
+curl -X PUT http://localhost:8080/api/plugins/installs/$ID/me -H 'Content-Type: application/json' -d '{
+  "config": {"address": "https://mcp.example.com"},
+  "secrets": {"token": "..."},
+  "addresses": {"api": "https://mcp.example.com/mcp"}
+}'
+```
+
+An address with a new scheme or host, or a server that asks for another secret, that is not in `addresses` answers `409 confirm_address`. A saved secret that would go there without being sent again answers `409 secret_again`.
 
 Errors use the usual error body; `error.type` says why:
 
@@ -163,7 +226,7 @@ Errors use the usual error body; `error.type` says why:
 | 409 | `instance_installed` | The plugin is installed for everyone; `error.param` is that install. |
 | 409 | `no_update` | The install is at the latest version. |
 | 409 | `needs_reenable` | The install now runs code; send `"reenable": true`. |
-| 422 | `unsupported` | A source type that LocalAI does not fetch, or a secret setting. |
+| 422 | `unsupported` | A source type that LocalAI does not fetch, or a secret setting on a server that cannot keep secrets. |
 | 422 | `content_refused` | A file of the plugin failed the checks. |
 | 422 | `limit_reached` | Too many marketplaces or installs. |
 | 429 | `rate_limited` | Too many reviews: a user may inspect 6 plugins in a row, then one more every 10 seconds, and one frontend runs at most 4 inspects at once. Administrators have only the second limit. |

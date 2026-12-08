@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "La verificación del publicador no está disponible.",
+      "publisher_repository_scope": "El repositorio no figura en la lista de este publicador.",
+      "publisher_source_pin": "La firma no cumple la política de firmantes del origen.",
+      "publisher_missing_transparency": "Faltan pruebas de transparencia.",
+      "publisher_repository_binding": "La firma no acredita un repositorio OCI para este archivo.",
+      "publisher_unrecognized": "Publicador no reconocido.",
+      "publisher_signer_mismatch": "La firma no coincide con el emisor o la identidad del publicador.",
+      "publisher_digest_mismatch": "El sujeto firmado no coincide con el repositorio y el resumen del archivo.",
+      "publisher_invalid_evidence": "Firma o pruebas de verificación no válidas."
+    },
+    "title": "Publicadores de confianza",
+    "open": "Añadir publicador de confianza",
+    "label": "Nombre visible",
+    "root": "Archivo público de raíz de confianza de Sigstore",
+    "fingerprint": "Huella SHA-256",
+    "issuer": "Emisor OIDC exacto",
+    "identity": "Identidad exacta del firmante del certificado",
+    "repositories": "Repositorios OCI exactos (uno por línea)",
+    "independent": "Obtenga la huella del publicador por un canal autenticado independiente, no junto al archivo.",
+    "expected": "Huella esperada",
+    "mismatch": "La huella no coincide. Compruébela con el publicador.",
+    "review": "Revisar publicador",
+    "add": "Añadir publicador",
+    "success": "Publicador añadido para estos repositorios.",
+    "remove": "Eliminar publicador",
+    "withdraw": "Se retirará la confianza futura para estos repositorios. No se desinstalarán los complementos.",
+    "previewFailed": "No se pudo revisar el publicador. Compruebe el archivo raíz y los repositorios.",
+    "saveFailed": "No se pudo guardar el publicador.",
+    "listFailed": "No se pudieron cargar los publicadores de confianza.",
+    "removeFailed": "No se pudo eliminar el publicador.",
+    "stale": "La política de publicadores ha cambiado. Revísela de nuevo."
+  },
   "actions": {
     "blocked": "Una acción anterior sobre este complemento aún no está confirmada. Comprueba su estado o descártala primero.",
     "checkStatus": "Comprobar estado",
@@ -400,6 +434,7 @@
     "issuer": "Emisor de la firma",
     "library": "Biblioteca",
     "mode": {
+      "publisher": "Firma y resumen verificados con el publicador de confianza de este repositorio",
       "digest": "Digest comprobado",
       "signed": "Firmado y digest comprobado"
     },
@@ -1074,6 +1109,8 @@
     "failedTitle": "Falló la instalación de {{name}} desde un archivo",
     "failedHint": "El archivo se conserva una hora. Elija Reintentar para usarlo de nuevo.",
     "signed": {
+      "sourcesTitle": "Fuentes de biblioteca solicitadas",
+      "sourcesApprove": "Registrar todas las fuentes de la lista con estas políticas de firmantes",
       "title": "Archivo firmado",
       "signer": "Firmante",
       "issuer": "Identificado mediante",
@@ -1303,7 +1340,8 @@
       "state": {
         "update": "Actualización disponible",
         "blocked": "Actualización bloqueada",
-        "needsReenable": "Desactivado"
+        "needsReenable": "Desactivado",
+        "needsSetup": "Requiere configuración"
       },
       "reenableTitle": "Este plugin ahora ejecuta código en el sandbox de sus chats",
       "reenableBody": "Una actualización le añadió código, así que está desactivado en sus chats hasta que lo vuelva a activar.",
@@ -1316,7 +1354,10 @@
       "removed": "{{name}} eliminado.",
       "rollbackTitle": "¿Revertir {{name}}?",
       "rollbackBody": "Vuelve la versión instalada antes de esta. Los chats la usan desde su próximo mensaje.",
-      "rolledBack": "{{name}} revertido."
+      "rolledBack": "{{name}} revertido.",
+      "setupTitle": "Este plugin necesita tu configuración",
+      "setupBody": "Sus conectores siguen apagados hasta que la completes.",
+      "setup": "Configurar"
     },
     "details": {
       "loadFailed": "No se pudo cargar este plugin."
@@ -1330,8 +1371,13 @@
       "unset": "Sin definir",
       "save": "Guardar",
       "saved": "Guardado.",
-      "secretTitle": "Los ajustes secretos llegarán en una versión posterior",
-      "secretBody": "LocalAI aún no puede guardar estos: {{names}}. Las partes del plugin que los necesitan se omiten."
+      "needsSetup": "Este plugin necesita tu configuración antes de poder conectarse.",
+      "secretKept": "Guardado. Déjalo vacío para conservarlo.",
+      "secretSet": "Guardado",
+      "secretClear": "Quitar",
+      "reenter": "Vuelve a escribirlo para enviarlo a las direcciones de abajo.",
+      "addresses": "Se conecta a",
+      "sends": "Envía: {{names}}"
     },
     "update": {
       "title": "Actualizar {{name}}",
@@ -1416,7 +1462,9 @@
       "limit_reached": "Se alcanzó el límite de marketplaces o instalaciones.",
       "fetch_failed": "LocalAI no pudo leer el plugin o el marketplace. El registro del servidor indica la causa.",
       "plugins_unavailable": "Los plugins no están disponibles en este servidor.",
-      "rate_limited": "Demasiadas revisiones de plugins ahora mismo. Espera un momento y vuelve a intentarlo."
+      "rate_limited": "Demasiadas revisiones de plugins ahora mismo. Espera un momento y vuelve a intentarlo.",
+      "confirm_address": "La dirección cambió. Revísala y guarda de nuevo.",
+      "secret_again": "Escribe de nuevo el secreto para la nueva dirección."
     },
     "job": {
       "installed": "{{name}} está instalado.",
@@ -1436,22 +1484,38 @@
   "delegation": {
     "title": "Tus elecciones para este complemento",
     "intro": "Este complemento pide actuar por ti cuando no lo usas. Elige qué puede usar. Solo ve los nombres, y puedes detenerlo en cualquier momento.",
+    "introAgent": "Este complemento pide actuar por ti cuando no lo estás usando. Elige lo que puede usar. Ve los nombres de lo que eliges y los nombres de las herramientas que marcas, con su procedencia, y puedes detenerlo en cualquier momento.",
+    "namesHidden": "Todavía no ve los nombres de las herramientas marcadas. Guarda para permitirlo.",
     "connection": "Conexión por la que puede escribirte",
     "model": "Modelo que puede usar por ti",
     "none": "Ninguno",
     "noConnections": "Aún no tienes conexiones. Añade una en Chats > Conexiones.",
     "modelNote": "Sus llamadas cuentan para tu uso y tu cuota.",
     "agent": "Agente que puede ejecutar por ti",
+    "agentNumbered": "Agente {{number}} que puede ejecutar por ti",
+    "agentToolsOf": "Agente cuyas herramientas puede usar",
+    "agentToolsOfNumbered": "Agente {{number}} cuyas herramientas puede usar",
+    "addAgent": "Añadir otro agente",
+    "removeAgent": "Quitar este agente",
     "agentTools": "Herramientas que puede usar en estas ejecuciones",
     "agentToolsNote": "Solo se ejecutan las herramientas que marques. Las que solo leen empiezan marcadas; una herramienta que puede escribir, enviar o gastar queda desactivada hasta que la marques. Una herramienta que añadas al agente después queda desactivada hasta que la marques aquí.",
     "toolWrites": "puede escribir o actuar",
     "noTools": "Este agente no tiene herramientas.",
     "noAgents": "Aún no tienes agentes guardados. Crea uno en Agentes.",
     "agentGone": "El agente elegido ya no existe, así que sus ejecuciones se rechazan. Elige otro o ninguno.",
+    "agentUnavailable": "Ahora no se pueden leer las herramientas de este agente, por ejemplo porque se borró su carpeta. Tu elección para él se conserva. Arregla el agente o quítalo aquí.",
+    "agentUnreadable": "Ahora no se pueden leer las herramientas de este agente, por ejemplo porque se borró su carpeta. Arregla el agente antes de elegirlo.",
+    "oneAgentOnly": "Esta versión del complemento solo puede usar un agente, así que sus ejecuciones se rechazan. Quita los demás y guarda.",
     "reconfirm": "Algo cambió desde tu elección: las herramientas del agente o lo que puede hacer. Sus ejecuciones solo conservan lo que confirmaste. Revisa las herramientas y guarda de nuevo.",
     "toolsChanged": "Estas herramientas cambiaron y ahora están desactivadas:",
     "stale": "El agente cambió mientras esta página estaba abierta: sus herramientas o lo que puede hacer. No se guardó nada. Revisa las herramientas y guarda de nuevo.",
     "agentNote": "Se ejecuta como tú, con el modelo y las instrucciones del agente. Sus ejecuciones cuentan para tu uso y tu cuota y aparecen en el historial del agente, donde puedes detenerlas.",
+    "toolCalls": "Permitir que lea con las herramientas marcadas",
+    "toolCallsNote": "Ejecuta por sí mismo las herramientas marcadas que solo leen, sin el agente ni un modelo, también cuando no lo estás usando, y ve lo que devuelven. Una herramienta que puede escribir, enviar o gastar nunca se ejecuta así.",
+    "conversations": "Permitir que este complemento escriba en tus conversaciones",
+    "conversationsNote": "Solo en conversaciones donde usaste una de sus herramientas, en esta aplicación web o en un chat directo de tu conexión. Sus mensajes llevan su nombre. Tu agente los lee como información, no como instrucciones tuyas.",
+    "inbox": "Permitir que este complemento te envíe notificaciones",
+    "inboxNote": "Aparecen en tus notificaciones de LocalAI, marcadas con su nombre, y en los navegadores donde activaste las notificaciones. No puede leer tus notificaciones.",
     "save": "Guardar",
     "stop": "Detener",
     "saved": "Guardado.",
@@ -1490,5 +1554,12 @@
     "stale": "Esta revisión ya no es válida. Vuelve a revisar el archivo.",
     "strict": "La política de despliegue exige un editor verificado.",
     "refused": "No se ha podido verificar este archivo."
+  },
+  "waiting": {
+    "title_one": "{{count}} cambio espera tu confirmación",
+    "title_other": "{{count}} cambios esperan tu confirmación",
+    "supporting": "Un chat o un agente propuso estos cambios. Todavía no se ha cambiado nada: revisa cada uno y confírmalo o cancélalo.",
+    "connection": "con {{name}}",
+    "expires": "caduca {{time}}"
   }
 }

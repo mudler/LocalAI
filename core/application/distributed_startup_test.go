@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -18,13 +19,57 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/core/services/tunnel"
+	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+var _ = Describe("distributed startup with --config-file", func() {
+	It("resyncs the stored revision for a model defined only in the config file", func() {
+		dsn := os.Getenv("LOCALAI_TEST_POSTGRES_URL")
+		if dsn == "" {
+			Skip("LOCALAI_TEST_POSTGRES_URL is not set")
+		}
+		db := testutil.OpenPostgresSchema(dsn, "startup_config_file")
+		dsn = db.Dialector.(*postgres.Dialector).DSN
+		registry, err := nodes.NewNodeRegistry(db)
+		Expect(err).ToNot(HaveOccurred())
+
+		ctx, cancel := context.WithCancel(context.Background())
+		DeferCleanup(cancel)
+		const modelName = "config-file-model"
+		const oldRevision = "revision-before-offline-edit"
+		Expect(registry.EstablishModelConfigRevision(ctx, modelName, oldRevision)).To(Succeed())
+
+		dir := GinkgoT().TempDir()
+		configFile := filepath.Join(dir, "models.yaml")
+		Expect(os.WriteFile(configFile, []byte("- name: "+modelName+"\n  backend: mock\n  context_size: 1024\n"), 0o600)).To(Succeed())
+		state, err := system.GetSystemState(
+			system.WithModelPath(filepath.Join(dir, "models")),
+			system.WithBackendPath(filepath.Join(dir, "backends")),
+			system.WithStagingPath(filepath.Join(dir, "staging")),
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		app, err := New(config.WithContext(ctx), config.WithSystemState(state), config.WithDataPath(dir),
+			config.WithDynamicConfigDir(dir), config.WithConfigFile(configFile), config.WithAuthEnabled(true),
+			config.WithAuthDatabaseURL(dsn), func(opts *config.ApplicationConfig) { opts.Distributed.Enabled = true })
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(app.Shutdown)
+
+		want, err := app.ModelConfigLoader().RevisionFor(modelName, app.ApplicationConfig())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(want).NotTo(Equal(oldRevision))
+		stored, err := registry.GetModelConfigRevision(ctx, modelName)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(stored).To(Equal(want))
+	})
+})
 
 var _ = Describe("distributed startup", func() {
 	var (

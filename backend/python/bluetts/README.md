@@ -53,4 +53,4 @@ sentence by sentence and are peak-limited separately. `pace_blend` and
 `blue-onnx` release. Streaming rejects these options when their effective
 values are nonempty. Errors after audio starts terminate the stream.
 
-The backend image contains the runtime, not model weights. For offline use, download the BlueV3 bundle and set `parameters.model` to its directory. BlueTTS voice files must come from the matching BlueV3 checkpoint.
+The backend image contains the runtime, not model weights. BlueTTS voice files must come from the matching BlueV3 checkpoint.

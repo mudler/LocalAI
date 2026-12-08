@@ -152,8 +152,10 @@ var _ = Describe("an agent step that asks before a call", func() {
 		Expect(bashCalls(cr)).To(BeZero(), "the call waits")
 
 		By("a restart of the host")
-		pass(w)
-		Expect(runOf(w, run.ID).Status.Finished()).To(BeFalse())
+		// The end of the agent's turn makes the engine look at the step
+		// again, and a stop during that look interrupts the step. Stop
+		// between two looks: a waiting run has none in flight.
+		until("the run to wait", func() bool { pass(w); return runOf(w, run.ID).Status == workflows.StatusWaiting })
 		w.Close()
 		w = host(cr)
 		DeferCleanup(func() { w.Close() })

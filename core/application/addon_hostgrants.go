@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/xlog"
 )
 
@@ -108,7 +109,7 @@ func preinstallBinding(p config.AddonPreinstall) map[string]string {
 	out := map[string]string{}
 	for _, e := range p.Addons {
 		l := e.Library
-		out[e.ID] = packages.LibraryIdentity(l.ID, l.URL, l.Channel, l.Issuer, l.Identity)
+		out[e.ID] = packages.PolicyLibraryIdentity(l.ID, l.URL, l.Channel, l.SignerPolicy())
 	}
 	return out
 }
@@ -753,12 +754,12 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
-	return gateway.ReleaseAccess{SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
+	return gateway.ReleaseAccess{PublisherDecision: r.PublisherDecision, LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
 		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
-	return &addons.HostApproval{Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
+	return &addons.HostApproval{PublisherDecision: ap.PublisherDecision, ApproveLibrarySources: ap.ApproveLibrarySources, Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
 		ReviewedSourceFingerprint: ap.ReviewedSourceFingerprint, ReviewedSourceID: ap.ReviewedSourceID, ReviewedSigner: ap.ReviewedSigner, ReviewedOfficial: ap.ReviewedOfficial,
 		SandboxDefaults: ap.SandboxDefaults, FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned, AcknowledgeUnsigned: ap.AcknowledgeUnsigned}
 }
@@ -790,6 +791,8 @@ func typeApprovalError(err error) error {
 	var refusal *addons.HostRequirementsRefusal
 	var cause *addons.FailureCause
 	switch {
+	case errors.As(err, &cause) && cosignverify.PublisherRefusalMessage(cause.Code) != "":
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 403, Message: cosignverify.PublisherRefusalMessage(cause.Code)}
 	case errors.As(err, &cause) && cause.Code == addons.CauseUnsignedNotAcknowledged:
 		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnsigned, Status: 403, Message: "Nothing signs this file. Confirm that you trust it to give it control of this instance"}
 	case errors.As(err, &stale):

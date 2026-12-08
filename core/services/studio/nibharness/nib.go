@@ -441,8 +441,18 @@ func TranscriptState(entries []session.Entry) ([]byte, error) {
 // (session.ModelTextIn).
 func TranscriptStateIn(entries []session.Entry, p session.Place) ([]byte, error) {
 	var msgs []openai.ChatCompletionMessage
-	for _, e := range session.SinceCleared(entries) {
+	entries = session.SinceCleared(entries)
+	// The messages of add-ons that no turn has read go with the next one.
+	unread := map[int64]bool{}
+	for _, e := range session.UnreadAddonMessages(entries) {
+		unread[e.Seq] = true
+	}
+	for _, e := range entries {
 		switch e.Role {
+		case session.RoleAddon:
+			if !unread[e.Seq] {
+				msgs = append(msgs, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, Content: session.AddonText(e)})
+			}
 		case session.RoleUser:
 			msgs = append(msgs, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, Content: session.ModelTextIn(e, p)})
 		case session.RoleAssistant:

@@ -521,3 +521,20 @@
 .ao-op__bar { display: block; flex: 1 1 100%; max-width: 320px; height: 4px; }
 .ao-tile__op { grid-column: 1 / -1; padding: 0 var(--sp-4) 14px calc(var(--sp-4) + 44px + var(--sp-3)); }
 .ao-tile__op:empty { display: none; }
+
+.ao-publisher-form, .ao-publisher-form label { display: grid; gap: .5rem; }
+.ao-publisher-form { max-width: 46rem; gap: 1rem; }
+.ao-publisher-details { overflow-wrap: anywhere; }
+.ao-publisher-details dt { font-weight: 600; }
+.ao-publisher-details dd { margin-inline-start: 1rem; }
+
+/* Changes of add-ons that wait for the person (WaitingChanges). */
+.ao-waiting { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--dk-warn); border-radius: var(--r-lg); background: var(--dk-warn-wash); }
+.ao-waiting__title { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--dk-text); }
+.ao-waiting__supporting { margin: 4px 0 8px; color: var(--dk-muted); font-size: var(--fs-small); }
+.ao-waiting__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ao-waiting__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--dk-edge); border-radius: var(--r-md); background: var(--dk-card); flex-wrap: wrap; }
+.ao-waiting__what { display: flex; flex-direction: column; min-width: 0; }
+.ao-waiting__addon { font-weight: 600; color: var(--dk-text); }
+.ao-waiting__facts { color: var(--dk-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.ao-waiting__action { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

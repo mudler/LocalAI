@@ -38,6 +38,9 @@ type Options struct {
 	// registry again. Zero or less means that every fetch asks the registry.
 	CacheTTL time.Duration
 
+	// Keep, when set, decides after verification whether these bytes may enter the reusable disk cache.
+	Keep func() bool
+
 	// MaxLayers and MaxBytes cap what a hostile or mistaken publisher can
 	// make a machine write to disk. Zero means the puller's own defaults.
 	MaxLayers int
@@ -133,6 +136,14 @@ func Fetch(ctx context.Context, ref string, o Options) ([]byte, error) {
 	}
 	if o.Usable != nil && !o.Usable(body) {
 		return nil, fmt.Errorf("artifact %q has an %s that is not a usable index", ref, o.IndexFile)
+	}
+
+	if o.Keep != nil && !o.Keep() {
+		// Do not let a previous public TTL hit undo this newer decision.
+		if err := os.RemoveAll(o.CacheDir); err != nil {
+			return nil, fmt.Errorf("invalidating previous index: %w", err)
+		}
+		return body, nil
 	}
 
 	// The bytes are already in hand, so a rename that loses a race with

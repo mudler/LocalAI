@@ -49,6 +49,7 @@ func main() {
 	addonExecutable := flag.String("addon-executable", "", "protocol fixture executable placed in every fixture package")
 	fixtureOut := flag.String("fixture-out", "", "file the seeded credentials are written to as JSON")
 	localOwner := flag.Bool("addons-local-owner", false, "run the add-ons fixture without authentication, in local-owner mode (no named users, no sharing)")
+	legacyKey := flag.String("fixture-legacy-key", "", "additional legacy API key for browser authentication tests")
 	fixtureEnable := flag.String("fixture-enable", "", "comma separated id@version packages to install and enable at startup")
 	// foundation runs this server as one instance of the foundation
 	// acceptance cluster (see tests/addons/foundation/cluster).
@@ -184,6 +185,9 @@ func main() {
 		config.WithTrustedProxies("127.0.0.1/32,::1/128"),
 		config.EnableTracing,
 		config.EnableBackendLogging,
+	}
+	if *legacyKey != "" {
+		appOptions = append(appOptions, config.WithApiKeys([]string{*legacyKey}))
 	}
 	if *disableGallery {
 		appOptions = append(appOptions, config.DisableGalleryEndpoint)

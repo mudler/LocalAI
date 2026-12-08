@@ -75,7 +75,7 @@ func blockText(host string, port int, v Verdict) string {
 	case "idle":
 		return "Blocked by LocalAI: no command of this chat is running, so the network is closed."
 	case "unattended":
-		return "Blocked by LocalAI: " + target + " needs the user's approval, and nobody can be asked while no turn of this chat runs (a background job). Ask the user to allow it in the chat, then start the job again."
+		return "Blocked by LocalAI: " + target + " is not on the allowed list, and nobody can be asked: no person is watching this run (a background job, a trigger, a scheduled run or a sub-agent). It is refused, so do not retry it. Say in your answer which host you need. An administrator can add it to the always allowed hosts on the Settings tab of the Sandbox add-on, or the user can allow it in a chat they watch."
 	case "card", "asked":
 		return "Blocked by LocalAI: " + target + " is not allowed for this chat (" + v.Reason + "). The user was asked."
 	}
@@ -502,6 +502,13 @@ func (p *Proxy) forward(ctx context.Context, b *use, op string, conn net.Conn, r
 // sniMatches says whether the server name of a ClientHello is the host of
 // the CONNECT.
 func sniMatches(sni, host string) bool {
+	if sni == "" {
+		// A TLS client sends no server name when it connects to an IP
+		// address, so a tunnel to an address the administrator allowed has
+		// none. A tunnel to a name must still name it.
+		_, err := netip.ParseAddr(host)
+		return err == nil
+	}
 	return strings.EqualFold(strings.TrimSuffix(sni, "."), host)
 }
 

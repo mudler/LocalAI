@@ -35,7 +35,7 @@ index 000000000..9f879d30b
 +    return on;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index e58c2fc77..ddba28d16 100644
+index e7ba22970..02b16f430 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -1,5 +1,6 @@
