@@ -75,6 +75,15 @@ Available additional parameters: `top_p`, `top_k`, `max_tokens`, `service_tier` 
 
 `/v1/chat/completions`, `/v1/completions` and `/v1/responses` accept the OpenAI `service_tier` field. It sets the priority class of the request. When requests wait for a free slot, a backend that queues requests (llama.cpp) serves a higher class first. Requests of one class are served in the order they arrive.
 
+The `vllm` backend uses the class only when the vLLM engine runs the priority scheduling policy. Set it in the model configuration:
+
+```yaml
+engine_args:
+  scheduling_policy: priority
+```
+
+With the default vLLM policy (`fcfs`), `service_tier` does not change the order of requests.
+
 | `service_tier` | Class | Use it for |
 |----------------|-------|------------|
 | `flex` | batch (-1) | Work that nobody waits on, such as bulk jobs |
