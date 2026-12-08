@@ -445,7 +445,8 @@ anything. No request of the person need be in progress.
   `{}` when left out).
 - **Result:** `{delegation, name, ok, output, truncated}`. `ok` is false when the
   tool ran and failed. `output` is cut at 64 KiB, on a character boundary, and
-  `truncated` says so. A call ends after two minutes.
+  `truncated` says so. A call that has no answer after two minutes is a
+  `conflict`, and keeps its place among the calls at once until the tool ends.
 - **The person's agreement.** The person ticks **Let this add-on run the ticked
   reading tools itself** in **Your choices for this add-on** (`toolCalls` on the
   route). It is off until they do, also for a delegation that already exists.

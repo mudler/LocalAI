@@ -28,6 +28,37 @@ const (
 	toolCallTimeout  = 2 * time.Minute
 )
 
+// toolCallWait is how long a call waits for the tool, inside toolCallTimeout
+// so the add-on hears why. Tests shorten it.
+var toolCallWait = toolCallTimeout - 5*time.Second
+
+var errToolSlow = errors.New("the tool did not answer in time")
+
+// runTool runs one admitted call and waits at most toolCallWait for it.
+// Building the tools of an agent can connect to an MCP server, which does not
+// stop with the context of the call, so the call keeps its place among those
+// at once (done) until the work really ends.
+func (h *DelegatedHost) runTool(ctx context.Context, owner string, in ToolCall, done func()) (ToolOutcome, error) {
+	type result struct {
+		out ToolOutcome
+		err error
+	}
+	ctx, cancel := context.WithTimeout(ctx, toolCallWait)
+	got := make(chan result, 1)
+	go func() {
+		defer done()
+		out, err := h.CallTool(ctx, owner, in)
+		got <- result{out, err}
+	}()
+	defer cancel()
+	select {
+	case r := <-got:
+		return r.out, r.err
+	case <-ctx.Done():
+		return ToolOutcome{}, errToolSlow
+	}
+}
+
 // Refusals of DelegatedHost.CallTool.
 var (
 	// ErrToolNotAllowed means the person did not tick a tool of that name, or
@@ -128,9 +159,8 @@ func (h *DelegatedHost) toolCall(ctx context.Context, c Call) (json.RawMessage, 
 	if err != nil {
 		return nil, err
 	}
-	defer done()
 	start := h.now()
-	out, err := h.CallTool(ctx, d.UserID, ToolCall{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Tool: req.Name, Arguments: req.Arguments})
+	out, err := h.runTool(ctx, d.UserID, ToolCall{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Tool: req.Name, Arguments: req.Arguments}, done)
 	outcome := "ok"
 	switch {
 	case errors.Is(err, ErrToolNotAllowed):
@@ -139,6 +169,8 @@ func (h *DelegatedHost) toolCall(ctx context.Context, c Call) (json.RawMessage, 
 		// Said as a conflict, so the add-on hears why: the person ticked the
 		// tool, so this tells it nothing about a tool it may not know.
 		outcome, err = "writes", &refusal{"this tool is not known to only read; use agent.run"}
+	case errors.Is(err, errToolSlow):
+		outcome, err = "timeout", &refusal{"the tool did not answer in time"}
 	case err != nil:
 		outcome, err = "error", agentErr(err)
 	case !out.OK:

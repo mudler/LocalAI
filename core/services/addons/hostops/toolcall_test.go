@@ -76,6 +76,31 @@ var _ = Describe("tool.call", func() {
 		Expect(string(calls[0].Arguments)).To(MatchJSON(`{"q":"x"}`))
 	})
 
+	It("answers in time when the tool does not, and keeps its place until it ends", func() {
+		wait := toolCallWait
+		toolCallWait = 50 * time.Millisecond
+		stuck := make(chan struct{})
+		DeferCleanup(func() { toolCallWait = wait })
+		f.host.ToolLimits = func() (int, int) { return 100, 1 }
+		mu.Lock()
+		block = stuck
+		mu.Unlock()
+
+		code, res := call("notes", args())
+		refusedWith(code, res, http.StatusConflict, contract.HostConflict)
+		Expect(res.Error.Message).To(ContainSubstring("in time"))
+		code, res = call("notes", args())
+		refusedWith(code, res, http.StatusConflict, contract.HostConflict)
+		Expect(res.Error.Message).To(ContainSubstring("at once"))
+		Expect(count()).To(Equal(1), "a stuck tool is not started again")
+
+		mu.Lock()
+		block = nil
+		mu.Unlock()
+		close(stuck)
+		Eventually(func() int { code, _ := call("notes", args()); return code }).Should(Equal(http.StatusOK))
+	})
+
 	It("is refused until the person allows direct calls, whatever they ticked for runs", func() {
 		choose("ann", delegations.ShowToolNames())
 		code, res := call("notes", args())
