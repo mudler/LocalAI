@@ -63,3 +63,23 @@ var _ = Describe("applyOllamaOptions num_ctx clamping (issue #11022)", func() {
 		Expect(cfg.ContextSize).To(BeNil())
 	})
 })
+
+var _ = Describe("applyOllamaOptions seed", func() {
+	It("applies options.seed to the model config", func() {
+		seed := 42
+		cfg := &config.ModelConfig{}
+		applyOllamaOptions(&schema.OllamaOptions{Seed: &seed}, cfg)
+
+		Expect(cfg.Seed).ToNot(BeNil())
+		Expect(*cfg.Seed).To(Equal(42))
+	})
+
+	It("keeps the configured seed when the request has none", func() {
+		configured := 7
+		cfg := &config.ModelConfig{PredictionOptions: schema.PredictionOptions{Seed: &configured}}
+		applyOllamaOptions(&schema.OllamaOptions{}, cfg)
+
+		Expect(cfg.Seed).ToNot(BeNil())
+		Expect(*cfg.Seed).To(Equal(7))
+	})
+})
