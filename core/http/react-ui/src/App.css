@@ -701,14 +701,11 @@
   display: none;
 }
 .language-switcher-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  min-width: 220px;
-  /* The menu opens upwards from the sidebar footer, inside a scrollable
-     sidebar. Cap its height to the viewport so it stays within the sidebar
-     box instead of being clipped at the top on short windows. */
-  max-height: calc(100dvh - 64px);
+  /* Drawn on the page (a portal), above the sidebar and its drawer, and
+     placed by the switcher from the button (LanguageSwitcher.jsx). */
+  position: fixed;
+  /* Cap the height to the viewport so a short window scrolls the list. */
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-surface-float);
@@ -721,11 +718,6 @@
   z-index: 1000;
   transform-origin: bottom left;
   animation: dk-pop-in var(--dk-dur-2) var(--dk-ease-spring) both;
-}
-.sidebar.collapsed .language-switcher-menu {
-  left: calc(100% + 8px);
-  bottom: 0;
-  transform-origin: bottom left;
 }
 .language-switcher-menu li {
   margin: 0;
