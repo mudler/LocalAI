@@ -2979,6 +2979,185 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/{id}/delegation": {
+            "get": {
+                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An add-on that asks for none, or that the caller cannot see, is 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read what you delegated to an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A saved agent of the caller whose tools to list",
+                        "name": "agent",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the caller delegated",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Choose the connection, the model and the agents an add-on may use for you",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The connection, the model and the agents",
+                        "name": "delegation",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the caller delegated after the write",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not the caller's connection or agent, a model the caller may not use, a tool the agent does not have, or something the add-on does not ask for",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "choice_changed: the tools or the act grants of the agent are no longer those the request says the person saw",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Removes the delegation of the signed-in person for the add-on. The add-on can no longer message the person, run their model or their agent, and the ID it kept stops working; a new choice later gets a new ID. Like the write, it needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Take back what you delegated to an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Nothing is delegated",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/{id}/purge": {
             "post": {
                 "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
@@ -26766,6 +26945,248 @@ const docTemplate = `{
                 "digest": {
                     "description": "Digest is the digest of the proposal as it was displayed.",
                     "type": "string"
+                }
+            }
+        },
+        "addons.DelegatedAgentState": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentGone": {
+                    "type": "boolean"
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reconfirm": {
+                    "type": "boolean"
+                },
+                "toolsChanged": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationAgentChoice": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentActs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agentToolHashes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationAgentOption": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Researcher"
+                }
+            }
+        },
+        "addons.DelegationBindingOption": {
+            "type": "object",
+            "properties": {
+                "buttons": {
+                    "description": "Buttons says whether the platform shows actions as buttons.",
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "description": "Enabled and NotifyChat say whether a message can go now: the connection\nis on and has a chat for notifications.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "kind": {
+                    "type": "string",
+                    "example": "telegram"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "My bot"
+                },
+                "notifyChat": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationRequest": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "description": "Agent is one of the caller's own saved agents, and AgentTools the\nnames of its tools that its runs may call, from toolChoices.",
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentActs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agentToolHashes": {
+                    "description": "AgentToolHashes is what the person saw: the hash of each tool in\nAgentTools, from toolChoices. AgentActs are the toolActs they saw. A\nsave whose tools or grants are no longer those is refused with 409\nchoice_changed, so nothing the person did not see is allowed.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "binding": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "delegatedAgents": {
+                    "description": "DelegatedAgents chooses several agents, each with its own tools and\nwhat the person saw of it, in place of the four fields above, which\nmust then be left out. At most 16.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationAgentChoice"
+                    }
+                },
+                "model": {
+                    "type": "string",
+                    "example": "qwen3-8b"
+                }
+            }
+        },
+        "addons.DelegationResponse": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "description": "Agent is the caller's saved agent that agent.run runs (the first, when\nthere are several; see DelegatedAgents), and AgentTools the tools its\nruns may call. A tool not listed is off. A tool the\ncaller allowed whose source or definition changed since is not in\nAgentTools but in ToolsChanged: it is off until the caller allows it\nagain.",
+                    "type": "string"
+                },
+                "agentGone": {
+                    "description": "AgentGone says that the delegated agent no longer exists, so its runs\nare refused.",
+                    "type": "boolean"
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agents": {
+                    "description": "Agents are the caller's own saved agents, when the add-on asks for\nagent.run.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationAgentOption"
+                    }
+                },
+                "asks": {
+                    "description": "Asks are the delegated host operations the add-on asks for.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "connector.notify",
+                        "model.chat"
+                    ]
+                },
+                "binding": {
+                    "type": "string"
+                },
+                "bindings": {
+                    "description": "Bindings are the caller's connections that the add-on may be given.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationBindingOption"
+                    }
+                },
+                "delegatedAgents": {
+                    "description": "DelegatedAgents are all the delegated agents, the first one first, each\nwith what agent, agentTools, toolsChanged, reconfirm and agentGone say\nfor the first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegatedAgentState"
+                    }
+                },
+                "delegation": {
+                    "description": "Delegation is the ID the add-on uses, or \"\" when the caller chose\nnothing.",
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "reconfirm": {
+                    "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
+                    "type": "boolean"
+                },
+                "toolActs": {
+                    "description": "ToolActs are the act grants of the agent of toolChoices now: what its\nruns may hold at most if the person saves.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "toolChoices": {
+                    "description": "ToolChoices are the tools of the agent, from which the caller picks\nthe allowed ones: of the agent named by the \"agent\" query parameter,\nelse of the delegated agent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationToolOption"
+                    }
+                },
+                "toolsChanged": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationToolOption": {
+            "type": "object",
+            "properties": {
+                "hash": {
+                    "description": "Hash digests who serves the tool and its definition. The page sends it\nback with a save, so the server can tell that the tool is still the\none the person saw. Source names who serves it and stays on the\nserver.",
+                    "type": "string",
+                    "example": "3f9a0c1d2e4b5a6978c1d2e3f4a5b6c7"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "web_search"
+                },
+                "writes": {
+                    "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",
+                    "type": "boolean"
                 }
             }
         },

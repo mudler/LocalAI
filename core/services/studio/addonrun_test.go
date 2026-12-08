@@ -34,7 +34,7 @@ var _ = Describe("an agent run that an add-on started", func() {
 	newRig := func(script func(workspace.Actor, string) []studiotest.ToolStep, limit time.Duration) *addonRig {
 		x := &addonRig{}
 		x.mcpConnRig = newMCPConnRigWith(script, newFakeMCPConnectors(), func(d *studio.Deps) {
-			d.AddonRunPolicy = func(_ context.Context, owner, id string) (studio.AddonRunPolicy, bool, error) {
+			d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				x.mu.Lock()
 				defer x.mu.Unlock()
 				if x.gone || owner != alice || id != dlg {
@@ -359,7 +359,7 @@ var _ = Describe("an agent run that an add-on started", func() {
 		x.mcpConnRig = newMCPConnRigWith(func(workspace.Actor, string) []studiotest.ToolStep {
 			return []studiotest.ToolStep{{Block: hold}, {Say: "done"}}
 		}, newFakeMCPConnectors(), func(d *studio.Deps) {
-			d.AddonRunPolicy = func(_ context.Context, owner, id string) (studio.AddonRunPolicy, bool, error) {
+			d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				x.mu.Lock()
 				defer x.mu.Unlock()
 				return x.policy, owner == alice && id == dlg, nil

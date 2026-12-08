@@ -248,6 +248,64 @@ var _ = Describe("the delegation routes", func() {
 		Entry("an agent to an add-on that does not ask for agent.run", "notes", `{"agent":"ag1"}`),
 	)
 
+	two := `{"delegatedAgents":[` +
+		`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]},` +
+		`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}]}`
+
+	It("lets the caller choose several agents, each with its own tools and grants", func() {
+		code, out, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents).To(Equal([]DelegatedAgentState{
+			{Agent: "ag1", AgentTools: []string{"web_search"}, ToolsChanged: []string{}},
+			{Agent: "ag2", AgentTools: []string{"write_file"}, ToolsChanged: []string{}},
+		}))
+		Expect(out.Agent).To(Equal("ag1"), "a client of one agent reads the first")
+		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
+		Expect(body).NotTo(ContainSubstring("mcp:"))
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.Agents()).To(Equal([]delegations.DelegatedAgent{
+			{Agent: "ag1", Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s1"}}, Acts: []string{"act.spend"}},
+			{Agent: "ag2", Tools: []delegations.AgentTool{{Name: "write_file", Source: "host", Hash: "w"}}, Acts: []string{}},
+		}))
+
+		// A change of one agent asks again for that one only.
+		ag1.Tools[1].Hash = "s2"
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.DelegatedAgents[0].Reconfirm).To(BeTrue())
+		Expect(out.DelegatedAgents[0].ToolsChanged).To(Equal([]string{"web_search"}))
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeFalse())
+		Expect(out.Reconfirm).To(BeTrue())
+
+		// A deleted agent shows as gone; the other stays.
+		deps.Agents = func(context.Context, string) ([]DelegationAgentOption, error) {
+			return []DelegationAgentOption{{ID: "ag1", Name: "Researcher"}}, nil
+		}
+		build()
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.DelegatedAgents[1].AgentGone).To(BeTrue())
+		Expect(out.DelegatedAgents[0].AgentGone).To(BeFalse())
+		Expect(out.AgentGone).To(BeFalse())
+	})
+
+	DescribeTable("refuses several agents when one of them is not the caller's to give, and keeps the choice",
+		func(want int, body string) {
+			code, _, b := req(http.MethodPut, "runner", `{"agent":"ag2"}`)
+			Expect(code).To(Equal(200), b)
+			code, _, b = req(http.MethodPut, "runner", body)
+			Expect(code).To(Equal(want), b)
+			d, _, _ := store.Get(context.Background(), owner, "runner")
+			Expect(d.Agents()).To(Equal([]delegations.DelegatedAgent{{Agent: "ag2", Tools: []delegations.AgentTool{}, Acts: []string{}}}))
+		},
+		Entry("somebody else's agent", 400, `{"delegatedAgents":[{"agent":"ag2"},{"agent":"theirs"}]}`),
+		Entry("a tool of another of the agents", 400, `{"delegatedAgents":[{"agent":"ag1","agentActs":["act.spend"]},{"agent":"ag2","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"}}]}`),
+		Entry("grants the caller did not see", 409, `{"delegatedAgents":[{"agent":"ag2"},{"agent":"ag1"}]}`),
+		Entry("a tool the caller did not see", 409, `{"delegatedAgents":[{"agent":"ag2"},{"agent":"ag1","agentTools":["web_search"],"agentActs":["act.spend"]}]}`),
+		Entry("an agent twice", 400, `{"delegatedAgents":[{"agent":"ag2"},{"agent":"ag2"}]}`),
+		Entry("both forms", 400, `{"agent":"ag2","delegatedAgents":[{"agent":"ag2"}]}`),
+		Entry("an unknown field in an agent", 400, `{"delegatedAgents":[{"agent":"ag2","owner":"bob"}]}`),
+		Entry("too many agents", 400, `{"delegatedAgents":[`+strings.Repeat(`{"agent":"ag2"},`, contract.MaxDelegatedAgents)+`{"agent":"ag2"}]}`),
+	)
+
 	It("refuses an agent where the caller may not use saved agents", func() {
 		deps.Agents, deps.AgentTools = nil, nil
 		build()

@@ -27,7 +27,7 @@ const (
 	ConnectorActionsOp = "connector.actions"
 	// ModelChatOp runs one chat completion with the delegated model.
 	ModelChatOp = "model.chat"
-	// AgentRunOp starts a run of the delegated saved agent.
+	// AgentRunOp starts a run of a delegated saved agent.
 	AgentRunOp = "agent.run"
 	// AgentResultOp reads the state and the reply of a run that AgentRunOp
 	// started.
@@ -36,8 +36,15 @@ const (
 
 // DelegatedOps are the operations whose authority is a delegation. The owner
 // of a delegation is asked to choose a binding for the messages, a model for
-// model.chat, and a saved agent and its tools for the agent runs.
+// model.chat, and saved agents with their tools for the agent runs.
 var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp}
+
+// DelegatedAgentsFeatureLevel is the feature level of several delegated
+// agents: DelegationView.Agents and AgentRunRequest.AgentID. It adds no
+// manifest field. An add-on that cannot work without them declares the level,
+// so an older host refuses to install it. An add-on that works with both asks
+// DelegationView.ListsAgents and sends AgentID only to a host that does.
+const DelegatedAgentsFeatureLevel uint64 = 24
 
 // Limits of the delegated operations.
 const (
@@ -54,6 +61,7 @@ const (
 	MaxChatTokens          = 32768
 	MaxAgentInputBytes     = 8000
 	MaxAgentWait           = 20
+	MaxDelegatedAgents     = 16
 	DelegatedActionsPrefix = "addon:"
 )
 
@@ -71,8 +79,25 @@ type DelegationView struct {
 	Delegation string             `json:"delegation"`
 	Binding    *DelegationBinding `json:"binding"`
 	Model      string             `json:"model"`
-	// Agent names the delegated saved agent, nil when none is chosen.
+	// Agent names the first delegated saved agent, nil when none is chosen.
 	Agent *DelegationAgent `json:"agent,omitempty"`
+	// Agents lists every delegated agent that still exists. An add-on that
+	// was given several names one by its ID in AgentRunOp. A host of
+	// DelegatedAgentsFeatureLevel always sends it, empty when there is none;
+	// an older host does not, so nil says the host is older.
+	Agents []DelegationAgentRef `json:"agents"`
+}
+
+// ListsAgents reports whether the host lists the delegated agents and takes
+// AgentRunRequest.AgentID (DelegatedAgentsFeatureLevel). An older host
+// refuses a run that carries an agent ID.
+func (v DelegationView) ListsAgents() bool { return v.Agents != nil }
+
+// DelegationAgentRef is one delegated agent as an add-on may see it: the ID
+// that AgentRunOp takes and the name the person gave it.
+type DelegationAgentRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // DelegationAgent names the delegated agent as an add-on may see it. Tools
@@ -300,9 +325,11 @@ func (r ChatRequest) Validate() error {
 // MaxAgentInputBytes together. The run reads them as data from the add-on,
 // never as instructions of the person. Post asks the host to send the final
 // reply to the delegated connection. WaitSeconds waits that long for the end
-// before the call answers.
+// before the call answers. AgentID is one of the delegated agents
+// (DelegationView.Agents); it may be left out when there is only one.
 type AgentRunRequest struct {
 	Delegation  string          `json:"delegation,omitempty"`
+	AgentID     string          `json:"agentId,omitempty"`
 	Input       string          `json:"input,omitempty"`
 	Data        json.RawMessage `json:"data,omitempty" swaggertype:"object"`
 	Post        bool            `json:"post,omitempty"`
@@ -313,6 +340,9 @@ type AgentRunRequest struct {
 func (r AgentRunRequest) Validate() error {
 	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
 		return errors.New("delegation")
+	}
+	if r.AgentID != "" && (len(r.AgentID) > 64 || !notifyActionID.MatchString(r.AgentID)) {
+		return errors.New("agentId must be an ID that delegation.get lists")
 	}
 	if strings.TrimSpace(r.Input) == "" && len(r.Data) == 0 {
 		return errors.New("input or data is required")

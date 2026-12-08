@@ -2,7 +2,8 @@ import { test, expect } from './coverage-fixtures.js'
 import { ADMIN, installedAddon, sessionFor, mockAddons } from './addons-fixtures.js'
 
 // The details of an add-on that asks to act for the person: they pick one of
-// their connections and a model, save, and can stop it. The API is stubbed.
+// their connections, a model and saved agents, save, and can stop it. The API
+// is stubbed.
 
 async function setup(page, { delegable = ['delegation.get', 'connector.notify', 'connector.actions', 'model.chat'], initial = {}, onPut = null } = {}) {
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN) }))
@@ -11,7 +12,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, writes: [], ...initial }
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], writes: [], ...initial }
   const tools = {
     ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
@@ -25,6 +26,10 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
     toolChoices: tools[pick || state.agent] || [],
     toolActs: acts[pick || state.agent] || [],
+    // The first agent as above, then the others.
+    delegatedAgents: state.agent
+      ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm }, ...state.more]
+      : [],
   })
   await page.route(/\/api\/addons\/notes\/delegation(\?.*)?$/, route => {
     const req = route.request()
@@ -32,8 +37,16 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     state.writes.push({ method: req.method(), confirm: req.headers()['x-localai-confirm'], body: req.postDataJSON?.() })
     const refused = req.method() === 'PUT' && onPut ? onPut(req.postDataJSON(), { tools, acts }) : null
     if (refused) return route.fulfill({ status: refused.status, json: refused.json })
-    if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [] })
-    else Object.assign(state, { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, ...req.postDataJSON() })
+    if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [], more: [] })
+    else {
+      const { delegatedAgents, ...body } = req.postDataJSON()
+      const [first, ...more] = delegatedAgents || [body]
+      Object.assign(state, {
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, ...body,
+        agent: first.agent, agentTools: first.agentTools,
+        more: more.map(a => ({ agent: a.agent, agentTools: a.agentTools, toolsChanged: [], reconfirm: false })),
+      })
+    }
     return route.fulfill({ json: view() })
   })
   await page.goto('/app/addons?detail=notes')
@@ -132,5 +145,39 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-saved')).toBeVisible()
     expect(state.writes[1].body.agentToolHashes).toEqual({ web_search: 's2' })
     await expect(page.getByTestId('delegation-stale')).toHaveCount(0)
+  })
+
+  test('lets the person choose several agents, each with its own tools', async ({ page }) => {
+    const state = await setup(page, { delegable: ['agent.run', 'agent.result'] })
+    const blocks = page.getByTestId('delegation-agent-block')
+    await expect(blocks).toHaveCount(1)
+    await expect(page.getByTestId('delegation-add-agent')).toHaveCount(0)
+    await blocks.nth(0).getByTestId('delegation-agent').selectOption('ag1')
+    await page.getByTestId('delegation-add-agent').click()
+    await expect(blocks).toHaveCount(2)
+    // An agent is chosen once.
+    await expect(blocks.nth(1).getByTestId('delegation-agent').locator('option')).toHaveText(['None', 'Writer'])
+    await blocks.nth(1).getByTestId('delegation-agent').selectOption('ag2')
+    await expect(blocks.nth(1).getByTestId('delegation-tool-write_file')).not.toBeChecked()
+    await blocks.nth(1).getByTestId('delegation-tool-write_file').check()
+    await expect(blocks.nth(0).getByTestId('delegation-tool-write_file')).toHaveCount(0)
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body).toEqual({ binding: '', model: '', delegatedAgents: [
+      { agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] },
+      { agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] },
+    ] })
+    // Both come back as saved.
+    await page.reload()
+    await expect(blocks).toHaveCount(2)
+    await expect(blocks.nth(1).getByTestId('delegation-agent')).toHaveValue('ag2')
+    await expect(blocks.nth(1).getByTestId('delegation-tool-write_file')).toBeChecked()
+    await expect(page.getByTestId('delegation-save')).toBeDisabled()
+    // Removing one leaves the other, in the single-agent form.
+    await blocks.nth(0).getByTestId('delegation-remove-agent').click()
+    await expect(blocks).toHaveCount(1)
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[1].body).toEqual({ binding: '', model: '', agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] })
   })
 })

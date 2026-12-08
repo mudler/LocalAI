@@ -94,14 +94,28 @@ var _ = Describe("the delegated host operations of the application", func() {
 		d, err := store.SetAgent(context.Background(), "u1", "notes", "ag1", delegations.AgentChoice{
 			Tools: []delegations.AgentTool{{Name: "b", Source: "s", Hash: "h2"}, {Name: "a", Source: "s", Hash: "h1"}}, Acts: []string{"act.spend"}}, time.Now())
 		Expect(err).NotTo(HaveOccurred())
-		pol, ok, err := a.addonRunPolicy(context.Background(), "u1", d.ID)
+		pol, ok, err := a.addonRunPolicy(context.Background(), "u1", d.ID, "ag1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeTrue())
 		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes", AgentID: "ag1", Acts: []string{"act.spend"},
 			Tools: []studio.AddonRunTool{{Name: "a", Source: "s", Hash: "h1"}, {Name: "b", Source: "s", Hash: "h2"}}}))
-		_, ok, _ = a.addonRunPolicy(context.Background(), "u2", d.ID)
+		_, ok, _ = a.addonRunPolicy(context.Background(), "u2", d.ID, "ag1")
 		Expect(ok).To(BeFalse())
-		_, ok, _ = a.addonRunPolicy(context.Background(), "u1", "dlg_missing")
+
+		// Each agent of a delegation has its own tools and grants, and an
+		// agent that is not one of them gets none.
+		_, err = store.SetAgents(context.Background(), "u1", "notes", []delegations.DelegatedAgent{
+			{Agent: "ag1", Tools: []delegations.AgentTool{{Name: "a", Source: "s", Hash: "h1"}}, Acts: []string{"act.spend"}},
+			{Agent: "ag2", Tools: []delegations.AgentTool{{Name: "b", Source: "s", Hash: "h2"}}},
+		}, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		pol, _, _ = a.addonRunPolicy(context.Background(), "u1", d.ID, "ag2")
+		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes", AgentID: "ag2", Acts: []string{},
+			Tools: []studio.AddonRunTool{{Name: "b", Source: "s", Hash: "h2"}}}))
+		pol, ok, _ = a.addonRunPolicy(context.Background(), "u1", d.ID, "ag3")
+		Expect(ok).To(BeTrue(), "the chat of the run is still the add-on's")
+		Expect(pol).To(Equal(studio.AddonRunPolicy{AddonID: "notes"}))
+		_, ok, _ = a.addonRunPolicy(context.Background(), "u1", "dlg_missing", "ag1")
 		Expect(ok).To(BeFalse())
 	})
 })

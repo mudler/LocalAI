@@ -24,6 +24,7 @@ type fakeHost struct {
 	acks   [][]string
 	polls  int
 	run    contract.AgentRunRequest
+	agents []contract.DelegationAgentRef
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -40,7 +41,7 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 	var res any
 	switch op {
 	case contract.DelegationGetOp:
-		res = contract.DelegationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1"}
+		res = contract.DelegationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
 	case contract.ConnectorNotifyOp:
 		res = contract.NotifyResult{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Notification: "n1"}
 	case contract.ConnectorActionsOp:
@@ -145,6 +146,21 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		Expect(h.run.Post).To(BeTrue())
 		Expect(strings.HasPrefix(h.ops[contract.AgentRunOp], "bg")).To(BeTrue())
 	})
+
+	DescribeTable("names an agent only when the host listed several",
+		func(agents []contract.DelegationAgentRef, args map[string]any, want string) {
+			h := &fakeHost{agents: agents}
+			r := hostopsdemo.New(h)
+			read(r, "link", nil)
+			read(r, "run", args)
+			done(r)
+			Expect(h.run.AgentID).To(Equal(want))
+		},
+		Entry("an older host lists none", nil, nil, ""),
+		Entry("one agent", []contract.DelegationAgentRef{{ID: "a1", Name: "A"}}, nil, ""),
+		Entry("several agents", []contract.DelegationAgentRef{{ID: "a1", Name: "A"}, {ID: "a2", Name: "B"}}, nil, "a1"),
+		Entry("the one asked for", []contract.DelegationAgentRef{{ID: "a1", Name: "A"}, {ID: "a2", Name: "B"}}, map[string]any{"agentId": "a2"}, "a2"),
+	)
 
 	It("reports a refused agent run", func() {
 		h := &fakeHost{refuse: contract.AgentRunOp}

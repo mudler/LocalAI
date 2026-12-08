@@ -102,7 +102,7 @@ type Deps struct {
 	// AddonRunPolicy reads what the owner delegated to an add-on for its
 	// agent runs (see addonrun.go), by delegation ID. ok is false when the
 	// delegation is gone. Nil: an add-on run has no tool.
-	AddonRunPolicy func(ctx context.Context, owner, delegationID string) (AddonRunPolicy, bool, error)
+	AddonRunPolicy func(ctx context.Context, owner, delegationID, agentID string) (AddonRunPolicy, bool, error)
 	// AddonRunLimit bounds an agent run that an add-on started, read at each
 	// run so a runtime change applies. Nil or zero: DefaultRunLimit.
 	AddonRunLimit func() time.Duration

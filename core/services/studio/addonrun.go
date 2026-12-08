@@ -33,8 +33,8 @@ import (
 //   - The input: what the add-on sends is data, framed as the payload of an
 //     event, never instructions of the person.
 
-// AddonRunPolicy is what the person delegated to an add-on for its agent
-// runs: the agent, the tools its runs may call as the person saw them, and
+// AddonRunPolicy is what the person delegated to an add-on for the runs of
+// one agent: the agent (empty when it is not one they delegated), the tools its runs may call as the person saw them, and
 // the act grants the agent held then.
 type AddonRunPolicy struct {
 	AddonID string
@@ -139,6 +139,8 @@ type AddonRunInput struct {
 
 // AddonRunState is the state of a run.
 type AddonRunState struct {
+	// AgentID is the agent that ran.
+	AgentID string
 	Running bool
 	// Status is "done", "failed" or "stopped" once the run ended.
 	Status string
@@ -253,6 +255,16 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 	if err != nil || rec.Origin != session.OriginAddon || rec.OriginID != delegation || delegation == "" {
 		return AddonRunState{}, ErrAddonRunNotFound
 	}
+	st, err := s.addonRunState(ctx, owner, runID)
+	if err != nil {
+		return AddonRunState{}, err
+	}
+	st.AgentID = rec.AgentID
+	return st, nil
+}
+
+// addonRunState reads how far the run of the chat runID is.
+func (s *Service) addonRunState(ctx context.Context, owner, runID string) (AddonRunState, error) {
 	turn, reply, later, err := s.addonRunTurn(ctx, runID)
 	if err != nil {
 		return AddonRunState{}, err
@@ -322,7 +334,7 @@ func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRec
 	if rec.Origin != session.OriginAddon || s.d.AddonRunPolicy == nil {
 		return ""
 	}
-	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID)
+	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID, rec.AgentID)
 	if err != nil || !ok {
 		return ""
 	}
@@ -426,12 +438,12 @@ func addonRunMessage(in AddonRunInput) string {
 
 // addonRunDelegation reads the delegation of a run's chat. ok is false when
 // the run may use no tool and hold no grant: the delegation is gone, cannot
-// be read, or names another agent now.
+// be read, or no longer names the agent of the run.
 func (s *Service) addonRunDelegation(ctx context.Context, rec session.ChatRecord) (AddonRunPolicy, bool) {
 	if s.d.AddonRunPolicy == nil {
 		return AddonRunPolicy{}, false
 	}
-	pol, ok, err := s.d.AddonRunPolicy(ctx, rec.Principal, rec.OriginID)
+	pol, ok, err := s.d.AddonRunPolicy(ctx, rec.Principal, rec.OriginID, rec.AgentID)
 	if err != nil || !ok || pol.AgentID == "" || pol.AgentID != rec.AgentID {
 		return AddonRunPolicy{}, false
 	}

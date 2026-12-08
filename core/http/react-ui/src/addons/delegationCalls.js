@@ -1,5 +1,5 @@
 // The requests behind the "Your choices" section of an add-on's details: the
-// connection, the model and the saved agent with its allowed tools that the
+// connection, the model and the saved agents with their allowed tools that the
 // person delegates to one add-on, for the delegated host operations
 // (connector.notify, connector.actions, model.chat, agent.run). A change carries the own-session confirmation header, which
 // only a same-origin fetch of this page can set; a tool or an API key cannot.
@@ -8,9 +8,31 @@
 
 const ADDON = /^[a-z][a-z0-9-]{0,63}$/
 const MAX_TOOLS = 256
+export const MAX_AGENTS = 16
 
 const need = (ok, what) => { if (!ok) throw new TypeError(what) }
 const name = (v) => v === undefined || v === null ? '' : String(v)
+
+// agentChoice is what goes to the server for one agent: the ticked tools and
+// what the person saw of them (the hash of each, and the grants of the agent).
+// The server refuses the save when the agent changed since.
+function agentChoice(call) {
+  const agent = name(call.agent)
+  need(agent.length <= 64, 'The choice is too long')
+  const tools = Array.isArray(call.agentTools) ? call.agentTools.map(name) : []
+  need(tools.length <= MAX_TOOLS && tools.every(x => x && x.length <= 128), 'The tools are not valid')
+  need(agent || tools.length === 0, 'Tools are chosen for an agent')
+  const agentTools = agent ? [...new Set(tools)].sort() : []
+  const seen = toolOptions(call.toolChoices)
+  const agentToolHashes = {}
+  for (const n of agentTools) {
+    const hash = seen.find(t => t.name === n)?.hash || ''
+    need(hash, 'A tool is chosen from the tools the agent has')
+    agentToolHashes[n] = hash
+  }
+  const agentActs = agent && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
+  return { agent, agentTools, agentToolHashes, agentActs }
+}
 
 // delegationRequest validates one call and returns { path, method, headers,
 // body }.
@@ -28,23 +50,18 @@ export function delegationRequest(call) {
       return { method: 'GET', path: agent ? `${path}?agent=${encodeURIComponent(agent)}` : path, headers: json }
     }
     case 'set': {
-      const binding = name(call.binding), model = name(call.model), agent = name(call.agent)
-      need(binding.length <= 128 && model.length <= 255 && agent.length <= 64, 'The choice is too long')
-      const tools = Array.isArray(call.agentTools) ? call.agentTools.map(name) : []
-      need(tools.length <= MAX_TOOLS && tools.every(x => x && x.length <= 128), 'The tools are not valid')
-      need(agent || tools.length === 0, 'Tools are chosen for an agent')
-      const agentTools = agent ? [...new Set(tools)].sort() : []
-      // What the person saw: the hash of each ticked tool and the grants of
-      // the agent. The server refuses the save when the agent changed since.
-      const seen = toolOptions(call.toolChoices)
-      const agentToolHashes = {}
-      for (const n of agentTools) {
-        const hash = seen.find(t => t.name === n)?.hash || ''
-        need(hash, 'A tool is chosen from the tools the agent has')
-        agentToolHashes[n] = hash
-      }
-      const agentActs = agent && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
-      return { method: 'PUT', path, headers: confirm, body: { binding, model, agent, agentTools, agentToolHashes, agentActs } }
+      const binding = name(call.binding), model = name(call.model)
+      need(binding.length <= 128 && model.length <= 255, 'The choice is too long')
+      // agents is a list of { agent, agentTools, toolChoices, toolActs };
+      // the same fields on the call itself mean one agent.
+      const list = Array.isArray(call.agents) ? call.agents.filter(a => name(a?.agent)) : [call]
+      need(list.length <= MAX_AGENTS, 'Too many agents')
+      need(new Set(list.map(a => name(a.agent))).size === list.length, 'An agent is chosen twice')
+      // One agent, or none, keeps the single-agent form of the request.
+      const body = list.length > 1
+        ? { binding, model, delegatedAgents: list.map(agentChoice) }
+        : { binding, model, ...agentChoice(list[0] || {}) }
+      return { method: 'PUT', path, headers: confirm, body }
     }
     case 'clear':
       return { method: 'DELETE', path, headers: confirm }

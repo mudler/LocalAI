@@ -14,8 +14,8 @@ import (
 	"github.com/mudler/xlog"
 )
 
-// agent.run and agent.result: an add-on runs the saved agent that the person
-// delegated to it, with the tools the person allowed. The host runs it as an
+// agent.run and agent.result: an add-on runs a saved agent that the person
+// delegated to it, with the tools the person allowed for that agent. The host runs it as an
 // unattended run of the person (AgentRunner); this file checks the
 // delegation, the limits and the answer.
 
@@ -58,6 +58,8 @@ type AgentRunStart struct {
 // AgentRunState is the state of a run. Status is empty while it runs, then
 // one of contract.AgentRunDone, AgentRunFailed, AgentRunStopped.
 type AgentRunState struct {
+	// AgentID is the agent that ran.
+	AgentID string
 	Running bool
 	Status  string
 	Reply   string
@@ -216,10 +218,11 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 	if err := h.owner(ctx, d, featureAgents); err != nil {
 		return nil, err
 	}
-	if d.Agent == "" {
-		return nil, &refusal{"the person chose no agent for this add-on"}
+	agentID, err := h.pickAgent(ctx, d, req.AgentID)
+	if err != nil {
+		return nil, err
 	}
-	name, ok := h.Agents.AgentName(ctx, d.UserID, d.Agent)
+	name, ok := h.Agents.AgentName(ctx, d.UserID, agentID)
 	if !ok {
 		return nil, agentErr(ErrAgentGone)
 	}
@@ -231,7 +234,7 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 		}
 	}
 	run, err := h.startRun(ctx, d.UserID, d.ID, h.now(), func() (string, error) {
-		return h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: d.Agent, Input: req.Input, Data: req.Data})
+		return h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Input: req.Input, Data: req.Data})
 	})
 	if err != nil {
 		return nil, err
@@ -258,17 +261,49 @@ func (h *DelegatedHost) agentResult(ctx context.Context, c Call) (json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	name, _ := h.Agents.AgentName(ctx, d.UserID, d.Agent)
-	return h.runResult(ctx, d, name, req.Run, req.WaitSeconds)
+	return h.runResult(ctx, d, "", req.Run, req.WaitSeconds)
+}
+
+// pickAgent is the delegated agent a start is for. wanted must be one of
+// them; it may be empty when there is only one, counting the agents that
+// still exist, as delegation.get lists them. Every ID that is not one of them,
+// whoever it belongs to and whether it exists, is refused alike.
+func (h *DelegatedHost) pickAgent(ctx context.Context, d delegations.Delegation, wanted string) (string, error) {
+	list := d.Agents()
+	switch {
+	case len(list) == 0:
+		return "", &refusal{"the person chose no agent for this add-on"}
+	case wanted == "" && len(list) == 1:
+		return list[0].Agent, nil
+	case wanted == "":
+		var there []string
+		for _, a := range list {
+			if _, ok := h.Agents.AgentName(ctx, d.UserID, a.Agent); ok {
+				there = append(there, a.Agent)
+			}
+		}
+		if len(there) == 1 {
+			return there[0], nil
+		}
+		return "", fmt.Errorf("%w: the person chose several agents for this add-on; name one with agentId", ErrBadRequest)
+	}
+	if _, ok := d.AgentByID(wanted); !ok {
+		return "", fmt.Errorf("%w: the agent is not one the person chose for this add-on", errNotAllowed)
+	}
+	return wanted, nil
 }
 
 // runResult reads the state of a run, waiting up to wait seconds for its end.
+// agent is the name to report; when empty it is read from the run.
 func (h *DelegatedHost) runResult(ctx context.Context, d delegations.Delegation, agent, run string, wait int) (json.RawMessage, error) {
 	deadline := h.now().Add(time.Duration(wait) * time.Second)
 	for {
 		st, err := h.Agents.State(ctx, d.UserID, d.ID, run)
 		if err != nil {
 			return nil, agentErr(err)
+		}
+		if agent == "" {
+			agent, _ = h.Agents.AgentName(ctx, d.UserID, st.AgentID)
 		}
 		if !st.Running || !h.now().Before(deadline) {
 			out := contract.AgentRunResult{Delegation: d.ID, Run: run, Agent: agent, Status: contract.AgentRunRunning}

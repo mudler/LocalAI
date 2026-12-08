@@ -41,8 +41,86 @@ type Delegation struct {
 	Agent      string      `gorm:"size:64" json:"agent"`
 	AgentTools []AgentTool `gorm:"serializer:json;type:text" json:"agentTools"`
 	AgentActs  []string    `gorm:"serializer:json;type:text" json:"agentActs"`
-	UpdatedAt  time.Time   `json:"updatedAt"`
+	// More holds the agents after the first. The three fields above stay the
+	// first one, so a record written before a person could choose several
+	// reads unchanged, and an older release that reads a newer record runs
+	// the first agent only. Read the agents with Agents, never from here.
+	More *MoreAgents `gorm:"serializer:json;type:text" json:"moreAgents,omitempty"`
+	// UpdatedAt is set by the store, not by the database layer, because More
+	// is tied to it.
+	UpdatedAt time.Time `gorm:"autoUpdateTime:false" json:"updatedAt"`
 }
+
+// MoreAgents are the delegated agents after the first.
+type MoreAgents struct {
+	// At is the UpdatedAt of the write that made the list, in Unix
+	// microseconds. An older release rewrites a row without this column and
+	// leaves the list behind; its UpdatedAt then differs and the list no
+	// longer counts, so a choice the person replaced there never comes back.
+	At     int64            `json:"at"`
+	Agents []DelegatedAgent `json:"agents"`
+}
+
+// DelegatedAgent is one agent the person chose, with the tools its runs may
+// call and the act grants it held then.
+type DelegatedAgent struct {
+	Agent string      `json:"agent"`
+	Tools []AgentTool `json:"tools"`
+	Acts  []string    `json:"acts"`
+}
+
+// Agents lists the delegated agents, the first one first.
+func (d Delegation) Agents() []DelegatedAgent {
+	if d.Agent == "" {
+		return nil
+	}
+	out := []DelegatedAgent{{Agent: d.Agent, Tools: d.AgentTools, Acts: d.AgentActs}}
+	if d.More != nil && d.More.At == d.UpdatedAt.UnixMicro() {
+		out = append(out, d.More.Agents...)
+	}
+	return out
+}
+
+// AgentByID returns the delegated agent of that ID.
+func (d Delegation) AgentByID(id string) (DelegatedAgent, bool) {
+	for _, a := range d.Agents() {
+		if a.Agent == id {
+			return a, true
+		}
+	}
+	return DelegatedAgent{}, false
+}
+
+// stamp is the time of a write: whole microseconds, which every database
+// keeps as given.
+func stamp(now time.Time) time.Time { return now.UTC().Truncate(time.Microsecond) }
+
+// setAgents replaces the delegated agents of d at the time at. An entry
+// without an agent or with one already listed is dropped.
+func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time) {
+	var kept []DelegatedAgent
+	seen := map[string]bool{}
+	for _, a := range list {
+		if a.Agent == "" || seen[a.Agent] {
+			continue
+		}
+		seen[a.Agent] = true
+		a.Tools, a.Acts = agentChoice(a.Agent, AgentChoice{Tools: a.Tools, Acts: a.Acts})
+		kept = append(kept, a)
+	}
+	d.Agent, d.More, d.UpdatedAt = "", nil, at
+	d.AgentTools, d.AgentActs = []AgentTool{}, []string{}
+	if len(kept) == 0 {
+		return
+	}
+	d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
+	if len(kept) > 1 {
+		d.More = &MoreAgents{At: at.UnixMicro(), Agents: kept[1:]}
+	}
+}
+
+// touch moves d to the time at and keeps its agents.
+func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at) }
 
 // AgentTool is a tool the person allowed: its name, who serves it and a
 // digest of its definition.
@@ -110,9 +188,12 @@ type Store interface {
 	// Put sets the binding and the model of the person's delegation for the
 	// add-on, and keeps its ID when one exists.
 	Put(ctx context.Context, userID, addonID, binding, model string, now time.Time) (Delegation, error)
-	// SetAgent sets the agent of the person's delegation for the add-on and
-	// the tools its runs may call, creates the delegation when none exists,
-	// and keeps its ID, binding and model. An empty agent clears both.
+	// SetAgents replaces the agents of the person's delegation for the
+	// add-on, each with the tools its runs may call, creates the delegation
+	// when none exists, and keeps its ID, binding and model. An empty list
+	// clears them.
+	SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time) (Delegation, error)
+	// SetAgent is SetAgents for one agent; an empty agent clears them.
 	SetAgent(ctx context.Context, userID, addonID, agent string, choice AgentChoice, now time.Time) (Delegation, error)
 	// Delete removes it. Deleting nothing is not an error.
 	Delete(ctx context.Context, userID, addonID string) error

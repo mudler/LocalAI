@@ -12,9 +12,10 @@
 //     chose (connector.notify), waits for the answer (connector.actions),
 //     and asks the model they chose to turn the answer into a small JSON
 //     record with a tool definition and a JSON schema (model.chat).
-//  3. The tool "run" starts the saved agent the person chose (agent.run),
-//     with the add-on's input as data, and follows it to its end
-//     (agent.result). The agent runs with the tools the person allowed.
+//  3. The tool "run" starts a saved agent the person chose (agent.run), with
+//     the add-on's input as data, and follows it to its end (agent.result).
+//     The agent runs with the tools the person allowed. With several agents
+//     it names one of those that delegation.get listed.
 //  4. The tool "status" reports each step and every refusal of the host.
 package hostopsdemo
 
@@ -34,9 +35,7 @@ import (
 )
 
 // Host is the host operation channel.
-type Host interface {
-	Do(ctx context.Context, operationID, op string, args, out any) error
-}
+type Host = hostclient.Doer
 
 var _ Host = (*hostclient.Client)(nil)
 
@@ -50,7 +49,9 @@ type Status struct {
 	Answer       *contract.ActionEvent       `json:"answer,omitempty"`
 	Chat         *contract.ChatResult        `json:"chat,omitempty"`
 	Agent        *contract.DelegationAgent   `json:"agent,omitempty"`
-	Run          *contract.AgentRunResult    `json:"run,omitempty"`
+	// Agents are the delegated agents, nil on a host that does not list them.
+	Agents []contract.DelegationAgentRef `json:"agents,omitempty"`
+	Run    *contract.AgentRunResult      `json:"run,omitempty"`
 	// Refusals are the host errors of the background cycle, as "op: code".
 	Refusals []string `json:"refusals,omitempty"`
 	Done     bool     `json:"done"`
@@ -88,18 +89,19 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		Delegation string `json:"delegation"`
 		Input      string `json:"input"`
 		Post       bool   `json:"post"`
+		AgentID    string `json:"agentId"`
 	}
 	if json.Unmarshal(e.Request.Arguments, &args) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
 	}
 	switch args.Tool {
 	case "link":
-		var v contract.DelegationView
-		if err := r.host.Do(ctx, e.Request.OperationID, contract.DelegationGetOp, nil, &v); err != nil {
+		v, err := hostclient.Delegation(ctx, r.host, e.Request.OperationID)
+		if err != nil {
 			return contract.Result{}, err
 		}
 		r.mu.Lock()
-		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model, Agent: v.Agent}
+		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model, Agent: v.Agent, Agents: v.Agents}
 		r.mu.Unlock()
 		return result(v)
 	case "start":
@@ -121,7 +123,13 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		if !r.running {
 			r.running = true
 			r.st.Done, r.st.Refusals, r.st.Run = false, nil, nil
-			go r.agentRun(r.st.Delegation, args.Input, args.Post)
+			// With several agents the host needs to be told which; a host
+			// that lists none is told nothing.
+			agentID := args.AgentID
+			if agentID == "" && len(r.st.Agents) > 1 {
+				agentID = r.st.Agents[0].ID
+			}
+			go r.agentRun(r.st.Delegation, agentID, args.Input, args.Post)
 		}
 		r.mu.Unlock()
 		return result(map[string]bool{"started": true})
@@ -225,24 +233,24 @@ func (r *Runtime) cycle(delegation string) {
 	}
 }
 
-// agentRun runs the person's agent with no request of the person in progress
+// agentRun runs one of the person's agents with no request of the person in progress
 // and follows the run to its end. The input is data for the agent; the host
 // tells the agent so.
-func (r *Runtime) agentRun(delegation, input string, post bool) {
+func (r *Runtime) agentRun(delegation, agentID, input string, post bool) {
 	defer r.finish()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 	if input == "" {
 		input = "Items: 3 new orders, 1 refund."
 	}
-	var run contract.AgentRunResult
-	err := r.host.Do(ctx, backgroundID(), contract.AgentRunOp, contract.AgentRunRequest{
+	run, err := hostclient.RunAgent(ctx, r.host, backgroundID(), contract.AgentRunRequest{
 		Delegation:  delegation,
+		AgentID:     agentID,
 		Input:       input,
 		Data:        json.RawMessage(`{"source":"reference add-on"}`),
 		Post:        post,
 		WaitSeconds: 5,
-	}, &run)
+	})
 	if err != nil {
 		r.refused(contract.AgentRunOp, err)
 		return
@@ -252,9 +260,9 @@ func (r *Runtime) agentRun(delegation, input string, post bool) {
 		got := run
 		r.st.Run = &got
 		r.mu.Unlock()
-		if err := r.host.Do(ctx, backgroundID(), contract.AgentResultOp, contract.AgentResultRequest{
+		if run, err = hostclient.AgentResult(ctx, r.host, backgroundID(), contract.AgentResultRequest{
 			Delegation: delegation, Run: run.Run, WaitSeconds: contract.MaxAgentWait,
-		}, &run); err != nil {
+		}); err != nil {
 			r.refused(contract.AgentResultOp, err)
 			return
 		}

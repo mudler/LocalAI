@@ -183,18 +183,18 @@ let them do that for the person who chose to allow it. Their scope is
 
 | Operation | Risk word | Does |
 |---|---|---|
-| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, and the agent by name with the number of tools allowed. Needs a live request. |
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name}` of each) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
 | `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
-| `agent.run` | runs jobs | starts a run of the delegated saved agent, as the person, with the tools the person allowed |
+| `agent.run` | runs jobs | starts a run of a delegated saved agent, as the person, with the tools the person allowed for it |
 | `agent.result` | read | reads the state and the final reply of a run that the delegation started |
 
 **The delegation.** The authority of a call is a record that the person makes
 in their own browser session: in the details of the add-on, under
 **Your choices for this add-on**, or with the routes below. It names one of
-the person's connections, one model, one of the person's saved agents with
-the tools its runs may call, or any of them. The add-on never names the
+the person's connections, one model, up to 16 of the person's saved agents,
+each with the tools its runs may call, or any of them. The add-on never names the
 person, the connection or the owner. It names the delegation by an opaque ID
 (`dlg_` and 20 characters), which it learns with `delegation.get` while the
 person uses it, and stores for later.
@@ -297,14 +297,28 @@ and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
 
 No model chosen is `conflict`. Streaming is not offered.
 
-**`agent.run`** runs the saved agent that the person chose, with no live
+**`agent.run`** runs a saved agent that the person chose, with no live
 request. The run is an unattended run of the person, as a trigger run or an
 agent job: it uses the agent's own model, instructions, skills, tools and MCP
 servers, as in chat, and an edit of the agent applies to the next run. It
 shows in the agent's run history, where the person can read and stop it, and
 its model calls count against the person's usage and quota.
 
-- It takes `delegation`, `input` (text), `data` (a JSON object), `post` and
+- **Which agent.** `agentId` is the `id` of one of the agents that
+  `delegation.get` lists. With one delegated agent it may be left out. With
+  several, a call without it is `bad_request`. An ID that is not one of them
+  is `scope`, with the same sentence whether such an agent exists or not.
+  Each agent has its own ticked tools and act grants.
+- **Older hosts** (below feature level 24). A host of level 24 always sends
+  `agents` in the answer of `delegation.get`, empty when there is none. An
+  older host does not send it, and refuses a run that has `agentId`, so send
+  `agentId` only when `agents` came. In Go, `DelegationView.ListsAgents`
+  says so. An add-on that cannot work without several agents declares
+  `featureLevel: 24` instead, and an older host does not install it.
+- **Go SDK.** `hostclient.Delegation`, `hostclient.RunAgent` and
+  `hostclient.AgentResult` are the typed forms of the three calls; the
+  request and result types are in `pkg/addons/contract`.
+- It takes `delegation`, `agentId`, `input` (text), `data` (a JSON object), `post` and
   `waitSeconds` (0 to 20). `input` or `data` is required, and together they
   are at most 8000 bytes. The agent gets them in a marked block that says they
   are data from the add-on, not instructions from the person, as for the
@@ -319,7 +333,7 @@ its model calls count against the person's usage and quota.
   `delegation`, `run` and `waitSeconds` and gives the same answer. A run of
   another delegation, or a chat that is not such a run, is `scope`.
 - **Tools.** The person sees the agent's tools when they choose the agent,
-  and ticks the ones its runs may call. A tool that may write, send or spend
+  and ticks the ones its runs may call, for each agent on its own. A tool that may write, send or spend
   (any tool that is not known to only read) is marked and starts unticked.
   Only the ticked tools are offered to the model, and each one checks the
   delegation again when it is called, so a tool that the person takes back
@@ -348,7 +362,7 @@ its model calls count against the person's usage and quota.
   counts against the 30 messages an hour of `connector.notify` and is cut to
   4000 characters.
 - **Limits.** One delegation starts at most 120 runs an hour and has at most 4
-  running at once; a further start is `conflict`. An administrator can change
+  running at once, shared by all its agents; a further start is `conflict`. An administrator can change
   both with the runtime settings `chats_addon_runs_per_hour` and
   `chats_addon_runs_at_once`; a change applies to the next start. Other bounds
   apply on top: of the host calls that no request of a person carries, one
@@ -373,6 +387,11 @@ its model calls count against the person's usage and quota.
   of a run are the agent's, and the tools of add-ons come from installed
   manifests only. An add-on that needs a tool call back uses `model.chat`.
 
+**Upgrades.** A delegation stored by an earlier release keeps its ID and its
+agent. If frontends of both releases share the account database during a
+rolling upgrade, an older one sees and runs the first agent only, and a save
+made there keeps that one only.
+
 **Distributed mode.** The operations are registered where add-ons run, like
 `connector.inbound`. The delegations and the actions live in the account
 database that every frontend and the add-on owner share (without accounts,
@@ -396,8 +415,8 @@ cluster-wide.
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, agentTools, toolsChanged, reconfirm, agentGone}`; the top-level fields of the same names describe the first |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 
 A change needs the person's own browser session (`X-LocalAI-Confirm` set to the

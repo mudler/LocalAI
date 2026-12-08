@@ -43,11 +43,16 @@ protocol: func StartupChannel() (*os.File, error)
 protocol: func StopWithParent(parent context.Context, rest io.Reader) (context.Context, context.CancelFunc)
 protocol: func ToolOf(env contract.Envelope) (string, error)
 protocol: func Upstream(status int, hint string, cause error) error
+hostclient: func AgentResult(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentResultRequest) (contract.AgentRunResult, error)
 hostclient: type Client struct
 hostclient: method (*Client) Do(ctx context.Context, operationID string, op string, args any, out any) error
+hostclient: func Delegation(ctx context.Context, h hostclient.Doer, operationID string) (contract.DelegationView, error)
+hostclient: type Doer interface
+hostclient: imethod Doer.Do(ctx context.Context, operationID string, op string, args any, out any) error
 hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
 hostclient: func New(startup protocol.Startup) *hostclient.Client
+hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
 idle: var ErrNoTools error
 idle: func Run(args []string) int
 idle: type Runtime struct
@@ -99,6 +104,26 @@ events: type Watcher struct
 events: method (*Watcher) Events(ctx context.Context, req contract.EventsRequest) (contract.EventsResponse, error)
 events: method (*Watcher) Handle(typ string, s events.Source) error
 events: method (*Watcher) OnDeliver(addonID string, subs []contract.EventSubscription, f func(ctx context.Context, e contract.DeliveredEvent) error)
+contract: type AgentResultRequest struct
+contract: field AgentResultRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field AgentResultRequest.Run string "json:\"run\""
+contract: field AgentResultRequest.WaitSeconds int "json:\"waitSeconds,omitempty\""
+contract: method (AgentResultRequest) Validate() error
+contract: type AgentRunRequest struct
+contract: field AgentRunRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field AgentRunRequest.AgentID string "json:\"agentId,omitempty\""
+contract: field AgentRunRequest.Input string "json:\"input,omitempty\""
+contract: field AgentRunRequest.Data json.RawMessage "json:\"data,omitempty\" swaggertype:\"object\""
+contract: field AgentRunRequest.Post bool "json:\"post,omitempty\""
+contract: field AgentRunRequest.WaitSeconds int "json:\"waitSeconds,omitempty\""
+contract: method (AgentRunRequest) Validate() error
+contract: type AgentRunResult struct
+contract: field AgentRunResult.Delegation string "json:\"delegation\""
+contract: field AgentRunResult.Run string "json:\"run\""
+contract: field AgentRunResult.Agent string "json:\"agent\""
+contract: field AgentRunResult.Status string "json:\"status\""
+contract: field AgentRunResult.Reply string "json:\"reply,omitempty\""
+contract: field AgentRunResult.Reason string "json:\"reason,omitempty\""
 contract: type Capabilities struct
 contract: field Capabilities.Service bool "json:\"service,omitempty\""
 contract: field Capabilities.Tools []string "json:\"tools,omitempty\""
@@ -127,6 +152,13 @@ contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
 contract: method (*Capabilities) UnmarshalJSON(b []byte) error
+contract: type DelegationView struct
+contract: field DelegationView.Delegation string "json:\"delegation\""
+contract: field DelegationView.Binding *contract.DelegationBinding "json:\"binding\""
+contract: field DelegationView.Model string "json:\"model\""
+contract: field DelegationView.Agent *contract.DelegationAgent "json:\"agent,omitempty\""
+contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agents\""
+contract: method (DelegationView) ListsAgents() bool
 contract: type DeliveredEvent struct
 contract: field DeliveredEvent.ID string "json:\"id\""
 contract: field DeliveredEvent.Type string "json:\"type\""
@@ -265,6 +297,17 @@ contract: field CredentialSlot.ResourceArgument string "json:\"resourceArgument,
 contract: field CredentialSlot.ResourceLabel string "json:\"resourceLabel,omitempty\""
 contract: field CredentialSlot.ResourceOptional bool "json:\"resourceOptional,omitempty\""
 contract: method (CredentialSlot) CredentialResource(d contract.ToolDefinition, arguments json.RawMessage) (key string, found bool, err error)
+contract: type DelegationAgent struct
+contract: field DelegationAgent.Name string "json:\"name\""
+contract: field DelegationAgent.Tools int "json:\"tools\""
+contract: type DelegationAgentRef struct
+contract: field DelegationAgentRef.ID string "json:\"id\""
+contract: field DelegationAgentRef.Name string "json:\"name\""
+contract: type DelegationBinding struct
+contract: field DelegationBinding.ID string "json:\"id,omitempty\""
+contract: field DelegationBinding.Kind string "json:\"kind\""
+contract: field DelegationBinding.Name string "json:\"name\""
+contract: field DelegationBinding.Buttons bool "json:\"buttons,omitempty\""
 contract: type EventAnchor struct
 contract: field EventAnchor.Time string "json:\"time\""
 contract: field EventAnchor.Zone string "json:\"zone,omitempty\""

@@ -202,7 +202,9 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	if err := decodeStrict(c.Arguments, &struct{}{}); err != nil {
 		return nil, err
 	}
-	view := contract.DelegationView{}
+	// An empty list, not an absent one: it tells the add-on that this host
+	// takes agent IDs.
+	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}}
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)
@@ -216,9 +218,16 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			view.Binding = &contract.DelegationBinding{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons}
 		}
 	}
-	if d.Agent != "" && h.Agents != nil {
-		if name, ok := h.Agents.AgentName(ctx, d.UserID, d.Agent); ok {
-			view.Agent = &contract.DelegationAgent{Name: name, Tools: len(d.AgentTools)}
+	if h.Agents != nil {
+		for _, a := range d.Agents() {
+			name, ok := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			if !ok {
+				continue
+			}
+			if view.Agent == nil {
+				view.Agent = &contract.DelegationAgent{Name: name, Tools: len(a.Tools)}
+			}
+			view.Agents = append(view.Agents, contract.DelegationAgentRef{ID: a.Agent, Name: name})
 		}
 	}
 	return json.Marshal(view)

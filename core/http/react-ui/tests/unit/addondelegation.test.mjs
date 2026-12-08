@@ -76,3 +76,25 @@ test('delegation: after a change, only the tools that are as the person saw them
   const after = [{ name: 'a', hash: '1' }, { name: 'b', hash: '9' }, { name: 'd', hash: '4' }]
   assert.deepEqual([...unchangedTools(before, after)], ['a'])
 })
+
+test('delegation: several agents go each with their own tools and what the person saw', () => {
+  const agents = [
+    { agent: 'ag1', agentTools: ['web_search'], toolChoices: [{ name: 'web_search', hash: 's1' }], toolActs: ['act.spend'] },
+    { agent: '', agentTools: [] },
+    { agent: 'ag2', agentTools: ['write_file'], toolChoices: [{ name: 'write_file', hash: 'w1' }], toolActs: [] },
+  ]
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents }).body, {
+    binding: '', model: '', delegatedAgents: [
+      { agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] },
+      { agent: 'ag2', agentTools: ['write_file'], agentToolHashes: { write_file: 'w1' }, agentActs: [] },
+    ],
+  })
+  // One, or none, keeps the single-agent form.
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents: agents.slice(0, 2) }).body,
+    { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: { web_search: 's1' }, agentActs: ['act.spend'] })
+  assert.deepEqual(delegationRequest({ op: 'set', addonId: 'notes', agents: [] }).body,
+    { binding: '', model: '', agent: '', agentTools: [], agentToolHashes: {}, agentActs: [] })
+  // A tool of one agent is not seen through another.
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], { agent: 'ag2', agentTools: ['web_search'], toolChoices: agents[2].toolChoices }] }), TypeError)
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'notes', agents: [agents[0], agents[0]] }), TypeError)
+})

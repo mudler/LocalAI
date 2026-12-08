@@ -51,7 +51,7 @@ func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (s
 	r.starts = append(r.starts, in)
 	r.owners = append(r.owners, owner)
 	id := fmt.Sprintf("run-%d", len(r.starts))
-	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{Running: true}}
+	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{AgentID: in.AgentID, Running: true}}
 	return id, nil
 }
 
@@ -91,8 +91,11 @@ func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error)
 }
 
 func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool) {
-	if agentID == "ag1" {
+	switch agentID {
+	case "ag1":
 		return "Researcher", true
+	case "ag2":
+		return "Writer", true
 	}
 	return "", false
 }
@@ -130,6 +133,114 @@ var _ = Describe("agent.run and agent.result", func() {
 		ExpectWithOffset(1, json.Unmarshal(out.Result, &r)).To(Succeed())
 		return r
 	}
+
+	Describe("with several delegated agents", func() {
+		var id string
+		BeforeEach(func() {
+			id = f.delegate("ann", "notes", "", "")
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "ag1"}, {Agent: "ag2"}, {Agent: "deleted"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+		})
+		start := func(op string, args map[string]any) (int, contract.HostResponse) {
+			args["delegation"], args["input"] = id, "x"
+			return f.call("notes", op, contract.AgentRunOp, args)
+		}
+
+		It("lists them by ID and name, and nothing else", func() {
+			f.live("notes", "g", "ann")
+			code, out := f.call("notes", "g", contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var view map[string]json.RawMessage
+			Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+			Expect(string(view["agents"])).To(MatchJSON(`[{"id":"ag1","name":"Researcher"},{"id":"ag2","name":"Writer"}]`))
+			Expect(string(view["agent"])).To(MatchJSON(`{"name":"Researcher","tools":0}`))
+		})
+
+		It("runs the one that is named, and names it in the result", func() {
+			code, out := start("a", map[string]any{"agentId": "ag2"})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(result(out).Agent).To(Equal("Writer"))
+			Expect(fr.starts).To(HaveLen(1))
+			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+			code, out = f.call("notes", "r", contract.AgentResultOp, map[string]any{"delegation": id, "run": "run-1"})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(result(out).Agent).To(Equal("Writer"))
+		})
+
+		It("asks for a name when none is given, and starts nothing", func() {
+			code, out := start("a", map[string]any{})
+			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+			Expect(out.Error.Message).To(ContainSubstring("several agents"))
+			Expect(out.Error.Message).To(ContainSubstring("agentId"))
+			Expect(fr.starts).To(BeEmpty())
+		})
+
+		It("refuses every other ID with the same words, and starts nothing", func() {
+			_, bobs := f.store.SetAgent(context.Background(), "bob", "notes", "ag-of-bob", delegations.AgentChoice{}, time.Now())
+			Expect(bobs).NotTo(HaveOccurred())
+			var messages []string
+			for i, other := range []string{"ag-of-bob", "nothing", "ag3"} {
+				code, out := start(fmt.Sprintf("a%d", i), map[string]any{"agentId": other})
+				refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+				messages = append(messages, out.Error.Message)
+			}
+			Expect(messages).To(HaveEach(messages[0]))
+			Expect(fr.starts).To(BeEmpty())
+		})
+
+		It("shares the limits across the agents", func() {
+			f.host.RunLimits = func() (int, int) { return 10, 1 }
+			code, _ := start("a", map[string]any{"agentId": "ag1"})
+			Expect(code).To(Equal(http.StatusOK))
+			code, out := start("b", map[string]any{"agentId": "ag2"})
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		})
+
+		It("needs no name once only one of them still exists", func() {
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "deleted"}, {Agent: "ag2"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+			code, out := start("a", map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+		})
+
+		It("does not take an agent ID that is not an ID", func() {
+			code, out := start("a", map[string]any{"agentId": "../ag1"})
+			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+		})
+	})
+
+	It("always sends the list of agents, so that an add-on can tell this host from an older one", func() {
+		get := func(op string) contract.DelegationView {
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var v contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+			return v
+		}
+		v := get("none")
+		Expect(v.Delegation).To(BeEmpty())
+		Expect(v.ListsAgents()).To(BeTrue())
+		f.delegate("ann", "notes", "", "m")
+		v = get("no-agent")
+		Expect(v.Delegation).NotTo(BeEmpty())
+		Expect(v.ListsAgents()).To(BeTrue())
+		Expect(v.Agents).To(BeEmpty())
+	})
+
+	It("lets a caller name the only delegated agent, or leave it out", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		for op, args := range map[string]map[string]any{"a": {}, "b": {"agentId": "ag1"}} {
+			args["delegation"], args["input"] = id, "x"
+			code, out := f.call("notes", op, contract.AgentRunOp, args)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		}
+		code, out := f.call("notes", "c", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x", "agentId": "ag2"})
+		refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+	})
 
 	It("starts the delegated agent as the owner, with the input as data, and reads its reply", func() {
 		id := withAgent("ann", "notes", "", "ag1")

@@ -266,7 +266,7 @@ The packages under `pkg/addons/sdk` are the public helpers of an add-on:
 | Package | Use |
 |---|---|
 | `protocol` | Reads the startup data, serves the protocol, exits with the parent process. |
-| `hostclient` | Calls the host operations that the manifest asks for. |
+| `hostclient` | Calls the host operations that the manifest asks for. `Delegation`, `RunAgent` and `AgentResult` are typed calls for [the agents a person delegates]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}}). |
 | `idle` | A runtime with no tools, for an add-on that only adds a UI. |
 | `atomicfile` | Writes a file so that a reader never sees half of it. |
 | `argutil` | Reads typed arguments of a tool call. |

@@ -65,10 +65,10 @@ const errNoChatHere = "this add-on owner runs no models; model.chat needs a comb
 // errNoAgentsHere is the answer of agent.run on a process that runs no chats.
 const errNoAgentsHere = "this add-on owner runs no agents; agent.run needs a combined or distributed process"
 
-// addonRunPolicy reads what the owner delegated for the agent runs of an
-// add-on, for the chats of those runs. A delegation of another owner reads
-// as none.
-func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID string) (studio.AddonRunPolicy, bool, error) {
+// addonRunPolicy reads what the owner delegated for the runs of one agent,
+// for the chats of those runs. A delegation of another owner reads as none.
+// An agent the delegation does not name gets no tool and no grant.
+func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, agentID string) (studio.AddonRunPolicy, bool, error) {
 	store, err := a.AddonDelegationsStore()
 	if err != nil {
 		return studio.AddonRunPolicy{}, false, err
@@ -77,8 +77,13 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID st
 	if err != nil || !ok || d.UserID != owner {
 		return studio.AddonRunPolicy{}, false, err
 	}
-	pol := studio.AddonRunPolicy{AddonID: d.AddonID, AgentID: d.Agent, Acts: d.AgentActs}
-	for _, t := range d.AgentTools {
+	pol := studio.AddonRunPolicy{AddonID: d.AddonID}
+	ag, found := d.AgentByID(agentID)
+	if !found {
+		return pol, true, nil
+	}
+	pol.AgentID, pol.Acts = ag.Agent, ag.Acts
+	for _, t := range ag.Tools {
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
 	return pol, true, nil
@@ -128,7 +133,7 @@ func (r addonAgentRunner) State(ctx context.Context, owner, delegation, run stri
 	if errors.Is(err, studio.ErrAddonRunNotFound) {
 		return hostops.AgentRunState{}, hostops.ErrRunNotFound
 	}
-	return hostops.AgentRunState{Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
+	return hostops.AgentRunState{AgentID: st.AgentID, Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
 }
 
 func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (int, error) {

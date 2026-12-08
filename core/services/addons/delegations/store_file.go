@@ -117,14 +117,19 @@ func (s *FileStore) Put(_ context.Context, userID, addonID, binding, model strin
 			i = len(st.Delegations) - 1
 		}
 		d := &st.Delegations[i]
-		d.Binding, d.Model, d.UpdatedAt = binding, model, now.UTC()
+		d.touch(stamp(now))
+		d.Binding, d.Model = binding, model
 		out = *d
 		return true, nil
 	})
 	return out, err
 }
 
-func (s *FileStore) SetAgent(_ context.Context, userID, addonID, agent string, choice AgentChoice, now time.Time) (Delegation, error) {
+func (s *FileStore) SetAgent(ctx context.Context, userID, addonID, agent string, choice AgentChoice, now time.Time) (Delegation, error) {
+	return s.SetAgents(ctx, userID, addonID, []DelegatedAgent{{Agent: agent, Tools: choice.Tools, Acts: choice.Acts}}, now)
+}
+
+func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time) (Delegation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out Delegation
@@ -135,8 +140,7 @@ func (s *FileStore) SetAgent(_ context.Context, userID, addonID, agent string, c
 			i = len(st.Delegations) - 1
 		}
 		d := &st.Delegations[i]
-		d.AgentTools, d.AgentActs = agentChoice(agent, choice)
-		d.Agent, d.UpdatedAt = agent, now.UTC()
+		d.setAgents(agents, stamp(now))
 		out = *d
 		return true, nil
 	})
