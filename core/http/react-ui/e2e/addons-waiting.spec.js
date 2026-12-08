@@ -76,6 +76,9 @@ test.describe('Add-ons: changes that wait for a confirmation', () => {
     // The list is read again and the confirmed change has left it.
     await expect(page.getByTestId('addons-waiting')).toHaveCount(0)
     expect(s.lists).toBeGreaterThan(1)
+    // The row is gone; the dialog it opened stays and says the outcome.
+    await expect(frame).toBeVisible()
+    await expect(frame.getByTestId('approval-state')).toHaveText('Applied')
   })
 
   test('with no waiting change nothing is drawn', async ({ page }) => {

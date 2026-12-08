@@ -126,6 +126,10 @@ test.describe('Chat: a held add-on change', () => {
     await expect(card(page).first().getByText('Made 1 change')).toBeVisible()
     await expect(card(page).getByText('1 change waits for your confirmation')).toHaveCount(0)
     await expect(card(page).getByTestId('addon-change-review')).toHaveCount(0)
+    // The button that opened the approval is gone; the dialog stays and says
+    // the outcome.
+    await expect(frame).toBeVisible()
+    await expect(frame.getByTestId('approval-state')).toHaveText('Applied')
   })
 
   test('on a phone the card with its button fits the screen', async ({ page }) => {

@@ -97,6 +97,9 @@ test.describe('Inbox: add-on changes that wait for a confirmation', () => {
     // Read again after the decision: the change is gone from the badge and the panel.
     await expect(count(page)).toHaveText('1')
     await expect(page.getByTestId('inbox-addon-waiting')).toHaveCount(0)
+    // The row is gone; the dialog it opened stays and says the outcome.
+    await expect(frame).toBeVisible()
+    await expect(frame.getByTestId('approval-state')).toHaveText('Applied')
   })
 
   test('nothing waiting: the badge counts the unread notifications only and the panel has no such part', async ({ page }) => {
