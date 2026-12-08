@@ -77,7 +77,11 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 	}
 	tools := []session.Tool{
 		{
-			Name:        "list_collections",
+			Name: "list_collections",
+			// It only names collections: an unattended run may list them,
+			// but they are the person's own, so tool.call does not.
+			ReadOnly:    true,
+			Private:     true,
 			Description: "List the names of your collections, the knowledge bases you can search.",
 			Schema:      json.RawMessage(`{"type":"object","properties":{}}`),
 			Run: func(ctx context.Context, _ json.RawMessage) (string, error) {

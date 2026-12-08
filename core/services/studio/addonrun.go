@@ -2,6 +2,7 @@ package studio
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,9 +13,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
+	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -61,7 +64,30 @@ type AddonRunTool struct {
 	// Writes says that the tool is not known to only read: it may write,
 	// send or spend. It is set on the lists given to the person.
 	Writes bool `json:"writes,omitempty"`
+	// Private says that the tool reads the person's own files, documents or
+	// collections: tool.call does not run it, and it is not ticked by
+	// default. It is set on the lists given to the person.
+	Private bool `json:"private,omitempty"`
+	// Title, Description, SourceTitle and SourceKind are for the person who
+	// chooses: a readable name, what the tool says it does (the words of
+	// whoever serves it), the group it comes from and the kind of that group
+	// (AddonRunSourceBuiltin, AddonRunSourceAddon or AddonRunSourceMCP). They
+	// are not part of Hash.
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	SourceTitle string `json:"sourceTitle,omitempty"`
+	SourceKind  string `json:"sourceKind,omitempty"`
 }
+
+// The kinds of the group a tool comes from, for the person who chooses.
+const (
+	AddonRunSourceBuiltin = "builtin"
+	AddonRunSourceAddon   = "addon"
+	AddonRunSourceMCP     = "mcp"
+)
+
+// maxToolDescription bounds the description shown with a tool choice.
+const maxToolDescription = 300
 
 // AddonRunChoices is what the person chooses from for the runs of an agent.
 type AddonRunChoices struct {
@@ -98,11 +124,14 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 	if t.ReadOnly {
 		ro = []byte("reads")
 	}
+	if t.Private {
+		ro = append(ro, []byte(" private")...)
+	}
 	for _, part := range [][]byte{[]byte(t.Name), []byte(src), []byte(t.Description), schema, ro} {
 		h.Write(part)
 		h.Write([]byte{0})
 	}
-	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly}
+	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly, Private: t.Private}
 }
 
 // Errors of the add-on runs.
@@ -634,10 +663,11 @@ func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (Add
 	}
 	out := AddonRunChoices{Acts: actNames(s.chatGrants(ctx, rec))}
 	seen := map[string]bool{}
+	addons := s.addonTitles(ctx, owner)
 	for _, t := range tools {
 		if !seen[t.Name] {
 			seen[t.Name] = true
-			out.Tools = append(out.Tools, addonRunToolOf(t))
+			out.Tools = append(out.Tools, s.describeRunTool(t, addonRunToolOf(t), addons))
 		}
 	}
 	slices.SortFunc(out.Tools, func(a, b AddonRunTool) int { return strings.Compare(a.Name, b.Name) })
@@ -646,6 +676,89 @@ func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (Add
 		out.Acts = []string{}
 	}
 	return out, nil
+}
+
+// addonTitles are the titles of the owner's add-ons by ID, or nothing when
+// the host cannot list them.
+func (s *Service) addonTitles(ctx context.Context, owner string) map[string]string {
+	out := map[string]string{}
+	l, ok := s.d.AddonTools.(AddonLister)
+	if !ok {
+		return out
+	}
+	list, err := l.AddonListings(ctx, principal(owner))
+	if err != nil {
+		s.log.Warn("studio: add-on titles unavailable", "user", owner, "error", err)
+		return out
+	}
+	for _, a := range list {
+		out[a.AddonID] = a.Title
+	}
+	return out
+}
+
+// describeRunTool adds what a person reads to a tool choice.
+func (s *Service) describeRunTool(t session.Tool, o AddonRunTool, addons map[string]string) AddonRunTool {
+	// The words come from whoever serves the tool, an MCP server say: they
+	// are shown on one line, without what a person cannot see.
+	o.Description = plainLine(t.Description)
+	if r := []rune(o.Description); len(r) > maxToolDescription {
+		o.Description = string(r[:maxToolDescription-1]) + "…"
+	}
+	o.Title = humanToolName(t.Name)
+	switch toolSourceKind(t) {
+	case contract.ToolSourceMCP:
+		o.SourceKind, o.SourceTitle = AddonRunSourceMCP, cmp.Or(t.Server, "MCP")
+	case contract.ToolSourceConnector:
+		o.SourceKind, o.SourceTitle = AddonRunSourceMCP, cmp.Or(t.SourceTitle, "MCP")
+	case contract.ToolSourceAddon:
+		id := t.Provider
+		if addonID, tool, ok := addontools.ParseToolName(t.Name); ok {
+			id, o.Title = addonID, humanToolName(tool)
+		}
+		o.SourceKind, o.SourceTitle = AddonRunSourceAddon, cmp.Or(addons[id], id)
+	default:
+		o.SourceKind, o.SourceTitle = AddonRunSourceBuiltin, "LocalAI"
+		if s.builtins != nil {
+			if bt, ok := s.builtins.Lookup(t.Name); ok {
+				o.Title = cmp.Or(bt.Label, o.Title)
+				if bt.Group != "" {
+					o.SourceTitle = cmp.Or(s.builtins.GroupInfo(bt.Group).Title, o.SourceTitle)
+				}
+			}
+		}
+	}
+	o.SourceTitle = plainLine(o.SourceTitle)
+	if r := []rune(o.SourceTitle); len(r) > 80 {
+		o.SourceTitle = string(r[:79]) + "…"
+	}
+	return o
+}
+
+// plainLine is s on one line, with white space collapsed and every control,
+// format, private-use or variation character left out.
+func plainLine(s string) string {
+	s = strings.ToValidUTF8(s, "")
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r), unicode.Is(unicode.Co, r), unicode.Is(unicode.Variation_Selector, r):
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// humanToolName turns a tool name such as read_file into "Read file".
+func humanToolName(name string) string {
+	words := strings.Fields(strings.NewReplacer("_", " ", "-", " ", ".", " ").Replace(name))
+	if len(words) == 0 {
+		return name
+	}
+	r := []rune(strings.Join(words, " "))
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }
 
 // AddonRunEffectiveTool is a tool that a run would have, by name and source.

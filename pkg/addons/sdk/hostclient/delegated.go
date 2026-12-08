@@ -22,10 +22,25 @@ func Delegation(ctx context.Context, h Doer, operationID string) (contract.Deleg
 	return v, err
 }
 
+// Notify sends a message to the person through the connections they chose
+// (connector.notify). req.Purpose names one of the add-on's notifyPurposes:
+// the host sends it to every connection the person chose for that purpose, or
+// to their LocalAI inbox when none can take it and they allowed it
+// (NotifyResult.Inbox). Set it only when DelegationView.SupportsPurposes is
+// true, because an older host refuses it.
+func Notify(ctx context.Context, h Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error) {
+	var r contract.NotifyResult
+	err := h.Do(ctx, operationID, contract.ConnectorNotifyOp, req, &r)
+	return r, err
+}
+
 // RunAgent starts a run of a delegated agent. With several delegated agents
 // req.AgentID names one of DelegationView.Agents; set it only when
-// DelegationView.ListsAgents is true, because an older host refuses it. No
-// request of the person need be in progress: operationID is then a fresh one.
+// DelegationView.ListsAgents is true, because an older host refuses it.
+// req.AgentRole, in place of AgentID, names one of the add-on's agentRoles:
+// the run is of the agent the person gave that role; set it only when
+// DelegationView.SupportsPurposes is true. No request of the person need be in
+// progress: operationID is then a fresh one.
 func RunAgent(ctx context.Context, h Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error) {
 	var r contract.AgentRunResult
 	err := h.Do(ctx, operationID, contract.AgentRunOp, req, &r)

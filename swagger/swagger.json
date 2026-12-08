@@ -3180,6 +3180,128 @@
                 }
             }
         },
+        "/api/addons/{id}/agent-setup": {
+            "get": {
+                "description": "Returns what the add-on suggests to change in a saved agent that works for it (capabilities.delegation.agentSetup: the add-on itself, its skills, text for the agent's instructions, and act grants for unattended runs, each with the add-on's reason), the agent roles it declares, and each of the caller's own saved agents with what it already has of the suggestion (has), where it is used (uses: chats and automations), whether it works for the add-on now (delegated) and its roles there. Agents shared with the caller are not listed: the caller cannot change them. All text of the suggestion is the add-on's own, plain text. An add-on that declares no capabilities.delegation, or that the caller cannot see, is 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read what an add-on suggests for your agents, and where each stands",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The suggestion and the caller's agents",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it declares no setup, or saved agents are off for the caller",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The add-on owner or the agents are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Applies a list of changes to one of the caller's own saved agents in one save, all or none: add the add-on (addAddon, value: its ID), add one of the skills it suggests (addSkill), append text to the agent's instructions (appendInstructions: the suggested text as the caller left it, plain text without control or format characters, at most 2000 characters, only when the add-on suggests instructions), and give an act grant it asks for (grant). The changes that narrow the agent (removeAddon of this add-on, removeSkill, removeInstructions of text on lines of its own, revoke of an act grant) are what undo sends, and stay open after a version that no longer suggests what they take away. Every change that widens the agent must be in the suggestion of the add-on installed now: a later version that suggests more applies nothing by itself. The request names the revision of the agent the caller read; an agent changed since is refused with 409 agent_changed. The answer lists the changes that took effect and the request that undoes them (undo), and reconfirm when the agent works for the add-on and gained an act grant: its runs hold it only after the delegation is saved again. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, an add-on page or a tool call is refused with 403 not_human_surface.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Apply the changes you ticked to one of your agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The agent, its revision and the changes",
+                        "name": "setup",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The changes that took effect and how to undo them",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupResult"
+                        }
+                    },
+                    "400": {
+                        "description": "A change the add-on does not suggest, or that cannot be applied",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or agent",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "agent_changed: the agent changed since the caller read it",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The add-on owner or the agents are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/{id}/assets/{digest}/{path}": {
             "get": {
                 "description": "Streams one file the addon manifest declares as UI code (the entry module or a style sheet) from the verified package on the owner, relayed through the receiving frontend. The digest in the path is the sha256 of the installed package, in lower-case hex, as listed in the ui entry of the apps list. The file is served only while the addon is installed and enabled and the digest is the current one; a file the manifest does not declare, a traversal, a directory, another addon, an older package, a disabled or uninstalled addon and a missing feature all give a denial without any file content, and a denial is never cached. The response is text/javascript or text/css with X-Content-Type-Options nosniff and Cache-Control private, max-age=31536000, immutable: the URL changes with the package, so the file never changes under it. The caller is authenticated by an API key header or by the same-origin browser session; a credential in the URL is never accepted. The addon process is never asked.",
@@ -3305,7 +3427,7 @@
                 }
             },
             "put": {
-                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
                 "consumes": [
                     "application/json"
                 ],
@@ -27372,6 +27494,249 @@
                 }
             }
         },
+        "addons.AgentSetupActView": {
+            "type": "object",
+            "properties": {
+                "grant": {
+                    "type": "string",
+                    "example": "act.addons"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "It runs its actions while you are away."
+                },
+                "reasons": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "widens": {
+                    "description": "Widens is always true: each grant lets the agent's unattended runs do\nmore on their own.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.AgentSetupAgent": {
+            "type": "object",
+            "properties": {
+                "delegated": {
+                    "description": "Delegated says that the agent works for the add-on now (the\ndelegation), and Roles which of the add-on's roles it has there.",
+                    "type": "boolean"
+                },
+                "has": {
+                    "$ref": "#/definitions/addons.AgentSetupHas"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Researcher"
+                },
+                "project": {
+                    "description": "Project says that the agent belongs to a project, which may cap what it\nkeeps.",
+                    "type": "boolean"
+                },
+                "revision": {
+                    "description": "Revision is what an apply names, so a change made meanwhile is not\noverwritten.",
+                    "type": "string",
+                    "example": "2026-12-08T10:00:00.123456Z"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "uses": {
+                    "$ref": "#/definitions/addons.AgentSetupUses"
+                }
+            }
+        },
+        "addons.AgentSetupChange": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "enum": [
+                        "addAddon",
+                        "addSkill",
+                        "appendInstructions",
+                        "grant",
+                        "removeAddon",
+                        "removeSkill",
+                        "removeInstructions",
+                        "revoke"
+                    ],
+                    "example": "addSkill"
+                },
+                "value": {
+                    "type": "string",
+                    "example": "helper"
+                }
+            }
+        },
+        "addons.AgentSetupHas": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addon": {
+                    "type": "boolean"
+                },
+                "instructions": {
+                    "type": "boolean"
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.AgentSetupRequest": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "revision": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.AgentSetupResponse": {
+            "type": "object",
+            "properties": {
+                "addon": {
+                    "type": "string",
+                    "example": "helper"
+                },
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupAgent"
+                    }
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
+                },
+                "suggestion": {
+                    "description": "Suggestion is nil when the add-on suggests nothing.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.AgentSetupSuggestion"
+                        }
+                    ]
+                }
+            }
+        },
+        "addons.AgentSetupResult": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string"
+                },
+                "applied": {
+                    "description": "Applied are the changes that took effect: one already in place, or\none that a project of the agent does not keep, is not listed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "has": {
+                    "$ref": "#/definitions/addons.AgentSetupHas"
+                },
+                "reconfirm": {
+                    "description": "Reconfirm says that the agent works for the add-on and gained an act\ngrant: its unattended runs hold it only after the person saves the\ndelegation again.",
+                    "type": "boolean"
+                },
+                "revision": {
+                    "type": "string"
+                },
+                "undo": {
+                    "$ref": "#/definitions/addons.AgentSetupUndo"
+                }
+            }
+        },
+        "addons.AgentSetupSuggestion": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupActView"
+                    }
+                },
+                "instructions": {
+                    "type": "string"
+                },
+                "instructionsByLanguage": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "maxInstructions": {
+                    "type": "integer",
+                    "example": 2000
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.AgentSetupUndo": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string"
+                },
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "revision": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.AgentSetupUses": {
+            "type": "object",
+            "properties": {
+                "automations": {
+                    "type": "integer"
+                },
+                "chats": {
+                    "type": "integer"
+                },
+                "chatsMore": {
+                    "type": "boolean"
+                }
+            }
+        },
         "addons.ConfirmRequest": {
             "type": "object",
             "properties": {
@@ -27399,6 +27764,13 @@
                 },
                 "reconfirm": {
                     "type": "boolean"
+                },
+                "roles": {
+                    "description": "Roles are the roles of the add-on that the person gave the agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "toolsChanged": {
                     "type": "array",
@@ -27432,6 +27804,13 @@
                     }
                 },
                 "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "roles": {
+                    "description": "Roles are roles the add-on declares (agentRoles) that this agent has.\nA role is on one agent at most; agent.run may name the role in place\nof the agent.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -27480,6 +27859,53 @@
                 }
             }
         },
+        "addons.DelegationConnection": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "purposes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationKeyView": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "descriptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string",
+                    "example": "questions"
+                },
+                "required": {
+                    "description": "Required, on a role, says that the add-on cannot work until an agent\nhas the role.",
+                    "type": "boolean"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Questions that need you"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "addons.DelegationRequest": {
             "type": "object",
             "properties": {
@@ -27511,6 +27937,13 @@
                     "type": "string",
                     "example": "b-7f3a"
                 },
+                "connections": {
+                    "description": "Connections chooses the connections of the messages with their\npurposes, in place of binding (which may be left out, or be the first\none). Each is one of the person's, once, at most 8; for an add-on that\ndeclares notifyPurposes each carries one or more of them, else there\nis one connection without purposes. A purpose on no connection goes to\nthe inbox when inbox is agreed, else it is refused to the add-on.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationConnection"
+                    }
+                },
                 "conversations": {
                     "description": "Conversations is the person's agreement that the add-on posts messages\ninto the conversations in which they use it (conversation.post). It\nneeds an add-on that asks for it, and nothing else chosen.",
                     "type": "boolean"
@@ -27523,7 +27956,7 @@
                     }
                 },
                 "inbox": {
-                    "description": "Inbox is the person's agreement that the add-on adds notifications to\ntheir inbox (inbox.post). It needs an add-on that asks for it, and\nnothing else chosen.",
+                    "description": "Inbox is the person's agreement that the add-on adds notifications to\ntheir inbox (inbox.post), and that a message of connector.notify that\nno chosen connection can take goes there. It needs an add-on that asks\nfor inbox.post or connector.notify, and nothing else chosen.",
                     "type": "boolean"
                 },
                 "model": {
@@ -27585,6 +28018,13 @@
                         "$ref": "#/definitions/addons.DelegationBindingOption"
                     }
                 },
+                "connections": {
+                    "description": "Connections are the connections the add-on's messages go to, the first\none (binding) first, each with the purposes it carries. A choice saved\nbefore purposes is its binding with no purpose: every purpose.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationConnection"
+                    }
+                },
                 "conversations": {
                     "description": "Conversations says that the add-on may post into the conversations in\nwhich the caller used it (conversation.post).",
                     "type": "boolean"
@@ -27601,15 +28041,28 @@
                     "type": "string"
                 },
                 "inbox": {
-                    "description": "Inbox says that the add-on may add notifications to the caller's inbox\n(inbox.post).",
+                    "description": "Inbox says that the add-on may add notifications to the caller's inbox\n(inbox.post), and that a message of connector.notify that no chosen\nconnection can take goes to the inbox.",
                     "type": "boolean"
                 },
                 "model": {
                     "type": "string"
                 },
+                "purposes": {
+                    "description": "Purposes are what the add-on's messages are for, and Roles the roles\nthat its agents can have, as the add-on declares them\n(capabilities.delegation). Empty when it declares none.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
+                },
                 "reconfirm": {
                     "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
                     "type": "boolean"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
                 },
                 "severalAgents": {
                     "description": "SeveralAgents says that the add-on may be given more than one agent:\nit declares feature level 24.",
@@ -27652,14 +28105,41 @@
         "addons.DelegationToolOption": {
             "type": "object",
             "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "Search the web."
+                },
                 "hash": {
-                    "description": "Hash digests who serves the tool and its definition. The page sends it\nback with a save, so the server can tell that the tool is still the\none the person saw. Source names who serves it and stays on the\nserver.",
+                    "description": "Hash digests who serves the tool and its definition. The page sends it\nback with a save, so the server can tell that the tool is still the\none the person saw. Origin names who serves it and stays on the\nserver.",
                     "type": "string",
                     "example": "3f9a0c1d2e4b5a6978c1d2e3f4a5b6c7"
                 },
                 "name": {
                     "type": "string",
                     "example": "web_search"
+                },
+                "private": {
+                    "description": "Private says that the tool reads the caller's own files, documents or\ncollections. It is not ticked by default, and tool.call never runs it.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "Source is the name of the group the tool comes from: the built-in\ngroup, the add-on or the MCP server. SourceKind is \"builtin\", \"addon\"\nor \"mcp\".",
+                    "type": "string",
+                    "example": "Web"
+                },
+                "sourceKind": {
+                    "type": "string",
+                    "enum": [
+                        "builtin",
+                        "addon",
+                        "mcp"
+                    ],
+                    "example": "builtin"
+                },
+                "title": {
+                    "description": "Title is a readable name of the tool and Description what it says it\ndoes: the words of whoever serves it, to show as plain text.",
+                    "type": "string",
+                    "example": "Web search"
                 },
                 "writes": {
                     "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",
@@ -28164,6 +28644,14 @@
                     "example": [
                         "connector.notify",
                         "model.chat"
+                    ]
+                },
+                "delegationSetup": {
+                    "description": "Delegation is capabilities.delegation of the verified manifest: what the\nadd-on suggests for the agent that works for it, the roles of its\ndelegated agents and the purposes of its messages. It is the add-on's\nown text, shown to the person; it grants nothing.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.DelegationCapability"
+                        }
                     ]
                 },
                 "description": {
@@ -29225,6 +29713,51 @@
                 "ScopeChannel"
             ]
         },
+        "contract.AgentRole": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "required": {
+                    "description": "Required says that the add-on cannot work until an agent fills it.",
+                    "type": "boolean"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
+                }
+            }
+        },
+        "contract.AgentSetup": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "description": "Acts are the act grants the add-on needs for runs while nobody watches,\neach with the reason the person reads.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.SetupAct"
+                    }
+                },
+                "instructions": {
+                    "description": "Instructions is text to add at the end of the agent's instructions. The\nperson sees it, may edit it, and adds it or not. Lines are allowed;\ncontrol and format characters are not, so nothing is hidden from the\nperson.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.Localized"
+                        }
+                    ]
+                },
+                "skills": {
+                    "description": "Skills are names of the add-on's own skills (skillDefinitions without\nshadows) to add to the agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "contract.ChangeKind": {
             "type": "string",
             "enum": [
@@ -29370,6 +29903,33 @@
                 },
                 "scope": {
                     "$ref": "#/definitions/contract.ChangeScope"
+                }
+            }
+        },
+        "contract.DelegationCapability": {
+            "type": "object",
+            "properties": {
+                "agentRoles": {
+                    "description": "AgentRoles are the roles a delegated agent can fill. They need\nagent.run among the host operations.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.AgentRole"
+                    }
+                },
+                "agentSetup": {
+                    "description": "AgentSetup is what the add-on suggests to change in an agent that works\nfor it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.AgentSetup"
+                        }
+                    ]
+                },
+                "notifyPurposes": {
+                    "description": "NotifyPurposes are what the add-on's messages are for. They need\nconnector.notify among the host operations.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.NotifyPurpose"
+                    }
                 }
             }
         },
@@ -29549,6 +30109,20 @@
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "contract.NotifyPurpose": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
                 }
             }
         },
@@ -29794,6 +30368,17 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "contract.SetupAct": {
+            "type": "object",
+            "properties": {
+                "grant": {
+                    "type": "string"
+                },
+                "reason": {
+                    "$ref": "#/definitions/contract.Localized"
                 }
             }
         },
@@ -30057,14 +30642,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {

@@ -89,7 +89,7 @@ func (s *Service) Tools(x session.Access) []session.Tool {
 	}
 	pathProp := `"path":{"type":"string","description":"A path in the user's files: /workspace/home/... is their home folder (/ means the same), /workspace/shared-<name>/... a shared folder."}`
 	return []session.Tool{
-		{Name: "list_files", Description: "List a folder of the user's files. With pattern, list every file and folder below path whose path matches it: * matches any characters including /, ? one character. At most 500 results.",
+		{Name: "list_files", ReadOnly: true, Private: true, Description: "List a folder of the user's files. With pattern, list every file and folder below path whose path matches it: * matches any characters including /, ? one character. At most 500 results.",
 			Schema: obj(pathProp + `,"pattern":{"type":"string","description":"For example *.md or reports/*.xlsx"}`),
 			Run: call(func(ctx context.Context, raw json.RawMessage) (string, error) {
 				in, err := session.DecodeArgs[struct{ Path, Pattern string }](raw)
@@ -120,7 +120,7 @@ func (s *Service) Tools(x session.Access) []session.Tool {
 				}
 				return b.String(), nil
 			})},
-		{Name: "read_file", Description: "Read a file of the user's: a text file, or the text of a PDF, Word, Excel or PowerPoint file (pages, sheets and slides start with a ## heading). Captured /workspace/output/ files use byteOffset (zero-based). Long files are read in parts with offset (first line, 1-based) and limit (number of lines, at most 2000).",
+		{Name: "read_file", ReadOnly: true, Private: true, Description: "Read a file of the user's: a text file, or the text of a PDF, Word, Excel or PowerPoint file (pages, sheets and slides start with a ## heading). Captured /workspace/output/ files use byteOffset (zero-based). Long files are read in parts with offset (first line, 1-based) and limit (number of lines, at most 2000).",
 			Schema: obj(pathProp+`,"byteOffset":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":1},"limit":{"type":"integer","minimum":1}`, "path"),
 			Run: call(func(ctx context.Context, raw json.RawMessage) (string, error) {
 				in, err := session.DecodeArgs[struct {
@@ -259,7 +259,7 @@ func (s *Service) Tools(x session.Access) []session.Tool {
 				}
 				return "Moved to the Trash.", nil
 			})},
-		{Name: "search_files", Description: "Search the user's files, by name and by the words inside them: text files, and the text of PDF, Word, Excel and PowerPoint files, so a document with a meaningless name is found by what it says. By default query is plain text (at most 30 hits). With regex true, query is a regular expression (extended syntax, as grep -E) matched against each line (at most 200 lines). Case does not matter unless ignore_case is false. A hit in a document names its page, sheet or slide and the line to pass to read_file as offset. When the answer says files are still being indexed, search again shortly before you conclude that nothing matches.",
+		{Name: "search_files", ReadOnly: true, Private: true, Description: "Search the user's files, by name and by the words inside them: text files, and the text of PDF, Word, Excel and PowerPoint files, so a document with a meaningless name is found by what it says. By default query is plain text (at most 30 hits). With regex true, query is a regular expression (extended syntax, as grep -E) matched against each line (at most 200 lines). Case does not matter unless ignore_case is false. A hit in a document names its page, sheet or slide and the line to pass to read_file as offset. When the answer says files are still being indexed, search again shortly before you conclude that nothing matches.",
 			Schema: obj(`"query":{"type":"string"},"path":{"type":"string","description":"Search only this file, or below this folder."},"regex":{"type":"boolean"},"ignore_case":{"type":"boolean","description":"Default true."}`, "query"),
 			Run: call(func(ctx context.Context, raw json.RawMessage) (string, error) {
 				in, err := session.DecodeArgs[struct {

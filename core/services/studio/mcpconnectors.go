@@ -323,6 +323,7 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 		}
 		tools = append(tools, session.Tool{
 			Name: name, Description: d.Description, Schema: d.Schema, Source: mcpconns.Prefix + d.ConnectorID + "/" + d.Name,
+			SourceTitle: d.Connector,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 				out, err := run(ctx, args)
 				if err != nil {

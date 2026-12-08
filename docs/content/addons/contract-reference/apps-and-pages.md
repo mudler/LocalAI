@@ -209,6 +209,7 @@ The module exports `createAddon(sdk)` and nothing it needs comes from anywhere e
 | `notify` | `info`, `success`, `warning`, `error`. |
 | `markDirty(flag)`, `isDirty()` | Unsaved edits. The shell asks before it leaves or replaces the page. |
 | `layers` | `openDialog(spec)` and `openPanel(spec)`: the host draws the dialog or side panel and owns its focus, Escape and unmount. |
+| `delegation` | `openSetup({ role })` asks the host to show the person where they set this add-on up: its connections, its agents and their roles, and what it suggests for an agent. `role` is optional, one of the add-on's `agentRoles`. A host with the setup panel shows it; any other opens the add-on's details. It resolves to `{opened, via}` (`via` is `panel`, `page` or `none`); a second ask within two seconds is `{opened: false, reason: 'too_soon'}`. `onSetupChanged(fn)` calls `fn`, with no argument, after the person changes the setup in the host; read `delegation.get` again. The add-on can only ask: it never ticks, applies or reads anything here. See [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}}). |
 | `signal`, `onDispose(fn)` | The signal aborts when the add-on is withdrawn; disposers run once. |
 
 A chat action is `{id, label, icon, open(context)}`, where `id` must be one of

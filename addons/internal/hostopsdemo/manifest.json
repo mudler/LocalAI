@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "hostops-example",
   "version": "0.1.0",
-  "featureLevel": 24,
+  "featureLevel": 27,
   "executable": "hostops-example",
   "os": "linux",
   "arch": "amd64",
@@ -20,7 +20,7 @@
       {"name": "start", "kind": "read", "uiOnly": true, "description": "Start the message cycle in the background.",
        "inputSchema": {"type": "object", "properties": {"delegation": {"type": "string"}}, "additionalProperties": false}},
       {"name": "run", "kind": "read", "uiOnly": true, "description": "Run a delegated agent in the background.",
-       "inputSchema": {"type": "object", "properties": {"input": {"type": "string"}, "post": {"type": "boolean"}, "agentId": {"type": "string"}}, "additionalProperties": false}},
+       "inputSchema": {"type": "object", "properties": {"input": {"type": "string"}, "post": {"type": "boolean"}, "agentId": {"type": "string"}, "agentRole": {"type": "string"}}, "additionalProperties": false}},
       {"name": "status", "kind": "read", "uiOnly": true, "description": "Report each step.",
        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
       {"name": "orders", "kind": "read", "description": "List the open orders.",
@@ -37,6 +37,20 @@
     "hostOperations": {
       "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"],
       "optional": ["conversation.get", "conversation.post", "tool.call", "inbox.post"]
+    },
+    "delegation": {
+      "agentSetup": {
+        "instructions": "When a task names an order, look it up with the orders tool first.\nMark an order as handled only when the task says so.",
+        "acts": [{"grant": "act.addons", "reason": "The mark tool changes an order while nobody watches the run."}]
+      },
+      "agentRoles": [
+        {"id": "worker", "title": "Handles the orders", "required": true},
+        {"id": "checker", "title": "Checks the result", "description": "Reads the result of a run before it is published."}
+      ],
+      "notifyPurposes": [
+        {"id": "questions", "title": "Questions that need you", "description": "A choice the add-on cannot make alone, with buttons."},
+        {"id": "results", "title": "Results"}
+      ]
     }
   }
 }

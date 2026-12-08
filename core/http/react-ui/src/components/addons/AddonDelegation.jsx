@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import { apiUrl } from '../../utils/basePath'
 import { modelsApi } from '../../utils/api'
+import { emitSetupChanged } from '../../addons/setupEvents'
 import { MAX_AGENTS, allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../addons/delegationCalls'
 
 async function send(call) {
@@ -20,6 +21,8 @@ async function send(call) {
     err.type = data?.error?.type || ''
     throw err
   }
+  // A change of the setup tells the add-on's open pages to read it again.
+  if (r.method !== 'GET') emitSetupChanged(call.addonId)
   return data
 }
 

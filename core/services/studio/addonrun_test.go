@@ -134,10 +134,20 @@ var _ = Describe("an agent run that an add-on started", func() {
 			if t.Name == "doc_search" {
 				Expect(t.Source).To(Equal("connector:c1/doc_search"))
 				Expect(t.Writes).To(BeTrue(), "an MCP tool is not known to only read")
+				Expect(t.Title).To(Equal("Doc search"))
+				Expect(t.SourceTitle).To(Equal("Docs"), "the name the person gave the connector")
+				Expect(t.SourceKind).To(Equal(studio.AddonRunSourceMCP))
 			}
 			if t.Name == "crm_lookup" {
 				Expect(t.Source).To(HavePrefix("mcp:m:crm:"))
+				Expect(t.SourceTitle).To(Equal("crm"))
+				Expect(t.SourceKind).To(Equal(studio.AddonRunSourceMCP))
 			}
+			if t.SourceKind == studio.AddonRunSourceBuiltin {
+				Expect(t.Title).NotTo(BeEmpty())
+				Expect(t.SourceTitle).NotTo(BeEmpty())
+			}
+			Expect(t.SourceKind).To(BeElementOf(studio.AddonRunSourceBuiltin, studio.AddonRunSourceAddon, studio.AddonRunSourceMCP))
 		}
 		_, err = x.svc.AddonRunTools(ctx, alice, "missing")
 		Expect(err).To(HaveOccurred())

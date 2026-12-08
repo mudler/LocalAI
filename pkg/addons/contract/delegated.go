@@ -122,7 +122,27 @@ type DelegationView struct {
 	// Inbox says that the person allowed InboxPostOp. A host of
 	// InboxFeatureLevel always sends it; nil says the host is older.
 	Inbox *bool `json:"inbox"`
+	// Connections are the connections the person chose for the add-on's
+	// messages, each with the purposes it carries; an empty list of purposes
+	// carries every purpose (a choice made before purposes existed). A host
+	// of AgentSetupFeatureLevel always sends it, empty when there is none;
+	// nil says the host is older.
+	Connections []DelegationConnection `json:"connections"`
 }
+
+// DelegationConnection is one connection of a delegation as an add-on may
+// see it.
+type DelegationConnection struct {
+	Kind     string   `json:"kind"`
+	Name     string   `json:"name"`
+	Buttons  bool     `json:"buttons,omitempty"`
+	Purposes []string `json:"purposes"`
+}
+
+// SupportsPurposes reports whether the host routes connector.notify by
+// NotifyRequest.Purpose and takes AgentRunRequest.AgentRole
+// (AgentSetupFeatureLevel).
+func (v DelegationView) SupportsPurposes() bool { return v.Connections != nil }
 
 // SupportsInbox reports whether the host has InboxPostOp.
 func (v DelegationView) SupportsInbox() bool { return v.Inbox != nil }
@@ -151,6 +171,9 @@ type DelegationAgentRef struct {
 	// add-on sees the names, or the tools could not be read. An empty list
 	// means a run has no tool.
 	Tools []DelegationTool `json:"tools"`
+	// Roles are the declared roles (capabilities.delegation.agentRoles) that
+	// the person gave this agent.
+	Roles []string `json:"roles,omitempty"`
 }
 
 // ToolsKnown reports whether the host says which tools the agent has.
@@ -197,27 +220,39 @@ type DelegationBinding struct {
 	Buttons bool   `json:"buttons,omitempty"`
 }
 
-// NotifyRequest is the argument object of ConnectorNotifyOp.
+// NotifyRequest is the argument object of ConnectorNotifyOp. Purpose is one
+// of the declared notifyPurposes (AgentSetupFeatureLevel): the host sends the
+// message to every connection the person chose for it, and to their LocalAI
+// inbox when none can take it and they allowed it. Without a purpose the
+// message goes to the first connection, as before purposes existed.
 type NotifyRequest struct {
 	Delegation       string          `json:"delegation,omitempty"`
+	Purpose          string          `json:"purpose,omitempty"`
 	Text             string          `json:"text"`
 	Actions          []MessageAction `json:"actions,omitempty"`
 	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
 }
 
 // NotifyResult is the result of ConnectorNotifyOp. Queued says that the
-// binding was at its limit and the message waits to be sent.
+// binding was at its limit and the message waits to be sent. Connections is
+// how many connections took the message (AgentSetupFeatureLevel); Inbox says
+// that it went to the person's LocalAI inbox instead, without its actions.
 type NotifyResult struct {
 	Delegation   string `json:"delegation"`
 	Notification string `json:"notification"`
 	Queued       bool   `json:"queued"`
 	Buttons      bool   `json:"buttons"`
+	Connections  int    `json:"connections,omitempty"`
+	Inbox        bool   `json:"inbox,omitempty"`
 }
 
 // Validate checks a notify request and fills the default expiry.
 func (r *NotifyRequest) Validate() error {
 	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
 		return errors.New("delegation")
+	}
+	if r.Purpose != "" && !ValidDelegationKey(r.Purpose) {
+		return errors.New("purpose must be the id of one of the add-on's notifyPurposes")
 	}
 	if !notifyText(r.Text) {
 		return fmt.Errorf("text must be 1 to %d characters without control characters", MaxNotifyText)
@@ -412,9 +447,14 @@ func (r ChatRequest) Validate() error {
 // reply to the delegated connection. WaitSeconds waits that long for the end
 // before the call answers. AgentID is one of the delegated agents
 // (DelegationView.Agents); it may be left out when there is only one.
+// AgentRole, in place of AgentID, names a declared role
+// (AgentSetupFeatureLevel): the run is of the agent the person gave that role.
+// The name is not "role", which the host refuses in any call as a name of
+// authority.
 type AgentRunRequest struct {
 	Delegation  string          `json:"delegation,omitempty"`
 	AgentID     string          `json:"agentId,omitempty"`
+	AgentRole   string          `json:"agentRole,omitempty"`
 	Input       string          `json:"input,omitempty"`
 	Data        json.RawMessage `json:"data,omitempty" swaggertype:"object"`
 	Post        bool            `json:"post,omitempty"`
@@ -428,6 +468,9 @@ func (r AgentRunRequest) Validate() error {
 	}
 	if r.AgentID != "" && (len(r.AgentID) > 64 || !notifyActionID.MatchString(r.AgentID)) {
 		return errors.New("agentId must be an ID that delegation.get lists")
+	}
+	if r.AgentRole != "" && (r.AgentID != "" || !ValidDelegationKey(r.AgentRole)) {
+		return errors.New("agentRole must be the id of one of the add-on's agentRoles, without agentId")
 	}
 	if strings.TrimSpace(r.Input) == "" && len(r.Data) == 0 {
 		return errors.New("input or data is required")

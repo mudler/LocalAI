@@ -175,7 +175,10 @@ func (r VersionRange) isHostAPI() bool {
 // Level 25: tool.call, conversation.get and conversation.post. Not a manifest
 // field, see ConversationToolsFeatureLevel.
 // Level 26: inbox.post. Not a manifest field, see InboxFeatureLevel.
-const HostFeatureLevel uint64 = 26
+// Level 27: capabilities.delegation (agentSetup, agentRoles, notifyPurposes),
+// with the purpose of connector.notify and the role of agent.run, see
+// AgentSetupFeatureLevel.
+const HostFeatureLevel uint64 = 27
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -220,6 +223,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Capabilities.Delegation != nil {
+		return AgentSetupFeatureLevel
+	}
 	if m.LibrarySources != nil {
 		return 23
 	}
@@ -456,6 +462,11 @@ type Capabilities struct {
 	// reacts to (see eventsubscribe.go). The host delivers them with the op
 	// events.deliver of the /events route. Feature level 21.
 	Subscribes []EventSubscription `json:"subscribes,omitempty"`
+
+	// Delegation declares what the add-on suggests for the agent that works
+	// for it, the roles of its delegated agents and the purposes of its
+	// messages (see agentsetup.go). Feature level 27.
+	Delegation *DelegationCapability `json:"delegation,omitempty"`
 }
 
 // ResourceTools maps the host's UI-only resource management operations to
@@ -782,6 +793,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 		return e
 	}
 	if e := validateUserSettings(c.UserSettings); e != nil {
+		return e
+	}
+	if e := validateDelegation(c); e != nil {
 		return e
 	}
 	if e := validateApprovalSettings(c.ToolDefinitions, c.UserSettings, len(c.Credentials) > 0); e != nil {

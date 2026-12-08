@@ -10,6 +10,7 @@
 
 import { resourceOperationId, resourceRequest } from './resourceCalls.js'
 import { userSettingsRequest } from './userSettingsCalls.js'
+import { addonSetupAddress, subscribeSetup, validSetupRole } from './setupEvents.js'
 import { addonShareClient } from '../components/share/shareClients.js'
 
 export const SDK_VERSION = 2
@@ -212,6 +213,10 @@ function anySignal(a, b) {
 //   bindings              instance callbacks supplied by the shell: navigate,
 //                         notify, setDirty, openLayer, current
 //   host                  the host services (React, components, theme, ...)
+// SETUP_ASK_GAP_MS is the least time between two asks to open the setup, so
+// an add-on cannot keep the person from its page.
+const SETUP_ASK_GAP_MS = 2000
+
 export function createHostSDK({ addonId, generation, signal, pages = [], bindings = {}, host } = {}) {
   if (!addonId || !Number.isInteger(generation) || generation < 1 || !signal || !host || !host.React) {
     throw new AddonSdkError('invalid_sdk', 'The host SDK needs an add-on, a generation, a signal and host services')
@@ -221,6 +226,7 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
   let disposed = false
   let dirty = false
   const bundles = new Map()
+  let lastSetupAsk = 0
 
   const alive = () => {
     if (disposed || signal.aborted) throw new AddonSdkError('withdrawn', 'This add-on was withdrawn')
@@ -544,6 +550,28 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
     },
     isDirty: () => dirty,
     layers: Object.freeze({ openDialog: layer('dialog'), openPanel: layer('panel') }),
+    // The setup of this add-on with the person: its connections, its agents
+    // and their roles. The add-on may only ask the host to show it, and hear
+    // that it changed; the person ticks and applies everything in the host's
+    // own page, and the add-on reads the result with delegation.get.
+    delegation: Object.freeze({
+      openSetup(options = {}) {
+        alive()
+        const role = options?.role
+        if (!validSetupRole(role)) throw new TypeError('A role is the id of one of the add-on\'s agentRoles')
+        const now = Date.now()
+        if (now - lastSetupAsk < SETUP_ASK_GAP_MS) return Promise.resolve({ opened: false, via: 'none', reason: 'too_soon' })
+        lastSetupAsk = now
+        const spec = { role: role || '' }
+        // A host with the setup panel shows it over the page; any other
+        // host opens the add-on's details, where the person sets it up.
+        if (typeof bindings.openSetup === 'function' && bindings.openSetup(spec)) return Promise.resolve({ opened: true, via: 'panel' })
+        if (typeof bindings.navigate !== 'function') return Promise.resolve({ opened: false, via: 'none', reason: 'unavailable' })
+        bindings.navigate(addonSetupAddress(addonId, spec.role), { replace: false })
+        return Promise.resolve({ opened: true, via: 'page' })
+      },
+      onSetupChanged: subscribeGuard((fn) => (bindings.subscribeSetup ? bindings.subscribeSetup(() => fn()) : subscribeSetup(addonId, () => fn()))),
+    }),
     onDispose(fn) {
       if (typeof fn !== 'function') throw new TypeError('A disposer must be a function')
       if (disposed) { try { fn() } catch { /* ignore */ } return }

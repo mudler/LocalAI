@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -131,7 +132,10 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	d, ok, err := store.ByID(ctx, a.Delegation)
 	// A message posted into a conversation goes on the connection of that
 	// conversation, which need not be the delegated one.
-	allowed := d.Binding == b.ID
+	// A message sent by purpose may have gone to any connection of the
+	// delegation: the answer stands while that connection is still one of
+	// them.
+	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
 	}
