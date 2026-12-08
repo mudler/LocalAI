@@ -454,6 +454,26 @@ scheduler copy callback (`sched_copy_experts`); `llama_file` can be opened
 twice on one path; the model loader keeps `TENSOR_READ_LAZY` for tensors
 read on demand.
 
+Since the bump to `aa16847d7c` the upstream MoE cache has its own reader
+(`moe_cache_reader`, ggml-org/llama.cpp#33698: 8 threads, direct I/O into a
+ring of pinned slots, used for the unpinned mmap'd experts when they are more
+than 1.2 times the available memory) and its own pinning of the host experts
+in place with `-lm auto` (#33612, #33966). Both work on the same uploads as
+the host tier and the streaming engine, so three rules hold:
+
+- `sched_copy_experts` asks the streaming engine first (`localai_moe_stream_defer`,
+  0082), then the upstream reader (`upload_experts`); both are flushed at the end
+  of the copy. The engine takes only the experts that are file-backed (host tier
+  on); every other upload goes to the upstream reader as before.
+- `moe_cache_pins::pin` returns 0 when the host tier is on (0082): pinning
+  would load every expert of the lazy mapping, which the tier avoids.
+- 0080 no longer adds `no_host()`: upstream has it. It keeps its own
+  `moe_cache_host_size()` and `moe_cache_source()`.
+
+The direct I/O rule of the upstream reader (more than 1.2 times the available
+memory) and the page-cache rule of 0087 are separate: the first applies to
+uploads the upstream reader takes, the second to the reads of the engine.
+
 ## Rules for 0082 and 0083 (MoE streaming engine)
 
 The engine runs a MoE model whose experts do not fit in RAM and VRAM by
@@ -1813,6 +1833,10 @@ Upstream invariants it relies on. Check them after a bump:
    `glu_limit` mean what they mean in `mul_mat_vec_q_moe`; with
    `shared_up`, `x_scale` or `gate_scale` set the upstream kernel runs.
 4. `ggml_cuda_mmq_few_min_ncols` still leaves MXFP4 out of few-row MMQ.
+5. A negative expert id skips the slot and its rows of the result are zero
+   (ggml-org/llama.cpp#33618, in `mul_mat_vec_q` and `mul_mat_vec_q_moe`).
+   The grouped kernel writes zeros for such an entry and does not group it
+   with other entries; the entry of an id below zero never reads weights.
    If upstream adds MXFP4 there, GB10 no longer reaches 0016 and the patch
    can go.
 

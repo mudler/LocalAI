@@ -34,7 +34,7 @@ index 7b9db4263..ceaf9bdc4 100644
          {"-kvu", "--kv-unified"},
          {"-no-kvu", "--no-kv-unified"},
 diff --git a/common/common.h b/common/common.h
-index 14f3b2076..80af1672c 100644
+index a7845a2b2..a8a42d082 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -677,6 +677,8 @@ struct common_params {
@@ -47,10 +47,10 @@ index 14f3b2076..80af1672c 100644
      // llama-connect params
      bool        server_connect      = false;
 diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
-index af3ecd6cd..6167e9a9b 100644
+index f033ce8d6..01d875ca4 100644
 --- a/tools/server/server-common.cpp
 +++ b/tools/server/server-common.cpp
-@@ -835,6 +835,7 @@ void server_tokens::keep_first(size_t n) {
+@@ -840,6 +840,7 @@ void server_tokens::keep_first(size_t n) {
      }
      tokens.resize(n);
      hashes.resize(std::min(hashes.size(), n / hash_block_size));
@@ -58,7 +58,7 @@ index af3ecd6cd..6167e9a9b 100644
  }
  
  std::string server_tokens::detokenize(const llama_context * ctx, bool special) const {
-@@ -901,37 +902,53 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
+@@ -906,37 +907,53 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
      return max_idx; // all tokens are equal
  }
  
@@ -132,10 +132,10 @@ index af3ecd6cd..6167e9a9b 100644
      const auto & a_hashes = hashes;
  
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index 3d5b3f5ef..ada7c2389 100644
+index f75796024..c03968d1c 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
-@@ -197,6 +197,9 @@ private: // disallow accessing these members directly, risking out-of-sync
+@@ -198,6 +198,9 @@ private: // disallow accessing these members directly, risking out-of-sync
  
      void update_hashes();
  
@@ -145,7 +145,7 @@ index 3d5b3f5ef..ada7c2389 100644
  public:
      server_tokens() = default;
      ~server_tokens() = default;
-@@ -276,6 +279,9 @@ public:
+@@ -277,6 +280,9 @@ public:
  
      const std::vector<prefix_hash> & get_prefix_hashes() const { return hashes; }
  
@@ -155,7 +155,7 @@ index 3d5b3f5ef..ada7c2389 100644
      // lower bound of get_common_prefix(), b is known only by its prefix hashes
      // the result is less than one block plus one media chunk below the exact value
      size_t get_common_prefix_lower(const std::vector<prefix_hash> & b_hashes) const;
-@@ -524,6 +530,21 @@ struct server_slot_stats {
+@@ -535,6 +541,21 @@ struct server_slot_stats {
      json to_json() const;
  };
  
@@ -178,7 +178,7 @@ index 3d5b3f5ef..ada7c2389 100644
  // unlike server_slot_stats, server_metrics is server-global and cumulative, not tied to a slot
  struct server_metrics {
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 3c76db0f8..6481f724f 100644
+index e4c99705e..ffbe9fd00 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -436,7 +436,7 @@ struct server_slot {
@@ -215,7 +215,7 @@ index 3c76db0f8..6481f724f 100644
          spec.reset();
          spec_init.reset();
  
-@@ -1739,8 +1756,23 @@ private:
+@@ -1736,8 +1753,23 @@ private:
              SRV_TRC("%s", "use `--cache-ram 0` to disable the prompt cache\n");
  
              prompt_cache = std::make_unique<server_prompt_cache>(params_base.cache_ram_mib, n_ctx);
@@ -239,7 +239,7 @@ index 3c76db0f8..6481f724f 100644
          }
          SRV_TRC("%s", "for more info see https://github.com/ggml-org/llama.cpp/pull/16391\n");
  
-@@ -3968,6 +4000,10 @@ private:
+@@ -3965,6 +3997,10 @@ private:
                      res->n_tasks_deferred    = queue_tasks.queue_tasks_deferred_size();
                      res->metrics             = metrics;
  

@@ -34,7 +34,7 @@ index 86dadc39c..a1ee65184 100644
          {"--spec-draft-backend-sampling"},
          {"--no-spec-draft-backend-sampling"},
 diff --git a/common/common.h b/common/common.h
-index 7feffe986..3746218dd 100644
+index 84548bce1..5efa6cca2 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -350,6 +350,8 @@ struct common_params_speculative_draft {
@@ -117,7 +117,7 @@ index f4460ec43..941024d0f 100644
      if (has_draft) {
          model_path = params.speculative.draft.mparams.path;
 diff --git a/include/llama.h b/include/llama.h
-index 9cc17a82b..81cddf28f 100644
+index 893602b1f..e6436f98b 100644
 --- a/include/llama.h
 +++ b/include/llama.h
 @@ -436,6 +436,10 @@ extern "C" {
@@ -268,7 +268,7 @@ index 000000000..bf4695b53
 +if __name__ == "__main__":
 +    main()
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 8de28ed38..84df23121 100644
+index 4485e4436..cca10c48e 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -529,6 +529,19 @@ llama_context::llama_context(
@@ -291,7 +291,7 @@ index 8de28ed38..84df23121 100644
      // init backends
      if (!hparams.vocab_only) {
          LLAMA_LOG_DEBUG("%s: enumerating backends\n", __func__);
-@@ -2950,6 +2963,11 @@ uint32_t llama_context::graph_max_nodes() const {
+@@ -2958,6 +2971,11 @@ uint32_t llama_context::graph_max_nodes() const {
          res += llama_sampler_backend_n_nodes(sampler) * cparams.n_outputs_max_per_seq;
      }
  
@@ -303,7 +303,7 @@ index 8de28ed38..84df23121 100644
      if (cparams.training) {
          res *= 4;
      }
-@@ -3120,6 +3138,7 @@ llm_graph_params llama_context::graph_params(
+@@ -3128,6 +3146,7 @@ llm_graph_params llama_context::graph_params(
          /*.n_outputs   =*/ n_outputs,
          /*.cb          =*/ graph_get_cb(),
          /*.res         =*/ res,
@@ -311,7 +311,7 @@ index 8de28ed38..84df23121 100644
      };
  }
  
-@@ -3142,6 +3161,129 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
+@@ -3150,6 +3169,129 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
              lctx->n_reallocs_same, lctx->n_reallocs_diff);
  }
  
@@ -441,7 +441,7 @@ index 8de28ed38..84df23121 100644
  ggml_status llama_context::graph_compute(
              ggml_cgraph * gf,
                     bool   batched) {
-@@ -4485,6 +4627,8 @@ llama_context_params llama_context_default_params() {
+@@ -4497,6 +4639,8 @@ llama_context_params llama_context_default_params() {
          /*.sampler                     =*/ nullptr,
          /*.n_sampler                   =*/ 0,
          /*.ctx_other                   =*/ nullptr,
@@ -476,7 +476,7 @@ index e7ababe51..5f0c00692 100644
      std::map<llama_seq_id, llama_memory_buffers> mem_storage;
  
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
-index e14fd2a86..ec9f78e77 100644
+index a18beb3cc..76d6a2217 100644
 --- a/src/llama-graph.cpp
 +++ b/src/llama-graph.cpp
 @@ -1806,6 +1806,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :

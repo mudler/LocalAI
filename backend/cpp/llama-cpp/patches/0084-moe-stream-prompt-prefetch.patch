@@ -69,7 +69,7 @@ index d4e3ec654..57de98826 100644
      return true;
  }
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 958eac853..1a803c5f6 100644
+index 749dc2ccd..55ae847a4 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -654,6 +654,7 @@ llama_context::llama_context(

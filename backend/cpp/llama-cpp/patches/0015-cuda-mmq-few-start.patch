@@ -77,7 +77,7 @@ index 000000000..bf8b1c121
 +    return min_ncols;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index 632ce4b71..d74887f7b 100644
+index 3d9408300..272f9a4b5 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -4,6 +4,7 @@
@@ -88,7 +88,7 @@ index 632ce4b71..d74887f7b 100644
  
  #include <type_traits>
  
-@@ -1549,7 +1550,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+@@ -1666,7 +1667,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
          return false;
      }
      const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);

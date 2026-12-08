@@ -49,7 +49,7 @@ index 000000000..e20cd7a5d
 +    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index f2301b126..9d8a6dd89 100644
+index 995d7f729..df35fead6 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -2,6 +2,7 @@
@@ -60,7 +60,7 @@ index f2301b126..9d8a6dd89 100644
  #include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
  #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
  
-@@ -1264,7 +1265,8 @@ static void mul_mat_vec_q_switch_ncols_dst(
+@@ -1293,7 +1294,8 @@ static void mul_mat_vec_q_switch_ncols_dst(
          // When K is small, increase rows_per_block to match nwarps so each warp has more work to do
          // Trigger when the full thread block covers all K blocks in a single loop iteration and few threads remain idle.
          const int  nwarps = calc_nwarps(type, c_ncols_dst, table_id);

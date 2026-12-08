@@ -17,10 +17,10 @@ ggml_cuda_pdl_lc() in the dense mul_mat_vec_q). See
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index 08b0d07e9..1f70b15b5 100644
+index 811a8b444..a207d6093 100644
 --- a/ggml/src/ggml-cuda/common.cuh
 +++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1565,6 +1565,7 @@ struct ggml_cuda_mm_fusion_args_device {
+@@ -1592,6 +1592,7 @@ struct ggml_cuda_mm_fusion_args_device {
      const void * shared_gate = nullptr;
      float * shared_dst = nullptr;
      uint32_t shared_stride_col_dst = 0;
@@ -134,7 +134,7 @@ index 000000000..aef4ea575
 +#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 5a4a6108b..6c0b1b243 100644
+index b1d560c52..412c2f4dd 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -2,6 +2,7 @@
@@ -145,7 +145,7 @@ index 5a4a6108b..6c0b1b243 100644
  
  #include <cstdint>
  #include <type_traits>
-@@ -752,6 +753,11 @@ static __global__ void mul_mat_vec_q(
+@@ -760,6 +761,11 @@ static __global__ void mul_mat_vec_q(
      uint32_t channel_y;
      uint32_t sample_dst;
  
@@ -155,9 +155,9 @@ index 5a4a6108b..6c0b1b243 100644
 +            ncols_x / ggml_cuda_type_traits<type>::qk, stride_row_x, row0, stride_col_dst); // LocalAI
 +    }
      ggml_cuda_pdl_sync();
-     channel_x  = shared_expert ? 0 : ncols_dst == 1 && ids ? ids[channel_dst] : fastdiv(channel_dst, channel_ratio);
-     channel_y  = ncols_dst == 1 && ids ? fastmodulo(channel_dst, nchannels_y) : channel_dst;
-@@ -876,6 +882,8 @@ static __global__ void mul_mat_vec_q(
+     sample_dst = blockIdx.z;
+     if (ncols_dst == 1 && ids) {
+@@ -897,6 +903,8 @@ static __global__ void mul_mat_vec_q(
          }
      }
  
@@ -166,7 +166,7 @@ index 5a4a6108b..6c0b1b243 100644
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
      [[maybe_unused]] __shared__ float tmp_shared_gate[(has_fusion && (nwarps-1 > 0)) ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
  
-@@ -1641,6 +1649,10 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1670,6 +1678,10 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  

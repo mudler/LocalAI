@@ -40,7 +40,7 @@ index 3d57014fb..51474c01e 100644
      console.cpp
      console.h
 diff --git a/common/common.cpp b/common/common.cpp
-index 8c3113243..0d7ba6b3a 100644
+index b8f06c9fe..f4acc4b2b 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -4,6 +4,7 @@
@@ -71,7 +71,7 @@ index 8c3113243..0d7ba6b3a 100644
      llama_model * model = common_model_load(params.model.get_paths(), mparams);
      if (model == NULL) {
 diff --git a/common/common.h b/common/common.h
-index 43870580f..8a42abbf4 100644
+index c84698267..06f8505fe 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -518,6 +518,7 @@ struct common_params {
