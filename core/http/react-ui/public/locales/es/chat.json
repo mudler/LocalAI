@@ -853,17 +853,10 @@
     "toolsOff_one": "{{count}} desactivada",
     "toolsOff_many": "{{count}} desactivadas",
     "toolsOff_other": "{{count}} desactivadas",
-    "effort": "Esfuerzo {{level}}",
     "saveAs": "Guardar perfil actual como…",
     "manage": "Gestionar perfiles",
     "agentReason": "Un agente guardado decide el modelo y las herramientas de este chat.",
     "modelMissing": "El modelo “{{model}}” de este perfil no está instalado. Se mantiene el modelo actual.",
-    "line": {
-      "noTools": "Sin herramientas",
-      "toolCount_one": "{{count}} herramienta",
-      "toolCount_many": "{{count}} de herramientas",
-      "toolCount_other": "{{count}} herramientas"
-    },
     "update": "Actualizar “{{name}}”",
     "saveNew": "Guardar como nuevo…",
     "reset": "Restablecer",

@@ -1009,16 +1009,10 @@
     "noneOff": "ডিফল্ট সরঞ্জামসমূহ",
     "toolsOff_one": "{{count}} switch off",
     "toolsOff_other": "{{count}} switches off",
-    "effort": "প্রচেষ্টা {{level}}",
     "saveAs": "বর্তমান সেটআপটি সংরক্ষণ করুন…",
     "manage": "সেটআপগুলি পরিচালনা করুন",
     "agentReason": "সংরক্ষিত এজেন্ট এই চ্যাটের মডেল এবং সরঞ্জাম নির্ধারণ করে।",
     "modelMissing": "এই সেটআপের \"{{model}}\" মডেলটি ইনস্টল করা হয়নি। বর্তমান মডেলটি থাকবে।",
-    "line": {
-      "noTools": "কোনও সরঞ্জাম নেই",
-      "toolCount_one": "{{count}} tool",
-      "toolCount_other": "{{count}} tools"
-    },
     "update": "আপডেট \"{{name}}\"",
     "saveNew": "নতুন হিসেবে সংরক্ষণ করুন…",
     "reset": "পুনরায় সেট করুন",

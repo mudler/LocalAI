@@ -125,9 +125,11 @@ test.describe('Home setups', () => {
     await open(page)
     await expect(chipName(page)).toHaveText('Coding')
     await expect(page.getByTestId('home-model-chip')).toContainText('gemma-4-e4b-it-qat-q4_0')
-    await expect(line(page)).toContainText('Coding')
-    // The model, tools and effort are shown by the composer chips, not repeated on the line.
-    await expect(line(page)).not.toContainText('Effort')
+    // Nothing is repeated under the composer while the setup is untouched: the
+    // setup name, model, tools and effort are on the chips, so the line falls
+    // back to the ready line.
+    await expect(line(page)).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toContainText('gemma-4-e4b-it-qat-q4_0')
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
     await expect(await toolSwitch(page, 'Look things up online')).toBeVisible()
   })
@@ -158,6 +160,9 @@ test.describe('Home setups', () => {
     // Reset puts the switch back.
     await page.getByTestId('setup-reset').click()
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
+    // With no edit left, the line has nothing to offer and goes away.
+    await expect(page.getByTestId('setup-line')).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toBeVisible()
     files = await toolSwitch(page, 'Your files')
     await expect(files).toHaveAttribute('aria-checked', 'true')
     await files.click()
@@ -369,10 +374,10 @@ test.describe('Home setups', () => {
       ] },
     })
     await open(page)
-    // The line repeats no tool names: the Tools badge is the only summary.
+    // The setup name and the tools are shown by the chips only: the Tools badge
+    // is the single summary of the tools.
     await expect(chipName(page)).toHaveText('Addon only')
-    const text = page.getByTestId('setup-line-text')
-    await expect(text).toHaveText('Addon only')
+    await expect(line(page)).toHaveCount(0)
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')
     await pick(page, 'mcp')
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')
