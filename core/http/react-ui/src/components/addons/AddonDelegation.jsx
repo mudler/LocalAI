@@ -51,7 +51,7 @@ export default function AddonDelegation({ app }) {
   const bindingId = useId(), modelId = useId(), agentId = useId()
   const [view, setView] = useState(null)
   const [models, setModels] = useState([])
-  const [draft, setDraft] = useState(() => ({ binding: '', model: '', agents: [row()] }))
+  const [draft, setDraft] = useState(() => ({ binding: '', model: '', agents: [row()], toolCalls: false, conversations: false }))
   // The tools and grants of each agent in the draft, by agent ID.
   const [choices, setChoices] = useState({})
   // An agent changed since the person read its tools: they review again.
@@ -85,11 +85,11 @@ export default function AddonDelegation({ app }) {
     setView(v)
     setChoices(known)
     const agents = kept.map(a => row(a.agent, allowedTools(known[a.agent].tools, a.agentTools)))
-    setDraft({ binding: v?.binding || '', model: v?.model || '', agents: agents.length ? agents : [row()] })
+    setDraft({ binding: v?.binding || '', model: v?.model || '', agents: agents.length ? agents : [row()], toolCalls: Boolean(v?.toolCalls), conversations: Boolean(v?.conversations) })
   }, [app.id])
 
   useEffect(() => {
-    if (!asks.connection && !asks.model && !asks.agent) return () => {}
+    if (!asks.connection && !asks.model && !asks.agent && !asks.conversations) return () => {}
     let live = true
     setError('')
     send({ op: 'get', addonId: app.id })
@@ -101,9 +101,9 @@ export default function AddonDelegation({ app }) {
         .catch(() => { if (live) setModels([]) })
     }
     return () => { live = false }
-  }, [app.id, asks.connection, asks.model, asks.agent, take, t])
+  }, [app.id, asks.connection, asks.model, asks.agent, asks.conversations, take, t])
 
-  if (!asks.connection && !asks.model && !asks.agent) return null
+  if (!asks.connection && !asks.model && !asks.agent && !asks.conversations) return null
 
   const setRow = (key, change) => setDraft(d => ({ ...d, agents: d.agents.map(r => r.key === key ? { ...r, ...change(r) } : r) }))
 
@@ -187,12 +187,12 @@ export default function AddonDelegation({ app }) {
   // A choice saved before the page said that the add-on sees the tool names
   // can be saved as it is, which says yes to that.
   const namesHidden = asks.agent && kept.length > 0 && !view?.toolNamesShown
-  const changed = view && (reconfirm || stale || namesHidden || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') || agentsChanged)
+  const changed = view && (reconfirm || stale || namesHidden || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') || agentsChanged || (picks.length > 0 && draft.toolCalls !== Boolean(view.toolCalls)) || draft.conversations !== Boolean(view.conversations))
   const modelChoices = draft.model && !models.includes(draft.model) ? [draft.model, ...models] : models
   const several = draft.agents.length > 1
   const canAdd = severalAllowed && picks.length === draft.agents.length && draft.agents.length < MAX_AGENTS && agents.length > draft.agents.length
   const save = () => run({
-    op: 'set', addonId: app.id, binding: draft.binding, model: draft.model, showToolNames: true,
+    op: 'set', addonId: app.id, binding: draft.binding, model: draft.model, showToolNames: true, toolCalls: asks.toolCalls && draft.toolCalls, conversations: asks.conversations && draft.conversations,
     agents: picks.map(r => ({ agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [], unavailable: choices[r.agent]?.unavailable })),
   })
 
@@ -230,7 +230,7 @@ export default function AddonDelegation({ app }) {
             const toolsChanged = was?.reconfirm ? (was.toolsChanged || []) : []
             return (
               <div className="ao-field" key={r.key} data-testid="delegation-agent-block">
-                <label htmlFor={id}>{several ? t('delegation.agentNumbered', { number: i + 1 }) : t('delegation.agent')}</label>
+                <label htmlFor={id}>{several ? t(asks.run ? 'delegation.agentNumbered' : 'delegation.agentToolsOfNumbered', { number: i + 1 }) : t(asks.run ? 'delegation.agent' : 'delegation.agentToolsOf')}</label>
                 <select id={id} className="dk-select" value={r.agent} disabled={busy || !view} onChange={(e) => pickAgent(r.key, e.target.value)} data-testid="delegation-agent">
                   <option value="">{t('delegation.none')}</option>
                   {agents.filter(a => a.id === r.agent || !picks.some(p => p.agent === a.id)).map(a => <option key={a.id} value={a.id}>{a.name || a.id}</option>)}
@@ -281,9 +281,27 @@ export default function AddonDelegation({ app }) {
               <Button variant="secondary" size="sm" disabled={busy || !view} onClick={addAgent} data-testid="delegation-add-agent">{t('delegation.addAgent')}</Button>
             </div>
           )}
-          <p className="ao-quiet">{t('delegation.agentNote')}</p>
+          {asks.run && <p className="ao-quiet">{t('delegation.agentNote')}</p>}
+          {asks.toolCalls && (
+            <div className="ao-field">
+              <label>
+                <input type="checkbox" className="dk-check" checked={draft.toolCalls} disabled={busy || !view || picks.length === 0} onChange={(e) => setDraft(d => ({ ...d, toolCalls: e.target.checked }))} data-testid="delegation-tool-calls" />
+                {' '}{t('delegation.toolCalls')}
+              </label>
+              <p className="ao-quiet">{t('delegation.toolCallsNote')}</p>
+            </div>
+          )}
           {namesHidden && <p className="ao-quiet" data-testid="delegation-names-hidden">{t('delegation.namesHidden')}</p>}
         </>
+      )}
+      {asks.conversations && (
+        <div className="ao-field">
+          <label className="ao-tools__row">
+            <input type="checkbox" className="dk-check" checked={draft.conversations} disabled={busy || !view} onChange={(e) => setDraft(d => ({ ...d, conversations: e.target.checked }))} data-testid="delegation-conversations" />
+            {' '}{t('delegation.conversations')}
+          </label>
+          <p className="ao-quiet">{t('delegation.conversationsNote')}</p>
+        </div>
       )}
       {stale && <Callout tone="warn" role="alert" className="ao-callout" testId="delegation-stale">{t('delegation.stale')}</Callout>}
       {error && <Callout tone="error" role="alert" className="ao-callout" testId="delegation-error">{error}</Callout>}

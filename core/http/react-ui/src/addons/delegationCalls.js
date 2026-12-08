@@ -1,7 +1,7 @@
 // The requests behind the "Your choices" section of an add-on's details: the
 // connection, the model and the saved agents with their allowed tools that the
 // person delegates to one add-on, for the delegated host operations
-// (connector.notify, connector.actions, model.chat, agent.run). A change carries the own-session confirmation header, which
+// (connector.notify, connector.actions, model.chat, agent.run, tool.call, conversation.post). A change carries the own-session confirmation header, which
 // only a same-origin fetch of this page can set; a tool or an API key cannot.
 //
 // No React and no network: the node unit tests drive it directly.
@@ -66,7 +66,13 @@ export function delegationRequest(call) {
         : { binding, model, ...agentChoice(list[0] || {}) }
       // The person agreed, on this page, that the add-on sees the names of
       // the tools they tick.
-      if (call.showToolNames && list.some(a => name(a.agent))) body.showToolNames = true
+      const some = list.some(a => name(a.agent))
+      if (call.showToolNames && some) body.showToolNames = true
+      // The person lets the add-on run the ticked reading tools itself.
+      if (call.toolCalls && some) body.toolCalls = true
+      // The person lets the add-on write in the conversations where they use
+      // it. It needs nothing else chosen.
+      if (call.conversations) body.conversations = true
       return { method: 'PUT', path, headers: confirm, body }
     }
     case 'clear':
@@ -76,13 +82,18 @@ export function delegationRequest(call) {
 }
 
 // asksFor tells which choices an add-on asks for: a connection (to message the
-// person and read the answers), a model and an agent.
+// person and read the answers), a model and an agent. An agent is asked for to
+// run it (run), to call its reading tools directly (toolCalls), or both.
+// conversations asks to write back where the person used the add-on.
 export function asksFor(delegable) {
   const list = Array.isArray(delegable) ? delegable : []
   return {
     connection: list.includes('connector.notify') || list.includes('connector.actions'),
     model: list.includes('model.chat'),
-    agent: list.includes('agent.run'),
+    agent: list.includes('agent.run') || list.includes('tool.call'),
+    run: list.includes('agent.run'),
+    toolCalls: list.includes('tool.call'),
+    conversations: list.includes('conversation.post'),
   }
 }
 

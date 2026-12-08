@@ -12,7 +12,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, writes: [], ...initial }
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, toolCalls: false, conversations: false, writes: [], ...initial }
   const tools = {
     ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
@@ -23,12 +23,12 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     bindings: [{ id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true, buttons: true },
       { id: 'b2', kind: 'slack', name: 'Work', enabled: true, notifyChat: false, buttons: true }],
     agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm,
-    agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
+    agents: delegable.some(o => o === 'agent.run' || o === 'tool.call') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
     toolChoices: tools[pick || state.agent] || [],
     toolActs: acts[pick || state.agent] || [],
     severalAgents: several,
     toolChoicesUnavailable: state.unavailable === (pick || state.agent),
-    toolNamesShown: state.toolNamesShown,
+    toolNamesShown: state.toolNamesShown, toolCalls: state.toolCalls, conversations: state.conversations,
     // The first agent as above, then the others.
     delegatedAgents: state.agent
       ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm }, ...state.more]
@@ -42,10 +42,10 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     if (refused) return route.fulfill({ status: refused.status, json: refused.json })
     if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [], more: [] })
     else {
-      const { delegatedAgents, showToolNames, ...body } = req.postDataJSON()
+      const { delegatedAgents, showToolNames, toolCalls, conversations, ...body } = req.postDataJSON()
       const [first, ...more] = delegatedAgents || [body]
       Object.assign(state, {
-        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), ...body,
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), toolCalls: Boolean(toolCalls), conversations: Boolean(conversations), ...body,
         agent: first.agent, agentTools: first.agentTools,
         more: more.map(a => ({ agent: a.agent, agentTools: a.agentTools, toolsChanged: [], reconfirm: false })),
       })
@@ -103,6 +103,39 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-tool-crm_lookup')).not.toBeChecked()
     await page.getByTestId('delegation-stop').click()
     await expect(page.getByTestId('delegation-agent')).toHaveValue('')
+  })
+
+  test('lets the add-on read with the ticked tools only after the person says so', async ({ page }) => {
+    const state = await setup(page, { delegable: ['tool.call'] })
+    const allow = page.getByTestId('delegation-tool-calls')
+    await expect(allow).toBeDisabled()
+    await page.getByTestId('delegation-agent').selectOption('ag1')
+    await expect(allow).not.toBeChecked()
+    await allow.check()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body.toolCalls).toBe(true)
+    await expect(allow).toBeChecked()
+    // Taking it back is a change that can be saved.
+    await allow.uncheck()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[1].body.toolCalls).toBeUndefined()
+  })
+
+  test('lets the add-on write in conversations only after the person says so', async ({ page }) => {
+    const state = await setup(page, { delegable: ['conversation.get', 'conversation.post'] })
+    const box = page.getByTestId('delegation-conversations')
+    await expect(box).not.toBeChecked()
+    await expect(page.getByTestId('delegation-save')).toBeDisabled()
+    await box.check()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body.conversations).toBe(true)
+    await box.uncheck()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[1].body.conversations).toBeUndefined()
   })
 
   test('asks the person to confirm again when an allowed tool changed', async ({ page }) => {

@@ -57,6 +57,10 @@ var _ = Describe("the delegation routes", func() {
 					return asks(true, contract.AgentRunOp, contract.AgentResultOp)
 				case "oldrunner":
 					return asks(false, contract.AgentRunOp, contract.AgentResultOp)
+				case "poster":
+					return asks(false, contract.ConversationGetOp, contract.ConversationPostOp)
+				case "reader":
+					return asks(false, contract.ToolCallOp)
 				}
 				return DelegationAsks{}, false, nil
 			},
@@ -386,6 +390,73 @@ var _ = Describe("the delegation routes", func() {
 		Expect(out.ToolNamesShown).To(BeTrue())
 		d, _, _ := store.Get(context.Background(), owner, "runner")
 		Expect(d.ToolNamesShown()).To(BeTrue())
+	})
+
+	It("keeps whether the caller allows direct tool calls, only for an add-on that asks", func() {
+		choice := `"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]`
+		code, out, body := req(http.MethodPut, "reader", `{`+choice+`}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Agents).To(HaveLen(2), "the agents are offered to an add-on that asks for tool.call alone")
+		Expect(out.ToolCalls).To(BeFalse())
+		code, out, body = req(http.MethodPut, "reader", `{`+choice+`,"toolCalls":true}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.ToolCalls).To(BeTrue())
+		d, _, _ := store.Get(context.Background(), owner, "reader")
+		Expect(d.ToolCallsAllowed()).To(BeTrue())
+		code, out, body = req(http.MethodPut, "reader", `{`+choice+`}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.ToolCalls).To(BeFalse(), "a write replaces the whole delegation")
+
+		code, _, body = req(http.MethodPut, "runner", `{`+choice+`,"toolCalls":true}`)
+		Expect(code).To(Equal(400), body)
+		_, found, _ := store.Get(context.Background(), owner, "runner")
+		Expect(found).To(BeFalse())
+		code, _, body = req(http.MethodPut, "reader", `{"toolCalls":true}`)
+		Expect(code).To(Equal(400), body)
+	})
+
+	It("keeps and withdraws the agreement to post into conversations", func() {
+		ctx := context.Background()
+		code, out, body := req(http.MethodGet, "poster", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Conversations).To(BeFalse())
+
+		code, out, body = req(http.MethodPut, "poster", `{"conversations":true}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Conversations).To(BeTrue())
+		d, found, err := store.Get(ctx, owner, "poster")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeTrue(), "the agreement alone is a delegation")
+		Expect(d.ConversationsAllowed()).To(BeTrue())
+		conv, err := store.Conversation(ctx, d, "chat-1", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+
+		// Saving nothing takes it back, with the conversations.
+		code, out, body = req(http.MethodPut, "poster", `{}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Conversations).To(BeFalse())
+		_, found, err = store.ConversationByHandle(ctx, conv.Handle)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+
+		code, _, body = req(http.MethodPut, "runner", `{"conversations":true}`)
+		Expect(code).To(Equal(400), body)
+		_, found, _ = store.Get(ctx, owner, "runner")
+		Expect(found).To(BeFalse())
+	})
+
+	It("forgets the conversations when the agreement is taken back and something else stays", func() {
+		ctx := context.Background()
+		code, _, body := req(http.MethodPut, "notes", `{"model":"m1"}`)
+		Expect(code).To(Equal(200), body)
+		d, _, _ := store.Get(ctx, owner, "notes")
+		conv, err := store.Conversation(ctx, d, "chat-1", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		code, _, body = req(http.MethodPut, "notes", `{"model":"m1"}`)
+		Expect(code).To(Equal(200), body)
+		_, found, err := store.ConversationByHandle(ctx, conv.Handle)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
 	})
 
 	It("refuses an agent where the caller may not use saved agents", func() {

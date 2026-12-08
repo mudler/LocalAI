@@ -217,11 +217,16 @@ var _ = Describe("apps list", func() {
 			of("b-old", 0, contract.AgentRunOp),
 			of("c-older", contract.DelegatedAgentsFeatureLevel-1, contract.AgentRunOp),
 			of("d-none", contract.DelegatedAgentsFeatureLevel, contract.ModelChatOp),
+			// tool.call names the agent in every call.
+			of("e-reader", contract.ConversationToolsFeatureLevel, contract.ToolCallOp),
+			of("f-reader", 0, contract.ToolCallOp),
 		}, false)
 		Expect(list[0].SeveralAgents).To(BeTrue())
 		Expect(list[1].SeveralAgents).To(BeFalse())
 		Expect(list[2].SeveralAgents).To(BeFalse())
 		Expect(list[3].SeveralAgents).To(BeFalse())
+		Expect(list[4].SeveralAgents).To(BeTrue())
+		Expect(list[5].SeveralAgents).To(BeFalse())
 	})
 	It("lists the host controls an add-on is entitled to, whatever its ID", func() {
 		bash := contract.ToolDefinition{Name: "bash", Description: "Run.", Kind: contract.ToolKindAction, Shadows: "bash",

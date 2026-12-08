@@ -28080,7 +28080,7 @@
                     }
                 },
                 "severalAgents": {
-                    "description": "SeveralAgents says that the add-on asks for agent.run and declares\ncontract.DelegatedAgentsFeatureLevel, so a person may delegate more\nthan one agent to it.",
+                    "description": "SeveralAgents says that the add-on asks for agent.run or tool.call and\ndeclares contract.DelegatedAgentsFeatureLevel, so a person may delegate\nmore than one agent to it.",
                     "type": "boolean"
                 },
                 "shadows": {
