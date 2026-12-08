@@ -90176,6 +90176,7 @@
     - gguf
     - qwen
     - mtp
+    - vision
   files:
     - filename: llama-cpp/models/Qwen4-35B-A3B-UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf
       sha256: d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433
@@ -90198,6 +90199,7 @@
         disable: true
     known_usecases:
       - chat
+      - vision
     mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-UD-Q4_K_M/mmproj-F16.gguf
     options:
       - use_jinja:true

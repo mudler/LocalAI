@@ -109500,7 +109500,7 @@
 - kind: model
   id: qwen4-35b-a3b
   name: qwen4-35b-a3b
-  version: 0.0.0-gallery.21f2c3b2ca6e
+  version: 0.0.0-gallery.20ad9404965a
   description: |
     # Qwen4-35B-A3B
 
@@ -109527,6 +109527,7 @@
     - gguf
     - qwen
     - mtp
+    - vision
   icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
   channel: gallery
   policy:
@@ -109556,6 +109557,7 @@
           disable: true
       known_usecases:
         - chat
+        - vision
       mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-UD-Q4_K_M/mmproj-F16.gguf
       options:
         - use_jinja:true
