@@ -267,6 +267,10 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			// Start background processing goroutine
 			go func() {
 				defer bgCancel()
+				// Detached from the request, but not from the server: shutdown
+				// still has to stop the inference.
+				stop := context.AfterFunc(appConfig.Context, bgCancel)
+				defer stop()
 
 				// Update status to in_progress
 				_ = store.UpdateStatus(responseID, schema.ORStatusInProgress, nil)

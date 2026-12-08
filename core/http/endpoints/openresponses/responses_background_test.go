@@ -27,11 +27,17 @@ var _ = Describe("a background Open Responses request", func() {
 		started    chan context.Context
 		release    func()
 		returned   chan struct{}
+		shutdown   context.CancelFunc
+		appConfig  *config.ApplicationConfig
 	)
 
 	BeforeEach(func() {
 		requestCtx, endRequest = context.WithCancel(context.WithValue(context.Background(), middleware.CorrelationIDKey, "corr-background"))
 		DeferCleanup(func() { endRequest() })
+		var appCtx context.Context
+		appCtx, shutdown = context.WithCancel(context.Background())
+		DeferCleanup(func() { shutdown() })
+		appConfig = config.NewApplicationConfig(config.WithContext(appCtx))
 
 		// The inference parks until released, the way a model load or a long
 		// generation keeps it busy after the queued reply has gone out.
@@ -71,7 +77,7 @@ var _ = Describe("a background Open Responses request", func() {
 		input := &schema.OpenResponsesRequest{Model: "test-model", Input: "hello", Background: &background, Stream: stream, Context: requestCtx, Cancel: endRequest}
 		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
 		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Name: "test-model"})
-		handler := ResponsesEndpoint(nil, nil, templates.NewEvaluator(""), config.NewApplicationConfig(), nil)
+		handler := ResponsesEndpoint(nil, nil, templates.NewEvaluator(""), appConfig, nil)
 		Expect(handler(c)).To(Succeed())
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
 
@@ -115,6 +121,17 @@ var _ = Describe("a background Open Responses request", func() {
 		Entry("without streaming", false),
 		Entry("streaming", true),
 	)
+
+	It("stops the inference when the application shuts down", func() {
+		id := queue(false)
+
+		var inferenceCtx context.Context
+		Eventually(started).Should(Receive(&inferenceCtx))
+		shutdown()
+
+		Eventually(inferenceCtx.Done()).Should(BeClosed())
+		Eventually(statusOf(id)).Should(Equal(schema.ORStatusFailed))
+	})
 
 	It("stops the inference when the response is cancelled", func() {
 		id := queue(false)
