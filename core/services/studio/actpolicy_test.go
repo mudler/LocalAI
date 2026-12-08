@@ -48,6 +48,12 @@ var _ = Describe("the action policy of an unattended run", func() {
 	// The model of every run reads the folder, then writes a file, then
 	// reports. The spec reads what each tool answered.
 	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		if strings.Contains(text, "QUIET") {
+			return []studiotest.ToolStep{
+				{Tool: "list_files", Args: `{"path":"/no-such-folder"}`},
+				{Say: studio.SilentMark},
+			}
+		}
 		if strings.Contains(text, "MISSING") {
 			return []studiotest.ToolStep{
 				{Tool: "list_files", Args: `{"path":"/no-such-folder"}`},
@@ -148,6 +154,17 @@ var _ = Describe("the action policy of an unattended run", func() {
 		Expect(r.h.ResultsFor("list_files")).To(HaveLen(2))
 		Expect(end.Status).To(Equal(triggers.StatusDone))
 		Expect(end.Reason).To(Equal("1 of 2 tool calls failed"))
+		Eventually(r.notes).Should(HaveLen(1))
+		Expect(r.notes()[0].Body).To(Equal("finished"), "the owner is told the answer, not the count")
+	})
+
+	It("keeps a silent run silent when its tool calls failed", func() {
+		setup(connectors.Approval{}, "act.files")
+		tr := r.schedule(studio.TriggerInput{Prompt: "QUIET check", AgentID: r.agent.ID, Route: triggers.Route{Binding: b.ID}})
+		r.due()
+		end := r.waitEnded(tr.ID)
+		Expect(end.Reason).To(Equal("1 of 1 tool calls failed"))
+		Consistently(r.notes, "300ms").Should(BeEmpty())
 	})
 
 	It("lets a trigger write when the owner gave it act.files and the agent allows it", func() {
