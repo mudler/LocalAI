@@ -72,6 +72,7 @@ var descriptions = map[string]description{
 	"agent.result":           {"Read your agent's runs", "Read the state and the reply of the agent runs that the add-on started.", RiskRead},
 	"conversation.get":       {"Know where you use it", "When you use one of its tools in a conversation, get a reference that lets it post back there later. The reference says nothing about the conversation.", RiskRead},
 	"conversation.post":      {"Post into your conversations", "Write messages into the conversations in which you used it, if you allow it, also on the connection they are on. It cannot read them.", RiskChangesData},
+	"inbox.post":             {"Notify you in LocalAI", "Add notifications to your LocalAI inbox, if you allow it, also when you are not using it. Browsers where you turned notifications on get them too.", RiskChangesData},
 	"tool.call":              {"Read with your tools", "Run the reading tools you tick for your agents, without the model, and see what they return, also when you are not using it. It never runs a tool that writes, sends or spends.", RiskRead},
 }
 

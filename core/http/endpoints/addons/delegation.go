@@ -87,6 +87,9 @@ type DelegationResponse struct {
 	// Conversations says that the add-on may post into the conversations in
 	// which the caller used it (conversation.post).
 	Conversations bool `json:"conversations"`
+	// Inbox says that the add-on may add notifications to the caller's inbox
+	// (inbox.post).
+	Inbox bool `json:"inbox"`
 }
 
 // DelegatedAgentState is one delegated agent as its owner reads it.
@@ -161,6 +164,10 @@ type DelegationRequest struct {
 	// into the conversations in which they use it (conversation.post). It
 	// needs an add-on that asks for it, and nothing else chosen.
 	Conversations bool `json:"conversations,omitempty"`
+	// Inbox is the person's agreement that the add-on adds notifications to
+	// their inbox (inbox.post). It needs an add-on that asks for it, and
+	// nothing else chosen.
+	Inbox bool `json:"inbox,omitempty"`
 }
 
 // DelegationAgentChoice is one agent of a DelegationRequest. The fields mean
@@ -323,7 +330,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	out := DelegationResponse{Asks: asks, Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
-		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed()}
+		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed()}
 	if !asksForAgents(asks) || deps.Agents == nil || deps.AgentTools == nil {
 		for _, ag := range d.Agents() {
 			st := DelegatedAgentState{Agent: ag.Agent, AgentTools: []string{}, ToolsChanged: []string{}}
@@ -393,7 +400,7 @@ func GetDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 
 // PutDelegation sets what the caller delegates to an add-on.
 // @Summary Choose the connection, the model and the agents an add-on may use for you
-// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
+// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
 // @Tags AddonNavigation
 // @Accept json
 // @Produce json
@@ -499,7 +506,10 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if req.Conversations && !slices.Contains(asks.Ops, contract.ConversationPostOp) {
 			return failure(c, 400, "This add-on does not ask to write in your conversations")
 		}
-		if req.Binding == "" && req.Model == "" && len(chosen) == 0 && !req.Conversations {
+		if req.Inbox && !slices.Contains(asks.Ops, contract.InboxPostOp) {
+			return failure(c, 400, "This add-on does not ask to notify you")
+		}
+		if req.Binding == "" && req.Model == "" && len(chosen) == 0 && !req.Conversations && !req.Inbox {
 			if err := deps.Store.Delete(ctx, owner, id); err != nil {
 				return failure(c, 503, "Delegations unavailable")
 			}
@@ -517,6 +527,9 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		}
 		if req.Conversations {
 			opts = append(opts, delegations.AllowConversations())
+		}
+		if req.Inbox {
+			opts = append(opts, delegations.AllowInbox())
 		}
 		d, err := deps.Store.SetAgents(ctx, owner, id, chosen, time.Now(), opts...)
 		if err != nil {

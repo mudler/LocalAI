@@ -67,3 +67,12 @@ func PostToConversation(ctx context.Context, h Doer, operationID string, req con
 	err := h.Do(ctx, operationID, contract.ConversationPostOp, req, &r)
 	return r, err
 }
+
+// PostToInbox adds, updates or withdraws a notification in the delegating
+// person's inbox. Use it only when DelegationView.SupportsInbox is true. No
+// request of the person need be in progress.
+func PostToInbox(ctx context.Context, h Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error) {
+	var r contract.InboxPostResult
+	err := h.Do(ctx, operationID, contract.InboxPostOp, req, &r)
+	return r, err
+}

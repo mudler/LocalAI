@@ -1379,7 +1379,7 @@ func (a *Application) startAddons() error {
 	// What people delegated to an add-on goes with its grants at uninstall.
 	if c.InstanceID == c.OwnerID {
 		if store, derr := a.AddonDelegationsStore(); derr == nil {
-			m.SetAddonRecords(store)
+			m.SetAddonRecords(addonRecords{Store: store, a: a})
 		} else {
 			xlog.Warn("Add-on delegations are not removed at uninstall: the store cannot be opened", "error", derr)
 		}

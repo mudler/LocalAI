@@ -172,6 +172,12 @@ definitions:
         items:
           $ref: '#/definitions/addons.DelegationAgentChoice'
         type: array
+      inbox:
+        description: |-
+          Inbox is the person's agreement that the add-on adds notifications to
+          their inbox (inbox.post). It needs an add-on that asks for it, and
+          nothing else chosen.
+        type: boolean
       model:
         example: qwen3-8b
         type: string
@@ -249,6 +255,11 @@ definitions:
           Delegation is the ID the add-on uses, or "" when the caller chose
           nothing.
         type: string
+      inbox:
+        description: |-
+          Inbox says that the add-on may add notifications to the caller's inbox
+          (inbox.post).
+        type: boolean
       model:
         type: string
       reconfirm:
@@ -22104,7 +22115,8 @@ paths:
         unattended) to the add-on. With toolCalls the add-on may also
         run the ticked tools that only read itself, with no model (tool.call). With
         conversations it may post messages into the conversations in which the person
-        used it (conversation.post). One agent is given with agent, agentTools,
+        used it (conversation.post). With inbox it may add notifications to the person's
+        inbox (inbox.post). One agent is given with agent, agentTools,
         agentToolHashes and agentActs; several with delegatedAgents, at most 16,
         each checked in the same way, and only for an add-on that declares feature
         level 24. An already delegated agent whose tools cannot be read now is kept
@@ -31352,8 +31364,9 @@ paths:
       tags:
       - notifications
     get:
-      description: 'The inbox: backend updates, finished operations, and one item
-        for each run of a trigger that finished, failed or needs you. Newest first.
+      description: 'The inbox: backend updates, finished operations, one item
+        for each run of a trigger that finished, failed or needs you, and the notifications
+        of add-ons you allowed (source addon). Newest first.
         It also returns the number unread and the total kept. Works with the chats
         on or off; the same routes also answer under /api/chats/notifications while
         the chats are on.'

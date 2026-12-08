@@ -343,6 +343,13 @@ func (a *Application) RegisterAddonDelegated() error {
 	}
 	h.Agents = addonAgentRunner{a: a}
 	h.Conversations = addonConversations{a: a}
+	// The inbox is the notification center, which every role that runs
+	// add-ons has, with the chats on or off.
+	if n := a.notifier; n != nil {
+		h.Inbox = n
+	}
+	h.Addon = a.addonFacts
+	h.MayUse = a.addonOwnerMayUse
 	h.RunLimits = a.addonRunLimits
 	h.CallTool, h.ToolLimits = a.callAddonTool, a.addonToolLimits
 	if c := a.applicationConfig.Context; c != nil {
@@ -356,6 +363,42 @@ func (a *Application) RegisterAddonDelegated() error {
 		h.ConversationsOff = errNoConversationsHere
 	}
 	return hostops.RegisterDelegated(a.addonHostOps.Broker, h)
+}
+
+// addonFacts is the host's record of an enabled add-on: the name it is shown
+// by and its declared pages.
+func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.AddonFacts, bool, error) {
+	if a.addonManager == nil {
+		return hostops.AddonFacts{}, false, nil
+	}
+	list, err := a.addonManager.EnabledApps(ctx)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	for _, app := range list {
+		if app.ID != addonID || !app.Enabled {
+			continue
+		}
+		facts := hostops.AddonFacts{Name: app.Title}
+		if app.UI != nil {
+			facts.Pages = app.UI.Pages
+		}
+		return facts, true, nil
+	}
+	return hostops.AddonFacts{}, false, nil
+}
+
+// addonOwnerMayUse refuses an owner whose account is off or who may no longer
+// use the add-on.
+func (a *Application) addonOwnerMayUse(ctx context.Context, owner, addonID string) error {
+	check := a.studioAddonAccess()
+	if check == nil {
+		if owner != studio.AnonymousPrincipal {
+			return errors.New("no such account")
+		}
+		return nil
+	}
+	return check(ctx, owner, addonID)
 }
 
 // delegatedBinding reads a binding for the delegated operations.

@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -31,7 +32,7 @@ var _ = Describe("the delegated host operations of the application", func() {
 		return a, b
 	}
 	call := func(b *hostops.Broker, op string, args any) (int, contract.HostResponse) {
-		h := b.Handler("notes", "s", []string{"model.", "connector.", "delegation.", "agent."})
+		h := b.Handler("notes", "s", []string{"model.", "connector.", "delegation.", "agent.", "inbox."})
 		raw, _ := json.Marshal(args)
 		body, _ := json.Marshal(contract.HostRequest{OperationID: "bg", Op: op, Arguments: raw})
 		req := httptest.NewRequest(http.MethodPost, "/host", bytes.NewReader(body))
@@ -47,6 +48,43 @@ var _ = Describe("the delegated host operations of the application", func() {
 		a, _ := build(false)
 		Expect(a.AddonDelegationOwner("")).To(Equal(studio.AnonymousPrincipal))
 		Expect(a.AddonDelegationOwner("u1")).To(Equal(studio.AnonymousPrincipal), "without accounts there is one owner")
+	})
+
+	It("writes inbox.post to the notification center of the one local owner, also on a dedicated owner", func() {
+		ctx := context.Background()
+		b := hostops.New(hostops.NewInFlight(), nil, contract.DefaultLimits())
+		a := &Application{
+			applicationConfig: &config.ApplicationConfig{DataPath: GinkgoT().TempDir(), Addons: config.AddonConfig{DedicatedOwner: true}},
+			addonHostOps:      &addonruntime.HostOps{Broker: b},
+		}
+		a.initNotifications()
+		DeferCleanup(a.notifyPusher.Close)
+		Expect(a.RegisterAddonDelegated()).To(Succeed())
+		store, err := a.AddonDelegationsStore()
+		Expect(err).NotTo(HaveOccurred())
+		d, err := store.SetAgents(ctx, studio.AnonymousPrincipal, "notes", nil, time.Now(), delegations.AllowInbox())
+		Expect(err).NotTo(HaveOccurred())
+		// This process has no add-on manager, so the host has no record of the
+		// add-on to name it by, and writes nothing.
+		code, out := call(b, contract.InboxPostOp, map[string]any{"delegation": d.ID, "title": "x"})
+		Expect(code).To(Equal(http.StatusForbidden), "%+v", out)
+		Expect(a.addonOwnerMayUse(ctx, studio.AnonymousPrincipal, "notes")).To(Succeed())
+		Expect(a.addonOwnerMayUse(ctx, "someone", "notes")).To(HaveOccurred())
+	})
+
+	It("removes an add-on's notifications with its delegations at uninstall", func() {
+		ctx := context.Background()
+		a, _ := build(false)
+		a.initNotifications()
+		DeferCleanup(a.notifyPusher.Close)
+		store, err := a.AddonDelegationsStore()
+		Expect(err).NotTo(HaveOccurred())
+		records := addonRecords{Store: store, a: a}
+		_, err = a.notifier.Add(ctx, notify.Notification{Principal: studio.AnonymousPrincipal, Origin: "gone", Source: notify.SourceAddon, Title: "x"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(records.Addons(ctx)).To(ContainElement("gone"), "also found when only rows are left")
+		Expect(records.DeleteAddon(ctx, "gone")).To(Succeed())
+		Expect(a.notifier.List(ctx, studio.AnonymousPrincipal, false, 0)).To(BeEmpty())
 	})
 
 	It("refuses model.chat on a dedicated add-on owner, which runs no models", func() {

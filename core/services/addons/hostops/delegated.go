@@ -96,6 +96,12 @@ type DelegatedHost struct {
 	// them. ConversationsOff, when set, says why this process serves neither.
 	Conversations    ConversationHost
 	ConversationsOff string
+	// Inbox takes the notifications of inbox.post. Nil refuses it.
+	Inbox Inbox
+	// Addon reads the host's record of an enabled add-on, for inbox.post.
+	Addon func(ctx context.Context, addonID string) (AddonFacts, bool, error)
+	// MayUse says whether the owner of a delegation may still use the add-on.
+	MayUse func(ctx context.Context, owner, addonID string) error
 	// Done, when closed, stops the watch of the runs that are going.
 	Done <-chan struct{}
 	Now  func() time.Time
@@ -104,6 +110,8 @@ type DelegatedHost struct {
 	sent  map[string][]time.Time
 	runs  agentRuns
 	tools toolCalls
+	// posts counts the notifications of inbox.post.
+	posts hourly
 	// listing shares the reading of the tools of one delegation.
 	listing singleflight.Group
 }
@@ -197,6 +205,7 @@ func RegisterDelegated(b *Broker, h *DelegatedHost) error {
 		{Op: contract.AgentResultOp, Scope: ScopeDelegated, Timeout: time.Duration(contract.MaxAgentWait+10) * time.Second, Handler: h.agentResult},
 		{Op: contract.ConversationGetOp, Scope: ScopeDelegated, Handler: h.conversationGet},
 		{Op: contract.ConversationPostOp, Scope: ScopeDelegated, Handler: h.conversationPost},
+		{Op: contract.InboxPostOp, Scope: ScopeDelegated, Handler: h.inboxPost},
 		{Op: contract.ToolCallOp, Scope: ScopeDelegated, Timeout: toolCallTimeout, Handler: h.toolCall},
 	} {
 		if err := b.Register(s); err != nil {
@@ -224,7 +233,7 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	}
 	// An empty list, not an absent one: it tells the add-on that this host
 	// takes agent IDs.
-	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool)}
+	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool), Inbox: new(bool)}
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)
@@ -235,6 +244,7 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	view.Delegation, view.Model = d.ID, d.Model
 	*view.ToolCalls = d.ToolCallsAllowed()
 	*view.Conversations = d.ConversationsAllowed()
+	*view.Inbox = d.InboxAllowed()
 	if d.Binding != "" {
 		if b, err := h.binding(ctx, d); err == nil {
 			view.Binding = &contract.DelegationBinding{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons}

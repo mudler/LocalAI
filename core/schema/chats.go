@@ -1718,7 +1718,9 @@ type ChatsBuiltinToolList struct {
 
 // ChatsNotification is one item of the inbox. Kind is run_ended, run_failed or
 // needs_attention; Status is ok or failed. Source is what sent it: trigger,
-// connector or system (empty on items stored before sources existed). Link is
+// connector, system or addon (empty on items stored before sources existed). An
+// addon item has Params {addon, name}, the add-on as the server knows it, and a
+// Link, when it has one, to a page of that add-on. Link is
 // the in-app path that opens what it is about. Code and Params are set on the
 // items that the UI words itself, in the language of the person (the update
 // digest and the results of automatic updates, for example): Code names the

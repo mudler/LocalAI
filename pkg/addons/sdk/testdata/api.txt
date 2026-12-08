@@ -55,6 +55,7 @@ hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
 hostclient: func New(startup protocol.Startup) *hostclient.Client
 hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
+hostclient: func PostToInbox(ctx context.Context, h hostclient.Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error)
 hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
 idle: var ErrNoTools error
 idle: func Run(args []string) int
@@ -180,8 +181,10 @@ contract: field DelegationView.Agent *contract.DelegationAgent "json:\"agent,omi
 contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agents\""
 contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
 contract: field DelegationView.Conversations *bool "json:\"conversations\""
+contract: field DelegationView.Inbox *bool "json:\"inbox\""
 contract: method (DelegationView) ListsAgents() bool
 contract: method (DelegationView) SupportsConversations() bool
+contract: method (DelegationView) SupportsInbox() bool
 contract: method (DelegationView) SupportsToolCalls() bool
 contract: type DeliveredEvent struct
 contract: field DeliveredEvent.ID string "json:\"id\""
@@ -241,6 +244,19 @@ contract: field EventsResponse.Cursor string "json:\"cursor,omitempty\""
 contract: field EventsResponse.RetryAfter int "json:\"retry_after,omitempty\""
 contract: field EventsResponse.Reset bool "json:\"reset,omitempty\""
 contract: method (EventsResponse) Validate(req contract.EventsRequest, d contract.EventDeclaration) error
+contract: type InboxPostRequest struct
+contract: field InboxPostRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field InboxPostRequest.Key string "json:\"key,omitempty\""
+contract: field InboxPostRequest.Title string "json:\"title,omitempty\""
+contract: field InboxPostRequest.Body string "json:\"body,omitempty\""
+contract: field InboxPostRequest.Status string "json:\"status,omitempty\""
+contract: field InboxPostRequest.Page string "json:\"page,omitempty\""
+contract: field InboxPostRequest.Announce bool "json:\"announce,omitempty\""
+contract: field InboxPostRequest.Withdraw bool "json:\"withdraw,omitempty\""
+contract: method (*InboxPostRequest) Validate() error
+contract: type InboxPostResult struct
+contract: field InboxPostResult.Delegation string "json:\"delegation\""
+contract: field InboxPostResult.Outcome string "json:\"outcome\""
 contract: type Limits struct
 contract: field Limits.ManifestBytes int64 "json:\"manifestBytes\""
 contract: field Limits.EnvelopeBytes int64 "json:\"envelopeBytes\""

@@ -45,7 +45,7 @@ const (
 // DelegatedOps are the operations whose authority is a delegation. The owner
 // of a delegation is asked to choose a binding for the messages, a model for
 // model.chat, and saved agents with their tools for the agent runs.
-var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp, ToolCallOp, ConversationGetOp, ConversationPostOp}
+var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp, ToolCallOp, ConversationGetOp, ConversationPostOp, InboxPostOp}
 
 // DelegatedAgentsFeatureLevel is the feature level of several delegated
 // agents: DelegationView.Agents, with the tools of each, and
@@ -119,7 +119,13 @@ type DelegationView struct {
 	// Conversations says that the person allowed ConversationPostOp. Sent as
 	// ToolCalls is.
 	Conversations *bool `json:"conversations"`
+	// Inbox says that the person allowed InboxPostOp. A host of
+	// InboxFeatureLevel always sends it; nil says the host is older.
+	Inbox *bool `json:"inbox"`
 }
+
+// SupportsInbox reports whether the host has InboxPostOp.
+func (v DelegationView) SupportsInbox() bool { return v.Inbox != nil }
 
 // SupportsConversations reports whether the host has ConversationGetOp and
 // ConversationPostOp.

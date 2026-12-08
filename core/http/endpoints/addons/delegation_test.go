@@ -61,6 +61,8 @@ var _ = Describe("the delegation routes", func() {
 					return asks(false, contract.ConversationGetOp, contract.ConversationPostOp)
 				case "reader":
 					return asks(false, contract.ToolCallOp)
+				case "teller":
+					return asks(false, contract.InboxPostOp)
 				}
 				return DelegationAsks{}, false, nil
 			},
@@ -443,6 +445,34 @@ var _ = Describe("the delegation routes", func() {
 		Expect(code).To(Equal(400), body)
 		_, found, _ = store.Get(ctx, owner, "runner")
 		Expect(found).To(BeFalse())
+	})
+
+	It("keeps and withdraws the agreement to notify, off until given", func() {
+		code, out, body := req(http.MethodGet, "teller", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Asks).To(Equal([]string{contract.InboxPostOp}))
+		Expect(out.Inbox).To(BeFalse())
+
+		code, out, body = req(http.MethodPut, "teller", `{"inbox":true}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Inbox).To(BeTrue())
+		Expect(out.Delegation).NotTo(BeEmpty(), "the agreement alone is a delegation")
+
+		code, out, body = req(http.MethodPut, "teller", `{}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Inbox).To(BeFalse())
+		Expect(out.Delegation).To(BeEmpty())
+
+		// An add-on that does not ask for it cannot be given it.
+		code, _, body = req(http.MethodPut, "poster", `{"inbox":true}`)
+		Expect(code).To(Equal(400), body)
+		_, found, _ := store.Get(context.Background(), owner, "poster")
+		Expect(found).To(BeFalse())
+	})
+
+	It("takes the agreement to notify only from the person's own browser session", func() {
+		code, _, body := req(http.MethodPut, "teller", `{"inbox":true}`, func(r *http.Request) { r.Header.Del(ConfirmHeader) })
+		Expect(code).To(Equal(403), body)
 	})
 
 	It("forgets the conversations when the agreement is taken back and something else stays", func() {

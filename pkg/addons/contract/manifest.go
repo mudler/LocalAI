@@ -174,7 +174,8 @@ func (r VersionRange) isHostAPI() bool {
 // agents, see DelegatedAgentsFeatureLevel.
 // Level 25: tool.call, conversation.get and conversation.post. Not a manifest
 // field, see ConversationToolsFeatureLevel.
-const HostFeatureLevel uint64 = 25
+// Level 26: inbox.post. Not a manifest field, see InboxFeatureLevel.
+const HostFeatureLevel uint64 = 26
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

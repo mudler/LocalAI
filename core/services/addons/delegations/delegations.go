@@ -68,6 +68,9 @@ type MoreAgents struct {
 	// Conversations says that the person allows the add-on to post back into
 	// the conversations in which they use it.
 	Conversations bool `json:"conversations,omitempty"`
+	// Inbox says that the person allows the add-on to add notifications to
+	// their inbox.
+	Inbox bool `json:"inbox,omitempty"`
 }
 
 // current is More when it belongs to the record as it is.
@@ -88,7 +91,7 @@ func (d Delegation) ToolNamesShown() bool {
 // SetOption changes how a choice of agents is stored.
 type SetOption func(*setOptions)
 
-type setOptions struct{ toolNames, toolCalls, conversations bool }
+type setOptions struct{ toolNames, toolCalls, conversations, inbox bool }
 
 // ShowToolNames records that the person agreed that the add-on sees the names
 // of the tools they ticked.
@@ -101,6 +104,16 @@ func AllowToolCalls() SetOption { return func(o *setOptions) { o.toolCalls = tru
 // AllowConversations records that the person agreed that the add-on posts
 // into the conversations in which they use it.
 func AllowConversations() SetOption { return func(o *setOptions) { o.conversations = true } }
+
+// AllowInbox records that the person agreed that the add-on adds
+// notifications to their inbox.
+func AllowInbox() SetOption { return func(o *setOptions) { o.inbox = true } }
+
+// InboxAllowed reports whether the add-on may use inbox.post.
+func (d Delegation) InboxAllowed() bool {
+	m := d.current()
+	return m != nil && m.Inbox
+}
 
 // ConversationsAllowed reports whether the add-on may use conversation.post.
 func (d Delegation) ConversationsAllowed() bool {
@@ -117,7 +130,7 @@ func (d Delegation) ToolCallsAllowed() bool {
 func (d Delegation) options() setOptions {
 	var o setOptions
 	if m := d.current(); m != nil {
-		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations}
+		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations, inbox: m.Inbox}
 	}
 	return o
 }
@@ -181,7 +194,7 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions
 	// A consent can stand without an agent (conversations), so it is kept also
 	// when the list is empty.
 	if len(rest) > 0 || o != (setOptions{}) {
-		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations}
+		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox}
 	}
 }
 
