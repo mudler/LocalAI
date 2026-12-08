@@ -1,0 +1,148 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI MoE streaming engine: on Apple silicon, let fit_stream take the
+compute buffer of the prompt ubatch out of the device tier before it lowers
+the ubatch.
+
+fit_stream (0083) raises the prompt ubatch to 4096 tokens. When the device
+tier and the larger compute buffer do not fit, it made the device tier
+smaller, but not below the tier that the fit reserved before streaming, and
+then halved the ubatch. On a 16 GB Apple M4 the free RAM that macOS reports
+at load moves by a few hundred MiB from run to run, so the ubatch moved
+between 512 and 2048 tokens, and with 512 a 6K-token prompt read every
+expert 12 times.
+
+With ubatch first, the device tier may give up to 1 GiB of the reserved
+tier (never less than the experts of one token per layer) before the
+ubatch is lowered. When that still ends at the configured ubatch (little
+memory), the smaller tier buys nothing, so the fit runs again with the
+reserved tier as the floor, as before. Auto turns it on for Metal on Apple
+silicon only; on GB10 and Jetson Thor the fit already keeps the 4096-token
+ubatch. LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST=on or off forces it. The fit
+line says when it is on and gives the floor of the device tier. The rule is
+in common/moe_stream_policy.h (copied by LocalAI's prepare.sh, unit tested
+there).
+
+On the 16 GB M4 (Q2_0, 66 GB model), with no flags, two runs of 3: ubatch
+2048 and a 2688 to 2944 MiB device tier instead of ubatch 512 and 3712 MiB.
+Prompts 1.55x to 1.60x faster, time to first token 78.8 to 50.7 s (4K
+prompt) and 116.8 to 73.3 s (6K document), decode 2% to 6% slower, peak
+footprint 0.45 to 0.7 GiB lower, no swap. The output is the same (16 greedy
+tokens with their top-20 probabilities, and the 200-token answers). With a
+9 GiB budget both rules pick ubatch 512 and 3712 MiB, same speed.
+See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -94,6 +94,24 @@ static int64_t localai_env_int(const char * name, const char * v, int64_t def) {
+     return x;
+ }
+ 
++// LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST (patches/0089): auto (default), on or off
++static void localai_ubatch_first_mode(bool & on, bool & automatic) {
++    const char * v = std::getenv("LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST");
++    on = false;
++    automatic = true;
++    if (v == nullptr || *v == '\0' || std::strcmp(v, "auto") == 0) {
++        return;
++    }
++    if (std::strcmp(v, "on") == 0 || std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0) {
++        on = true;
++        automatic = false;
++    } else if (std::strcmp(v, "off") == 0 || std::strcmp(v, "0") == 0 || std::strcmp(v, "false") == 0) {
++        automatic = false;
++    } else {
++        LOG_WRN("LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST: ignoring invalid value '%s'\n", v);
++    }
++}
++
+ static bool localai_has_spec(const common_params & params) {
+     return params.speculative.has_dft() || std::find(params.speculative.types.begin(),
+         params.speculative.types.end(), COMMON_SPECULATIVE_TYPE_DRAFT_MTP) != params.speculative.types.end();
+@@ -185,6 +203,9 @@ static lms::model_facts localai_moe_facts(const common_params & params, const ll
+             f.gpu     = true;
+             f.igpu    = f.igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+             f.unified = f.unified || localai_device_shares_ram(d);
++#if defined(__APPLE__)
++            f.apple   = true; // Metal on Apple silicon (patches/0089)
++#endif
+         }
+         ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(d);
+         f.rpc = f.rpc || (reg != nullptr && std::strcmp(ggml_backend_reg_name(reg), "RPC") == 0);
+@@ -385,30 +406,46 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     };
+     apply(dev_tier, b);
+ 
+-    // the larger compute buffer of a large ubatch comes out of the device tier; a smaller ubatch when the tier gets too small
+-    for (int attempt = 0; attempt < 3; attempt++) {
+-        const usage v = measure();
+-        if (!v.ok) {
+-            break;
+-        }
+-        int64_t over = v.dev_used + dev_tier + margin - v.dev_free;
+-        if (f.unified && ram_avail >= 0) {
+-            over = std::max(over, v.dev_used + v.host_used + dev_tier + host.bytes + LOCALAI_RAM_MARGIN +
+-                (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0) - ram_avail);
+-        }
+-        if (over <= 0 || u.n_dev != 1) {
+-            break;
+-        }
+-        const int64_t shrunk = lms::round_down(dev_tier - over, lms::tier_step);
+-        if (shrunk >= std::max<int64_t>(lms::min_device_tier(f), int64_t(saved_c.moe_cache_size))) {
+-            dev_tier = shrunk;
+-        } else if (b.n_ubatch > saved_c.n_ubatch) {
+-            b = lms::choose_batch(saved_c.n_batch, saved_c.n_ubatch, cparams.n_ctx, std::max<uint32_t>(saved_c.n_ubatch, b.n_ubatch / 2));
+-            dev_tier = std::max<int64_t>(int64_t(saved_c.moe_cache_size), lms::round_down(dev_tier - over / 2, lms::tier_step));
+-        } else {
+-            dev_tier = int64_t(saved_c.moe_cache_size);
++    // the larger compute buffer of a large ubatch comes out of the device tier; a smaller ubatch when the
++    // tier gets too small. patches/0089: with ubatch first the tier may give up to 1 GiB of the tier the fit
++    // reserved before the ubatch is lowered (on Apple silicon by default); when that still ends at the
++    // configured ubatch, the smaller tier buys nothing and the fit runs again with the reserved tier as floor
++    bool ub_first_set = false, ub_first_auto = true;
++    localai_ubatch_first_mode(ub_first_set, ub_first_auto);
++    bool          ub_first   = lms::ubatch_first_on(ub_first_set, ub_first_auto, f);
++    int64_t       tier_floor = lms::ubatch_tier_floor(f, int64_t(saved_c.moe_cache_size), ub_first);
++    const int64_t dev_tier0  = dev_tier;
++    const lms::batch_choice b0 = b;
++    auto fit_compute = [&]() {
++        for (int attempt = 0; attempt < 3; attempt++) {
++            const usage v = measure();
++            if (!v.ok) {
++                break;
++            }
++            int64_t over = v.dev_used + dev_tier + margin - v.dev_free;
++            if (f.unified && ram_avail >= 0) {
++                over = std::max(over, v.dev_used + v.host_used + dev_tier + host.bytes + LOCALAI_RAM_MARGIN +
++                    (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0) - ram_avail);
++            }
++            if (over <= 0 || u.n_dev != 1) {
++                break;
++            }
++            const lms::over_step st = lms::shrink_for_over(dev_tier, over, tier_floor, b, saved_c.n_batch, saved_c.n_ubatch, cparams.n_ctx);
++            dev_tier = st.dev_tier;
++            b        = st.batch;
++            apply(dev_tier, b);
+         }
++    };
++    fit_compute();
++    std::string ub_reason;
++    if (ub_first && !lms::ubatch_first_pays(b.n_ubatch, saved_c.n_ubatch)) {
++        ub_reason  = " (ubatch first: no larger ubatch fits, the device tier keeps its floor)";
++        ub_first   = false;
++        tier_floor = lms::ubatch_tier_floor(f, int64_t(saved_c.moe_cache_size), false);
++        dev_tier   = dev_tier0;
++        b          = b0;
+         apply(dev_tier, b);
++        fit_compute();
+     }
+ 
+     // patches/0084: the prefetch slots come out of the device tier, so the memory stays as fitted
+@@ -436,6 +473,7 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     r.reasons.push_back("experts stay in the model file: host tier " + std::to_string(r.moe_cache_host_mib) + " MiB (" + host.reason +
+         "), device tier " + std::to_string(int64_t(cparams.moe_cache_size) / lms::MiB) + " MiB" +
+         (params.n_ubatch != saved_ubatch || params.n_batch != saved_batch ? ", prompt ubatch " + std::to_string(params.n_ubatch) : std::string()) +
++        (ub_first ? " (ubatch before the device tier, down to " + std::to_string(tier_floor / lms::MiB) + " MiB)" : ub_reason) +
+         pf_reason);
+     LOG_INF("%s: %s\n", __func__, r.reasons.back().c_str());
+     return true;

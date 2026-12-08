@@ -33,6 +33,7 @@ struct model_facts {
     bool    unified       = false; // the GPU allocates from the host RAM (Apple silicon, Jetson, GB10, an integrated GPU that
                                    // really shares it: see igpu_shares_system_ram). An integrated GPU with a memory of its
                                    // own (a large BIOS carve-out) is not unified: it is handled like a discrete GPU.
+    bool    apple         = false; // Metal on Apple silicon
     bool    igpu          = false; // a device reports itself as an integrated GPU (CUDA on Jetson and GB10, Vulkan iGPUs)
     bool    rpc           = false; // an RPC device is in use
     bool    spec          = false; // a draft model or an MTP context
@@ -215,6 +216,62 @@ inline batch_choice choose_batch(uint32_t n_batch, uint32_t n_ubatch, uint32_t n
         b.changed = true;
     }
     return b;
+}
+
+// How much of the device tier the prompt ubatch may take (patches/0089). When
+// the compute buffer of the large ubatch does not fit, fit_stream makes the
+// device tier smaller, down to a floor, and lowers the ubatch only below it.
+// The floor is the tier the fit reserved before streaming (and at least the
+// experts of one token per layer). On Apple silicon the free RAM that macOS
+// reports at load moves by a few hundred MiB from run to run, and with that
+// floor the ubatch moved between 512 and 2048 tokens: 512 read prompts 1.7x
+// slower, while a device tier 1 GiB smaller costs decode a few percent. So
+// with ubatch_first the tier may give up to ubatch_first_tier of the reserved
+// tier before the ubatch is lowered.
+constexpr int64_t ubatch_first_tier = 1024 * MiB;
+
+// auto: on Apple silicon only, where it was measured; on GB10 and Jetson Thor
+// the fit already kept the 4096-token ubatch
+inline bool ubatch_first_on(bool on, bool automatic, const model_facts & f) {
+    return automatic ? f.apple : on;
+}
+
+inline int64_t ubatch_tier_floor(const model_facts & f, int64_t reserved_tier, bool ubatch_first) {
+    const int64_t keep = ubatch_first ? reserved_tier - ubatch_first_tier : reserved_tier;
+    return std::max(min_device_tier(f), keep);
+}
+
+// A smaller device tier pays only for a prompt ubatch above the configured
+// one: when the fit with ubatch first still ends at the configured ubatch
+// (little RAM), it runs again with the reserved tier as the floor. On the
+// 16 GB M4 with a 9 GiB budget the smaller tier kept ubatch 512 and made
+// decode 6% slower.
+inline bool ubatch_first_pays(uint32_t n_ubatch, uint32_t cfg_ubatch) {
+    return n_ubatch > cfg_ubatch;
+}
+
+// One step of the fit loop when the device tier and the compute buffer of the
+// ubatch are `over` bytes too large: a smaller device tier while it stays at
+// the floor or above, else half the ubatch (not below the configured one) and
+// half of the excess from the tier, else the floor.
+struct over_step {
+    int64_t      dev_tier = 0;
+    batch_choice batch;
+};
+
+inline over_step shrink_for_over(int64_t dev_tier, int64_t over, int64_t floor, const batch_choice & cur,
+                                 uint32_t cfg_batch, uint32_t cfg_ubatch, uint32_t n_ctx) {
+    over_step s{ dev_tier, cur };
+    const int64_t shrunk = round_down(dev_tier - over, tier_step);
+    if (shrunk >= floor) {
+        s.dev_tier = shrunk;
+    } else if (cur.n_ubatch > cfg_ubatch) {
+        s.batch    = choose_batch(cfg_batch, cfg_ubatch, n_ctx, std::max<uint32_t>(cfg_ubatch, cur.n_ubatch / 2));
+        s.dev_tier = std::max<int64_t>(floor, round_down(dev_tier - over / 2, tier_step));
+    } else {
+        s.dev_tier = floor;
+    }
+    return s;
 }
 
 } // namespace localai_moe_stream

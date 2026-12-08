@@ -139,6 +139,14 @@ With MoE streaming on, it then does these steps:
 5. When the tiers do not leave room for that batch, it makes the device tier
    smaller, and then the batch.
 
+On Apple silicon the device tier can give up to 1 GiB before the batch gets
+smaller, because there the batch counts more than the tier for prompts. On a
+16 GB Mac mini this made prompts 1.55x to 1.6x faster (batch 2048 instead of
+512) and generation 2% to 6% slower, with less memory. When the memory is so
+low that the batch would still be 512, the tier keeps its size. Set
+`LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST=off` in the environment of the backend
+to turn this off, or `on` to use it on other GPUs too.
+
 The tier sizes depend on the kind of memory:
 
 - **A GPU that shares the memory with the CPU** (NVIDIA DGX Spark, NVIDIA

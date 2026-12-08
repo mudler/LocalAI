@@ -190,6 +190,47 @@ static void test_igpu_carve_out() {
     CHECK(keep_host_weights_mapped(shared, true));
 }
 
+static void test_ubatch_first() {
+    model_facts f = big_moe(true);
+    CHECK(!ubatch_first_on(false, true, f));
+    f.apple = true;
+    CHECK(ubatch_first_on(false, true, f));
+    CHECK(!ubatch_first_on(false, false, f));
+    CHECK(ubatch_first_on(true, false, big_moe(false)));
+
+    // floor: the reserved tier, or 1 GiB less with ubatch first, never below one token's experts
+    CHECK(ubatch_tier_floor(f, 4 * GiB, false) == 4 * GiB);
+    CHECK(ubatch_tier_floor(f, 4 * GiB, true) == 3 * GiB);
+    CHECK(ubatch_tier_floor(f, 1536 * MiB, true) == 1 * GiB);
+    CHECK(ubatch_tier_floor(f, 0, false) == 1 * GiB);
+
+    const batch_choice ub4k{ 4096, 4096, true };
+    // the 16 GB M4 case: reserved 4096 MiB, the compute buffer of 4096 tokens is 700 MiB over
+    over_step s = shrink_for_over(4 * GiB, 700 * MiB, ubatch_tier_floor(f, 4 * GiB, true), ub4k, 2048, 512, 32768);
+    CHECK(s.dev_tier == 3 * GiB + 256 * MiB);
+    CHECK(s.batch.n_ubatch == 4096);
+    // the same without ubatch first: the tier stays and the ubatch halves
+    s = shrink_for_over(4 * GiB, 700 * MiB, ubatch_tier_floor(f, 4 * GiB, false), ub4k, 2048, 512, 32768);
+    CHECK(s.dev_tier == 4 * GiB);
+    CHECK(s.batch.n_ubatch == 2048);
+    CHECK(s.batch.n_batch == 2048);
+    // too far over for the floor: the ubatch halves even with ubatch first, the tier keeps the floor
+    s = shrink_for_over(4 * GiB, 2 * GiB, ubatch_tier_floor(f, 4 * GiB, true), ub4k, 2048, 512, 32768);
+    CHECK(s.dev_tier == 3 * GiB);
+    CHECK(s.batch.n_ubatch == 2048);
+    // the configured ubatch is reached: only the floor is left
+    s = shrink_for_over(4 * GiB, 2 * GiB, 3 * GiB, batch_choice{ 2048, 512, false }, 2048, 512, 32768);
+    CHECK(s.dev_tier == 3 * GiB);
+    CHECK(s.batch.n_ubatch == 512);
+    // a smaller tier pays only for a ubatch above the configured one
+    CHECK(ubatch_first_pays(2048, 512));
+    CHECK(!ubatch_first_pays(512, 512));
+    // nothing over: a step that only rounds keeps the tier
+    s = shrink_for_over(4 * GiB, 0, 3 * GiB, ub4k, 2048, 512, 32768);
+    CHECK(s.dev_tier == 4 * GiB);
+    CHECK(s.batch.n_ubatch == 4096);
+}
+
 int main() {
     test_minimums();
     test_host_tier();
@@ -200,6 +241,7 @@ int main() {
     test_igpu_shares_ram();
     test_igpu_carve_out();
     test_system_ram_total();
+    test_ubatch_first();
     if (failures == 0) {
         std::printf("moe_stream_policy_test: ok\n");
     }
