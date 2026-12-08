@@ -409,7 +409,7 @@ func listTools(ctx context.Context, sessions []NamedSession) [][]*mcp.Tool {
 		ns := sessions[i]
 		lctx, cancel := context.WithTimeout(ctx, config.DefaultMCPDiscoveryTimeout)
 		defer cancel()
-		res, err := ns.Session.ListTools(lctx, nil)
+		tools, err := collectPages(ns.Session.Tools(lctx, nil))
 		if err != nil {
 			xlog.Error("Failed to list tools from MCP server", "error", err, "server", ns.Name)
 			if ns.state != nil {
@@ -417,9 +417,9 @@ func listTools(ctx context.Context, sessions []NamedSession) [][]*mcp.Tool {
 			}
 			return
 		}
-		lists[i] = res.Tools
+		lists[i] = tools
 		if ns.state != nil {
-			ns.state.store(gens[i], res.Tools)
+			ns.state.store(gens[i], tools)
 		}
 	})
 	return lists
