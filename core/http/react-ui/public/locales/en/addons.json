@@ -1375,7 +1375,7 @@
       "secretKept": "Saved. Leave empty to keep it.",
       "secretSet": "Saved",
       "secretClear": "Remove",
-      "reenter": "The address changed. Type this again to send it there.",
+      "reenter": "Type this again to send it to the addresses below.",
       "addresses": "Connects to",
       "sends": "Sends: {{names}}"
     },

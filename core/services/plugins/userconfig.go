@@ -29,11 +29,11 @@ import (
 // Plain values are in UserState.Config. Sensitive values are in
 // UserState.Secrets, sealed with the key of the connectors and tied to the
 // install and the person. Next to them the sealed record keeps, for each MCP
-// server that uses a setting, the origin the person confirmed: a server gets
-// its values only while its address still has that origin, and a saved secret
-// goes to another origin only after the person types it again. So neither a
-// changed value nor an update of the plugin can move a secret to a host the
-// person did not see.
+// server that uses a setting, what the person confirmed: the origin and the
+// secrets sent there. A server gets its values only while its address has that
+// origin and it asks for no other secret, and a saved secret goes anywhere new
+// only after the person types it again. So neither a changed value nor an
+// update of the plugin can move a secret to a place the person did not see.
 //
 // Distributed mode: stateless. The values are rows that every frontend reads.
 
@@ -61,7 +61,7 @@ const maxSetting = mcpconns.MaxValueBytes
 type Settings struct {
 	values    map[string]string
 	secrets   map[string]string
-	confirmed map[string]string // server -> origin
+	confirmed map[string]string // server -> confirmation
 	revision  string
 	unread    bool
 }
@@ -97,8 +97,8 @@ type ServerSetup struct {
 	Reason string `json:"reason,omitempty"`
 	// Secrets names the secret settings the server receives.
 	Secrets []string `json:"secrets,omitempty"`
-	// Reenter names the secrets to type again, because the address has a
-	// scheme or a host they were not given for.
+	// Reenter names the secrets to type again, because they were not given for
+	// this scheme and host, or for this server.
 	Reenter []string `json:"reenter,omitempty"`
 }
 
@@ -179,13 +179,36 @@ func settingsFrom(m Model, config json.RawMessage, sealed sealedSettings) Settin
 	return out
 }
 
-// origin is the scheme and the host of an address.
+// origin is the scheme and the host of an address, or "" when it has none.
 func origin(raw string) string {
 	u, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || u.Scheme == "" || u.Host == "" {
 		return ""
 	}
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+// confirmation is what a person accepts for a server: the origin of its
+// address and the secret settings sent there, separated by spaces, which
+// neither an origin nor a key holds.
+func confirmation(address string, secrets []string) string {
+	return strings.Join(append([]string{origin(address)}, secrets...), " ")
+}
+
+// unconfirmed reports whether the confirmation c covers the origin of address,
+// and returns the secrets among secrets that it does not cover. An address
+// without an origin is never covered, nor are its secrets.
+func unconfirmed(c, address string, secrets []string) (covered bool, fresh []string) {
+	at, parts := origin(address), strings.Fields(c)
+	if at == "" || len(parts) == 0 || parts[0] != at {
+		return false, secrets
+	}
+	for _, k := range secrets {
+		if !slices.Contains(parts[1:], k) {
+			fresh = append(fresh, k)
+		}
+	}
+	return len(fresh) == 0, fresh
 }
 
 // serverPlan is one remote server of a plugin with the values of a person.
@@ -219,6 +242,13 @@ func planServer(ref MCPRef, digest string, opts map[string]OptionRef, set Settin
 	slices.Sort(refs)
 	refs = slices.Compact(refs)
 	p.uses = len(refs) > 0
+	// A token that is not a key LocalAI can read would reach the server as it
+	// is written.
+	for _, t := range append(slices.Collect(maps.Values(ref.Headers)), ref.URL) {
+		if strings.Count(t, "${user_config.") > len(configRefs(t)) {
+			p.reason, p.uses = ServerUnknownSetting, true
+		}
+	}
 
 	unset := map[string]bool{}
 	for _, key := range refs {
@@ -250,7 +280,9 @@ func planServer(ref MCPRef, digest string, opts map[string]OptionRef, set Settin
 		}
 	}
 	var missing []string
-	p.server.URL = claudeplugin.ExpandConfig(ref.URL, vars, &missing)
+	// The connector trims the address, so what is shown, confirmed and
+	// compared is the trimmed one.
+	p.server.URL = strings.TrimSpace(claudeplugin.ExpandConfig(ref.URL, vars, &missing))
 	for k, v := range ref.Headers {
 		if strings.Contains(k, "${") {
 			p.reason = ServerNeedsEnv
@@ -307,8 +339,8 @@ func (s *Service) setupOf(m Model, digest string, set Settings) (servers []Serve
 		case "":
 			if err := mcpconns.CheckURL(p.server.URL, !s.allowPrivate()); err != nil {
 				v.State, v.Reason = SetupRefused, strings.TrimPrefix(err.Error(), mcpconns.ErrInvalid.Error()+": ")
-			} else if set.confirmed[ref.Name] != origin(p.server.URL) {
-				v.State, v.Reason, v.Reenter = SetupNeeded, ServerConfirmAddress, setSecrets(p.secrets, set)
+			} else if covered, fresh := unconfirmed(set.confirmed[ref.Name], p.server.URL, p.secrets); !covered {
+				v.State, v.Reason, v.Reenter = SetupNeeded, ServerConfirmAddress, setSecrets(fresh, set)
 				needs = true
 			}
 		case ServerNeedsSettings:
@@ -493,18 +525,17 @@ func (s *Service) planSettings(ctx context.Context, m Model, digest string, us s
 		if err := mcpconns.ValidateSecrets(mcpconns.Secrets{Headers: p.server.Headers}); err != nil {
 			return change{}, fmt.Errorf("%w: %s: %s", ErrInvalid, ref.Name, strings.TrimPrefix(err.Error(), mcpconns.ErrInvalid.Error()+": "))
 		}
-		at := origin(p.server.URL)
-		if old.Confirmed[ref.Name] != at {
+		if covered, fresh := unconfirmed(old.Confirmed[ref.Name], p.server.URL, p.secrets); !covered {
 			if req.Addresses[ref.Name] != p.server.URL {
 				return change{}, fmt.Errorf("%w: %s connects to %s", ErrConfirmAddress, ref.Name, p.server.URL)
 			}
-			for _, key := range p.secrets {
+			for _, key := range fresh {
 				if next.Secrets[key] != "" && req.Secrets[key] == "" {
-					return change{}, fmt.Errorf("%w: %q for %s", ErrSecretAgain, key, at)
+					return change{}, fmt.Errorf("%w: %q for %s", ErrSecretAgain, key, origin(p.server.URL))
 				}
 			}
 		}
-		confirmed[ref.Name] = at
+		confirmed[ref.Name] = confirmation(p.server.URL, p.secrets)
 	}
 	next.Confirmed = confirmed
 	var b [8]byte

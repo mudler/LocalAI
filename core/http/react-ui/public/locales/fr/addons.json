@@ -1379,7 +1379,7 @@
       "secretKept": "Enregistré. Laissez vide pour le conserver.",
       "secretSet": "Enregistré",
       "secretClear": "Supprimer",
-      "reenter": "L'adresse a changé. Saisissez-le de nouveau pour l'y envoyer.",
+      "reenter": "Saisissez-le à nouveau pour l’envoyer aux adresses ci-dessous.",
       "addresses": "Se connecte à",
       "sends": "Envoie : {{names}}"
     },

@@ -1375,7 +1375,7 @@
       "secretKept": "Tersimpan. Biarkan kosong untuk mempertahankannya.",
       "secretSet": "Tersimpan",
       "secretClear": "Hapus",
-      "reenter": "Alamat berubah. Ketik lagi untuk mengirimkannya ke sana.",
+      "reenter": "Ketik lagi untuk mengirimkannya ke alamat di bawah.",
       "addresses": "Terhubung ke",
       "sends": "Mengirim: {{names}}"
     },

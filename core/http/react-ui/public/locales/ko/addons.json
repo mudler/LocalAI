@@ -1375,7 +1375,7 @@
       "secretKept": "저장됨. 유지하려면 비워 두세요.",
       "secretSet": "저장됨",
       "secretClear": "삭제",
-      "reenter": "주소가 변경되었습니다. 그 주소로 보내려면 다시 입력하세요.",
+      "reenter": "아래 주소로 보내려면 다시 입력하세요.",
       "addresses": "연결 대상",
       "sends": "전송: {{names}}"
     },

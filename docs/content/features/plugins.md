@@ -159,7 +159,7 @@ An optional setting that you leave empty removes the header that uses it.
 
 Under the fields, the form shows the address that each server connects to with your values, and the sensitive settings it sends there. Save stores only the values for the addresses on screen. The same rules as for your own connectors apply: `http` or `https`, no user name in the address, and no private address unless an administrator allows it (`mcp_connectors_allow_private`).
 
-A sensitive value that you saved goes to a scheme, host or port only if you typed it for that one. When you change the address, type the token again. When an update of the plugin moves a server to another host, the server stops, the plugin shows **Needs setup**, and you check the new address and type the token again.
+A sensitive value that you saved goes to a scheme, host or port only if you typed it for that one. When you change the address, type the token again. When an update of the plugin moves a server to another host, or makes a server ask for a sensitive value that it did not get before, the server stops, the plugin shows **Needs setup**, and you check the address and type the token again. Another path on the same scheme, host and port does not need this.
 
 ### Secrets
 
@@ -208,7 +208,7 @@ curl -X PUT http://localhost:8080/api/plugins/installs/$ID/me -H 'Content-Type: 
 }'
 ```
 
-An address with a new scheme or host that is not in `addresses` answers `409 confirm_address`. A saved secret that would go to a new one without being sent again answers `409 secret_again`.
+An address with a new scheme or host, or a server that asks for another secret, that is not in `addresses` answers `409 confirm_address`. A saved secret that would go there without being sent again answers `409 secret_again`.
 
 Errors use the usual error body; `error.type` says why:
 

@@ -1375,7 +1375,7 @@
       "secretKept": "Guardado. Déjalo vacío para conservarlo.",
       "secretSet": "Guardado",
       "secretClear": "Quitar",
-      "reenter": "La dirección cambió. Escríbelo de nuevo para enviarlo allí.",
+      "reenter": "Vuelve a escribirlo para enviarlo a las direcciones de abajo.",
       "addresses": "Se conecta a",
       "sends": "Envía: {{names}}"
     },

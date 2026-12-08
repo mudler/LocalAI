@@ -1375,7 +1375,7 @@
       "secretKept": "Gespeichert. Leer lassen, um es zu behalten.",
       "secretSet": "Gespeichert",
       "secretClear": "Entfernen",
-      "reenter": "Die Adresse hat sich geändert. Geben Sie dies erneut ein, um es dorthin zu senden.",
+      "reenter": "Geben Sie dies erneut ein, um es an die Adressen unten zu senden.",
       "addresses": "Verbindet sich mit",
       "sends": "Sendet: {{names}}"
     },

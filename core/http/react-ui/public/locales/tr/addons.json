@@ -1375,7 +1375,7 @@
       "secretKept": "Kaydedildi. Korumak için boş bırakın.",
       "secretSet": "Kaydedildi",
       "secretClear": "Kaldır",
-      "reenter": "Adres değişti. Oraya göndermek için yeniden yazın.",
+      "reenter": "Aşağıdaki adreslere göndermek için bunu yeniden yazın.",
       "addresses": "Bağlandığı adres",
       "sends": "Gönderir: {{names}}"
     },

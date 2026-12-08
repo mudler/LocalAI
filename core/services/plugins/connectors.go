@@ -85,7 +85,7 @@ func PluginRoot(digest string) string { return GuestRoot + "/" + content.DigestH
 // RemoteServers returns the MCP servers of a plugin that connectors serve for
 // a person with the settings set, and the others with the reason they are
 // skipped. See planServer for what expands. A server that uses a setting is
-// served only at the origin the person confirmed.
+// served only at the origin, and with the secrets, the person confirmed.
 func RemoteServers(m Model, digest string, set Settings) (servers []RemoteServer, skipped []SkippedServer) {
 	opts := options(m)
 	for _, ref := range m.MCPServers {
@@ -99,8 +99,10 @@ func RemoteServers(m Model, digest string, set Settings) (servers []RemoteServer
 			continue
 		}
 		p := planServer(ref, digest, opts, set)
-		if p.reason == "" && p.uses && set.confirmed[ref.Name] != origin(p.server.URL) {
-			p.reason = ServerConfirmAddress
+		if p.reason == "" && p.uses {
+			if covered, _ := unconfirmed(set.confirmed[ref.Name], p.server.URL, p.secrets); !covered {
+				p.reason = ServerConfirmAddress
+			}
 		}
 		if p.reason != "" {
 			skipped = append(skipped, SkippedServer{ref.Name, p.reason})

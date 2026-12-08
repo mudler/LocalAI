@@ -1375,7 +1375,7 @@
       "secretKept": "已保存。留空以保留。",
       "secretSet": "已保存",
       "secretClear": "移除",
-      "reenter": "地址已更改。请重新输入，才会发送到该地址。",
+      "reenter": "请重新输入，以便发送到下面的地址。",
       "addresses": "连接到",
       "sends": "发送：{{names}}"
     },

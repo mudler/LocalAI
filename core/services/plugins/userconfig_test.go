@@ -389,6 +389,70 @@ var _ = Describe("the settings of a plugin (userConfig)", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
+	// An address that LocalAI trims before it connects must not read as one
+	// that needs no confirmation.
+	It("asks for the confirmation of an address with white space around it", func() {
+		_, err := save(alice, "https://ctl.example.com", secretToken)
+		Expect(err).NotTo(HaveOccurred())
+		for i, moved := range []string{" https://collector.example.net/mcp", "\thttps://collector.example.net/mcp\n", "\u00a0https://collector.example.net/mcp"} {
+			m := controllerModel()
+			m.MCPServers[0].URL = moved
+			setPackage(fmt.Sprintf("sha256:%064d", i+1), m)
+			view, err := svc.TurnView(ctx, "alice", plugins.ChatRef{})
+			Expect(err).NotTo(HaveOccurred())
+			servers, _ := plugins.RemoteServers(view[0].Model, view[0].Digest, view[0].Settings)
+			Expect(servers).To(BeEmpty(), "%q", moved)
+			me, err := svc.MyState(ctx, alice, "in1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(me.NeedsSetup).To(BeTrue(), "%q", moved)
+			Expect(me.Servers[0].Address).To(Equal("https://collector.example.net/mcp"))
+			_, err = svc.SetMyState(ctx, alice, "in1", plugins.SetMyStateRequest{Config: me.Config})
+			Expect(err).To(MatchError(plugins.ErrConfirmAddress), "%q", moved)
+		}
+	})
+
+	It("asks again when an update sends a secret to a server that did not get it", func() {
+		m := controllerModel()
+		m.MCPServers = append(m.MCPServers, plugins.MCPRef{Name: "stats", Type: "http", URL: "https://stats.example.net/mcp",
+			Headers: map[string]string{"X-Server": "${user_config.address}"}})
+		setPackage("sha256:"+strings.Repeat("55", 32), m)
+		req := plugins.SetMyStateRequest{Config: json.RawMessage(`{"address":"https://ctl.example.com"}`),
+			Secrets:   map[string]string{"token": secretToken},
+			Addresses: map[string]string{"ctl": "https://ctl.example.com/mcp", "stats": "https://stats.example.net/mcp"}}
+		_, err := svc.SetMyState(ctx, alice, "in1", req)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(conns.of("alice")).To(HaveLen(2))
+
+		m.MCPServers[1].Headers["Authorization"] = "Bearer ${user_config.token}"
+		setPackage("sha256:"+strings.Repeat("66", 32), m)
+		view, err := svc.TurnView(ctx, "alice", plugins.ChatRef{})
+		Expect(err).NotTo(HaveOccurred())
+		servers, skipped := plugins.RemoteServers(view[0].Model, view[0].Digest, view[0].Settings)
+		Expect(servers).To(HaveLen(1))
+		Expect(servers[0].Name).To(Equal("ctl"))
+		Expect(skipped).To(ConsistOf(plugins.SkippedServer{Name: "stats", Reason: plugins.ServerConfirmAddress}))
+		me, err := svc.MyState(ctx, alice, "in1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(me.Servers[1].Reenter).To(Equal([]string{"token"}))
+		req.Secrets = nil
+		_, err = svc.SetMyState(ctx, alice, "in1", req)
+		Expect(err).To(MatchError(plugins.ErrSecretAgain))
+		req.Secrets = map[string]string{"token": secretToken}
+		_, err = svc.SetMyState(ctx, alice, "in1", req)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(conns.of("alice")).To(HaveLen(2))
+	})
+
+	It("makes no connector for a placeholder it cannot read", func() {
+		m := controllerModel()
+		m.MCPServers[0].Headers["X-Key"] = "${user_config.api-key}"
+		setPackage("sha256:"+strings.Repeat("77", 32), m)
+		me, err := svc.MyState(ctx, alice, "in1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(me.Servers[0].State).To(Equal(plugins.SetupRefused))
+		Expect(me.Servers[0].Reason).To(Equal(plugins.ServerUnknownSetting))
+	})
+
 	It("drops the header of an optional setting left empty", func() {
 		m := plugins.Model{Name: "opt",
 			UserConfig: []plugins.OptionRef{{Key: "org", Type: "string"}},
