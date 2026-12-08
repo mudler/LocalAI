@@ -130,6 +130,66 @@ static void test_batch() {
     CHECK(b.changed && b.n_ubatch == 4096 && b.n_batch == 4096);
 }
 
+// An integrated GPU shares the RAM only when what it reports fits in the RAM the OS sees.
+static void test_igpu_shares_ram() {
+    // GB10 and Jetson: the device reports the system RAM (a few MiB of difference)
+    CHECK(igpu_shares_system_ram(121 * GiB + 700 * MiB, 121 * GiB + 600 * MiB));
+    CHECK(igpu_shares_system_ram(121 * GiB, 122 * GiB));
+    // Strix Halo with a small carve-out and a GTT window of half the RAM
+    CHECK(igpu_shares_system_ram(64 * GiB + 512 * MiB, 124 * GiB));
+    // a GTT window over the whole RAM plus a small dedicated heap
+    CHECK(igpu_shares_system_ram(124 * GiB + 512 * MiB, 124 * GiB));
+    // Apple silicon: the working set is a share of the RAM
+    CHECK(igpu_shares_system_ram(96 * GiB, 128 * GiB));
+    // a 96 GiB carve-out: the OS sees 31 GiB, the device reports 114 GiB
+    CHECK(!igpu_shares_system_ram(114 * GiB, 31 * GiB));
+    // the same box with the RAM capped by the user: the cap does not change MemTotal
+    CHECK(!igpu_shares_system_ram(114 * GiB, 31 * GiB));
+    // limit: more than a quarter above the RAM
+    CHECK(igpu_shares_system_ram(40 * GiB, 32 * GiB));
+    CHECK(!igpu_shares_system_ram(40 * GiB + 1, 32 * GiB));
+    // unknown sizes: shared, as before
+    CHECK(igpu_shares_system_ram(114 * GiB, -1));
+    CHECK(igpu_shares_system_ram(114 * GiB, 0));
+    CHECK(igpu_shares_system_ram(0, 31 * GiB));
+}
+
+// A container limit in /proc/meminfo must not turn a unified device into a carve-out.
+static void test_system_ram_total() {
+    // GB10 in an LXC container limited to 16 GiB by lxcfs: sysinfo still sees the machine
+    const int64_t total = system_ram_total(16 * GiB, 121 * GiB + 600 * MiB);
+    CHECK(total == 121 * GiB + 600 * MiB);
+    CHECK(igpu_shares_system_ram(121 * GiB + 700 * MiB, total));
+    // the same device against the limited value alone would flip
+    CHECK(!igpu_shares_system_ram(121 * GiB + 700 * MiB, 16 * GiB));
+    // one source unknown
+    CHECK(system_ram_total(-1, 31 * GiB) == 31 * GiB);
+    CHECK(system_ram_total(31 * GiB, -1) == 31 * GiB);
+    CHECK(system_ram_total(-1, -1) == -1);
+    // a real carve-out stays one when both sources agree
+    CHECK(!igpu_shares_system_ram(114 * GiB, system_ram_total(31 * GiB, 31 * GiB)));
+}
+
+// What the facts of a carve-out device and of a shared one change in the tiers.
+static void test_igpu_carve_out() {
+    // 40 GiB of experts, a 96 GiB device (free 90 GiB, 4 GiB used), 12 GiB of RAM left
+    model_facts own = big_moe(false);
+    own.igpu = true;
+    model_facts shared = own;
+    shared.unified = true;
+    const int64_t ram_left = 12 * GiB;
+    const host_tier_choice h_own = choose_host_tier(own, ram_left);
+    const host_tier_choice h_shared = choose_host_tier(shared, ram_left);
+    CHECK(h_own.on && h_shared.on);
+    // the carve-out device is not capped by the RAM: all the experts fit its tier
+    CHECK(device_tier_bytes(own, 90 * GiB, 4 * GiB, 1 * GiB, ram_left, h_own.bytes) == 42 * GiB);
+    // the shared device is capped by the RAM left after the host tier
+    CHECK(device_tier_bytes(shared, 90 * GiB, 4 * GiB, 1 * GiB, ram_left, h_shared.bytes) == ram_left - h_shared.bytes);
+    // a carve-out device keeps its host weights loaded as on a discrete GPU, a shared one maps them
+    CHECK(!keep_host_weights_mapped(own, true));
+    CHECK(keep_host_weights_mapped(shared, true));
+}
+
 int main() {
     test_minimums();
     test_host_tier();
@@ -137,6 +197,9 @@ int main() {
     test_host_weights();
     test_discrete_partial_offload();
     test_batch();
+    test_igpu_shares_ram();
+    test_igpu_carve_out();
+    test_system_ram_total();
     if (failures == 0) {
         std::printf("moe_stream_policy_test: ok\n");
     }

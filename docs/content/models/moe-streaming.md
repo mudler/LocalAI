@@ -69,7 +69,21 @@ usual. The GPU keeps them in its memory when they fit.
   file one page at a time.
 
 When the model fits in memory, MoE streaming does not run and the model loads
-as usual.
+as usual. This holds for a GPU with its own memory, and for an integrated GPU
+that has a memory of its own: for example a Vulkan APU whose BIOS gives the GPU
+a large dedicated part (a carve-out), where the device reports more memory than
+the operating system sees as RAM. `fit_stream` handles such a GPU like a
+discrete card: a model that fits its memory is not streamed, `fit_stream: off`
+does not refuse it, and the RAM does not limit the device tier. An integrated
+GPU that takes its memory out of the RAM (Apple silicon, NVIDIA Jetson and
+GB10, an APU that maps the RAM through GTT) is checked against the RAM, because
+the weights on the GPU use that RAM too. LocalAI tells the two apart by
+comparing the memory that the device reports with the RAM of the machine (the
+larger of `MemTotal` in `/proc/meminfo` and `sysinfo`, so that a container limit
+shown by lxcfs does not count): more than a quarter above it means a memory of
+its own. A small
+carve-out (under about a third of the RAM) is not detected and counts as
+shared.
 
 ## Turn it on or off
 

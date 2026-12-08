@@ -61,6 +61,7 @@ description. `patch` ignores all of it.
 | `0085-warmup-prompt-batch.patch` | After the two-token warmup of `common_init_from_params`, one decode of up to 128 tokens, so the first prompt does not pay the one-time setup of a prompt batch. Skipped with an encoder, a MoE cache, streamed weights or no GPU offload. No switch of its own: the model option `warmup:false` turns the whole warmup off. Costs load time, see "Rules for 0085" below. |
 | `0086-engram-fit.patch` | Compare the requested per-layer embedding placement with the upstream lazy CPU mapping before the general fit. Uses the 0061 host budget and `common_fit_measure`. Skipped when memory fitting is off; the no-allocation loader reports marked tensors. |
 | `0087-moe-stream-direct-auto.patch` | MoE streaming engine, read mode: in `auto`, the prompt reader of 0082 reads a streamed model through the page cache when the free memory holds it, and uses direct I/O only when it does not. At the first read of each model file it takes MemAvailable (capped by the room under a cgroup v2 memory limit) and reads through the page cache when that is at least the file, plus the files it already reads that way, plus 4 GiB. Otherwise, or when the free memory is not known (macOS), it uses direct I/O as before. The memory budget of the fit does not change. A warning line gives the choice and the reason. `LLAMA_LOCALAI_MOE_STREAM_DIRECT=on` or `off` forces it. Same bytes, same result. Rules below. |
+| `0088-igpu-own-memory.patch` | fit_stream (0061, 0083): an integrated GPU counts as unified memory (its weights charged to the RAM, the device tier capped by the RAM) only when it shares the system RAM, decided by `igpu_shares_system_ram()` in `moe_stream_policy.h` (the device's reported memory against `MemTotal`). An integrated GPU with a large BIOS carve-out is handled like a discrete GPU: a model that fits the device is not streamed, `fit_stream: off` does not refuse it. The devices of the fit are built as `llama_model_load` does (an integrated GPU only when no discrete GPU exists). No switch. Rules below. |
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 
 ## Runtime switches
@@ -908,6 +909,60 @@ since `aa16847d7c` (see the rules for 0080), but it covers only the uploads
 that the upstream reader takes, not the reads of the prompt reader of 0082.
 Compare the two rules on the cold arms above and drop 0087 if the upstream
 rule covers the prompt reader.
+
+## Rules for 0088 (an integrated GPU with a memory of its own)
+
+fit_stream (0061, 0083) used to treat every device of type IGPU as unified
+memory: its weights were charged to the RAM, judged against MemAvailable less
+2 GiB, and the device tier of the MoE cache was capped by the RAM left. That is
+right for Apple silicon, Jetson and GB10, and for a Strix Halo that maps the
+RAM through GTT. It is wrong for an APU whose BIOS gives the GPU a large
+carve-out: a Vulkan iGPU with 96 GiB dedicated reported 114 GiB next to 31 GiB
+of RAM seen by the OS, and Qwen3-30B-A3B Q4_K_M (18.6 GB, stock llama.cpp
+projects 18388 MiB against 114000 MiB free) was streamed from the disk:
+decode 82 tokens/s fell to 32-49, the first prompt took twice as long,
+`fit_stream: off` refused the load, and with a 12 GiB RAM cap the device tier
+was 5760 MiB on a 114 GiB device.
+
+### Hooks
+
+| # | File and function | Hook |
+|---|---|---|
+| G1 | `common/localai-moe-stream-fit.cpp`, `localai_fit_devices()` | The devices of the load, as `llama_model_load` picks them (`src/llama.cpp`): the list of the model parameters when set, else the GPUs and RPC servers, and the integrated GPUs only when there is no GPU (an RPC server does not count) and only those of one backend. |
+| G2 | same, `localai_device_shares_ram()` | Apple: true. Others: an IGPU whose `ggml_backend_dev_memory` total passes `igpu_shares_system_ram()` with the `MemTotal` of `/proc/meminfo`. A discrete GPU: false. |
+| G3 | same, `localai_moe_facts()` | `unified` comes from G2 over the devices of G1, not from the device type. |
+| G4 | `common/localai-fit-auto.cpp`, `localai_has_gpu()` and the `host_need` loop of `measure()` | The GPU test uses G1; an IGPU row adds its memory to `host_need` only when G2 says it shares the RAM. |
+
+### Decisions
+
+- Signal: ggml has no unified-memory flag. A Vulkan iGPU reports the sum of all
+  heaps (dedicated part plus the GTT window), CUDA on Jetson and GB10 reports
+  the system RAM, Metal a share of it. Memory that comes out of the system pool
+  cannot exceed the RAM the OS sees, and the OS does not see a carve-out. So a
+  total more than a quarter above `MemTotal` means a memory of its own. The
+  quarter covers a small dedicated heap next to a GTT window over the whole
+  RAM, and the few MiB between the CUDA and the kernel counts on GB10.
+- Known gap: a carve-out smaller than about a third of the RAM the OS sees
+  stays under the line and counts as shared, as before. Unknown sizes (no
+  `/proc/meminfo`) count as shared. Apple always counts as shared.
+- With a memory of its own the device is not unified: `check_igpu` is false,
+  so a model with every layer on the GPU returns early (upstream's fit); the
+  RAM check, `fit_stream: off` and the device tier see only the host weights,
+  as with a discrete GPU. The host weights keep their buffer and repack
+  (`keep_host_weights_mapped` is false).
+- `LLAMA_LOCALAI_RAM_MIB`, a cgroup limit and `MemAvailable` do not change the
+  decision: it uses the total RAM of the machine.
+- Container limits: lxcfs and similar tools show the limit of the container as
+  `MemTotal` in `/proc/meminfo`. A limit smaller than the device total would
+  flip a unified device (GB10, Jetson) to "memory of its own". So the RAM is
+  the larger of `MemTotal` and `sysinfo(2)` (`totalram`), which lxcfs does not
+  change (`system_ram_total()`, tested with a 16 GiB limit on a 121 GiB
+  machine). Docker and plain cgroup limits do not touch either value. Known
+  limit: a runtime that also fakes `sysinfo(2)` (a seccomp-notify handler)
+  can still make a shared device look like a carve-out; then set
+  `LLAMA_LOCALAI_MOE_STREAM=0` or load the model with `fit_stream: on`.
+- Tests: `moe_stream_policy_test.cpp` (`test_igpu_shares_ram`,
+  `test_igpu_carve_out`, `test_system_ram_total`).
 
 ## Rules for 0017
 
