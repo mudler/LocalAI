@@ -316,16 +316,16 @@ func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPo
 // runTally is what toolTally holds for one run.
 type runTally struct{ calls, failed atomic.Int64 }
 
-// tallyTool counts the calls of t in the run of the chat and those that
+// tallyTool counts the calls of tool in the run of the chat and those that
 // failed. A tool that fails gives the model an error it may work around, so
 // the run still ends as done; the count lets the run say how many calls
 // failed, where the owner sees it.
-func (s *Service) tallyTool(chatID string, t session.Tool) session.Tool {
-	run := t.Run
+func (s *Service) tallyTool(chatID string, tool session.Tool) session.Tool {
+	run := tool.Run
 	if run == nil {
-		return t
+		return tool
 	}
-	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+	tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		out, err := run(ctx, args)
 		v, _ := s.toolTally.LoadOrStore(chatID, &runTally{})
 		c := v.(*runTally)
@@ -335,7 +335,7 @@ func (s *Service) tallyTool(chatID string, t session.Tool) session.Tool {
 		}
 		return out, err
 	}
-	return t
+	return tool
 }
 
 // failedCalls gives the reason of a done run whose tool calls failed, and
