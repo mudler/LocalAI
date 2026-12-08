@@ -6,3 +6,4 @@ packaging==24.1
 numpy
 soundfile
 blue-onnx==3.1.0
+huggingface-hub>=0.26.0

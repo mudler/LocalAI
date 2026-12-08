@@ -2,6 +2,19 @@
 
 This backend serves the BlueTTS v3 ONNX bundle (`notmax123/BlueV3-onnx`) through LocalAI's gRPC TTS interface. The first model load downloads the bundle from Hugging Face unless a local bundle path is supplied.
 
+## Install without Docker
+
+From a LocalAI source checkout:
+
+```bash
+make -C backend/python/bluetts install
+local-ai --external-grpc-backends "bluetts:$(pwd)/backend/python/bluetts/run.sh"
+```
+
+The first model load downloads the default BlueV3 bundle and caches it under
+`~/.cache/localai/bluetts` (override with `BLUE_TTS_CACHE_DIR`). To use a local
+bundle instead, set `parameters.model` to its directory.
+
 Model configuration example:
 
 ```yaml

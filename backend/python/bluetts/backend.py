@@ -15,6 +15,7 @@ import traceback
 import grpc
 import numpy as np
 import soundfile as sf
+from huggingface_hub import snapshot_download
 
 import backend_pb2
 import backend_pb2_grpc
@@ -31,6 +32,10 @@ except Exception:
 
 _ONE_DAY_IN_SECONDS = 60 * 60 * 24
 MAX_WORKERS = int(os.environ.get('PYTHON_GRPC_MAX_WORKERS', '1'))
+DEFAULT_MODEL = os.environ.get('BLUE_TTS_MODEL', 'notmax123/BlueV3-onnx')
+MODEL_CACHE = os.path.expanduser(
+    os.environ.get('BLUE_TTS_CACHE_DIR', '~/.cache/localai/bluetts')
+)
 
 
 def parse_bool(value):
@@ -51,6 +56,51 @@ def parse_int(value, default):
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _find_onnx_dir(root):
+    """Return the directory containing the BlueV3 ONNX graphs."""
+    if not root:
+        return ''
+    candidates = [root, os.path.join(root, 'onnx')]
+    for candidate in candidates:
+        if os.path.isfile(os.path.join(candidate, 'vocoder.onnx')):
+            return candidate
+    for current, _, files in os.walk(root):
+        if 'vocoder.onnx' in files and 'text_encoder.onnx' in files:
+            return current
+    return ''
+
+
+def _find_voice(root, voice):
+    if os.path.isfile(voice):
+        return voice
+    if not root:
+        return ''
+    names = {voice, f'{voice}.json'}
+    for current, _, files in os.walk(root):
+        for filename in files:
+            if filename in names:
+                return os.path.join(current, filename)
+    return ''
+
+
+def _resolve_bundle(model):
+    """Resolve a local BlueV3 bundle or download a Hugging Face repository."""
+    model = model or DEFAULT_MODEL
+    if os.path.isdir(model):
+        root = os.path.abspath(model)
+    else:
+        root = snapshot_download(
+            repo_id=model,
+            local_dir=os.path.join(MODEL_CACHE, model.replace('/', '--')),
+        )
+    onnx_dir = _find_onnx_dir(root)
+    if not onnx_dir:
+        raise FileNotFoundError(
+            f'No BlueV3 ONNX graphs found in {root}; expected vocoder.onnx and text_encoder.onnx'
+        )
+    return root, onnx_dir
 
 
 class BackendServicer(backend_pb2_grpc.BackendServicer):
@@ -75,36 +125,17 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
 
         model_path = (getattr(request, 'ModelPath', '') or '').strip()
         model_file = (getattr(request, 'ModelFile', '') or '').strip()
-        model = (getattr(request, 'Model', '') or '').strip()
-
-        candidates = [model_file, model_path, model]
-        bundle_dir = next((v for v in candidates if v and os.path.isdir(v)), '')
-
-        if not bundle_dir:
-            # Model may be a HuggingFace snapshot id or a path to its onnx directory.
-            bundle_dir = options.get('bundle') or options.get('onnx_dir') or 'bluev3_onnx'
-
-        if os.path.isdir(bundle_dir) and os.path.isdir(os.path.join(bundle_dir, 'onnx')):
-            onnx_dir = os.path.join(bundle_dir, 'onnx')
-        elif os.path.isdir(os.path.join(bundle_dir, 'onnx')):
-            onnx_dir = os.path.join(bundle_dir, 'onnx')
-        else:
-            onnx_dir = bundle_dir
+        model = (
+            options.get('model_id')
+            or model_file
+            or model_path
+            or (getattr(request, 'Model', '') or '').strip()
+            or DEFAULT_MODEL
+        )
 
         voice = options.get('voice') or options.get('style_json') or 'noa'
-        if voice and not os.path.isfile(voice):
-            voice_candidates = [
-                os.path.join(bundle_dir, 'voices', f'{voice}.json'),
-                os.path.join(os.path.dirname(onnx_dir), 'voices', f'{voice}.json'),
-                os.path.join(bundle_dir, 'voices', voice),
-            ]
-            voice = next((p for p in voice_candidates if os.path.isfile(p)), voice)
 
         ref_wav = options.get('ref_wav') or options.get('audio')
-        if ref_wav:
-            voice_arg = {'ref_wav': ref_wav}
-        else:
-            voice_arg = {'style_json': voice}
 
         providers = options.get('providers')
         if providers:
@@ -115,6 +146,16 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
         precision = options.get('precision')
 
         try:
+            bundle_dir, onnx_dir = _resolve_bundle(model)
+            if ref_wav:
+                voice_arg = {'ref_wav': ref_wav}
+            else:
+                voice = _find_voice(bundle_dir, voice)
+                if not voice:
+                    raise FileNotFoundError(
+                        f'Voice {options.get("voice", "noa")!r} was not found in {bundle_dir}'
+                    )
+                voice_arg = {'style_json': voice}
             self.engine = BlueTTS(
                 onnx_dir=onnx_dir,
                 providers=provider_list,
@@ -154,16 +195,7 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
         style = None
         if voice:
             from blue_onnx import load_voice_style
-            if os.path.isfile(voice):
-                voice_path = voice
-            else:
-                voice_path = next((
-                    p for p in (
-                        os.path.join(self.model_dir, 'voices', f'{voice}.json'),
-                        os.path.join(os.path.dirname(self.engine.onnx_dir), 'voices', f'{voice}.json'),
-                        os.path.join(self.model_dir, 'voices', voice),
-                    ) if os.path.isfile(p)
-                ), '')
+            voice_path = _find_voice(self.model_dir, voice)
             if voice_path:
                 style = load_voice_style([voice_path])
 
