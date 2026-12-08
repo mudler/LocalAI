@@ -936,11 +936,10 @@ export default function Home() {
           )}
           {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
           {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-          {setupsShown && !agentPicked && (activeSetup || naming) ? (
+          {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
             <SetupStatusLine
               active={activeSetup || null}
               edited={setupEdited}
-              warm={loadedIds.has(selectedModel)}
               warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
               naming={naming}
               onUpdate={updateSetup}

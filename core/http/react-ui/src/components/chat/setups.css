@@ -29,10 +29,6 @@
 .setup-menu__foot { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--dk-edge); }
 
 .setup-line { flex-wrap: wrap; row-gap: var(--sp-1); }
-.setup-line__what { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
-.setup-line__what .home-dot { flex: none; }
-.setup-line__text { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
-.setup-line__name { color: var(--color-text-primary); font-weight: 500; }
 .setup-line__actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
 .setup-line__form { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .setup-line__form .dk-input { width: 14rem; max-width: 100%; }

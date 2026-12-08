@@ -1009,16 +1009,10 @@
     "noneOff": "默认工具",
     "toolsOff_one": "{{count}} 个已关闭",
     "toolsOff_other": "{{count}} 个已关闭",
-    "effort": "强度 {{level}}",
     "saveAs": "将当前预设另存为…",
     "manage": "管理预设",
     "agentReason": "已保存的智能体决定此聊天的模型和工具。",
     "modelMissing": "此预设的模型“{{model}}”未安装。保持使用当前模型。",
-    "line": {
-      "noTools": "无工具",
-      "toolCount_one": "{{count}} 个工具",
-      "toolCount_other": "{{count}} 个工具"
-    },
     "update": "更新“{{name}}”",
     "saveNew": "另存为新预设…",
     "reset": "重置",
