@@ -3231,7 +3231,9 @@
           "backend too old, from the cooldown",
           "backend too old, from the load error",
           "names the backend that is too old",
-          "keeps the backend through the transcript line"
+          "keeps the backend through the transcript line",
+          "drops one pair of quotes around the whole path",
+          "keeps a quote that does not wrap the whole path"
         ]
       }
     ]
