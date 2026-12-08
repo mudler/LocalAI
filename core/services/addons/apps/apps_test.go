@@ -205,6 +205,24 @@ var _ = Describe("apps list", func() {
 		Expect(list[0].JobsTool).To(BeEmpty())
 		Expect(list[1].JobsTool).To(Equal("job"))
 	})
+	It("offers several delegated agents only to an add-on that declares their feature level", func() {
+		of := func(id string, level uint64, ops ...string) Snapshot {
+			s := snapshot(id, true, "running", nil)
+			s.Receipt.Manifest.FeatureLevel = level
+			s.Receipt.Manifest.Capabilities.HostOperations = &contract.HostOperations{Required: ops}
+			return s
+		}
+		list := Build([]Snapshot{
+			of("a-new", contract.DelegatedAgentsFeatureLevel, contract.AgentRunOp),
+			of("b-old", 0, contract.AgentRunOp),
+			of("c-older", contract.DelegatedAgentsFeatureLevel-1, contract.AgentRunOp),
+			of("d-none", contract.DelegatedAgentsFeatureLevel, contract.ModelChatOp),
+		}, false)
+		Expect(list[0].SeveralAgents).To(BeTrue())
+		Expect(list[1].SeveralAgents).To(BeFalse())
+		Expect(list[2].SeveralAgents).To(BeFalse())
+		Expect(list[3].SeveralAgents).To(BeFalse())
+	})
 	It("lists the host controls an add-on is entitled to, whatever its ID", func() {
 		bash := contract.ToolDefinition{Name: "bash", Description: "Run.", Kind: contract.ToolKindAction, Shadows: "bash",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"command":{"type":"string"}},"required":["command"],"additionalProperties":false}`)}

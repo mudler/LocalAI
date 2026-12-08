@@ -25,6 +25,8 @@ var _ = Describe("the delegation routes", func() {
 		deps  DelegationDeps
 		// ag1 is what the tools and the grants of the agent "ag1" are now.
 		ag1 AgentToolChoices
+		// broken is an agent whose tools cannot be read.
+		broken string
 	)
 	owner := auth.AddonLocalOwnerID
 	build := func() {
@@ -38,19 +40,25 @@ var _ = Describe("the delegation routes", func() {
 		s, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
 		store = s
+		broken = ""
 		deps = DelegationDeps{
-			Asks: func(_ context.Context, _ contract.Actor, id string) ([]string, bool, error) {
+			Asks: func(_ context.Context, _ contract.Actor, id string) (DelegationAsks, bool, error) {
+				asks := func(several bool, ops ...string) (DelegationAsks, bool, error) {
+					return DelegationAsks{Ops: ops, SeveralAgents: several}, true, nil
+				}
 				switch id {
 				case "notes":
-					return []string{contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.ModelChatOp}, true, nil
+					return asks(false, contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.ModelChatOp)
 				case "quiet":
-					return nil, true, nil
+					return asks(false)
 				case "chatonly":
-					return []string{contract.ModelChatOp}, true, nil
+					return asks(false, contract.ModelChatOp)
 				case "runner":
-					return []string{contract.AgentRunOp, contract.AgentResultOp}, true, nil
+					return asks(true, contract.AgentRunOp, contract.AgentResultOp)
+				case "oldrunner":
+					return asks(false, contract.AgentRunOp, contract.AgentResultOp)
 				}
-				return nil, false, nil
+				return DelegationAsks{}, false, nil
 			},
 			Store: store,
 			Owner: func(string) string { return owner },
@@ -71,6 +79,8 @@ var _ = Describe("the delegation routes", func() {
 				switch {
 				case o != owner:
 					return AgentToolChoices{}, ErrNoAgent
+				case ag == broken:
+					return AgentToolChoices{}, errors.New("studio: a folder of the agent is missing")
 				case ag == "ag1":
 					return ag1, nil
 				case ag == "ag2":
@@ -306,6 +316,67 @@ var _ = Describe("the delegation routes", func() {
 		Entry("too many agents", 400, `{"delegatedAgents":[`+strings.Repeat(`{"agent":"ag2"},`, contract.MaxDelegatedAgents)+`{"agent":"ag2"}]}`),
 	)
 
+	It("gives an add-on built before several agents only one", func() {
+		code, out, body := req(http.MethodPut, "oldrunner", `{"agent":"ag2"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.SeveralAgents).To(BeFalse())
+		code, _, body = req(http.MethodPut, "oldrunner", two)
+		Expect(code).To(Equal(400), body)
+		d, _, err := store.Get(context.Background(), owner, "oldrunner")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Agents()).To(HaveLen(1))
+		// The list form of one agent is still one agent.
+		code, _, body = req(http.MethodPut, "oldrunner", `{"delegatedAgents":[{"agent":"ag2"}]}`)
+		Expect(code).To(Equal(200), body)
+
+		_, out, _ = req(http.MethodGet, "runner", "")
+		Expect(out.SeveralAgents).To(BeTrue())
+	})
+
+	It("keeps the page, the other agents and stop when one agent cannot be read", func() {
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		broken = "ag1"
+
+		code, out, body := req(http.MethodGet, "runner", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.ToolChoicesUnavailable).To(BeTrue())
+		Expect(out.ToolChoices).To(BeEmpty())
+		Expect(out.DelegatedAgents).To(HaveLen(2))
+		Expect(out.DelegatedAgents[0]).To(Equal(DelegatedAgentState{Agent: "ag1", AgentTools: []string{"web_search"}, ToolsChanged: []string{}, ToolsUnavailable: true}))
+		Expect(out.DelegatedAgents[1].ToolsUnavailable).To(BeFalse())
+		Expect(out.DelegatedAgents[1].AgentTools).To(Equal([]string{"write_file"}))
+
+		// The other agent changes; the broken one is kept as it was.
+		keep := `{"delegatedAgents":[{"agent":"ag1","agentTools":["web_search"]},{"agent":"ag2"}]}`
+		code, _, body = req(http.MethodPut, "runner", keep)
+		Expect(code).To(Equal(200), body)
+		d, _, err := store.Get(context.Background(), owner, "runner")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Agents()).To(Equal([]delegations.DelegatedAgent{
+			{Agent: "ag1", Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s1"}}, Acts: []string{"act.spend"}},
+			{Agent: "ag2", Tools: []delegations.AgentTool{}, Acts: []string{}},
+		}))
+
+		// Nothing can be added to it, and no new definition is approved.
+		for _, more := range []string{
+			`{"agent":"ag1","agentTools":["web_search","crm_lookup"]}`,
+			`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s2"}}`,
+		} {
+			code, _, body = req(http.MethodPut, "runner", more)
+			Expect(code).To(Equal(400), body)
+		}
+		// An agent that was never chosen cannot be chosen while unreadable.
+		broken = "ag2"
+		code, _, body = req(http.MethodPut, "oldrunner", `{"agent":"ag2"}`)
+		Expect(code).To(Equal(400), body)
+
+		broken = "ag1"
+		code, out, body = req(http.MethodDelete, "runner", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Delegation).To(BeEmpty())
+	})
+
 	It("keeps whether the caller agreed that the add-on sees the tool names", func() {
 		code, out, body := req(http.MethodPut, "runner", `{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}`)
 		Expect(code).To(Equal(200), body)
@@ -363,8 +434,8 @@ var _ = Describe("the delegation routes", func() {
 	)
 
 	It("answers 503 when the owner cannot say what the add-on asks for", func() {
-		deps.Asks = func(context.Context, contract.Actor, string) ([]string, bool, error) {
-			return nil, false, errors.New("down")
+		deps.Asks = func(context.Context, contract.Actor, string) (DelegationAsks, bool, error) {
+			return DelegationAsks{}, false, errors.New("down")
 		}
 		build()
 		code, _, _ := req(http.MethodGet, "notes", "")

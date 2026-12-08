@@ -170,7 +170,8 @@ func (r VersionRange) isHostAPI() bool {
 // Level 23: librarySources.
 // Level 24: several delegated agents (DelegationView.Agents and
 // AgentRunRequest.AgentID) and the tools of each (DelegationAgentRef.Tools).
-// Not a manifest field, see DelegatedAgentsFeatureLevel.
+// Not a manifest field: an add-on declares the level to be given several
+// agents, see DelegatedAgentsFeatureLevel.
 const HostFeatureLevel uint64 = 24
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.

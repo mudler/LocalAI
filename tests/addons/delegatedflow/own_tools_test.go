@@ -224,6 +224,7 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		exe, err := os.ReadFile(binary)
 		Expect(err).NotTo(HaveOccurred())
 		var manifest struct {
+			FeatureLevel uint64         `json:"featureLevel"`
 			Capabilities map[string]any `json:"capabilities"`
 		}
 		raw, err := os.ReadFile("../../../addons/internal/hostopsdemo/manifest.json")
@@ -232,7 +233,7 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		lib, err := cluster.NewLibrary(binary)
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(lib.Close)
-		Expect(lib.Add(cluster.Package{ID: addonID, Version: "0.1.0", Capabilities: manifest.Capabilities, Executable: addonID, Binary: exe}, GinkgoT().TempDir())).To(Succeed())
+		Expect(lib.Add(cluster.Package{ID: addonID, Version: "0.1.0", Capabilities: manifest.Capabilities, Executable: addonID, Binary: exe, FeatureLevel: manifest.FeatureLevel}, GinkgoT().TempDir())).To(Succeed())
 
 		ctx, cancel := context.WithCancel(context.Background())
 		app, err = application.New(

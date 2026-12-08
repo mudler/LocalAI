@@ -5,7 +5,7 @@ import { ADMIN, installedAddon, sessionFor, mockAddons } from './addons-fixtures
 // their connections, a model and saved agents, save, and can stop it. The API
 // is stubbed.
 
-async function setup(page, { delegable = ['delegation.get', 'connector.notify', 'connector.actions', 'model.chat'], initial = {}, onPut = null } = {}) {
+async function setup(page, { delegable = ['delegation.get', 'connector.notify', 'connector.actions', 'model.chat'], initial = {}, onPut = null, several = true } = {}) {
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN) }))
   await mockAddons(page, {
     apps: [{ ...installedAddon({ id: 'notes', title: 'Notes' }), delegable }],
@@ -26,6 +26,8 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     agents: delegable.includes('agent.run') ? [{ id: 'ag1', name: 'Researcher' }, { id: 'ag2', name: 'Writer' }] : [],
     toolChoices: tools[pick || state.agent] || [],
     toolActs: acts[pick || state.agent] || [],
+    severalAgents: several,
+    toolChoicesUnavailable: state.unavailable === (pick || state.agent),
     toolNamesShown: state.toolNamesShown,
     // The first agent as above, then the others.
     delegatedAgents: state.agent
@@ -194,5 +196,53 @@ test.describe('What a person delegates to an add-on', () => {
     expect(state.writes[0].body.showToolNames).toBe(true)
     await expect(page.getByTestId('delegation-names-hidden')).toHaveCount(0)
     await expect(page.getByTestId('delegation-save')).toBeDisabled()
+  })
+
+  test('offers one agent to an add-on built before several, and asks to remove extras', async ({ page }) => {
+    const state = await setup(page, { delegable: ['agent.run', 'agent.result'], several: false })
+    await page.getByTestId('delegation-agent').selectOption('ag1')
+    await expect(page.getByTestId('delegation-tool-web_search')).toBeChecked()
+    await expect(page.getByTestId('delegation-add-agent')).toHaveCount(0)
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    // Two were chosen for a newer version of the add-on.
+    state.more = [{ agent: 'ag2', agentTools: [], toolsChanged: [], reconfirm: false }]
+    await page.reload()
+    await expect(page.getByTestId('delegation-one-agent')).toBeVisible()
+    await expect(page.getByTestId('delegation-save')).toBeDisabled()
+    await expect(page.getByTestId('delegation-stop')).toBeEnabled()
+    await page.getByTestId('delegation-remove-agent').nth(1).click()
+    await expect(page.getByTestId('delegation-one-agent')).toHaveCount(0)
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[1].body.agent).toBe('ag1')
+  })
+
+  test('keeps the page, the other agents and Stop when one agent cannot be read', async ({ page }) => {
+    const state = await setup(page, {
+      delegable: ['agent.run', 'agent.result'],
+      initial: {
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', agent: 'ag1', agentTools: ['web_search'], toolNamesShown: true,
+        more: [{ agent: 'ag2', agentTools: ['write_file'], toolsChanged: [], reconfirm: false }],
+        unavailable: 'ag1',
+      },
+    })
+    const blocks = page.getByTestId('delegation-agent-block')
+    await expect(blocks).toHaveCount(2)
+    await expect(blocks.nth(0).getByTestId('delegation-agent-unavailable')).toBeVisible()
+    await expect(blocks.nth(0).getByTestId('delegation-agent-tools')).toHaveCount(0)
+    await expect(blocks.nth(1).getByTestId('delegation-tool-write_file')).toBeChecked()
+    await expect(page.getByTestId('delegation-save')).toBeDisabled()
+    await expect(page.getByTestId('delegation-stop')).toBeEnabled()
+    await blocks.nth(1).getByTestId('delegation-tool-write_file').uncheck()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body.delegatedAgents).toEqual([
+      { agent: 'ag1', agentTools: ['web_search'], agentToolHashes: {}, agentActs: [] },
+      { agent: 'ag2', agentTools: [], agentToolHashes: {}, agentActs: [] },
+    ])
+    await page.getByTestId('delegation-stop').click()
+    await expect(page.getByTestId('delegation-stop')).toHaveCount(0)
+    expect(state.writes[1].method).toBe('DELETE')
   })
 })

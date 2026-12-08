@@ -41,9 +41,12 @@ var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActions
 
 // DelegatedAgentsFeatureLevel is the feature level of several delegated
 // agents: DelegationView.Agents, with the tools of each, and
-// AgentRunRequest.AgentID. It adds no manifest field. An add-on that cannot work without them declares the level,
-// so an older host refuses to install it. An add-on that works with both asks
-// DelegationView.ListsAgents and sends AgentID only to a host that does.
+// AgentRunRequest.AgentID. It adds no manifest field. A person may give more
+// than one agent only to an add-on that declares the level: an add-on built
+// before it sends no AgentID, and a run without one is refused once there are
+// two. An older host refuses to install an add-on that declares it. An add-on
+// that does not declare it gets at most one agent; if it sends AgentID, it
+// asks DelegationView.ListsAgents and sends it only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
 
 // Limits of the delegated operations.

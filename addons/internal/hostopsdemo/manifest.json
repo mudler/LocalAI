@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "hostops-example",
   "version": "0.1.0",
+  "featureLevel": 24,
   "executable": "hostops-example",
   "os": "linux",
   "arch": "amd64",

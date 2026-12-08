@@ -2981,7 +2981,7 @@ const docTemplate = `{
         },
         "/api/addons/{id}/delegation": {
             "get": {
-                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An add-on that asks for none, or that the caller cannot see, is 404.",
+                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. An add-on that asks for none, or that the caller cannot see, is 404.",
                 "produces": [
                     "application/json"
                 ],
@@ -3032,7 +3032,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
                 "consumes": [
                     "application/json"
                 ],
@@ -26972,6 +26972,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "toolsUnavailable": {
+                    "description": "ToolsUnavailable says that the tools of the agent cannot be read now,\nfor example because its folder was deleted. AgentTools are then the\ntools the person allowed, as stored. A save may keep them or take some\naway, but cannot add one.",
+                    "type": "boolean"
                 }
             }
         },
@@ -27154,6 +27158,10 @@ const docTemplate = `{
                     "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
                     "type": "boolean"
                 },
+                "severalAgents": {
+                    "description": "SeveralAgents says that the add-on may be given more than one agent:\nit declares feature level 24.",
+                    "type": "boolean"
+                },
                 "toolActs": {
                     "description": "ToolActs are the act grants of the agent of toolChoices now: what its\nruns may hold at most if the person saves.",
                     "type": "array",
@@ -27167,6 +27175,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/addons.DelegationToolOption"
                     }
+                },
+                "toolChoicesUnavailable": {
+                    "description": "ToolChoicesUnavailable says that the tools of that agent cannot be read\nnow, so toolChoices is empty for that reason.",
+                    "type": "boolean"
                 },
                 "toolNamesShown": {
                     "description": "ToolNamesShown says that the add-on is told the names of the ticked\ntools (see showToolNames).",
@@ -27793,6 +27805,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "severalAgents": {
+                    "description": "SeveralAgents says that the add-on asks for agent.run and declares\ncontract.DelegatedAgentsFeatureLevel, so a person may delegate more\nthan one agent to it.",
+                    "type": "boolean"
                 },
                 "shadows": {
                     "description": "Shadows lists the built-in chat tools the add-on replaces (bash, say).",

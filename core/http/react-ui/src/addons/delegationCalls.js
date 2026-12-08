@@ -15,7 +15,9 @@ const name = (v) => v === undefined || v === null ? '' : String(v)
 
 // agentChoice is what goes to the server for one agent: the ticked tools and
 // what the person saw of them (the hash of each, and the grants of the agent).
-// The server refuses the save when the agent changed since.
+// The server refuses the save when the agent changed since. An agent whose
+// tools cannot be read (unavailable) goes with the tool names alone: the
+// server keeps what it stored for them and adds nothing.
 function agentChoice(call) {
   const agent = name(call.agent)
   need(agent.length <= 64, 'The choice is too long')
@@ -25,12 +27,12 @@ function agentChoice(call) {
   const agentTools = agent ? [...new Set(tools)].sort() : []
   const seen = toolOptions(call.toolChoices)
   const agentToolHashes = {}
-  for (const n of agentTools) {
+  for (const n of call.unavailable ? [] : agentTools) {
     const hash = seen.find(t => t.name === n)?.hash || ''
     need(hash, 'A tool is chosen from the tools the agent has')
     agentToolHashes[n] = hash
   }
-  const agentActs = agent && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
+  const agentActs = agent && !call.unavailable && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
   return { agent, agentTools, agentToolHashes, agentActs }
 }
 
@@ -52,7 +54,8 @@ export function delegationRequest(call) {
     case 'set': {
       const binding = name(call.binding), model = name(call.model)
       need(binding.length <= 128 && model.length <= 255, 'The choice is too long')
-      // agents is a list of { agent, agentTools, toolChoices, toolActs };
+      // agents is a list of { agent, agentTools, toolChoices, toolActs,
+      // unavailable };
       // the same fields on the call itself mean one agent.
       const list = Array.isArray(call.agents) ? call.agents.filter(a => name(a?.agent)) : [call]
       need(list.length <= MAX_AGENTS, 'Too many agents')

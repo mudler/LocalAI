@@ -309,6 +309,10 @@ type App struct {
 	// delegate to the add-on; the list says that it asks, never that it holds
 	// a grant.
 	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
+	// SeveralAgents says that the add-on asks for agent.run and declares
+	// contract.DelegatedAgentsFeatureLevel, so a person may delegate more
+	// than one agent to it.
+	SeveralAgents bool `json:"severalAgents,omitempty"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
@@ -508,6 +512,7 @@ func build(s Snapshot, admin bool) App {
 			}
 		}
 	}
+	a.SeveralAgents = slices.Contains(a.Delegable, contract.AgentRunOp) && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
 	}

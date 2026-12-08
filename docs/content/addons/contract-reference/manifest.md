@@ -123,7 +123,8 @@ level**: one integer that counts the additive manifest features it understands.
   `delegation.get` and `agent.run` name them, and `delegation.get` gives the names of the
   tools of each (see
   [Delegated operations]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}})).
-  Declare it only if the add-on cannot work without; otherwise detect it at run time.
+  A person can give more than one agent only to an add-on that declares it: an add-on that
+  does not gets at most one. A host below the level does not install an add-on that declares it.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with

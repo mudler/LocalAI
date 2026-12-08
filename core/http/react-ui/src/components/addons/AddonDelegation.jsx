@@ -37,7 +37,11 @@ const row = (agent = '', agentTools = []) => ({ key: ++lastKey, agent, agentTool
 const keptAgents = (v) => (v?.delegatedAgents || []).filter(a => !a.agentGone)
 
 // toolsOf reads the tools and the grants of one agent.
-const toolsOf = (v) => ({ tools: toolOptions(v?.toolChoices), acts: v?.toolActs || [] })
+const toolsOf = (v) => ({ tools: toolOptions(v?.toolChoices), acts: v?.toolActs || [], unavailable: Boolean(v?.toolChoicesUnavailable) })
+
+// keptAsStored stands for the tools of a stored agent that cannot be read: the
+// allowed names, which a save sends back as they are.
+const keptAsStored = (a) => ({ tools: toolOptions(a.agentTools), acts: [], unavailable: true })
 
 const same = (a, b) => a.join('\n') === b.join('\n')
 
@@ -66,7 +70,17 @@ export default function AddonDelegation({ app }) {
     const kept = keptAgents(v)
     const known = {}
     await Promise.all(kept.map(async (a) => {
-      known[a.agent] = toolsOf(a.agent === v.agent ? v : await send({ op: 'get', addonId: app.id, agent: a.agent }))
+      // One agent that cannot be read must not take the page, and with it the
+      // other agents and Stop, away.
+      let read = null
+      if (!a.toolsUnavailable) {
+        try {
+          read = toolsOf(a.agent === v.agent ? v : await send({ op: 'get', addonId: app.id, agent: a.agent }))
+        } catch (_e) {
+          read = null
+        }
+      }
+      known[a.agent] = read && !read.unavailable ? read : keptAsStored(a)
     }))
     setView(v)
     setChoices(known)
@@ -130,6 +144,7 @@ export default function AddonDelegation({ app }) {
         try {
           await Promise.all(call.agents.map(async (a) => {
             const read = toolsOf(await send({ op: 'get', addonId: app.id, agent: a.agent }))
+            if (read.unavailable) return
             const unchanged = unchangedTools(a.toolChoices, read.tools)
             setChoices(c => ({ ...c, [a.agent]: read }))
             setDraft(d => ({ ...d, agents: d.agents.map(r => r.agent === a.agent
@@ -158,6 +173,11 @@ export default function AddonDelegation({ app }) {
   const reconfirm = picks.some(r => stored(r.agent)?.reconfirm)
   // Every chosen agent's tools have to be read before a save.
   const loading = picks.some(r => !choices[r.agent])
+  // An agent that cannot be read can only be saved as it was stored.
+  const unreadable = picks.some(r => choices[r.agent]?.unavailable && !stored(r.agent))
+  // The add-on may have been given several agents by a newer version of it.
+  const severalAllowed = Boolean(view?.severalAgents)
+  const tooMany = view && !severalAllowed && picks.length > 1
   const agentsChanged = picks.length !== kept.length || picks.some((r, i) => {
     const was = kept[i]
     if (r.agent !== was.agent) return true
@@ -170,10 +190,10 @@ export default function AddonDelegation({ app }) {
   const changed = view && (reconfirm || stale || namesHidden || draft.binding !== (view.binding || '') || draft.model !== (view.model || '') || agentsChanged)
   const modelChoices = draft.model && !models.includes(draft.model) ? [draft.model, ...models] : models
   const several = draft.agents.length > 1
-  const canAdd = picks.length === draft.agents.length && draft.agents.length < MAX_AGENTS && agents.length > draft.agents.length
+  const canAdd = severalAllowed && picks.length === draft.agents.length && draft.agents.length < MAX_AGENTS && agents.length > draft.agents.length
   const save = () => run({
     op: 'set', addonId: app.id, binding: draft.binding, model: draft.model, showToolNames: true,
-    agents: picks.map(r => ({ agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [] })),
+    agents: picks.map(r => ({ agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [], unavailable: choices[r.agent]?.unavailable })),
   })
 
   return (
@@ -226,7 +246,12 @@ export default function AddonDelegation({ app }) {
                     )}
                   </Callout>
                 )}
-                {r.agent && (
+                {read?.unavailable && (
+                  <Callout tone="warn" className="ao-callout" testId="delegation-agent-unavailable">
+                    {t(was ? 'delegation.agentUnavailable' : 'delegation.agentUnreadable')}
+                  </Callout>
+                )}
+                {r.agent && !read?.unavailable && (
                   <fieldset className="ao-field ao-tools" data-testid="delegation-agent-tools">
                     <legend>{t('delegation.agentTools')}</legend>
                     <p className="ao-quiet">{t('delegation.agentToolsNote')}</p>
@@ -250,6 +275,7 @@ export default function AddonDelegation({ app }) {
           })}
           {view && agents.length === 0 && <p className="ao-quiet">{t('delegation.noAgents')}</p>}
           {view?.delegatedAgents?.some(a => a.agentGone) && <p className="ao-quiet" data-testid="delegation-agent-gone">{t('delegation.agentGone')}</p>}
+          {tooMany && <Callout tone="warn" className="ao-callout" testId="delegation-one-agent">{t('delegation.oneAgentOnly')}</Callout>}
           {canAdd && (
             <div className="ao-pane__acts">
               <Button variant="secondary" size="sm" disabled={busy || !view} onClick={addAgent} data-testid="delegation-add-agent">{t('delegation.addAgent')}</Button>
@@ -263,7 +289,7 @@ export default function AddonDelegation({ app }) {
       {error && <Callout tone="error" role="alert" className="ao-callout" testId="delegation-error">{error}</Callout>}
       {saved && !error && !changed && <p className="ao-quiet" role="status" data-testid="delegation-saved">{t('delegation.saved')}</p>}
       <div className="ao-pane__acts">
-        <Button size="sm" disabled={busy || loading || !changed} onClick={save} data-testid="delegation-save">{t('delegation.save')}</Button>
+        <Button size="sm" disabled={busy || loading || unreadable || tooMany || !changed} onClick={save} data-testid="delegation-save">{t('delegation.save')}</Button>
         {view?.delegation && <Button variant="ghost" size="sm" disabled={busy} onClick={() => run({ op: 'clear', addonId: app.id })} data-testid="delegation-stop">{t('delegation.stop')}</Button>}
       </div>
     </section>

@@ -105,3 +105,8 @@ test('delegation: the agreement to show the tool names goes only with an agent',
   assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents }).body, false)
   assert.equal('showToolNames' in delegationRequest({ op: 'set', addonId: 'notes', agents: [], showToolNames: true }).body, false)
 })
+
+test('delegation: an agent that cannot be read goes with the tool names alone', () => {
+  const r = delegationRequest({ op: 'set', addonId: 'notes', agent: 'ag1', agentTools: ['web_search'], toolActs: ['act.spend'], unavailable: true })
+  assert.deepEqual(r.body, { binding: '', model: '', agent: 'ag1', agentTools: ['web_search'], agentToolHashes: {}, agentActs: [] })
+})
