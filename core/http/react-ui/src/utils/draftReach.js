@@ -47,8 +47,9 @@ export function withLocked(reach, { builtins = [], servers = [], connectors = []
   const isLocked = (r) => {
     if (r.code === 'mcp_server') return locked(servers.find((s) => s.name === r.subject))
     if (r.code === 'mcp_connector') return locked(connectors.find((c) => c.id === r.subject))
-    const group = { web: 'web', client_tools: 'localai_client', saved_agents: 'saved_agents', admin_tools: 'localai_admin' }[r.code]
-    return group ? locked(builtins.find((b) => b.group === group)) : false
+    // The other reasons of a built-in group have the group's own id as code.
+    const group = { client_tools: 'localai_client', admin_tools: 'localai_admin' }[r.code] || r.code
+    return locked(builtins.find((b) => b.group === group))
   }
   return { ...reach, reasons: (reach.reasons || []).map((r) => (isLocked(r) ? { ...r, locked: true } : r)) }
 }
