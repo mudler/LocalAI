@@ -348,6 +348,24 @@ Measured and not carried (do not add them back without new numbers):
   streams) and q8_0 without a unified cache (decode +5% at 4 streams). The
   `FLASH_ATTN_EXT` tests passed and sequential output was identical. Measure
   again if the pull request changes substantially.
+- MoE cache slots for prompts of 33 to 256 tokens (2026-12): with MoE
+  streaming, ubatches of up to 256 tokens read their experts from the cache
+  slots, as generation does, and the streaming engine reads the misses into
+  the slots (upstream uses the slots only up to 32 tokens). GB10, Qwen3.8
+  Flash-Next IQ3_XXS under a 31 GiB budget, with the fill at load (0091),
+  n=3, server prompt ms, off against on: a second short prompt (37 tokens)
+  588 against 461, a second story prompt 595 against 478, but a first 6K
+  prompt 6435 against 6627 (+3.0%), a 4K prompt 4022 against 4177 (+3.9%)
+  and a second 6K prompt 6238 against 6500 (+4.2%). Thor: 6K +2.6% and
+  +2.9%, short prompts about the same. Text identical in all cases. A
+  second try put the misses of these prompts first in line for eviction, so
+  they could not push out the experts the cache held: the long prompts were
+  as slow. The long prompts read the same bytes in both arms; their
+  read-ahead (0084) waits more (230 waits, 0.7 s, against 22, under 0.05 s)
+  when the short prompts no longer take the large-batch path, so the cost
+  is in the read-ahead state, not in the cache contents. Raising the slot
+  limit to 64 tokens with upstream's slot fill was slower too (second short
+  prompt 1.00 s). Not carried.
 
 Rules for each bump:
 
