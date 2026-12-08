@@ -83,8 +83,10 @@ decides that a model does not fit and streams it.
 | `localai_moe_stream` | model option, or `LLAMA_LOCALAI_MOE_STREAM` | `true`, `false` | `true` | The MoE streaming engine: the prompt reader, and the tier sizes that `fit_stream` picks. `false` streams the whole model file through the memory mapping, as before. |
 | `localai_moe_prefetch` | model option, or `LLAMA_LOCALAI_MOE_PREFETCH` | `true`, `false` | auto | While one layer reads a prompt, read the experts of the next layer that it used most. `fit_stream` takes the 384 MiB it uses from the device tier. Auto reads ahead when the disk can do it in the time the layer computes; `false` reads each expert when the layer needs it. |
 | `LLAMA_LOCALAI_MOE_STREAM_DIRECT` | environment variable of the backend | `auto`, `on`, `off` | `auto` | How the prompt reader reads a streamed model. `auto` uses the page cache when the free memory holds the model file and direct I/O when it does not. `on` always uses direct I/O. `off` always uses the page cache. |
-| `moe_cache_mib` | model option | MiB | set by `fit_stream` | Size of the device tier. |
-| `moe_cache_host_mib` | model option | MiB | set by `fit_stream` | Size of the host tier. When you set it, `fit_stream` does not size the tiers. |
+| `moe_cache_mib` | model option | MiB | unset | Size of the device tier. When it is unset, `gpu_layers` is on auto and `fit_stream` leaves experts in host memory, `fit_stream` reserves a cache of a quarter of the host weights, at most 4 GiB, in steps of 256 MiB. It halves the size, up to twice, when that does not fit, and reserves none when no size fits. A number sets the size. `0` is the same as unset on this path: only `fit_stream:off` stops the automatic cache. |
+| `moe_cache_host_mib` | model option | MiB | set by `fit_stream` | Size of the host tier. When you set it, `fit_stream` does not size the tiers. The backend ignores it when there is no device tier (`moe_cache_mib` is 0) and the memory fit is off. |
+| `moe_cache_cpu_share` | model option | 0 to 1 | `0` | Once the device tier is full, the share of cache misses that the CPU computes from the host experts, instead of uploading them to the GPU. It can help when the CPU reads the host experts faster than the GPU gets them: fast RAM, PCIe 4, or experts that are not pinned. It is not verified together with the host tier. |
+| `no_host` | model option | `true`, `false` | `false` | Keep the weights in pageable memory, not in the pinned host buffer of the GPU. `fit_stream` sets it by itself when it streams the experts from the file, whatever this option says. |
 
 To turn MoE streaming off for one model, add the option to the model YAML:
 
@@ -112,24 +114,47 @@ container, less 2 GiB. When the model needs more, `fit_stream` streams it.
 With MoE streaming on, it then does these steps:
 
 1. It keeps the experts in the model file.
-2. It sizes the host tier and the device tier from the budget.
-3. It raises the prompt batch to 4096 tokens, when the context allows it.
-4. When the tiers do not leave room for that batch, it makes the device tier
+2. When `moe_cache_mib` is unset, it reserves the device tier (see the table
+   above) and fits the model again with that cache set, so the fit keeps fewer
+   experts on the GPU to make room for it.
+3. It turns the host tier on and sizes the tiers. The host tier goes on only
+   with a GPU backend, a device tier, and no RPC device, draft model or MTP
+   model.
+4. It raises the prompt batch to 4096 tokens, never above the context size
+   and never below the batch that is set.
+5. When the tiers do not leave room for that batch, it makes the device tier
    smaller, and then the batch.
 
-On a GPU that shares the memory with the CPU (NVIDIA DGX Spark, NVIDIA Jetson
-Thor, Apple silicon), both tiers use the same memory. The host tier then gets
-the smallest size that works, and the device tier gets the rest of the budget.
-On a GPU with its own memory, the device tier uses the GPU memory and the host
-tier uses the RAM.
+The tier sizes depend on the kind of memory:
 
-When `fit_stream` streams a model on Linux, the prompt reader uses the page
-cache if the free memory can hold the model file. The memory budget of
+- **A GPU that shares the memory with the CPU** (NVIDIA DGX Spark, NVIDIA
+  Jetson Thor, Apple silicon). One pool feeds both tiers, and the host tier
+  holds a second copy of what the device tier holds. So the host tier gets the
+  smallest size that one 32-token batch needs, and the device tier gets the
+  rest of the budget. The weights that are not experts stay in the mapped
+  file, and only the host tier is pinned.
+- **A GPU with its own memory.** The host tier gets the RAM that is left, up
+  to all the experts, and the device tier gets the GPU memory that is left.
+  The weights in host memory load as before, and the RAM check counts them.
+  This case is not measured on a discrete GPU.
+
+When `fit_stream` streams a model on Linux, the prompt reader chooses between
+the page cache and direct I/O once per model file, at its first large read.
+It uses the page cache when the free memory can hold the model file, the files
+it already read through the page cache, and 4 GiB more. The memory budget of
 `fit_stream` does not count the page cache, because the kernel can take it
-back. If the free memory is less than the model file plus 4 GiB, the reader
-uses direct I/O, so it does not fill the page cache. On macOS it always uses
-direct I/O. The backend log gives the choice in a `localai_moe_stream:
-reading` line.
+back. Otherwise it uses direct I/O, so it does not fill the page cache. On
+macOS it always uses direct I/O, because it has no figure for the free memory.
+`LLAMA_LOCALAI_MOE_STREAM_DIRECT` sets the choice by hand. The backend log
+gives the choice in a `localai_moe_stream: reading` line.
+
+The prompt reader takes only the experts that are in the model file, which
+needs the host tier. Every other upload to the device tier goes through the
+reader of llama.cpp itself (`moe_cache_reader`). That reader has its own rule:
+it uses 8 threads and direct I/O when the experts that are mapped and not
+pinned are more than 1.2 times the available memory. This rule is separate
+from the page cache rule above. `LLAMA_MOE_CACHE_DIRECT_IO` forces it, and
+LocalAI has no model option for it.
 
 On a DGX Spark with a 47 GB model, a 24 GiB budget and about 90 GiB free, the
 page cache made the first prompts 1.4x to 1.5x faster than direct I/O, and

@@ -903,9 +903,11 @@ Upstream watch: the llama.cpp documentation of the MoE cache
 (https://llama.app/docs/moe-cache) describes direct I/O for the experts that
 the cache reads, on when the mapped experts are more than 1.2 times the
 available memory (free RAM or the container limit), with
-`LLAMA_MOE_CACHE_DIRECT_IO` to force it. It is not in the pinned llama.cpp.
-When it lands, compare the two rules on the cold arms above and drop 0087 if
-the upstream rule covers the prompt reader of 0082.
+`LLAMA_MOE_CACHE_DIRECT_IO` to force it. It has been in the pinned llama.cpp
+since `aa16847d7c` (see the rules for 0080), but it covers only the uploads
+that the upstream reader takes, not the reads of the prompt reader of 0082.
+Compare the two rules on the cold arms above and drop 0087 if the upstream
+rule covers the prompt reader.
 
 ## Rules for 0017
 

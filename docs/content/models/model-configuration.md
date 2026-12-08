@@ -419,13 +419,14 @@ options:
 ```
 
 The value is a size in MiB.
-It is off by default (`0`).
+When it is unset, the cache is off, except when [`fit_stream`](#gpu-auto-fit-mode) is on, `gpu_layers` is on auto and experts stay in host memory.
+Then `fit_stream` reserves a cache of a quarter of the host weights, at most 4 GiB, in steps of 256 MiB.
+`0` does not stop that cache: set `fit_stream:off` for that.
 It helps only when expert weights are in host memory, that is with `cpu_moe`, `n_cpu_moe` or a spill from [GPU auto-fit](#gpu-auto-fit-mode).
 The cache uses GPU memory, so lower `gpu_layers` or the auto-fit result may change when you turn it on.
 The feature is experimental upstream.
 A cache that is too small can thrash, because every token evicts its own experts.
-A rough starting point is about 10% of the total expert size.
-LocalAI sets no value on its own.
+A rough starting point for a size of your own is about 10% of the total expert size.
 
 Once the cache is full, every miss is uploaded to the GPU by default.
 You can let the CPU compute a share of the misses from the host experts instead, with `moe_cache_cpu_share`:

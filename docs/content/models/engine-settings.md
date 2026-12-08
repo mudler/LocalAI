@@ -252,7 +252,7 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
 
   | Setup | Unified memory | Discrete GPU | No GPU |
   |---|---|---|---|
-  | **Auto (recommended)** | Removes `gpu_layers`, the tensor placement (`-ot` and its other names), `n_cpu_ffn`, `moe_cache_cpu_share`, `fit`, and the MoE entries of the Placement section (`cpu_moe`, `n_cpu_moe`, `moe_cache_mib`). llama.cpp's fitting then decides, when the model loads, how many layers go to the GPU and which MoE experts stay in system memory. | Same. | Same. |
+  | **Auto (recommended)** | Removes `gpu_layers`, the tensor placement (`-ot` and its other names), `n_cpu_ffn`, `moe_cache_cpu_share`, `moe_cache_host_mib`, `fit`, and the MoE entries of the Placement section (`cpu_moe`, `n_cpu_moe`, `moe_cache_mib`). llama.cpp's fitting then decides, when the model loads, how many layers go to the GPU and which MoE experts stay in system memory. | Same. | Same. |
   | **Balanced** | Removes `parameters.batch` and `ubatch`. | Same. | Same. |
   | **Long prompts** | `parameters.batch: 2048`, `ubatch:2048`. | `parameters.batch: 2048`, `ubatch:1024` (the compute buffer must fit one card). | `parameters.batch: 2048`, `ubatch:512`. |
   | **Default** | Removes `parallel`, `paged_kv`, `paged_preempt`, and what a stream setup wrote. | Same. | Same. |
