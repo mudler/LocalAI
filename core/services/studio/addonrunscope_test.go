@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"sync"
 	"time"
@@ -27,9 +28,12 @@ var _ = Describe("an add-on run of a fenced agent", func() {
 		r      *projRig
 		mu     sync.Mutex
 		policy studio.AddonRunPolicy
+		addons *fakeAddons
 	)
 	BeforeEach(func() {
+		addons = &fakeAddons{tools: map[string][]studio.AddonTool{alice: {addonTool("crm", "find")}}}
 		r = newProjRigWith(func(d *studio.Deps) {
+			d.AddonTools = addons
 			d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				mu.Lock()
 				defer mu.Unlock()
@@ -133,6 +137,34 @@ var _ = Describe("an add-on run of a fenced agent", func() {
 		id, _ := runAll(ag)
 		Expect(r.h.ToolNames(id)).NotTo(ContainElement("read_file"))
 		Expect(r.stat(r.actor(id), "/Other/secret.txt")).NotTo(Succeed())
+	})
+
+	It("calls a reading tool of an agent with a folder without making a chat or folder", func() {
+		const find = "addon__crm__find"
+		ag, err := r.svc.SaveAgentWithFolder(ctx, alice, agents.Agent{Name: "Reader", Model: "m", Addons: []string{"crm"}},
+			&studio.AgentFolderWrite{Path: "/Notes", Mode: agents.FolderRead})
+		Expect(err).NotTo(HaveOccurred())
+		choices, err := r.svc.AddonRunTools(ctx, alice, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		mu.Lock()
+		policy = studio.AddonRunPolicy{AddonID: "notes", AgentID: ag.ID, Acts: choices.Acts, Tools: choices.Tools}
+		mu.Unlock()
+		folders := chatFolders()
+
+		out, failed, err := r.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(failed).To(BeFalse())
+		Expect(out).To(ContainSubstring("result of " + find))
+		// A file tool is not known to only read, so the folder is not reached.
+		_, _, err = r.svc.CallAddonTool(ctx, alice, dlg, ag.ID, "read_file", json.RawMessage(`{"path":"a.txt"}`))
+		Expect(err).To(MatchError(studio.ErrAddonToolWrites))
+		Expect(chats()).To(BeEmpty())
+		Expect(chatFolders()).To(Equal(folders))
+
+		Expect(r.sh.files.Store().Delete(ctx, r.user, r.home+"/Notes")).To(Succeed())
+		_, _, err = r.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
+		Expect(err).To(MatchError(studio.ErrAgentFolderMissing))
+		Expect(addons.calls).To(HaveLen(1))
 	})
 
 	It("still refuses to list an agent whose folder is gone, never giving it the home", func() {
