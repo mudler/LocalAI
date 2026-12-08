@@ -51,6 +51,8 @@ const (
 	ErrTypeUpstream         = "fetch_failed"
 	ErrTypeChatsUnsupported = "chat_switch_unavailable"
 	ErrTypeRateLimited      = "rate_limited"
+	ErrTypeConfirmAddress   = "confirm_address"
+	ErrTypeSecretAgain      = "secret_again"
 )
 
 // ChatSwitch keeps the plugins a chat has switched off (spec 6.6). The chats
@@ -186,6 +188,10 @@ func fail(c echo.Context, err error) error {
 		return apiError(c, http.StatusConflict, ErrTypeNoUpdate, err.Error())
 	case errors.Is(err, plugins.ErrNeedsReenable):
 		return apiError(c, http.StatusConflict, ErrTypeNeedsReenable, err.Error())
+	case errors.Is(err, plugins.ErrConfirmAddress):
+		return apiError(c, http.StatusConflict, ErrTypeConfirmAddress, err.Error())
+	case errors.Is(err, plugins.ErrSecretAgain):
+		return apiError(c, http.StatusConflict, ErrTypeSecretAgain, err.Error())
 	case errors.Is(err, plugins.ErrDigestMismatch), errors.Is(err, content.ErrDigestMismatch):
 		return apiError(c, http.StatusConflict, ErrTypeDigestMismatch, err.Error())
 	case errors.Is(err, store.ErrConflict):

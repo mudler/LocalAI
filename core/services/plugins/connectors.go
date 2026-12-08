@@ -3,9 +3,8 @@ package plugins
 import (
 	"context"
 	"encoding/json"
-	"strings"
+	"slices"
 
-	"github.com/mudler/nib/plugin/claudeplugin"
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/services/plugins/content"
@@ -19,10 +18,20 @@ const GuestRoot = "/workspace/shared-plugins"
 
 // Reasons a remote MCP server of a plugin gets no connector.
 const (
-	// ServerNeedsSettings: the server's address or headers use a userConfig
-	// value or a variable the plugin does not define. The settings form
-	// comes in a later version.
-	ServerNeedsSettings = "needs settings (later version)"
+	// ServerNeedsSettings: the server uses a setting the person has not
+	// given.
+	ServerNeedsSettings = "needs setup"
+	// ServerConfirmAddress: the person has not confirmed the address the
+	// server connects to, for example after an update moved it.
+	ServerConfirmAddress = "the address needs your confirmation"
+	// ServerNeedsEnv: the address or the headers use a variable the plugin
+	// does not define. LocalAI never gives the server's environment.
+	ServerNeedsEnv = "needs a variable that LocalAI does not give"
+	// ServerUnknownSetting: it uses a setting the plugin does not declare.
+	ServerUnknownSetting = "uses a setting the plugin does not declare"
+	// ServerSecretInURL: it puts a secret setting in the address, which is
+	// stored and shown as it is.
+	ServerSecretInURL = "puts a secret setting in its address; LocalAI sends secrets only in headers"
 	// ServerNotSupported: a WebSocket server; connectors have no WebSocket
 	// transport.
 	ServerNotSupported = "WebSocket servers are not supported"
@@ -45,6 +54,12 @@ type RemoteServer struct {
 	Name    string
 	URL     string
 	Headers map[string]string
+	// Revision changes when the person saves settings the server uses, so
+	// that the connector is made again.
+	Revision string
+	// Redact are the secret values the server receives. The connector keeps
+	// them out of errors, logs and tool results.
+	Redact []string
 }
 
 // ConnectorServers returns servers in the form the MCP connectors service
@@ -67,17 +82,12 @@ type SkippedServer struct {
 // PluginRoot returns CLAUDE_PLUGIN_ROOT of the package digest in a chat.
 func PluginRoot(digest string) string { return GuestRoot + "/" + content.DigestHex(digest) }
 
-// RemoteServers returns the MCP servers of a plugin that connectors serve,
-// and the others with the reason they are skipped. ${CLAUDE_PLUGIN_ROOT} and
-// the other plugin variables expand; ${VAR} resolves only against them,
-// never against the server's environment, and ${VAR:-default} takes its
-// default. A server that needs a value nothing gives is skipped.
-func RemoteServers(m Model, digest string) (servers []RemoteServer, skipped []SkippedServer) {
-	vars := claudeplugin.Vars{
-		PluginRoot: PluginRoot(digest),
-		// The process environment never reaches a plugin's configuration.
-		Env: func(string) (string, bool) { return "", false },
-	}
+// RemoteServers returns the MCP servers of a plugin that connectors serve for
+// a person with the settings set, and the others with the reason they are
+// skipped. See planServer for what expands. A server that uses a setting is
+// served only at the origin the person confirmed.
+func RemoteServers(m Model, digest string, set Settings) (servers []RemoteServer, skipped []SkippedServer) {
+	opts := options(m)
 	for _, ref := range m.MCPServers {
 		switch ref.Type {
 		case "http", "sse":
@@ -88,32 +98,27 @@ func RemoteServers(m Model, digest string) (servers []RemoteServer, skipped []Sk
 			skipped = append(skipped, SkippedServer{ref.Name, ServerLocal})
 			continue
 		}
-		srv, missing := claudeplugin.MCPServer{Name: ref.Name, Type: ref.Type, URL: ref.URL, Headers: ref.Headers}.Expand(vars)
-		if len(missing) > 0 || usesUserConfig(srv) {
-			skipped = append(skipped, SkippedServer{ref.Name, ServerNeedsSettings})
+		p := planServer(ref, digest, opts, set)
+		if p.reason == "" && p.uses && set.confirmed[ref.Name] != origin(p.server.URL) {
+			p.reason = ServerConfirmAddress
+		}
+		if p.reason != "" {
+			skipped = append(skipped, SkippedServer{ref.Name, p.reason})
 			continue
 		}
 		if len(servers) >= MaxPluginConnectors {
 			skipped = append(skipped, SkippedServer{ref.Name, ServerOverLimit})
 			continue
 		}
-		servers = append(servers, RemoteServer{Name: ref.Name, URL: srv.URL, Headers: srv.Headers})
+		servers = append(servers, p.server)
 	}
 	return servers, skipped
 }
 
-// usesUserConfig reports a ${user_config.KEY} token that stayed as written:
-// no value was given for it.
-func usesUserConfig(s claudeplugin.MCPServer) bool {
-	if strings.Contains(s.URL, "${user_config.") {
-		return true
-	}
-	for k, v := range s.Headers {
-		if strings.Contains(k, "${") || strings.Contains(v, "${user_config.") {
-			return true
-		}
-	}
-	return false
+// HasRemoteServers reports whether the plugin declares an http or sse server,
+// whatever the settings of a person.
+func (m Model) HasRemoteServers() bool {
+	return slices.ContainsFunc(m.MCPServers, func(r MCPRef) bool { return r.Type == "http" || r.Type == "sse" })
 }
 
 // ConnectorSync keeps the connectors that plugins own. The chats' MCP
@@ -125,10 +130,10 @@ type ConnectorSync interface {
 	// DropPluginConnectors deletes the connectors of an install: those of
 	// principal, or of every user when all is set.
 	DropPluginConnectors(ctx context.Context, principal, installID string, all bool) error
-	// ResyncPluginConnectors makes the connectors of an install match
-	// servers for every user who has them, after the install changed
+	// ResyncPluginConnectors makes the connectors of an install match what
+	// serversFor gives each user who has them, after the install changed
 	// package.
-	ResyncPluginConnectors(ctx context.Context, installID, plugin, digest string, servers []RemoteServer) error
+	ResyncPluginConnectors(ctx context.Context, installID, plugin, digest string, serversFor func(ctx context.Context, principal string) ([]RemoteServer, error)) error
 }
 
 // syncConnectors makes the connectors of an install for one user follow the
@@ -159,7 +164,11 @@ func (s *Service) syncConnectors(ctx context.Context, principal, installID strin
 		xlog.Warn("plugins: read the model of a package", "digest", in.Digest, "error", err)
 		return
 	}
-	servers, _ := RemoteServers(m, in.Digest)
+	servers, err := s.serversFor(ctx, principal, installID, in.Digest, m)
+	if err != nil {
+		xlog.Warn("plugins: read the settings of a plugin", "install", installID, "error", err)
+		return
+	}
 	if err := s.conns.SyncPluginConnectors(ctx, principal, installID, m.Name, in.Digest, servers); err != nil {
 		xlog.Warn("plugins: make the connectors of a plugin", "install", installID, "error", err)
 	}
@@ -193,8 +202,10 @@ func (s *Service) followConnectors(ctx context.Context, installID string, pkg st
 		xlog.Warn("plugins: read the model of a package", "digest", pkg.Digest, "error", err)
 		return
 	}
-	servers, _ := RemoteServers(m, pkg.Digest)
-	if err := s.conns.ResyncPluginConnectors(ctx, installID, m.Name, pkg.Digest, servers); err != nil {
+	serversFor := func(ctx context.Context, principal string) ([]RemoteServer, error) {
+		return s.serversFor(ctx, principal, installID, pkg.Digest, m)
+	}
+	if err := s.conns.ResyncPluginConnectors(ctx, installID, m.Name, pkg.Digest, serversFor); err != nil {
 		xlog.Warn("plugins: update the connectors of an install", "install", installID, "error", err)
 	}
 }

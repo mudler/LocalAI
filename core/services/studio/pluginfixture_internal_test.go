@@ -49,7 +49,8 @@ type pluginFixture struct {
 func newPluginFixture(svc *Service, f *files.Service) *pluginFixture {
 	st, err := store.NewFileStore("")
 	Expect(err).NotTo(HaveOccurred())
-	ps, err := plugins.New(plugins.Options{Store: st, Fetcher: noFetcher{}, Root: files.PluginsPath})
+	ps, err := plugins.New(plugins.Options{Store: st, Fetcher: noFetcher{}, Root: files.PluginsPath,
+		SealKey: func(context.Context) ([]byte, error) { return []byte(strings.Repeat("k", 32)), nil }})
 	Expect(err).NotTo(HaveOccurred())
 	svc.d.Plugins = ps
 	Expect(f.EnsureShared(context.Background())).To(Succeed())

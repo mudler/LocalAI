@@ -294,7 +294,7 @@ var _ = Describe("Catalog, install views and the user state", func() {
 			Expect(s.NeedsReenable).To(BeFalse())
 		})
 
-		It("checks the settings against the plugin and refuses secrets", func() {
+		It("checks the settings against the plugin, and takes no secret without a sealing key", func() {
 			files := pluginFiles(textPlugin, "v1")
 			files[".claude-plugin/plugin.json"] = `{"name":"fmt","userConfig":{"width":{"type":"number","title":"Width","description":"Line width"},"token":{"type":"string","title":"Token","description":"API token","sensitive":true}}}`
 			repo.set(shaB, files)
@@ -309,7 +309,9 @@ var _ = Describe("Catalog, install views and the user state", func() {
 			_, err = svc.SetMyState(ctx, user, id, plugins.SetMyStateRequest{Config: json.RawMessage(`[1]`)})
 			Expect(errors.Is(err, plugins.ErrInvalid)).To(BeTrue())
 			_, err = svc.SetMyState(ctx, user, id, plugins.SetMyStateRequest{Config: json.RawMessage(`{"token": "x"}`)})
-			Expect(errors.Is(err, plugins.ErrUnsupported)).To(BeTrue())
+			Expect(errors.Is(err, plugins.ErrInvalid)).To(BeTrue(), "a secret is never a plain setting")
+			_, err = svc.SetMyState(ctx, user, id, plugins.SetMyStateRequest{Config: json.RawMessage(`{"width": "wide"}`)})
+			Expect(errors.Is(err, plugins.ErrInvalid)).To(BeTrue())
 			_, err = svc.SetMyState(ctx, user, id, plugins.SetMyStateRequest{Secrets: map[string]string{"token": "x"}})
 			Expect(errors.Is(err, plugins.ErrUnsupported)).To(BeTrue())
 			s, err = svc.SetMyState(ctx, user, id, plugins.SetMyStateRequest{Config: json.RawMessage(`null`)})

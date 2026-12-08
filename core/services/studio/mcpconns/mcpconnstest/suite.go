@@ -108,7 +108,7 @@ func Run(newStore NewStore) {
 	It("keeps the plugin that owns a connector and lists the connectors of an install", func() {
 		s := newStore()
 		a := conn("p1", "u1", "fmt:docs")
-		a.PluginInstallID, a.PluginServer, a.PluginDigest = "in-1", "docs", "sha256:abc"
+		a.PluginInstallID, a.PluginServer, a.PluginDigest, a.PluginRevision = "in-1", "docs", "sha256:abc", "r1"
 		Expect(s.Put(ctx, a)).To(Succeed())
 		b := conn("p2", "u2", "fmt:docs")
 		b.PluginInstallID, b.PluginServer = "in-1", "docs"
@@ -118,6 +118,7 @@ func Run(newStore NewStore) {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.PluginInstallID).To(Equal("in-1"))
 		Expect(got.PluginServer).To(Equal("docs"))
+		Expect(got.PluginRevision).To(Equal("r1"))
 		Expect(got.PluginDigest).To(Equal("sha256:abc"))
 		list, err := s.ListPlugin(ctx, "in-1")
 		Expect(err).NotTo(HaveOccurred())
