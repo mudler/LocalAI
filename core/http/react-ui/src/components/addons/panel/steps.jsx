@@ -11,7 +11,7 @@ import { monogram } from '../addonState'
 import ToolPicker from '../page/ToolPicker'
 import { Choice } from '../page/SetupTab'
 import { NEW_CONNECTION } from '../page/ConnectionsSection'
-import { bindingOf, changeWords, list, titleOf } from '../page/words'
+import { bindingOf, changeWords, connectionWords, grantTitle, list, titleOf } from '../page/words'
 
 const editor = (agent) => apiUrl(`/app/agents/${encodeURIComponent(agent)}/edit`)
 
@@ -21,7 +21,6 @@ function Aside({ href, children, icon = 'external-link' }) {
 }
 
 const grantKey = (grant) => grant.replace(/^act\./, '')
-export const grantTitle = (t, grant) => t(`panel.act.${grantKey(grant)}.title`, { defaultValue: grant })
 
 export function AgentStep({ panel, title }) {
   const { t, i18n } = useTranslation('addons')
@@ -160,8 +159,9 @@ export function ChangesStep({ panel, title }) {
       {state.project && <p className="ao-note">{t('panel.projectAgent')}</p>}
       <ul className="ao-changes">
         <Change testId="panel-change-addon" has={options.addon.has} checked={ticks.addon} disabled={panel.busy} onChange={(on) => panel.setTicks({ addon: on })}
-          title={t('panel.addAddon', { name: title })} tag={<Tag>{t('panel.needed')}</Tag>}>
+          title={t('panel.addAddon', { name: title })} tag={<><Tag>{t('panel.needed')}</Tag>{options.addon.widens && widens}</>}>
           <span className="ao-note">{t('panel.addAddonNote')}</span>
+          {options.addon.widens && <span className="ao-note ao-change__reason" data-testid="panel-addon-widens">{t('panel.addAddonWidens', { name: state.name })}</span>}
         </Change>
         {options.skills.map(s => (
           <Change key={s.name} testId={`panel-change-skill-${s.name}`} has={s.has} checked={ticks.skills.includes(s.name)} disabled={panel.busy} onChange={(on) => toggle('skills', s.name, on)} title={t('panel.addSkill', { skill: s.name })}>
@@ -239,6 +239,7 @@ export function ReachStep({ panel }) {
   const set = (id, on, forPurposes = []) => {
     if (!on) panel.setReach({ connections: chosen.filter(c => c.binding !== id) })
     else if (!several) panel.setReach({ connections: [{ binding: id, purposes: [] }] })
+    // Touching a purpose ends "every purpose": what is ticked is what it takes.
     else if (of(id)) panel.setReach({ connections: chosen.map(c => (c.binding === id ? { binding: id, purposes: forPurposes } : c)) })
     else panel.setReach({ connections: [...chosen, { binding: id, purposes: forPurposes }] })
   }
@@ -271,8 +272,8 @@ export function ReachStep({ panel }) {
                     {several && (
                       <span className="ao-panel__purposes">
                         {purposes.map(p => {
-                          const on = Boolean(c) && (c.purposes.length ? c.purposes.includes(p.id) : true)
-                          const rest = (c?.purposes.length ? c.purposes : c ? purposes.map(x => x.id) : []).filter(x => x !== p.id)
+                          const on = Boolean(c) && (c.every || c.purposes.includes(p.id))
+                          const rest = (c?.every ? purposes.map(x => x.id) : c?.purposes || []).filter(x => x !== p.id)
                           return (
                             <label key={p.id} className="dk-choice ao-choice">
                               <input type="checkbox" className="dk-check" checked={on} disabled={panel.busy || full}
@@ -283,7 +284,7 @@ export function ReachStep({ panel }) {
                         })}
                       </span>
                     )}
-                    {several && c && !c.purposes.length && panel.missingPurpose && <span className="ao-note ao-warn-text">{t('panel.choosePurpose')}</span>}
+                    {several && c && !c.every && !c.purposes.length && <span className="ao-note ao-warn-text">{t('panel.choosePurpose')}</span>}
                     {note && <span className="ao-note ao-warn-text">{t(`delegation.note.${note}`)}</span>}
                   </div>
                 </li>
@@ -292,7 +293,7 @@ export function ReachStep({ panel }) {
           </ul>
           <div className="ao-panel__row">
             <Aside href={apiUrl(NEW_CONNECTION)} icon="plus">{t('setup.connection.new')}</Aside>
-            <Button size="sm" variant="ghost" icon="refresh" disabled={panel.busy} onClick={() => panel.again()} data-testid="panel-connections-reload">{t('panel.checkAgain')}</Button>
+            <Button size="sm" variant="ghost" icon="refresh" disabled={panel.busy} onClick={panel.reloadConnections} data-testid="panel-connections-reload">{t('panel.checkAgain')}</Button>
           </div>
         </section>
       )}
@@ -363,7 +364,7 @@ export function ReviewStep({ panel, app, title }) {
   const stops = asks.run && asks.agent && missingAddonGrant(tools.ticked, tools.read.tools, held)
   const mayAllow = refused.some(a => a.grant === 'act.addons')
   const purposes = view.purposes || []
-  const uncovered = purposes.filter(p => !reach.connections.some(c => !c.purposes.length || c.purposes.includes(p.id)))
+  const uncovered = purposes.filter(p => !reach.connections.some(c => c.every || c.purposes.includes(p.id)))
   const nameOf = (id) => bindingName(bindingOf(view, id)) || t('setup.connection.gone')
   const lost = purposes.length ? uncovered.map(p => keyWords(p, 'title', language)) : []
   const go = (id) => (steps.includes(id) ? () => panel.setStep(id) : undefined)
@@ -405,7 +406,7 @@ export function ReviewStep({ panel, app, title }) {
         <Block label={t('panel.reviewReach')} onChange={go('reach')} testId="panel-review-reach">
           {reach.connections.map(c => (
             <Line key={c.binding} icon="send">{purposes.length
-              ? t('rail.route', { purposes: c.purposes.length ? list(c.purposes.map(p => titleOf(purposes, p, language)), language) : t('connections.everything'), name: nameOf(c.binding) })
+              ? t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c.binding) })
               : nameOf(c.binding)}</Line>
           ))}
           {asks.connection && reach.connections.length === 0 && <Line icon="minus">{t('setup.connection.notChosen')}</Line>}

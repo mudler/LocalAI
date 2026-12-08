@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "No agent for {{role}}",
         "text": "The add-on says it needs one. Choose an agent for this role."
+      },
+      "bindingRetired": {
+        "title": "{{name}} takes nothing any more",
+        "text": "The add-on no longer sends what you chose it for. Edit the connection and choose again, or remove it."
       }
     },
     "agentFor": "Agent for {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Needed",
     "roleOptional": "Optional",
     "chooseFor": "Choose an agent for {{role}}",
-    "chooseAgent": "Choose an agent"
+    "chooseAgent": "Choose an agent",
+    "changedElsewhere": "Your setup changed elsewhere while this page was open. Nothing was saved. Check it and save again."
   },
   "rail": {
     "title": "What it may do for you",
@@ -1821,7 +1826,8 @@
     "whatFor": "What is it for?",
     "fromAddon": "The names and descriptions above come from the add-on.",
     "inbox": "Fall back to LocalAI notifications",
-    "inboxNote": "A message that no connection can take goes to your LocalAI notifications."
+    "inboxNote": "A message that no connection can take goes to your LocalAI notifications.",
+    "nothing": "Nothing: choose again"
   },
   "panel": {
     "open": "Set up with an agent",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} change applied. You can change this any time on the page of the add-on.",
     "doneNote_other": "{{count}} changes applied. You can change this any time on the page of the add-on.",
     "addonTold": "The add-on is told that your setup changed. It reads only what you granted.",
-    "drawnByDone": "Drawn by LocalAI."
+    "drawnByDone": "Drawn by LocalAI.",
+    "addAddonWidens": "{{name}} may already use add-on actions on its own. With the add-on it can use this one's actions while nobody watches, so it starts off."
   }
 }

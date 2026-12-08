@@ -25,16 +25,18 @@ export function keyWords(key, field, language = '') {
   return by[language] || by[String(language).split('-')[0]] || key?.[field] || ''
 }
 
-// The connections of what the server holds, the first one first. No purpose
-// means every purpose.
+// The connections of what the server holds, the first one first. A stored
+// connection without purposes takes every one (`every`), unless the add-on
+// dropped all those it had (retired): then it takes nothing. In a draft, a
+// connection with neither is one the person still has to say the use of.
 export function storedConnections(view) {
   const list = Array.isArray(view?.connections) && view.connections.length
     ? view.connections
     : view?.binding ? [{ binding: view.binding, purposes: [] }] : []
-  return list.map(c => ({ binding: c.binding, purposes: [...(c.purposes || [])] }))
+  return list.map(c => ({ binding: c.binding, purposes: [...(c.purposes || [])], ...(!c.purposes?.length && !c.retired ? { every: true } : {}) }))
 }
 
-const connectionKey = (c) => `${c.binding}:${[...(c.purposes || [])].sort().join(',')}`
+const connectionKey = (c) => `${c.binding}:${c.every ? '*' : [...(c.purposes || [])].sort().join(',')}`
 export const sameConnections = (a, b) => a.length === b.length && a.every((c, i) => connectionKey(c) === connectionKey(b[i]))
 
 // The draft of what the server holds: one row per kept agent with its tools
@@ -76,7 +78,7 @@ export function draftChanges(view, draft, choices) {
   for (const c of draft.connections) {
     const old = was.connections.find(x => x.binding === c.binding)
     if (!old) out.push({ kind: 'binding', value: c.binding, purposes: c.purposes })
-    else if (connectionKey(old) !== connectionKey(c)) out.push({ kind: 'purposes', value: c.binding, purposes: c.purposes })
+    else if (connectionKey(old) !== connectionKey(c)) out.push({ kind: 'purposes', value: c.binding, purposes: c.purposes, every: Boolean(c.every) })
   }
   for (const old of was.connections) {
     if (!draft.connections.some(c => c.binding === old.binding)) out.push({ kind: 'noBinding', value: old.binding })
@@ -97,7 +99,7 @@ export function connectionsCall(view, connections) {
   const binding = connections[0]?.binding || ''
   const declared = (view?.purposes || []).map(p => p.id)
   if (!declared.length || !connections.length || sameConnections(connections, storedConnections(view))) return { binding }
-  return { binding, connections: connections.map(c => ({ binding: c.binding, purposes: c.purposes.length ? c.purposes : declared })) }
+  return { binding, connections: connections.map(c => ({ binding: c.binding, purposes: c.every ? declared : c.purposes })) }
 }
 
 // draftCall is the delegation call of a draft. The hashes and grants are those
@@ -114,6 +116,9 @@ export function draftCall(addonId, view, draft, choices, asks) {
     })),
   }
 }
+
+// Whether a connection of the draft still lacks what it is for.
+export const lacksPurpose = (view, connections) => Boolean(view?.purposes?.length) && connections.some(c => !c.every && !c.purposes.length)
 
 // A role is on one agent at most: giving it to `agent` takes it from the
 // others. A row that is left with no role it was only there for goes.
@@ -188,6 +193,7 @@ export function attentionItems(view, choices, asks) {
     if (!b) out.push({ kind: 'bindingGone', id: c.binding })
     else if (!b.enabled) out.push({ kind: 'bindingOff', name: bindingName(b), id: c.binding })
     else if (!b.notifyChat) out.push({ kind: 'bindingNoChat', name: bindingName(b), id: c.binding })
+    if (b && view.purposes?.length && !c.every && !c.purposes.length) out.push({ kind: 'bindingRetired', name: bindingName(b), id: c.binding })
   }
   return out
 }
@@ -204,6 +210,16 @@ export function choiceSignature(view) {
     (view?.delegatedAgents || []).map(a => [a.agent, [...(a.agentTools || [])].sort(), [...(a.roles || [])].sort()]),
     storedConnections(view).map(connectionKey),
   ])
+}
+
+// What the person chose, whatever an agent did since: a ticked tool that
+// changed is still ticked. A save compares it with what its page showed, so a
+// choice narrowed in another window is not put back by this one.
+export function chosenSignature(view) {
+  return choiceSignature({
+    ...view,
+    delegatedAgents: (view?.delegatedAgents || []).map(a => ({ ...a, agentTools: [...new Set([...(a.agentTools || []), ...(a.toolsChanged || [])])] })),
+  })
 }
 
 // undoCall is the delegation call that puts back what the person had before a
@@ -227,7 +243,7 @@ export function undoCall(addonId, before, choices, after = null) {
   if (changed && was.some(c => !c.purposes.length)) return null
   const roles = (before.roles || []).length > 0
   return {
-    op: 'set', addonId, binding: was[0]?.binding || '', ...(changed ? { connections: was } : {}), model: before.model || '',
+    op: 'set', addonId, binding: was[0]?.binding || '', ...(changed ? { connections: was.map(c => ({ binding: c.binding, purposes: c.purposes })) } : {}), model: before.model || '',
     showToolNames: Boolean(before.toolNamesShown), toolCalls: Boolean(before.toolCalls), conversations: Boolean(before.conversations), inbox: Boolean(before.inbox),
     agents: kept.map(a => ({
       agent: a.agent, agentTools: allowedTools(choices[a.agent].tools, a.agentTools), toolChoices: choices[a.agent].tools, toolActs: choices[a.agent].acts,

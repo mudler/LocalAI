@@ -175,8 +175,9 @@ export function SetupError({ setup }) {
   if (!error) return null
   const words = error.kind === 'ownSession' ? t('delegation.ownSession')
     : error.kind === 'undoGone' ? t('setup.undoGone')
+    : error.kind === 'elsewhere' ? t('setup.changedElsewhere')
       : error.message || t(error.kind === 'load' ? 'delegation.loadFailed' : 'delegation.saveFailed')
-  return <Callout tone={error.kind === 'ownSession' || error.kind === 'undoGone' ? 'warn' : 'error'} role="alert" testId="delegation-error">{words}</Callout>
+  return <Callout tone={['ownSession', 'undoGone', 'elsewhere'].includes(error.kind) ? 'warn' : 'error'} role="alert" testId="delegation-error">{words}</Callout>
 }
 
 function ModelSection({ setup, models }) {

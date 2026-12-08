@@ -3,7 +3,7 @@ import { apiUrl } from '../../../utils/basePath'
 import { modelsApi } from '../../../utils/api'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
-import { agentName, assignRole, choiceSignature, draftCall, draftChanges, draftOf, keptAgents, needsConfirm, undoCall } from '../../../addons/delegationModel'
+import { agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall } from '../../../addons/delegationModel'
 
 export async function sendDelegation(call) {
   const r = delegationRequest(call)
@@ -179,6 +179,13 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       // an Undo goes back to this and to nothing older.
       let before = null
       try { before = await sendDelegation({ op: 'get', addonId }) } catch { before = null }
+      // Changed elsewhere since this page read it: this draft is not saved over
+      // it. The page shows what is there now.
+      if (before && chosenSignature(before) !== chosenSignature(names)) {
+        await take(before)
+        setError({ kind: 'elsewhere' })
+        return
+      }
       const after = await sendDelegation(call)
       const undo = before ? undoCall(addonId, before, choices, after) : null
       await take(after)
@@ -250,7 +257,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   const tooMany = Boolean(view) && !severalAllowed && picks.length > 1
   // Every chosen agent's tools have to be read before a save, and an agent
   // that cannot be read can only be saved as it was stored.
-  const blocked = picks.some(r => !choices[r.agent] || (choices[r.agent].unavailable && !stored(r.agent))) || tooMany
+  const blocked = picks.some(r => !choices[r.agent] || (choices[r.agent].unavailable && !stored(r.agent))) || tooMany || lacksPurpose(view, draft.connections)
   const changes = draftChanges(view, draft, choices)
   const confirm = Boolean(view) && (needsConfirm(view, asks) || stale !== null)
 

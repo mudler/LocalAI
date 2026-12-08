@@ -153,6 +153,37 @@ test.describe('The setup panel', () => {
     expect(writes(state, 'delegation')[0].body.delegatedAgents[0].agentTools).toContain('addon__planner__add_task')
   })
 
+  test('keeps the choices when the connections are checked again, and a purpose stays unticked', async ({ page }) => {
+    await openPanel(page, { stored: { agents: [{ agent: 'ag1', agentTools: [], roles: ['planner'] }], connections: [{ binding: 'b1', purposes: [] }] } })
+    // The panel opens at the empty role; the same agent can take it.
+    await pick(page, 'ag1')
+    await next(page)
+    await next(page)
+    await expect(page.getByTestId('tool-count')).toBeVisible()
+    await next(page)
+    // A connection for every purpose shows each ticked; unticking them one by
+    // one ends with none, not with every one again.
+    await page.getByTestId('panel-purpose-b1-questions').uncheck()
+    await page.getByTestId('panel-purpose-b1-results').uncheck()
+    await expect(page.getByTestId('panel-purpose-b1-questions')).not.toBeChecked()
+    await expect(page.getByTestId('panel-next')).toBeDisabled()
+    await page.getByTestId('panel-inbox').click()
+    await page.getByTestId('panel-connections-reload').click()
+    await expect(page.getByTestId('panel-inbox')).toBeChecked()
+    await expect(page.getByTestId('panel-purpose-b1-questions')).not.toBeChecked()
+  })
+
+  test('warns that adding the add-on widens an agent that already acts on its own', async ({ page }) => {
+    const state = await mockPlanner(page)
+    state.agents.ag1.has.acts = ['act.addons']
+    await page.goto('/app/addons/planner?tab=setup')
+    await page.getByTestId('setup-with-agent').first().click()
+    await pick(page, 'ag1')
+    await next(page)
+    await expect(page.getByTestId('panel-change-addon').getByRole('checkbox')).not.toBeChecked()
+    await expect(page.getByTestId('panel-addon-widens')).toBeVisible()
+  })
+
   test('asks before a save confirms what another agent may now do', async ({ page }) => {
     const stored = { agents: [{ agent: 'ag2', agentTools: [], roles: ['checker'], reconfirm: true }], connections: [] }
     await openPanel(page, { stored })
@@ -237,6 +268,18 @@ test.describe('Roles and connections of Your setup', () => {
     expect(body.delegatedAgents.map(a => [a.agent, a.roles])).toEqual([['ag1', ['planner']], ['ag2', ['checker']]])
     // The connections were not touched, so they are left out and kept.
     expect(body.connections).toBeUndefined()
+  })
+
+  test('does not save over a choice that another window changed', async ({ page }) => {
+    const state = await mockPlanner(page, { stored: { ...stored, conversations: true } })
+    await page.goto('/app/addons/planner?tab=setup')
+    await page.getByTestId('delegation-inbox').click()
+    await expect(page.getByTestId('delegation-savebar')).toBeVisible()
+    state.delegation.conversations = false
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-error')).toContainText('changed elsewhere')
+    await expect(page.getByTestId('delegation-conversations')).not.toBeChecked()
+    expect(state.writes).toEqual([])
   })
 
   test('adds, edits and removes connections with what each is for', async ({ page }) => {

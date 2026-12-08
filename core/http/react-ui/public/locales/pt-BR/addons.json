@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "Nenhum agente para {{role}}",
         "text": "O complemento diz que precisa de um. Escolha um agente para esta função."
+      },
+      "bindingRetired": {
+        "title": "{{name}} não recebe mais nada",
+        "text": "O complemento não envia mais aquilo para o qual você a escolheu. Edite a conexão e escolha de novo, ou remova-a."
       }
     },
     "agentFor": "Agente para {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Necessário",
     "roleOptional": "Opcional",
     "chooseFor": "Escolha um agente para {{role}}",
-    "chooseAgent": "Escolher um agente"
+    "chooseAgent": "Escolher um agente",
+    "changedElsewhere": "Sua configuração mudou em outro lugar enquanto esta página estava aberta. Nada foi salvo. Confira e salve de novo."
   },
   "rail": {
     "title": "O que ele pode fazer por você",
@@ -1821,7 +1826,8 @@
     "whatFor": "Para que ela serve?",
     "fromAddon": "Os nomes e descrições acima vêm do complemento.",
     "inbox": "Recorrer às notificações do LocalAI",
-    "inboxNote": "Uma mensagem que nenhuma conexão possa receber vai para suas notificações do LocalAI."
+    "inboxNote": "Uma mensagem que nenhuma conexão possa receber vai para suas notificações do LocalAI.",
+    "nothing": "Nada: escolha de novo"
   },
   "panel": {
     "open": "Configurar com um agente",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} alteração aplicada. Você pode mudar isso a qualquer momento na página do complemento.",
     "doneNote_other": "{{count}} alterações aplicadas. Você pode mudar isso a qualquer momento na página do complemento.",
     "addonTold": "O complemento é avisado de que sua configuração mudou. Ele lê apenas o que você concedeu.",
-    "drawnByDone": "Desenhado pelo LocalAI."
+    "drawnByDone": "Desenhado pelo LocalAI.",
+    "addAddonWidens": "{{name}} já pode usar ações de complementos por conta própria. Com o complemento, poderá usar as ações dele sem ninguém olhando, por isso começa desmarcado."
   }
 }

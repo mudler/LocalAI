@@ -511,6 +511,12 @@ var _ = Describe("the delegation routes", func() {
 		// chooses again.
 		_, refusal := checkConnections(keptConnections(stored, []string{"results"}), []string{"results"}, []DelegationBindingOption{{ID: "mine"}, {ID: "phone"}})
 		Expect(refusal).NotTo(BeEmpty())
+		// The answer says that the first lost what it was for, so a page does
+		// not read it as one for every purpose.
+		var d delegations.Delegation
+		d.Binding, d.More = "mine", &delegations.MoreAgents{At: d.UpdatedAt.UnixMicro(), Connections: stored}
+		Expect(connectionViews(d, []string{"results"})[0].Retired).To(BeTrue())
+		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
 		// Without purposes the add-on sends to the first only.
 		Expect(keptConnections(stored, nil)).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
 	})

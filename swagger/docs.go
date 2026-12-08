@@ -27906,6 +27906,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "retired": {
+                    "description": "Retired is true in an answer when every purpose of the connection was\ndropped by the add-on: it takes nothing until the person chooses again.\nWithout it, a connection without purposes takes every one.",
+                    "type": "boolean"
                 }
             }
         },

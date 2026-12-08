@@ -71,7 +71,12 @@ export async function mockPlanner(page, options = {}) {
       agents: Object.values(state.agents).map(a => ({ id: a.id, name: a.name })),
       agent: first, toolChoices: toolsOf(first, query), toolActs: actsOf(first, query),
       toolCalls: Boolean(d?.toolCalls), conversations: Boolean(d?.conversations), inbox: Boolean(d?.inbox), toolNamesShown: Boolean(d),
-      delegatedAgents: kept.map(a => ({ ...a, toolsChanged: [], reconfirm: Boolean(a.reconfirm) })),
+      // As the server: a ticked tool the agent no longer has is listed as
+      // changed, not as ticked.
+      delegatedAgents: kept.map(a => {
+        const has = toolsOf(a.agent).map(x => x.name)
+        return { ...a, agentTools: a.agentTools.filter(n => has.includes(n)), toolsChanged: a.agentTools.filter(n => !has.includes(n)), reconfirm: Boolean(a.reconfirm) }
+      }),
     }
   }
 

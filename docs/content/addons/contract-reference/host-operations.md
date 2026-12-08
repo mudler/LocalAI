@@ -697,7 +697,9 @@ takes `purpose`:
 the first one first, with only the purposes the add-on still declares (an
 empty list is every purpose). A connection, other than the first, whose
 purposes a new version no longer declares takes no message and is not
-listed. `DelegationView.SupportsPurposes` in the Go SDK
+listed. The person's own view (`GET /api/addons/{id}/delegation`) marks a
+first connection in that state `retired`, and their page asks them to choose
+again. `DelegationView.SupportsPurposes` in the Go SDK
 is true on a host that sends the list; only then send `purpose` or
 `agentRole`, because an older host refuses them. Go SDK: `hostclient.Notify`
 and `hostclient.RunAgent` with `AgentRunRequest.AgentRole`.

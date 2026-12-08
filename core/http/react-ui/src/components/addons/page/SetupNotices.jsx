@@ -19,7 +19,7 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
       : item.kind === 'reconfirm' ? { label: t('card.review'), onClick: () => onTools(item.agent) }
         : item.kind === 'noGrant' || item.kind === 'unreadable' ? { label: t('setup.openAgent'), to: `/app/agents/${encodeURIComponent(item.agent)}/edit` }
           : item.kind === 'bindingOff' || item.kind === 'bindingNoChat' ? { label: t('setup.connection.open'), to: '/app/chats/connectors' }
-            : { label: t('card.review'), onClick: () => onSection(item.kind === 'bindingGone' ? 'connections' : 'agents') }
+            : { label: t('card.review'), onClick: () => onSection(item.kind === 'bindingGone' || item.kind === 'bindingRetired' ? 'connections' : 'agents') }
     return {
       key: `${item.kind}:${item.agent || item.role || item.id || ''}`,
       kind: item.kind,

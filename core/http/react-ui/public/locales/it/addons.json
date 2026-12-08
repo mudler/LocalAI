@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "Nessun agente per {{role}}",
         "text": "Il componente aggiuntivo dice che gliene serve uno. Scegli un agente per questo ruolo."
+      },
+      "bindingRetired": {
+        "title": "{{name}} non riceve più nulla",
+        "text": "Il componente aggiuntivo non invia più ciò per cui l'avevi scelta. Modifica la connessione e scegli di nuovo, oppure rimuovila."
       }
     },
     "agentFor": "Agente per {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Necessario",
     "roleOptional": "Facoltativo",
     "chooseFor": "Scegli un agente per {{role}}",
-    "chooseAgent": "Scegli un agente"
+    "chooseAgent": "Scegli un agente",
+    "changedElsewhere": "La tua configurazione è cambiata altrove mentre questa pagina era aperta. Non è stato salvato nulla. Controllala e salva di nuovo."
   },
   "rail": {
     "title": "Cosa può fare per te",
@@ -1821,7 +1826,8 @@
     "whatFor": "A cosa serve?",
     "fromAddon": "I nomi e le descrizioni qui sopra provengono dal componente aggiuntivo.",
     "inbox": "Ripiega sulle notifiche di LocalAI",
-    "inboxNote": "Un messaggio che nessuna connessione può ricevere finisce nelle tue notifiche di LocalAI."
+    "inboxNote": "Un messaggio che nessuna connessione può ricevere finisce nelle tue notifiche di LocalAI.",
+    "nothing": "Niente: scegli di nuovo"
   },
   "panel": {
     "open": "Configura con un agente",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} modifica applicata. Puoi cambiarlo in qualsiasi momento nella pagina del componente aggiuntivo.",
     "doneNote_other": "{{count}} modifiche applicate. Puoi cambiarlo in qualsiasi momento nella pagina del componente aggiuntivo.",
     "addonTold": "Il componente aggiuntivo viene informato che la configurazione è cambiata. Legge solo ciò che hai concesso.",
-    "drawnByDone": "Disegnato da LocalAI."
+    "drawnByDone": "Disegnato da LocalAI.",
+    "addAddonWidens": "{{name}} può già usare da solo le azioni dei componenti aggiuntivi. Con questo componente potrà usarne le azioni mentre nessuno guarda, quindi parte disattivato."
   }
 }

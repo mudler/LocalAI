@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "{{role}} için ajan yok",
         "text": "Eklenti bir ajana ihtiyacı olduğunu söylüyor. Bu rol için bir ajan seçin."
+      },
+      "bindingRetired": {
+        "title": "{{name}} artık hiçbir şey almıyor",
+        "text": "Eklenti, bu bağlantıyı seçtiğiniz şeyleri artık göndermiyor. Bağlantıyı düzenleyip yeniden seçin ya da kaldırın."
       }
     },
     "agentFor": "{{role}} için ajan",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Gerekli",
     "roleOptional": "İsteğe bağlı",
     "chooseFor": "{{role}} için bir ajan seçin",
-    "chooseAgent": "Bir ajan seçin"
+    "chooseAgent": "Bir ajan seçin",
+    "changedElsewhere": "Bu sayfa açıkken kurulumunuz başka bir yerde değişti. Hiçbir şey kaydedilmedi. Kontrol edip yeniden kaydedin."
   },
   "rail": {
     "title": "Sizin için neler yapabilir",
@@ -1821,7 +1826,8 @@
     "whatFor": "Ne için kullanılacak?",
     "fromAddon": "Yukarıdaki adlar ve açıklamalar eklentiden gelir.",
     "inbox": "Yedek olarak LocalAI bildirimlerini kullan",
-    "inboxNote": "Hiçbir bağlantının alamadığı bir mesaj LocalAI bildirimlerinize gider."
+    "inboxNote": "Hiçbir bağlantının alamadığı bir mesaj LocalAI bildirimlerinize gider.",
+    "nothing": "Hiçbir şey: yeniden seçin"
   },
   "panel": {
     "open": "Bir ajanla kur",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} değişiklik uygulandı. Bunu istediğiniz zaman eklentinin sayfasından değiştirebilirsiniz.",
     "doneNote_other": "{{count}} değişiklik uygulandı. Bunu istediğiniz zaman eklentinin sayfasından değiştirebilirsiniz.",
     "addonTold": "Eklentiye kurulumunuzun değiştiği bildirilir. Yalnızca izin verdiklerinizi okur.",
-    "drawnByDone": "LocalAI tarafından çizildi."
+    "drawnByDone": "LocalAI tarafından çizildi.",
+    "addAddonWidens": "{{name}} eklenti eylemlerini zaten kendi başına kullanabiliyor. Eklentiyle birlikte, kimse izlemezken bunun eylemlerini de kullanabilir; bu yüzden işaretsiz başlar."
   }
 }

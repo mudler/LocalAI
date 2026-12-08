@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiUrl } from '../../../utils/basePath'
 import { chatAgentsApi, modelsApi } from '../../../utils/api'
 import { agentSetupRequest, asksFor, unchangedTools } from '../../../addons/delegationCalls'
-import { agentName, choiceSignature, draftCall, draftChanges, draftOf, keptAgents, needsConfirm, undoCall } from '../../../addons/delegationModel'
+import { agentName, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall } from '../../../addons/delegationModel'
 import { agentChanges, agentDifference, changeOptions, confirmsOthers, initialTicks, panelDraft, previewChanges, stepsFor, toolTicks, undoChanges } from '../../../addons/setupFlow'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { isSharedWithMe } from '../../../utils/agentShare'
@@ -57,6 +57,9 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
   const [problem, setProblem] = useState(null)
   const [done, setDone] = useState(null)
   const [undone, setUndone] = useState(null)
+  // What each agent was given and not yet taken back, also by an apply whose
+  // save failed: one Undo covers them all.
+  const given = useRef({})
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
 
@@ -130,7 +133,7 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
   const stored = view ? keptAgents(view).find(a => a.agent === agent) || null : null
   const options = useMemo(() => (data?.setup && state ? changeOptions(data.setup, state, language) : null), [data, state, language])
   const edit = (agent && edits[agent]) || null
-  const ticks = options ? edit?.ticks || initialTicks(options) : null
+  const ticks = options ? edit?.ticks || initialTicks(options, Boolean(stored)) : null
   const text = options?.instructions ? edit?.text ?? options.instructions.text : ''
   const changes = options ? agentChanges(addonId, options, ticks, text) : []
   const setTicks = (patch) => { setProblem(null); setEdits(e => ({ ...e, [agent]: { text: e[agent]?.text, ticks: { ...ticks, ...patch } } })) }
@@ -151,7 +154,8 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
         if (!current) return
         const got = toolsOf(v)
         setTools(t => {
-          const was = t && t.agent === agent && t.read ? t : null
+          // A list that could not be read is no earlier choice.
+          const was = t && t.agent === agent && t.read && !t.read.unavailable ? t : null
           const ticked = got.unavailable ? [] : toolTicks({ before: was?.read.tools, ticked: was?.ticked || [], after: got.tools, stored, seen: was?.seen || [] })
           // A ticked tool that is no longer the same is off, and marked.
           const same = was ? unchangedTools(was.read.tools, got.tools) : null
@@ -174,8 +178,7 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
   const others = planned ? confirmsOthers(view, planned.draft, agent) : []
   const count = changes.length + delegationChanges.length
   const confirmOnly = Boolean(view && planned && count === 0 && (needsConfirm(view, asks) || stored?.reconfirm))
-  const missingPurpose = Boolean(view?.purposes?.length) && (reach?.connections || []).some(c => !c.purposes.length)
-    && JSON.stringify(reach.connections) !== JSON.stringify(reachOf(view).connections)
+  const missingPurpose = lacksPurpose(view, reach?.connections || [])
   const canApply = Boolean(planned) && !busy && (count > 0 || confirmOnly) && !missingPurpose
     && (others.length === 0 || confirmed) && (!asks.agent || Boolean(agent)) && !tools?.loading
 
@@ -214,9 +217,11 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
       // The stored choice must still be the one the person looked at: another
       // window may have changed it.
       const now = await sendDelegation({ op: 'get', addonId })
-      if (choiceSignature(now) !== choiceSignature(before)) {
+      if (chosenSignature(now) !== chosenSignature(before)) {
         const next = await read()
-        setData(next); setReach(reachOf(next.view)); setConfirmed(false)
+        // The ticks start again from what is stored now, so that nothing the
+        // person narrowed elsewhere comes back by itself.
+        setData(next); setReach(reachOf(next.view)); setTools(null); setToolsAttempt(n => n + 1); setConfirmed(false)
         setProblem({ kind: 'setupChanged' })
         return
       }
@@ -236,26 +241,37 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
           return
         }
       }
+      if (result) {
+        const had = given.current[agent]?.changes || []
+        const applied = given.current[agent]?.applied || []
+        given.current[agent] = { name: state.name, revision: result.undo.revision, changes: [...had, ...undoChanges(result)], applied: [...applied, ...result.applied] }
+      }
+      const undoes = { ...given.current }
+      const applied = Object.values(undoes).flatMap(g => g.applied)
       let after
       try {
         after = await sendDelegation(call)
       } catch (e) {
-        const next = await read()
-        setData(next); setToolsAttempt(n => n + 1); setConfirmed(false)
-        if (result) {
-          setDone({ partial: true, message: e.message, stale: e.type === 'choice_changed', agent, name: state.name, changes, result, before, beforeChoices })
+        // Say what was applied before anything else can fail.
+        if (applied.length) {
+          setDone({ partial: true, message: e.message, stale: e.type === 'choice_changed', name: Object.values(undoes).map(g => g.name).join(', '), applied, undoes })
           onApplied?.()
         } else if (e.type === 'choice_changed') {
           setProblem({ kind: 'toolsChanged' }); setStep(steps.includes('tools') ? 'tools' : 'review')
         } else {
           setProblem({ kind: e.status === 403 ? 'ownSession' : 'save', message: e.message })
         }
+        setConfirmed(false)
+        try {
+          const next = await read()
+          if (live.current) { setData(next); setToolsAttempt(n => n + 1) }
+        } catch { /* what the panel shows stands; Review again reads anew */ }
         return
       }
       setUndone(null)
       setDone({
-        partial: false, agent, name: agent ? state?.name || agentName(after, agent) : '', role, count: Math.max(count, 1),
-        result, before, beforeChoices, after, signature: choiceSignature(after),
+        partial: false, agent, name: agent ? state?.name || agentName(after, agent) : '', role, count: Math.max(applied.length + delegationChanges.length, 1),
+        applied, undoes, before, beforeChoices, after, signature: choiceSignature(after),
       })
       onApplied?.()
     } catch (e) {
@@ -265,35 +281,43 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     }
   }
 
-  // Undo takes back from the agent what was added, then puts the earlier
+  // Undo takes back from the agents what was added, then puts the earlier
   // choice back, exactly or not at all. It never allows more than the person
   // had before Apply.
   const undo = async () => {
     setBusy(true); setProblem(null)
     const left = []
     try {
-      const back = undoChanges(done.result)
-      if (back.length) {
+      // Whether the setup is still the one Apply saved is asked before the
+      // agents are touched: taking a tool from an agent changes how it reads.
+      let restore = !done.partial
+      if (restore) {
         try {
-          await sendSetup({ op: 'apply', addonId, agent: done.agent, revision: done.result.undo.revision, changes: back })
+          const now = await sendDelegation({ op: 'get', addonId })
+          if (choiceSignature(now) !== done.signature) { restore = false; left.push('setupChanged') }
+        } catch {
+          restore = false; left.push('setup')
+        }
+      }
+      for (const [id, g] of Object.entries(done.undoes)) {
+        if (!g.changes.length) continue
+        try {
+          await sendSetup({ op: 'apply', addonId, agent: id, revision: g.revision, changes: g.changes })
+          delete given.current[id]
         } catch (e) {
           left.push(e.type === 'agent_changed' ? 'agentChanged' : 'agent')
         }
       }
-      if (!done.partial) {
+      if (restore) {
         try {
-          const now = await sendDelegation({ op: 'get', addonId })
-          if (choiceSignature(now) !== done.signature) left.push('setupChanged')
-          else {
-            const call = undoCall(addonId, done.before, done.beforeChoices, done.after)
-            if (!call) left.push('setup')
-            else await sendDelegation(call)
-          }
+          const call = undoCall(addonId, done.before, done.beforeChoices, done.after)
+          if (!call) left.push('setup')
+          else await sendDelegation(call)
         } catch {
           left.push('setup')
         }
       }
-      setUndone({ left })
+      setUndone({ left: [...new Set(left)] })
       onApplied?.()
     } finally {
       if (live.current) setBusy(false)
@@ -313,18 +337,34 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     }
   }
 
-  // Starts over from what is stored now: for another role, or after a save
-  // that did not go through.
+  // After a setup, the next role starts over from what is stored. Without a
+  // role (a save that did not go through) the person's choices stay.
   const again = (nextRole = '') => {
     setDone(null); setUndone(null); setProblem(null); setConfirmed(false)
-    const roles = view?.roles || []
-    if (nextRole && roles.some(r => r.id === nextRole)) {
-      setRole(nextRole); setAgent('')
+    const next = nextRole && (view?.roles || []).some(r => r.id === nextRole)
+    if (next) {
+      given.current = {}
+      setRole(nextRole); setAgent(''); setEdits({}); setTools(null)
       setStep(steps[0])
     } else {
       setStep('review')
     }
-    read().then(next => { if (live.current) { setData(next); setReach(reachOf(next.view)); setToolsAttempt(n => n + 1) } }).catch(e => setLoadError(e))
+    read().then(fresh => {
+      if (!live.current) return
+      setData(fresh)
+      if (next) setReach(reachOf(fresh.view))
+      setToolsAttempt(n => n + 1)
+    }).catch(e => setLoadError(e))
+  }
+
+  // Reads the connections again, for one made in another tab. The choices stay.
+  const reloadConnections = async () => {
+    try {
+      const now = await sendDelegation({ op: 'get', addonId })
+      if (live.current) setData(d => ({ ...d, view: { ...d.view, bindings: now.bindings } }))
+    } catch (e) {
+      setProblem({ kind: 'save', message: e.message })
+    }
   }
 
   return {
@@ -334,6 +374,6 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     tools, toolsReady, setTicked: (ticked) => { setProblem(null); setTools(t => ({ ...t, ticked })) }, retryTools: () => setToolsAttempt(n => n + 1),
     reach, setReach: (patch) => { setProblem(null); setReach(r => ({ ...r, ...patch })) },
     planned, delegationChanges, others, confirmed, setConfirmed, count, confirmOnly, missingPurpose, canApply,
-    busy, problem, done, undone, apply, undo, stop, again,
+    busy, problem, done, undone, apply, undo, stop, again, reloadConnections,
   }
 }

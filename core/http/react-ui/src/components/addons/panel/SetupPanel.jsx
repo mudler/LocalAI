@@ -6,9 +6,9 @@ import SideSheet from '../../SideSheet'
 import { Button, Callout, LoadError, SkeletonRows, Tag } from '../../ui'
 import { emptyRoles, keptAgents, keyWords, tickCounts, toolFacts } from '../../../addons/delegationModel'
 import { localizedText } from '../addonState'
-import { list } from '../page/words'
+import { grantTitle, list } from '../page/words'
 import { useSetupPanel } from './useSetupPanel'
-import { AgentStep, ChangesStep, ReachStep, ReviewStep, ToolsStep, agentChangeWords, grantTitle } from './steps'
+import { AgentStep, ChangesStep, ReachStep, ReviewStep, ToolsStep, agentChangeWords } from './steps'
 import '../addons.css'
 import '../page/addonpage.css'
 import './panel.css'
@@ -58,7 +58,7 @@ export default function SetupPanel({ app, role = '', onClose, onApplied }) {
       </>
     )
   } else if (done) {
-    const canUndo = !panel.undone && (done.result?.undo?.changes?.length > 0 || !done.partial)
+    const canUndo = !panel.undone && (Object.keys(done.undoes).length > 0 || !done.partial)
     footer = (
       <>
         {canUndo
@@ -147,7 +147,7 @@ function Done({ panel, title }) {
         <Callout tone="error" role="alert">{t('panel.partial', { agent: done.name, name: title })} <span className="ao-block ao-sentence">{done.stale ? t('delegation.stale') : done.message}</span></Callout>
         <h3 className="ao-box__title">{t('panel.appliedToAgent', { agent: done.name })}</h3>
         <ul className="ao-review__lines">
-          {done.result.applied.map(c => <li key={`${c.op}:${c.value}`}><Icon name={undone && !undone.left.length ? 'undo' : 'check'} aria-hidden="true" /><span>{agentChangeWords(c, t, title)}</span></li>)}
+          {done.applied.map(c => <li key={`${c.op}:${c.value}`}><Icon name={undone && !undone.left.length ? 'undo' : 'check'} aria-hidden="true" /><span>{agentChangeWords(c, t, title)}</span></li>)}
         </ul>
         {undone && <Callout tone={undone.left.length ? 'warn' : 'ok'} testId="panel-undone">{undone.left.length ? undone.left.map(k => <span key={k} className="ao-block">{t(`panel.left.${k}`, { agent: done.name })}</span>) : t('panel.agentUndone', { agent: done.name })}</Callout>}
       </div>

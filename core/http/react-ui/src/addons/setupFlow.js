@@ -33,7 +33,9 @@ export function changeOptions(setup, agent, language = '') {
   const suggestion = setup?.suggestion
   const has = agent?.has || {}
   return {
-    addon: { has: Boolean(has.addon) },
+    // An agent that may already act on its own gains the actions of the
+    // add-on with it.
+    addon: { has: Boolean(has.addon), widens: !has.addon && (has.acts || []).includes('act.addons') },
     skills: (suggestion?.skills || []).map(name => ({ name, has: (has.skills || []).includes(name) })),
     instructions: suggestion?.instructions
       ? { has: Boolean(has.instructions), text: byLanguage(suggestion.instructions, suggestion.instructionsByLanguage, language).trim(), max: suggestion.maxInstructions || 2000 }
@@ -43,12 +45,14 @@ export function changeOptions(setup, agent, language = '') {
 }
 
 // What starts ticked: the add-on, its skills and its text, which the person
-// reads. No act grant.
-export function initialTicks(options) {
+// reads. No act grant, and nothing that widens. An agent that already works for
+// the add-on (`kept`) is not offered the text again by itself: it may hold the
+// person's own wording of it.
+export function initialTicks(options, kept = false) {
   return {
-    addon: !options.addon.has,
+    addon: !options.addon.has && !options.addon.widens,
     skills: options.skills.filter(s => !s.has).map(s => s.name),
-    instructions: Boolean(options.instructions && !options.instructions.has),
+    instructions: Boolean(options.instructions && !options.instructions.has && !kept),
     acts: [],
   }
 }

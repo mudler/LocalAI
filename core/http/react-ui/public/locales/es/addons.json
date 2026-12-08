@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "No hay agente para {{role}}",
         "text": "El complemento dice que necesita uno. Elige un agente para este rol."
+      },
+      "bindingRetired": {
+        "title": "{{name}} ya no recibe nada",
+        "text": "El complemento ya no envía aquello para lo que la elegiste. Edita la conexión y elige de nuevo, o quítala."
       }
     },
     "agentFor": "Agente para {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Necesario",
     "roleOptional": "Opcional",
     "chooseFor": "Elige un agente para {{role}}",
-    "chooseAgent": "Elegir un agente"
+    "chooseAgent": "Elegir un agente",
+    "changedElsewhere": "Tu configuración cambió en otro sitio mientras esta página estaba abierta. No se guardó nada. Revísala y guarda de nuevo."
   },
   "rail": {
     "title": "Lo que puede hacer por ti",
@@ -1821,7 +1826,8 @@
     "whatFor": "¿Para qué sirve?",
     "fromAddon": "Los nombres y descripciones de arriba provienen del complemento.",
     "inbox": "Recurrir a las notificaciones de LocalAI",
-    "inboxNote": "Un mensaje que ninguna conexión pueda recibir va a tus notificaciones de LocalAI."
+    "inboxNote": "Un mensaje que ninguna conexión pueda recibir va a tus notificaciones de LocalAI.",
+    "nothing": "Nada: elige de nuevo"
   },
   "panel": {
     "open": "Configurar con un agente",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} cambio aplicado. Puedes cambiarlo cuando quieras en la página del complemento.",
     "doneNote_other": "{{count}} cambios aplicados. Puedes cambiarlo cuando quieras en la página del complemento.",
     "addonTold": "Se avisa al complemento de que tu configuración cambió. Solo lee lo que has concedido.",
-    "drawnByDone": "Dibujado por LocalAI."
+    "drawnByDone": "Dibujado por LocalAI.",
+    "addAddonWidens": "{{name}} ya puede usar acciones de complementos por sí solo. Con el complemento podrá usar sus acciones sin que nadie mire, así que empieza desactivado."
   }
 }

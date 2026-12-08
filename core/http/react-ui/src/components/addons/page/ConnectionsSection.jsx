@@ -72,7 +72,9 @@ export default function ConnectionsSection({ setup, inbox }) {
                   <span className="ao-agent__chips" data-testid="delegation-connection-purposes">
                     {c.purposes.length
                       ? c.purposes.map(id => <Tag key={id}>{titleOf(purposes, id, i18n.language)}</Tag>)
-                      : <Tag>{t('connections.everything')}</Tag>}
+                      : c.every
+                        ? <Tag>{t('connections.everything')}</Tag>
+                        : <Tag tone="warn">{t('connections.nothing')}</Tag>}
                   </span>
                 )}
                 {b && <span className="ao-note">{b.buttons ? t('connections.buttons', { kind: b.kind }) : b.kind}</span>}
@@ -104,7 +106,7 @@ function ConnectionDialog({ view, current, taken, onApply, onClose }) {
   const { t, i18n } = useTranslation('addons')
   const purposes = view.purposes || []
   const [binding, setBinding] = useState(current?.binding || '')
-  const [chosen, setChosen] = useState(() => (current ? (current.purposes.length ? current.purposes : purposes.map(p => p.id)) : []))
+  const [chosen, setChosen] = useState(() => (current ? (current.every ? purposes.map(p => p.id) : current.purposes) : []))
   const options = (view.bindings || []).filter(b => !taken.includes(b.id))
   const ready = binding && (!purposes.length || chosen.length > 0)
   return (

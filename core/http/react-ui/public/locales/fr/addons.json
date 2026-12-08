@@ -1707,6 +1707,10 @@
       "roleEmpty": {
         "title": "Aucun agent pour {{role}}",
         "text": "Le module indique qu’il lui en faut un. Choisissez un agent pour ce rôle."
+      },
+      "bindingRetired": {
+        "title": "{{name}} ne reçoit plus rien",
+        "text": "Le module n'envoie plus ce pour quoi vous l'aviez choisie. Modifiez la connexion et choisissez à nouveau, ou retirez-la."
       }
     },
     "agentFor": "Agent pour {{role}}",
@@ -1719,7 +1723,8 @@
     "roleNeeded": "Requis",
     "roleOptional": "Facultatif",
     "chooseFor": "Choisir un agent pour {{role}}",
-    "chooseAgent": "Choisir un agent"
+    "chooseAgent": "Choisir un agent",
+    "changedElsewhere": "Votre configuration a changé ailleurs pendant que cette page était ouverte. Rien n'a été enregistré. Vérifiez-la et enregistrez à nouveau."
   },
   "rail": {
     "title": "Ce qu’il peut faire pour vous",
@@ -1826,7 +1831,8 @@
     "whatFor": "À quoi sert-elle ?",
     "fromAddon": "Les noms et descriptions ci-dessus viennent du module.",
     "inbox": "Se rabattre sur les notifications LocalAI",
-    "inboxNote": "Un message qu’aucune connexion ne peut prendre arrive dans vos notifications LocalAI."
+    "inboxNote": "Un message qu’aucune connexion ne peut prendre arrive dans vos notifications LocalAI.",
+    "nothing": "Rien : choisissez à nouveau"
   },
   "panel": {
     "open": "Configurer avec un agent",
@@ -1993,6 +1999,7 @@
     "toolsRead_many": "{{count}} outils qui ne font que lire",
     "toolsWrite_many": "{{count}} outils modifient des choses : {{names}}",
     "doneNote_many": "{{count}} modifications appliquées. Vous pouvez changer cela à tout moment sur la page du module.",
-    "drawnByDone": "Affiché par LocalAI."
+    "drawnByDone": "Affiché par LocalAI.",
+    "addAddonWidens": "{{name}} peut déjà utiliser seul les actions des modules. Avec le module, il pourra utiliser ses actions sans surveillance : la case n'est donc pas cochée au départ."
   }
 }

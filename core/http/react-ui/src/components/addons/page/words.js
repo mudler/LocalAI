@@ -15,6 +15,12 @@ export const purposeWords = (view, ids, t, language) => (ids?.length
   ? list(ids.map(id => titleOf(view?.purposes, id, language)), language)
   : t('connections.everything'))
 
+// The words of what a connection takes.
+export const connectionWords = (view, c, t, language) => (c.every || c.purposes?.length ? purposeWords(view, c.purposes, t, language) : t('connections.nothing'))
+
+// The name of an act grant of an agent.
+export const grantTitle = (t, grant) => t(`panel.act.${grant.replace(/^act\./, '')}.title`, { defaultValue: grant })
+
 export function changeWords(change, view, t, language) {
   const name = change.agent ? agentName(view, change.agent) : ''
   const connection = () => bindingName(bindingOf(view, change.value)) || t('setup.connection.gone')
@@ -26,7 +32,7 @@ export function changeWords(change, view, t, language) {
     case 'roleGiven': return t('setup.change.roleGiven', { name, role: titleOf(view?.roles, change.role, language) })
     case 'roleTaken': return t('setup.change.roleTaken', { name, role: titleOf(view?.roles, change.role, language) })
     case 'binding': return t('setup.change.binding', { name: connection() })
-    case 'purposes': return t('setup.change.purposes', { name: connection(), purposes: purposeWords(view, change.purposes, t, language) })
+    case 'purposes': return t('setup.change.purposes', { name: connection(), purposes: connectionWords(view, change, t, language) })
     case 'noBinding': return t('setup.change.noBinding', { name: connection() })
     case 'model': return change.value ? t('setup.change.model', { name: change.value }) : t('setup.change.noModel')
     default: return t(`setup.change.${change.kind}${change.on ? 'On' : 'Off'}`)
@@ -63,7 +69,7 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
     out.push({
       id: 'binding', icon: 'send', title: t('rail.messages'),
       text: view.purposes?.length
-        ? connections.map(c => t('rail.route', { purposes: purposeWords(view, c.purposes, t, language), name: nameOf(c) })).join('; ')
+        ? connections.map(c => t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c) })).join('; ')
         : nameOf(connections[0]),
     })
   }

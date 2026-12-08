@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "Belum ada agen untuk {{role}}",
         "text": "Add-on menyatakan memerlukannya. Pilih agen untuk peran ini."
+      },
+      "bindingRetired": {
+        "title": "{{name}} tidak lagi menerima apa pun",
+        "text": "Add-on tidak lagi mengirim hal yang Anda pilih untuknya. Ubah koneksi dan pilih lagi, atau hapus."
       }
     },
     "agentFor": "Agen untuk {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Diperlukan",
     "roleOptional": "Opsional",
     "chooseFor": "Pilih agen untuk {{role}}",
-    "chooseAgent": "Pilih agen"
+    "chooseAgent": "Pilih agen",
+    "changedElsewhere": "Penyiapan Anda berubah di tempat lain saat halaman ini terbuka. Tidak ada yang disimpan. Periksa lalu simpan lagi."
   },
   "rail": {
     "title": "Yang boleh dilakukan untuk Anda",
@@ -1821,7 +1826,8 @@
     "whatFor": "Untuk apa koneksi ini?",
     "fromAddon": "Nama dan deskripsi di atas berasal dari add-on.",
     "inbox": "Alihkan ke notifikasi LocalAI",
-    "inboxNote": "Pesan yang tidak dapat diterima koneksi mana pun masuk ke notifikasi LocalAI Anda."
+    "inboxNote": "Pesan yang tidak dapat diterima koneksi mana pun masuk ke notifikasi LocalAI Anda.",
+    "nothing": "Tidak ada: pilih lagi"
   },
   "panel": {
     "open": "Siapkan dengan agen",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} perubahan diterapkan. Anda dapat mengubahnya kapan saja di halaman add-on.",
     "doneNote_other": "{{count}} perubahan diterapkan. Anda dapat mengubahnya kapan saja di halaman add-on.",
     "addonTold": "Add-on diberi tahu bahwa penyiapan Anda berubah. Ia hanya membaca apa yang Anda berikan izinnya.",
-    "drawnByDone": "Digambar oleh LocalAI."
+    "drawnByDone": "Digambar oleh LocalAI.",
+    "addAddonWidens": "{{name}} sudah boleh memakai aksi add-on sendiri. Dengan add-on ini, agen dapat memakai aksinya saat tidak ada yang mengawasi, jadi awalnya tidak dicentang."
   }
 }

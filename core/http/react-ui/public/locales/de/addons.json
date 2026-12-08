@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "Kein Agent für {{role}}",
         "text": "Das Add-on gibt an, dass es einen braucht. Wähle einen Agenten für diese Rolle."
+      },
+      "bindingRetired": {
+        "title": "{{name}} empfängt nichts mehr",
+        "text": "Das Add-on sendet nicht mehr, wofür du sie gewählt hast. Bearbeite die Verbindung und wähle erneut, oder entferne sie."
       }
     },
     "agentFor": "Agent für {{role}}",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "Erforderlich",
     "roleOptional": "Optional",
     "chooseFor": "Wähle einen Agenten für {{role}}",
-    "chooseAgent": "Agenten wählen"
+    "chooseAgent": "Agenten wählen",
+    "changedElsewhere": "Deine Einrichtung wurde anderswo geändert, während diese Seite offen war. Nichts wurde gespeichert. Prüfe sie und speichere erneut."
   },
   "rail": {
     "title": "Was es für dich tun darf",
@@ -1821,7 +1826,8 @@
     "whatFor": "Wofür ist sie?",
     "fromAddon": "Die Namen und Beschreibungen oben stammen vom Add-on.",
     "inbox": "Ersatzweise LocalAI-Benachrichtigungen nutzen",
-    "inboxNote": "Eine Nachricht, die keine Verbindung annehmen kann, landet in deinen LocalAI-Benachrichtigungen."
+    "inboxNote": "Eine Nachricht, die keine Verbindung annehmen kann, landet in deinen LocalAI-Benachrichtigungen.",
+    "nothing": "Nichts: erneut wählen"
   },
   "panel": {
     "open": "Mit einem Agenten einrichten",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "{{count}} Änderung angewendet. Du kannst das jederzeit auf der Seite des Add-ons ändern.",
     "doneNote_other": "{{count}} Änderungen angewendet. Du kannst das jederzeit auf der Seite des Add-ons ändern.",
     "addonTold": "Dem Add-on wird mitgeteilt, dass sich deine Einrichtung geändert hat. Es liest nur, was du gewährt hast.",
-    "drawnByDone": "Von LocalAI gezeichnet."
+    "drawnByDone": "Von LocalAI gezeichnet.",
+    "addAddonWidens": "{{name}} darf Add-on-Aktionen bereits selbstständig ausführen. Mit dem Add-on kann der Agent dessen Aktionen unbeaufsichtigt nutzen, deshalb ist es zunächst nicht angehakt."
   }
 }

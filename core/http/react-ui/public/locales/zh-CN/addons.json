@@ -1702,6 +1702,10 @@
       "roleEmpty": {
         "title": "没有用于{{role}}的代理",
         "text": "插件称它需要一个代理。请为此角色选择代理。"
+      },
+      "bindingRetired": {
+        "title": "{{name}} 不再接收任何内容",
+        "text": "插件已不再发送你为它选择的内容。请编辑该连接并重新选择，或将其移除。"
       }
     },
     "agentFor": "用于{{role}}的代理",
@@ -1714,7 +1718,8 @@
     "roleNeeded": "必需",
     "roleOptional": "可选",
     "chooseFor": "为{{role}}选择一个代理",
-    "chooseAgent": "选择代理"
+    "chooseAgent": "选择代理",
+    "changedElsewhere": "此页面打开期间，你的设置在别处发生了变化。未保存任何内容。请检查后重新保存。"
   },
   "rail": {
     "title": "它可以为你做什么",
@@ -1821,7 +1826,8 @@
     "whatFor": "它用来做什么？",
     "fromAddon": "上面的名称和说明来自插件。",
     "inbox": "回退到 LocalAI 通知",
-    "inboxNote": "没有任何连接能接收的消息会进入你的 LocalAI 通知。"
+    "inboxNote": "没有任何连接能接收的消息会进入你的 LocalAI 通知。",
+    "nothing": "无：请重新选择"
   },
   "panel": {
     "open": "使用代理进行设置",
@@ -1977,6 +1983,7 @@
     "doneNote_one": "已应用 {{count}} 项更改。你可以随时在插件页面上修改。",
     "doneNote_other": "已应用 {{count}} 项更改。你可以随时在插件页面上修改。",
     "addonTold": "插件会收到你的设置已更改的通知。它只读取你授予的内容。",
-    "drawnByDone": "由 LocalAI 绘制。"
+    "drawnByDone": "由 LocalAI 绘制。",
+    "addAddonWidens": "{{name}} 已经可以自行使用插件操作。添加此插件后，它可以在无人查看时使用该插件的操作，因此默认不勾选。"
   }
 }

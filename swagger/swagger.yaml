@@ -330,6 +330,12 @@ definitions:
         items:
           type: string
         type: array
+      retired:
+        description: |-
+          Retired is true in an answer when every purpose of the connection was
+          dropped by the add-on: it takes nothing until the person chooses again.
+          Without it, a connection without purposes takes every one.
+        type: boolean
     type: object
   addons.DelegationKeyView:
     properties:

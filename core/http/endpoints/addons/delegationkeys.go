@@ -37,6 +37,10 @@ type DelegationKeyView struct {
 type DelegationConnection struct {
 	Binding  string   `json:"binding" example:"b-7f3a"`
 	Purposes []string `json:"purposes"`
+	// Retired is true in an answer when every purpose of the connection was
+	// dropped by the add-on: it takes nothing until the person chooses again.
+	// Without it, a connection without purposes takes every one.
+	Retired bool `json:"retired,omitempty"`
 }
 
 func keyView(id string, title, desc *contract.Localized) DelegationKeyView {
@@ -79,7 +83,13 @@ func roleViews(d *contract.DelegationCapability) []DelegationKeyView {
 // connectionViews are the stored connections as they work now: with only the
 // purposes that the add-on still declares (see keptConnections).
 func connectionViews(d delegations.Delegation, declared []string) []DelegationConnection {
-	return keptConnections(d.Connections(), declared)
+	stored := d.Connections()
+	out := keptConnections(stored, declared)
+	// Only the first can be kept with nothing (see keptConnections).
+	if len(declared) > 0 && len(out) > 0 && len(out[0].Purposes) == 0 && len(stored[0].Purposes) > 0 {
+		out[0].Retired = true
+	}
+	return out
 }
 
 // keptConnections are the stored connections for a save that leaves them

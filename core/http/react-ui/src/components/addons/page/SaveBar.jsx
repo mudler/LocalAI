@@ -3,7 +3,8 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui'
 import { useToastAnchor } from '../../Toast'
-import { changeWords } from './words'
+import { agentName, keptAgents } from '../../../addons/delegationModel'
+import { changeWords, grantTitle, list } from './words'
 
 // The bar that stays in view while the draft holds something the server has
 // not seen: what it is, Discard and Save. A choice that only has to be
@@ -19,12 +20,23 @@ function Bar({ setup, t, language }) {
   // Toasts stay above the bar.
   useToastAnchor(ref)
   const { changes, view, busy, blocked } = setup
+  // A save confirms every chosen agent as it is now, also one that may do more
+  // than before: say what.
+  const confirms = view ? keptAgents(view).filter(a => a.reconfirm && setup.picks.some(r => r.agent === a.agent)) : []
   return (
     <section className="ao-savebar" ref={ref} aria-label={t('setup.bar.label')} data-testid="delegation-savebar">
       <p className="ao-savebar__what" role="status">
         {setup.dirty
           ? <><strong>{t('setup.bar.unsaved', { count: changes.length })}</strong> {changes.map(c => changeWords(c, view, t, language)).join('; ')}</>
           : <strong>{t('setup.bar.confirm')}</strong>}
+        {confirms.map(a => (
+          <span key={a.agent} className="ao-block ao-warn-text" data-testid="delegation-save-confirms">
+            {t('panel.confirmsOther', {
+              agent: agentName(view, a.agent),
+              grants: list((setup.choices[a.agent]?.acts || []).map(g => grantTitle(t, g)), language) || t('delegation.none'),
+            })}
+          </span>
+        ))}
       </p>
       <div className="ao-savebar__acts">
         {setup.dirty && <Button variant="ghost" disabled={busy} onClick={setup.discard} data-testid="delegation-discard">{t('setup.bar.discard')}</Button>}

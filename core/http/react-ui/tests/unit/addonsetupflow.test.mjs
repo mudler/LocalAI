@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { agentSetupRequest, asksForSomething, delegationRequest } from '../../src/addons/delegationCalls.js'
 import {
-  assignRole, attentionItems, choiceSignature, connectionsCall, draftCall, draftChanges, draftOf, emptyRoles, keyWords, undoCall,
+  assignRole, attentionItems, choiceSignature, chosenSignature, connectionsCall, lacksPurpose, draftCall, draftChanges, draftOf, emptyRoles, keyWords, undoCall,
 } from '../../src/addons/delegationModel.js'
 import {
   agentChanges, agentDifference, changeOptions, confirmsOthers, initialTicks, panelDraft, previewChanges, stepsFor, toolTicks, undoChanges,
@@ -141,4 +141,30 @@ test('agent setup writes carry the own-session confirmation', () => {
   const r = agentSetupRequest({ op: 'apply', addonId: 'notes', agent: 'a1', revision: 'r', changes: [{ op: 'addAddon', value: 'notes' }] })
   assert.equal(r.method, 'POST')
   assert.equal(r.headers['X-LocalAI-Confirm'], 'notes')
+})
+
+test('connections: every purpose, none yet and dropped by the add-on are three things', () => {
+  const every = draftOf(view({ connections: [{ binding: 'b1', purposes: [] }] }), choices).connections
+  assert.deepEqual(every, [{ binding: 'b1', purposes: [], every: true }])
+  assert.equal(lacksPurpose(view(), every), false)
+  assert.equal(lacksPurpose(view(), [{ binding: 'b1', purposes: [] }]), true)
+  // Unticking every box of such a connection is a change, never a return to it.
+  const stored = view({ connections: [{ binding: 'b1', purposes: [] }] })
+  assert.deepEqual(connectionsCall(stored, [{ binding: 'b1', purposes: [] }]).connections, [{ binding: 'b1', purposes: [] }])
+  const retired = view({ connections: [{ binding: 'b1', purposes: [], retired: true }] })
+  assert.equal(lacksPurpose(retired, draftOf(retired, choices).connections), true)
+  assert.ok(attentionItems(retired, choices, asks).some(i => i.kind === 'bindingRetired'))
+})
+
+test('a save compares what the person chose, not what an agent did since', () => {
+  const changed = view({ delegatedAgents: [{ agent: 'a1', agentTools: [], toolsChanged: ['web_search'], roles: ['work'] }] })
+  assert.equal(chosenSignature(changed), chosenSignature(view()))
+  assert.notEqual(chosenSignature(view({ delegatedAgents: [{ agent: 'a1', agentTools: [], roles: ['work'] }] })), chosenSignature(view()))
+})
+
+test('panel: an agent that may act on its own is not given the add-on by itself', () => {
+  const options = changeOptions(SETUP, { has: { addon: false, skills: [], instructions: false, acts: ['act.addons'] } })
+  assert.equal(options.addon.widens, true)
+  assert.equal(initialTicks(options).addon, false)
+  assert.equal(initialTicks(changeOptions(SETUP, AGENT), true).instructions, false)
 })
