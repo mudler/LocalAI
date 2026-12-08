@@ -4,6 +4,7 @@ package hostopsdemo_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -168,6 +169,24 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		read(r, "run", nil)
 		st := done(r)
 		Expect(st["refusals"]).To(Equal([]any{"agent.run: " + contract.HostScope}))
+	})
+
+	It("serves its tools for models: it lists the orders and marks one", func() {
+		r := hostopsdemo.New(&fakeHost{})
+		Expect(read(r, "orders", nil)["orders"]).To(Equal([]any{"A-1", "A-2"}))
+		_, err := r.Act(context.Background(), contract.Envelope{Request: contract.Request{Arguments: json.RawMessage(`{"tool":"mark","order":"A-1"}`)}})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(read(r, "status", nil)["marked"]).To(Equal([]any{"A-1"}))
+		_, err = r.Act(context.Background(), contract.Envelope{Request: contract.Request{Arguments: json.RawMessage(`{"tool":"orders","order":"A-1"}`)}})
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("ships a manifest the host accepts", func() {
+		raw, err := os.ReadFile("manifest.json")
+		Expect(err).NotTo(HaveOccurred())
+		var m contract.Manifest
+		Expect(json.Unmarshal(raw, &m)).To(Succeed())
+		Expect(contract.ValidateManifest(m, contract.HostCompatibility{Host: contract.HostVersion, API: contract.HostAPIVersion, Protocol: contract.HostProtocolVersion, SDK: contract.HostSDKVersion, DataFormat: contract.HostDataFormatVersion, FeatureLevel: contract.HostFeatureLevel, OS: "linux", Arch: "amd64"})).To(Succeed())
 	})
 
 	It("answers an unknown tool as not found", func() {

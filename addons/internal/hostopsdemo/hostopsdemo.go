@@ -17,6 +17,11 @@
 //     The agent runs with the tools the person allowed. With several agents
 //     it names one of those that delegation.get listed.
 //  4. The tool "status" reports each step and every refusal of the host.
+//
+// It also declares two tools for models, a read tool "orders" and an action
+// "mark". An agent that the person gave this add-on, with those tools ticked,
+// calls them in its unattended runs; "mark" also needs the act.addons grant of
+// the agent.
 package hostopsdemo
 
 import (
@@ -55,9 +60,11 @@ type Status struct {
 	// Refusals are the host errors of the background cycle, as "op: code".
 	Refusals []string `json:"refusals,omitempty"`
 	Done     bool     `json:"done"`
+	// Marked are the orders that the action "mark" handled.
+	Marked []string `json:"marked,omitempty"`
 }
 
-// Runtime serves the three tools.
+// Runtime serves the tools.
 type Runtime struct {
 	idle.Runtime
 	host Host
@@ -66,6 +73,7 @@ type Runtime struct {
 	mu      sync.Mutex
 	st      Status
 	running bool
+	marked  []string
 }
 
 // New returns a runtime over host.
@@ -136,9 +144,31 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 	case "status":
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		return result(r.st)
+		st := r.st
+		st.Marked = r.marked
+		return result(st)
+	case "orders":
+		return result(map[string][]string{"orders": {"A-1", "A-2"}})
 	}
 	return contract.Result{}, protocol.ErrNotFound
+}
+
+// Act serves the action tool. The host calls it only for a caller it let act.
+func (r *Runtime) Act(_ context.Context, e contract.Envelope) (contract.Result, error) {
+	var args struct {
+		Tool  string `json:"tool"`
+		Order string `json:"order"`
+	}
+	if json.Unmarshal(e.Request.Arguments, &args) != nil || args.Order == "" {
+		return contract.Result{}, protocol.ErrBadRequest
+	}
+	if args.Tool != "mark" {
+		return contract.Result{}, protocol.ErrNotFound
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.marked = append(r.marked, args.Order)
+	return result(map[string]string{"marked": args.Order})
 }
 
 func result(v any) (contract.Result, error) {

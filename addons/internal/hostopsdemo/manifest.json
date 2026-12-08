@@ -11,6 +11,22 @@
   "dataFormat": {"min": 1, "max": 1},
   "capabilities": {
     "service": true,
+    "actions": true,
+    "tools": ["link", "start", "run", "status", "orders", "mark"],
+    "toolDefinitions": [
+      {"name": "link", "kind": "read", "uiOnly": true, "description": "Learn the delegation of the person.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "start", "kind": "read", "uiOnly": true, "description": "Start the message cycle in the background.",
+       "inputSchema": {"type": "object", "properties": {"delegation": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "run", "kind": "read", "uiOnly": true, "description": "Run a delegated agent in the background.",
+       "inputSchema": {"type": "object", "properties": {"input": {"type": "string"}, "post": {"type": "boolean"}, "agentId": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "status", "kind": "read", "uiOnly": true, "description": "Report each step.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "orders", "kind": "read", "description": "List the open orders.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "mark", "kind": "action", "description": "Mark one order as handled.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false}}
+    ],
     "hostOperations": {
       "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"]
     }

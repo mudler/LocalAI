@@ -527,6 +527,14 @@ func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (Add
 	if err != nil {
 		return AddonRunChoices{}, err
 	}
+	if s.d.Files.Available() {
+		// As for a chat: the tools of an agent cannot be listed without the
+		// person's home, and a person may choose an agent before they ever
+		// opened a chat.
+		if err := s.d.Files.EnsureHome(ctx, principal(owner)); err != nil {
+			return AddonRunChoices{}, err
+		}
+	}
 	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
 	if err != nil {
 		return AddonRunChoices{}, err

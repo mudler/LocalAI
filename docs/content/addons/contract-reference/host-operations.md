@@ -383,9 +383,18 @@ its model calls count against the person's usage and quota.
   the person's own, and a process that runs no chats are `conflict` with a
   sentence that says which. An owner that no longer holds the `agents`
   feature is `scope`.
-- **Not offered.** An add-on cannot give the run tools of its own: the tools
+- **Tools of the calling add-on.** A run can call the tools that the add-on's
+  own manifest declares, as any other tool of the agent. The person adds the
+  add-on to the agent, and ticks the tools in **Your choices for this
+  add-on**. An action also needs the agent's grant to use add-on actions on
+  its own (`act.addons`, or `act.addons:<id>` for one add-on); without it the
+  call is refused in the run, and the other tools still work. The add-on may
+  be waiting on `agent.run` while the run calls it, so serve calls
+  concurrently. The Go SDK does.
+- **Not offered.** An add-on cannot hand a run tools at call time: the tools
   of a run are the agent's, and the tools of add-ons come from installed
-  manifests only. An add-on that needs a tool call back uses `model.chat`.
+  manifests only. An add-on that needs a tool call back that it does not
+  declare uses `model.chat`.
 
 **Upgrades.** A delegation stored by an earlier release keeps its ID and its
 agent. If frontends of both releases share the account database during a
@@ -427,8 +436,9 @@ has; an add-on that asks for none
 of the operations is `404`. No MCP tool maps to these routes. The apps list
 gives `delegable`, the delegated operations that the manifest asks for.
 
-The reference add-on `addons/internal/hostopsdemo` uses all six operations,
-and `tests/addons/delegatedflow` runs it end to end.
+The reference add-on `addons/internal/hostopsdemo` uses all six operations
+and declares a read tool and an action for the agent runs, and
+`tests/addons/delegatedflow` runs it end to end.
 
 ### System operations
 

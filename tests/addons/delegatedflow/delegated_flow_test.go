@@ -18,6 +18,9 @@
 // route that checks the request) and the agent runs (a fake runner; the runs
 // themselves and the tools they may call have their own tests in
 // core/services/studio).
+//
+// own_tools_test.go does run a real agent run, in the whole application, to
+// show that it calls the add-on's own tools.
 package delegatedflow_test
 
 import (
@@ -162,6 +165,7 @@ type status struct {
 	Run          *contract.AgentRunResult    `json:"run"`
 	Refusals     []string                    `json:"refusals"`
 	Done         bool                        `json:"done"`
+	Marked       []string                    `json:"marked"`
 }
 
 var _ = Describe("an add-on acting for a person with no request in progress", func() {
