@@ -171,6 +171,7 @@ var _ = Describe("Tool consumer matrix", func() {
 			"core/services/studio/actgate.go",           // records a call the unattended-run policy stopped
 			"core/services/studio/addonholds.go",        // asks for a held write in a messaging chat
 			"core/services/studio/addonoutcome.go",      // logs how a call ended
+			"core/services/studio/addonrun.go",          // parses tool names for the list the person ticks, without dispatch
 			"core/services/studio/addontools.go",        // formats unavailable stand-in identities
 			"core/services/studio/capabilities.go",      // parses stand-in identities without dispatch
 			"core/services/studio/service.go",           // binds display-only progress to the invoking tool
