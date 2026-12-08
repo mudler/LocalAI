@@ -58,7 +58,7 @@ func DeleteUserCascade(db *gorm.DB, userID string) error {
 		}
 		// What the user delegated to add-ons, and the actions of the messages
 		// add-ons sent them. The tables exist once add-ons used them.
-		for _, m := range []any{&delegations.Delegation{}, &delegations.Action{}} {
+		for _, m := range []any{&delegations.Delegation{}, &delegations.Action{}, &delegations.Conversation{}} {
 			if !tx.Migrator().HasTable(m) {
 				continue
 			}

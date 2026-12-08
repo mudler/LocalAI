@@ -22,6 +22,66 @@ func TestDelegations(t *testing.T) {
 
 // registerStoreContract runs the same specs against every store.
 func registerStoreContract(open func() delegations.Store) {
+	It("gives one handle for a conversation, and takes the handles back with the delegation", func() {
+		ctx, s, now := context.Background(), open(), time.Now()
+		d, err := s.Put(ctx, "u1", "notes", "b1", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		other, err := s.Put(ctx, "u1", "other", "b1", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		c, err := s.Conversation(ctx, d, "chat-1", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(c.Handle).To(MatchRegexp(`^cnv_[a-z2-7]{20}$`))
+		Expect(c).To(HaveField("Delegation", d.ID))
+		again, err := s.Conversation(ctx, d, "chat-1", now.Add(time.Hour))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(again.Handle).To(Equal(c.Handle))
+		second, err := s.Conversation(ctx, d, "chat-2", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(second.Handle).NotTo(Equal(c.Handle))
+		theirs, err := s.Conversation(ctx, other, "chat-1", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(theirs.Handle).NotTo(Equal(c.Handle), "each add-on has its own")
+
+		got, ok, err := s.ConversationByHandle(ctx, c.Handle)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got).To(And(HaveField("ChatID", "chat-1"), HaveField("UserID", "u1"), HaveField("AddonID", "notes")))
+
+		Expect(s.DeleteConversation(ctx, second.Handle)).To(Succeed())
+		_, ok, _ = s.ConversationByHandle(ctx, second.Handle)
+		Expect(ok).To(BeFalse())
+		Expect(s.DeleteConversations(ctx, d.ID)).To(Succeed())
+		_, ok, _ = s.ConversationByHandle(ctx, c.Handle)
+		Expect(ok).To(BeFalse())
+
+		c, err = s.Conversation(ctx, d, "chat-1", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Delete(ctx, "u1", "notes")).To(Succeed())
+		_, ok, _ = s.ConversationByHandle(ctx, c.Handle)
+		Expect(ok).To(BeFalse(), "removed with the delegation")
+		_, ok, _ = s.ConversationByHandle(ctx, theirs.Handle)
+		Expect(ok).To(BeTrue())
+		Expect(s.DeleteAddon(ctx, "other")).To(Succeed())
+		_, ok, _ = s.ConversationByHandle(ctx, theirs.Handle)
+		Expect(ok).To(BeFalse())
+	})
+
+	It("keeps the consents across a change of the connection, and without any agent", func() {
+		ctx, s := context.Background(), open()
+		_, err := s.SetAgents(ctx, "u1", "notes", nil, time.Now(), delegations.AllowConversations(), delegations.AllowToolCalls())
+		Expect(err).NotTo(HaveOccurred())
+		d, err := s.Put(ctx, "u1", "notes", "b1", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		got, _, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.ConversationsAllowed()).To(BeTrue())
+		Expect(got.ToolCallsAllowed()).To(BeFalse(), "tool calls need an agent")
+		_, err = s.SetAgents(ctx, "u1", "notes", nil, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		got, _, _ = s.ByID(ctx, d.ID)
+		Expect(got.ConversationsAllowed()).To(BeFalse(), "a choice replaces the consents")
+	})
+
 	var (
 		ctx context.Context
 		s   delegations.Store

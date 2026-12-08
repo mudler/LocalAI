@@ -62,6 +62,12 @@ type MoreAgents struct {
 	// ToolNames says that the person saved the choice after being told that
 	// the add-on sees the names of the tools they tick.
 	ToolNames bool `json:"toolNames,omitempty"`
+	// ToolCalls says that the person allows tool.call on the ticked tools
+	// that only read.
+	ToolCalls bool `json:"toolCalls,omitempty"`
+	// Conversations says that the person allows the add-on to post back into
+	// the conversations in which they use it.
+	Conversations bool `json:"conversations,omitempty"`
 }
 
 // current is More when it belongs to the record as it is.
@@ -82,11 +88,39 @@ func (d Delegation) ToolNamesShown() bool {
 // SetOption changes how a choice of agents is stored.
 type SetOption func(*setOptions)
 
-type setOptions struct{ toolNames bool }
+type setOptions struct{ toolNames, toolCalls, conversations bool }
 
 // ShowToolNames records that the person agreed that the add-on sees the names
 // of the tools they ticked.
 func ShowToolNames() SetOption { return func(o *setOptions) { o.toolNames = true } }
+
+// AllowToolCalls records that the person agreed that the add-on runs the
+// ticked reading tools itself.
+func AllowToolCalls() SetOption { return func(o *setOptions) { o.toolCalls = true } }
+
+// AllowConversations records that the person agreed that the add-on posts
+// into the conversations in which they use it.
+func AllowConversations() SetOption { return func(o *setOptions) { o.conversations = true } }
+
+// ConversationsAllowed reports whether the add-on may use conversation.post.
+func (d Delegation) ConversationsAllowed() bool {
+	m := d.current()
+	return m != nil && m.Conversations
+}
+
+// ToolCallsAllowed reports whether the add-on may use tool.call.
+func (d Delegation) ToolCallsAllowed() bool {
+	m := d.current()
+	return d.Agent != "" && m != nil && m.ToolCalls
+}
+
+func (d Delegation) options() setOptions {
+	var o setOptions
+	if m := d.current(); m != nil {
+		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations}
+	}
+	return o
+}
 
 // DelegatedAgent is one agent the person chose, with the tools its runs may
 // call and the act grants it held then.
@@ -124,7 +158,7 @@ func stamp(now time.Time) time.Time { return now.UTC().Truncate(time.Microsecond
 
 // setAgents replaces the delegated agents of d at the time at. An entry
 // without an agent or with one already listed is dropped.
-func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, toolNames bool) {
+func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions) {
 	var kept []DelegatedAgent
 	seen := map[string]bool{}
 	for _, a := range list {
@@ -137,17 +171,22 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, toolNames bo
 	}
 	d.Agent, d.More, d.UpdatedAt = "", nil, at
 	d.AgentTools, d.AgentActs = []AgentTool{}, []string{}
-	if len(kept) == 0 {
-		return
+	var rest []DelegatedAgent
+	if len(kept) > 0 {
+		d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
+		if len(kept) > 1 {
+			rest = kept[1:]
+		}
 	}
-	d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
-	if len(kept) > 1 || toolNames {
-		d.More = &MoreAgents{At: at.UnixMicro(), Agents: kept[1:], ToolNames: toolNames}
+	// A consent can stand without an agent (conversations), so it is kept also
+	// when the list is empty.
+	if len(rest) > 0 || o != (setOptions{}) {
+		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations}
 	}
 }
 
 // touch moves d to the time at and keeps its agents.
-func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at, d.ToolNamesShown()) }
+func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at, d.options()) }
 
 // choose is setAgents with the options of a choice.
 func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOption) {
@@ -155,7 +194,7 @@ func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOptio
 	for _, f := range opts {
 		f(&o)
 	}
-	d.setAgents(list, at, o.toolNames)
+	d.setAgents(list, at, o)
 }
 
 // AgentTool is a tool the person allowed: its name, who serves it and a
@@ -199,9 +238,34 @@ type Action struct {
 	SenderName     string `gorm:"size:255"`
 	SenderUsername string `gorm:"size:255"`
 	DeliveredAt    *time.Time
+	// Conversation and HostChat are set on the actions of a message posted
+	// into a conversation: the handle the add-on knows, and the chat ID. In a
+	// chat of the web UI there is no connection, so Binding and Chat are
+	// empty.
+	Conversation string `gorm:"size:32"`
+	HostChat     string `gorm:"size:64;index"`
 }
 
 func (Action) TableName() string { return "addon_notify_actions" }
+
+// Conversation is a chat of the person in which they used a tool of the
+// add-on. The add-on knows it only by Handle, which is random, and a record
+// exists only because the host made it during such a use: an add-on can name
+// no other chat.
+type Conversation struct {
+	Handle     string    `gorm:"primaryKey;size:32" json:"handle"`
+	Delegation string    `gorm:"size:32;uniqueIndex:idx_addon_conversation" json:"delegation"`
+	ChatID     string    `gorm:"size:64;uniqueIndex:idx_addon_conversation" json:"chatId"`
+	AddonID    string    `gorm:"size:64;index" json:"addonId"`
+	UserID     string    `gorm:"size:64;index" json:"userId"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+func (Conversation) TableName() string { return "addon_conversations" }
+
+func newConversation(d Delegation, chatID string, now time.Time) Conversation {
+	return Conversation{Handle: "cnv_" + random(13)[:20], Delegation: d.ID, ChatID: chatID, AddonID: d.AddonID, UserID: d.UserID, CreatedAt: now.UTC()}
+}
 
 // Sender is who answered an action.
 type Sender struct{ ID, Name, Username string }
@@ -231,7 +295,18 @@ type Store interface {
 	SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error)
 	// SetAgent is SetAgents for one agent; an empty agent clears them.
 	SetAgent(ctx context.Context, userID, addonID, agent string, choice AgentChoice, now time.Time) (Delegation, error)
-	// Delete removes it. Deleting nothing is not an error.
+	// Conversation returns the record of the chat for the delegation, and
+	// makes it on the first use.
+	Conversation(ctx context.Context, d Delegation, chatID string, now time.Time) (Conversation, error)
+	// ConversationByHandle returns a record.
+	ConversationByHandle(ctx context.Context, handle string) (Conversation, bool, error)
+	// DeleteConversation removes one record, such as of a deleted chat.
+	DeleteConversation(ctx context.Context, handle string) error
+	// DeleteConversations removes every record of a delegation, when the
+	// person takes the consent back.
+	DeleteConversations(ctx context.Context, delegationID string) error
+	// Delete removes it, with its conversations. Deleting nothing is not an
+	// error.
 	Delete(ctx context.Context, userID, addonID string) error
 	// AddActions stores the actions of one message.
 	AddActions(ctx context.Context, actions []Action) error
@@ -258,7 +333,7 @@ type Store interface {
 	DeleteNotification(ctx context.Context, notification string) error
 	// Addons lists the add-ons that have a delegation or an action.
 	Addons(ctx context.Context) ([]string, error)
-	// DeleteAddon removes the delegations and the actions of an add-on, for
+	// DeleteAddon removes the delegations, the conversations and the actions of an add-on, for
 	// an uninstall: a package installed later under the same ID gets none.
 	DeleteAddon(ctx context.Context, addonID string) error
 	// Sweep removes the actions that nobody chose a day after they expired,
