@@ -12304,9 +12304,9 @@ definitions:
         type: array
       allowed_hosts:
         description: |-
-          AllowedHosts is the administrator's always-allowed list (host or
-          host:port), read only here: it applies when the effective preset is
-          registries or all.
+          AllowedHosts is the administrator's always-allowed list (a host, an IP
+          address or an address range, with an optional :port), read only here:
+          it applies in every chat unless the person switched the network off.
         items:
           type: string
         type: array

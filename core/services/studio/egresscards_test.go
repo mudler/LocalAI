@@ -83,6 +83,14 @@ func (e *egressSettings) setCeiling(p egress.Preset) {
 	e.s.Ceiling = p
 }
 
+func (e *egressSettings) allowHosts(hosts ...string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, h := range hosts {
+		e.s.AllowedHosts = append(e.s.AllowedHosts, egress.AllowedHost{Host: h})
+	}
+}
+
 func (e *egressSettings) allowPrivate() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -295,6 +303,28 @@ var _ = Describe("the network cards of a chat", func() {
 		Expect(v.Action).To(Equal(egress.Allow), "a sub-agent follows its parent's preset")
 		v, _ = svc.EgressCheck(ctx, alice, sub, "op1", tlsTo("example.com"))
 		Expect(v.Reason).To(Equal(egress.ReasonUnattended), "and gets no card")
+	})
+
+	It("lets a trigger run use the allowed hosts and tells it plainly about the rest, with no card and no wait", func() {
+		settings.allowHosts("api.example.com", "93.184.216.34")
+		now := time.Now().UTC()
+		Expect(st.CreateChat(ctx, session.ChatRecord{ID: "run2", Principal: alice, Title: "Run", Created: now, Updated: now, Origin: session.OriginTrigger, AgentID: "ag"})).To(Succeed())
+		run := toolargs.ActionResourceID("run2")
+		for _, host := range []string{"api.example.com", "93.184.216.34"} {
+			v, err := svc.EgressCheck(ctx, alice, run, "op1", tlsTo(host))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonAllowedHost}), host)
+		}
+		v, err := svc.EgressCheck(ctx, alice, run, "op1", tlsTo("other.example.com"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonUnattended}))
+		rec, _ := st.GetChat(ctx, alice, "run2")
+		Expect(rec.Egress.Cards).To(BeEmpty())
+
+		// The person at the chat chose Off: that wins over the list.
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetOff)).To(Succeed())
+		v, _ = svc.EgressCheck(ctx, alice, rid, "op1", tlsTo("api.example.com"))
+		Expect(v.Reason).To(Equal(egress.ReasonOff))
 	})
 
 	It("lets only an administrator allow a private target; anyone may deny it", func() {

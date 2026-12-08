@@ -42111,7 +42111,7 @@ const docTemplate = `{
                     }
                 },
                 "allowed_hosts": {
-                    "description": "AllowedHosts is the administrator's always-allowed list (host or\nhost:port), read only here: it applies when the effective preset is\nregistries or all.",
+                    "description": "AllowedHosts is the administrator's always-allowed list (a host, an IP\naddress or an address range, with an optional :port), read only here:\nit applies in every chat unless the person switched the network off.",
                     "type": "array",
                     "items": {
                         "type": "string"

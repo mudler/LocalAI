@@ -3565,9 +3565,9 @@ type ChatsEgress struct {
 	// the add-on declares. Set with addon.
 	Network    *ChatsEgressNetwork   `json:"network,omitempty"`
 	Registries []ChatsEgressRegistry `json:"registries"`
-	// AllowedHosts is the administrator's always-allowed list (host or
-	// host:port), read only here: it applies when the effective preset is
-	// registries or all.
+	// AllowedHosts is the administrator's always-allowed list (a host, an IP
+	// address or an address range, with an optional :port), read only here:
+	// it applies in every chat unless the person switched the network off.
 	AllowedHosts        []string          `json:"allowed_hosts"`
 	AllowedDestinations []string          `json:"allowed_destinations,omitempty"`
 	Rules               []ChatsEgressRule `json:"rules"`
