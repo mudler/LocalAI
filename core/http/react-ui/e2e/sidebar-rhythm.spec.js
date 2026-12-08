@@ -116,6 +116,9 @@ for (const collapsed of [false, true]) {
         })
       }
       expect(seen.back.height).toBeCloseTo(ROW, 0)
+      // The list starts right under the search, also in the icon rail.
+      const under = await page.evaluate(() => document.querySelector('.admin-nav__title').getBoundingClientRect().top - document.querySelector('.admin-search-row').getBoundingClientRect().bottom)
+      expect(under).toBeLessThanOrEqual(16)
       if (!collapsed) expect(seen.headings.length).toBeGreaterThanOrEqual(2)
       for (const h of seen.headings) expect(Math.abs(h.height - HEADING), `${h.name} heading ${h.height}`).toBeLessThanOrEqual(1)
       for (const sel of ['.sidebar-user-link', '.theme-toggle']) {

@@ -299,8 +299,9 @@
 }
 /* Collapsed: the rail centres the floating collapse button at the top (see
    .sidebar-header above), so the first icon starts below it. The pinned
-   lists at the bottom are not at the top: they keep the plain inset. */
-.sidebar.collapsed .sidebar-nav:not(.sidebar-nav--pinned) {
+   lists at the bottom are not at the top: they keep the plain inset. The
+   Administration sidebar has a real header row above its list. */
+.sidebar.collapsed .sidebar-nav:not(.sidebar-nav--pinned):not(.admin-nav) {
   padding-top: calc(var(--control-h) + var(--sp-3));
 }
 
