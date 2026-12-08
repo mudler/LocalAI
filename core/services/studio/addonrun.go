@@ -586,6 +586,9 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 	if err != nil {
 		return fail(err)
 	}
+	if changed, ok := previewAgent(ctx, principal(owner), agentID); ok {
+		ag = changed
+	}
 	if s.d.Files.Available() {
 		// As for a chat: the tools of an agent cannot be listed without the
 		// person's home, and a person may choose an agent before they ever
@@ -657,6 +660,36 @@ func (s *Service) previewAccess(ctx context.Context, rec session.ChatRecord) (se
 // choice cuts them, with the act grants the agent holds. The person picks
 // from this list; nothing else can be allowed.
 func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (AddonRunChoices, error) {
+	return s.addonRunChoices(ctx, owner, agentID)
+}
+
+// AddonRunToolsWith is AddonRunTools for the agent as it would be after the
+// changes: the person who is setting an add-on up sees, and ticks, the tools
+// the agent will have before anything is saved. Nothing is written and none
+// of the listed tools can be called from here. Only changes that add the
+// add-on, a skill or an act grant matter to the list; others are ignored. The
+// caller has bounded the changes.
+func (s *Service) AddonRunToolsWith(ctx context.Context, owner, agentID string, changes []AgentSetupChange) (AddonRunChoices, error) {
+	if s.d.Agents == nil {
+		return AddonRunChoices{}, ErrAgentsOff
+	}
+	ag, err := s.ownAgent(ctx, owner, agentID)
+	if err != nil {
+		return AddonRunChoices{}, err
+	}
+	ag.Addons, ag.Skills, ag.Builtins = slices.Clone(ag.Addons), slices.Clone(ag.Skills), slices.Clone(ag.Builtins)
+	for _, ch := range changes {
+		switch ch.Op {
+		case SetupAddAddon, SetupAddSkill, SetupGrant:
+			if err := applySetupChange(&ag, ch); err != nil {
+				return AddonRunChoices{}, err
+			}
+		}
+	}
+	return s.addonRunChoices(context.WithValue(ctx, previewAgentKey{}, ag), owner, agentID)
+}
+
+func (s *Service) addonRunChoices(ctx context.Context, owner, agentID string) (AddonRunChoices, error) {
 	rec, tools, err := s.addonRunPreview(ctx, owner, agentID, addonRunNoDelegation)
 	if err != nil {
 		return AddonRunChoices{}, err
@@ -824,3 +857,12 @@ func toolSourceKind(t session.Tool) string {
 // previewChatKey carries a chat record that is not stored, for a preview of
 // the tools of a chat that does not exist yet.
 type previewChatKey struct{}
+
+// previewAgentKey carries an agent as it would be after changes that are not
+// saved, for the list of its tools. Only AddonRunToolsWith sets it.
+type previewAgentKey struct{}
+
+func previewAgent(ctx context.Context, p, id string) (agents.Agent, bool) {
+	ag, ok := ctx.Value(previewAgentKey{}).(agents.Agent)
+	return ag, ok && ag.ID == id && ag.Principal == p
+}

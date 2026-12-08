@@ -195,8 +195,7 @@ let them do that for the person who chose to allow it. Their scope is
 | `inbox.post` | changes data | adds, updates or withdraws a notification in the person's LocalAI inbox ([below](#notify-the-person-feature-level-26)) |
 
 **The delegation.** The authority of a call is a record that the person makes
-in their own browser session: in the details of the add-on, under
-**Your choices for this add-on**, or with the routes below. It names one of
+in their own browser session: on the **Your setup** tab of the add-on's page, or with the routes below. It names one of
 the person's connections, one model, up to 16 of the person's saved agents,
 each with the tools its runs may call, or any of them. The add-on never names the
 person, the connection or the owner. It names the delegation by an opaque ID
@@ -424,8 +423,7 @@ its model calls count against the person's usage and quota.
   feature is `scope`.
 - **Tools of the calling add-on.** A run can call the tools that the add-on's
   own manifest declares, as any other tool of the agent. The person adds the
-  add-on to the agent, and ticks the tools in **Your choices for this
-  add-on**. An action also needs the agent's grant to use add-on actions on
+  add-on to the agent, and ticks the tools on **Your setup**. An action also needs the agent's grant to use add-on actions on
   its own (`act.addons`, or `act.addons:<id>` for one add-on); without it the
   call is refused in the run, and the other tools still work. The add-on may
   be waiting on `agent.run` while the run calls it, so serve calls
@@ -452,7 +450,7 @@ anything. No request of the person need be in progress.
   `capabilities.hostOperations`. Any add-on may ask; it gets nothing until the
   person agrees.
 - **The person's agreement.** The person ticks **Let it read with the ticked
-  tools** in **Your choices for this add-on** (`toolCalls` on the route). It is off until they do, also for a delegation that already exists.
+  tools** in **Your setup** (`toolCalls` on the route). It is off until they do, also for a delegation that already exists.
   `delegation.get` gives it as `toolCalls`.
 - **Checks, at every call:** the delegation, the person's `agents` feature, the
   agent, the ticked tool, and that its source and definition are still as
@@ -555,7 +553,7 @@ delegated: the **Notifications** page, and browser push where that person
 turned it on. It needs no connection, model, agent or live request.
 
 - **Consent.** The manifest asks for `inbox.post`, and the person ticks **Let
-  this add-on send you notifications** in **Your choices for this add-on**
+  this add-on send you notifications** in **Your setup**
   (`inbox` on the route). It is off until they do, also for a delegation that
   already exists. The tick alone makes a delegation. `delegation.get` gives it
   as `inbox`.
@@ -597,8 +595,7 @@ It answers `{delegation, outcome}`, where `outcome` is `created`, `renewed`,
 - **No delegation.** An add-on that serves a page or a tool call of a person who
   did not agree cannot notify them: `delegation.get` gives an empty
   `delegation` or `inbox: false`, and `inbox.post` is `scope`. The add-on can
-  say on its page that the person can turn this on in **Your choices for this
-  add-on**.
+  say on its page that the person can turn this on in **Your setup**.
 - **Other refusals.** `scope`: no agreement, a delegation that is not the
   caller's or this add-on's, or a person who may no longer use the add-on.
   `conflict`: the call comes from an incognito chat (a notification is kept),
@@ -744,7 +741,7 @@ cluster-wide.
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
 | `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 | `GET /api/addons/{id}/agent-setup` | what the add-on suggests and where each of the caller's own agents stands: `{addon, suggestion, roles, agents}`. `suggestion` is `{skills, instructions, instructionsByLanguage, acts, maxInstructions}` (or `null`), each act `{grant, reason, reasons, widens}`. Each agent is `{id, name, revision, project, has, uses, delegated, roles}`: `has` is `{addon, skills, instructions, acts}` (what it already has of the suggestion, and the act grants it holds), `uses` is `{chats, chatsMore, automations}`. Needs the addons and agents features. An add-on without `capabilities.delegation` is `404` |

@@ -3379,7 +3379,7 @@ const docTemplate = `{
         },
         "/api/addons/{id}/delegation": {
             "get": {
-                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. An add-on that asks for none, or that the caller cannot see, is 404.",
+                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on that asks for none, or that the caller cannot see, is 404.",
                 "produces": [
                     "application/json"
                 ],
@@ -3400,6 +3400,32 @@ const docTemplate = `{
                         "description": "A saved agent of the caller whose tools to list",
                         "name": "agent",
                         "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "List the tools as if the add-on were added to the agent",
+                        "name": "withAddon",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "As if these suggested skills were added",
+                        "name": "withSkill",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "As if these suggested act grants were given",
+                        "name": "withGrant",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3407,6 +3433,12 @@ const docTemplate = `{
                         "description": "What the caller delegated",
                         "schema": {
                             "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A previewed change that the add-on does not suggest",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
                     },
                     "401": {
@@ -30645,14 +30677,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {

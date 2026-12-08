@@ -654,6 +654,46 @@ var _ = Describe("the delegation routes", func() {
 		code, _, _ := req(http.MethodGet, "notes", "")
 		Expect(code).To(Equal(503))
 	})
+	It("previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest", func() {
+		suggests := &contract.DelegationCapability{AgentSetup: &contract.AgentSetup{Skills: []string{"helper-skill"},
+			Acts: []contract.SetupAct{{Grant: "act.addons", Reason: &contract.Localized{Text: "It acts while you are away."}}}}}
+		asks := deps.Asks
+		deps.Asks = func(ctx context.Context, a contract.Actor, id string) (DelegationAsks, bool, error) {
+			if id == "suggester" {
+				return DelegationAsks{Ops: []string{contract.AgentRunOp}, Delegation: suggests}, true, nil
+			}
+			return asks(ctx, a, id)
+		}
+		var previewed []AgentSetupChange
+		deps.AgentToolsWith = func(_ context.Context, _, _ string, changes []AgentSetupChange) (AgentToolChoices, error) {
+			previewed = changes
+			return AgentToolChoices{Acts: []string{"act.addons"}, Tools: []DelegationToolOption{{Name: "addon__suggester__save", Writes: true, Hash: "p1"}}}, nil
+		}
+		build()
+		get := func(id, query string) (int, DelegationResponse) {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/addons/"+id+"/delegation?agent=ag1"+query, nil))
+			var out DelegationResponse
+			_ = json.Unmarshal(rec.Body.Bytes(), &out)
+			return rec.Code, out
+		}
+		code, out := get("suggester", "&withAddon=true&withSkill=helper-skill&withGrant=act.addons")
+		Expect(code).To(Equal(200))
+		Expect(previewed).To(Equal([]AgentSetupChange{{Op: "addAddon", Value: "suggester"}, {Op: "addSkill", Value: "helper-skill"}, {Op: "grant", Value: "act.addons"}}))
+		Expect(out.ToolActs).To(Equal([]string{"act.addons"}))
+		Expect(out.ToolChoices).To(HaveLen(1))
+		Expect(out.Delegation).To(BeEmpty(), "a preview stores nothing")
+
+		previewed = nil
+		for _, bad := range []string{"&withSkill=other", "&withGrant=act.send"} {
+			code, _ = get("suggester", bad)
+			Expect(code).To(Equal(400), bad)
+		}
+		code, _ = get("runner", "&withAddon=true")
+		Expect(code).To(Equal(400), "an add-on that suggests no setup has no preview")
+		Expect(previewed).To(BeNil())
+	})
+
 })
 
 func timeNow() time.Time { return time.Now() }

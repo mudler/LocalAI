@@ -2724,14 +2724,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -22642,7 +22642,12 @@ paths:
         query parameter, else of the delegated agent). An agent whose tools cannot
         be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does
         not fail the read. severalAgents says that more than one agent may be chosen.
-        An add-on that asks for none, or that the caller cannot see, is 404.'
+        With withAddon, withSkill or withGrant the tools and grants listed are those
+        the agent would have after that change (the changes of the agent setup routes),
+        so a person can tick tools before anything is saved; nothing is written, and
+        a change the add-on does not suggest is 400. The other fields describe what
+        is stored. An add-on that asks for none, or that the caller cannot see, is
+        404.'
       parameters:
       - description: Add-on ID
         in: path
@@ -22653,6 +22658,24 @@ paths:
         in: query
         name: agent
         type: string
+      - description: List the tools as if the add-on were added to the agent
+        in: query
+        name: withAddon
+        type: boolean
+      - collectionFormat: multi
+        description: As if these suggested skills were added
+        in: query
+        items:
+          type: string
+        name: withSkill
+        type: array
+      - collectionFormat: multi
+        description: As if these suggested act grants were given
+        in: query
+        items:
+          type: string
+        name: withGrant
+        type: array
       produces:
       - application/json
       responses:
@@ -22660,6 +22683,10 @@ paths:
           description: What the caller delegated
           schema:
             $ref: '#/definitions/addons.DelegationResponse'
+        "400":
+          description: A previewed change that the add-on does not suggest
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
         "401":
           description: Authentication required
           schema:

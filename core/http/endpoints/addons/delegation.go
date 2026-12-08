@@ -247,6 +247,10 @@ type DelegationDeps struct {
 	// AgentTools lists the tools that a run of the owner's agent can be
 	// given. ErrNoAgent means the agent is not the owner's.
 	AgentTools func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
+	// AgentToolsWith is AgentTools for the agent as it would be after changes
+	// that are not saved. It writes nothing. Nil when the owner cannot set an
+	// agent up.
+	AgentToolsWith func(ctx context.Context, owner, agent string, changes []AgentSetupChange) (AgentToolChoices, error)
 }
 
 // ErrNoAgent is the answer of DelegationDeps.AgentTools for an agent that is
@@ -398,7 +402,21 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		pick = d.Agent
 	}
 	if pick != "" && slices.ContainsFunc(out.Agents, func(o DelegationAgentOption) bool { return o.ID == pick }) {
-		tools, err := deps.AgentTools(ctx, owner, pick)
+		read := deps.AgentTools
+		if changes := previewChanges(c, id); len(changes) > 0 {
+			// The tools the agent would have: only for changes that a setup
+			// may apply now, so a preview shows nothing an apply could not.
+			if refusal := checkSetupChanges(id, asked.Delegation, changes); refusal != "" {
+				return failure(c, 400, refusal)
+			}
+			if asked.Delegation == nil || deps.AgentToolsWith == nil {
+				return failure(c, 400, "This add-on suggests no setup for an agent")
+			}
+			read = func(ctx context.Context, owner, agent string) (AgentToolChoices, error) {
+				return deps.AgentToolsWith(ctx, owner, agent, changes)
+			}
+		}
+		tools, err := read(ctx, owner, pick)
 		switch {
 		case errors.Is(err, ErrNoAgent):
 		case err != nil:
@@ -416,14 +434,35 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	return c.JSON(200, out)
 }
 
+// previewChanges reads the changes of a tool preview from the query: the
+// add-on itself, skills and act grants.
+func previewChanges(c echo.Context, id string) []AgentSetupChange {
+	q := c.QueryParams()
+	var out []AgentSetupChange
+	if q.Get("withAddon") == "true" {
+		out = append(out, AgentSetupChange{Op: "addAddon", Value: id})
+	}
+	for _, v := range q["withSkill"] {
+		out = append(out, AgentSetupChange{Op: "addSkill", Value: v})
+	}
+	for _, v := range q["withGrant"] {
+		out = append(out, AgentSetupChange{Op: "grant", Value: v})
+	}
+	return out
+}
+
 // GetDelegation returns what the caller delegated to one add-on.
 // @Summary Read what you delegated to an add-on
-// @Description Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the "agent" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. An add-on that asks for none, or that the caller cannot see, is 404.
+// @Description Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the "agent" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on that asks for none, or that the caller cannot see, is 404.
 // @Tags AddonNavigation
 // @Produce json
 // @Param id path string true "Add-on ID"
 // @Param agent query string false "A saved agent of the caller whose tools to list"
+// @Param withAddon query bool false "List the tools as if the add-on were added to the agent"
+// @Param withSkill query []string false "As if these suggested skills were added" collectionFormat(multi)
+// @Param withGrant query []string false "As if these suggested act grants were given" collectionFormat(multi)
 // @Success 200 {object} DelegationResponse "What the caller delegated"
+// @Failure 400 {object} AddonErrorResponse "A previewed change that the add-on does not suggest"
 // @Failure 401 {object} AddonErrorResponse "Authentication required"
 // @Failure 404 {object} AddonErrorResponse "No such add-on, or it asks for nothing"
 // @Failure 503 {object} AddonErrorResponse "The store or the add-on owner is unavailable"

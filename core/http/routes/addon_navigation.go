@@ -138,8 +138,7 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			return out, nil
 		}
-		deps.AgentTools = func(ctx context.Context, owner, agent string) (endpoints.AgentToolChoices, error) {
-			got, err := svc.AddonRunTools(ctx, owner, agent)
+		choices := func(got studio.AddonRunChoices, err error) (endpoints.AgentToolChoices, error) {
 			if errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner) {
 				return endpoints.AgentToolChoices{}, endpoints.ErrNoAgent
 			}
@@ -153,10 +152,24 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			return out, nil
 		}
+		deps.AgentTools = func(ctx context.Context, owner, agent string) (endpoints.AgentToolChoices, error) {
+			return choices(svc.AddonRunTools(ctx, owner, agent))
+		}
+		deps.AgentToolsWith = func(ctx context.Context, owner, agent string, changes []endpoints.AgentSetupChange) (endpoints.AgentToolChoices, error) {
+			return choices(svc.AddonRunToolsWith(ctx, owner, agent, setupChanges(changes)))
+		}
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
 	RegisterAgentSetupRoutes(e, agentSetupDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	return nil
+}
+
+func setupChanges(changes []endpoints.AgentSetupChange) []studio.AgentSetupChange {
+	out := make([]studio.AgentSetupChange, 0, len(changes))
+	for _, ch := range changes {
+		out = append(out, studio.AgentSetupChange{Op: studio.AgentSetupOp(ch.Op), Value: ch.Value})
+	}
+	return out
 }
 
 // agentSetupDeps wires the agent setup routes to the person's own saved
@@ -181,11 +194,7 @@ func agentSetupDeps(a *application.Application, d endpoints.DelegationDeps) endp
 		return out, nil
 	}
 	deps.Apply = func(ctx context.Context, owner, agent, revision string, changes []endpoints.AgentSetupChange) (endpoints.AgentSetupApplied, error) {
-		in := make([]studio.AgentSetupChange, 0, len(changes))
-		for _, ch := range changes {
-			in = append(in, studio.AgentSetupChange{Op: studio.AgentSetupOp(ch.Op), Value: ch.Value})
-		}
-		res, err := svc.ApplyAgentSetup(ctx, owner, agent, revision, in)
+		res, err := svc.ApplyAgentSetup(ctx, owner, agent, revision, setupChanges(changes))
 		switch {
 		case errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner):
 			return endpoints.AgentSetupApplied{}, endpoints.ErrNoAgent
