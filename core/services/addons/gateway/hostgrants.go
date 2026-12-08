@@ -519,7 +519,7 @@ type HostBlanketPreview struct {
 
 // HostGrantsPreviewView is the response of the preview.
 type HostGrantsPreviewView struct {
-	LibrarySources json.RawMessage `json:"librarySources,omitempty"`
+	LibrarySources json.RawMessage `json:"librarySources,omitempty" swaggertype:"array,object"`
 	AddonID        string          `json:"addonId"`
 	Title          string          `json:"title"`
 	Digest         string          `json:"digest"`
