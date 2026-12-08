@@ -306,7 +306,9 @@ func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPo
 			// Commands on this machine reach the files and the network.
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassFiles, External: true})
 		}
-		if rec.Origin == session.OriginTrigger {
+		// tool_call only passes a call on: the deferred tool it runs is
+		// counted itself (see tallyTools).
+		if rec.Origin == session.OriginTrigger && t.Name != toolCallName {
 			out[i] = s.tallyTool(rec.ID, out[i])
 		}
 	}
@@ -315,6 +317,19 @@ func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPo
 
 // runTally is what toolTally holds for one run.
 type runTally struct{ calls, failed atomic.Int64 }
+
+// tallyTools counts the calls of tools that reach the chat without
+// gateBuiltinActs: the connector and add-on tools behind the tool search.
+func (s *Service) tallyTools(rec session.ChatRecord, tools []session.Tool) []session.Tool {
+	if rec.Origin != session.OriginTrigger {
+		return tools
+	}
+	out := make([]session.Tool, len(tools))
+	for i, tool := range tools {
+		out[i] = s.tallyTool(rec.ID, tool)
+	}
+	return out
+}
 
 // tallyTool counts the calls of tool in the run of the chat and those that
 // failed. A tool that fails gives the model an error it may work around, so

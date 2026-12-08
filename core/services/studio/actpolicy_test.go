@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -165,6 +166,29 @@ var _ = Describe("the action policy of an unattended run", func() {
 		end := r.waitEnded(tr.ID)
 		Expect(end.Reason).To(Equal("1 of 1 tool calls failed"))
 		Consistently(r.notes, "300ms").Should(BeEmpty())
+	})
+
+	It("counts a connector tool behind the tool search once", func() {
+		sh := newShared()
+		fc := newFakeMCPConnectors()
+		sh.deps = func(d *studio.Deps) {
+			d.Connectors = fc
+			withSearch(config.ToolSearchOn, 0)(d)
+		}
+		rig := sh.rig(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{
+				{Tool: "tool_call", Args: `{"name":"doc_search","arguments":{}}`},
+				{Tool: "list_files", Args: `{"path":"/no-such-folder"}`},
+				{Say: "finished"},
+			}
+		}, studio.TriggerOptions{})
+		ag, err := rig.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Worker", Model: "m", Builtins: []string{"act.spend"}, MCPServers: []string{"connector:c1"}})
+		Expect(err).NotTo(HaveOccurred())
+		tr := rig.schedule(studio.TriggerInput{AgentID: ag.ID, Acts: []string{"act.spend"}})
+		rig.due()
+		end := rig.waitEnded(tr.ID)
+		Expect(fc.calls).To(Equal([]string{"c1/doc_search"}))
+		Expect(end.Reason).To(Equal("1 of 2 tool calls failed"))
 	})
 
 	It("lets a trigger write when the owner gave it act.files and the agent allows it", func() {
