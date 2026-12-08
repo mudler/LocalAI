@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 
 from concurrent import futures
 import argparse
+import json
 import os
 import signal
 import sys
@@ -177,17 +178,7 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 message=f'Failed to load BlueTTS v3: {type(err).__name__}: {err}',
             )
 
-    def TTS(self, request, context):
-        if not getattr(self, 'engine', None):
-            return backend_pb2.Result(success=False, message='BlueTTS model is not loaded')
-
-        dst = getattr(request, 'dst', '')
-        text = (getattr(request, 'text', '') or '').strip()
-        if not dst:
-            return backend_pb2.Result(success=False, message='dst (output path) is required')
-        if not text:
-            return backend_pb2.Result(success=False, message='Text is empty')
-
+    def _synthesis_options(self, request):
         language = (getattr(request, 'language', '') or '').strip()
         if not language:
             language = self.options.get('language') or 'he'
@@ -216,27 +207,39 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             params.get('silence_duration', self.options.get('silence_duration', 0.0)),
             0.0,
         )
-        pace_blend = params.get('pace_blend', self.options.get('pace_blend'))
-        pace_blend = None if pace_blend in (None, '') else parse_float(pace_blend, 0.0)
-        pace_dpt_ref = params.get('pace_dpt_ref', self.options.get('pace_dpt_ref'))
-        pace_dpt_ref = None if pace_dpt_ref in (None, '') else parse_float(pace_dpt_ref, 0.0625)
         normalize_text = parse_bool(params.get('normalize_text', self.options.get('normalize_text', True)))
         peak_limit = params.get('peak_limit', self.options.get('peak_limit', 0.95))
         peak_limit = None if str(peak_limit).lower() in ('none', 'null', 'off', 'false') else parse_float(peak_limit, 0.95)
 
+        return {
+            'lang': language, 'total_step': total_step, 'cfg_scale': cfg_scale,
+            'speed': speed, 'silence_duration': silence_duration,
+            'peak_limit': peak_limit, 'normalize_text': normalize_text, 'style': style,
+        }
+
+    def TTS(self, request, context):
+        if not getattr(self, 'engine', None):
+            return backend_pb2.Result(success=False, message='BlueTTS model is not loaded')
+
+        dst = getattr(request, 'dst', '')
+        text = (getattr(request, 'text', '') or '').strip()
+        if not dst:
+            return backend_pb2.Result(success=False, message='dst (output path) is required')
+        if not text:
+            return backend_pb2.Result(success=False, message='Text is empty')
+
         try:
+            options = self._synthesis_options(request)
+            params = getattr(request, 'params', {}) or {}
+            pace_blend = params.get('pace_blend', self.options.get('pace_blend'))
+            pace_blend = None if pace_blend in (None, '') else parse_float(pace_blend, 0.0)
+            pace_dpt_ref = params.get('pace_dpt_ref', self.options.get('pace_dpt_ref'))
+            pace_dpt_ref = None if pace_dpt_ref in (None, '') else parse_float(pace_dpt_ref, 0.0625)
             audio, sample_rate = self.engine.synthesize(
                 text,
-                lang=language,
-                total_step=total_step,
-                cfg_scale=cfg_scale,
-                speed=speed,
-                silence_duration=silence_duration,
-                peak_limit=peak_limit,
-                normalize_text=normalize_text,
                 pace_blend=pace_blend,
                 pace_dpt_ref=pace_dpt_ref,
-                style=style,
+                **options,
             )
 
             audio = np.asarray(audio, dtype=np.float32).reshape(-1)
@@ -255,6 +258,51 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 success=False,
                 message=f'BlueTTS synthesis failed: {type(err).__name__}: {err}',
             )
+
+    def TTSStream(self, request, context):
+        if not getattr(self, 'engine', None):
+            context.abort(grpc.StatusCode.FAILED_PRECONDITION, 'BlueTTS model is not loaded')
+        text = (getattr(request, 'text', '') or '').strip()
+        if not text:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, 'Text is empty')
+
+        params = getattr(request, 'params', {}) or {}
+        for key in ('pace_blend', 'pace_dpt_ref'):
+            if params.get(key, self.options.get(key)) not in (None, ''):
+                context.abort(grpc.StatusCode.INVALID_ARGUMENT, f'{key} is not supported in BlueTTS streaming')
+
+        sent_audio = False
+        try:
+            options = self._synthesis_options(request)
+            sample_rate = int(self.engine.sample_rate)
+            if sample_rate <= 0:
+                raise ValueError('invalid sample rate')
+            chunks = iter(self.engine.stream(text, **options))
+            while context.is_active():
+                try:
+                    chunk = next(chunks)
+                except StopIteration:
+                    break
+                if not context.is_active():
+                    return
+                audio = np.asarray(chunk, dtype=np.float32).reshape(-1)
+                if not audio.size:
+                    continue
+                if not np.isfinite(audio).all():
+                    raise ValueError('audio contains non-finite samples')
+                pcm = np.clip(audio * 32768.0, -32768, 32767).astype('<i2').tobytes()
+                if not sent_audio:
+                    yield backend_pb2.Reply(message=json.dumps({'sample_rate': sample_rate}).encode('utf-8'))
+                    sent_audio = True
+                    if not context.is_active():
+                        return
+                yield backend_pb2.Reply(audio=pcm)
+        except Exception as err:
+            print(traceback.format_exc(), file=sys.stderr)
+            context.abort(grpc.StatusCode.INTERNAL, f'BlueTTS streaming failed: {type(err).__name__}: {err}')
+
+        if not sent_audio and context.is_active():
+            context.abort(grpc.StatusCode.INTERNAL, 'BlueTTS generated no audio')
 
 
 def serve(address):
