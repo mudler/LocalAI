@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -47,8 +48,17 @@ func (h *DelegatedHost) runTool(ctx context.Context, owner string, in ToolCall, 
 	got := make(chan result, 1)
 	go func() {
 		defer done()
-		out, err := h.CallTool(ctx, owner, in)
-		got <- result{out, err}
+		// This goroutine is not the one of the HTTP request, so nothing
+		// else recovers it: a panic of a tool would end the server.
+		var r result
+		defer func() {
+			if p := recover(); p != nil {
+				xlog.Error("a tool that an add-on called panicked", "addon", in.AddonID, "tool", in.Tool, "panic", p)
+				r = result{err: errors.New("the tool panicked")}
+			}
+			got <- r
+		}()
+		r.out, r.err = h.CallTool(ctx, owner, in)
 	}()
 	defer cancel()
 	select {
@@ -160,7 +170,9 @@ func (h *DelegatedHost) toolCall(ctx context.Context, c Call) (json.RawMessage, 
 		return nil, err
 	}
 	start := h.now()
-	out, err := h.runTool(ctx, d.UserID, ToolCall{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Tool: req.Name, Arguments: req.Arguments}, done)
+	// A call made while serving an incognito chat keeps that level, so the
+	// tool stores only what the level allows.
+	out, err := h.runTool(privacy.WithLevel(ctx, c.Privacy), d.UserID, ToolCall{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Tool: req.Name, Arguments: req.Arguments}, done)
 	outcome := "ok"
 	switch {
 	case errors.Is(err, ErrToolNotAllowed):

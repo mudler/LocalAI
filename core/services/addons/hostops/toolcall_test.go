@@ -101,6 +101,17 @@ var _ = Describe("tool.call", func() {
 		Eventually(func() int { code, _ := call("notes", args()); return code }).Should(Equal(http.StatusOK))
 	})
 
+	It("survives a tool that panics, and frees its place", func() {
+		f.host.ToolLimits = func() (int, int) { return 10, 1 }
+		f.host.CallTool = func(context.Context, string, ToolCall) (ToolOutcome, error) { panic("boom") }
+		for range 2 {
+			code, res := call("notes", args())
+			Expect(code).NotTo(Equal(http.StatusOK))
+			Expect(res.Error).NotTo(BeNil())
+			Expect(res.Error.Message).NotTo(ContainSubstring("at once"))
+		}
+	})
+
 	It("is refused until the person allows direct calls, whatever they ticked for runs", func() {
 		choose("ann", delegations.ShowToolNames())
 		code, res := call("notes", args())
