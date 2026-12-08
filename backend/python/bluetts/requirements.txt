@@ -1,0 +1,8 @@
+# BlueTTS v3 runtime, CPU ONNX Runtime by default.
+grpcio==1.71.0
+protobuf
+certifi
+packaging==24.1
+numpy
+soundfile
+blue-onnx==3.1.0

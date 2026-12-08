@@ -1,0 +1,19 @@
+# BlueTTS v3 backend
+
+This backend serves the BlueTTS v3 ONNX bundle (`notmax123/BlueV3-onnx`) through LocalAI's gRPC TTS interface. The first model load downloads the bundle from Hugging Face unless a local bundle path is supplied.
+
+Model configuration example:
+
+```yaml
+name: bluetts-v3
+backend: bluetts
+parameters:
+  model: notmax123/BlueV3-onnx
+options:
+  - voice:noa
+  - language:he
+```
+
+Supported options include `model_id`, `voice` (voice JSON path or bundled voice name), `language`, `providers` (comma-separated ONNX Runtime providers), `precision`, `speed`, `total_step`, `cfg_scale`, `silence_duration`, `normalize_text`, and `peak_limit`. Per-request `TTSRequest.params` can override synthesis settings; `speed` is also read from `params`.
+
+The backend image contains the runtime, not model weights. For offline use, download the BlueV3 bundle and set `model_path`/`ModelPath` to its directory. BlueTTS voice files must come from the matching BlueV3 checkpoint.
