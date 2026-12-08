@@ -27,7 +27,7 @@ const MaxRootBytes = 256 << 10
 
 type Draft struct {
 	Label        string   `json:"label"`
-	TrustedRoot  []byte   `json:"trustedRoot"`
+	TrustedRoot  []byte   `json:"trustedRoot" swaggertype:"string" format:"base64"`
 	Issuer       string   `json:"issuer"`
 	Identity     string   `json:"identity"`
 	Repositories []string `json:"repositories"`

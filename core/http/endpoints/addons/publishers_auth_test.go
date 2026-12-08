@@ -45,8 +45,8 @@ func TestPublisherAdminRoutes(t *testing.T) {
 	cfg.Auth.APIKeyHMACSecret = "secret"
 	router.Use(auth.Middleware(db, cfg))
 	group := router.Group("/api/addons", BrowserProtection())
-	group.GET("/trusted-publishers", ManagePublishers(g, db, "list"))
-	group.POST("/trusted-publishers/preview", ManagePublishers(g, db, "preview"))
+	group.GET("/trusted-publishers", ListPublishers(g, db))
+	group.POST("/trusted-publishers/preview", PreviewPublisher(g, db))
 	for _, c := range []struct {
 		role, method, path, confirm string
 		want                        int

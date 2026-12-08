@@ -7936,6 +7936,61 @@ definitions:
       start:
         type: number
     type: object
+  publishers.Draft:
+    properties:
+      identity:
+        type: string
+      issuer:
+        type: string
+      label:
+        type: string
+      repositories:
+        items:
+          type: string
+        type: array
+      trustedRoot:
+        format: base64
+        type: string
+    type: object
+  publishers.Enrollment:
+    properties:
+      expectedFingerprint:
+        type: string
+      identity:
+        type: string
+      issuer:
+        type: string
+      label:
+        type: string
+      repositories:
+        items:
+          type: string
+        type: array
+      reviewToken:
+        type: string
+      trustedRoot:
+        format: base64
+        type: string
+    type: object
+  publishers.Publisher:
+    properties:
+      fingerprint:
+        type: string
+      id:
+        type: string
+      identity:
+        type: string
+      issuer:
+        type: string
+      label:
+        type: string
+      repositories:
+        items:
+          type: string
+        type: array
+      revision:
+        type: integer
+    type: object
   recovery.BackupInfo:
     properties:
       addonId:
@@ -21643,6 +21698,197 @@ paths:
       summary: Applies watertight print remeshing to an existing 3D asset.
       tags:
       - 3d
+  /api/addons/trusted-publishers:
+    get:
+      description: Returns the revision of the publisher policy and the enrolled publishers.
+        A named administrator's session or API key is needed. No MCP tool maps to
+        this route.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              publishers:
+                items:
+                  $ref: '#/definitions/publishers.Publisher'
+                type: array
+              revision:
+                type: integer
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: List the trusted add-on publishers (administrators)
+      tags:
+      - Addons
+    post:
+      consumes:
+      - application/json
+      description: 'Stores the publisher that was previewed: the request carries the
+        review token and the fingerprint the administrator checked. Installs nothing
+        and grants nothing. X-LocalAI-Confirm must be "trusted-publishers".'
+      parameters:
+      - description: trusted-publishers
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Previewed publisher
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/publishers.Enrollment'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/publishers.Publisher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Enroll a trusted add-on publisher (administrator browser session)
+      tags:
+      - Addons
+  /api/addons/trusted-publishers/preview:
+    post:
+      consumes:
+      - application/json
+      description: Checks the trusted root and the identity and answers with the fingerprint
+        to compare with the publisher and a review token for the save. Stores nothing.
+        X-LocalAI-Confirm must be "trusted-publishers"; API keys, MCP sessions and
+        tool calls are refused.
+      parameters:
+      - description: trusted-publishers
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Publisher details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/publishers.Draft'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              fingerprint:
+                type: string
+              id:
+                type: string
+              identity:
+                type: string
+              issuer:
+                type: string
+              label:
+                type: string
+              repositories:
+                items:
+                  type: string
+                type: array
+              reviewToken:
+                type: string
+              revision:
+                type: integer
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Preview a trusted add-on publisher before enrolling it (administrator
+        browser session)
+      tags:
+      - Addons
+  /api/addons/trusted-publishers/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Removes the publisher at the listed revision. X-LocalAI-Confirm
+        must equal the publisher ID.
+      parameters:
+      - description: Publisher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Publisher ID
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Revision of the publisher policy
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            revision:
+              type: integer
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              revision:
+                type: integer
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Remove a trusted add-on publisher (administrator browser session)
+      tags:
+      - Addons
   /api/addons/{id}/assets/{digest}/{path}:
     get:
       description: 'Streams one file the addon manifest declares as UI code (the entry
