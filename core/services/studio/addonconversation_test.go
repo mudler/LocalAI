@@ -292,7 +292,7 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			got, err := x.store.Pending(ctx, "notes", 10)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(got).To(HaveLen(1))
-			Expect(got[0].Via).To(Equal("web"))
+			Expect(got[0].Via).To(Equal("ui"))
 		})
 	})
 })

@@ -336,7 +336,7 @@ func (s *Service) AnswerAddonAction(ctx context.Context, user, conv, token strin
 	if !ok || d.UserID != p || d.AddonID != a.AddonID || !d.ConversationsAllowed() {
 		return "", ErrAddonActionGone
 	}
-	won, err := st.Consume(ctx, token, delegations.Sender{}, contract.ViaWeb, time.Now())
+	won, err := st.Consume(ctx, token, delegations.Sender{}, contract.ViaUI, time.Now())
 	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
 		return "", err
 	}

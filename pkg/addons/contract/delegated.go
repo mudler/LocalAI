@@ -57,9 +57,9 @@ var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActions
 // asks DelegationView.ListsAgents and sends it only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
 
-// ViaWeb is the ActionEvent.Via of an action that the person clicked in the
+// ViaUI is the ActionEvent.Via of an action that the person clicked in the
 // web chat.
-const ViaWeb = "web"
+const ViaUI = "ui"
 
 // ConversationToolsFeatureLevel is the feature level of ToolCallOp,
 // ConversationGetOp and ConversationPostOp, with DelegationView.ToolCalls,
@@ -304,7 +304,7 @@ func (r *ActionsRequest) Validate() error {
 }
 
 // ActionEvent is one answer to an action of a message the add-on sent. Via
-// is "button" for a tap, "reply" for a reply word and "web" for a click in a
+// is "button" for a tap, "reply" for a reply word and "ui" for a click in a
 // chat of the web UI.
 type ActionEvent struct {
 	Notification string            `json:"notification"`
@@ -315,7 +315,7 @@ type ActionEvent struct {
 	Via          string            `json:"via"`
 	At           string            `json:"at"`
 	// Conversation is the handle, for a message that was posted into a
-	// conversation. In a chat of the web UI Via is "web", and Binding and
+	// conversation. In a chat of the web UI Via is "ui", and Binding and
 	// Sender are empty.
 	Conversation string `json:"conversation,omitempty"`
 }

@@ -186,7 +186,7 @@ var _ = Describe("conversation.get and conversation.post", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ok).To(BeTrue())
 			Expect(a).To(And(HaveField("HostChat", "web"), HaveField("Conversation", web), HaveField("Binding", ""), HaveField("UserID", "ann")))
-			won, err := f.store.Consume(ctx, token, delegations.Sender{}, "web", time.Now())
+			won, err := f.store.Consume(ctx, token, delegations.Sender{}, contract.ViaUI, time.Now())
 			Expect(err).NotTo(HaveOccurred())
 			Expect(won).To(BeTrue())
 			code, res = f.call("notes", "bg2", contract.ConnectorActionsOp, map[string]any{})
@@ -194,7 +194,7 @@ var _ = Describe("conversation.get and conversation.post", func() {
 			var got contract.ActionsResult
 			Expect(json.Unmarshal(res.Result, &got)).To(Succeed())
 			Expect(got.Actions).To(HaveLen(1))
-			Expect(got.Actions[0]).To(And(HaveField("Action", "retry"), HaveField("Via", "web"), HaveField("Conversation", web)))
+			Expect(got.Actions[0]).To(And(HaveField("Action", "retry"), HaveField("Via", "ui"), HaveField("Conversation", web)))
 		})
 
 		It("sends the actions of a connection chat to its platform chat and thread, with a reply word without buttons", func() {
