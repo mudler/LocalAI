@@ -53,3 +53,25 @@ var _ = Describe("trigger limits of the chats", func() {
 		Expect(*rs.ChatsTriggerMaxDailyCap).To(Equal(30))
 	})
 })
+
+var _ = Describe("the limits of the agent runs of add-ons", func() {
+	It("has the defaults, takes values in range and ignores the others", func() {
+		o := &config.ApplicationConfig{}
+		Expect(o.EffectiveChatsAddonRunsPerHour()).To(Equal(120))
+		Expect(o.EffectiveChatsAddonRunsAtOnce()).To(Equal(4))
+
+		n, c := 300, 8
+		o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAddonRunsPerHour: &n, ChatsAddonRunsAtOnce: &c})
+		Expect(o.EffectiveChatsAddonRunsPerHour()).To(Equal(300))
+		Expect(o.EffectiveChatsAddonRunsAtOnce()).To(Equal(8))
+
+		zero, big := 0, 33
+		o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAddonRunsPerHour: &zero, ChatsAddonRunsAtOnce: &big})
+		Expect(o.EffectiveChatsAddonRunsPerHour()).To(Equal(300), "a bad value changes nothing")
+		Expect(o.EffectiveChatsAddonRunsAtOnce()).To(Equal(8), "a bad value changes nothing")
+
+		rs := o.ToRuntimeSettings()
+		Expect(*rs.ChatsAddonRunsPerHour).To(Equal(300))
+		Expect(*rs.ChatsAddonRunsAtOnce).To(Equal(8))
+	})
+})

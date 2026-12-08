@@ -231,10 +231,40 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(out.Error.Message).To(ContainSubstring("an hour"))
 	})
 
+	It("applies the limits that the host gives at each start", func() {
+		perHour, atOnce := 3, 1
+		f.host.RunLimits = func() (int, int) { return perHour, atOnce }
+		id := withAgent("ann", "notes", "", "ag1")
+		start := func(op string) (int, contract.HostResponse) {
+			return f.call("notes", op, contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		}
+		code, _ := start("a")
+		Expect(code).To(Equal(http.StatusOK))
+		code, out := start("b")
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("at most 1 agent runs at once; wait for one to end"))
+		atOnce = 10 // a raise applies to the next start
+		for _, op := range []string{"c", "d"} {
+			code, _ = start(op)
+			Expect(code).To(Equal(http.StatusOK))
+		}
+		code, out = start("e")
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("at most 3 agent runs an hour"))
+	})
+
+	It("keeps the default limits when the host gives none", func() {
+		f.host.RunLimits = func() (int, int) { return 0, -1 }
+		perHour, atOnce := f.host.runLimits()
+		Expect([]int{perHour, atOnce}).To(Equal([]int{120, 4}))
+	})
+
 	It("counts and admits the starts of one delegation one at a time", func() {
 		id := withAgent("ann", "notes", "", "ag1")
-		code, _ := f.call("notes", "bg-first", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
-		Expect(code).To(Equal(http.StatusOK))
+		for i := 0; i < AgentRunsAtOnce-1; i++ {
+			code, _ := f.call("notes", fmt.Sprintf("bg-first%d", i), contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+			Expect(code).To(Equal(http.StatusOK))
+		}
 		// One place is left. A start counts, and waits before it is admitted.
 		hold := &countHold{entered: make(chan struct{}), release: make(chan struct{})}
 		fr.mu.Lock()
@@ -295,8 +325,9 @@ var _ = Describe("agent.run and agent.result", func() {
 		// place too, as after a restart or on another process.
 		other := withAgent("bob", "notes", "", "ag1")
 		fr.mu.Lock()
-		fr.states["elsewhere-1|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
-		fr.states["elsewhere-2|"+other] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		for i := 0; i < AgentRunsAtOnce; i++ {
+			fr.states[fmt.Sprintf("elsewhere-%d|%s", i, other)] = fakeState{AgentRunState: AgentRunState{Running: true}}
+		}
 		fr.mu.Unlock()
 		code, out := f.call("notes", "bg-other", contract.AgentRunOp, map[string]any{"delegation": other, "input": "x"})
 		refusedWith(code, out, http.StatusConflict, contract.HostConflict)

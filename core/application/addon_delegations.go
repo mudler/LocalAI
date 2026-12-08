@@ -84,6 +84,12 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID st
 	return pol, true, nil
 }
 
+// addonRunLimits are the limits of the agent runs of one delegation, from the
+// runtime settings as they are now.
+func (a *Application) addonRunLimits() (perHour, atOnce int) {
+	return a.applicationConfig.EffectiveChatsAddonRunsPerHour(), a.applicationConfig.EffectiveChatsAddonRunsAtOnce()
+}
+
 // addonAgentRunner runs the delegated agents as unattended runs of the
 // chats service, which starts after the broker: it is looked up at each call.
 type addonAgentRunner struct{ a *Application }
@@ -203,6 +209,7 @@ func (a *Application) RegisterAddonDelegated() error {
 		},
 	}
 	h.Agents = addonAgentRunner{a: a}
+	h.RunLimits = a.addonRunLimits
 	if c := a.applicationConfig.Context; c != nil {
 		h.Done = c.Done()
 	}

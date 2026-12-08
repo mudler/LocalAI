@@ -389,6 +389,25 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(string(raw)).To(ContainSubstring(`"chats_trigger_run_limit": "30m`))
 	})
 
+	It("checks and saves the limits of the agent runs of add-ons", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsAddonRunsPerHour()).To(Equal(config.DefaultChatsAddonRunsPerHour), "unset: the default")
+		Expect(cfg.EffectiveChatsAddonRunsAtOnce()).To(Equal(config.DefaultChatsAddonRunsAtOnce))
+		for _, body := range []string{`{"chats_addon_runs_per_hour":0}`, `{"chats_addon_runs_per_hour":1001}`,
+			`{"chats_addon_runs_at_once":0}`, `{"chats_addon_runs_at_once":33}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_addon_runs_"), body)
+		}
+		rec := post(`{"chats_addon_runs_per_hour":600,"chats_addon_runs_at_once":8}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(cfg.EffectiveChatsAddonRunsPerHour()).To(Equal(600))
+		Expect(cfg.EffectiveChatsAddonRunsAtOnce()).To(Equal(8))
+		raw, err := os.ReadFile(filepath.Join(tmp, "runtime_settings.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(`"chats_addon_runs_per_hour": 600`))
+	})
+
 	It("errors when DynamicConfigsDir is unset", func() {
 		app.ApplicationConfig().DynamicConfigsDir = ""
 		rec := post(`{}`)

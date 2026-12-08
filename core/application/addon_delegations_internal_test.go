@@ -105,3 +105,15 @@ var _ = Describe("the delegated host operations of the application", func() {
 		Expect(ok).To(BeFalse())
 	})
 })
+
+var _ = Describe("the limits of the agent runs of add-ons", func() {
+	It("gives the host operations the runtime settings as they are now, with the same defaults", func() {
+		a := &Application{applicationConfig: &config.ApplicationConfig{}}
+		perHour, atOnce := a.addonRunLimits()
+		Expect([]int{perHour, atOnce}).To(Equal([]int{hostops.AgentRunsPerHour, hostops.AgentRunsAtOnce}))
+		n, c := 7, 3
+		a.applicationConfig.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAddonRunsPerHour: &n, ChatsAddonRunsAtOnce: &c})
+		perHour, atOnce = a.addonRunLimits()
+		Expect([]int{perHour, atOnce}).To(Equal([]int{7, 3}))
+	})
+})

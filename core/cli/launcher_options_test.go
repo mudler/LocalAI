@@ -182,6 +182,8 @@ var launcherNoFlagRuntimeKeys = []string{
 	"chats_trigger_run_limit",
 	"chats_trigger_max_per_user",
 	"chats_trigger_max_daily_cap",
+	"chats_addon_runs_per_hour",
+	"chats_addon_runs_at_once",
 	"chats_saved_agents",
 	"plugins_user_installs",
 	"plugins_model_tiers",

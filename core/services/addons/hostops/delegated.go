@@ -79,6 +79,10 @@ type DelegatedHost struct {
 	// agent.run and agent.result with AgentsOff.
 	Agents    AgentRunner
 	AgentsOff string
+	// RunLimits gives how many agent runs one delegation may start in an
+	// hour and have at once. It is asked at each start. Nil keeps
+	// AgentRunsPerHour and AgentRunsAtOnce.
+	RunLimits func() (perHour, atOnce int)
 	// Done, when closed, stops the watch of the runs that are going.
 	Done <-chan struct{}
 	Now  func() time.Time

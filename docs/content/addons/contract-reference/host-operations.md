@@ -347,8 +347,16 @@ its model calls count against the person's usage and quota.
   a delegation that was taken back or changed gets no message. The reply
   counts against the 30 messages an hour of `connector.notify` and is cut to
   4000 characters.
-- **Limits.** One delegation starts at most 20 runs an hour and has at most 2
-  running at once; a further start is `conflict`. The runs at once are counted
+- **Limits.** One delegation starts at most 120 runs an hour and has at most 4
+  running at once; a further start is `conflict`. An administrator can change
+  both with the runtime settings `chats_addon_runs_per_hour` and
+  `chats_addon_runs_at_once`; a change applies to the next start. Other bounds
+  apply on top: of the host calls that no request of a person carries, one
+  add-on has at most 4 in progress at once, over all the people who delegate
+  to it, so a call that waits (`waitSeconds`) holds one of them; a reply sent
+  with `post` counts against the messages an hour; the person's usage quota
+  covers the model calls; and a chat worker runs a limited number of turns at
+  once (`--chat-worker-max-turns`). The runs at once are counted
   from the record of the runs, so a run keeps its place until it has ended,
   also across a restart; when they cannot be counted, the start is
   `conflict`. A run that a restart interrupts is not resumed: it ends. A run
@@ -379,9 +387,10 @@ restart starts it again.
 `agent.run` behaves as a trigger run: the process that handles the call
 creates the run, and a chat worker takes the turns, so any frontend can read
 it with `agent.result`. On a dedicated add-on owner, which runs no chats, it
-is refused with `conflict`. The 20 runs an hour are counted in memory on the
+is refused with `conflict`. The runs an hour are counted in memory on the
 process that runs the add-on, like the rate window of `connector.notify`; the
-2 at once are counted from the shared record of the runs.
+runs at once are counted from the shared record of the runs. Both settings are
+cluster-wide.
 
 **Routes for the person.**
 

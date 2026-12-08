@@ -19,12 +19,15 @@ import (
 // unattended run of the person (AgentRunner); this file checks the
 // delegation, the limits and the answer.
 
-// Bounds of the agent runs.
+// Bounds of the agent runs. The two limits of a delegation are the runtime
+// settings chats_addon_runs_per_hour and chats_addon_runs_at_once
+// (DelegatedHost.RunLimits); these are the values without one, equal to the
+// defaults of core/config, which this package cannot import.
 const (
 	// AgentRunsPerHour is how many runs one delegation may start in an hour.
-	AgentRunsPerHour = 20
+	AgentRunsPerHour = 120
 	// AgentRunsAtOnce is how many runs of one delegation may run at once.
-	AgentRunsAtOnce = 2
+	AgentRunsAtOnce = 4
 	// agentWatchLimit bounds how long the host watches a run to post its
 	// reply: longer than any run limit.
 	agentWatchLimit = 2 * time.Hour
@@ -137,8 +140,24 @@ func (h *DelegatedHost) startRun(ctx context.Context, owner, id string, now time
 	return run, nil
 }
 
+// runLimits are the limits of one delegation that apply now. A value that is
+// not positive is the default, never "no limit".
+func (h *DelegatedHost) runLimits() (perHour, atOnce int) {
+	if h.RunLimits != nil {
+		perHour, atOnce = h.RunLimits()
+	}
+	if perHour <= 0 {
+		perHour = AgentRunsPerHour
+	}
+	if atOnce <= 0 {
+		atOnce = AgentRunsAtOnce
+	}
+	return perHour, atOnce
+}
+
 // countStart admits one start against the limits, or refuses it.
 func (h *DelegatedHost) countStart(id string, going int, now time.Time) error {
+	perHour, atOnce := h.runLimits()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kept := h.runs.started[id][:0]
@@ -148,11 +167,11 @@ func (h *DelegatedHost) countStart(id string, going int, now time.Time) error {
 		}
 	}
 	h.runs.started[id] = kept
-	if len(kept) >= AgentRunsPerHour {
-		return &refusal{fmt.Sprintf("at most %d agent runs an hour", AgentRunsPerHour)}
+	if len(kept) >= perHour {
+		return &refusal{fmt.Sprintf("at most %d agent runs an hour", perHour)}
 	}
-	if going >= AgentRunsAtOnce {
-		return &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", AgentRunsAtOnce)}
+	if going >= atOnce {
+		return &refusal{fmt.Sprintf("at most %d agent runs at once; wait for one to end", atOnce)}
 	}
 	h.runs.started[id] = append(kept, now)
 	return nil

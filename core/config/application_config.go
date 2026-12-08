@@ -579,6 +579,13 @@ type ApplicationConfig struct {
 	ChatsTriggerMaxPerUser  int
 	ChatsTriggerMaxDailyCap int
 
+	// The limits of the agent runs that one delegation to an add-on may
+	// start (agent.run). Zero means the default. Runtime-settable via
+	// /api/settings (chats_addon_runs_per_hour, chats_addon_runs_at_once);
+	// read at each start.
+	ChatsAddonRunsPerHour int
+	ChatsAddonRunsAtOnce  int
+
 	// DisableChatsSavedAgents switches off, for every chat, the saved agents
 	// as sub-agents (list_agents and the agent argument of spawn_agent).
 	// Stored as the negation (chats_saved_agents), so it is on by default;
@@ -2011,6 +2018,29 @@ func (o *ApplicationConfig) EffectiveChatsTriggerMaxDailyCap() int {
 	o.chatsLimitsMu.RLock()
 	defer o.chatsLimitsMu.RUnlock()
 	return inRange(o.ChatsTriggerMaxDailyCap, MaxChatsTriggerMaxDailyCap, DefaultChatsTriggerMaxDailyCap)
+}
+
+// Bounds and defaults of the limits of the agent runs of add-ons.
+const (
+	DefaultChatsAddonRunsPerHour = 120
+	MaxChatsAddonRunsPerHour     = 1000
+	DefaultChatsAddonRunsAtOnce  = 4
+	MaxChatsAddonRunsAtOnce      = 32
+)
+
+// EffectiveChatsAddonRunsPerHour is chats_addon_runs_per_hour as it applies
+// now: the most agent runs one delegation to an add-on may start in an hour.
+func (o *ApplicationConfig) EffectiveChatsAddonRunsPerHour() int {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	return inRange(o.ChatsAddonRunsPerHour, MaxChatsAddonRunsPerHour, DefaultChatsAddonRunsPerHour)
+}
+
+// EffectiveChatsAddonRunsAtOnce is chats_addon_runs_at_once as it applies now.
+func (o *ApplicationConfig) EffectiveChatsAddonRunsAtOnce() int {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	return inRange(o.ChatsAddonRunsAtOnce, MaxChatsAddonRunsAtOnce, DefaultChatsAddonRunsAtOnce)
 }
 
 // Bounds of chats_index_max_text_bytes.

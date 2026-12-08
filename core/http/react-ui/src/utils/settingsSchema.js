@@ -365,6 +365,14 @@ export const FIELDS = [
   { key: 'chats_trigger_max_daily_cap', group: 'tools', was: 'chats', kind: 'int', label: 'Highest daily limit of a trigger',
     desc: 'The most runs a day that one trigger may be set to (1 to 1000). A trigger set higher runs at this limit.',
     placeholder: '1000', default: 1000, min: 1, max: 1000, apply: 'live' },
+  // The agent runs of add-ons (core/config/runtime_settings_registry.go; read
+  // at each start, so live).
+  { key: 'chats_addon_runs_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs per hour',
+    desc: 'How many runs of your agents one add-on may start in an hour for one person who lets it (1 to 1000). All the agents that the person lets the add-on run share this limit.',
+    placeholder: '120', default: 120, min: 1, max: 1000, apply: 'live' },
+  { key: 'chats_addon_runs_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs at once',
+    desc: 'How many of those runs may be going at the same time (1 to 32). A further start is refused until one ends.',
+    placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
   // The approvals of the automations (core/config/runtime_settings_registry.go;
   // read before each step of a run, so live).
   { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',
