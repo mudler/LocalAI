@@ -29,6 +29,10 @@ type fakeRunner struct {
 	// hold, when set, keeps the next count waiting after it counted: the
 	// count is sent on entered and returned when release closes.
 	hold *countHold
+	// toolsStuck, when set, keeps Tools waiting whatever its context says,
+	// as a connect to an MCP server does.
+	toolsStuck chan struct{}
+	toolsReads int
 }
 
 type countHold struct {
@@ -101,6 +105,13 @@ func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string
 }
 
 func (r *fakeRunner) Tools(_ context.Context, _, _, agentID string) ([]contract.DelegationTool, error) {
+	r.mu.Lock()
+	r.toolsReads++
+	stuck := r.toolsStuck
+	r.mu.Unlock()
+	if stuck != nil {
+		<-stuck
+	}
 	switch agentID {
 	case "ag1":
 		return []contract.DelegationTool{{Name: "search", Source: contract.ToolSourceMCP, Server: "crm"}, {Name: "web_search", Source: contract.ToolSourceHost}}, nil
@@ -243,6 +254,51 @@ var _ = Describe("agent.run and agent.result", func() {
 			code, out := start("a", map[string]any{"agentId": "../ag1"})
 			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
 		})
+	})
+
+	It("answers in time, with one reading at a time, when the tools do not come", func() {
+		wait, grace := toolsWait, toolsGrace
+		toolsWait, toolsGrace = 50*time.Millisecond, 50*time.Millisecond
+		stuck := make(chan struct{})
+		fr.toolsStuck = stuck
+		DeferCleanup(func() {
+			close(stuck)
+			toolsWait, toolsGrace = wait, grace
+		})
+		f.delegate("ann", "notes", "", "")
+		_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+			[]delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now(), delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		for _, op := range []string{"a", "b", "c"} {
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var v contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+			Expect(v.Agents).To(HaveLen(1))
+			Expect(v.Agents[0].ToolsKnown()).To(BeFalse())
+		}
+		fr.mu.Lock()
+		defer fr.mu.Unlock()
+		Expect(fr.toolsReads).To(Equal(1))
+	})
+
+	It("names no tool of a person who may no longer run agents", func() {
+		f.delegate("ann", "notes", "", "")
+		_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+			[]delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now(), delegations.ShowToolNames())
+		Expect(err).NotTo(HaveOccurred())
+		f.denied["ann"] = true
+		f.live("notes", "a", "ann")
+		code, out := f.call("notes", "a", contract.DelegationGetOp, map[string]any{})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		var v contract.DelegationView
+		Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+		Expect(v.Agents).To(HaveLen(1))
+		Expect(v.Agents[0].ToolsKnown()).To(BeFalse())
+		fr.mu.Lock()
+		defer fr.mu.Unlock()
+		Expect(fr.toolsReads).To(BeZero())
 	})
 
 	It("always sends the list of agents, so that an add-on can tell this host from an older one", func() {

@@ -316,8 +316,10 @@ apart from what the tool name says, and no unticked tool is listed.
 
 `tools` is `null` when the host does not say: the person has not saved their
 choice since the page told them that the add-on sees these names
-(`showToolNames` on the route), or the tools could not be read in 15 seconds. A
-host below feature level 24 sends no `agents` at all. An empty list means a run
+(`showToolNames` on the route), the person may no longer run agents, or the
+tools could not be read in about 15 seconds. Calls made while the tools of a
+delegation are being read share that reading. A host below feature level 24
+sends no `agents` at all. An empty list means a run
 has no tool. In Go, `DelegationAgentRef.ToolsKnown` tells the two apart.
 
 **`agent.run`** runs a saved agent that the person chose, with no live

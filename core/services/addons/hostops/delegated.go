@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
+	"golang.org/x/sync/singleflight"
 )
 
 // The features a delegation owner must hold, checked at each call: the
@@ -90,6 +92,8 @@ type DelegatedHost struct {
 	mu   sync.Mutex
 	sent map[string][]time.Time
 	runs agentRuns
+	// listing shares the reading of the tools of one delegation.
+	listing singleflight.Group
 }
 
 func (h *DelegatedHost) now() time.Time {
@@ -235,19 +239,58 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 }
 
 // toolsWait bounds the reading of the tools of all the agents of one
-// delegation, which may have to ask MCP servers.
-const toolsWait = 15 * time.Second
+// delegation, which may have to ask MCP servers. toolsGrace lets a reading
+// that stopped at toolsWait still hand over what it read. Tests shorten both.
+var (
+	toolsWait  = 15 * time.Second
+	toolsGrace = time.Second
+)
 
 // addTools tells the add-on the tools of each agent, once the person agreed
-// to it. An agent whose tools cannot be read keeps a nil list: unknown.
+// to it and while they may run agents. An agent whose tools cannot be read
+// keeps a nil list: unknown.
+//
+// The add-on decides how often delegation.get is called, and a connect to an
+// MCP server does not stop with the context of the call. So one delegation has
+// one reading at a time, which the other calls wait for, and no call waits for
+// it longer than the bound.
 func (h *DelegatedHost) addTools(ctx context.Context, d delegations.Delegation, agents []contract.DelegationAgentRef) {
-	if !d.ToolNamesShown() {
+	if len(agents) == 0 || !d.ToolNamesShown() || h.owner(ctx, d, featureAgents) != nil {
 		return
 	}
+	ids := make([]string, len(agents))
+	for i, a := range agents {
+		ids[i] = a.ID
+	}
+	// A new choice does not wait for the reading of the one it replaced.
+	key := d.ID + "/" + strconv.FormatInt(d.UpdatedAt.UnixMicro(), 10)
+	wait := time.NewTimer(toolsWait + toolsGrace)
+	defer wait.Stop()
+	reading := h.listing.DoChan(key, func() (any, error) {
+		return h.readTools(context.WithoutCancel(ctx), d, ids), nil
+	})
+	select {
+	case r := <-reading:
+		read, _ := r.Val.(map[string][]contract.DelegationTool)
+		for i := range agents {
+			agents[i].Tools = read[agents[i].ID]
+		}
+	case <-wait.C:
+	case <-ctx.Done():
+	}
+}
+
+// readTools reads the tools of the agents until toolsWait ends. An agent that
+// is not in the result is unknown.
+func (h *DelegatedHost) readTools(ctx context.Context, d delegations.Delegation, ids []string) map[string][]contract.DelegationTool {
 	ctx, cancel := context.WithTimeout(ctx, toolsWait)
 	defer cancel()
-	for i := range agents {
-		tools, err := h.Agents.Tools(ctx, d.UserID, d.ID, agents[i].ID)
+	out := map[string][]contract.DelegationTool{}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		tools, err := h.Agents.Tools(ctx, d.UserID, d.ID, id)
 		if err != nil {
 			xlog.Warn("the tools of a delegated agent could not be read", "addon", d.AddonID, "error", err)
 			continue
@@ -255,8 +298,9 @@ func (h *DelegatedHost) addTools(ctx context.Context, d delegations.Delegation, 
 		if tools == nil {
 			tools = []contract.DelegationTool{}
 		}
-		agents[i].Tools = tools
+		out[id] = tools
 	}
+	return out
 }
 
 // allow counts one message of the delegation against NotifyPerHour. The
