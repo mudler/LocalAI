@@ -766,6 +766,46 @@ class TestReasoningParserConstruction(unittest.TestCase):
         )
 
 
+class TestRequestPriority(unittest.TestCase):
+    """PredictOptions.Priority reaches engine.generate(). LocalAI serves the
+    higher class first, vLLM the lowest value."""
+
+    def _engine_priority(self, request_priority, priority_scheduling=None):
+        import sys, os
+        from types import SimpleNamespace
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from backend import BackendServicer
+        servicer = BackendServicer()
+        if priority_scheduling is not None:
+            servicer.priority_scheduling = priority_scheduling
+        servicer.tokenizer = None
+        servicer.tool_parser_cls = None
+        servicer.reasoning_parser_cls = None
+        servicer.stream_parser_cls = None
+        generate = TestStreamingToolParser._make_generate(["ok"])
+        seen = {}
+
+        def record(*args, **kwargs):
+            seen.update(kwargs)
+            return generate()
+
+        servicer.llm = SimpleNamespace(generate=record)
+        TestStreamingToolParser._collect(
+            servicer, backend_pb2.PredictOptions(Prompt="x", Priority=request_priority))
+        return seen["priority"]
+
+    def test_sign_is_flipped_under_priority_scheduling(self):
+        for request_priority, expected in ((1, -1), (0, 0), (-1, 1)):
+            with self.subTest(priority=request_priority):
+                self.assertEqual(self._engine_priority(request_priority, True), expected)
+
+    def test_other_policies_get_zero(self):
+        self.assertEqual(self._engine_priority(1, False), 0)
+
+    def test_unloaded_servicer_gets_zero(self):
+        self.assertEqual(self._engine_priority(1), 0)
+
+
 class TestStreamingReasoningSplit(unittest.TestCase):
     """With a reasoning parser, streaming must split reasoning from content.
 

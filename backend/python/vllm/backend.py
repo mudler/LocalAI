@@ -87,6 +87,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
     """
     A gRPC servicer that implements the Backend service defined in backend.proto.
     """
+    # Set by LoadModel; the default covers a servicer that has not loaded.
+    priority_scheduling = False
+
     def generate(self,prompt, max_new_tokens):
         """
         Generates text based on the given prompt and maximum number of new tokens.
