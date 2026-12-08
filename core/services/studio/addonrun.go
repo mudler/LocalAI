@@ -16,9 +16,11 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -550,11 +552,16 @@ func (s *Service) addonRunPreview(ctx context.Context, owner, agentID, originID 
 	}
 	rec.ID = "addon-run-preview-" + ag.ID
 	rec.Origin, rec.OriginID = session.OriginAddon, originID
+	// As the chat of a run is after its first turn started: in the project of
+	// a project agent, and marked when the agent is fenced. Without the mark
+	// chatScopes would write it to a chat that is not stored.
+	rec.ProjectID = ag.ProjectID
+	rec.ScopedAgent = fencedAgent(ag) || slices.Contains(ag.BuiltinsOff, builtins.GroupFiles)
 	ctx = context.WithValue(ctx, addonRunPreviewKey{}, true)
 	ctx = context.WithValue(ctx, previewChatKey{}, rec)
 	ctx, closeScope := s.executionScope(ctx, rec.Principal, rec.ID)
 	defer closeScope()
-	x, err := s.chatAccess(ctx, rec)
+	x, err := s.previewAccess(ctx, rec)
 	if err != nil {
 		return none, nil, err
 	}
@@ -562,7 +569,43 @@ func (s *Service) addonRunPreview(ctx context.Context, owner, agentID, originID 
 	if err != nil {
 		return none, nil, err
 	}
-	return rec, tt.Tools, nil
+	// These are for listing: their access has no chat behind it, so none of
+	// them can be called.
+	tools := slices.Clone(tt.Tools)
+	for i := range tools {
+		tools[i].Run = nil
+	}
+	return rec, tools, nil
+}
+
+// previewAccess is chatAccess for a chat that is not stored. A fenced chat
+// gets the same folder scopes and the same refusals, but no folder of its own
+// is made for it, so its fence holds less than the fence of a run: nothing is
+// written, and the tools built on it are only listed, never called. Their
+// definitions do not depend on the folders, so they are those of a run.
+func (s *Service) previewAccess(ctx context.Context, rec session.ChatRecord) (session.Access, error) {
+	scopes, _, err := s.chatScopes(ctx, rec, false)
+	if err != nil {
+		return session.Access{}, err
+	}
+	if len(scopes) == 0 {
+		return s.chatAccess(ctx, rec)
+	}
+	base := userChatActor(rec.Principal, rec.ID)
+	readOnly, _, err := s.scopedRoots(ctx, base, scopes)
+	if err != nil {
+		return session.Access{}, err
+	}
+	actor, err := fenceScopes(base, scopes, 0, readOnly)
+	if err != nil {
+		return session.Access{}, err
+	}
+	// An agent with no files works in its chat folder, which does not exist.
+	work := session.ChatsPath(rec.Principal) + "/" + rec.ID
+	if sc := scopes[len(scopes)-1]; !sc.chatOnly {
+		work = sc.primary().path
+	}
+	return session.NewAccess(actor, workspace.View{Mounts: []workspace.Mount{{Path: work, At: session.GuestHome, Mode: workspace.ModeRead}}})
 }
 
 // AddonRunTools lists the tools a run of the owner's agent for an add-on can

@@ -90,7 +90,10 @@ type projRig struct {
 	steps map[string][]studiotest.ToolStep
 }
 
-func newProjRig() *projRig {
+func newProjRig() *projRig { return newProjRigWith(nil) }
+
+// newProjRigWith is newProjRig with dependencies that a spec changes last.
+func newProjRigWith(opt func(*studio.Deps)) *projRig {
 	r := &projRig{ctx: context.Background(), home: session.HomePath(alice), steps: map[string][]studiotest.ToolStep{}}
 	sh := newShared()
 	r.reads = &readCounters{}
@@ -103,6 +106,9 @@ func newProjRig() *projRig {
 		r.lists = &listCounter{Store: ps}
 		r.proj = projects.NewService(projects.Options{Store: r.lists, Files: d.Files})
 		d.Projects = r.proj
+		if opt != nil {
+			opt(d)
+		}
 	}
 	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
 		r.mu.Lock()
