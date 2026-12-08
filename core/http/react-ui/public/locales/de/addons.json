@@ -1503,6 +1503,8 @@
     "toolCallsNote": "Es führt die angehakten Werkzeuge, die nur lesen, selbst aus, ohne den Agenten oder ein Modell, auch wenn Sie es nicht verwenden, und sieht deren Ergebnisse. Ein Werkzeug, das schreiben, senden oder Geld ausgeben kann, läuft so nie.",
     "conversations": "Dieses Add-on in deine Unterhaltungen schreiben lassen",
     "conversationsNote": "Nur in Unterhaltungen, in denen du eines seiner Werkzeuge verwendet hast, in dieser Web-App oder in einem Direktchat deiner Verbindung. Seine Nachrichten tragen seinen Namen. Dein Agent liest sie als Information, nicht als deine Anweisungen.",
+    "inbox": "Dieses Add-on dir Benachrichtigungen senden lassen",
+    "inboxNote": "Sie erscheinen in deinen LocalAI-Benachrichtigungen, mit seinem Namen gekennzeichnet, und in Browsern, in denen du Benachrichtigungen eingeschaltet hast. Es kann deine Benachrichtigungen nicht lesen.",
     "save": "Speichern",
     "stop": "Stoppen",
     "saved": "Gespeichert.",

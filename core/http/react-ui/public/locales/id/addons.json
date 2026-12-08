@@ -1503,6 +1503,8 @@
     "toolCallsNote": "Add-on menjalankan sendiri alat dicentang yang hanya membaca, tanpa agen atau model, juga saat Anda tidak menggunakannya, dan melihat hasilnya. Alat yang dapat menulis, mengirim, atau membelanjakan tidak pernah dijalankan dengan cara ini.",
     "conversations": "Izinkan add-on ini menulis di percakapan Anda",
     "conversationsNote": "Hanya di percakapan tempat Anda memakai salah satu alatnya, di aplikasi web ini atau di chat langsung pada koneksi Anda. Pesannya ditandai dengan namanya. Agen Anda membacanya sebagai informasi, bukan instruksi Anda.",
+    "inbox": "Izinkan add-on ini mengirimi Anda notifikasi",
+    "inboxNote": "Notifikasi muncul di notifikasi LocalAI Anda, ditandai dengan namanya, dan di peramban tempat Anda mengaktifkan notifikasi. Add-on ini tidak dapat membaca notifikasi Anda.",
     "save": "Simpan",
     "stop": "Hentikan",
     "saved": "Tersimpan.",

@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Gatilho",
       "connector": "Conector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, não lida",
     "arrived": "Nova notificação: {{title}}",

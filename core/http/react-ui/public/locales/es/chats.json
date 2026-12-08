@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Disparador",
       "connector": "Conector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Complemento: {{name}}"
     },
     "itemUnread": "{{title}}, sin leer",
     "arrived": "Nueva notificación: {{title}}",

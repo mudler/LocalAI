@@ -1,7 +1,7 @@
 // The requests behind the "Your choices" section of an add-on's details: the
 // connection, the model and the saved agents with their allowed tools that the
 // person delegates to one add-on, for the delegated host operations
-// (connector.notify, connector.actions, model.chat, agent.run, tool.call, conversation.post). A change carries the own-session confirmation header, which
+// (connector.notify, connector.actions, model.chat, agent.run, tool.call, conversation.post, inbox.post). A change carries the own-session confirmation header, which
 // only a same-origin fetch of this page can set; a tool or an API key cannot.
 //
 // No React and no network: the node unit tests drive it directly.
@@ -73,6 +73,8 @@ export function delegationRequest(call) {
       // The person lets the add-on write in the conversations where they use
       // it. It needs nothing else chosen.
       if (call.conversations) body.conversations = true
+      // The person lets the add-on add notifications to their inbox.
+      if (call.inbox) body.inbox = true
       return { method: 'PUT', path, headers: confirm, body }
     }
     case 'clear':
@@ -84,7 +86,8 @@ export function delegationRequest(call) {
 // asksFor tells which choices an add-on asks for: a connection (to message the
 // person and read the answers), a model and an agent. An agent is asked for to
 // run it (run), to call its reading tools directly (toolCalls), or both.
-// conversations asks to write back where the person used the add-on.
+// conversations asks to write back where the person used the add-on, and inbox
+// to add notifications to their inbox.
 export function asksFor(delegable) {
   const list = Array.isArray(delegable) ? delegable : []
   return {
@@ -94,6 +97,7 @@ export function asksFor(delegable) {
     run: list.includes('agent.run'),
     toolCalls: list.includes('tool.call'),
     conversations: list.includes('conversation.post'),
+    inbox: list.includes('inbox.post'),
   }
 }
 

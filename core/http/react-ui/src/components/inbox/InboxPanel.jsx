@@ -10,11 +10,15 @@ import { disablePush, enablePush, pushState } from '../../utils/chatPush'
 import { relativeDate } from '../../utils/fileBrowser'
 import { cssVars } from '../../utils/modelLedger'
 import {
-  bodyOf, failed, filterItems, groupByDay, iconOf, linkDisabled, runItemKind, runProgressOf, sourceOf, targetOf, textOf, toneOf,
+  addonOf, bodyOf, failed, filterItems, groupByDay, iconOf, linkDisabled, runItemKind, runProgressOf, sourceOf, targetOf, textOf, toneOf,
 } from '../../utils/inbox'
 import { isPending } from '../../utils/updates'
 import { useUpdates } from '../../contexts/UpdatesContext'
 import { openingTab } from '../../utils/opsActivity'
+import { useListedAddons } from '../../addons/useAddonRegistry'
+import { apiUrl } from '../../utils/basePath'
+import { AppIcon } from '../addons/AddonBits'
+import { localizedText } from '../addons/addonState'
 import ActionMenu from '../ActionMenu'
 import ActivityTab from './ActivityTab'
 import ApprovalsWaiting from './ApprovalsWaiting'
@@ -85,13 +89,18 @@ function whenText(iso, day, locale) {
 
 // One notification: the row opens what it is about and marks it read; the
 // actions on the right mark it read or delete it.
-function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, onDelete }) {
+function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, onOpen, onRead, onDelete }) {
   const id = useId()
   const when = whenText(n.created, day, locale)
   const isFailed = failed(n)
   const target = targetOf(n, chatsOn)
   const noChats = linkDisabled(n, chatsOn)
   const source = sourceOf(n)
+  // An add-on item is marked with the add-on as this server knows it: the name
+  // and icon of the apps list, or the name the server stored with the item.
+  const from = addonOf(n)
+  const app = from ? addons.find(a => a.id === from.id) : null
+  const fromName = from ? (app && localizedText(app, 'title', locale)) || from.name : ''
   const text = textOf(n, t, locale)
   const body = bodyOf(n, text)
   const name = n.read ? text.title : t('inbox.itemUnread', { title: text.title })
@@ -109,7 +118,9 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
         aria-describedby={`${id}-body ${id}-meta`}
         onClick={() => onOpen(n)}
       >
-        <span className={`nx-tile nx-tile--${toneOf(n)}`} aria-hidden="true"><Icon name={iconOf(n)} /></span>
+        {from
+          ? <span className="nx-tile nx-tile--addon" aria-hidden="true" data-testid="inbox-addon-icon"><AppIcon src={app?.icon ? apiUrl(app.icon) : ''} id={from.id} name={fromName} size={32} /></span>
+          : <span className={`nx-tile nx-tile--${toneOf(n)}`} aria-hidden="true"><Icon name={iconOf(n)} /></span>}
         <span className="nx-item__text">
           <span className="nx-item__title">{text.title}</span>
           {body && (
@@ -136,7 +147,9 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
             <span aria-hidden="true">·</span>
             {run
               ? <strong className="nx-item__run" data-testid="inbox-run-link">{run === 'live' ? t('inbox.viewProgress') : t('inbox.seeRun')}</strong>
-              : <span>{t(`inbox.source.${source}`)}</span>}
+              : from
+                ? <span data-testid="inbox-addon-name">{t('inbox.source.addon', { name: fromName })}</span>
+                : <span>{t(`inbox.source.${source}`)}</span>}
             {target && <Icon name="arrow-right" className="nx-item__go" />}
             {noChats && <><span aria-hidden="true">·</span><span data-testid="inbox-chats-off">{t('inbox.chatsOff')}</span></>}
           </span>
@@ -184,6 +197,8 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
   // The requests of automations that wait for this person, own or of a shared project.
   const approvals = useApprovals({ enabled: !opsOnly && chatsOn })
   const panelRef = useRef(null)
+  // The names and icons of the add-ons that sent something.
+  const addons = useListedAddons()
 
   // Administrators get a second tab, Activity, for the operations (installs,
   // updates, removals). Everyone else has the panel as it always was, with no
@@ -459,7 +474,7 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
               <ul className="nx-list">
                 {g.items.map(n => (
                   <InboxItem
-                    key={n.id} n={n} day={g.day} t={t} locale={i18n.language} fresh={fresh.has(n.id)} busy={busy} chatsOn={chatsOn}
+                    key={n.id} n={n} day={g.day} t={t} locale={i18n.language} fresh={fresh.has(n.id)} busy={busy} chatsOn={chatsOn} addons={addons}
                     onOpen={openItem}
                     onRead={(x) => attempt(() => inbox.markRead([x.id]))}
                     onDelete={(x) => attempt(() => inbox.remove([x.id]))}

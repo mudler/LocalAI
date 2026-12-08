@@ -26,11 +26,11 @@ test('delegation: a malformed call is refused before it is sent', () => {
 })
 
 test('delegation: the choices follow what the manifest asks for', () => {
-  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false, run: false, toolCalls: false, conversations: false })
-  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false, run: false, toolCalls: false, conversations: false })
-  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true, run: true, toolCalls: false, conversations: false })
-  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false, run: false, toolCalls: false, conversations: false })
-  assert.deepEqual(asksFor(['tool.call']), { connection: false, model: false, agent: true, run: false, toolCalls: true, conversations: false })
+  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true, run: true, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['tool.call']), { connection: false, model: false, agent: true, run: false, toolCalls: true, conversations: false, inbox: false })
 })
 
 test('delegation: a connection that cannot carry a message says why', () => {
@@ -124,4 +124,11 @@ test('delegation: writing in conversations is asked for and agreed on its own', 
   assert.equal(asksFor(['conversation.get', 'conversation.post']).conversations, true)
   assert.equal(delegationRequest({ op: 'set', addonId: 'notes', conversations: true }).body.conversations, true)
   assert.equal('conversations' in delegationRequest({ op: 'set', addonId: 'notes', model: 'm' }).body, false)
+})
+
+test('delegation: notifying is asked for and agreed on its own', () => {
+  assert.equal(asksFor(['inbox.post']).inbox, true)
+  const body = (call) => delegationRequest({ op: 'set', addonId: 'notes', ...call }).body
+  assert.equal(body({ inbox: true }).inbox, true)
+  assert.equal('inbox' in body({ inbox: false }), false)
 })

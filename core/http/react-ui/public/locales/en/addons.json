@@ -1503,6 +1503,8 @@
     "toolCallsNote": "It runs the ticked tools that only read by itself, without the agent or a model, also when you are not using it, and sees what they return. A tool that may write, send or spend never runs this way.",
     "conversations": "Let this add-on write in your conversations",
     "conversationsNote": "Only in conversations where you used one of its tools, in this web app or in a direct chat on your connection. Its messages are marked with its name. Your agent reads them as information, not as your instructions.",
+    "inbox": "Let this add-on send you notifications",
+    "inboxNote": "They appear in your LocalAI notifications, marked with its name, and on browsers where you turned notifications on. It cannot read your notifications.",
     "save": "Save",
     "stop": "Stop",
     "saved": "Saved.",

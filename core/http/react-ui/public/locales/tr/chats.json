@@ -337,7 +337,8 @@
     "source": {
       "trigger": "Tetikleyici",
       "connector": "Bağlayıcı",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Eklenti: {{name}}"
     },
     "itemUnread": "{{title}}, okunmamış",
     "arrived": "Yeni bildirim: {{title}}",

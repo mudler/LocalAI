@@ -12,7 +12,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     installed: [installedAddon({ id: 'notes', title: 'Notes' })],
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
-  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, toolCalls: false, conversations: false, writes: [], ...initial }
+  const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, toolCalls: false, conversations: false, inbox: false, writes: [], ...initial }
   const tools = {
     ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
@@ -28,7 +28,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     toolActs: acts[pick || state.agent] || [],
     severalAgents: several,
     toolChoicesUnavailable: state.unavailable === (pick || state.agent),
-    toolNamesShown: state.toolNamesShown, toolCalls: state.toolCalls, conversations: state.conversations,
+    toolNamesShown: state.toolNamesShown, toolCalls: state.toolCalls, conversations: state.conversations, inbox: state.inbox,
     // The first agent as above, then the others.
     delegatedAgents: state.agent
       ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm }, ...state.more]
@@ -42,10 +42,10 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     if (refused) return route.fulfill({ status: refused.status, json: refused.json })
     if (req.method() === 'DELETE') Object.assign(state, { delegation: '', binding: '', model: '', agent: '', agentTools: [], more: [] })
     else {
-      const { delegatedAgents, showToolNames, toolCalls, conversations, ...body } = req.postDataJSON()
+      const { delegatedAgents, showToolNames, toolCalls, conversations, inbox, ...body } = req.postDataJSON()
       const [first, ...more] = delegatedAgents || [body]
       Object.assign(state, {
-        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), toolCalls: Boolean(toolCalls), conversations: Boolean(conversations), ...body,
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), toolCalls: Boolean(toolCalls), conversations: Boolean(conversations), inbox: Boolean(inbox), ...body,
         agent: first.agent, agentTools: first.agentTools,
         more: more.map(a => ({ agent: a.agent, agentTools: a.agentTools, toolsChanged: [], reconfirm: false })),
       })
@@ -277,5 +277,21 @@ test.describe('What a person delegates to an add-on', () => {
     await page.getByTestId('delegation-stop').click()
     await expect(page.getByTestId('delegation-stop')).toHaveCount(0)
     expect(state.writes[1].method).toBe('DELETE')
+  })
+
+  test('keeps notifications off until the person ticks them', async ({ page }) => {
+    const state = await setup(page, { delegable: ['delegation.get', 'inbox.post'] })
+    const box = page.getByTestId('delegation-inbox')
+    await expect(box).not.toBeChecked()
+    await expect(page.getByTestId('delegation-binding')).toHaveCount(0)
+    await box.check()
+    await page.getByTestId('delegation-save').click()
+    await expect(page.getByTestId('delegation-saved')).toBeVisible()
+    expect(state.writes[0].body.inbox).toBe(true)
+    await expect(box).toBeChecked()
+    await box.uncheck()
+    await page.getByTestId('delegation-save').click()
+    await expect.poll(() => state.writes.length).toBe(2)
+    expect(state.writes[1].body.inbox).toBeUndefined()
   })
 })

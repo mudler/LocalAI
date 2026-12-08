@@ -337,7 +337,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, unread",
     "arrived": "New notification: {{title}}",

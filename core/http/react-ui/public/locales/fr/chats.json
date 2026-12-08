@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Déclencheur",
       "connector": "Connecteur",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Extension : {{name}}"
     },
     "itemUnread": "{{title}}, non lue",
     "arrived": "Nouvelle notification : {{title}}",

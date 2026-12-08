@@ -1503,6 +1503,8 @@
     "toolCallsNote": "Yalnızca okuyan işaretli araçları ajan veya model olmadan kendisi çalıştırır, siz kullanmıyorken de, ve döndürdüklerini görür. Yazabilen, gönderebilen veya harcama yapabilen bir araç asla bu şekilde çalışmaz.",
     "conversations": "Bu eklentinin konuşmalarınıza yazmasına izin verin",
     "conversationsNote": "Yalnızca araçlarından birini kullandığınız konuşmalarda, bu web uygulamasında veya bağlantınızdaki bire bir sohbette. Mesajları adıyla işaretlenir. Aracınız bunları sizin talimatınız olarak değil, bilgi olarak okur.",
+    "inbox": "Bu eklentinin size bildirim göndermesine izin verin",
+    "inboxNote": "Bildirimler, adıyla işaretlenmiş olarak LocalAI bildirimlerinizde ve bildirimleri açtığınız tarayıcılarda görünür. Bildirimlerinizi okuyamaz.",
     "save": "Kaydet",
     "stop": "Durdur",
     "saved": "Kaydedildi.",

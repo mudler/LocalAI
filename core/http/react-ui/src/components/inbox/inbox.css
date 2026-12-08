@@ -190,6 +190,7 @@
 .nx-tile--ok { background: var(--dk-ok-wash); color: var(--dk-ok-text); }
 .nx-tile--error { background: var(--dk-error-wash); color: var(--dk-error-text); }
 .nx-tile--accent { background: var(--dk-accent-wash); color: var(--dk-accent-text); }
+.nx-tile--addon { background: none; }
 
 .nx-item__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nx-item__title {

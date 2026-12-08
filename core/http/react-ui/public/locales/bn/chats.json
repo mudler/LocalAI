@@ -337,7 +337,8 @@
     "source": {
       "trigger": "ট্রিগার",
       "connector": "সংযোগকারী",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "অ্যাড-অন: {{name}}"
     },
     "itemUnread": "{{title}}, unread",
     "arrived": "নতুন বিজ্ঞপ্তি: {{title}}",

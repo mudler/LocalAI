@@ -1503,6 +1503,8 @@
     "toolCallsNote": "Ejecuta por sí mismo las herramientas marcadas que solo leen, sin el agente ni un modelo, también cuando no lo estás usando, y ve lo que devuelven. Una herramienta que puede escribir, enviar o gastar nunca se ejecuta así.",
     "conversations": "Permitir que este complemento escriba en tus conversaciones",
     "conversationsNote": "Solo en conversaciones donde usaste una de sus herramientas, en esta aplicación web o en un chat directo de tu conexión. Sus mensajes llevan su nombre. Tu agente los lee como información, no como instrucciones tuyas.",
+    "inbox": "Permitir que este complemento te envíe notificaciones",
+    "inboxNote": "Aparecen en tus notificaciones de LocalAI, marcadas con su nombre, y en los navegadores donde activaste las notificaciones. No puede leer tus notificaciones.",
     "save": "Guardar",
     "stop": "Detener",
     "saved": "Guardado.",

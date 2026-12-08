@@ -337,7 +337,8 @@
     "source": {
       "trigger": "触发器",
       "connector": "连接器",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "插件：{{name}}"
     },
     "itemUnread": "{{title}}，未读",
     "arrived": "新通知：{{title}}",

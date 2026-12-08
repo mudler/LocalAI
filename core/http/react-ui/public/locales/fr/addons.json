@@ -1507,6 +1507,8 @@
     "toolCallsNote": "Il exécute lui-même les outils cochés qui ne font que lire, sans l'agent ni modèle, même quand vous ne l'utilisez pas, et voit leurs résultats. Un outil qui peut écrire, envoyer ou dépenser ne s'exécute jamais ainsi.",
     "conversations": "Autoriser cette extension à écrire dans vos conversations",
     "conversationsNote": "Uniquement dans les conversations où vous avez utilisé l'un de ses outils, dans cette application web ou dans une discussion directe de votre connexion. Ses messages portent son nom. Votre agent les lit comme une information, pas comme vos instructions.",
+    "inbox": "Autoriser cette extension à vous envoyer des notifications",
+    "inboxNote": "Elles apparaissent dans vos notifications LocalAI, marquées de son nom, et dans les navigateurs où vous avez activé les notifications. Elle ne peut pas lire vos notifications.",
     "save": "Enregistrer",
     "stop": "Arrêter",
     "saved": "Enregistré.",

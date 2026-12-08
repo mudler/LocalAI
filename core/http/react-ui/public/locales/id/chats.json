@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Pemicu",
       "connector": "Konektor",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, belum dibaca",
     "arrived": "Notifikasi baru: {{title}}",
