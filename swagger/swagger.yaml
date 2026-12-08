@@ -656,6 +656,11 @@ definitions:
         type: string
       official:
         type: boolean
+      required:
+        description: |-
+          Required is true when the deployment requires the add-on: it cannot be
+          turned off, removed or purged.
+        type: boolean
       signer:
         description: |-
           Signer is the identity that signed the package, shown only when the
@@ -690,6 +695,18 @@ definitions:
           work with a secret that the person keeps in a connector binding. A
           connector chat holds its write tools to contract.ToolPermission.
         type: boolean
+      delegable:
+        description: |-
+          Delegable lists the delegated host operations that the verified
+          manifest asks for (contract.DelegatedOps). Each person chooses what to
+          delegate to the add-on; the list says that it asks, never that it holds
+          a grant.
+        example:
+        - connector.notify
+        - model.chat
+        items:
+          type: string
+        type: array
       description:
         example: Keep notes.
         type: string
@@ -1011,6 +1028,8 @@ definitions:
     type: object
   apps.NetworkView:
     properties:
+      exactDestinations:
+        type: boolean
       kind:
         description: Kind is the declared kind of network policy.
         enum:
@@ -2125,6 +2144,15 @@ definitions:
           still waits for a confirmation. Only a tool with Approval "always" may
           set it.
         type: boolean
+      chatFiles:
+        description: |-
+          ChatFiles lets a write tool save files into the folder of the chat that
+          called it (feature level 16). Its apply, and no other request, may call
+          the host operation workspace.import, and only into that chat's folder,
+          never over a file that is there. The tool keeps its kind, its role
+          check and its approval; the add-on still needs the grant of
+          workspace.import. A call that no chat made cannot save a file.
+        type: boolean
       chatOutputs:
         description: ChatOutputs opts a write tool into chat-scoped publication of
           Result.Outputs.
@@ -2383,6 +2411,44 @@ definitions:
   enginesettings.Config:
     additionalProperties: {}
     type: object
+  enginesettings.DraftLength:
+    properties:
+      aliases:
+        additionalProperties:
+          type: string
+        description: Aliases are other spellings the backend reads, each mapped to
+          a value.
+        type: object
+      auto:
+        description: |-
+          Auto is the value that equals an unset flag. A client offers it as
+          Automatic and writes nothing for it.
+        type: string
+      key:
+        description: Key is the flag key of the enum flag the choice writes.
+        type: string
+      legacy_false:
+        type: string
+      legacy_key:
+        description: |-
+          LegacyKey is the flag key of an older bool flag that Key replaces. Key
+          wins over it. A client reads it as LegacyTrue or LegacyFalse, and
+          removes it when the person changes the choice. Optional.
+        type: string
+      legacy_true:
+        type: string
+      max_key:
+        description: |-
+          MaxKey is the flag key of the longest draft. While the choice is Auto
+          and the flag is unset, the backend picks the value, so a client does
+          not show the flag's default for it. Optional.
+        type: string
+      "off":
+        description: |-
+          Off is the value that turns drafting off. A client reads a config that
+          holds it as the Off mode.
+        type: string
+    type: object
   enginesettings.DraftMode:
     properties:
       auto:
@@ -2433,21 +2499,28 @@ definitions:
         type: string
       doc:
         type: string
+      fixed_default:
+        description: |-
+          FixedDefault is the value that applies when the draft length is not
+          automatic (Adaptive, Fixed), where Default may depend on the drafter.
+          Optional.
+        type: string
       option:
         type: string
     type: object
   enginesettings.Drafting:
     properties:
-      adaptive_key:
-        description: |-
-          AdaptiveKey is the flag key of a bool flag a client draws under every
-          mode but Off, such as an adaptive draft length. Optional.
-        type: string
       group:
         description: |-
           Group is the editor section the modes are drawn in. A client draws
           its other flags under the modes as "more options".
         type: string
+      length:
+        allOf:
+        - $ref: '#/definitions/enginesettings.DraftLength'
+        description: |-
+          Length is the choice of how long drafts are, which a client draws
+          under every mode but Off. Optional.
       model_key:
         description: ModelKey is the flag key of the draft model file.
         type: string
@@ -3806,7 +3879,12 @@ definitions:
   gateway.HostGrantsApprove:
     properties:
       acknowledgeUnsigned:
-        description: Confirms trust in an unsigned package that asks for control of the instance.
+        description: |-
+          AcknowledgeUnsigned confirms trust in an unsigned package that asks
+          for control of the instance. Without it such a package is refused with
+          unsigned_not_acknowledged.
+        type: boolean
+      approveLibrarySources:
         type: boolean
       digest:
         type: string
@@ -4011,6 +4089,10 @@ definitions:
         type: boolean
       installed:
         type: boolean
+      librarySources:
+        items:
+          type: object
+        type: array
       locked:
         type: boolean
       lockedReason:
@@ -4691,10 +4773,14 @@ definitions:
           is turned off, removed, or a shipped default while the official
           libraries are off. Suspended tells the last case apart.
         type: boolean
+      fixed:
+        type: boolean
       format:
         type: string
       id:
         type: string
+      imagePolicy:
+        $ref: '#/definitions/catalog.VerificationPolicy'
       kind:
         $ref: '#/definitions/catalog.Kind'
       mirrors:
@@ -6258,6 +6344,11 @@ definitions:
         type: string
       effective_options_hash:
         type: string
+      engine_defaults:
+        description: |-
+          EngineDefaults is the "engine_defaults" object of the same load: the
+          devices and what each llama.cpp patch switch does on them.
+        type: object
       id:
         type: string
       in_flight:
@@ -6273,9 +6364,7 @@ definitions:
           MemoryFit is what the backend's memory fit decided for this replica's
           load (the "memory_fit" object of the LoadModel result, JSON). Empty
           when the backend sent none. Written once the replica is loaded.
-        items:
-          type: integer
-        type: array
+        type: object
       model_name:
         type: string
       node_id:
@@ -7264,6 +7353,9 @@ definitions:
         type: string
       needsReenable:
         type: boolean
+      needsSetup:
+        description: NeedsSetup is set while the plugin waits for the caller's settings.
+        type: boolean
       owner:
         type: string
       plugin:
@@ -7339,6 +7431,9 @@ definitions:
       name:
         type: string
       needsReenable:
+        type: boolean
+      needsSetup:
+        description: NeedsSetup is set while the plugin waits for the caller's settings.
         type: boolean
       owner:
         type: string
@@ -7489,26 +7584,56 @@ definitions:
   plugins.MyState:
     properties:
       config:
+        description: Config holds the plain settings. It never holds a secret.
         type: object
       enabled:
         type: boolean
       install:
         type: string
+      missing:
+        description: Missing names the required settings without a value.
+        items:
+          type: string
+        type: array
       needsReenable:
+        type: boolean
+      needsSetup:
+        description: |-
+          NeedsSetup is set while a required setting has no value, or a server
+          waits for a value or for the confirmation of its address.
         type: boolean
       secretsSet:
         description: |-
-          SecretsSet names the sensitive options that have a value. Empty until
-          sealed secrets exist (spec 12.4).
+          SecretsSet names the sensitive options that have a value. The values
+          are never returned.
         items:
           type: string
+        type: array
+      servers:
+        description: |-
+          Servers are the MCP servers that use settings, with the address each
+          one connects to.
+        items:
+          $ref: '#/definitions/plugins.ServerSetup'
         type: array
     type: object
   plugins.MyStateRequest:
     properties:
+      addresses:
+        additionalProperties:
+          type: string
+        description: |-
+          Addresses repeats, by MCP server name, the address the caller was
+          shown. It is required for a server whose scheme or host is new.
+        type: object
       config:
         description: Config replaces the non-sensitive settings of the plugin.
         type: object
+      dryRun:
+        description: |-
+          DryRun stores nothing and returns the state the values would give,
+          with the address each server would connect to.
+        type: boolean
       enabled:
         type: boolean
       reenable:
@@ -7519,7 +7644,9 @@ definitions:
       secrets:
         additionalProperties:
           type: string
-        description: Secrets sets sensitive settings. Not supported yet (422).
+        description: |-
+          Secrets sets sensitive settings, which are sealed and never returned.
+          An empty value clears one; a key left out keeps its value.
         type: object
     type: object
   plugins.OptionRef:
@@ -7619,6 +7746,34 @@ definitions:
       runsCode:
         type: boolean
       sha:
+        type: string
+    type: object
+  plugins.ServerSetup:
+    properties:
+      address:
+        description: |-
+          Address is the address the server connects to with the values given. A
+          setting without a value stays as ${user_config.KEY}. It never holds a
+          secret.
+        type: string
+      name:
+        type: string
+      reason:
+        type: string
+      reenter:
+        description: |-
+          Reenter names the secrets to type again, because they were not given for
+          this scheme and host, or for this server.
+        items:
+          type: string
+        type: array
+      secrets:
+        description: Secrets names the secret settings the server receives.
+        items:
+          type: string
+        type: array
+      state:
+        description: State is ready, needs_setup or refused.
         type: string
     type: object
   plugins.SkillRef:
@@ -12320,6 +12475,12 @@ definitions:
         type: string
       origin:
         type: string
+      origin_addon:
+        description: |-
+          OriginAddon is the add-on that started an agent run (origin addon,
+          where OriginID is the delegation). Empty when the person took the
+          delegation back.
+        type: string
       origin_id:
         type: string
       parent_id:
@@ -12439,6 +12600,12 @@ definitions:
       model:
         type: string
       origin:
+        type: string
+      origin_addon:
+        description: |-
+          OriginAddon is the add-on that started an agent run (origin addon,
+          where OriginID is the delegation). Empty when the person took the
+          delegation back.
         type: string
       origin_id:
         type: string
@@ -17826,6 +17993,120 @@ definitions:
       vocal_language:
         type: string
     type: object
+  schema.EngineDefaults:
+    properties:
+      devices:
+        description: Devices are the GPUs the model is on, in order. Empty on CPU
+          only.
+        items:
+          $ref: '#/definitions/schema.EngineDevice'
+        type: array
+      drafting:
+        allOf:
+        - $ref: '#/definitions/schema.EngineDrafting'
+        description: |-
+          Drafting is the speculative decoding decision of this load. Absent
+          when the model has no drafter, or the backend does not report it.
+      switches:
+        description: |-
+          Switches lists the patch switches the backend could answer for. A
+          switch that is missing is unknown (an older backend, or a llama.cpp
+          tree without the patch report).
+        items:
+          $ref: '#/definitions/schema.EngineSwitch'
+        type: array
+    type: object
+  schema.EngineDevice:
+    properties:
+      backend:
+        description: 'Backend is ggml''s backend of the device: CUDA, ROCm, Metal,
+          Vulkan...'
+        type: string
+      generation:
+        description: |-
+          Generation is the GPU architecture when the backend knows it, for
+          example "sm_121" (NVIDIA) or "gfx1151" (AMD).
+        type: string
+      memory:
+        description: |-
+          Memory is "shared" (the GPU uses the system memory: GB10, Thor, Apple,
+          integrated GPUs) or "separate" (its own memory).
+        type: string
+      name:
+        description: Name is the device's own name, for example "NVIDIA GB10".
+        type: string
+    type: object
+  schema.EngineDrafting:
+    properties:
+      max_streams:
+        description: |-
+          MaxStreams is the number of generating requests above which drafting
+          pauses; 0 never pauses. Absent in builds without paged serving.
+        type: integer
+      max_streams_set_by:
+        description: |-
+          MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
+          chose it for the drafter: 1 for MTP, 0 for the others) or "default".
+        type: string
+      mode:
+        description: |-
+          Mode is "auto" (the backend measures drafting against plain decoding
+          while it serves and keeps the faster), "adaptive" (always draft, with
+          an adaptive length), "fixed" (always draft NMax tokens) or "off".
+        type: string
+      n_max:
+        description: NMax is the longest draft, in tokens.
+        type: integer
+      n_max_set_by:
+        description: |-
+          NMaxSetBy is "auto" (automatic mode chose NMax), "model" (spec_n_max)
+          or "default" (llama.cpp's value).
+        type: string
+      p_min:
+        description: |-
+          PMin is the acceptance threshold: the drafter stops a draft when it is
+          less sure than this. Absent from older backends.
+        type: number
+      p_min_set_by:
+        description: |-
+          PMinSetBy is "auto" (automatic mode chose PMin for the drafter),
+          "model" (spec_p_min) or "default" (llama.cpp's value).
+        type: string
+      set_by:
+        description: |-
+          SetBy is "default" (nothing set), "model" (spec_mode or the older
+          spec_adaptive option) or "flag" (a flag passed through to llama.cpp).
+        type: string
+      types:
+        description: Types are the drafting kinds of the load, for example "draft-mtp".
+        items:
+          type: string
+        type: array
+    type: object
+  schema.EngineSwitch:
+    properties:
+      detail:
+        description: |-
+          Detail lists the weight types the patch is limited to on this GPU,
+          comma separated, when it is (localai_moe_group_small on Automatic).
+        type: string
+      option:
+        description: |-
+          Option is the model option of the switch, for example
+          "localai_pdl_stage".
+        type: string
+      set_by:
+        description: |-
+          SetBy is "default" (nothing set), "model" (the model option) or
+          "environment" (the variable was set when the backend started).
+        type: string
+      state:
+        description: |-
+          State is "on" (the patch runs on this hardware), "off" (it runs the
+          upstream code: switched off, or its automatic choice is off for this
+          GPU) or "not_used" (the hardware has nothing the patch changes).
+        type: string
+    type: object
   schema.ErrorResponse:
     properties:
       error:
@@ -20560,6 +20841,13 @@ definitions:
           so it is resolved from the model's config; empty when the model was
           loaded without one (a loose file, or a config since removed).
         type: string
+      engine_defaults:
+        allOf:
+        - $ref: '#/definitions/schema.EngineDefaults'
+        description: |-
+          EngineDefaults says which devices the backend loaded the model on and
+          what each switch of LocalAI's llama.cpp patches does there (llama.cpp
+          only). Absent when the backend sent none.
       id:
         type: string
       memory_fit:
@@ -20694,15 +20982,11 @@ definitions:
   schema.SystemOneQuestion:
     properties:
       criteria:
-        items:
-          type: integer
-        type: array
+        type: object
       instr:
         type: string
       instructions:
-        items:
-          type: integer
-        type: array
+        type: string
       type:
         type: string
     type: object
@@ -20714,7 +20998,7 @@ definitions:
           distinguishes absence from explicit null and an empty array. Unsupported
           image input must be rejected, never silently discarded.
         items:
-          type: integer
+          type: string
         type: array
       max_width:
         description: MaxWidth is the maximum span width in tokens. Default 12.
@@ -20731,9 +21015,7 @@ definitions:
         description: |-
           State is the text (or any JSON value) to extract from. A non-string
           value is rendered to its JSON representation before NER.
-        items:
-          type: integer
-        type: array
+        type: object
       threshold:
         description: Threshold is the minimum entity confidence (0–1). Default 0.5.
         type: number
@@ -21769,197 +22051,6 @@ paths:
       summary: Applies watertight print remeshing to an existing 3D asset.
       tags:
       - 3d
-  /api/addons/trusted-publishers:
-    get:
-      description: Returns the revision of the publisher policy and the enrolled publishers.
-        A named administrator's session or API key is needed. No MCP tool maps to
-        this route.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              publishers:
-                items:
-                  $ref: '#/definitions/publishers.Publisher'
-                type: array
-              revision:
-                type: integer
-            type: object
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-      summary: List the trusted add-on publishers (administrators)
-      tags:
-      - Addons
-    post:
-      consumes:
-      - application/json
-      description: 'Stores the publisher that was previewed: the request carries the
-        review token and the fingerprint the administrator checked. Installs nothing
-        and grants nothing. X-LocalAI-Confirm must be "trusted-publishers".'
-      parameters:
-      - description: trusted-publishers
-        in: header
-        name: X-LocalAI-Confirm
-        required: true
-        type: string
-      - description: Previewed publisher
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/publishers.Enrollment'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/publishers.Publisher'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-      summary: Enroll a trusted add-on publisher (administrator browser session)
-      tags:
-      - Addons
-  /api/addons/trusted-publishers/preview:
-    post:
-      consumes:
-      - application/json
-      description: Checks the trusted root and the identity and answers with the fingerprint
-        to compare with the publisher and a review token for the save. Stores nothing.
-        X-LocalAI-Confirm must be "trusted-publishers"; API keys, MCP sessions and
-        tool calls are refused.
-      parameters:
-      - description: trusted-publishers
-        in: header
-        name: X-LocalAI-Confirm
-        required: true
-        type: string
-      - description: Publisher details
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/publishers.Draft'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              fingerprint:
-                type: string
-              id:
-                type: string
-              identity:
-                type: string
-              issuer:
-                type: string
-              label:
-                type: string
-              repositories:
-                items:
-                  type: string
-                type: array
-              reviewToken:
-                type: string
-              revision:
-                type: integer
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-      summary: Preview a trusted add-on publisher before enrolling it (administrator
-        browser session)
-      tags:
-      - Addons
-  /api/addons/trusted-publishers/{id}:
-    delete:
-      consumes:
-      - application/json
-      description: Removes the publisher at the listed revision. X-LocalAI-Confirm
-        must equal the publisher ID.
-      parameters:
-      - description: Publisher ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Publisher ID
-        in: header
-        name: X-LocalAI-Confirm
-        required: true
-        type: string
-      - description: Revision of the publisher policy
-        in: body
-        name: request
-        required: true
-        schema:
-          properties:
-            revision:
-              type: integer
-          type: object
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              revision:
-                type: integer
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "409":
-          description: Conflict
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-        "503":
-          description: Service Unavailable
-          schema:
-            $ref: '#/definitions/addons.AddonErrorResponse'
-      summary: Remove a trusted add-on publisher (administrator browser session)
-      tags:
-      - Addons
   /api/addons/{id}/assets/{digest}/{path}:
     get:
       description: 'Streams one file the addon manifest declares as UI code (the entry
@@ -22061,18 +22152,17 @@ paths:
       tags:
       - AddonNavigation
     get:
-      description: 'Returns the connection, the model and the saved agents with their allowed
-        tools (delegatedAgents; agent and agentTools repeat the first) that the
-        signed-in person delegated to the add-on, the ID the add-on uses for them,
-        the delegated host operations the add-on asks for (connector.notify,
-        connector.actions, model.chat, agent.run, agent.result, delegation.get), the
-        person''s connections that it may be given and, when it asks for agent.run,
-        the person''s own saved agents and the tools of one of them (toolChoices: of
-        the agent in the "agent" query parameter, else of the delegated agent). An
-        agent whose tools cannot be read now is marked (toolsUnavailable,
-        toolChoicesUnavailable) and does not fail the read. severalAgents says that
-        more than one agent may be chosen. An add-on that asks for none, or that the
-        caller cannot see, is 404.'
+      description: 'Returns the connection, the model and the saved agents with their
+        allowed tools (delegatedAgents; agent and agentTools repeat the first) that
+        the signed-in person delegated to the add-on, the ID the add-on uses for them,
+        the delegated host operations the add-on asks for (connector.notify, connector.actions,
+        model.chat, agent.run, agent.result, delegation.get), the person''s connections
+        that it may be given and, when it asks for agent.run, the person''s own saved
+        agents and the tools of one of them (toolChoices: of the agent in the "agent"
+        query parameter, else of the delegated agent). An agent whose tools cannot
+        be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does
+        not fail the read. severalAgents says that more than one agent may be chosen.
+        An add-on that asks for none, or that the caller cannot see, is 404.'
       parameters:
       - description: Add-on ID
         in: path
@@ -22108,36 +22198,35 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Delegates one connection of the signed-in person (connector.notify sends to
-        its notification chat, and connector.actions reads the answers), one model
-        (model.chat runs it as the person, against their usage and quota) and saved
-        agents with the tools their runs may call (agent.run runs one as the person,
-        unattended) to the add-on. With toolCalls the add-on may also
+      description: 'Delegates one connection of the signed-in person (connector.notify
+        sends to its notification chat, and connector.actions reads the answers),
+        one model (model.chat runs it as the person, against their usage and quota)
+        and saved agents with the tools their runs may call (agent.run runs one as
+        the person, unattended) to the add-on. With toolCalls the add-on may also
         run the ticked tools that only read itself, with no model (tool.call). With
         conversations it may post messages into the conversations in which the person
         used it (conversation.post). With inbox it may add notifications to the person''s
-        inbox (inbox.post). One agent is given with agent, agentTools,
-        agentToolHashes and agentActs; several with delegatedAgents, at most 16,
-        each checked in the same way, and only for an add-on that declares feature
-        level 24. An already delegated agent whose tools cannot be read now is kept
-        with at most the tools it already allows. With showToolNames the add-on is
-        also told, by delegation.get, the names of the ticked tools that its runs
-        would have and where each comes from. Each may be empty; the write replaces
-        the whole delegation. The connection must be the person''s own, the model
-        one the person may use, the agent one of the person''s own saved agents, and
-        each tool one that the agent has. A tool the agent gains later is off until
-        it is allowed here. Each tool is kept with who serves it and a digest of its
-        definition, and the act grants the agent holds are kept as the most its runs
-        hold: a tool that changes is off, and a grant the agent gains later is not
-        held, until the person saves again (the read says reconfirm). The save
-        carries what the person saw (agentToolHashes from the hash of each tool in
-        toolChoices, and agentActs from toolActs); when the agent changed since, it
-        is refused with 409 choice_changed. The add-on gets nothing it does not ask
-        for. The write needs the person''s own browser session (same-origin fetch
-        with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token,
-        an MCP session or a tool call is refused with 403 not_human_surface, so no
-        model or add-on can delegate for a person. The ID of the delegation stays
-        the same across changes.'
+        inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes
+        and agentActs; several with delegatedAgents, at most 16, each checked in the
+        same way, and only for an add-on that declares feature level 24. An already
+        delegated agent whose tools cannot be read now is kept with at most the tools
+        it already allows. With showToolNames the add-on is also told, by delegation.get,
+        the names of the ticked tools that its runs would have and where each comes
+        from. Each may be empty; the write replaces the whole delegation. The connection
+        must be the person''s own, the model one the person may use, the agent one
+        of the person''s own saved agents, and each tool one that the agent has. A
+        tool the agent gains later is off until it is allowed here. Each tool is kept
+        with who serves it and a digest of its definition, and the act grants the
+        agent holds are kept as the most its runs hold: a tool that changes is off,
+        and a grant the agent gains later is not held, until the person saves again
+        (the read says reconfirm). The save carries what the person saw (agentToolHashes
+        from the hash of each tool in toolChoices, and agentActs from toolActs); when
+        the agent changed since, it is refused with 409 choice_changed. The add-on
+        gets nothing it does not ask for. The write needs the person''s own browser
+        session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID):
+        an API key, a bearer token, an MCP session or a tool call is refused with
+        403 not_human_surface, so no model or add-on can delegate for a person. The
+        ID of the delegation stays the same across changes.'
       parameters:
       - description: Add-on ID
         in: path
@@ -22196,10 +22285,12 @@ paths:
         add-on ID typed as confirm. Removes retained data the scope names: the add-on''s
         data and the owner''s records of its resources and shares (data), its backups
         (backups) and the data copies that restores and failed upgrades set aside
-        (recoveryCopies). The add-on must be uninstalled or disabled. It is not the
-        deletion of a database and not an uninstall; those never remove retained data.
-        The purge is journaled and finished after a crash, and it touches no other
-        add-on. No MCP tool maps to this route.'
+        (recoveryCopies). The add-on must be uninstalled or disabled. An add-on the
+        deployment requires is refused with 409 required_by_deployment, except a purge
+        of its data only while it needs recovery, after which it stays installed and
+        is started again. It is not the deletion of a database and not an uninstall;
+        those never remove retained data. The purge is journaled and finished after
+        a crash, and it touches no other add-on. No MCP tool maps to this route.'
       parameters:
       - description: Add-on ID
         in: path
@@ -22437,21 +22528,22 @@ paths:
       consumes:
       - application/json
       description: 'Administrators only, from their own browser session, with the
-        add-on ID typed as confirm. The add-on must not be running. The backup is
-        verified before anything changes, its files are staged and swapped in atomically,
-        and the data they replace stays as a recovery copy until it is purged. Access
-        is not restored as it was: every grant is checked again against the current
-        accounts and the lowerings of access recorded since the backup, so nobody
-        gets back access that was taken away; pending proposals are cancelled and
-        operations with an unknown outcome are looked up by receipt and never applied
-        again. The answer carries warnings: the time the data goes back to, the number
-        of changes made after it that are lost, and the shares that were not restored.
-        A backup made in local-owner mode needs mapping {"local-owner": "<account
-        id>"}; a backup of named-user data is refused in local-owner mode. Repeating
-        the operationId returns the same receipt and does not restore again. No MCP
-        tool maps to this route. The backup must belong to the add-on in the path;
-        a backup of another add-on is refused with type invalid_request and nothing
-        is touched.'
+        add-on ID typed as confirm. The add-on must not be running, except an add-on
+        the deployment requires that is on: it is stopped for the restore and started
+        again. The backup is verified before anything changes, its files are staged
+        and swapped in atomically, and the data they replace stays as a recovery copy
+        until it is purged. Access is not restored as it was: every grant is checked
+        again against the current accounts and the lowerings of access recorded since
+        the backup, so nobody gets back access that was taken away; pending proposals
+        are cancelled and operations with an unknown outcome are looked up by receipt
+        and never applied again. The answer carries warnings: the time the data goes
+        back to, the number of changes made after it that are lost, and the shares
+        that were not restored. A backup made in local-owner mode needs mapping {"local-owner":
+        "<account id>"}; a backup of named-user data is refused in local-owner mode.
+        Repeating the operationId returns the same receipt and does not restore again.
+        No MCP tool maps to this route. The backup must belong to the add-on in the
+        path; a backup of another add-on is refused with type invalid_request and
+        nothing is touched.'
       parameters:
       - description: Add-on ID
         in: path
@@ -22825,8 +22917,10 @@ paths:
         localizedTitle and localizedDescription, resolved per field with English as
         the fallback; title and description never change. An add-on that declares
         a setup text (what the person needs before it works) has setup, setups by
-        language and, with a language, localizedSetup.
-        When someone shared a resource with the caller in an installed, enabled addon the caller may not use, blockedShares says how many resources, in which addon, and the display names of their owners; it names no resource and never calls the addon.
+        language and, with a language, localizedSetup. When someone shared a resource
+        with the caller in an installed, enabled addon the caller may not use, blockedShares
+        says how many resources, in which addon, and the display names of their owners;
+        it names no resource and never calls the addon.
       parameters:
       - description: Language tag to resolve the text for, such as it or pt-BR. Wins
           over Accept-Language. An unknown language gives the English text.
@@ -23036,7 +23130,8 @@ paths:
         before anything is recorded. The operationId is the identity of the change:
         repeat it to replay safely, and after an outcome_unknown response poll operation-status
         with it instead of submitting a new operation. Non-administrators are denied
-        (403) whatever the body says.'
+        (403) whatever the body says. An add-on that the preinstall file requires
+        is refused (403, type required_by_deployment).'
       parameters:
       - description: Addon ID
         in: path
@@ -23416,20 +23511,26 @@ paths:
       consumes:
       - multipart/form-data
       description: 'Administrators only (an administrator''s session or API key).
-        Multipart form with one part named file, the add-on zip made by `make addons-zip`.
-        The bytes stream to the add-on owner, which keeps them in a private staging
-        area for one hour, bound to the uploading user, and verifies the file: its
-        digest manifest, its paths and sizes, its platform and its add-on manifest.
-        Nothing is installed. Returns the file ID, the sha256 of the file, the add-on
-        ID, version, platform and API range, the host operations the manifest asks
-        for, how the file relates to the installed version (new, upgrade, same or
-        downgrade) and the origin "local file, unsigned": nothing signs a local file,
-        so the administrator chooses what to install. The install is host-grants/preview
+        Multipart form with one part named file, the add-on zip made by `make addons-zip`
+        or a signed bundle made by `local-ai addons export`. The bytes stream to the
+        add-on owner, which keeps them in a private staging area for one hour, bound
+        to the uploading user, and verifies the file: its digest manifest, its paths
+        and sizes, its platform and its add-on manifest. Nothing is installed. Returns
+        the file ID, the sha256 of the file, the add-on ID, version, platform and
+        API range, the host operations the manifest asks for, how the file relates
+        to the installed version (new, upgrade, same or downgrade) and the origin.
+        Nothing signs an add-on zip (origin "local file, unsigned"), so the administrator
+        chooses what to install. The signature of a signed bundle is verified before
+        anything is extracted, against the signer the bundle states; the answer then
+        has signed, signer, issuer, libraryId, libraryUrl and newLibrary. A completed
+        install adds a new library, which serves only the add-ons installed from its
+        files; an upload or a preview does not add it. The install is host-grants/preview
         and host-grants/install with sourceId local-file and version equal to the
         file ID; it needs the administrator''s own browser session. Refusals carry
         the rule that failed as the error type: bad_zip, unsafe_path, unsupported_entry,
         too_large, too_many_files, compression_ratio, bad_manifest, digest_mismatch,
-        wrong_platform or bad_mode. No MCP tool maps to this route.'
+        wrong_platform or bad_mode, and for a signed bundle also bad_bundle, bundle_refused,
+        library_removed or library_url_in_use. No MCP tool maps to this route.'
       parameters:
       - description: The add-on zip
         in: formData
@@ -23467,7 +23568,7 @@ paths:
           description: Addons or the owner are unavailable
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
-      summary: Upload an add-on zip file to install from a file (administrators)
+      summary: Upload an add-on zip or signed bundle to install from a file (administrators)
       tags:
       - Addons
   /api/addons/files/{fileId}:
@@ -23839,7 +23940,10 @@ paths:
         409 approval_stale, a changed document 409 revision_conflict, an expired or
         reused nonce 409 approval_stale. A required operation that is neither held
         nor approved is refused (approval_required) and one that a deny rule blocks
-        is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest
+        is 403 blocked_by_policy; nothing is written then. An unsigned package (a
+        local file, or one from a library that requires no signature) that asks for
+        a privileged operation or a credential host also needs approve.acknowledgeUnsigned,
+        or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest
         and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch
         install carries no approval. Repeating the operationId with the same request
         returns the recorded operation. After outcome_unknown keep the operationId
@@ -23868,7 +23972,8 @@ paths:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "403":
           description: Not a human surface (not_human_surface), locked_by_deployment,
-            blocked_by_policy, approval_required, unsigned_not_acknowledged, or administration denied
+            blocked_by_policy, approval_required, unsigned_not_acknowledged, or administration
+            denied
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "409":
@@ -25128,6 +25233,197 @@ paths:
       summary: Search the people a resource can be shared with (owner, UI only)
       tags:
       - Addons
+  /api/addons/trusted-publishers:
+    get:
+      description: Returns the revision of the publisher policy and the enrolled publishers.
+        A named administrator's session or API key is needed. No MCP tool maps to
+        this route.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              publishers:
+                items:
+                  $ref: '#/definitions/publishers.Publisher'
+                type: array
+              revision:
+                type: integer
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: List the trusted add-on publishers (administrators)
+      tags:
+      - Addons
+    post:
+      consumes:
+      - application/json
+      description: 'Stores the publisher that was previewed: the request carries the
+        review token and the fingerprint the administrator checked. Installs nothing
+        and grants nothing. X-LocalAI-Confirm must be "trusted-publishers".'
+      parameters:
+      - description: trusted-publishers
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Previewed publisher
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/publishers.Enrollment'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/publishers.Publisher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Enroll a trusted add-on publisher (administrator browser session)
+      tags:
+      - Addons
+  /api/addons/trusted-publishers/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Removes the publisher at the listed revision. X-LocalAI-Confirm
+        must equal the publisher ID.
+      parameters:
+      - description: Publisher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Publisher ID
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Revision of the publisher policy
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            revision:
+              type: integer
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              revision:
+                type: integer
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Remove a trusted add-on publisher (administrator browser session)
+      tags:
+      - Addons
+  /api/addons/trusted-publishers/preview:
+    post:
+      consumes:
+      - application/json
+      description: Checks the trusted root and the identity and answers with the fingerprint
+        to compare with the publisher and a review token for the save. Stores nothing.
+        X-LocalAI-Confirm must be "trusted-publishers"; API keys, MCP sessions and
+        tool calls are refused.
+      parameters:
+      - description: trusted-publishers
+        in: header
+        name: X-LocalAI-Confirm
+        required: true
+        type: string
+      - description: Publisher details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/publishers.Draft'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              fingerprint:
+                type: string
+              id:
+                type: string
+              identity:
+                type: string
+              issuer:
+                type: string
+              label:
+                type: string
+              repositories:
+                items:
+                  type: string
+                type: array
+              reviewToken:
+                type: string
+              revision:
+                type: integer
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Preview a trusted add-on publisher before enrolling it (administrator
+        browser session)
+      tags:
+      - Addons
   /api/agent/jobs:
     get:
       description: Newest first. With all_users=true an administrator also gets the
@@ -25612,7 +25908,17 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Replaces the add-on access of a user. enabled is required, and a body without it answers 400. With enabled false the user may use every add-on, the ones installed later too. With enabled true the user may use only the listed add-ons, and an empty list means none. A malformed add-on ID answers 400. Duplicates are dropped and IDs of add-ons that are not installed are kept. Administrators always have every add-on, and the addons feature is still required. The add-ons the change takes away are taken from the user at once: the user''s running work on them is stopped and the user''s connectors of them are switched off, the shared ones too. They stay off when the access is given back. When that does not finish, the answer is still 200 with a warning, and the saved access holds from the next call.'
+      description: 'Replaces the add-on access of a user. enabled is required, and
+        a body without it answers 400. With enabled false the user may use every add-on,
+        the ones installed later too. With enabled true the user may use only the
+        listed add-ons, and an empty list means none. A malformed add-on ID answers
+        400. Duplicates are dropped and IDs of add-ons that are not installed are
+        kept. Administrators always have every add-on, and the addons feature is still
+        required. The add-ons the change takes away are taken from the user at once:
+        the user''s running work on them is stopped and the user''s connectors of
+        them are switched off, the shared ones too. They stay off when the access
+        is given back. When that does not finish, the answer is still 200 with a warning,
+        and the saved access holds from the next call.'
       parameters:
       - description: User ID
         in: path
@@ -25939,8 +26245,8 @@ paths:
         type: string
       - description: 'only chats of one origin, with sub-agent runs left out and the
           limit counting the chats kept: person (a person started it), automated (anything
-          else) or one origin kind (trigger, connector, job, page). Without it, all
-          chats'
+          else) or one origin kind (trigger, connector, job, page, addon). Without
+          it, all chats'
         in: query
         name: origin
         type: string
@@ -28131,13 +28437,13 @@ paths:
       - chats
   /api/chats/admin/sandbox-profiles:
     get:
-      description: The profiles of the Sandbox add-on with their limits, tools and the state of
-        their images (has_previous says an older image is kept, so a profile can be
-        pinned to it), and the roles a policy can name. The policy is the owner host
-        setting sandbox_profiles (default, access by role and user, memory_mib and
-        disk_mib quota, pin_previous); change it with the add-on host settings.
-        custom marks a profile an administrator added with its own image, and
-        custom_supported says the add-on takes such profiles; they are the owner
+      description: The profiles of the Sandbox add-on with their limits, tools and
+        the state of their images (has_previous says an older image is kept, so a
+        profile can be pinned to it), and the roles a policy can name. The policy
+        is the owner host setting sandbox_profiles (default, access by role and user,
+        memory_mib and disk_mib quota, pin_previous); change it with the add-on host
+        settings. custom marks a profile an administrator added with its own image,
+        and custom_supported says the add-on takes such profiles; they are the owner
         host setting sandbox_custom_profiles. The error of a failed custom image is
         shown here, without the image reference.
       responses:
@@ -28150,13 +28456,13 @@ paths:
       - chats
   /api/chats/admin/sandbox-profiles/{profile}/prepare:
     post:
-      description: 'Asks the Sandbox add-on to pull and prepare the image of a custom profile
-        now, so that the first chat does not wait. The work goes on after the
-        answer: GET /api/chats/admin/sandbox-profiles shows its state. The route
-        takes a profile ID only, never an image reference. A shipped or unknown
-        profile is 400 sandbox_profile_unknown. 409 no_sandbox_profiles means that
-        no add-on runs your commands, that it takes no custom profiles, or that its
-        backend cannot run a custom image.'
+      description: 'Asks the Sandbox add-on to pull and prepare the image of a custom
+        profile now, so that the first chat does not wait. The work goes on after
+        the answer: GET /api/chats/admin/sandbox-profiles shows its state. The route
+        takes a profile ID only, never an image reference. A shipped or unknown profile
+        is 400 sandbox_profile_unknown. 409 no_sandbox_profiles means that no add-on
+        runs your commands, that it takes no custom profiles, or that its backend
+        cannot run a custom image.'
       parameters:
       - description: ID of a custom profile
         in: path
@@ -30867,6 +31173,33 @@ paths:
       summary: List the Trash.
       tags:
       - chats
+  /api/chats/files/trash/{rev}:
+    delete:
+      description: Permanently deletes the files and folders that one change set deleted,
+        by the revision that the Trash lists. It cannot be undone. A revision that
+        is not in your Trash is 404.
+      parameters:
+      - description: revision of the Trash entry
+        in: path
+        name: rev
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: What was removed
+          schema:
+            $ref: '#/definitions/schema.ChatsTrashTotals'
+        "400":
+          description: The revision is not a number
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: Not in your Trash
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Delete one item of the Trash permanently.
+      tags:
+      - chats
   /api/chats/files/trash/count:
     get:
       responses:
@@ -30929,33 +31262,6 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Preview what permanent deletion would remove from your Trash.
-      tags:
-      - chats
-  /api/chats/files/trash/{rev}:
-    delete:
-      description: Permanently deletes the files and folders that one change set deleted,
-        by the revision that the Trash lists. It cannot be undone. A revision that
-        is not in your Trash is 404.
-      parameters:
-      - description: revision of the Trash entry
-        in: path
-        name: rev
-        required: true
-        type: integer
-      responses:
-        "200":
-          description: What was removed
-          schema:
-            $ref: '#/definitions/schema.ChatsTrashTotals'
-        "400":
-          description: The revision is not a number
-          schema:
-            $ref: '#/definitions/schema.ErrorResponse'
-        "404":
-          description: Not in your Trash
-          schema:
-            $ref: '#/definitions/schema.ErrorResponse'
-      summary: Delete one item of the Trash permanently.
       tags:
       - chats
   /api/chats/files/undo:
@@ -31364,12 +31670,11 @@ paths:
       tags:
       - notifications
     get:
-      description: 'The inbox: backend updates, finished operations, one item
-        for each run of a trigger that finished, failed or needs you, and the notifications
-        of add-ons you allowed (source addon). Newest first.
-        It also returns the number unread and the total kept. Works with the chats
-        on or off; the same routes also answer under /api/chats/notifications while
-        the chats are on.'
+      description: 'The inbox: backend updates, finished operations, one item for
+        each run of a trigger that finished, failed or needs you, and the notifications
+        of add-ons you allowed (source addon). Newest first. It also returns the number
+        unread and the total kept. Works with the chats on or off; the same routes
+        also answer under /api/chats/notifications while the chats are on.'
       parameters:
       - description: only the unread ones
         in: query
@@ -32761,7 +33066,7 @@ paths:
         name: agent
         type: string
       - description: 'only chats of one origin: person, automated, trigger, connector,
-          job or page'
+          job, page or addon'
         in: query
         name: origin
         type: string
@@ -35910,15 +36215,15 @@ paths:
     post:
       consumes:
       - application/json
-      description: Cancels the load attempt named by `job_id` and stops its remote work.
-        200 means the attempt is gone or the worker confirmed the stop. 202
-        means the cancel is recorded and the stop is pending; the model is
-        released after `retry_after` seconds regardless. 409 means a different
-        attempt replaced it on its node and carries its `current_job_id`. For a
-        model alias, the load of the target model is cancelled, also for
-        requests that use the target or another alias of it. For a failover
-        chain, the attempt is cancelled under whichever target has it. Repeating
-        the call is safe and does not extend the hold.
+      description: Cancels the load attempt named by `job_id` and stops its remote
+        work. 200 means the attempt is gone or the worker confirmed the stop. 202
+        means the cancel is recorded and the stop is pending; the model is released
+        after `retry_after` seconds regardless. 409 means a different attempt replaced
+        it on its node and carries its `current_job_id`. For a model alias, the load
+        of the target model is cancelled, also for requests that use the target or
+        another alias of it. For a failover chain, the attempt is cancelled under
+        whichever target has it. Repeating the call is safe and does not extend the
+        hold.
       parameters:
       - description: Model ID
         in: path
@@ -35967,19 +36272,18 @@ paths:
       - models
   /api/models/{id}/load-status:
     get:
-      description: 'Returns the live state of a distributed cold load (when the model loads
-        on several nodes, the load that is furthest along): job id, phase, node,
-        byte progress, ETA, lease freshness, and for a failed attempt the cause,
-        whether the stop is pending and when the model is released. For a model
-        alias, the response is the load of the target model and `model` names
-        the target; the allowlist applies to the requested name. For a failover
-        chain, the response is the load of the chain target that is furthest
-        along (of the pinned target when the chain is pinned) and `model` names
-        it. A `:latest` suffix is ignored for the lookup, as for inference. 404
-        means no load exists for the model, or the user''s model allowlist does
-        not include it. A database error is 503, never an empty answer. This is
-        the same `loading` object the 503 response carries while a model is
-        still staging.'
+      description: 'Returns the live state of a distributed cold load (when the model
+        loads on several nodes, the load that is furthest along): job id, phase, node,
+        byte progress, ETA, lease freshness, and for a failed attempt the cause, whether
+        the stop is pending and when the model is released. For a model alias, the
+        response is the load of the target model and `model` names the target; the
+        allowlist applies to the requested name. For a failover chain, the response
+        is the load of the chain target that is furthest along (of the pinned target
+        when the chain is pinned) and `model` names it. A `:latest` suffix is ignored
+        for the lookup, as for inference. 404 means no load exists for the model,
+        or the user''s model allowlist does not include it. A database error is 503,
+        never an empty answer. This is the same `loading` object the 503 response
+        carries while a model is still staging.'
       parameters:
       - description: Model ID
         in: path
@@ -37139,11 +37443,11 @@ paths:
       tags:
       - notifications
     get:
-      description: 'The inbox: backend updates, finished operations, and one item
-        for each run of a trigger that finished, failed or needs you. Newest first.
-        It also returns the number unread and the total kept. Works with the chats
-        on or off; the same routes also answer under /api/chats/notifications while
-        the chats are on.'
+      description: 'The inbox: backend updates, finished operations, one item for
+        each run of a trigger that finished, failed or needs you, and the notifications
+        of add-ons you allowed (source addon). Newest first. It also returns the number
+        unread and the total kept. Works with the chats on or off; the same routes
+        also answer under /api/chats/notifications while the chats are on.'
       parameters:
       - description: only the unread ones
         in: query
@@ -38613,8 +38917,9 @@ paths:
   /api/plugins/installs/{id}/me:
     get:
       description: Returns whether the caller has the install on, whether it waits
-        for a new confirmation because it now runs code, the caller's settings, and
-        which secret settings are set.
+        for a new confirmation because it now runs code, the caller's plain settings,
+        which secret settings are set (never their values), whether the plugin needs
+        setup, and the address each MCP server that uses a setting connects to.
       parameters:
       - description: Install ID
         in: path
@@ -38645,7 +38950,10 @@ paths:
       description: Turns an install on or off for the caller and sets their settings.
         Turning off keeps the settings. An install that runs code since the caller
         turned it on answers 409 needs_reenable until the request also sends reenable
-        true. Secret settings are not supported yet (422).
+        true. config replaces the plain settings and secrets sets the sensitive ones.
+        A server whose address has a new scheme or host must be repeated in addresses
+        (else 409 confirm_address), and a secret saved before is not sent there until
+        it is sent again (409 secret_again). With dryRun nothing is stored.
       parameters:
       - description: Install ID
         in: path
@@ -38666,7 +38974,8 @@ paths:
           schema:
             $ref: '#/definitions/plugins.MyState'
         "400":
-          description: A setting the plugin does not have
+          description: A setting the plugin does not have, a value it does not take,
+            or an address that is not allowed
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "403":
@@ -38678,11 +38987,11 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "409":
-          description: needs_reenable
+          description: needs_reenable, confirm_address or secret_again
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
         "422":
-          description: Secret settings (unsupported)
+          description: This server cannot keep secrets (unsupported)
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Turn a plugin on or off for me
@@ -40735,8 +41044,8 @@ paths:
       - backends
   /branding/asset/{kind}:
     get:
-      description: Serves the admin-uploaded logo, horizontal logo, or favicon. 404
-        when no override is set.
+      description: Serves the logo, horizontal logo, or favicon of the administrator,
+        else of the add-on layer. 404 when neither is set.
       parameters:
       - description: 'Asset kind: logo, logo_horizontal, or favicon'
         in: path

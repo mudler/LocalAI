@@ -379,7 +379,7 @@
         },
         "/api/addons/apps/{id}/stop": {
             "post": {
-                "description": "Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says.",
+                "description": "Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says. An add-on that the preinstall file requires is refused (403, type required_by_deployment).",
                 "consumes": [
                     "application/json"
                 ],
@@ -836,7 +836,7 @@
         },
         "/api/addons/files": {
             "post": {
-                "description": "Administrators only (an administrator's session or API key). Multipart form with one part named file, the add-on zip made by `make addons-zip`. The bytes stream to the add-on owner, which keeps them in a private staging area for one hour, bound to the uploading user, and verifies the file: its digest manifest, its paths and sizes, its platform and its add-on manifest. Nothing is installed. Returns the file ID, the sha256 of the file, the add-on ID, version, platform and API range, the host operations the manifest asks for, how the file relates to the installed version (new, upgrade, same or downgrade) and the origin \"local file, unsigned\": nothing signs a local file, so the administrator chooses what to install. The install is host-grants/preview and host-grants/install with sourceId local-file and version equal to the file ID; it needs the administrator's own browser session. Refusals carry the rule that failed as the error type: bad_zip, unsafe_path, unsupported_entry, too_large, too_many_files, compression_ratio, bad_manifest, digest_mismatch, wrong_platform or bad_mode. No MCP tool maps to this route.",
+                "description": "Administrators only (an administrator's session or API key). Multipart form with one part named file, the add-on zip made by `make addons-zip` or a signed bundle made by `local-ai addons export`. The bytes stream to the add-on owner, which keeps them in a private staging area for one hour, bound to the uploading user, and verifies the file: its digest manifest, its paths and sizes, its platform and its add-on manifest. Nothing is installed. Returns the file ID, the sha256 of the file, the add-on ID, version, platform and API range, the host operations the manifest asks for, how the file relates to the installed version (new, upgrade, same or downgrade) and the origin. Nothing signs an add-on zip (origin \"local file, unsigned\"), so the administrator chooses what to install. The signature of a signed bundle is verified before anything is extracted, against the signer the bundle states; the answer then has signed, signer, issuer, libraryId, libraryUrl and newLibrary. A completed install adds a new library, which serves only the add-ons installed from its files; an upload or a preview does not add it. The install is host-grants/preview and host-grants/install with sourceId local-file and version equal to the file ID; it needs the administrator's own browser session. Refusals carry the rule that failed as the error type: bad_zip, unsafe_path, unsupported_entry, too_large, too_many_files, compression_ratio, bad_manifest, digest_mismatch, wrong_platform or bad_mode, and for a signed bundle also bad_bundle, bundle_refused, library_removed or library_url_in_use. No MCP tool maps to this route.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -846,7 +846,7 @@
                 "tags": [
                     "Addons"
                 ],
-                "summary": "Upload an add-on zip file to install from a file (administrators)",
+                "summary": "Upload an add-on zip or signed bundle to install from a file (administrators)",
                 "parameters": [
                     {
                         "type": "file",
@@ -3433,7 +3433,7 @@
         },
         "/api/addons/{id}/purge": {
             "post": {
-                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
+                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. An add-on the deployment requires is refused with 409 required_by_deployment, except a purge of its data only while it needs recovery, after which it stays installed and is started again. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3758,7 +3758,7 @@
         },
         "/api/addons/{id}/recovery/restore": {
             "post": {
-                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {\"local-owner\": \"\u003caccount id\u003e\"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.",
+                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running, except an add-on the deployment requires that is on: it is stopped for the restore and started again. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {\"local-owner\": \"\u003caccount id\u003e\"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5370,7 +5370,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page). Without it, all chats",
+                        "description": "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page, addon). Without it, all chats",
                         "name": "origin",
                         "in": "query"
                     }
@@ -11775,7 +11775,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only chats of one origin: person, automated, trigger, connector, job or page",
+                        "description": "only chats of one origin: person, automated, trigger, connector, job, page or addon",
                         "name": "origin",
                         "in": "query"
                     },
@@ -20207,7 +20207,7 @@
         },
         "/api/notifications": {
             "get": {
-                "description": "The inbox: backend updates, finished operations, and one item for each run of a trigger that finished, failed or needs you. Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
+                "description": "The inbox: backend updates, finished operations, one item for each run of a trigger that finished, failed or needs you, and the notifications of add-ons you allowed (source addon). Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
                 "tags": [
                     "notifications"
                 ],
@@ -22228,7 +22228,7 @@
         },
         "/api/plugins/installs/{id}/me": {
             "get": {
-                "description": "Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's settings, and which secret settings are set.",
+                "description": "Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's plain settings, which secret settings are set (never their values), whether the plugin needs setup, and the address each MCP server that uses a setting connects to.",
                 "produces": [
                     "application/json"
                 ],
@@ -22267,7 +22267,7 @@
                 }
             },
             "put": {
-                "description": "Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. Secret settings are not supported yet (422).",
+                "description": "Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. config replaces the plain settings and secrets sets the sensitive ones. A server whose address has a new scheme or host must be repeated in addresses (else 409 confirm_address), and a secret saved before is not sent there until it is sent again (409 secret_again). With dryRun nothing is stored.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22304,7 +22304,7 @@
                         }
                     },
                     "400": {
-                        "description": "A setting the plugin does not have",
+                        "description": "A setting the plugin does not have, a value it does not take, or an address that is not allowed",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -22322,13 +22322,13 @@
                         }
                     },
                     "409": {
-                        "description": "needs_reenable",
+                        "description": "needs_reenable, confirm_address or secret_again",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "422": {
-                        "description": "Secret settings (unsupported)",
+                        "description": "This server cannot keep secrets (unsupported)",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -25158,7 +25158,7 @@
         },
         "/branding/asset/{kind}": {
             "get": {
-                "description": "Serves the admin-uploaded logo, horizontal logo, or favicon. 404 when no override is set.",
+                "description": "Serves the logo, horizontal logo, or favicon of the administrator, else of the add-on layer. 404 when neither is set.",
                 "produces": [
                     "image/*"
                 ],
@@ -28118,6 +28118,10 @@
                 "official": {
                     "type": "boolean"
                 },
+                "required": {
+                    "description": "Required is true when the deployment requires the add-on: it cannot be\nturned off, removed or purged.",
+                    "type": "boolean"
+                },
                 "signer": {
                     "description": "Signer is the identity that signed the package, shown only when the\nreceipt says the signature was checked and the package is not official.",
                     "type": "string"
@@ -28150,6 +28154,17 @@
                 "credentialed": {
                     "description": "Credentialed is true when the manifest declares credentials: the tools\nwork with a secret that the person keeps in a connector binding. A\nconnector chat holds its write tools to contract.ToolPermission.",
                     "type": "boolean"
+                },
+                "delegable": {
+                    "description": "Delegable lists the delegated host operations that the verified\nmanifest asks for (contract.DelegatedOps). Each person chooses what to\ndelegate to the add-on; the list says that it asks, never that it holds\na grant.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "connector.notify",
+                        "model.chat"
+                    ]
                 },
                 "description": {
                     "type": "string",
@@ -28490,6 +28505,9 @@
         "apps.NetworkView": {
             "type": "object",
             "properties": {
+                "exactDestinations": {
+                    "type": "boolean"
+                },
                 "kind": {
                     "description": "Kind is the declared kind of network policy.",
                     "type": "string",
@@ -29838,6 +29856,10 @@
                     "description": "ApprovalOverridable lets the person relax Approval to \"ask never\" for\nthis tool, and nothing else. The choice is a user setting that the\nmanifest declares under ApprovalSettingKey(Name), with the values\nApprovalAsk and ApprovalSkip and the default ApprovalAsk, so the answer\nis the person's own, written from their own browser session only. The\nhost honors ApprovalSkip only for a call that the person makes in their\nown chat, or that a sender paired with the person's bot makes in a\nmessaging chat. Every other caller, and every call without a chat,\nstill waits for a confirmation. Only a tool with Approval \"always\" may\nset it.",
                     "type": "boolean"
                 },
+                "chatFiles": {
+                    "description": "ChatFiles lets a write tool save files into the folder of the chat that\ncalled it (feature level 16). Its apply, and no other request, may call\nthe host operation workspace.import, and only into that chat's folder,\nnever over a file that is there. The tool keeps its kind, its role\ncheck and its approval; the add-on still needs the grant of\nworkspace.import. A call that no chat made cannot save a file.",
+                    "type": "boolean"
+                },
                 "chatOutputs": {
                     "description": "ChatOutputs opts a write tool into chat-scoped publication of Result.Outputs.",
                     "type": "boolean"
@@ -30105,6 +30127,44 @@
             "type": "object",
             "additionalProperties": {}
         },
+        "enginesettings.DraftLength": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "Aliases are other spellings the backend reads, each mapped to a value.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "auto": {
+                    "description": "Auto is the value that equals an unset flag. A client offers it as\nAutomatic and writes nothing for it.",
+                    "type": "string"
+                },
+                "key": {
+                    "description": "Key is the flag key of the enum flag the choice writes.",
+                    "type": "string"
+                },
+                "legacy_false": {
+                    "type": "string"
+                },
+                "legacy_key": {
+                    "description": "LegacyKey is the flag key of an older bool flag that Key replaces. Key\nwins over it. A client reads it as LegacyTrue or LegacyFalse, and\nremoves it when the person changes the choice. Optional.",
+                    "type": "string"
+                },
+                "legacy_true": {
+                    "type": "string"
+                },
+                "max_key": {
+                    "description": "MaxKey is the flag key of the longest draft. While the choice is Auto\nand the flag is unset, the backend picks the value, so a client does\nnot show the flag's default for it. Optional.",
+                    "type": "string"
+                },
+                "off": {
+                    "description": "Off is the value that turns drafting off. A client reads a config that\nholds it as the Off mode.",
+                    "type": "string"
+                }
+            }
+        },
         "enginesettings.DraftMode": {
             "type": "object",
             "properties": {
@@ -30163,6 +30223,10 @@
                 "doc": {
                     "type": "string"
                 },
+                "fixed_default": {
+                    "description": "FixedDefault is the value that applies when the draft length is not\nautomatic (Adaptive, Fixed), where Default may depend on the drafter.\nOptional.",
+                    "type": "string"
+                },
                 "option": {
                     "type": "string"
                 }
@@ -30171,13 +30235,17 @@
         "enginesettings.Drafting": {
             "type": "object",
             "properties": {
-                "adaptive_key": {
-                    "description": "AdaptiveKey is the flag key of a bool flag a client draws under every\nmode but Off, such as an adaptive draft length. Optional.",
-                    "type": "string"
-                },
                 "group": {
                     "description": "Group is the editor section the modes are drawn in. A client draws\nits other flags under the modes as \"more options\".",
                     "type": "string"
+                },
+                "length": {
+                    "description": "Length is the choice of how long drafts are, which a client draws\nunder every mode but Off. Optional.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enginesettings.DraftLength"
+                        }
+                    ]
                 },
                 "model_key": {
                     "description": "ModelKey is the flag key of the draft model file.",
@@ -31897,7 +31965,10 @@
             "type": "object",
             "properties": {
                 "acknowledgeUnsigned": {
-                    "description": "Confirms trust in an unsigned package that asks for control of the instance.",
+                    "description": "AcknowledgeUnsigned confirms trust in an unsigned package that asks\nfor control of the instance. Without it such a package is refused with\nunsigned_not_acknowledged.",
+                    "type": "boolean"
+                },
+                "approveLibrarySources": {
                     "type": "boolean"
                 },
                 "digest": {
@@ -32179,6 +32250,12 @@
                 },
                 "installed": {
                     "type": "boolean"
+                },
+                "librarySources": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
                 },
                 "locked": {
                     "type": "boolean"
@@ -33057,11 +33134,17 @@
                     "description": "Enabled is what the host does with the source: false for a source that\nis turned off, removed, or a shipped default while the official\nlibraries are off. Suspended tells the last case apart.",
                     "type": "boolean"
                 },
+                "fixed": {
+                    "type": "boolean"
+                },
                 "format": {
                     "type": "string"
                 },
                 "id": {
                     "type": "string"
+                },
+                "imagePolicy": {
+                    "$ref": "#/definitions/catalog.VerificationPolicy"
                 },
                 "kind": {
                     "$ref": "#/definitions/catalog.Kind"
@@ -35112,6 +35195,10 @@
                 "effective_options_hash": {
                     "type": "string"
                 },
+                "engine_defaults": {
+                    "description": "EngineDefaults is the \"engine_defaults\" object of the same load: the\ndevices and what each llama.cpp patch switch does on them.",
+                    "type": "object"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -35128,10 +35215,7 @@
                 },
                 "memory_fit": {
                     "description": "MemoryFit is what the backend's memory fit decided for this replica's\nload (the \"memory_fit\" object of the LoadModel result, JSON). Empty\nwhen the backend sent none. Written once the replica is loaded.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "model_name": {
                     "type": "string"
@@ -36449,6 +36533,10 @@
                 "needsReenable": {
                     "type": "boolean"
                 },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while the plugin waits for the caller's settings.",
+                    "type": "boolean"
+                },
                 "owner": {
                     "type": "string"
                 },
@@ -36562,6 +36650,10 @@
                     "type": "string"
                 },
                 "needsReenable": {
+                    "type": "boolean"
+                },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while the plugin waits for the caller's settings.",
                     "type": "boolean"
                 },
                 "owner": {
@@ -36780,6 +36872,7 @@
             "type": "object",
             "properties": {
                 "config": {
+                    "description": "Config holds the plain settings. It never holds a secret.",
                     "type": "object"
                 },
                 "enabled": {
@@ -36788,14 +36881,32 @@
                 "install": {
                     "type": "string"
                 },
-                "needsReenable": {
-                    "type": "boolean"
-                },
-                "secretsSet": {
-                    "description": "SecretsSet names the sensitive options that have a value. Empty until\nsealed secrets exist (spec 12.4).",
+                "missing": {
+                    "description": "Missing names the required settings without a value.",
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "needsReenable": {
+                    "type": "boolean"
+                },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while a required setting has no value, or a server\nwaits for a value or for the confirmation of its address.",
+                    "type": "boolean"
+                },
+                "secretsSet": {
+                    "description": "SecretsSet names the sensitive options that have a value. The values\nare never returned.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "servers": {
+                    "description": "Servers are the MCP servers that use settings, with the address each\none connects to.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/plugins.ServerSetup"
                     }
                 }
             }
@@ -36803,9 +36914,20 @@
         "plugins.MyStateRequest": {
             "type": "object",
             "properties": {
+                "addresses": {
+                    "description": "Addresses repeats, by MCP server name, the address the caller was\nshown. It is required for a server whose scheme or host is new.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "config": {
                     "description": "Config replaces the non-sensitive settings of the plugin.",
                     "type": "object"
+                },
+                "dryRun": {
+                    "description": "DryRun stores nothing and returns the state the values would give,\nwith the address each server would connect to.",
+                    "type": "boolean"
                 },
                 "enabled": {
                     "type": "boolean"
@@ -36815,7 +36937,7 @@
                     "type": "boolean"
                 },
                 "secrets": {
-                    "description": "Secrets sets sensitive settings. Not supported yet (422).",
+                    "description": "Secrets sets sensitive settings, which are sealed and never returned.\nAn empty value clears one; a key left out keeps its value.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -36964,6 +37086,39 @@
                     "type": "boolean"
                 },
                 "sha": {
+                    "type": "string"
+                }
+            }
+        },
+        "plugins.ServerSetup": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address is the address the server connects to with the values given. A\nsetting without a value stays as ${user_config.KEY}. It never holds a\nsecret.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "reenter": {
+                    "description": "Reenter names the secrets to type again, because they were not given for\nthis scheme and host, or for this server.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "secrets": {
+                    "description": "Secrets names the secret settings the server receives.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "state": {
+                    "description": "State is ready, needs_setup or refused.",
                     "type": "string"
                 }
             }
@@ -42713,6 +42868,10 @@
                 "origin": {
                     "type": "string"
                 },
+                "origin_addon": {
+                    "description": "OriginAddon is the add-on that started an agent run (origin addon,\nwhere OriginID is the delegation). Empty when the person took the\ndelegation back.",
+                    "type": "string"
+                },
                 "origin_id": {
                     "type": "string"
                 },
@@ -42856,6 +43015,10 @@
                     "type": "string"
                 },
                 "origin": {
+                    "type": "string"
+                },
+                "origin_addon": {
+                    "description": "OriginAddon is the add-on that started an agent run (origin addon,\nwhere OriginID is the delegation). Empty when the person took the\ndelegation back.",
                     "type": "string"
                 },
                 "origin_id": {
@@ -49943,6 +50106,119 @@
                 }
             }
         },
+        "schema.EngineDefaults": {
+            "type": "object",
+            "properties": {
+                "devices": {
+                    "description": "Devices are the GPUs the model is on, in order. Empty on CPU only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.EngineDevice"
+                    }
+                },
+                "drafting": {
+                    "description": "Drafting is the speculative decoding decision of this load. Absent\nwhen the model has no drafter, or the backend does not report it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EngineDrafting"
+                        }
+                    ]
+                },
+                "switches": {
+                    "description": "Switches lists the patch switches the backend could answer for. A\nswitch that is missing is unknown (an older backend, or a llama.cpp\ntree without the patch report).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.EngineSwitch"
+                    }
+                }
+            }
+        },
+        "schema.EngineDevice": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "Backend is ggml's backend of the device: CUDA, ROCm, Metal, Vulkan...",
+                    "type": "string"
+                },
+                "generation": {
+                    "description": "Generation is the GPU architecture when the backend knows it, for\nexample \"sm_121\" (NVIDIA) or \"gfx1151\" (AMD).",
+                    "type": "string"
+                },
+                "memory": {
+                    "description": "Memory is \"shared\" (the GPU uses the system memory: GB10, Thor, Apple,\nintegrated GPUs) or \"separate\" (its own memory).",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the device's own name, for example \"NVIDIA GB10\".",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.EngineDrafting": {
+            "type": "object",
+            "properties": {
+                "max_streams": {
+                    "description": "MaxStreams is the number of generating requests above which drafting\npauses; 0 never pauses. Absent in builds without paged serving.",
+                    "type": "integer"
+                },
+                "max_streams_set_by": {
+                    "description": "MaxStreamsSetBy is \"model\" (spec_max_streams), \"auto\" (automatic mode\nchose it for the drafter: 1 for MTP, 0 for the others) or \"default\".",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "Mode is \"auto\" (the backend measures drafting against plain decoding\nwhile it serves and keeps the faster), \"adaptive\" (always draft, with\nan adaptive length), \"fixed\" (always draft NMax tokens) or \"off\".",
+                    "type": "string"
+                },
+                "n_max": {
+                    "description": "NMax is the longest draft, in tokens.",
+                    "type": "integer"
+                },
+                "n_max_set_by": {
+                    "description": "NMaxSetBy is \"auto\" (automatic mode chose NMax), \"model\" (spec_n_max)\nor \"default\" (llama.cpp's value).",
+                    "type": "string"
+                },
+                "p_min": {
+                    "description": "PMin is the acceptance threshold: the drafter stops a draft when it is\nless sure than this. Absent from older backends.",
+                    "type": "number"
+                },
+                "p_min_set_by": {
+                    "description": "PMinSetBy is \"auto\" (automatic mode chose PMin for the drafter),\n\"model\" (spec_p_min) or \"default\" (llama.cpp's value).",
+                    "type": "string"
+                },
+                "set_by": {
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (spec_mode or the older\nspec_adaptive option) or \"flag\" (a flag passed through to llama.cpp).",
+                    "type": "string"
+                },
+                "types": {
+                    "description": "Types are the drafting kinds of the load, for example \"draft-mtp\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.EngineSwitch": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "description": "Detail lists the weight types the patch is limited to on this GPU,\ncomma separated, when it is (localai_moe_group_small on Automatic).",
+                    "type": "string"
+                },
+                "option": {
+                    "description": "Option is the model option of the switch, for example\n\"localai_pdl_stage\".",
+                    "type": "string"
+                },
+                "set_by": {
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option) or\n\"environment\" (the variable was set when the backend started).",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is \"on\" (the patch runs on this hardware), \"off\" (it runs the\nupstream code: switched off, or its automatic choice is off for this\nGPU) or \"not_used\" (the hardware has nothing the patch changes).",
+                    "type": "string"
+                }
+            }
+        },
         "schema.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -53597,6 +53873,14 @@
                     "description": "Backend is the engine serving this model. The loader knows only the ID,\nso it is resolved from the model's config; empty when the model was\nloaded without one (a loose file, or a config since removed).",
                     "type": "string"
                 },
+                "engine_defaults": {
+                    "description": "EngineDefaults says which devices the backend loaded the model on and\nwhat each switch of LocalAI's llama.cpp patches does there (llama.cpp\nonly). Absent when the backend sent none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EngineDefaults"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -53785,19 +54069,13 @@
             "type": "object",
             "properties": {
                 "criteria": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "instr": {
                     "type": "string"
                 },
                 "instructions": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string"
                 },
                 "type": {
                     "type": "string"
@@ -53811,7 +54089,7 @@
                     "description": "Images holds PNG/JPEG data URLs validated by the shared decision contract. RawMessage\ndistinguishes absence from explicit null and an empty array. Unsupported\nimage input must be rejected, never silently discarded.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "string"
                     }
                 },
                 "max_width": {
@@ -53831,10 +54109,7 @@
                 },
                 "state": {
                     "description": "State is the text (or any JSON value) to extract from. A non-string\nvalue is rendered to its JSON representation before NER.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "threshold": {
                     "description": "Threshold is the minimum entity confidence (0–1). Default 0.5.",
