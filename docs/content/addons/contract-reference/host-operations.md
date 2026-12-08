@@ -177,7 +177,7 @@ a field of the request: the scope is part of its registration.
 ### Delegated operations
 
 Some add-ons act for a person when nobody uses them: a nightly report that
-asks for approval, a watcher that summarizes what it found. Nine operations
+asks for approval, a watcher that summarizes what it found. Ten operations
 let them do that for the person who chose to allow it. Their scope is
 `delegated`.
 
@@ -192,6 +192,7 @@ let them do that for the person who chose to allow it. Their scope is
 | `tool.call` | read | runs one tool the person ticked that only reads, with no model ([below](#toolcall-feature-level-25)) |
 | `conversation.get` | read | returns an opaque handle of the conversation of the tool call in progress ([below](#post-into-a-conversation-feature-level-25)) |
 | `conversation.post` | network | posts a message, with up to four actions, into a conversation of such a handle |
+| `inbox.post` | changes data | adds, updates or withdraws a notification in the person's LocalAI inbox ([below](#notify-the-person-feature-level-26)) |
 
 **The delegation.** The authority of a call is a record that the person makes
 in their own browser session: in the details of the add-on, under
@@ -543,6 +544,75 @@ buttons}` for a chat on a connection. When no message can go there,
 - **Go SDK:** `hostclient.Conversation` and `hostclient.PostToConversation`.
   Check `DelegationView.SupportsConversations` first.
 
+#### Notify the person (feature level 26)
+
+`inbox.post` puts a notification in the LocalAI inbox of the person who
+delegated: the **Notifications** page, and browser push where that person
+turned it on. It needs no connection, model, agent or live request.
+
+- **Consent.** The manifest asks for `inbox.post`, and the person ticks **Let
+  this add-on send you notifications** in **Your choices for this add-on**
+  (`inbox` on the route). It is off until they do, also for a delegation that
+  already exists. The tick alone makes a delegation. `delegation.get` gives it
+  as `inbox`.
+- **Whose inbox.** Only that of the delegation. There is no argument for a
+  person, and the add-on cannot read the inbox.
+
+| Argument | Rules |
+|---|---|
+| `delegation` | required when no request is in progress |
+| `title` | 1 to 140 characters, one line, plain text |
+| `body` | at most 320 characters, line breaks and tabs allowed |
+| `status` | `ok` (default), `failed` or `attention`. Stored as the inbox kinds `run_ended`, `run_failed` and `needs_attention` |
+| `page` | optional. A path inside one of the pages of the add-on's own `ui.pages`, with an optional query, such as `orders/A-1?tab=2`. Never a URL |
+| `key` | optional, 1 to 64 letters, digits, `.`, `_` or `-`. Names the notification, so a later call changes it |
+| `announce` | with `key`: show it as new again, even when its status is the same |
+| `withdraw` | with `key` and nothing else: remove it |
+
+It answers `{delegation, outcome}`, where `outcome` is `created`, `renewed`,
+`updated`, `unchanged` or `withdrawn`.
+
+- **Marked by the host.** The inbox shows the name and icon that LocalAI has for
+  the add-on, never text from the call. A push is headed by that name followed
+  by `(add-on)`. The row has `source` `addon` and `params` `{addon, name}`.
+- **Link.** The host builds `/app/addons/{id}/{page}` from `page`. There is no
+  argument for a link, so an external or `javascript:` address cannot be given.
+  A `page` outside the declared pages, with `..`, a fragment or an encoded path
+  character is `bad_request`. Without `page` the notification opens nothing.
+- **Update.** A call with the `key` of an earlier one changes that notification
+  in place and quietly: it stays read, no push is sent, and one that the person
+  deleted does not come back. A new `status`, or `announce`, makes it new again,
+  unread and pushed. Keys belong to one delegation, so a new delegation starts
+  with none.
+- **Limits.** One delegation writes at most 30 times an hour (`conflict` after
+  that; a withdrawal does not count). An add-on keeps at most 20 notifications
+  in one inbox, and its older ones go first. They never take the place of
+  notifications of LocalAI itself.
+- **Not forwarded** to Telegram or other connections. Use `connector.notify`
+  for those.
+- **No delegation.** An add-on that serves a page or a tool call of a person who
+  did not agree cannot notify them: `delegation.get` gives an empty
+  `delegation` or `inbox: false`, and `inbox.post` is `scope`. The add-on can
+  say on its page that the person can turn this on in **Your choices for this
+  add-on**.
+- **Other refusals.** `scope`: no agreement, a delegation that is not the
+  caller's or this add-on's, or a person who may no longer use the add-on.
+  `conflict`: the call comes from an incognito chat (a notification is kept),
+  the limit, or a server without notifications. `bad_request`: the shape.
+- **Stop and uninstall.** After the person takes the agreement back, the add-on
+  can neither write nor withdraw; what it wrote stays until the person deletes
+  it or it expires. An uninstall removes the notifications of the add-on from
+  every inbox.
+- **Without accounts** there is one inbox, that of the local owner. In
+  **distributed mode** the add-on owner writes to the shared account database,
+  and every frontend shows the change. The hourly count is kept in memory on the
+  process that runs the add-on.
+- **Go SDK:** `hostclient.PostToInbox`. Check `DelegationView.SupportsInbox`
+  first.
+
+On a host below feature level 26, `delegation.get` sends no `inbox`. Ask for the
+operation under `hostOperations.optional`, or declare `featureLevel: 26`.
+
 **Older hosts** (below feature level 25) send neither `toolCalls` nor
 `conversations`. Ask for the three operations under `hostOperations.optional`
 and look at those fields, or declare `featureLevel: 25` if the add-on cannot
@@ -576,8 +646,8 @@ cluster-wide.
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent) and `conversations: true` are the two agreements above, each only for an add-on that asks for the operation. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent), each `{name, writes, hash}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 | `POST /api/chats/{id}/addon-actions` | choose an action of an add-on message in your chat: `{token}` from the message line (`role` `addon`, field `addon`). Own browser session only, `X-LocalAI-Confirm` set to the chat ID. `409` `action_gone` when it was answered, expired or withdrawn |
 
@@ -589,7 +659,7 @@ has; an add-on that asks for none
 of the operations is `404`. No MCP tool maps to these routes. The apps list
 gives `delegable`, the delegated operations that the manifest asks for.
 
-The reference add-on `addons/internal/hostopsdemo` uses all nine operations
+The reference add-on `addons/internal/hostopsdemo` uses all ten operations
 and declares a read tool and an action for the agent runs, and
 `tests/addons/delegatedflow` runs it end to end.
 
