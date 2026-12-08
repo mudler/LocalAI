@@ -231,6 +231,9 @@ The **Tools** tab lists the built-in chat tools, from `GET /api/chats/admin/tool
 - **Agent runs of add-ons** (apply at once; see [`agent.run`]({{% relref "/addons/contract-reference/host-operations" %}})). The limits are per delegation, that is, per person and add-on, and all the agents that the person lets the add-on run share them:
   - `chats_addon_runs_per_hour` (1 to 1000, default 120): how many runs the add-on may start in an hour.
   - `chats_addon_runs_at_once` (1 to 32, default 4): how many of those runs may be going at once.
+- **Direct tool calls of add-ons** (apply at once; see [`tool.call`]({{% relref "/addons/contract-reference/host-operations#toolcall-feature-level-25" %}})), per delegation:
+  - `chats_addon_tool_calls_per_hour` (1 to 10000, default 600): how many reading tools the add-on may call in an hour.
+  - `chats_addon_tool_calls_at_once` (1 to 32, default 4): how many of those calls may be going at once.
 - **Add-ons that replace a built-in tool** (`chats_tool_providers`, a map such as `{"bash": "sandbox", "xlsx": "office"}`, applies at once): when several add-ons replace one tool, the one that serves it. The keys are the replaceable tools (`bash`, `web_search`, `web_fetch`) and the replaceable built-in skills (`xlsx`, `docx`, `pptx`, `pdf`). A chosen add-on that cannot serve a chat (stopped, off for the chat) leaves the name to the built-in, not to another add-on. With none chosen, the add-on installed first serves (ties go by add-on ID), and the tab marks it as the default and says that you should choose. See [Tools that replace a built-in tool]({{% relref "/addons/contract-reference/owner-forwarding#tools-that-replace-a-built-in-tool" %}}).
 
 ### Plugins

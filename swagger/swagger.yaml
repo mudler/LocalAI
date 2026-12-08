@@ -158,6 +158,12 @@ definitions:
       binding:
         example: b-7f3a
         type: string
+      conversations:
+        description: |-
+          Conversations is the person's agreement that the add-on posts messages
+          into the conversations in which they use it (conversation.post). It
+          needs an add-on that asks for it, and nothing else chosen.
+        type: boolean
       delegatedAgents:
         description: |-
           DelegatedAgents chooses several agents, each with its own tools and
@@ -174,6 +180,12 @@ definitions:
           ShowToolNames is the person's agreement that the add-on sees the names
           of the ticked tools and where each comes from. Without it
           delegation.get names no tool.
+        type: boolean
+      toolCalls:
+        description: |-
+          ToolCalls is the person's agreement that the add-on runs the ticked
+          tools that only read itself, without the agent's model (tool.call). It
+          needs an agent and an add-on that asks for it.
         type: boolean
     type: object
   addons.DelegationResponse:
@@ -219,6 +231,11 @@ definitions:
         items:
           $ref: '#/definitions/addons.DelegationBindingOption'
         type: array
+      conversations:
+        description: |-
+          Conversations says that the add-on may post into the conversations in
+          which the caller used it (conversation.post).
+        type: boolean
       delegatedAgents:
         description: |-
           DelegatedAgents are all the delegated agents, the first one first, each
@@ -252,6 +269,11 @@ definitions:
         items:
           type: string
         type: array
+      toolCalls:
+        description: |-
+          ToolCalls says that the add-on may run the ticked reading tools itself
+          (tool.call).
+        type: boolean
       toolChoices:
         description: |-
           ToolChoices are the tools of the agent, from which the caller picks
@@ -8722,6 +8744,19 @@ definitions:
       tools:
         type: integer
     type: object
+  schema.ChatsAddonAnswer:
+    properties:
+      token:
+        type: string
+    type: object
+  schema.ChatsAddonButton:
+    properties:
+      label:
+        example: Approve
+        type: string
+      token:
+        type: string
+    type: object
   schema.ChatsAddonList:
     properties:
       addons:
@@ -8771,6 +8806,24 @@ definitions:
         type: string
       execution_status:
         $ref: '#/definitions/schema.ChatsExecutionStatus'
+    type: object
+  schema.ChatsAddonMessage:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/schema.ChatsAddonButton'
+        type: array
+      answered:
+        type: string
+      id:
+        description: ID is the add-on.
+        example: notes
+        type: string
+      open:
+        description: |-
+          Open says that an action can still be chosen. Answered is the token of
+          the chosen one. With neither, the actions have ended.
+        type: boolean
     type: object
   schema.ChatsAddonResources:
     properties:
@@ -13950,6 +14003,13 @@ definitions:
     type: object
   schema.ChatsMessage:
     properties:
+      addon:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsAddonMessage'
+        description: |-
+          Addon is set on an addon line: a message that an add-on posted into the
+          chat (conversation.post). Text is its words. They are not yours and the
+          model reads them as data.
       after:
         type: integer
       app:
@@ -14017,7 +14077,7 @@ definitions:
         type: integer
       role:
         description: user, assistant, tool, checkpoint, reasoning, compacted, cleared,
-          goal, failure, thread or hostnote
+          goal, failure, thread, hostnote or addon
         type: string
       sender:
         allOf:
@@ -22041,7 +22101,10 @@ paths:
         its notification chat, and connector.actions reads the answers), one model
         (model.chat runs it as the person, against their usage and quota) and saved
         agents with the tools their runs may call (agent.run runs one as the person,
-        unattended) to the add-on. One agent is given with agent, agentTools,
+        unattended) to the add-on. With toolCalls the add-on may also
+        run the ticked tools that only read itself, with no model (tool.call). With
+        conversations it may post messages into the conversations in which the person
+        used it (conversation.post). One agent is given with agent, agentTools,
         agentToolHashes and agentActs; several with delegatedAgents, at most 16,
         each checked in the same way, and only for an add-on that declares feature
         level 24. An already delegated agent whose tools cannot be read now is kept
@@ -25974,6 +26037,52 @@ paths:
           schema:
             $ref: '#/definitions/schema.ChatsConversation'
       summary: Rename a chat, move it to another model or change its settings.
+      tags:
+      - chats
+  /api/chats/{id}/addon-actions:
+    post:
+      description: 'An add-on posts with conversation.post, and may offer up to 4
+        actions. This records the one you chose; the add-on reads it with connector.actions.
+        Nothing else happens: no turn runs. Only the first choice of a message counts.
+        Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm
+        equal to the conversation id, no API key, no tool, agent or MCP marker), so
+        no model or add-on can answer for you. No MCP tool maps to this route.'
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the token of the action, from the message
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsAddonAnswer'
+      responses:
+        "200":
+          description: label of the chosen action
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: Not your own browser session
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: 'action_gone: already answered, expired or withdrawn'
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Choose an action of a message that an add-on posted into a chat.
       tags:
       - chats
   /api/chats/{id}/addons:

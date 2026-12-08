@@ -3308,7 +3308,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14457,6 +14457,68 @@ const docTemplate = `{
                         "description": "The chat after the change",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsConversation"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/addon-actions": {
+            "post": {
+                "description": "An add-on posts with conversation.post, and may offer up to 4 actions. This records the one you chose; the add-on reads it with connector.actions. Nothing else happens: no turn runs. Only the first choice of a message counts. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the conversation id, no API key, no tool, agent or MCP marker), so no model or add-on can answer for you. No MCP tool maps to this route.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Choose an action of a message that an add-on posted into a chat.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the token of the action, from the message",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAddonAnswer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "label of the chosen action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "action_gone: already answered, expired or withdrawn",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -27354,6 +27416,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "b-7f3a"
                 },
+                "conversations": {
+                    "description": "Conversations is the person's agreement that the add-on posts messages\ninto the conversations in which they use it (conversation.post). It\nneeds an add-on that asks for it, and nothing else chosen.",
+                    "type": "boolean"
+                },
                 "delegatedAgents": {
                     "description": "DelegatedAgents chooses several agents, each with its own tools and\nwhat the person saw of it, in place of the four fields above, which\nmust then be left out. At most 16.",
                     "type": "array",
@@ -27367,6 +27433,10 @@ const docTemplate = `{
                 },
                 "showToolNames": {
                     "description": "ShowToolNames is the person's agreement that the add-on sees the names\nof the ticked tools and where each comes from. Without it\ndelegation.get names no tool.",
+                    "type": "boolean"
+                },
+                "toolCalls": {
+                    "description": "ToolCalls is the person's agreement that the add-on runs the ticked\ntools that only read itself, without the agent's model (tool.call). It\nneeds an agent and an add-on that asks for it.",
                     "type": "boolean"
                 }
             }
@@ -27416,6 +27486,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/addons.DelegationBindingOption"
                     }
                 },
+                "conversations": {
+                    "description": "Conversations says that the add-on may post into the conversations in\nwhich the caller used it (conversation.post).",
+                    "type": "boolean"
+                },
                 "delegatedAgents": {
                     "description": "DelegatedAgents are all the delegated agents, the first one first, each\nwith what agent, agentTools, toolsChanged, reconfirm and agentGone say\nfor the first.",
                     "type": "array",
@@ -27444,6 +27518,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "toolCalls": {
+                    "description": "ToolCalls says that the add-on may run the ticked reading tools itself\n(tool.call).",
+                    "type": "boolean"
                 },
                 "toolChoices": {
                     "description": "ToolChoices are the tools of the agent, from which the caller picks\nthe allowed ones: of the agent named by the \"agent\" query parameter,\nelse of the delegated agent.",
@@ -38330,6 +38408,26 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsAddonAnswer": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsAddonButton": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "example": "Approve"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsAddonList": {
             "type": "object",
             "properties": {
@@ -38372,6 +38470,29 @@ const docTemplate = `{
                 },
                 "execution_status": {
                     "$ref": "#/definitions/schema.ChatsExecutionStatus"
+                }
+            }
+        },
+        "schema.ChatsAddonMessage": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAddonButton"
+                    }
+                },
+                "answered": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the add-on.",
+                    "type": "string",
+                    "example": "notes"
+                },
+                "open": {
+                    "description": "Open says that an action can still be chosen. Answered is the token of\nthe chosen one. With neither, the actions have ended.",
+                    "type": "boolean"
                 }
             }
         },
@@ -44711,6 +44832,14 @@ const docTemplate = `{
         "schema.ChatsMessage": {
             "type": "object",
             "properties": {
+                "addon": {
+                    "description": "Addon is set on an addon line: a message that an add-on posted into the\nchat (conversation.post). Text is its words. They are not yours and the\nmodel reads them as data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAddonMessage"
+                        }
+                    ]
+                },
                 "after": {
                     "type": "integer"
                 },
@@ -44792,7 +44921,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "role": {
-                    "description": "user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread or hostnote",
+                    "description": "user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread, hostnote or addon",
                     "type": "string"
                 },
                 "sender": {
