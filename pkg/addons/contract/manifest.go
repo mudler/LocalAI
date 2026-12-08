@@ -172,7 +172,9 @@ func (r VersionRange) isHostAPI() bool {
 // AgentRunRequest.AgentID) and the tools of each (DelegationAgentRef.Tools).
 // Not a manifest field: an add-on declares the level to be given several
 // agents, see DelegatedAgentsFeatureLevel.
-const HostFeatureLevel uint64 = 24
+// Level 25: tool.call, conversation.get and conversation.post. Not a manifest
+// field, see ConversationToolsFeatureLevel.
+const HostFeatureLevel uint64 = 25
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

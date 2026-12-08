@@ -44,14 +44,17 @@ protocol: func StopWithParent(parent context.Context, rest io.Reader) (context.C
 protocol: func ToolOf(env contract.Envelope) (string, error)
 protocol: func Upstream(status int, hint string, cause error) error
 hostclient: func AgentResult(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentResultRequest) (contract.AgentRunResult, error)
+hostclient: func CallTool(ctx context.Context, h hostclient.Doer, operationID string, req contract.ToolCallRequest) (contract.ToolCallResult, error)
 hostclient: type Client struct
 hostclient: method (*Client) Do(ctx context.Context, operationID string, op string, args any, out any) error
+hostclient: func Conversation(ctx context.Context, h hostclient.Doer, operationID string) (contract.ConversationView, error)
 hostclient: func Delegation(ctx context.Context, h hostclient.Doer, operationID string) (contract.DelegationView, error)
 hostclient: type Doer interface
 hostclient: imethod Doer.Do(ctx context.Context, operationID string, op string, args any, out any) error
 hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
 hostclient: func New(startup protocol.Startup) *hostclient.Client
+hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
 hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
 idle: var ErrNoTools error
 idle: func Run(args []string) int
@@ -152,13 +155,34 @@ contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
 contract: method (*Capabilities) UnmarshalJSON(b []byte) error
+contract: type ConversationPostRequest struct
+contract: field ConversationPostRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field ConversationPostRequest.Conversation string "json:\"conversation\""
+contract: field ConversationPostRequest.Text string "json:\"text\""
+contract: field ConversationPostRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
+contract: field ConversationPostRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
+contract: method (*ConversationPostRequest) Validate() error
+contract: type ConversationPostResult struct
+contract: field ConversationPostResult.Delegation string "json:\"delegation\""
+contract: field ConversationPostResult.Notification string "json:\"notification\""
+contract: field ConversationPostResult.Queued bool "json:\"queued\""
+contract: field ConversationPostResult.Buttons bool "json:\"buttons\""
+contract: type ConversationView struct
+contract: field ConversationView.Delegation string "json:\"delegation\""
+contract: field ConversationView.Conversation string "json:\"conversation\""
+contract: field ConversationView.Reason string "json:\"reason,omitempty\""
+contract: field ConversationView.Connection *contract.DelegationBinding "json:\"connection,omitempty\""
 contract: type DelegationView struct
 contract: field DelegationView.Delegation string "json:\"delegation\""
 contract: field DelegationView.Binding *contract.DelegationBinding "json:\"binding\""
 contract: field DelegationView.Model string "json:\"model\""
 contract: field DelegationView.Agent *contract.DelegationAgent "json:\"agent,omitempty\""
 contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agents\""
+contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
+contract: field DelegationView.Conversations *bool "json:\"conversations\""
 contract: method (DelegationView) ListsAgents() bool
+contract: method (DelegationView) SupportsConversations() bool
+contract: method (DelegationView) SupportsToolCalls() bool
 contract: type DeliveredEvent struct
 contract: field DeliveredEvent.ID string "json:\"id\""
 contract: field DeliveredEvent.Type string "json:\"type\""
@@ -272,6 +296,18 @@ contract: imethod Runtime.OpenOutput(context.Context, contract.Envelope, string)
 contract: imethod Runtime.Preview(context.Context, contract.Envelope) (contract.Preview, error)
 contract: imethod Runtime.Read(context.Context, contract.Envelope) (contract.Result, error)
 contract: imethod Runtime.Receipt(context.Context, string) (contract.Receipt, error)
+contract: type ToolCallRequest struct
+contract: field ToolCallRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field ToolCallRequest.AgentID string "json:\"agentId,omitempty\""
+contract: field ToolCallRequest.Name string "json:\"name\""
+contract: field ToolCallRequest.Arguments json.RawMessage "json:\"arguments,omitempty\""
+contract: method (*ToolCallRequest) Validate() error
+contract: type ToolCallResult struct
+contract: field ToolCallResult.Delegation string "json:\"delegation\""
+contract: field ToolCallResult.Name string "json:\"name\""
+contract: field ToolCallResult.OK bool "json:\"ok\""
+contract: field ToolCallResult.Output string "json:\"output\""
+contract: field ToolCallResult.Truncated bool "json:\"truncated,omitempty\""
 contract: type ToolProgress struct
 contract: field ToolProgress.Message string "json:\"message\""
 contract: field ToolProgress.Percent *int "json:\"percent,omitempty\""
@@ -381,6 +417,9 @@ contract: method (Manifest) RequiredFeatureLevel() uint64
 contract: method (Manifest) ResourceNouns(tag string) (noun string, plural string)
 contract: method (Manifest) RunsInWSL() bool
 contract: method (Manifest) SubscribesTo(typ string) bool
+contract: type MessageAction struct
+contract: field MessageAction.ID string "json:\"id\""
+contract: field MessageAction.Label string "json:\"label\""
 contract: type ModelSearch struct
 contract: field ModelSearch.Source contract.ModelSearchSource "json:\"source\""
 contract: field ModelSearch.Sorts []string "json:\"sorts,omitempty\""
@@ -544,6 +583,7 @@ contract: type DelegationTool struct
 contract: field DelegationTool.Name string "json:\"name\""
 contract: field DelegationTool.Source string "json:\"source\""
 contract: field DelegationTool.Server string "json:\"server,omitempty\""
+contract: field DelegationTool.ReadOnly bool "json:\"readOnly,omitempty\""
 contract: type ExecutionDescriptor struct
 contract: field ExecutionDescriptor.Class string "json:\"class\""
 contract: field ExecutionDescriptor.Title string "json:\"title,omitempty\""

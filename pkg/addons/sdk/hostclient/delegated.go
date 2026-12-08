@@ -38,3 +38,32 @@ func AgentResult(ctx context.Context, h Doer, operationID string, req contract.A
 	err := h.Do(ctx, operationID, contract.AgentResultOp, req, &r)
 	return r, err
 }
+
+// CallTool runs one reading tool of a delegated agent, with no model. Use it
+// only when DelegationView.SupportsToolCalls is true. A tool that the person
+// did not tick, that changed since, or that is not known to only read is
+// refused. No request of the person need be in progress.
+func CallTool(ctx context.Context, h Doer, operationID string, req contract.ToolCallRequest) (contract.ToolCallResult, error) {
+	var r contract.ToolCallResult
+	err := h.Do(ctx, operationID, contract.ToolCallOp, req, &r)
+	return r, err
+}
+
+// Conversation asks for the handle of the conversation of the tool call that is
+// in progress; operationID is its operation ID. Keep the handle with the work
+// that will report later. An empty handle says in Reason why the add-on cannot
+// post there. Use it only when DelegationView.SupportsConversations is true.
+func Conversation(ctx context.Context, h Doer, operationID string) (contract.ConversationView, error) {
+	var v contract.ConversationView
+	err := h.Do(ctx, operationID, contract.ConversationGetOp, contract.ConversationGetRequest{}, &v)
+	return v, err
+}
+
+// PostToConversation posts a message into a conversation. No request of the
+// person need be in progress. A "conflict" error can pass, such as while the
+// assistant is answering: try again later.
+func PostToConversation(ctx context.Context, h Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error) {
+	var r contract.ConversationPostResult
+	err := h.Do(ctx, operationID, contract.ConversationPostOp, req, &r)
+	return r, err
+}

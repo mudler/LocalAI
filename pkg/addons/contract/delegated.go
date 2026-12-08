@@ -32,12 +32,20 @@ const (
 	// AgentResultOp reads the state and the reply of a run that AgentRunOp
 	// started.
 	AgentResultOp = "agent.result"
+	// ToolCallOp runs one tool that only reads, of a delegated saved agent,
+	// with no model.
+	ToolCallOp = "tool.call"
+	// ConversationGetOp returns the handle of the conversation in which the
+	// person is using the add-on now.
+	ConversationGetOp = "conversation.get"
+	// ConversationPostOp posts a message into such a conversation later.
+	ConversationPostOp = "conversation.post"
 )
 
 // DelegatedOps are the operations whose authority is a delegation. The owner
 // of a delegation is asked to choose a binding for the messages, a model for
 // model.chat, and saved agents with their tools for the agent runs.
-var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp}
+var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActionsOp, ModelChatOp, AgentRunOp, AgentResultOp, ToolCallOp, ConversationGetOp, ConversationPostOp}
 
 // DelegatedAgentsFeatureLevel is the feature level of several delegated
 // agents: DelegationView.Agents, with the tools of each, and
@@ -48,6 +56,14 @@ var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActions
 // that does not declare it gets at most one agent; if it sends AgentID, it
 // asks DelegationView.ListsAgents and sends it only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
+
+// ConversationToolsFeatureLevel is the feature level of ToolCallOp,
+// ConversationGetOp and ConversationPostOp, with DelegationView.ToolCalls,
+// DelegationView.Conversations and DelegationTool.ReadOnly. It adds no
+// manifest field. An add-on that cannot work without them declares the level,
+// so an older host refuses to install it. An add-on that works with both asks
+// DelegationView.SupportsToolCalls or SupportsConversations.
+const ConversationToolsFeatureLevel uint64 = 25
 
 // Limits of the delegated operations.
 const (
@@ -65,6 +81,9 @@ const (
 	MaxAgentInputBytes     = 8000
 	MaxAgentWait           = 20
 	MaxDelegatedAgents     = 16
+	MaxToolArgumentsBytes  = 16 << 10
+	MaxToolResultBytes     = 64 << 10
+	maxToolName            = 128
 	DelegatedActionsPrefix = "addon:"
 )
 
@@ -89,7 +108,21 @@ type DelegationView struct {
 	// DelegatedAgentsFeatureLevel always sends it, empty when there is none;
 	// an older host does not, so nil says the host is older.
 	Agents []DelegationAgentRef `json:"agents"`
+	// ToolCalls says that the person allowed ToolCallOp. A host of
+	// ConversationToolsFeatureLevel always sends it; nil says the host is
+	// older.
+	ToolCalls *bool `json:"toolCalls"`
+	// Conversations says that the person allowed ConversationPostOp. Sent as
+	// ToolCalls is.
+	Conversations *bool `json:"conversations"`
 }
+
+// SupportsConversations reports whether the host has ConversationGetOp and
+// ConversationPostOp.
+func (v DelegationView) SupportsConversations() bool { return v.Conversations != nil }
+
+// SupportsToolCalls reports whether the host has ToolCallOp.
+func (v DelegationView) SupportsToolCalls() bool { return v.ToolCalls != nil }
 
 // ListsAgents reports whether the host lists the delegated agents and takes
 // AgentRunRequest.AgentID (DelegatedAgentsFeatureLevel). An older host
@@ -132,6 +165,9 @@ type DelegationTool struct {
 	Source string `json:"source"`
 	// Server is the configured name of the MCP server, for ToolSourceMCP.
 	Server string `json:"server,omitempty"`
+	// ReadOnly says that the tool is known to only read, so ToolCallOp runs
+	// it.
+	ReadOnly bool `json:"readOnly,omitempty"`
 }
 
 // DelegationAgent names the delegated agent as an add-on may see it. Tools
@@ -264,7 +300,8 @@ func (r *ActionsRequest) Validate() error {
 }
 
 // ActionEvent is one answer to an action of a message the add-on sent. Via
-// is "button" for a tap and "reply" for a reply word.
+// is "button" for a tap, "reply" for a reply word and "web" for a click in a
+// chat of the web UI.
 type ActionEvent struct {
 	Notification string            `json:"notification"`
 	Action       string            `json:"action"`
@@ -273,6 +310,10 @@ type ActionEvent struct {
 	Sender       ActionSender      `json:"sender"`
 	Via          string            `json:"via"`
 	At           string            `json:"at"`
+	// Conversation is the handle, for a message that was posted into a
+	// conversation. In a chat of the web UI Via is "web", and Binding and
+	// Sender are empty.
+	Conversation string `json:"conversation,omitempty"`
 }
 
 // ActionSender is who answered, as the platform names them.
@@ -539,4 +580,118 @@ func plainKeys(v any) error {
 		}
 	}
 	return nil
+}
+
+// ToolCallRequest is the argument object of ToolCallOp. AgentID names the
+// delegated agent whose ticked tool is meant; it may be left out when there is
+// one. Name is the tool, as DelegationTool names it. Arguments is the JSON
+// object the tool takes.
+type ToolCallRequest struct {
+	Delegation string          `json:"delegation,omitempty"`
+	AgentID    string          `json:"agentId,omitempty"`
+	Name       string          `json:"name"`
+	Arguments  json.RawMessage `json:"arguments,omitempty"`
+}
+
+// ToolCallResult is the result of ToolCallOp. OK is false when the tool ran
+// and failed. Truncated says that Output was cut at MaxToolResultBytes.
+type ToolCallResult struct {
+	Delegation string `json:"delegation"`
+	Name       string `json:"name"`
+	OK         bool   `json:"ok"`
+	Output     string `json:"output"`
+	Truncated  bool   `json:"truncated,omitempty"`
+}
+
+// Validate checks the shape of a tool call and fills empty arguments.
+func (r *ToolCallRequest) Validate() error {
+	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
+		return errors.New("delegation")
+	}
+	if r.AgentID != "" && (len(r.AgentID) > 64 || !notifyActionID.MatchString(r.AgentID)) {
+		return errors.New("agentId must be an ID that delegation.get lists")
+	}
+	if len(r.Name) > maxToolName || !plainText(r.Name, maxToolName) {
+		return errors.New("name")
+	}
+	if len(r.Arguments) == 0 {
+		r.Arguments = json.RawMessage(`{}`)
+	}
+	if len(r.Arguments) > MaxToolArgumentsBytes {
+		return fmt.Errorf("arguments: at most %d bytes", MaxToolArgumentsBytes)
+	}
+	var obj map[string]any
+	if json.Unmarshal(r.Arguments, &obj) != nil || obj == nil {
+		return errors.New("arguments must be a JSON object")
+	}
+	return nil
+}
+
+// Reasons why ConversationGetOp gives no handle.
+const (
+	// ConversationNotAllowed: the person made no delegation for the add-on,
+	// or did not allow it to post into conversations.
+	ConversationNotAllowed = "not_allowed"
+	// ConversationUnattended: nobody is in this conversation, such as the run
+	// of an event, a job or an add-on, or a tool call with no chat.
+	ConversationUnattended = "unattended"
+	// ConversationPrivate: the conversation keeps nothing (incognito).
+	ConversationPrivate = "private"
+	// ConversationShared: other people can read the conversation, such as a
+	// group chat of a connection.
+	ConversationShared = "shared"
+)
+
+var conversationHandle = regexp.MustCompile(`^cnv_[a-z2-7]{20}$`)
+
+// ValidConversationHandle reports whether s has the form of a handle.
+func ValidConversationHandle(s string) bool { return conversationHandle.MatchString(s) }
+
+// ConversationGetRequest is the argument object of ConversationGetOp. It is
+// empty: the host takes the conversation from the request in progress.
+type ConversationGetRequest struct{}
+
+// ConversationView is the result of ConversationGetOp. Conversation is "" when
+// the add-on cannot post here, and Reason then says why.
+type ConversationView struct {
+	Delegation   string `json:"delegation"`
+	Conversation string `json:"conversation"`
+	Reason       string `json:"reason,omitempty"`
+	// Connection is the connection of a conversation that is on one.
+	Connection *DelegationBinding `json:"connection,omitempty"`
+}
+
+// ConversationPostRequest is the argument object of ConversationPostOp. Text,
+// Actions and ExpiresInSeconds are those of NotifyRequest. Delegation may be
+// left out during a request of the person.
+type ConversationPostRequest struct {
+	Delegation       string          `json:"delegation,omitempty"`
+	Conversation     string          `json:"conversation"`
+	Text             string          `json:"text"`
+	Actions          []MessageAction `json:"actions,omitempty"`
+	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
+}
+
+// Validate checks the request and fills the default expiry.
+func (r *ConversationPostRequest) Validate() error {
+	if !ValidConversationHandle(r.Conversation) {
+		return errors.New("conversation must be a handle that conversation.get returned")
+	}
+	n := NotifyRequest{Delegation: r.Delegation, Text: r.Text, Actions: r.Actions, ExpiresInSeconds: r.ExpiresInSeconds}
+	if err := n.Validate(); err != nil {
+		return err
+	}
+	r.ExpiresInSeconds = n.ExpiresInSeconds
+	return nil
+}
+
+// ConversationPostResult is the result of ConversationPostOp. The message is
+// in the conversation. Queued says that the connection was at its limit and
+// the copy for it waits to be sent. Buttons says that the actions show as
+// buttons.
+type ConversationPostResult struct {
+	Delegation   string `json:"delegation"`
+	Notification string `json:"notification"`
+	Queued       bool   `json:"queued"`
+	Buttons      bool   `json:"buttons"`
 }
