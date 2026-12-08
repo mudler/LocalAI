@@ -52,6 +52,7 @@ import (
 const (
 	ordersTool = "addon__" + addonID + "__orders"
 	markTool   = "addon__" + addonID + "__mark"
+	watchTool  = "addon__" + addonID + "__watch"
 	hmacSecret = "delegated-flow-secret"
 )
 
@@ -82,7 +83,11 @@ func (m *scriptedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, t := range req.Tools {
 		offered = append(offered, t.Function.Name)
 	}
+	watch := false
 	for _, msg := range req.Messages {
+		if msg.Role == "user" {
+			watch = strings.Contains(string(msg.Content), "watch my order")
+		}
 		if msg.Role == "tool" {
 			answers = append(answers, string(msg.Content))
 		}
@@ -97,7 +102,14 @@ func (m *scriptedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		finish = "tool_calls"
 	}
 	// Only a turn of the run has the tools; a title or a summary has none.
-	if slices.Contains(offered, ordersTool) || slices.Contains(offered, markTool) {
+	if watch && slices.Contains(offered, watchTool) {
+		m.mu.Lock()
+		m.offered, m.answers = offered, answers
+		m.mu.Unlock()
+		if len(answers) == 0 {
+			call(watchTool, `{"order":"A-2"}`)
+		}
+	} else if slices.Contains(offered, ordersTool) || slices.Contains(offered, markTool) {
 		m.mu.Lock()
 		m.offered, m.answers = offered, answers
 		m.mu.Unlock()
@@ -203,6 +215,21 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		return s
 	}
 
+	// peek has the add-on call one tool and returns what it got, or its
+	// refusals.
+	peek := func(name string) string {
+		GinkgoHelper()
+		seq++
+		raw, _ := json.Marshal(map[string]any{"tool": "peek", "name": name})
+		res, err := app.AddonGateway().Dispatch(context.Background(), actor, contract.Request{
+			AddonID: addonID, OperationID: fmt.Sprintf("page-%d", seq), Generation: 1, Action: "read", Arguments: raw,
+		})
+		if err != nil {
+			return strings.Join(use(map[string]any{"tool": "status"}).Refusals, "; ")
+		}
+		return string(res.Payload)
+	}
+
 	BeforeAll(func() {
 		dir := GinkgoT().TempDir()
 		// Package directories are read-only; restore permissions before removal.
@@ -217,7 +244,7 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		models, backends := filepath.Join(dir, "models"), filepath.Join(dir, "backends")
 		Expect(os.MkdirAll(models, 0o750)).To(Succeed())
 		Expect(os.MkdirAll(backends, 0o750)).To(Succeed())
-		Expect(os.WriteFile(filepath.Join(models, "test-model.yaml"), []byte("name: test-model\nbackend: llama-cpp\nparameters:\n  model: test-model.gguf\n"), 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(models, "test-model.yaml"), []byte("name: test-model\nbackend: llama-cpp\ncontext_size: 32768\nparameters:\n  model: test-model.gguf\n"), 0o600)).To(Succeed())
 		state, err := system.GetSystemState(system.WithBackendPath(backends), system.WithModelPath(models))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -240,7 +267,7 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 			config.WithContext(ctx), config.WithSystemState(state), config.WithDataPath(dir),
 			config.WithDynamicConfigDir(filepath.Join(dir, "config")),
 			config.WithAuthEnabled(true), config.WithAuthDatabaseURL(filepath.Join(dir, "auth.db")), config.WithAuthAPIKeyHMACSecret(hmacSecret),
-			config.WithAddonHostOps(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent."}}),
+			config.WithAddonHostOps(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool."}}),
 			config.WithAddons(config.AddonConfig{
 				Enabled: true, InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "local",
 				Root: filepath.Join(dir, "addons"), ListenAddress: "127.0.0.1:0", Transport: ownerCarrier(),
@@ -346,7 +373,7 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		Expect(linked.Delegation).NotTo(BeEmpty())
 		// The add-on is told which tools each agent has now: ticked, and not
 		// refused by the act policy of the run.
-		orders := contract.DelegationTool{Name: ordersTool, Source: contract.ToolSourceAddon}
+		orders := contract.DelegationTool{Name: ordersTool, Source: contract.ToolSourceAddon, ReadOnly: true}
 		mark := contract.DelegationTool{Name: markTool, Source: contract.ToolSourceAddon}
 		Expect(linked.Agents).To(Equal([]contract.DelegationAgentRef{
 			{ID: full, Name: "Clerk", Tools: []contract.DelegationTool{mark, orders}},
@@ -377,5 +404,53 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		Expect(offered).To(ContainElement(ordersTool))
 		Expect(offered).NotTo(ContainElement(markTool))
 		Expect(s.Marked).To(Equal([]string{"A-1"}))
+	})
+
+	It("reads with a ticked tool and writes back into the person's chat", func() {
+		clerk := agent("Watcher", "act.addons")
+		code, out := send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{"delegatedAgents": []any{
+			choice(clerk, ordersTool, markTool),
+		}, "showToolNames": true, "toolCalls": true, "conversations": true})
+		Expect(code).To(Equal(200), "%v", out)
+
+		By("tool.call: the reading tool answers with no model run")
+		model.mu.Lock()
+		model.offered = nil
+		model.mu.Unlock()
+		got := peek(ordersTool)
+		Expect(got).To(ContainSubstring("A-2"))
+		offered, _ := model.seen()
+		Expect(offered).To(BeEmpty())
+
+		By("tool.call: the action is refused even though it is ticked")
+		marked := use(map[string]any{"tool": "status"}).Marked
+		Expect(peek(markTool)).To(ContainSubstring("tool.call: " + contract.HostConflict))
+		Expect(use(map[string]any{"tool": "status"}).Marked).To(Equal(marked), "nothing was marked")
+
+		By("conversation.post: the person uses a tool of the add-on in a chat")
+		code, out = send(http.MethodPost, "/api/chats", map[string]any{"agent_id": clerk})
+		Expect(code).To(BeNumerically("<", 300), "%v", out)
+		chat := out["id"].(string)
+		code, out = send(http.MethodPost, "/api/chats/"+chat+"/messages", map[string]any{"text": "watch my order"})
+		Expect(code).To(Equal(200), "%v", out)
+		var line map[string]any
+		Eventually(func() map[string]any {
+			_, out := send(http.MethodGet, "/api/chats/"+chat+"/messages", nil)
+			line = nil
+			list, _ := out["messages"].([]any)
+			for _, m := range list {
+				if m := m.(map[string]any); m["role"] == "addon" {
+					line = m
+				}
+			}
+			return line
+		}, 20*time.Second, 200*time.Millisecond).ShouldNot(BeNil(), func() string {
+			o, a := model.seen()
+			_, msgs := send(http.MethodGet, "/api/chats/"+chat+"/messages", nil)
+			return fmt.Sprintf("offered %v answers %v messages %v", o, a, msgs)
+		})
+		Expect(line["text"]).To(Equal("Order A-2 has shipped."))
+		Expect(line["addon"]).To(HaveKeyWithValue("id", addonID))
+		Expect(line["addon"]).To(HaveKeyWithValue("open", true))
 	})
 })

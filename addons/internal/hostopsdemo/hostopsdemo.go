@@ -16,7 +16,15 @@
 //     the add-on's input as data, and follows it to its end (agent.result).
 //     The agent runs with the tools the person allowed. With several agents
 //     it names one of those that delegation.get listed.
-//  4. The tool "status" reports each step and every refusal of the host.
+//  4. The tool "watch", which a model calls in a conversation, asks for a
+//     handle of that conversation (conversation.get) and later, with no
+//     request in progress, writes there (conversation.post).
+//  5. The tool "peek" reads with one tool the person ticked, with no model
+//     (tool.call).
+//  6. The tool "status" reports each step and every refusal of the host.
+//
+// Steps 4 and 5 are optional: the add-on first looks at what delegation.get
+// says, so it still works on a host that has neither.
 //
 // It also declares two tools for models, a read tool "orders" and an action
 // "mark". An agent that the person gave this add-on, with those tools ticked,
@@ -30,6 +38,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -60,6 +69,11 @@ type Status struct {
 	// Refusals are the host errors of the background cycle, as "op: code".
 	Refusals []string `json:"refusals,omitempty"`
 	Done     bool     `json:"done"`
+	// Conversation is what conversation.get answered, Posted what
+	// conversation.post did, and Peek what tool.call returned.
+	Conversation *contract.ConversationView       `json:"conversation,omitempty"`
+	Posted       *contract.ConversationPostResult `json:"posted,omitempty"`
+	Peek         *contract.ToolCallResult         `json:"peek,omitempty"`
 	// Marked are the orders that the action "mark" handled.
 	Marked []string `json:"marked,omitempty"`
 }
@@ -74,10 +88,14 @@ type Runtime struct {
 	st      Status
 	running bool
 	marked  []string
+	// after is how long "watch" waits before it reports.
+	after time.Duration
 }
 
 // New returns a runtime over host.
-func New(host Host) *Runtime { return &Runtime{host: host, wait: 30 * time.Second} }
+func New(host Host) *Runtime {
+	return &Runtime{host: host, wait: 30 * time.Second, after: 2 * time.Second}
+}
 
 // Run is the whole behaviour of the executable.
 func Run(args []string) int {
@@ -98,6 +116,10 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		Input      string `json:"input"`
 		Post       bool   `json:"post"`
 		AgentID    string `json:"agentId"`
+		Order      string `json:"order"`
+		// Name and Arguments are the tool that "peek" calls.
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
 	}
 	if json.Unmarshal(e.Request.Arguments, &args) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -141,6 +163,10 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		}
 		r.mu.Unlock()
 		return result(map[string]bool{"started": true})
+	case "watch":
+		return r.watch(ctx, e.Request.OperationID, args.Order)
+	case "peek":
+		return r.peek(ctx, e.Request.OperationID, args.Name, args.Arguments)
 	case "status":
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -300,4 +326,81 @@ func (r *Runtime) agentRun(delegation, agentID, input string, post bool) {
 	r.mu.Lock()
 	r.st.Run = &run
 	r.mu.Unlock()
+}
+
+// watch runs inside a tool call of a conversation: only there can the add-on
+// get a handle of it.
+func (r *Runtime) watch(ctx context.Context, operationID, order string) (contract.Result, error) {
+	d, err := hostclient.Delegation(ctx, r.host, operationID)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	if !d.SupportsConversations() {
+		return result(map[string]string{"watching": order, "report": "This server cannot post back; ask again later."})
+	}
+	v, err := hostclient.Conversation(ctx, r.host, operationID)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	r.mu.Lock()
+	r.st.Delegation, r.st.Conversation, r.st.Posted, r.st.Refusals = d.Delegation, &v, nil, nil
+	r.mu.Unlock()
+	if v.Conversation == "" {
+		return result(map[string]string{"watching": order, "report": "I cannot post in this conversation: " + v.Reason})
+	}
+	if order == "" {
+		order = "A-1"
+	}
+	// Keep the handle with the work that reports later.
+	time.AfterFunc(r.after, func() { r.report(v.Delegation, v.Conversation, order) })
+	return result(map[string]string{"watching": order, "report": "I will write here when it ships."})
+}
+
+// report runs with no request of the person in progress.
+func (r *Runtime) report(delegation, conversation, order string) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	posted, err := hostclient.PostToConversation(ctx, r.host, backgroundID(), contract.ConversationPostRequest{
+		Delegation: delegation, Conversation: conversation,
+		Text:    "Order " + order + " has shipped.",
+		Actions: []contract.MessageAction{{ID: "mark", Label: "Mark handled"}},
+	})
+	if err != nil {
+		// A "conflict" can pass, such as while the assistant is answering;
+		// a real add-on tries again later.
+		r.refused(contract.ConversationPostOp, err)
+		return
+	}
+	r.mu.Lock()
+	r.st.Posted = &posted
+	r.mu.Unlock()
+}
+
+// peek reads with one ticked tool of the first delegated agent that has it.
+func (r *Runtime) peek(ctx context.Context, operationID, name string, arguments json.RawMessage) (contract.Result, error) {
+	d, err := hostclient.Delegation(ctx, r.host, operationID)
+	if err != nil {
+		return contract.Result{}, err
+	}
+	if !d.SupportsToolCalls() {
+		return result(map[string]bool{"supported": false})
+	}
+	var agentID string
+	for _, a := range d.Agents {
+		if slices.ContainsFunc(a.Tools, func(t contract.DelegationTool) bool { return t.Name == name && t.ReadOnly }) {
+			agentID = a.ID
+			break
+		}
+	}
+	got, err := hostclient.CallTool(ctx, r.host, backgroundID(), contract.ToolCallRequest{
+		Delegation: d.Delegation, AgentID: agentID, Name: name, Arguments: arguments,
+	})
+	if err != nil {
+		r.refused(contract.ToolCallOp, err)
+		return contract.Result{}, err
+	}
+	r.mu.Lock()
+	r.st.Peek = &got
+	r.mu.Unlock()
+	return result(got)
 }

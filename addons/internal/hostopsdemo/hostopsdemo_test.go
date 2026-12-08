@@ -26,6 +26,12 @@ type fakeHost struct {
 	polls  int
 	run    contract.AgentRunRequest
 	agents []contract.DelegationAgentRef
+	// older leaves out what a host before the conversation and tool call
+	// operations does not send; noHandle is the reason of an empty handle.
+	older    bool
+	noHandle string
+	post     contract.ConversationPostRequest
+	call     contract.ToolCallRequest
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -41,8 +47,31 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 	}
 	var res any
 	switch op {
+	case contract.ConversationGetOp:
+		res = contract.ConversationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Conversation: "cnv_aaaaaaaaaaaaaaaaaaaa"}
+		if h.noHandle != "" {
+			res = contract.ConversationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Reason: h.noHandle}
+		}
+	case contract.ConversationPostOp:
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &h.post)
+		if err := h.post.Validate(); err != nil {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
+		}
+		res = contract.ConversationPostResult{Delegation: h.post.Delegation, Notification: "n2"}
+	case contract.ToolCallOp:
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &h.call)
+		if err := h.call.Validate(); err != nil {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
+		}
+		res = contract.ToolCallResult{Delegation: h.call.Delegation, Name: h.call.Name, OK: true, Output: "two orders"}
 	case contract.DelegationGetOp:
-		res = contract.DelegationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
+		var on *bool
+		if !h.older {
+			on = new(true)
+		}
+		res = contract.DelegationView{ToolCalls: on, Conversations: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
 	case contract.ConnectorNotifyOp:
 		res = contract.NotifyResult{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Notification: "n1"}
 	case contract.ConnectorActionsOp:
@@ -169,6 +198,50 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		read(r, "run", nil)
 		st := done(r)
 		Expect(st["refusals"]).To(Equal([]any{"agent.run: " + contract.HostScope}))
+	})
+
+	It("asks for the conversation inside the call and writes there later", func() {
+		h := &fakeHost{}
+		r := hostopsdemo.New(h)
+		Expect(read(r, "watch", map[string]any{"order": "A-2"})["report"]).To(ContainSubstring("I will write here"))
+		Eventually(func() any { return read(r, "status", nil)["posted"] }, 10*time.Second).ShouldNot(BeNil())
+		Expect(h.post.Conversation).To(Equal("cnv_aaaaaaaaaaaaaaaaaaaa"))
+		Expect(h.post.Text).To(Equal("Order A-2 has shipped."))
+		Expect(strings.HasPrefix(h.ops[contract.ConversationGetOp], "bg")).To(BeFalse(), "inside the call")
+		Expect(strings.HasPrefix(h.ops[contract.ConversationPostOp], "bg")).To(BeTrue(), "with no request")
+	})
+
+	DescribeTable("does not post where it cannot",
+		func(h *fakeHost, calls []string) {
+			r := hostopsdemo.New(h)
+			read(r, "watch", nil)
+			Consistently(func() any { return read(r, "status", nil)["posted"] }, 3*time.Second, 200*time.Millisecond).Should(BeNil())
+			Expect(h.calls).To(Equal(calls))
+		},
+		Entry("an older host", &fakeHost{older: true}, []string{contract.DelegationGetOp}),
+		Entry("a shared conversation", &fakeHost{noHandle: contract.ConversationShared}, []string{contract.DelegationGetOp, contract.ConversationGetOp}),
+	)
+
+	It("reads with a ticked tool of the agent that has it", func() {
+		h := &fakeHost{agents: []contract.DelegationAgentRef{
+			{ID: "a1", Name: "A", Tools: []contract.DelegationTool{{Name: "find"}}},
+			{ID: "a2", Name: "B", Tools: []contract.DelegationTool{{Name: "find", ReadOnly: true}}},
+		}}
+		r := hostopsdemo.New(h)
+		Expect(read(r, "peek", map[string]any{"name": "find", "arguments": map[string]any{"q": "x"}})["output"]).To(Equal("two orders"))
+		Expect(h.call.AgentID).To(Equal("a2"))
+		Expect(h.call.Arguments).To(MatchJSON(`{"q":"x"}`))
+	})
+
+	It("calls no tool on an older host, and reports a refused call", func() {
+		old := &fakeHost{older: true}
+		Expect(read(hostopsdemo.New(old), "peek", map[string]any{"name": "find"})["supported"]).To(BeFalse())
+		Expect(old.calls).To(Equal([]string{contract.DelegationGetOp}))
+
+		r := hostopsdemo.New(&fakeHost{refuse: contract.ToolCallOp})
+		_, err := r.Read(context.Background(), contract.Envelope{Request: contract.Request{OperationID: "op", Arguments: json.RawMessage(`{"tool":"peek","name":"find"}`)}})
+		Expect(err).To(HaveOccurred())
+		Expect(read(r, "status", nil)["refusals"]).To(Equal([]any{"tool.call: " + contract.HostScope}))
 	})
 
 	It("serves its tools for models: it lists the orders and marks one", func() {

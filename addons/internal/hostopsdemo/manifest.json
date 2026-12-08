@@ -13,7 +13,7 @@
   "capabilities": {
     "service": true,
     "actions": true,
-    "tools": ["link", "start", "run", "status", "orders", "mark"],
+    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek"],
     "toolDefinitions": [
       {"name": "link", "kind": "read", "uiOnly": true, "description": "Learn the delegation of the person.",
        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
@@ -26,10 +26,15 @@
       {"name": "orders", "kind": "read", "description": "List the open orders.",
        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
       {"name": "mark", "kind": "action", "description": "Mark one order as handled.",
-       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false}}
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false}},
+      {"name": "watch", "kind": "read", "description": "Watch an order and report back in this conversation when it ships.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "peek", "kind": "read", "uiOnly": true, "description": "Read with one tool of a delegated agent, without a model.",
+       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}
     ],
     "hostOperations": {
-      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"]
+      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"],
+      "optional": ["conversation.get", "conversation.post", "tool.call"]
     }
   }
 }

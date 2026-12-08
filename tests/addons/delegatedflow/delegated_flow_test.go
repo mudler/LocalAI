@@ -147,7 +147,7 @@ func (r *runner) Going(_ context.Context, _, delegation string) (int, error) {
 }
 
 func (r *runner) Tools(context.Context, string, string, string) ([]contract.DelegationTool, error) {
-	return []contract.DelegationTool{}, nil
+	return []contract.DelegationTool{{Name: "web_search", Source: "host", ReadOnly: true}}, nil
 }
 
 func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
@@ -157,20 +157,49 @@ func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) 
 	return "Researcher", true
 }
 
+// chatsFake stands for the host's chats: one web conversation of alice, in
+// which posted messages are kept.
+type chatsFake struct {
+	mu     sync.Mutex
+	posted []hostops.ConversationMessage
+}
+
+func (c *chatsFake) Place(_ context.Context, owner, chatID string) (hostops.ConversationPlace, error) {
+	if owner != "alice" || chatID != "chat-1" {
+		return hostops.ConversationPlace{}, hostops.ErrNotFound
+	}
+	return hostops.ConversationPlace{ChatID: chatID}, nil
+}
+
+func (c *chatsFake) Post(_ context.Context, _ string, in hostops.ConversationMessage) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.posted = append(c.posted, in)
+	return false, nil
+}
+
+func (c *chatsFake) all() []hostops.ConversationMessage {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.posted)
+}
+
 type status struct {
-	Delegation   string                        `json:"delegation"`
-	Binding      *contract.DelegationBinding   `json:"binding"`
-	Model        string                        `json:"model"`
-	Notification string                        `json:"notification"`
-	Buttons      bool                          `json:"buttons"`
-	Answer       *contract.ActionEvent         `json:"answer"`
-	Chat         *contract.ChatResult          `json:"chat"`
-	Agent        *contract.DelegationAgent     `json:"agent"`
-	Run          *contract.AgentRunResult      `json:"run"`
-	Refusals     []string                      `json:"refusals"`
-	Done         bool                          `json:"done"`
-	Marked       []string                      `json:"marked"`
-	Agents       []contract.DelegationAgentRef `json:"agents"`
+	Conversation *contract.ConversationView       `json:"conversation"`
+	Posted       *contract.ConversationPostResult `json:"posted"`
+	Delegation   string                           `json:"delegation"`
+	Binding      *contract.DelegationBinding      `json:"binding"`
+	Model        string                           `json:"model"`
+	Notification string                           `json:"notification"`
+	Buttons      bool                             `json:"buttons"`
+	Answer       *contract.ActionEvent            `json:"answer"`
+	Chat         *contract.ChatResult             `json:"chat"`
+	Agent        *contract.DelegationAgent        `json:"agent"`
+	Run          *contract.AgentRunResult         `json:"run"`
+	Refusals     []string                         `json:"refusals"`
+	Done         bool                             `json:"done"`
+	Marked       []string                         `json:"marked"`
+	Agents       []contract.DelegationAgentRef    `json:"agents"`
 }
 
 var _ = Describe("an add-on acting for a person with no request in progress", func() {
@@ -184,6 +213,9 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		chats    atomic.Int32
 		chatBody atomic.Value
 		opSeq    int
+		convs    *chatsFake
+		// inChat is the chat the next call of the person is made from.
+		inChat string
 		// owners is who owns which binding.
 		owners = map[string]string{"b-alice": alice, "b-bob": bob}
 	)
@@ -199,7 +231,11 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 			Request:   contract.Request{AddonID: addonID, OperationID: "live" + strings.Repeat("0", 8) + string(rune('a'+opSeq%26)) + string(rune('a'+opSeq/26)), Generation: 1, Action: "read", Arguments: raw},
 			Authority: contract.Authority{Actor: contract.Actor{UserID: user, CredentialID: "chats", Mode: "named-user"}, Scope: "read", ExpiresAt: time.Now().Add(time.Minute)},
 		}
-		res, err := inst.Client.Read(context.Background(), e)
+		ctx := context.Background()
+		if inChat != "" {
+			ctx = hostops.WithBinding(ctx, hostops.Binding{Principal: user, ChatID: inChat})
+		}
+		res, err := inst.Client.Read(ctx, e)
 		return res.Payload, err
 	}
 	statusOf := func() status {
@@ -226,6 +262,7 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		box = &outbox{}
 		agents = &runner{started: map[string]time.Time{}}
 		chats.Store(0)
+		convs, inChat = &chatsFake{}, ""
 
 		limits := contract.DefaultLimits()
 		limits.ReadTimeout = 10 * time.Second
@@ -252,9 +289,13 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 				}
 				return []byte(`{"model":"m1","choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"record_decision","arguments":"{\"decision\":\"publish\"}"}}]}}],"usage":{"prompt_tokens":40,"completion_tokens":9,"total_tokens":49}}`), nil
 			},
-			Agents: agents,
+			Agents:        agents,
+			Conversations: convs,
+			CallTool: func(_ context.Context, owner string, in hostops.ToolCall) (hostops.ToolOutcome, error) {
+				return hostops.ToolOutcome{OK: true, Output: owner + " read with " + in.Tool}, nil
+			},
 		})).To(Succeed())
-		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent."}})}
+		grant = &revocable{Authority: hostops.NewStaticAuthority(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool."}})}
 		sup, err := addonruntime.NewSupervisor(addonruntime.Config{
 			StateRoot: GinkgoT().TempDir(), DataRoot: GinkgoT().TempDir(), Limits: limits, ReadyTimeout: 10 * time.Second, StableHealth: time.Second,
 			HostOps: &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: grant},
@@ -302,6 +343,49 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 		Expect(err).NotTo(HaveOccurred())
 		Expect(won).To(BeTrue())
 	}
+
+	It("writes back into the conversation it was used in, and reads with a ticked tool", func() {
+		ctx := context.Background()
+		d, err := store.SetAgents(ctx, alice, addonID, []delegations.DelegatedAgent{{Agent: "ag1", Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "h"}}}}, time.Now(),
+			delegations.ShowToolNames(), delegations.AllowToolCalls(), delegations.AllowConversations())
+		Expect(err).NotTo(HaveOccurred())
+
+		inChat = "chat-1"
+		_, err = call("watch", alice, map[string]any{"order": "A-2"})
+		Expect(err).NotTo(HaveOccurred())
+		inChat = ""
+		Eventually(convs.all, 15*time.Second, 100*time.Millisecond).Should(HaveLen(1))
+		got := convs.all()[0]
+		Expect(got.Place.ChatID).To(Equal("chat-1"))
+		Expect(got.Text).To(Equal("Order A-2 has shipped."))
+		Expect(got.Actions).To(HaveLen(1))
+		s := statusOf()
+		Expect(s.Refusals).To(BeEmpty())
+		Expect(s.Conversation.Delegation).To(Equal(d.ID))
+		Expect(s.Conversation.Conversation).To(HavePrefix("cnv_"))
+		Expect(s.Conversation.Conversation).NotTo(ContainSubstring("chat-1"))
+
+		raw, err := call("peek", alice, map[string]any{"name": "web_search", "arguments": map[string]any{"query": "x"}})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring("alice read with web_search"))
+	})
+
+	It("gives no handle outside a chat, and none without the agreement", func() {
+		ctx := context.Background()
+		_, err := store.SetAgents(ctx, alice, addonID, nil, time.Now(), delegations.AllowConversations())
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := call("watch", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(contract.ConversationUnattended))
+
+		_, err = store.SetAgents(ctx, alice, addonID, nil, time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		inChat = "chat-1"
+		raw, err = call("watch", alice, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(contract.ConversationNotAllowed))
+		Expect(convs.all()).To(BeEmpty())
+	})
 
 	It("messages the person, reads and acknowledges the answer and runs the person's model", func() {
 		d, err := store.Put(context.Background(), alice, addonID, "b-alice", "m1", time.Now())
