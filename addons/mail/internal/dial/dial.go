@@ -47,6 +47,11 @@ type Options struct {
 	// TreatAsPublic lets a test reach a server on loopback; production code
 	// leaves it empty.
 	TreatAsPublic []netip.Addr
+	// AllowPrivate lets the add-on reach private, loopback and link-local
+	// addresses, for a mail server on the operator's own network. The
+	// metadata and self addresses stay refused. The host sets it only when
+	// the administrator allowed private egress.
+	AllowPrivate bool
 	// Timeout bounds the connection and the TLS handshake. Zero: 10 s.
 	Timeout time.Duration
 }
@@ -68,6 +73,7 @@ func New(o Options) *Dialer {
 		o.Timeout = 10 * time.Second
 	}
 	g := safehttp.NewGuard(safehttp.GuardPolicy{
+		AllowPrivate:  o.AllowPrivate,
 		Ports:         ports,
 		DenyAddrs:     safehttp.SelfAddrs(nil),
 		TreatAsPublic: o.TreatAsPublic,
