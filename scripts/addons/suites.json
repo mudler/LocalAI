@@ -1009,7 +1009,43 @@
           "tells a host that lists the agents from an older one",
           "keeps the request of a run as it was when no agent is named",
           "checks the arguments of a tool call",
-          "checks a post into a conversation as it checks a notification"
+          "checks a post into a conversation as it checks a notification",
+          "takes a plain title and fills the default status",
+          "a page",
+          "a nested path",
+          "a query",
+          "a dot inside a segment",
+          "an http URL",
+          "a javascript URL",
+          "a data URL",
+          "a protocol relative URL",
+          "an absolute path",
+          "a parent segment",
+          "a leading parent",
+          "a dot segment",
+          "an encoded parent",
+          "a backslash",
+          "an empty segment",
+          "a trailing slash",
+          "a fragment",
+          "a space",
+          "a control character",
+          "only a query",
+          "no title",
+          "a blank title",
+          "a long title",
+          "a title of two lines",
+          "a hidden character",
+          "a long body",
+          "a control character in the body",
+          "an unknown status",
+          "a key with a slash",
+          "a long key",
+          "announce without a key",
+          "a bad delegation",
+          "withdraw without a key",
+          "withdraw with a title",
+          "takes a withdraw of a key alone"
         ]
       },
       {
@@ -2983,7 +3019,9 @@
           "keeps whether the caller agreed that the add-on sees the tool names",
           "keeps whether the caller allows direct tool calls, only for an add-on that asks",
           "keeps and withdraws the agreement to post into conversations",
-          "forgets the conversations when the agreement is taken back and something else stays"
+          "forgets the conversations when the agreement is taken back and something else stays",
+          "keeps and withdraws the agreement to notify, off until given",
+          "takes the agreement to notify only from the person's own browser session"
         ]
       },
       {
@@ -4186,7 +4224,9 @@
           "keeps whether the caller agreed that the add-on sees the tool names",
           "keeps whether the caller allows direct tool calls, only for an add-on that asks",
           "keeps and withdraws the agreement to post into conversations",
-          "forgets the conversations when the agreement is taken back and something else stays"
+          "forgets the conversations when the agreement is taken back and something else stays",
+          "keeps and withdraws the agreement to notify, off until given",
+          "takes the agreement to notify only from the person's own browser session"
         ]
       },
       {
@@ -4881,7 +4921,9 @@
           "keeps whether the caller agreed that the add-on sees the tool names",
           "keeps whether the caller allows direct tool calls, only for an add-on that asks",
           "keeps and withdraws the agreement to post into conversations",
-          "forgets the conversations when the agreement is taken back and something else stays"
+          "forgets the conversations when the agreement is taken back and something else stays",
+          "keeps and withdraws the agreement to notify, off until given",
+          "takes the agreement to notify only from the person's own browser session"
         ]
       }
     ]
@@ -5700,7 +5742,9 @@
           "keeps whether the caller agreed that the add-on sees the tool names",
           "keeps whether the caller allows direct tool calls, only for an add-on that asks",
           "keeps and withdraws the agreement to post into conversations",
-          "forgets the conversations when the agreement is taken back and something else stays"
+          "forgets the conversations when the agreement is taken back and something else stays",
+          "keeps and withdraws the agreement to notify, off until given",
+          "takes the agreement to notify only from the person's own browser session"
         ]
       }
     ]
@@ -8092,7 +8136,31 @@
       "always sends the list of agents, so that an add-on can tell this host from an older one",
       "lets a caller name the only delegated agent, or leave it out",
       "applies the limits that the host gives at each start",
-      "keeps the default limits when the host gives none"
+      "keeps the default limits when the host gives none",
+      "adds a row to the delegating person's inbox, named by the host",
+      "ok",
+      "failed",
+      "attention",
+      "refuses without the agreement",
+      "refuses once the delegation is gone",
+      "refuses the delegation of another add-on",
+      "refuses an owner who may no longer use the add-on",
+      "refuses an argument that names a person",
+      "an external URL",
+      "a javascript URL",
+      "a traversal",
+      "a page it does not declare",
+      "a page that only starts like one",
+      "a link too long to store",
+      "has no link for an add-on the host does not know",
+      "uses the caller's own delegation during a request, and no other person's",
+      "refuses a request of a person who delegated nothing",
+      "stores nothing from an incognito conversation",
+      "updates and withdraws its row by key",
+      "leaves a dismissed row dismissed unless it is announced again",
+      "cannot touch the rows of an earlier delegation",
+      "limits the posts of an hour, and still lets the add-on withdraw",
+      "refuses on a server that has no inbox"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
