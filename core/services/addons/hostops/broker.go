@@ -627,9 +627,11 @@ func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spe
 		return
 	}
 	got := b.inflight.find(addonID, req.OperationID)
-	call := Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Lease: got.leased}
+	// The privacy level also holds for a job lease and a paired client: what
+	// they write comes from the same call.
+	call := Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Lease: got.leased, Privacy: got.privacy}
 	if got.ok && !got.leased && !strings.HasPrefix(got.env.Authority.Actor.CredentialID, contract.ClientCredentialPrefix) {
-		call.Actor, call.Privacy = got.env.Authority.Actor, got.privacy
+		call.Actor = got.env.Authority.Actor
 		if got.binding.Valid() {
 			call.ChatID, call.ChatPrincipal = got.binding.ChatID, got.binding.Principal
 		}

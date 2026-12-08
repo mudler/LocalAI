@@ -175,6 +175,16 @@ var _ = Describe("inbox.post", func() {
 		refusedWith(code, res, http.StatusConflict, "conflict")
 	})
 
+	It("stores nothing from a job leased by an incognito call", func() {
+		e := env("notes", "job-op", "read", time.Now().Add(time.Minute))
+		e.Authority.Actor.UserID = "ann"
+		end := f.inflight.BeginRuntimeChain(e, Binding{}, false, "inc", contract.EventChain{}, privacy.ZeroRetention)
+		Expect(f.inflight.Lease("notes", "job-op", "inc", "job-abcdef", time.Now().Add(time.Minute))).To(Succeed())
+		end()
+		code, res := f.call("notes", "job-op", contract.InboxPostOp, map[string]any{"title": "secret", "delegation": id})
+		refusedWith(code, res, http.StatusConflict, "conflict")
+	})
+
 	It("updates and withdraws its row by key", func() {
 		Expect(outcome(map[string]any{"key": "job-1", "title": "Running", "status": "attention"})).To(Equal(contract.InboxCreated))
 		first := rows("ann")[0]

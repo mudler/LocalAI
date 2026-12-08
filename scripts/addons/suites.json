@@ -8160,7 +8160,8 @@
       "leaves a dismissed row dismissed unless it is announced again",
       "cannot touch the rows of an earlier delegation",
       "limits the posts of an hour, and still lets the add-on withdraw",
-      "refuses on a server that has no inbox"
+      "refuses on a server that has no inbox",
+      "stores nothing from a job leased by an incognito call"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
