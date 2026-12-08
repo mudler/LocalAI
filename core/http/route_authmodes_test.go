@@ -207,6 +207,9 @@ var humanOnlyChatsRoutes = map[string]bool{
 	"GET /api/chats/pages/:name/shares":               true,
 	"PUT /api/chats/pages/:name/shares":               true,
 	"DELETE /api/chats/pages/:name/shares/:principal": true,
+	// The choice of an action on an add-on message is the person's: no model
+	// or add-on may answer for them.
+	"POST /api/chats/:id/addon-actions": true,
 }
 
 // Publisher trust belongs to a named account, not the synthetic local owner.
