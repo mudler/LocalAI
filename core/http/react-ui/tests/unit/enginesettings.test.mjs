@@ -490,7 +490,7 @@ test('engine settings: placement is Auto until a field, a tensor placement or an
   // Auto removes every one of them and keeps the rest.
   const placed = {
     gpu_layers: 999, context_size: 8192,
-    options: ['keep:1', '-ot:exps=CPU', 'override_tensor:token_embd=CPU', 'cpu_moe:true', 'moe_cache_mib:2048', 'n_cpu_ffn:2', 'fit:off'],
+    options: ['keep:1', '-ot:exps=CPU', 'override_tensor:token_embd=CPU', 'cpu_moe:true', 'moe_cache_mib:2048', 'moe_cache_cpu_share:0.5', 'moe_cache_host_mib:4096', 'n_cpu_ffn:2', 'fit:off'],
   }
   const after = withProfile(schema, placed, resolveProfile(auto, 'discrete'))
   assert.equal(after.gpu_layers, undefined)

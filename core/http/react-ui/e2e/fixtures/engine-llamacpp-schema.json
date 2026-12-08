@@ -822,7 +822,7 @@
       "min": 0,
       "max": 1,
       "default": "0",
-      "doc": "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
+      "doc": "With the MoE expert cache: once the cache is full, the share of cache misses the CPU computes instead of copying the experts to the GPU. It can help when the CPU reads the experts in system memory faster than the GPU gets them, for example with fast RAM, PCIe 4, or experts that are not pinned. Not verified together with the host tier (moe_cache_host_mib).",
       "group": "engine_advanced"
     },
     {
@@ -833,10 +833,29 @@
       "cli": [
         "--moe-cache-host-mib"
       ],
-      "type": "int",
+      "type": "string",
+      "named": [
+        {
+          "value": "0",
+          "word": "off"
+        }
+      ],
       "min": 0,
-      "default": "0",
-      "doc": "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+      "default": "auto",
+      "doc": "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Left unset, disk streaming sizes it by itself. The backend ignores a number here when there is no GPU expert cache and the memory fit is off.",
+      "group": "engine_advanced"
+    },
+    {
+      "key": "no_host",
+      "target": "option",
+      "path": "options",
+      "option": "no_host",
+      "cli": [
+        "--no-host"
+      ],
+      "type": "bool",
+      "default": "off",
+      "doc": "Keep the weights in pageable memory instead of the pinned host buffer of the GPU. Disk streaming sets it by itself when it reads the experts from the SSD, whatever is set here.",
       "group": "engine_advanced"
     },
     {
@@ -2218,6 +2237,7 @@
         "fit": null,
         "gpu_layers": null,
         "moe_cache_cpu_share": null,
+        "moe_cache_host_mib": null,
         "n_cpu_ffn": null,
         "override_tensor": null
       },

@@ -50,6 +50,9 @@
         "loading": "Memuat pengaturan {{engine}}",
         "default": "Bawaan",
         "defaultIs": "Bawaan ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "Aktif",
         "off": "Nonaktif",
         "auto": "Otomatis",
@@ -116,6 +119,7 @@
             "options_n_cpu_ffn": "Lapisan FFN padat di CPU",
             "options_moe_cache_cpu_share": "Bagian CPU cache MoE",
             "options_moe_cache_host_mib": "Tingkat host cache MoE (MiB)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "Pemuatan malas",
             "options_split_mode": "Pembagian multi-GPU",
             "options_device": "Perangkat",

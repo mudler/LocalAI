@@ -239,7 +239,7 @@ var placementProfiles = []es.Preset{
 		Description: "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
 		BestFor:     "Most models. Override it only to place the model by hand.",
 		Settings: map[string]any{
-			"gpu_layers": nil, "override_tensor": nil, "n_cpu_ffn": nil, "moe_cache_cpu_share": nil, "fit": nil,
+			"gpu_layers": nil, "override_tensor": nil, "n_cpu_ffn": nil, "moe_cache_cpu_share": nil, "moe_cache_host_mib": nil, "fit": nil,
 		},
 		Clears: []string{"cpu_moe", "n_cpu_moe", "moe_cache_mib"},
 	},

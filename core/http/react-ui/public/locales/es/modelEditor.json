@@ -14,6 +14,9 @@
         "loading": "Cargando los ajustes de {{engine}}",
         "default": "Predeterminado",
         "defaultIs": "Predeterminado ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "Activado",
         "off": "Desactivado",
         "auto": "Automático",
@@ -80,6 +83,7 @@
             "options_n_cpu_ffn": "Capas FFN densas en CPU",
             "options_moe_cache_cpu_share": "Parte de CPU de la caché MoE",
             "options_moe_cache_host_mib": "Nivel de host de la caché MoE (MiB)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "Carga diferida",
             "options_split_mode": "División entre varias GPU",
             "options_device": "Dispositivos",

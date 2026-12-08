@@ -50,6 +50,9 @@
     "loading": "Carregando as configurações do {{engine}}",
     "default": "Padrão",
     "defaultIs": "Padrão ({{value}})",
+    "defaultTexts": {
+      "options_no_host": "on while streaming from the SSD"
+    },
     "on": "Ligado",
     "off": "Desligado",
     "auto": "Automático",
@@ -116,6 +119,7 @@
       "options_n_cpu_ffn": "Camadas FFN densas na CPU",
       "options_moe_cache_cpu_share": "Parte da CPU no cache MoE",
       "options_moe_cache_host_mib": "Camada de host do cache MoE (MiB)",
+      "options_no_host": "Pageable host memory",
       "options_lazy_mode": "Carregamento sob demanda",
       "options_split_mode": "Divisão entre várias GPUs",
       "options_device": "Dispositivos",

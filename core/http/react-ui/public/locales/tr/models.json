@@ -972,10 +972,13 @@
       "sliderShort": "{{total}} içinden {{count}}",
       "noSlider": "Bu modelin katman sayısı bildirilmiyor, bu yüzden kaydırıcı yok. Bir katman sayısı gir.",
       "cache": "Uzman önbelleği",
+      "cacheDefault": "Varsayılan (Otomatik)",
+      "cacheDefaultSize": "Varsayılan ({{size}})",
       "cacheOff": "Kapalı",
       "cacheMib": "MiB cinsinden uzman önbelleği",
       "cachePlaceholder": "MiB",
-      "cacheHint": "Sistem belleğinde tutulan uzmanlar için GPU üzerinde bir önbellek. GPU belleği kullanır. Çok küçük bir önbellek sürekli boşalıp dolar. Deneysel.",
+      "cacheHint": "Sistem belleğinde kalan uzmanlar GPU üzerinde önbelleğe alınır. Varsayılan, model yüklenirken önbelleği sizin için boyutlandırır. Sabit bir boyut GPU belleği kullanır; çok küçük bir önbellek yanıtları yavaşlatır.",
+      "cacheOffNote": "Otomatik yerleşimde llama.cpp, uzmanları SSD'den okurken yine de bir önbellek ayırabilir. Bunu önlemek için Disk akışını Kapalı yapın.",
       "elsewhere": "Uzman yerleşimi seçenek listesindeki diğer girdilerle ({{entries}}) ayarlanmış. Bunları tam düzenleyicide değiştir. Bu bölüm onları olduğu gibi bırakır.",
       "estimateNote": "Tahmin, uzman yerleşimini içermez."
     }

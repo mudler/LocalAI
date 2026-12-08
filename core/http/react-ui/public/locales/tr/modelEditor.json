@@ -50,6 +50,9 @@
         "loading": "{{engine}} ayarları yükleniyor",
         "default": "Varsayılan",
         "defaultIs": "Varsayılan ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "SSD'den akışta açık"
+        },
         "on": "Açık",
         "off": "Kapalı",
         "auto": "Otomatik",
@@ -109,6 +112,7 @@
             "options_n_cpu_ffn": "CPU'daki yoğun FFN katmanları",
             "options_moe_cache_cpu_share": "MoE önbelleğinin CPU payı",
             "options_moe_cache_host_mib": "MoE önbelleği ana bellek katmanı (MiB)",
+            "options_no_host": "Sayfalanabilir ana bellek",
             "options_lazy_mode": "Tembel yükleme",
             "options_split_mode": "Çoklu GPU bölme",
             "options_device": "Cihazlar",

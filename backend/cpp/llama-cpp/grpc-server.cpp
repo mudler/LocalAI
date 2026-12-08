@@ -1296,6 +1296,18 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             } else if (optval_str == "false" || optval_str == "0" || optval_str == "no" || optval_str == "off" || optval_str == "disabled") {
                 params.no_op_offload = false;
             }
+        } else if (!strcmp(optname, "no_host")) {
+            // Keep the weights out of the pinned host buffer of the GPU. fit_stream sets it
+            // itself when it streams the experts from the file, whatever is set here.
+#if LOCALAI_HAS_NO_HOST
+            if (optval_str == "true" || optval_str == "1" || optval_str == "yes" || optval_str == "on" || optval_str == "enabled") {
+                params.no_host = true;
+            } else if (optval_str == "false" || optval_str == "0" || optval_str == "no" || optval_str == "off" || optval_str == "disabled") {
+                params.no_host = false;
+            }
+#else
+            SRV_WRN("%s", "no_host: this llama.cpp build has no no_host switch, ignoring\n");
+#endif
         } else if (!strcmp(optname, "device") || !strcmp(optname, "devices")) {
             if (optval != NULL) {
                 add_device_options(optval_str);

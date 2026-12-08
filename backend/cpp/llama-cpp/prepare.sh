@@ -420,6 +420,13 @@ if grep -q "moe_cache_host_size" llama.cpp/common/common.h; then
 else
     HAS_MOE_CACHE_HOST=0
 fi
+# The no_host switch of common_params (keeps weights out of the pinned host
+# buffer). Forks that branched before it lack the field.
+if grep -Eq "bool[[:space:]]+no_host[[:space:]]*(=|;)" llama.cpp/common/common.h; then
+    HAS_NO_HOST=1
+else
+    HAS_NO_HOST=0
+fi
 # Devices a loaded model uses (src/llama-ext.h: llama_model_n_devices and
 # llama_model_get_device). Forks that branched earlier report no devices.
 if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
@@ -471,6 +478,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}
 #define LOCALAI_HAS_MOE_STREAM ${HAS_MOE_STREAM}
 #define LOCALAI_HAS_MOE_CACHE_HOST ${HAS_MOE_CACHE_HOST}
+#define LOCALAI_HAS_NO_HOST ${HAS_NO_HOST}
 #define LOCALAI_HAS_MODEL_DEVICES ${HAS_MODEL_DEVICES}
 EOF
 

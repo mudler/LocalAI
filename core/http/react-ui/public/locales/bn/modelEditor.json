@@ -50,6 +50,9 @@
     "loading": "{{engine}} সেটিংস লোড হচ্ছে",
     "default": "ডিফল্ট",
     "defaultIs": "ডিফল্ট ({{value}})",
+    "defaultTexts": {
+      "options_no_host": "on while streaming from the SSD"
+    },
     "on": "চালু",
     "off": "বন্ধ",
     "auto": "স্বয়ংক্রিয়",
@@ -116,6 +119,7 @@
       "options_n_cpu_ffn": "CPU-তে ঘন FFN লেয়ার",
       "options_moe_cache_cpu_share": "MoE ক্যাশে CPU-র অংশ",
       "options_moe_cache_host_mib": "MoE ক্যাশের হোস্ট স্তর (MiB)",
+      "options_no_host": "Pageable host memory",
       "options_lazy_mode": "অলস লোডিং",
       "options_split_mode": "একাধিক GPU-তে ভাগ",
       "options_device": "ডিভাইস",

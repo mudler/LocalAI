@@ -14,6 +14,9 @@
         "loading": "{{engine}} 설정을 불러오는 중",
         "default": "기본값",
         "defaultIs": "기본값 ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "켜기",
         "off": "끄기",
         "auto": "자동",
@@ -80,6 +83,7 @@
             "options_n_cpu_ffn": "CPU의 밀집 FFN 레이어",
             "options_moe_cache_cpu_share": "MoE 캐시 CPU 비율",
             "options_moe_cache_host_mib": "MoE 캐시 호스트 계층 (MiB)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "지연 로딩",
             "options_split_mode": "다중 GPU 분할",
             "options_device": "장치",

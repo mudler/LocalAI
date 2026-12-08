@@ -50,6 +50,9 @@
     "loading": "正在加载 {{engine}} 设置",
     "default": "默认",
     "defaultIs": "默认（{{value}}）",
+    "defaultTexts": {
+      "options_no_host": "on while streaming from the SSD"
+    },
     "on": "开",
     "off": "关",
     "auto": "自动",
@@ -116,6 +119,7 @@
       "options_n_cpu_ffn": "CPU 上的稠密 FFN 层",
       "options_moe_cache_cpu_share": "MoE 缓存 CPU 份额",
       "options_moe_cache_host_mib": "MoE 缓存主机层 (MiB)",
+      "options_no_host": "Pageable host memory",
       "options_lazy_mode": "延迟加载",
       "options_split_mode": "多 GPU 切分",
       "options_device": "设备",
