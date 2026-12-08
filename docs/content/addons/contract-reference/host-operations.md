@@ -509,7 +509,8 @@ buttons}` for a chat on a connection. When no message can go there,
 - A chat on a connection also gets the message on the platform, headed by the
   add-on's name.
 - **Actions** are answered once, in the web chat or on the platform (a button,
-  or the word and code). The answer comes through `connector.actions`, with
+  or the word and code). The answer comes through `connector.actions` (the
+  manifest asks for it too), with
   `conversation` set, and `via` `web` for a click in the web chat. A click
   there is accepted only from the person's own browser session.
 - **Who can read it.** A web chat belongs to one person. A chat on a connection
