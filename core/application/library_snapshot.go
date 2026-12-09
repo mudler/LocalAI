@@ -126,17 +126,15 @@ func (a *Application) applyLibraryListing(l library.Listing) error {
 }
 
 // frontendReadable says whether a frontend can read the source l. A source
-// that needs a credential only the owner holds cannot be read here, and a
-// gallery that fails on every refresh would only show as an error. Such a
-// source is one a signed package fixed (Fixed) or one that names a credential
-// (AuthReference). Shipped defaults and operator sources without a credential
-// requirement are readable. When the owner can pass credentials to frontends,
+// that a signed package fixed needs a credential only the owner holds, so a
+// gallery for it would fail on every refresh. Shipped defaults and operator
+// sources are readable. A gallery the frontend has in its own configuration
+// stays even when the owner lists the same address as fixed: dropping the
+// source only keeps it out of the list, and the frontend's own gallery is
+// not the owner's to drop. When the owner can pass credentials to frontends,
 // this rule becomes "drop the sources this frontend has no credential for".
 func frontendReadable(l library.Info) bool {
-	if l.Default {
-		return true
-	}
-	return !l.Fixed && l.AuthReference == ""
+	return l.Default || !l.Fixed
 }
 
 // runLibraryRefresh keeps the gallery lists of a frontend in line with the

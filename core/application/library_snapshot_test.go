@@ -19,7 +19,6 @@ var _ = Describe("sources a frontend cannot read", func() {
 	}
 	fixed := func(in *library.Info) { in.Fixed = true }
 	dflt := func(in *library.Info) { in.Default = true }
-	credential := func(in *library.Info) { in.AuthReference = "ref" }
 
 	app := func(frontend bool) *Application {
 		cfg := &config.ApplicationConfig{DataPath: realTempDir()}
@@ -44,7 +43,6 @@ var _ = Describe("sources a frontend cannot read", func() {
 		Expect(frontendReadable(src(catalog.KindModel, "a", dflt))).To(BeTrue())
 		Expect(frontendReadable(src(catalog.KindModel, "a", nil))).To(BeTrue())
 		Expect(frontendReadable(src(catalog.KindModel, "a", fixed))).To(BeFalse())
-		Expect(frontendReadable(src(catalog.KindModel, "a", credential))).To(BeFalse())
 	})
 
 	It("drops the fixed sources on a frontend and keeps the rest", func() {
@@ -60,6 +58,13 @@ var _ = Describe("sources a frontend cannot read", func() {
 		Expect(urls(a.applicationConfig.Galleries)).To(ContainElement("https://example.test/m-fixed"))
 		Expect(urls(a.applicationConfig.BackendGalleries)).To(ContainElement("https://example.test/b-fixed"))
 		Expect(a.applicationConfig.Galleries).To(HaveLen(3))
+	})
+
+	It("keeps a gallery the frontend configures itself when the owner lists it as fixed", func() {
+		a := app(true)
+		a.applicationConfig.Galleries = []config.Gallery{{Name: "local", URL: "https://example.test/m-fixed"}}
+		Expect(a.applyLibraryListing(mixed("v1"))).To(Succeed())
+		Expect(urls(a.applicationConfig.Galleries)).To(ConsistOf("https://example.test/m-default", "https://example.test/m-operator", "https://example.test/m-fixed"))
 	})
 
 	It("leaves empty lists, without an error, when every source is fixed", func() {
