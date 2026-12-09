@@ -66,7 +66,7 @@ func (ml *ModelsList) Run(ctx *cliContext.Context) error {
 	if err != nil {
 		return err
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func (mi *ModelsInstall) Run(ctx *cliContext.Context) error {
 			}
 		}
 		//startup.InstallModels()
-		models, err := gallery.AvailableGalleryModels(galleries, systemState)
+		models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 		if err != nil {
 			return err
 		}

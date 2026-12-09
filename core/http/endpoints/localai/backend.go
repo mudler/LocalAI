@@ -194,7 +194,7 @@ func concreteFanOutGuard(c echo.Context, galleries []config.Gallery, systemState
 	// filtered list would hide variants that don't match the frontend host
 	// (e.g. a CUDA build on a CPU-only frontend), preventing the guard from
 	// firing for exactly the cases it's meant to protect against.
-	available, err := gallery.AvailableBackendsUnfiltered(galleries, systemState)
+	available, _, err := gallery.AvailableBackendsUnfiltered(galleries, systemState)
 	if err != nil {
 		return nil
 	}
@@ -451,10 +451,11 @@ func (mgs *BackendEndpointService) ListAvailableBackendsEndpoint(systemState *sy
 	return func(c echo.Context) error {
 		capabilities := ResolveClusterCapabilities(c.Request().Context(), clusterCapabilities)
 
-		backends, err := gallery.AvailableBackendsForCapabilities(mgs.galleries, systemState, capabilities)
+		backends, failures, err := gallery.AvailableBackendsForCapabilities(mgs.galleries, systemState, capabilities)
 		if err != nil {
 			return err
 		}
+		setGalleryWarnings(c, failures)
 
 		installed := resolveClusterInstalled(c.Request().Context(), clusterInstalled)
 		for _, b := range backends {

@@ -167,11 +167,12 @@ func (mgs *ModelGalleryEndpointService) DeleteModelGalleryEndpoint() echo.Handle
 func (mgs *ModelGalleryEndpointService) ListModelFromGalleryEndpoint(systemState *system.SystemState) echo.HandlerFunc {
 	return func(c echo.Context) error {
 
-		models, err := gallery.AvailableGalleryModels(mgs.galleries, systemState)
+		models, failures, err := gallery.AvailableGalleryModels(mgs.galleries, systemState)
 		if err != nil {
 			xlog.Error("could not list models from galleries", "error", err)
 			return err
 		}
+		setGalleryWarnings(c, failures)
 
 		xlog.Debug("Available models from galleries", "modelCount", len(models), "galleryCount", len(mgs.galleries))
 

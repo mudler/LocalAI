@@ -46,7 +46,7 @@ func (a *Application) startModelUpdates() {
 			gallery.ForgetGalleryIndexes()
 		}
 		// Read at each call: the galleries can change at runtime.
-		models, err := gallery.AvailableGalleryModels(a.ApplicationConfig().Galleries, options.SystemState)
+		models, _, err := gallery.AvailableGalleryModels(a.ApplicationConfig().Galleries, options.SystemState)
 		if err == nil {
 			err = ctx.Err()
 		}

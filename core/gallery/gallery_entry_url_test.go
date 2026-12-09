@@ -40,7 +40,7 @@ var _ = Describe("gallery entry URLs relative to the gallery root", func() {
 		Expect(err).ToNot(HaveOccurred())
 		galleries := []config.Gallery{{Name: "relative", URL: url}}
 
-		models, err := AvailableGalleryModels(galleries, systemState)
+		models, _, err := AvailableGalleryModels(galleries, systemState)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(galleryModelNames(models)).To(ConsistOf("relative-entry"))
 
@@ -67,7 +67,7 @@ var _ = Describe("gallery entry URLs relative to the gallery root", func() {
 		systemState, err := system.GetSystemState(system.WithModelPath(base))
 		Expect(err).ToNot(HaveOccurred())
 
-		models, err := AvailableGalleryModels([]config.Gallery{{
+		models, _, err := AvailableGalleryModels([]config.Gallery{{
 			Name: "http-relative",
 			URL:  srv.URL + "/gallery/index.yaml",
 		}}, systemState)
@@ -97,7 +97,7 @@ var _ = Describe("gallery entry URLs relative to the gallery root", func() {
 		Expect(err).ToNot(HaveOccurred())
 		galleries := []config.Gallery{{Name: "escaping", URL: url}}
 
-		models, err := AvailableGalleryModels(galleries, systemState)
+		models, _, err := AvailableGalleryModels(galleries, systemState)
 		Expect(err).ToNot(HaveOccurred())
 		// The escaping entry is dropped, and a single bad entry does not cost
 		// the user the rest of the gallery.

@@ -69,7 +69,7 @@ func (bl *BackendsList) Run(ctx *cliContext.Context) error {
 		return err
 	}
 
-	backends, err := gallery.AvailableBackends(galleries, systemState)
+	backends, _, err := gallery.AvailableBackends(galleries, systemState)
 	if err != nil {
 		return err
 	}

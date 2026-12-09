@@ -82,7 +82,7 @@ var _ = Describe("Model test", func() {
 			)
 			Expect(err).ToNot(HaveOccurred())
 
-			models, err := AvailableGalleryModels(galleries, systemState)
+			models, _, err := AvailableGalleryModels(galleries, systemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(len(models)).To(Equal(1))
 			Expect(models[0].Name).To(Equal("bert"))
@@ -100,7 +100,7 @@ var _ = Describe("Model test", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(content["usage"]).To(ContainSubstring("You can test this model with curl like this"))
 
-			models, err = AvailableGalleryModels(galleries, systemState)
+			models, _, err = AvailableGalleryModels(galleries, systemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(len(models)).To(Equal(1))
 			Expect(models[0].Installed).To(BeTrue())
@@ -109,7 +109,7 @@ var _ = Describe("Model test", func() {
 			err = DeleteModelFromSystem(systemState, "bert")
 			Expect(err).ToNot(HaveOccurred())
 
-			models, err = AvailableGalleryModels(galleries, systemState)
+			models, _, err = AvailableGalleryModels(galleries, systemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(len(models)).To(Equal(1))
 			Expect(models[0].Installed).To(BeFalse())

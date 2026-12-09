@@ -105,7 +105,7 @@ func (h addonInstance) InstallModel(ctx context.Context, name string) (string, e
 		return "", err
 	}
 	c := h.a.applicationConfig
-	models, err := gallery.AvailableGalleryModels(c.Galleries, c.SystemState)
+	models, _, err := gallery.AvailableGalleryModels(c.Galleries, c.SystemState)
 	if err != nil {
 		return "", err
 	}
@@ -144,7 +144,7 @@ func (h addonInstance) ListBackends(ctx context.Context) (hostops.BackendList, e
 		return hostops.BackendList{}, err
 	}
 	c := h.a.applicationConfig
-	available, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
 	if err != nil {
 		return hostops.BackendList{}, err
 	}
@@ -276,7 +276,7 @@ func (h addonInstance) InstallBackend(_ context.Context, name string) (string, e
 		return "", errAddonBackendInstallOff
 	}
 	c := h.a.applicationConfig
-	available, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
 	if err != nil {
 		return "", err
 	}

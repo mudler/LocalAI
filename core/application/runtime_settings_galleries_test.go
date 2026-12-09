@@ -32,7 +32,7 @@ var _ = Describe("file watcher: galleries", func() {
 		live.Galleries = config.DefaultRuntimeBaseline().Galleries
 
 		policy := config.GalleryVerification{Issuer: "https://token.actions.githubusercontent.com", IdentityRegex: "^https://github.com/acme/.*$"}
-		first, err := gallery.AvailableGalleryModelsCached([]config.Gallery{{Name: "old", URL: srv.URL}}, st)
+		first, _, err := gallery.AvailableGalleryModelsCached([]config.Gallery{{Name: "old", URL: srv.URL}}, st)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(first).To(HaveLen(1))
 
@@ -43,7 +43,7 @@ var _ = Describe("file watcher: galleries", func() {
 		Expect(readRuntimeSettingsJson(config.ApplicationConfig{})(body, live)).To(Succeed())
 		Expect(live.Galleries).To(HaveLen(1), "precondition: the file value was applied")
 
-		models, err := gallery.AvailableGalleryModelsCached(live.Galleries, st)
+		models, _, err := gallery.AvailableGalleryModelsCached(live.Galleries, st)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(models).To(HaveLen(1))
 		Expect(models[0].Gallery.Name).To(Equal("acme"), "the listing cached under the old gallery configuration was served")

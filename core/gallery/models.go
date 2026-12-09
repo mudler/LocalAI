@@ -562,7 +562,7 @@ func InstallModelFromGallery(
 		return nil
 	}
 
-	models, err := AvailableGalleryModels(modelGalleries, systemState)
+	models, _, err := AvailableGalleryModels(modelGalleries, systemState)
 	if err != nil {
 		return err
 	}
@@ -1277,7 +1277,7 @@ func strataPackDirs(systemState *system.SystemState, name string) []string {
 // This is ***NEVER*** going to be perfect or finished.
 // This is a BEST EFFORT function to surface known-vulnerable models to users.
 func SafetyScanGalleryModels(galleries []lconfig.Gallery, systemState *system.SystemState) error {
-	galleryModels, err := AvailableGalleryModels(galleries, systemState)
+	galleryModels, _, err := AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return err
 	}

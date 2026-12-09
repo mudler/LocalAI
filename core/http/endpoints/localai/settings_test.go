@@ -591,7 +591,7 @@ var _ = Describe("Settings endpoints", func() {
 
 		listedPolicy := func() config.GalleryVerification {
 			GinkgoHelper()
-			models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+			models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(models).To(HaveLen(1))
 			Expect(models[0].Gallery.Verification).ToNot(BeNil())

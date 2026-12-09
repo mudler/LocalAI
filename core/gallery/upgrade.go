@@ -94,7 +94,7 @@ func CheckUpgradesAgainst(ctx context.Context, galleries []config.Gallery, syste
 	// reported an upgrade. Every name we look up here is already installed
 	// somewhere in the cluster, so hardware compatibility has been decided at
 	// install time and re-deciding it against the controller is wrong.
-	galleryBackends, err := AvailableBackendsUnfiltered(galleries, systemState)
+	galleryBackends, _, err := AvailableBackendsUnfiltered(galleries, systemState)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list available backends: %w", err)
 	}
@@ -355,7 +355,7 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 	// Find the gallery entry. Unfiltered for the same reason as the check
 	// above: backendName is already installed here, so the capability filter
 	// can only reject an entry we must be able to resolve.
-	galleryBackends, err := AvailableBackendsUnfiltered(galleries, systemState)
+	galleryBackends, _, err := AvailableBackendsUnfiltered(galleries, systemState)
 	if err != nil {
 		return fmt.Errorf("failed to list available backends: %w", err)
 	}

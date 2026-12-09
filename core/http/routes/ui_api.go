@@ -96,6 +96,15 @@ func parseContextSizes(raw string) []uint32 {
 // CapabilitiesMap, or "" if there is no such parent. The install picker uses
 // this to render hints like "CPU build of llama-cpp" without re-walking the
 // whole gallery on the client side.
+// warningsOrEmpty is the list of gallery sources that could not be read, as an
+// empty list rather than null when every source was read.
+func warningsOrEmpty(f []gallery.SourceFailure) []gallery.SourceFailure {
+	if f == nil {
+		return []gallery.SourceFailure{}
+	}
+	return f
+}
+
 func metaParentOf(name string, backends gallery.GalleryElements[*gallery.GalleryBackend]) string {
 	for _, b := range backends {
 		if !b.IsMeta() {
@@ -214,7 +223,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			// still a backend op even when this host cannot run it. The
 			// capability-filtered listing misclassified those as model ops.
 			if !isBackend && !isAddon && !isPlugin {
-				backends, _ := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
+				backends, _, _ := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
 				for _, b := range backends {
 					backendID := fmt.Sprintf("%s@%s", b.Gallery.Name, b.Name)
 					if backendID == galleryID || b.Name == galleryID {
@@ -544,7 +553,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			items = "9"
 		}
 
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, sourceFailures, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			xlog.Error("could not list models from galleries", "error", err)
 			return c.JSON(http.StatusInternalServerError, map[string]any{
@@ -853,6 +862,8 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			"totalPages":       totalPages,
 			"prevPage":         prevPage,
 			"nextPage":         nextPage,
+			// Sources that could not be read; the rest of the listing is still served.
+			"warnings": warningsOrEmpty(sourceFailures),
 		}
 
 		// The ram* fields above stay the controller's own, so nothing that
@@ -1093,7 +1104,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		contextSizes := parseContextSizes(c.QueryParam("contexts"))
 
 		// Look up the model from the gallery to build the estimate input.
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		}
@@ -1153,7 +1164,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": "invalid model ID"})
 		}
 
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		}
@@ -1433,7 +1444,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			items = "9"
 		}
 
-		backends, err := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
+		backends, sourceFailures, err := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
 		if err != nil {
 			xlog.Error("could not list backends from galleries", "error", err)
 			return c.JSON(http.StatusInternalServerError, map[string]any{
@@ -1629,6 +1640,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			"nextPage":                  nextPage,
 			"systemCapability":          detectedCapability,
 			"preferDevelopmentBackends": appConfig.PreferDevelopmentBackends,
+			"warnings":                  warningsOrEmpty(sourceFailures),
 		})
 	}, adminMiddleware)
 

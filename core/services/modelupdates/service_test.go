@@ -69,7 +69,8 @@ func (f *fixture) list(_ context.Context, fresh bool) ([]*gallery.GalleryModel, 
 	if fresh {
 		gallery.ForgetGalleryIndexes()
 	}
-	return gallery.AvailableGalleryModels(f.galleries, f.systemState)
+	models, _, err := gallery.AvailableGalleryModels(f.galleries, f.systemState)
+	return models, err
 }
 
 type recordingNotifier struct {

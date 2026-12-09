@@ -186,7 +186,7 @@ var _ = Describe("registry credentials set by an add-on", func() {
 	list := func() ([]string, error) {
 		state, err := system.GetSystemState(system.WithBackendPath(filepath.Join(data, "backends")), system.WithModelPath(filepath.Join(data, "models")))
 		Expect(err).NotTo(HaveOccurred())
-		found, err := gallery.AvailableBackendsUnfiltered([]config.Gallery{lib}, state)
+		found, _, err := gallery.AvailableBackendsUnfiltered([]config.Gallery{lib}, state)
 		var names []string
 		for _, b := range found {
 			names = append(names, b.Name)

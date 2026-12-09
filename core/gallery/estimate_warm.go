@@ -105,7 +105,7 @@ func WarmEstimateCache(ctx context.Context, galleries []config.Gallery, systemSt
 	concurrency.SafeGo(func() {
 		started := time.Now()
 
-		models, err := AvailableGalleryModelsCached(galleries, systemState)
+		models, _, err := AvailableGalleryModelsCached(galleries, systemState)
 		if err != nil {
 			xlog.Debug("VRAM estimate warm-up skipped, gallery unavailable", "error", err)
 			return

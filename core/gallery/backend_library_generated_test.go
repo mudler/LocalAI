@@ -84,7 +84,7 @@ func TestLibraryGalleryReadsTheBackendLibrary(t *testing.T) {
 	}
 	names := func(g config.Gallery) GalleryElements[*GalleryBackend] {
 		t.Helper()
-		backends, err := AvailableBackendsUnfiltered([]config.Gallery{g}, state)
+		backends, _, err := AvailableBackendsUnfiltered([]config.Gallery{g}, state)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,7 +154,7 @@ func TestLibraryGalleryReadsTheBackendLibrary(t *testing.T) {
 
 	// An unreachable library is an error, not a silent fall back.
 	official.URL = srv.URL + "/missing.yaml"
-	if _, err := AvailableBackendsUnfiltered([]config.Gallery{official}, state); err == nil {
+	if _, _, err := AvailableBackendsUnfiltered([]config.Gallery{official}, state); err == nil {
 		t.Error("a missing library fell back to the gallery")
 	}
 
@@ -165,7 +165,7 @@ func TestLibraryGalleryReadsTheBackendLibrary(t *testing.T) {
 	}))
 	t.Cleanup(badSrv.Close)
 	bad.URL = badSrv.URL + "/bad.yaml"
-	if _, err := AvailableBackendsUnfiltered([]config.Gallery{bad}, state); err == nil {
+	if _, _, err := AvailableBackendsUnfiltered([]config.Gallery{bad}, state); err == nil {
 		t.Error("an invalid library entry was accepted")
 	}
 }

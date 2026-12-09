@@ -99,7 +99,7 @@ func InstallModelsWithOptions(ctx context.Context, galleryService *galleryop.Gal
 }
 
 func installModel(ctx context.Context, galleries, backendGalleries []config.Gallery, modelName string, systemState *system.SystemState, modelLoader *model.ModelLoader, downloadStatus func(string, string, string, float64), enforceScan, autoloadBackendGalleries, requireBackendIntegrity bool, options ...gallery.InstallOption) (error, bool) {
-	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return err, false
 	}

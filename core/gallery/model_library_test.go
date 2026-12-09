@@ -502,7 +502,7 @@ func TestLibraryGalleryReadsTheLibrary(t *testing.T) {
 	}
 	names := func(g config.Gallery) []string {
 		t.Helper()
-		models, err := AvailableGalleryModels([]config.Gallery{g}, systemState)
+		models, _, err := AvailableGalleryModels([]config.Gallery{g}, systemState)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -521,7 +521,7 @@ func TestLibraryGalleryReadsTheLibrary(t *testing.T) {
 	// Library: a gallery marked as a library is read as one.
 	official.Library = true
 	official.URL = srv.URL + "/models/index.yaml"
-	models, err := AvailableGalleryModels([]config.Gallery{official}, systemState)
+	models, _, err := AvailableGalleryModels([]config.Gallery{official}, systemState)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +543,7 @@ func TestLibraryGalleryReadsTheLibrary(t *testing.T) {
 
 	// An unreachable library is an error, not a silent fall back.
 	official.URL = srv.URL + "/missing.yaml"
-	if _, err := AvailableGalleryModels([]config.Gallery{official}, systemState); err == nil {
+	if _, _, err := AvailableGalleryModels([]config.Gallery{official}, systemState); err == nil {
 		t.Error("a missing library fell back to the gallery")
 	}
 }

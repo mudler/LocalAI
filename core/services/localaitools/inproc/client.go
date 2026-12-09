@@ -328,7 +328,7 @@ func (c *Client) GallerySearch(_ context.Context, q localaitools.GallerySearchQu
 	if q.Gallery != "" {
 		galleries = filterGalleries(galleries, q.Gallery)
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list gallery models: %w", err)
 	}
@@ -646,7 +646,7 @@ func (c *Client) ListBackends(_ context.Context) ([]localaitools.Backend, error)
 }
 
 func (c *Client) ListKnownBackends(_ context.Context) ([]schema.KnownBackend, error) {
-	available, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list known backends: %w", err)
 	}
