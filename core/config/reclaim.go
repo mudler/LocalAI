@@ -252,3 +252,18 @@ func init() {
 		}
 	}
 }
+
+// reclaimSource lets the enforcer read the live settings: every call takes a
+// fresh snapshot, so a change in Settings applies at the next check.
+type reclaimSource struct{ o *ApplicationConfig }
+
+func (s reclaimSource) Interval() time.Duration { return s.o.ReclaimSnapshot().EffectiveInterval() }
+
+func (s reclaimSource) Settings(c reclaim.Category) reclaim.Settings {
+	return s.o.ReclaimSnapshot().For(c)
+}
+
+// ReclaimSettingsSource returns the live reclaim settings for the enforcer.
+func (o *ApplicationConfig) ReclaimSettingsSource() reclaim.SettingsSource {
+	return reclaimSource{o}
+}

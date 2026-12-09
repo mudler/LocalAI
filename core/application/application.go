@@ -8,6 +8,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/modelusage"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"io"
@@ -117,6 +118,10 @@ const voiceEmbeddingDim = 0
 type Application struct {
 	// modelUsage records when each model was last used (core/services/modelusage).
 	modelUsage *modelusage.FileTracker
+	// reclaimer deletes the least recently used items of a storage category
+	// when it passes a limit (core/services/reclaim). Collectors register
+	// with it at startup; it stays idle for a category that is not enabled.
+	reclaimer *reclaim.Enforcer
 	// promptCache is the disk tier of the prompt cache of this node and
 	// promptCacheNodes the seam purges and usage go through (see
 	// prompt_cache.go). Guarded by promptCacheMu.
@@ -513,6 +518,7 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 
 	app := &Application{
 		modelUsage: usage,
+		reclaimer:  reclaim.NewEnforcer(appConfig.ReclaimSettingsSource()),
 		backendLoader: config.NewModelConfigLoader(
 			appConfig.SystemState.Model.ModelsPath,
 			config.WithArtifactMaterializer(appConfig.ModelArtifactMaterializer),
@@ -574,6 +580,11 @@ func (a *Application) ModelUsage() modelusage.Tracker {
 		return nil
 	}
 	return a.modelUsage
+}
+
+// Reclaimer returns the storage reclaim enforcer. It is never nil.
+func (a *Application) Reclaimer() *reclaim.Enforcer {
+	return a.reclaimer
 }
 
 func (a *Application) ModelLoader() *model.ModelLoader {
@@ -898,6 +909,9 @@ func (a *Application) IsDistributed() bool {
 func (a *Application) Shutdown() error {
 	var err error
 	a.shutdownOnce.Do(func() {
+		if a.reclaimer != nil {
+			a.reclaimer.Stop()
+		}
 		if a.modelUsage != nil {
 			if cerr := a.modelUsage.Close(); cerr != nil {
 				xlog.Warn("Cannot write the model usage file on shutdown", "error", cerr)
