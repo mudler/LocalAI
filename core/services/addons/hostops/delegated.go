@@ -278,6 +278,7 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	// takes agent IDs.
 	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool), Inbox: new(bool),
 		Connections: []contract.DelegationConnection{}}
+	view.RunsPerHour, view.RunsAtOnce = h.runLimits()
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)

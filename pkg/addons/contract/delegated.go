@@ -128,6 +128,11 @@ type DelegationView struct {
 	// of AgentSetupFeatureLevel always sends it, empty when there is none;
 	// nil says the host is older.
 	Connections []DelegationConnection `json:"connections"`
+	// RunsPerHour and RunsAtOnce are the limits the host applies to the
+	// agent runs of this delegation now (the person sets them in the
+	// settings). Zero says the host is older and does not tell.
+	RunsPerHour int `json:"runsPerHour,omitempty"`
+	RunsAtOnce  int `json:"runsAtOnce,omitempty"`
 }
 
 // DelegationConnection is one connection of a delegation as an add-on may

@@ -198,7 +198,7 @@ let them do that for the person who chose to allow it. Their scope is
 in their own browser session: on the **Your setup** tab of the add-on's page, or with the routes below. It names one of
 the person's connections, one model, up to 16 of the person's saved agents,
 each with the tools its runs may call, or any of them. The add-on never names the
-person, the connection or the owner. It names the delegation by an opaque ID
+person, the connection or the owner. `delegation.get` also returns `runsPerHour` and `runsAtOnce`, the limits on agent runs that apply now, so an add-on can show them without waiting for a refusal. It names the delegation by an opaque ID
 (`dlg_` and 20 characters), which it learns with `delegation.get` while the
 person uses it, and stores for later.
 
