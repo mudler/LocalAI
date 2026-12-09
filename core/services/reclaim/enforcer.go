@@ -84,6 +84,9 @@ type Result struct {
 	Deleted []Eviction
 	// BytesFreed is the sum of the sizes of Deleted.
 	BytesFreed int64
+	// Skipped lists the evictions that the collector left alone, because the
+	// item came into use after the plan was made.
+	Skipped []Eviction
 	// Failed lists the evictions whose delete returned an error.
 	Failed []error
 }
@@ -309,6 +312,11 @@ func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int6
 			return res, err
 		}
 		if err := c.Delete(ctx, ev.Item); err != nil {
+			if errors.Is(err, ErrSkipped) {
+				xlog.Info("Storage reclaim skipped an item that is in use now", "category", rep.Category, "item", ev.Item.ID, "reason", err.Error())
+				res.Skipped = append(res.Skipped, ev)
+				continue
+			}
 			xlog.Error("Storage reclaim could not delete an item", "category", rep.Category, "item", ev.Item.ID, "error", err)
 			res.Failed = append(res.Failed, fmt.Errorf("delete %s %q: %w", rep.Category, ev.Item.ID, err))
 			continue

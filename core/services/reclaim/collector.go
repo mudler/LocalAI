@@ -2,8 +2,15 @@ package reclaim
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrSkipped is what Collector.Delete wraps when it leaves an item alone
+// because the item is in use now, although it was not when the plan was made.
+// The enforcer reports the item as skipped: it is not a failure, and the
+// bytes of the item do not count as freed.
+var ErrSkipped = errors.New("item is in use, it was not deleted")
 
 // Collector is what the enforcer needs from one storage category. A collector
 // knows how to list the items of the category, how much disk it uses, which
@@ -21,7 +28,9 @@ type Collector interface {
 	// enforcer reads free and total space from it.
 	DiskPath() string
 	// Delete removes one item and everything that belongs to it. It must be
-	// safe to call for an item that is already gone.
+	// safe to call for an item that is already gone. Time passes between the
+	// plan and the delete, so Delete checks again that the item is not in use
+	// and returns an error that wraps ErrSkipped when it is.
 	Delete(ctx context.Context, item Item) error
 }
 

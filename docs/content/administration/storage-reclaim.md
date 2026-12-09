@@ -128,7 +128,9 @@ Models that are installed through an artifact, such as a Hugging Face repository
 
 A model is one item. LocalAI deletes it the way an administrator does with **Delete** on the Models page: it unloads the model, removes the weights, the projector files and the YAML, keeps a file that another installed model also uses, updates the model list, and forgets the last-use time. The size of the item is what that delete frees, so a file shared with another model does not count.
 
-A model is protected, and never deleted, when it is loaded, when it is pinned (`pinned: true` in its YAML), or when an install, upgrade or delete of it is running.
+A model is protected, and never deleted, when it is loaded or loading, when it is pinned (`pinned: true` in its YAML, even if the model is also disabled), or when an install, upgrade or delete of it is running.
+
+LocalAI checks this again right before it deletes each model, because a plan can be seconds old. A model that came into use since the plan was made is skipped. A skipped model is not an error and its size does not count as freed. A manual run lists it under `skipped`.
 
 In distributed mode the `models` category is not available: deleting a model there also removes it from the workers, and a full disk on one frontend must not do that. The setting is ignored and a warning is logged at start that says so. No model is deleted by reclaim, however full the disk is. Use the `outputs` category and the limits of the workers to keep the disks in bounds, and delete models on the Models page.
 

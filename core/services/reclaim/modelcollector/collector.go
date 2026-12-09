@@ -29,7 +29,8 @@ type Options struct {
 	// of the model configuration is not known and the model counts as used
 	// now, so that it is the last to go.
 	Usage modelusage.Tracker
-	// Loaded lists the names of the models that are loaded now.
+	// Loaded lists the names of the models that are loaded or being loaded
+	// now.
 	Loaded func() []string
 	// Busy reports that a model has an install, upgrade or delete in
 	// progress.
@@ -64,8 +65,8 @@ func (c *Collector) Category() reclaim.Category { return reclaim.CategoryModels 
 func (c *Collector) DiskPath() string { return c.o.SystemState.Model.ModelsPath }
 
 // Items lists the installed models with the size they free when deleted. A
-// model is protected when it is loaded, pinned, or has an operation in
-// progress.
+// model is protected when it is loaded or loading, pinned (even when it is
+// disabled), or has an operation in progress.
 func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 	if c.o.Configs == nil || c.o.SystemState == nil {
 		return nil, fmt.Errorf("models collector is not wired to the model configurations")
@@ -74,13 +75,15 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 	if c.o.Loaded != nil {
 		loaded = c.o.Loaded()
 	}
-	pinned := c.o.Configs.GetPinnedModelNames()
-
 	configs := c.o.Configs.GetAllModelsConfigs()
 	names := make([]string, 0, len(configs))
+	pinned := map[string]bool{}
 	for _, cfg := range configs {
 		if cfg.Name != "" {
 			names = append(names, cfg.Name)
+			// IsPinned, not GetPinnedModelNames: that one leaves out a
+			// disabled model, and enabling it later would load it.
+			pinned[cfg.Name] = cfg.IsPinned()
 		}
 	}
 	// One pass over the models directory sizes every model.
@@ -110,21 +113,39 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 			ID:       name,
 			Size:     size,
 			LastUsed: last,
-			Protected: slices.Contains(loaded, name) || slices.Contains(pinned, name) ||
+			Protected: slices.Contains(loaded, name) || pinned[name] ||
 				(c.o.Busy != nil && c.o.Busy(name)),
 		})
 	}
 	return items, nil
 }
 
+// inUse says why a model must not be deleted now, or returns "".
+func (c *Collector) inUse(name string, pinned bool) string {
+	switch {
+	case pinned:
+		return "pinned"
+	case c.o.Loaded != nil && slices.Contains(c.o.Loaded(), name):
+		return "loaded or loading"
+	case c.o.Busy != nil && c.o.Busy(name):
+		return "busy with an install, upgrade or delete"
+	}
+	return ""
+}
+
 // Delete removes the model and forgets its usage record. A model that is
 // already gone is not an error.
 func (c *Collector) Delete(_ context.Context, item reclaim.Item) error {
-	if _, ok := c.o.Configs.GetModelConfig(item.ID); !ok {
+	cfg, ok := c.o.Configs.GetModelConfig(item.ID)
+	if !ok {
 		if c.o.Usage != nil {
 			c.o.Usage.Forget(item.ID)
 		}
 		return nil
+	}
+	// The plan is older than this call. Look again, right before the delete.
+	if why := c.inUse(item.ID, cfg.IsPinned()); why != "" {
+		return fmt.Errorf("model %q is %s: %w", item.ID, why, reclaim.ErrSkipped)
 	}
 	err := c.o.Delete(item.ID)
 	var incomplete *gallery.IncompleteDeleteError

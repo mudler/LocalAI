@@ -100,6 +100,9 @@ type PlanView struct {
 	Protected []ItemView `json:"protected"`
 	// Deleted lists the items that a real run deleted.
 	Deleted []ItemView `json:"deleted"`
+	// Skipped lists the items of the plan that came into use before the
+	// delete and were left alone. They are not counted as freed.
+	Skipped []ItemView `json:"skipped"`
 	// Failed lists the errors of the deletes that failed.
 	Failed []string `json:"failed,omitempty"`
 }
@@ -154,7 +157,7 @@ func BuildStatus(ctx context.Context, r Reclaimer) StatusView {
 // that is not enabled, and ErrNoCollector for a category with no collector. A
 // dry run reports an insufficient plan in the view and returns no error.
 func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView, error) {
-	view := PlanView{Category: string(cat), DryRun: dryRun, Evict: []ItemView{}, Protected: []ItemView{}, Deleted: []ItemView{}}
+	view := PlanView{Category: string(cat), DryRun: dryRun, Evict: []ItemView{}, Protected: []ItemView{}, Deleted: []ItemView{}, Skipped: []ItemView{}}
 	var (
 		rep Report
 		err error
@@ -168,6 +171,9 @@ func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView,
 		rep = res.Report
 		for _, d := range res.Deleted {
 			view.Deleted = append(view.Deleted, itemView(d.Item, d.Reason))
+		}
+		for _, sk := range res.Skipped {
+			view.Skipped = append(view.Skipped, itemView(sk.Item, sk.Reason))
 		}
 		for _, f := range res.Failed {
 			view.Failed = append(view.Failed, f.Error())

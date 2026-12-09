@@ -108,6 +108,56 @@ var _ = Describe("models collector", func() {
 		Expect(m["free"].Protected).To(BeFalse())
 	})
 
+	It("protects a model that is pinned and disabled", func() {
+		install("p", 10, 0, "pinned: true\ndisabled: true\n")
+		reload()
+		items, err := col.Items(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(byID(items)["p"].Protected).To(BeTrue())
+		Expect(col.Delete(ctx, reclaim.Item{ID: "p"})).To(MatchError(reclaim.ErrSkipped))
+		Expect(filepath.Join(dir, "p.yaml")).To(BeAnExistingFile())
+	})
+
+	Describe("a model that comes into use after the plan", func() {
+		BeforeEach(func() {
+			install("a", 600, 0, "")
+			install("b", 600, 0, "")
+			usage.Touch("a")
+			reload()
+		})
+
+		It("is skipped when it was loaded since", func() {
+			loaded = []string{"a"}
+			err := col.Delete(ctx, reclaim.Item{ID: "a"})
+			Expect(err).To(MatchError(reclaim.ErrSkipped))
+			Expect(deleted).To(BeEmpty())
+			Expect(filepath.Join(dir, "a", "w.gguf")).To(BeAnExistingFile())
+		})
+
+		It("is skipped when an operation started on it", func() {
+			busy["a"] = true
+			Expect(col.Delete(ctx, reclaim.Item{ID: "a"})).To(MatchError(reclaim.ErrSkipped))
+			Expect(deleted).To(BeEmpty())
+		})
+
+		It("is reported as skipped, not as failed or freed, by the enforcer", func() {
+			enf := reclaim.NewEnforcer(
+				staticSource{reclaim.Settings{Enabled: true, MaxSize: "700", MinFree: "0"}},
+				reclaim.WithDiskStat(func(string) (int64, int64, error) { return 1 << 30, 1 << 40, nil }))
+			wrapped := &loadOnList{Collector: col, load: func() { loaded = []string{"a"} }}
+			enf.Register(wrapped)
+			res, err := enf.Reclaim(ctx, reclaim.CategoryModels, 0)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Skipped).To(HaveLen(1))
+			Expect(res.Skipped[0].Item.ID).To(Equal("a"))
+			Expect(res.Failed).To(BeEmpty())
+			Expect(res.Deleted).To(BeEmpty())
+			Expect(res.BytesFreed).To(BeZero())
+			Expect(enf.Recent()).To(BeEmpty())
+			Expect(filepath.Join(dir, "a.yaml")).To(BeAnExistingFile())
+		})
+	})
+
 	It("takes LastUsed from the tracker and orders by it", func() {
 		install("a", 10, 0, "")
 		install("b", 10, 0, "")
@@ -183,6 +233,18 @@ var _ = Describe("models collector", func() {
 		Expect(filepath.Join(dir, "loaded.yaml")).To(BeAnExistingFile())
 	})
 })
+
+// loadOnList makes a model load right after the plan lists the items.
+type loadOnList struct {
+	*modelcollector.Collector
+	load func()
+}
+
+func (l *loadOnList) Items(ctx context.Context) ([]reclaim.Item, error) {
+	items, err := l.Collector.Items(ctx)
+	l.load()
+	return items, err
+}
 
 type staticSource struct{ s reclaim.Settings }
 

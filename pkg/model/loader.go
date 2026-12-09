@@ -366,6 +366,17 @@ func (ml *ModelLoader) GetLoadingCount() int {
 	return len(ml.loading)
 }
 
+// LoadingModelIDs returns the IDs of the models that are being loaded now.
+func (ml *ModelLoader) LoadingModelIDs() []string {
+	ml.mu.Lock()
+	defer ml.mu.Unlock()
+	ids := make([]string, 0, len(ml.loading))
+	for id := range ml.loading {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 // OnModelUnload registers a hook that is called when a model is unloaded.
 func (ml *ModelLoader) OnModelUnload(hook ModelUnloadHook) {
 	ml.mu.Lock()

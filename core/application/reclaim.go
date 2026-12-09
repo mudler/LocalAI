@@ -34,7 +34,8 @@ func (a *Application) startStorageReclaim() {
 				for _, m := range ml.ListLoadedModels() {
 					names = append(names, m.ID)
 				}
-				return names
+				// A model that is loading is not in the store yet.
+				return append(names, ml.LoadingModelIDs()...)
 			},
 			Busy: func(name string) bool {
 				return gs.HasUnfinished(func(element string) bool { return element == name })
