@@ -378,6 +378,13 @@ its own limits. MTP drafts only while one request decodes: with more, plain
 decoding was as fast or faster on a GB10, and the head costs time even when
 it does not draft.
 
+On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is Fixed, with
+llama.cpp's limit of 3 draft tokens and the pause above 4 requests. With
+Qwen3-8B and a Qwen3-0.6B draft model, Automatic was 14% to 27% slower there
+at 1, 2 and 4 requests and about as fast at 8. The editor then shows
+**Automatic: fixed length**. MTP and the other drafters keep Automatic on Thor.
+Choose a length in the editor, or set `spec_mode`, to change it.
+
 After the model loads, the editor shows what llama.cpp reported, for example
 **Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.
 The report is the decision at load time. The choice between drafting and plain

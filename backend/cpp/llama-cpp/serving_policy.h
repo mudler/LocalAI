@@ -475,16 +475,40 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
     return c;
 }
 
+// Whether a device keeps fixed drafting as the default for these drafters.
+// On NVIDIA Thor (Qwen3-8B with a Qwen3-0.6B draft model, greedy, code and
+// prose) automatic mode was 14% to 27% slower than fixed drafts of
+// llama.cpp's default length (3) at 1, 2 and 4 streams. Its draft lengths
+// go up to 16, and a ceiling of 4 was still 6% to 13% slower at 4 streams.
+// MTP keeps automatic mode on Thor: fixed drafting lost 6% to 7% on prose at
+// 1 and 2 streams there. `thor`
+// is the device test of the caller (NVIDIA Thor runs the model);
+// `draft_simple_only` says every drafter is a plain draft model (not EAGLE3,
+// which was not measured).
+inline bool device_fixed_draft(bool thor, bool draft_simple_only, const std::vector<drafter_kind> & drafters) {
+    if (!thor || !draft_simple_only || drafters.empty()) {
+        return false;
+    }
+    for (const drafter_kind k : drafters) {
+        if (k != drafter_kind::draft_model) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The draft mode. The spec_mode model option wins, then the older
 // spec_adaptive option (true: adaptive, false: fixed), then a passthrough flag
 // (--spec-auto, --spec-adaptive and their --no- forms, already folded into
 // `flag` by the caller). Without any of them the mode is automatic for every
 // drafter when the build has it (`have_auto`), else the spec_adaptive default.
+// `device_fixed` (device_fixed_draft) makes the default fixed instead.
 inline spec_mode resolve_spec_mode(std::optional<spec_mode> option,
                                    std::optional<bool> adaptive_option,
                                    std::optional<spec_mode> flag,
                                    bool have_auto,
-                                   const std::vector<drafter_kind> & drafters) {
+                                   const std::vector<drafter_kind> & drafters,
+                                   bool device_fixed = false) {
     spec_mode m;
     if (option) {
         m = *option;
@@ -492,6 +516,8 @@ inline spec_mode resolve_spec_mode(std::optional<spec_mode> option,
         m = *adaptive_option ? spec_mode::adaptive : spec_mode::fixed;
     } else if (flag) {
         m = *flag;
+    } else if (device_fixed) {
+        m = spec_mode::fixed;
     } else if (have_auto) {
         m = spec_mode::automatic;
     } else {

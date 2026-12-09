@@ -435,6 +435,16 @@ static void test_spec_mode() {
     EXPECT(resolve_spec_mode(no, false, no, true, {}) == m::fixed, "spec_adaptive:false is fixed");
     EXPECT(resolve_spec_mode(no, no, m::fixed, true, {}) == m::fixed, "a flag wins over the default");
     EXPECT(resolve_spec_mode(m::automatic, no, no, false, {}) == m::adaptive, "auto without the build falls back");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::draft_model}, true) == m::fixed, "device default: fixed");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, true, {k::draft_model}, true) == m::automatic, "spec_mode wins over the device");
+    EXPECT(resolve_spec_mode(no, no, m::automatic, true, {k::draft_model}, true) == m::automatic, "a flag wins over the device");
+    EXPECT(resolve_spec_mode(no, true, no, true, {k::draft_model}, true) == m::adaptive, "spec_adaptive wins over the device");
+    EXPECT(device_fixed_draft(true, true, {k::draft_model}), "Thor, a draft model: fixed");
+    EXPECT(!device_fixed_draft(false, true, {k::draft_model}), "not Thor: automatic");
+    EXPECT(!device_fixed_draft(true, false, {k::draft_model}), "Thor, EAGLE3: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::mtp}), "Thor, MTP: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::draft_model, k::ngram}), "Thor, a draft model and n-gram: automatic");
+    EXPECT(!device_fixed_draft(true, true, {}), "Thor, no drafter: automatic");
     EXPECT(parse_spec_mode("auto") == m::automatic && parse_spec_mode("automatic") == m::automatic, "parse auto");
     EXPECT(parse_spec_mode("off") == m::off && parse_spec_mode("none") == m::off, "parse off");
     EXPECT(parse_spec_mode("fixed") == m::fixed && parse_spec_mode("adaptive") == m::adaptive, "parse fixed, adaptive");

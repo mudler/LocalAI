@@ -120,7 +120,7 @@ follow the rule in the table of `localai_*` switches in
 | `switches[]` with `option` `prefill_budget` | `object` | Not a patch switch: whether this load reads long prompts in small steps so the other chats keep generating (the prefill budget of paged serving). `state` is `on` or `off`, `set_by` is `default` or `model`, and `detail` is `auto` or the fixed number of tokens while it is on. Missing in builds without paged serving |
 | `drafting` | `object` | The draft decision of this load. Present only when the model has a drafter |
 | `drafting.mode` | `string` | `auto`: the backend compares drafting with plain decoding while it serves and keeps the faster one. `adaptive`: always draft, with an adaptive length. `fixed`: always draft `n_max` tokens. `off`: no drafting |
-| `drafting.set_by` | `string` | `default`: nothing set. `model`: the `spec_mode` or `spec_adaptive` option. `flag`: a flag passed to llama.cpp |
+| `drafting.set_by` | `string` | `default`: nothing set (the mode is `auto`, or `fixed` for a draft model on NVIDIA Jetson Thor). `model`: the `spec_mode` or `spec_adaptive` option. `flag`: a flag passed to llama.cpp |
 | `drafting.types` | `array` | The drafting types of the load, for example `["draft-mtp"]` |
 | `drafting.n_max` | `integer` | The longest draft, in tokens |
 | `drafting.n_max_set_by` | `string` | `auto`: Automatic picked `n_max`. `model`: the `spec_n_max` setting. `default`: llama.cpp's value |
