@@ -81,6 +81,28 @@
 .wk-chip .ui-chip__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-chip__detail { font-weight: 400; }
 
+/* ---- Telemetry columns ---------------------------------------------------------------
+   When any worker reports tokens per second, GPU use or power, the list gains a
+   group of columns and the connections and the Make room tag move to a second
+   line under the worker, so the row keeps its width. A cluster of older workers
+   keeps the plain list above. */
+.wk-row__tele, .wk-head__tele { display: flex; align-items: center; gap: var(--dk-space-2); min-width: 0; }
+.wk-row__rate, .wk-head__rate { display: flex; align-items: center; gap: var(--dk-space-2); width: calc(var(--sp-10) * 3); min-width: 0; }
+.wk-row__rate b { min-width: calc(var(--sp-6) + var(--sp-1)); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.wk-row__gpu, .wk-head__gpu { width: calc(var(--sp-10) + var(--sp-3)); }
+.wk-row__power, .wk-head__power { width: calc(var(--sp-10) * 2); }
+.wk-row__gpu, .wk-row__power { font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-row__tele .wk-row__none { font-size: var(--fs-small); }
+.wk-row__lab { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.wk-row__elab { display: none; }
+.wk-list[data-tele] .wk-list__head, .wk-list[data-tele] .wk-row { grid-template-columns: 20px minmax(0, 1fr) 112px auto 92px 56px; }
+.wk-list[data-tele] .wk-row__conns { grid-column: 2 / 4; grid-row: 2; }
+.wk-list[data-tele] .wk-row__evict { grid-column: 4 / -1; grid-row: 2; display: flex; align-items: center; gap: var(--dk-space-2); min-width: 0; }
+.wk-list[data-tele] .wk-row__evict:empty { display: none; }
+.wk-list[data-tele] .wk-row__elab { display: inline; font-size: var(--fs-meta); color: var(--dk-muted); white-space: nowrap; }
+.wk-list[data-tele] .wk-row { row-gap: var(--dk-space-2); }
+.wk-list[data-tele] .wk-head__conns, .wk-list[data-tele] .wk-head__evict { display: none; }
+
 @container (max-width: 700px) {
   .wk-list__head { display: flex; }
   .wk-head__main, .wk-head__state, .wk-head__conns, .wk-head__evict, .wk-head__use, .wk-head__seen { display: none; }
@@ -93,6 +115,18 @@
   .wk-row__use { grid-column: 2; grid-row: 4; flex-direction: row; align-items: center; gap: var(--dk-space-3); }
   .wk-row__bar.dk-meter { flex: 1; min-width: 40px; }
   .wk-row__seen { grid-column: 3; grid-row: 4; }
+  .wk-list[data-tele] .wk-row { grid-template-columns: 20px minmax(0, 1fr) fit-content(45%); }
+  .wk-list[data-tele] .wk-row__tele { grid-column: 2 / -1; grid-row: 2; gap: var(--dk-space-4); }
+  .wk-list[data-tele] .wk-row__conns { grid-column: 2 / -1; grid-row: 3; }
+  .wk-list[data-tele] .wk-row__evict { grid-column: 2 / -1; grid-row: 4; }
+  .wk-list[data-tele] .wk-row__use { grid-column: 2; grid-row: 5; }
+  .wk-list[data-tele] .wk-row__seen { grid-column: 3; grid-row: 5; }
+  .wk-list[data-tele] .wk-row__rate, .wk-list[data-tele] .wk-row__gpu, .wk-list[data-tele] .wk-row__power { display: flex; width: auto; min-width: calc(var(--sp-10) + var(--sp-4)); flex-direction: column; align-items: flex-start; gap: 0; }
+  .wk-list[data-tele] .wk-row__lab { position: static; width: auto; height: auto; margin: 0; clip: auto; overflow: visible; font-size: var(--fs-meta); color: var(--dk-muted); }
+  .wk-list[data-tele] .wk-row__rate .spark { display: none; }
+  .wk-list[data-tele] .wk-row__elab { display: none; }
+  .wk-list[data-tele] .wk-list__head { display: flex; }
+  .wk-list[data-tele] .wk-head__tele { display: none; }
 }
 
 /* ---- Unload idle models: the line above the list and the panel section ------ */
@@ -149,4 +183,3 @@
 @media (max-width: 1199px) {
   .sw-split { grid-template-columns: minmax(0, 1fr); }
 }
-

@@ -34,7 +34,8 @@ export default function AdminPage({ title, supporting, action, summary, sheet, w
 }
 
 // A row of figures under the header: a label over a value and a small unit.
-//   items  [{ key, label, value, unit, tone }]; tone is "warn" or "error"
+//   items  [{ key, label, value, unit, tone, note, extra }]; tone is "warn" or "error";
+//          note is a line under the figure, extra is any node under it (a graph)
 export function SummaryStrip({ items, label }) {
   return (
     <dl className="admin-summary" aria-label={label}>
@@ -42,6 +43,8 @@ export function SummaryStrip({ items, label }) {
         <div key={item.key} className="admin-summary__item" data-tone={item.tone || undefined}>
           <dt>{item.label}</dt>
           <dd><strong>{item.value}</strong>{item.unit && <span>{item.unit}</span>}</dd>
+          {item.note && <p className="admin-summary__note">{item.note}</p>}
+          {item.extra}
         </div>
       ))}
     </dl>

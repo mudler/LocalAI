@@ -6,7 +6,9 @@ import { isSplit, nodeConnections, splitConnections } from '../../utils/workerRo
 import { formatBytes, timeAgo } from '../nodes/nodeStatus'
 import { cssVars } from '../../utils/modelLedger'
 import { Button, StatusChip } from '../ui'
+import { NO_VALUE, formatRate, formatWholeOrDash, hasSeries, readTelemetry, tempLevel } from '../../utils/nodeTelemetry'
 import ConnectionChips from './ConnectionChips'
+import Sparkline from '../Sparkline'
 import EvictionTag from '../nodes/EvictionTag'
 
 const TONE = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
@@ -44,8 +46,14 @@ function Usage({ node, down, t }) {
 // connection. Choosing a row opens it in the inspector; the checkbox is for
 // bulk actions on nodes. The page owns selection, sorting and what the
 // inspector shows.
+//
+// `telemetry` is optional: { reports, histories, now }. `reports` says which of
+// the readings any worker reports (fleetReports), and only those columns are
+// drawn, so a cluster of older workers keeps the plain list. A worker that lacks
+// a reading shows a dash. `histories` maps a worker id to its last hour of
+// tokens per second.
 export default function WorkerRoster({
-  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, activeId, onInspect, modelsByNode,
+  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, activeId, onInspect, modelsByNode, telemetry,
 }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
@@ -66,7 +74,41 @@ export default function WorkerRoster({
     onSelectionChange(next)
   }
 
+  const reports = telemetry?.reports
+  const columns = reports ? { tps: reports.tps, gpu: reports.gpuPercent, power: reports.power } : {}
+  const withTelemetry = Object.values(columns).some(Boolean)
+
+  // The columns of a row: its tokens per second with the last hour beside it,
+  // its GPU use and its power draw. Each is a dash when the worker lacks it.
+  const teleCells = (row, reading, history) => {
+    const dash = <span className="wk-row__none">{NO_VALUE}</span>
+    return (
+      <div className="wk-row__tele">
+        {columns.tps && (
+          <div className="wk-row__rate" data-testid="row-tps">
+            <span className="wk-row__lab">tok/s</span>
+            {reading.tps === null ? dash : <b>{formatRate(reading.tps)}</b>}
+            {reading.tps !== null && hasSeries(history || []) && <Sparkline points={history} className="spark--row" label={tc('telemetry.lastHour')} />}
+          </div>
+        )}
+        {columns.gpu && (
+          <div className="wk-row__gpu" data-testid="row-gpu">
+            <span className="wk-row__lab">GPU</span>
+            {reading.gpuPercent === null ? dash : <span>{Math.round(reading.gpuPercent)}%</span>}
+          </div>
+        )}
+        {columns.power && (
+          <div className="wk-row__power" data-testid="row-power">
+            <span className="wk-row__lab">{tc('telemetry.power')}</span>
+            {reading.watts === null ? dash : <span>{formatWholeOrDash(reading.watts)} W</span>}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const nodeRow = node => {
+    const reading = readTelemetry(node, { down: isDown(node), now: telemetry?.now })
     const state = nodeState(node)
     const down = isDown(node)
     const why = reasons.get(node.id) || []
@@ -92,8 +134,9 @@ export default function WorkerRoster({
             <StatusChip key={reason} tone="warn">{t(`attention.${reason}`)}</StatusChip>
           ))}
         </div>
+        {withTelemetry && teleCells(node, reading, telemetry.histories?.get(node.id))}
         <div className="wk-row__conns"><ConnectionChips connections={nodeConnections(node)} label={tc('conn.of', { name: node.name })} /></div>
-        <div className="wk-row__evict">{node.node_type !== 'agent' && node.distributed_memory_eviction ? <EvictionTag node={node} /> : null}</div>
+        <div className="wk-row__evict">{node.node_type !== 'agent' && node.distributed_memory_eviction ? <><span className="wk-row__elab">{t('eviction.column')}</span><EvictionTag node={node} /></> : null}</div>
         <div className="wk-row__use"><Usage node={node} down={down} t={t} /></div>
         <div className="wk-row__seen" data-late={down ? '' : undefined}>
           {nodeLifecycleAction(node.status) === 'approve'
@@ -129,6 +172,7 @@ export default function WorkerRoster({
           <span className="wk-row__sub" title={sub}>{sub}</span>
         </button>
         <div className="wk-row__state"><StatusChip tone={state.tone} dot>{t(`split.state.${state.key}`)}</StatusChip></div>
+        {withTelemetry && teleCells(row, readTelemetry(null), null)}
         <div className="wk-row__conns"><ConnectionChips connections={splitConnections(worker)} label={tc('conn.of', { name: row.name })} /></div>
         <div className="wk-row__evict" aria-hidden="true" />
         <div className="wk-row__use">
@@ -140,7 +184,7 @@ export default function WorkerRoster({
   }
 
   return (
-    <div className="wk-list" data-testid="nodes-table" role="group" aria-label={t('table.caption')}>
+    <div className="wk-list" data-testid="nodes-table" data-tele={withTelemetry ? '' : undefined} role="group" aria-label={t('table.caption')}>
       <div className="wk-list__head">
         <label>
           <input
@@ -153,6 +197,13 @@ export default function WorkerRoster({
         </label>
         <span className="wk-head__main">{tc('roster.worker')}</span>
         <span className="wk-head__state">{tc('roster.state')}</span>
+        {withTelemetry && (
+          <span className="wk-head__tele">
+            {columns.tps && <span className="wk-head__rate">tok/s</span>}
+            {columns.gpu && <span className="wk-head__gpu">GPU</span>}
+            {columns.power && <span className="wk-head__power">{tc('telemetry.power')}</span>}
+          </span>
+        )}
         <span className="wk-head__conns">{tc('roster.connections')}</span>
         <span className="wk-head__evict">{t('eviction.column')}</span>
         <span className="wk-head__use">{tc('roster.load')}</span>
