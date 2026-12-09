@@ -11,6 +11,7 @@
 package hosttelemetry
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"sync"
@@ -461,4 +462,23 @@ func (h *Hub) Summarize(ids []string) Summary {
 		s.TotalPowerWatts = &watts
 	}
 	return s
+}
+
+// ParseWindow reads the window parameter of a history request: a Go duration
+// such as "15m" or "1h". An empty value is HistoryWindow. A longer window is
+// clamped to HistoryWindow. A value that is not a duration, or that is zero or
+// negative, gives an error.
+func ParseWindow(s string) (time.Duration, error) {
+	if s == "" {
+		return HistoryWindow, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("window must be a duration such as 15m or 1h: %w", err)
+	}
+	w, ok := ClampWindow(d)
+	if !ok {
+		return 0, fmt.Errorf("window must be longer than zero")
+	}
+	return w, nil
 }

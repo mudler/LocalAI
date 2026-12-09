@@ -30,6 +30,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/workerctl"
@@ -940,7 +941,7 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 		var updatePtr *nodes.HeartbeatUpdate
 		if update.AvailableVRAM != nil || update.TotalVRAM != nil || update.AvailableRAM != nil ||
 			update.AvailableDisk != nil || update.TotalDisk != nil || update.GPUVendor != "" ||
-			update.CPUUsagePercent != nil || update.CPULoad1 != nil {
+			update.CPUUsagePercent != nil || update.CPULoad1 != nil || update.HasGPUTelemetry() {
 			updatePtr = &update.HeartbeatUpdate
 		}
 
@@ -966,6 +967,51 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 			}
 		}
 		return c.JSON(http.StatusOK, reply)
+	}
+}
+
+// NodeHistoryEndpoint returns the recent history of one node: a point every 30
+// seconds for up to one hour.
+//
+// @Summary Read the telemetry history of a node
+// @Description Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of one node, oldest first. A point is kept every 30 seconds, for one hour at most. The frontend keeps them in memory: they are empty after a restart and are not shared between frontends. A value that was not known at that time is null. Admin only.
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param window query string false "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h." default(1h)
+// @Success 200 {object} hosttelemetry.History
+// @Failure 400 {object} map[string]any "invalid window"
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/history [get]
+func NodeHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		id := c.Param("id")
+		if _, err := registry.Get(c.Request().Context(), id); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		return c.JSON(http.StatusOK, registry.Telemetry().History(id, window))
+	}
+}
+
+// NodesSummaryEndpoint adds up the telemetry of the healthy nodes. It is a
+// separate route because the node list is a bare array and stays one.
+//
+// @Summary Read the cluster totals of the node telemetry
+// @Description Returns the sum of the tokens per second and of the power draw of the healthy nodes, how many nodes reported power, and how many nodes were counted. A total is left out when no node reports it. Admin only.
+// @Tags Nodes
+// @Success 200 {object} hosttelemetry.Summary
+// @Router /api/nodes/summary [get]
+func NodesSummaryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		summary, err := registry.TelemetrySummary(c.Request().Context())
+		if err != nil {
+			xlog.Error("Failed to summarise node telemetry", "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read node telemetry"))
+		}
+		return c.JSON(http.StatusOK, summary)
 	}
 }
 
