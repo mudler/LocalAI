@@ -472,6 +472,10 @@
 .ao-blanket-held p { margin: 0; }
 .ao-plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .ao-warn-text { color: var(--dk-warn-text, var(--dk-warn)); }
+
+/* The choice of a notification chat in the notice of a connection that has none. */
+.ao-notify { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-2, 0.5rem); }
+.ao-notify__pick { display: inline-flex; align-items: center; gap: var(--dk-space-2, 0.5rem); }
 .ao-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ao-field > span, .ao-field > label { color: var(--dk-text); font-size: var(--fs-small); line-height: var(--lh-small); }
 .ao-field .dk-input, .ao-field .dk-select { font-size: var(--fs-small); }

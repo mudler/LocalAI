@@ -1625,7 +1625,7 @@
       "pick": "Discussion pour les notifications",
       "use": "Utiliser cette discussion",
       "done": "Enregistré. Les avis vont à {{chat}}.",
-      "failed": "Impossible de définir la discussion. {{message}}",
+      "failed": "Impossible de définir la discussion.",
       "source": {
         "paired": "appairée",
         "allowed": "autorisée",
@@ -1635,7 +1635,9 @@
       "using": {
         "paired": "Votre discussion appairée {{chat}} reçoit les avis. Changez-la dans la connexion.",
         "allowed": "La discussion {{chat}} reçoit les avis : c’est la seule personne autorisée qui a écrit au bot. Appairez-la ou définissez-la dans la connexion pour en être sûr."
-      }
+      },
+      "again": "Revérifier",
+      "choose": "Choisir une discussion"
     },
     "connection": {
       "title": "Connexions",

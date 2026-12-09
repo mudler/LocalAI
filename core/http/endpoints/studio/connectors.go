@@ -526,7 +526,7 @@ func notifyOut(v studiosvc.NotifyView) schema.ChatsConnectorNotify {
 
 // GetConnectorNotify says where messages for the owner of a binding go.
 // @Summary Read where a connector binding sends your notifications.
-// @Description notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the only allowed person who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding.
+// @Description notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the person of an allowlist with exactly one entry who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding (paired, allowed, places); a person who only wrote to the bot is not listed.
 // @Tags chats
 // @Param id path string true "the binding's id"
 // @Success 200 {object} schema.ChatsConnectorNotify "The notification chat and the choices"

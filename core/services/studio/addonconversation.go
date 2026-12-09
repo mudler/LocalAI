@@ -143,7 +143,8 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 			paired = paired && b.IsPaired(sender, c.o.Clock())
 		}
 	}
-	if chat != b.NotifyChat && (sender == "" || !paired) {
+	// The chat of the notices counts as the person's own, also when the host took it.
+	if chat != c.notifyTarget(ctx, b).Chat && (sender == "" || !paired) {
 		out.Reason = contract.ConversationShared
 		return nil
 	}

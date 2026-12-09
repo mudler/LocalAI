@@ -1620,7 +1620,7 @@
       "pick": "Chat für Benachrichtigungen",
       "use": "Diesen Chat verwenden",
       "done": "Gespeichert. Hinweise gehen an {{chat}}.",
-      "failed": "Der Chat konnte nicht gesetzt werden. {{message}}",
+      "failed": "Der Chat konnte nicht gesetzt werden.",
       "source": {
         "paired": "gekoppelt",
         "allowed": "erlaubt",
@@ -1630,7 +1630,9 @@
       "using": {
         "paired": "Für Hinweise wird dein gekoppelter Chat {{chat}} verwendet. Ändere das in der Verbindung.",
         "allowed": "Verwendet wird der Chat {{chat}}, die einzige erlaubte Person, die dem Bot geschrieben hat. Koppel ihn oder lege ihn in der Verbindung fest, um sicherzugehen."
-      }
+      },
+      "again": "Erneut prüfen",
+      "choose": "Chat wählen"
     },
     "connection": {
       "title": "Verbindungen",

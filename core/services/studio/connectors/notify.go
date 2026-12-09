@@ -12,13 +12,12 @@ const (
 	NotifySet = "set"
 	// NotifyPaired: the one-to-one chat of the only paired sender.
 	NotifyPaired = "paired"
-	// NotifyAllowed: the one-to-one chat of the only allowed person that wrote
-	// to the bot directly. Nothing proves this person is the owner, so the
-	// page says so and asks the owner to choose.
+	// NotifyAllowed: the one-to-one chat of the person of an allowlist that
+	// has that one entry. Nothing proves this person is the owner, so the page
+	// says so and the owner may pair or choose.
 	NotifyAllowed = "allowed"
-	// NotifySeen and NotifyPlace only name a choice the owner may make: a
-	// person that wrote directly, and a place the bot may post.
-	NotifySeen  = "seen"
+	// NotifyPlace only names a choice the owner may make: a place the bot may
+	// post.
 	NotifyPlace = "place"
 )
 
@@ -83,13 +82,13 @@ func (b Binding) pairedChats(senders []Sender, now time.Time) (chats []string, p
 //     private chat gives that chat. With several, or when the chat of a
 //     pairing is not known yet, nothing is taken and the allowlist is not
 //     looked at.
-//   - Without a pairing, the allowed persons who wrote to the bot directly
-//     count (an entry of the allowlist that is the ID of a sender with a
-//     private chat; a group has no such sender, and an @username is never
-//     taken). Exactly one gives that chat.
+//   - Without a pairing, a chat is taken only when the allowlist has exactly
+//     one entry, and that person wrote to the bot directly. With two or more
+//     entries nothing says which one is the owner, so nothing is taken. A
+//     group, an @username or a person who never wrote directly is never taken.
 //
-// The result is not stored. Anyone who was only allowed is a guess, which the
-// page shows with its source.
+// The result is not stored. A person who is only allowed is a guess, which
+// the page shows with its source.
 func (b Binding) EffectiveNotify(senders []Sender, now time.Time) NotifyTarget {
 	if b.NotifyChat != "" {
 		return NotifyTarget{Chat: b.NotifyChat, Source: NotifySet}
@@ -100,27 +99,18 @@ func (b Binding) EffectiveNotify(senders []Sender, now time.Time) NotifyTarget {
 		}
 		return NotifyTarget{}
 	}
-	direct := directChats(senders)
-	var chats []string
-	for _, entry := range b.Allow {
-		if strings.HasPrefix(entry, "@") {
-			continue
+	if len(b.Allow) == 1 && !strings.HasPrefix(b.Allow[0], "@") {
+		if sender, ok := directChats(senders)[b.Allow[0]]; ok {
+			return NotifyTarget{Chat: sender.DirectChat, Source: NotifyAllowed}
 		}
-		if s, ok := direct[entry]; ok && !slices.Contains(chats, s.DirectChat) {
-			chats = append(chats, s.DirectChat)
-		}
-	}
-	if len(chats) == 1 {
-		return NotifyTarget{Chat: chats[0], Source: NotifyAllowed}
 	}
 	return NotifyTarget{}
 }
 
 // NotifyChoices lists the chats the host already knows for this binding, for
-// the owner to pick one: the paired chats, the allowed people, the people who
-// wrote to the bot directly and the places the bot may post. The owner decides
-// among them, so a person who is only in the sender log is offered too, with
-// their source.
+// the owner to pick one: the paired chats, the allowed people and the places the
+// bot may post. A person who only wrote to the bot, and is not allowed, is not
+// offered: a stranger must not become the default of a button.
 func (b Binding) NotifyChoices(senders []Sender, now time.Time) []NotifyChoice {
 	var out []NotifyChoice
 	add := func(chat, name, source string, direct bool) {
@@ -149,11 +139,6 @@ func (b Binding) NotifyChoices(senders []Sender, now time.Time) []NotifyChoice {
 			add(s.DirectChat, s.Name, NotifyAllowed, true)
 		} else if !strings.HasPrefix(entry, "@") {
 			add(entry, "", NotifyAllowed, false)
-		}
-	}
-	for _, s := range senders {
-		if d, ok := direct[s.ID]; ok {
-			add(d.DirectChat, s.Name, NotifySeen, true)
 		}
 	}
 	for _, c := range b.Channels {

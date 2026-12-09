@@ -1620,7 +1620,7 @@
       "pick": "Bildirimler için sohbet",
       "use": "Bu sohbeti kullan",
       "done": "Kaydedildi. Bildirimler {{chat}} sohbetine gider.",
-      "failed": "Sohbet ayarlanamadı. {{message}}",
+      "failed": "Sohbet ayarlanamadı.",
       "source": {
         "paired": "eşleşmiş",
         "allowed": "izinli",
@@ -1630,7 +1630,9 @@
       "using": {
         "paired": "Bildirimler için eşleşmiş sohbetiniz {{chat}} kullanılıyor. Bağlantıdan değiştirin.",
         "allowed": "Bildirimler için {{chat}} sohbeti kullanılıyor; bota yazan tek izinli kişi bu. Emin olmak için bağlantıda eşleştirin veya ayarlayın."
-      }
+      },
+      "again": "Tekrar kontrol et",
+      "choose": "Bir sohbet seç"
     },
     "connection": {
       "title": "Bağlantılar",

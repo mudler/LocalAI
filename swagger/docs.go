@@ -8176,7 +8176,7 @@ const docTemplate = `{
         },
         "/api/chats/connectors/{id}/notify": {
             "get": {
-                "description": "notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the only allowed person who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding.",
+                "description": "notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the person of an allowlist with exactly one entry who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding (paired, allowed, places); a person who only wrote to the bot is not listed.",
                 "tags": [
                     "chats"
                 ],

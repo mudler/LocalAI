@@ -1620,7 +1620,7 @@
       "pick": "Obrolan untuk notifikasi",
       "use": "Gunakan obrolan ini",
       "done": "Tersimpan. Pemberitahuan dikirim ke {{chat}}.",
-      "failed": "Tidak dapat mengatur obrolan. {{message}}",
+      "failed": "Tidak dapat mengatur obrolan.",
       "source": {
         "paired": "dipasangkan",
         "allowed": "diizinkan",
@@ -1630,7 +1630,9 @@
       "using": {
         "paired": "Memakai obrolan Anda yang dipasangkan {{chat}} untuk pemberitahuan. Ubah di koneksi.",
         "allowed": "Memakai obrolan {{chat}}, satu-satunya orang yang diizinkan dan pernah menulis ke bot. Pasangkan atau atur di koneksi agar yakin."
-      }
+      },
+      "again": "Periksa lagi",
+      "choose": "Pilih obrolan"
     },
     "connection": {
       "title": "Koneksi",

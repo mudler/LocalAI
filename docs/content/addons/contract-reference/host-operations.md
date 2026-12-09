@@ -248,7 +248,8 @@ outbox limit of the connection applies on top. A connection that is off, has
 no notification chat, or was never chosen is refused with `conflict` and a
 message that says so. A connection whose person set no notification chat uses one
 only when the host can take it without a doubt: the only paired private chat, or,
-when no sender is paired, the only allowed person who wrote to the bot directly
+when no sender is paired, the person of an allowlist that has exactly one entry and
+who wrote to the bot directly
 (never a group, a channel or an `@username`; see
 [Where reminders and add-on messages go]({{% relref "/features/chat-apps/access#where-reminders-and-add-on-messages-go" %}})).
 The host does not store that chat, and the person's page shows it. The same rule

@@ -13,8 +13,8 @@ export function notifyAddress(kinds, binding) {
 }
 
 // The chats to offer, the ones that a person sent from directly first: the
-// host lists them in the order paired, allowed, seen, place.
-const ORDER = { paired: 0, allowed: 1, seen: 2, place: 3 }
+// host lists them in the order paired, allowed, place.
+const ORDER = { paired: 0, allowed: 1, place: 2 }
 export function notifyOptions(choices) {
   return [...(choices || [])]
     .filter(c => c && c.chat)
@@ -23,3 +23,13 @@ export function notifyOptions(choices) {
 
 // The label of a choice: "Ada Example (123456)", or the ID alone.
 export const notifyLabel = (c) => (c.name ? `${c.name} (${c.chat})` : c.chat)
+
+// The chat a choice list starts on: a paired chat (the one proof that it is the
+// person's own), or an allowed chat when it is the only choice. Anything else
+// starts on nothing, so a person never saves a chat they did not pick.
+export function defaultChat(choices) {
+  const list = notifyOptions(choices)
+  const paired = list.find(c => c.source === 'paired')
+  if (paired) return paired.chat
+  return list.length === 1 && list[0].source === 'allowed' ? list[0].chat : ''
+}

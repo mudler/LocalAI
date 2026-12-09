@@ -1620,7 +1620,7 @@
       "pick": "Chat for notifications",
       "use": "Use this chat",
       "done": "Saved. Notices go to {{chat}}.",
-      "failed": "Could not set the chat. {{message}}",
+      "failed": "Could not set the chat.",
       "source": {
         "paired": "paired",
         "allowed": "allowed",
@@ -1629,8 +1629,10 @@
       },
       "using": {
         "paired": "Using your paired chat {{chat}} for notices. Change it in the connection.",
-        "allowed": "Using the chat {{chat}}, the only allowed person who wrote to the bot. Pair it or set it in the connection to be sure."
-      }
+        "allowed": "Using the chat {{chat}}, the only person on the allowlist. Pair it or set it in the connection to be sure."
+      },
+      "again": "Check again",
+      "choose": "Choose a chat"
     },
     "connection": {
       "title": "Connections",

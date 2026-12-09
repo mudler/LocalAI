@@ -18,7 +18,7 @@ var _ = Describe("The notification chat of a connection", func() {
 		sh, bot := newShared(), newScriptedBot()
 		r := newConnRig(sh, connStore(), bot, connSay("ok"), nil)
 		r.untrusted = true // bind pairs the senders of the specs otherwise
-		b := r.bind(studio.ConnectorInput{Allow: []string{"42", "-1001", "@ada"}})
+		b := r.bind(studio.ConnectorInput{Allow: []string{"42"}})
 		bot.say(1, 42, "Ada", "ada", "hello")
 		waitFor("the sender to be logged", func() bool { s, _ := r.conns.ConnectorSenders(ctx, alice, b.ID); return len(s) == 1 })
 		waitFor("the chat to be noted", func() bool {
@@ -66,6 +66,40 @@ var _ = Describe("The notification chat of a connection", func() {
 		r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "t", Body: "b"})
 		time.Sleep(150 * time.Millisecond)
 		Expect(bot.answers()).To(HaveLen(2), "no notice was sent")
+	})
+
+	It("takes nothing when the owner and a colleague are allowed and only the colleague wrote", func() {
+		sh, bot := newShared(), newScriptedBot()
+		r := newConnRig(sh, connStore(), bot, connSay("ok"), nil)
+		r.untrusted = true
+		b := r.bind(studio.ConnectorInput{Allow: []string{"41", "42"}})
+		bot.say(1, 42, "Colleague", "col", "hello")
+		waitFor("noted", func() bool {
+			s, _ := r.conns.ConnectorSenders(ctx, alice, b.ID)
+			return len(s) == 1 && s[0].DirectChat != ""
+		})
+		waitFor("answered", func() bool { return len(bot.answers()) == 1 })
+		v, _ := r.conns.ConnectorNotify(ctx, alice, b.ID)
+		Expect(v.Using.Chat).To(BeEmpty())
+		_, err := r.conns.PostAddonMessage(ctx, b.ID, "reminder", nil, "", nil)
+		Expect(err).To(MatchError(studio.ErrBindingOff), "nothing is sent to the colleague")
+		time.Sleep(100 * time.Millisecond)
+		Expect(bot.answers()).To(HaveLen(1))
+	})
+
+	It("never offers a stranger who wrote to the bot", func() {
+		sh, bot := newShared(), newScriptedBot()
+		r := newConnRig(sh, connStore(), bot, connSay("ok"), nil)
+		r.untrusted = true
+		b := r.bind(studio.ConnectorInput{Allow: []string{"41"}})
+		bot.say(1, 99, "Stranger", "str", "hi")
+		waitFor("logged", func() bool { s, _ := r.conns.ConnectorSenders(ctx, alice, b.ID); return len(s) == 1 })
+		v, _ := r.conns.ConnectorNotify(ctx, alice, b.ID)
+		for _, c := range v.Choices {
+			Expect(c.Chat).NotTo(Equal("99"))
+		}
+		_, err := r.conns.SetConnectorNotify(ctx, alice, b.ID, "99")
+		Expect(err).To(MatchError(connectors.ErrInvalid))
 	})
 
 	It("lets only the owner choose, and only among the chats it knows", func() {

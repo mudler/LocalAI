@@ -1620,7 +1620,7 @@
       "pick": "Chat para notificações",
       "use": "Usar este chat",
       "done": "Salvo. Os avisos vão para {{chat}}.",
-      "failed": "Não foi possível definir o chat. {{message}}",
+      "failed": "Não foi possível definir o chat.",
       "source": {
         "paired": "pareado",
         "allowed": "permitido",
@@ -1630,7 +1630,9 @@
       "using": {
         "paired": "Usando seu chat pareado {{chat}} para os avisos. Mude na conexão.",
         "allowed": "Usando o chat {{chat}}, a única pessoa permitida que escreveu ao bot. Pareie ou defina na conexão para ter certeza."
-      }
+      },
+      "again": "Verificar de novo",
+      "choose": "Escolha um chat"
     },
     "connection": {
       "title": "Conexões",
