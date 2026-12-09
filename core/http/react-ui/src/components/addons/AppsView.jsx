@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, EmptyState, LoadError, Notice, SearchField, Segmented, SkeletonRows, TabPanel, Tabs } from '../ui'
+import { Button, Callout, EmptyState, LoadError, Notice, SearchField, Segmented, SkeletonRows } from '../ui'
 import { addonHref } from '../../utils/addonSettings'
 import { useAppsList } from './useAppsList'
 import SetupPrompt from './SetupPrompt'
@@ -378,14 +378,14 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                 </Button>
               )}
               {!narrow && (
-                <Tabs
-                  variant="pill"
+                <Segmented
+                  mode="radio"
                   className="ao-viewswitch"
                   label={t('view.label')}
-                  idPrefix="av"
                   value={layout}
                   onChange={setLayout}
-                  items={VIEWS.map(id => ({ id, label: t(`view.${id}`), testId: `addons-view-${id}` }))}
+                  itemTestId="addons-view-"
+                  options={VIEWS.map(id => ({ id, label: t(`view.${id}`) }))}
                 />
               )}
             </div>
@@ -418,7 +418,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
               {narrow ? (
                 renderGroups()
               ) : (
-                <TabPanel idPrefix="av" value={layout} flush>
+                <div className="ao-views" data-layout={shownLayout}>
                   {shownLayout === 'table' ? (
                     <AddonTable
                       rows={tableRows}
@@ -434,7 +434,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                       onOpenDetail={openDetail}
                     />
                   ) : renderGroups()}
-                </TabPanel>
+                </div>
               )}
             </>
           )}
