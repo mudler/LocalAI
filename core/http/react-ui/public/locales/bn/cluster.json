@@ -319,5 +319,25 @@
       "another": "আরেকটি ওয়ার্কার যোগ করুন",
       "done": "হয়েছে"
     }
+  },
+  "telemetry": {
+    "label": "লাইভ রিডিং",
+    "throughput": "থ্রুপুট",
+    "powerDraw": "বিদ্যুৎ ব্যবহার",
+    "power": "পাওয়ার",
+    "generated": "তৈরি",
+    "ownReading": "ওয়ার্কারের নিজস্ব রিডিং",
+    "ownReadingHost": "এই মেশিনের নিজস্ব রিডিং",
+    "prompt": "প্রম্পট {{value}} tok/s",
+    "firstToken": "প্রথম টোকেন p50 {{value}} সে.",
+    "wattsPerTps": "প্রতি tok/s-এ {{value}} W",
+    "energy": "প্রতি ১k টোকেনে {{value}} Wh, হিসাব করা",
+    "reporting": "{{total}}টির মধ্যে {{reporting}}টি জানাচ্ছে",
+    "lastHour": "শেষ এক ঘণ্টা",
+    "lastHourTps": "প্রতি সেকেন্ডে তৈরি টোকেন",
+    "graphAlt": "শেষ এক ঘণ্টায় প্রতি সেকেন্ডে তৈরি টোকেন, {{min}} থেকে {{max}}",
+    "hot": "গরম",
+    "nearlyFull": "প্রায় পূর্ণ",
+    "notReported": "জানানো হয়নি"
   }
 }

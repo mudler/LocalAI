@@ -319,5 +319,25 @@
       "another": "Ajouter un autre worker",
       "done": "Terminé"
     }
+  },
+  "telemetry": {
+    "label": "Mesures en direct",
+    "throughput": "Débit",
+    "powerDraw": "Consommation électrique",
+    "power": "Puissance",
+    "generated": "générés",
+    "ownReading": "Mesure propre du worker",
+    "ownReadingHost": "Mesure propre de cette machine",
+    "prompt": "Prompt {{value}} tok/s",
+    "firstToken": "premier token p50 {{value}} s",
+    "wattsPerTps": "{{value}} W par tok/s",
+    "energy": "{{value}} Wh pour 1k tokens, calculé",
+    "reporting": "{{reporting}} sur {{total}} le signalent",
+    "lastHour": "Dernière heure",
+    "lastHourTps": "Tokens générés par seconde",
+    "graphAlt": "Dernière heure de tokens générés par seconde, de {{min}} à {{max}}",
+    "hot": "Chaud",
+    "nearlyFull": "Presque pleine",
+    "notReported": "Non communiqué"
   }
 }

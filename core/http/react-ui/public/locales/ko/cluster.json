@@ -319,5 +319,25 @@
       "another": "워커 추가",
       "done": "완료"
     }
+  },
+  "telemetry": {
+    "label": "실시간 측정값",
+    "throughput": "처리량",
+    "powerDraw": "전력 소비",
+    "power": "전력",
+    "generated": "생성",
+    "ownReading": "워커가 직접 보고한 값",
+    "ownReadingHost": "이 머신이 직접 측정한 값",
+    "prompt": "프롬프트 {{value}} tok/s",
+    "firstToken": "첫 토큰 p50 {{value}}초",
+    "wattsPerTps": "tok/s당 {{value}} W",
+    "energy": "토큰 1k당 {{value}} Wh, 계산값",
+    "reporting": "{{total}}개 중 {{reporting}}개 보고",
+    "lastHour": "최근 1시간",
+    "lastHourTps": "초당 생성 토큰 수",
+    "graphAlt": "최근 1시간 동안 초당 생성 토큰 수, {{min}}에서 {{max}}까지",
+    "hot": "고온",
+    "nearlyFull": "거의 가득 참",
+    "notReported": "보고 없음"
   }
 }

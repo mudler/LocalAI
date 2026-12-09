@@ -319,5 +319,25 @@
       "another": "Tambah worker lain",
       "done": "Selesai"
     }
+  },
+  "telemetry": {
+    "label": "Pembacaan langsung",
+    "throughput": "Throughput",
+    "powerDraw": "Konsumsi daya",
+    "power": "Daya",
+    "generated": "dihasilkan",
+    "ownReading": "Pembacaan dari worker itu sendiri",
+    "ownReadingHost": "Pembacaan dari mesin ini sendiri",
+    "prompt": "Prompt {{value}} tok/s",
+    "firstToken": "token pertama p50 {{value}} dtk",
+    "wattsPerTps": "{{value}} W per tok/s",
+    "energy": "{{value}} Wh per 1k token, turunan",
+    "reporting": "{{reporting}} dari {{total}} melaporkan",
+    "lastHour": "Satu jam terakhir",
+    "lastHourTps": "Token yang dihasilkan per detik",
+    "graphAlt": "Satu jam terakhir token yang dihasilkan per detik, dari {{min}} hingga {{max}}",
+    "hot": "Panas",
+    "nearlyFull": "Hampir penuh",
+    "notReported": "Tidak dilaporkan"
   }
 }
