@@ -435,6 +435,8 @@ curl http://localhost:8080/v1/images/generations \
     }'
 ```
 
+The `size` is `WIDTHxHEIGHT`; empty or `auto` means 512x512, and a malformed or non-positive size is rejected with HTTP 400. The same rules apply to the edits and inpainting routes.
+
 #### Image to Image
 
 https://huggingface.co/docs/diffusers/using-diffusers/img2img
