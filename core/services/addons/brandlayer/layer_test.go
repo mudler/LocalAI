@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
@@ -267,5 +268,75 @@ var _ = Describe("Branding layer store", func() {
 		Expect(os.WriteFile(dir, nil, 0o600)).To(Succeed())
 		Expect(m.Set("one", "k-one", layer("Lost"))).NotTo(Succeed())
 		Expect(name(m)).To(Equal("Kept"))
+	})
+})
+
+var _ = Describe("Branding versions", func() {
+	base := func() View {
+		return View{InstanceName: "n", InstanceTagline: "t", AccentLight: "#111111", AccentDark: "#222222",
+			Assets: map[string]ViewAsset{
+				"logo":    {ContentType: "image/svg+xml", Data: svg},
+				"favicon": {ContentType: "image/png", Data: []byte("\x89PNG\r\n\x1a\nA")},
+			}}
+	}
+	It("is the same for equal views built in two orders", func() {
+		a := base()
+		b := View{InstanceName: "n", InstanceTagline: "t", AccentLight: "#111111", AccentDark: "#222222", Assets: map[string]ViewAsset{}}
+		b.Assets["favicon"] = base().Assets["favicon"]
+		b.Assets["logo"] = base().Assets["logo"]
+		Expect(ViewVersion(a)).To(Equal(ViewVersion(b)))
+		Expect(ViewVersion(a)).To(HaveLen(32))
+	})
+	It("ignores the per-asset version field", func() {
+		a := base()
+		b := base()
+		x := b.Assets["logo"]
+		x.Version = "other"
+		b.Assets["logo"] = x
+		Expect(ViewVersion(a)).To(Equal(ViewVersion(b)))
+	})
+	DescribeTable("changes with any field", func(change func(*View)) {
+		v := base()
+		change(&v)
+		Expect(ViewVersion(v)).NotTo(Equal(ViewVersion(base())))
+	},
+		Entry("name", func(v *View) { v.InstanceName = "m" }),
+		Entry("tagline", func(v *View) { v.InstanceTagline = "u" }),
+		Entry("light accent", func(v *View) { v.AccentLight = "#333333" }),
+		Entry("dark accent", func(v *View) { v.AccentDark = "#333333" }),
+		Entry("asset kind", func(v *View) {
+			v.Assets["logo_horizontal"] = v.Assets["logo"]
+			delete(v.Assets, "logo")
+		}),
+		Entry("media type", func(v *View) {
+			a := v.Assets["logo"]
+			a.ContentType = "image/png"
+			v.Assets["logo"] = a
+		}),
+		Entry("data", func(v *View) {
+			a := v.Assets["logo"]
+			a.Data = append(slices.Clone(a.Data), ' ')
+			v.Assets["logo"] = a
+		}),
+	)
+	It("does not confuse a field boundary", func() {
+		a := View{InstanceName: "ab", InstanceTagline: "c"}
+		b := View{InstanceName: "a", InstanceTagline: "bc"}
+		Expect(ViewVersion(a)).NotTo(Equal(ViewVersion(b)))
+	})
+	It("gives the version that the store kept for an asset", func() {
+		dir := filepath.Join(GinkgoT().TempDir(), "branding", "addon")
+		m := Open(dir, func(string) string { return "k" }, func(string) bool { return false }, nil)
+		Expect(m.Set("x", "k", Layer{Assets: map[string]Asset{"logo": {MediaType: "image/svg+xml", Data: svg}}})).To(Succeed())
+		got, _ := m.BrandingLayer()
+		Expect(got.Assets["logo"].Version).To(Equal(AssetVersion(svg)))
+		Expect(AssetVersion(svg)).To(HaveLen(16))
+	})
+	It("reports synced only after the first sync", func() {
+		dir := filepath.Join(GinkgoT().TempDir(), "branding", "addon")
+		m := Open(dir, func(string) string { return "k" }, func(string) bool { return false }, nil)
+		Expect(m.Synced()).To(BeFalse())
+		m.Sync(map[string]managedcreds.Installed{})
+		Expect(m.Synced()).To(BeTrue())
 	})
 })
