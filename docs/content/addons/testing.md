@@ -498,6 +498,17 @@ What it runs, and what is real:
   installed; it never runs a model.
 - **The setup page** is driven by the request that its page sends, not by a
   browser.
+- **The split topology** is one add-on owner (`--addons-role=owner`) and two
+  frontends (`--addons-role=frontend`), three processes of the same binary with
+  one account database and the carrier key set made by
+  `local-ai util addons-carrier-keys`. The add-on is installed through frontend
+  A. The specs check, on both frontends, the setup page for an administrator
+  and for a user, the key typed through one frontend, the branding layer and its
+  logo, a restart of the owner, frontends that start while the owner is down, a
+  node-bound operation (a conflict) and the uninstall. The binary of the suite
+  reads `LOCALAI_ACCEPTANCE_BRANDING_POLL` (a duration, here 1s) to shorten the
+  interval at which a frontend asks the owner for the layer; like the trusted
+  root it exists only with the tag `localai_acceptance_trust`.
 
 ## Access acceptance
 

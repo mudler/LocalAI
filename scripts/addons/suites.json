@@ -8481,7 +8481,14 @@
       "gives a signed file's add-on a new operation only after an administrator approves it",
       "gives the backend after the signed file is approved and the key is typed in its setup page",
       "takes away its brand, its registry credential and its setup page when it is uninstalled",
-      "gives the backends that need a key from a signed file approved with all its operations and the key typed in its setup page"
+      "gives the backends that need a key from a signed file approved with all its operations and the key typed in its setup page",
+      "tells an administrator on each frontend that the setup page is pending, and an ordinary user nothing",
+      "completes the activation from the key typed through frontend A, and frontend B sees it done",
+      "shows the name and the logo of the add-on on both frontends after the activation",
+      "refuses a node-bound operation with a conflict on every frontend",
+      "keeps the layer, the setup and the credential across a restart of the owner, and takes no second key",
+      "shows the bundled look when the frontends start with no owner, and the layer soon after the owner returns",
+      "takes away the layer, the credential and the setup state when the add-on is uninstalled"
     ],
     "report": ".cache/addons/logs/distribution-acceptance.json"
   },

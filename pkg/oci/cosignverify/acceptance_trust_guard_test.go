@@ -17,10 +17,11 @@ import (
 // environment variable. Only the acceptance suites may build with it.
 const acceptanceTag = "localai_acceptance_trust"
 
-// tagUsers are the only places that may name the tag: the file it builds, the
+// tagUsers are the only places that may name the tag: the files it builds, the
 // suite that builds it, and the page that explains it.
 var tagUsers = []string{
 	"pkg/oci/cosignverify/",
+	"core/services/addons/brandlayer/",
 	"tests/addons/distribution/",
 	"docs/content/addons/testing.md",
 }

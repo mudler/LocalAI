@@ -323,7 +323,19 @@ func (p *testProxy) refusedHosts() []string {
 
 // packageFiles are the files of a fixture-distro release.
 func packageFiles(version string, withSetup bool) map[string][]byte {
+	return packageFilesFor(version, withSetup, false)
+}
+
+// packageFilesFor are the files of a release. With split the add-on also
+// declares models.install, which an owner of a split deployment refuses, and it
+// sets its look and logo when it takes the key, not at each start, so a test
+// sees the look change at activation.
+func packageFilesFor(version string, withSetup, split bool) map[string][]byte {
 	GinkgoHelper()
+	optional := privilegedOps
+	if split {
+		optional = append(slices.Clone(privilegedOps), "models.install")
+	}
 	program, err := os.ReadFile(w.fixture)
 	Expect(err).NotTo(HaveOccurred())
 	schema := func(props map[string]any, required ...string) map[string]any {
@@ -338,7 +350,7 @@ func packageFiles(version string, withSetup bool) map[string][]byte {
 			map[string]any{"name": "setup-key", "description": "Store the registry key.", "kind": "read",
 				"inputSchema": schema(map[string]any{"key": map[string]any{"type": "string"}}, "key")},
 		},
-		"hostOperations":  map[string]any{"optional": privilegedOps},
+		"hostOperations":  map[string]any{"optional": optional},
 		"credentialHosts": []string{registryHost},
 	}
 	if withSetup {
@@ -349,8 +361,8 @@ func packageFiles(version string, withSetup bool) map[string][]byte {
 		"dataFormat": map[string]any{"min": 1, "max": 2}, "featureLevel": 18, "capabilities": caps}
 	raw, err := json.Marshal(manifest)
 	Expect(err).NotTo(HaveOccurred())
-	config, err := json.Marshal(map[string]any{"mode": "distro", "distro": map[string]string{
-		"keyFile": w.keyPath, "registry": registryHost, "username": registryUser, "backend": galleryName + "@" + backendName, "brand": brand}})
+	config, err := json.Marshal(map[string]any{"mode": "distro", "distro": map[string]any{
+		"keyFile": w.keyPath, "registry": registryHost, "username": registryUser, "backend": backendFor(split), "brand": brand, "brandOnKey": split, "logo": split}})
 	Expect(err).NotTo(HaveOccurred())
 	files := map[string][]byte{"manifest.json": raw, "bin/fixture": program, "fixture.json": config}
 	if withSetup {
@@ -367,6 +379,28 @@ func signedBundle(version string) string {
 	Expect(bundles.Write(context.Background(), p, bundles.Bundle{Authority: w.authority, Signer: signer, Issuer: issuer,
 		AddonID: addonID, Version: version, Library: bundle.Library{ID: libraryID, URL: libraryURL},
 		Files: packageFiles(version, true)})).To(Succeed())
+	return p
+}
+
+// backendFor is the backend the add-on installs with the key. A split
+// deployment cannot install backends, and the add-on is not granted the
+// operation there, so it asks for none.
+func backendFor(split bool) string {
+	if split {
+		return ""
+	}
+	return galleryName + "@" + backendName
+}
+
+// signedSplitBundle writes a signed bundle of the release that a split
+// deployment installs.
+func signedSplitBundle(version string) string {
+	GinkgoHelper()
+	p := filepath.Join(w.work, "bundles", addonID+"-"+version+".split.bundle.zip")
+	Expect(os.MkdirAll(filepath.Dir(p), 0o755)).To(Succeed())
+	Expect(bundles.Write(context.Background(), p, bundles.Bundle{Authority: w.authority, Signer: signer, Issuer: issuer,
+		AddonID: addonID, Version: version, Library: bundle.Library{ID: libraryID, URL: libraryURL},
+		Files: packageFilesFor(version, true, true)})).To(Succeed())
 	return p
 }
 
@@ -593,6 +627,15 @@ func backendInstalled() bool {
 type client struct {
 	http  *http.Client
 	token string
+	// base is the server the client talks to; empty is the single server w.
+	base string
+}
+
+func (c *client) url() string {
+	if c.base != "" {
+		return c.base
+	}
+	return w.base
 }
 
 type reply struct {
@@ -622,6 +665,11 @@ func opID(prefix string) string {
 
 func anonymous() *client { return &client{http: &http.Client{Timeout: 60 * time.Second}} }
 
+// anonymousAt is a client with no account, of the server at base.
+func anonymousAt(base string) *client {
+	return &client{http: &http.Client{Timeout: 60 * time.Second}, base: base}
+}
+
 func (c *client) send(req *http.Request, headers map[string]string) reply {
 	GinkgoHelper()
 	if c.token != "" {
@@ -630,7 +678,7 @@ func (c *client) send(req *http.Request, headers map[string]string) reply {
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		req.Header.Set("Sec-Fetch-Dest", "empty")
 		req.Header.Set("Sec-Fetch-Mode", "cors")
-		req.Header.Set("Origin", w.base)
+		req.Header.Set("Origin", c.url())
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -650,7 +698,7 @@ func (c *client) do(method, path string, body any, headers map[string]string) re
 		Expect(err).NotTo(HaveOccurred())
 		rd = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequest(method, w.base+path, rd)
+	req, err := http.NewRequest(method, c.url()+path, rd)
 	Expect(err).NotTo(HaveOccurred())
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -676,8 +724,14 @@ func newSession(user string) *client {
 
 func signIn(user string, path ...string) *client {
 	GinkgoHelper()
+	return signInAt("", user, path...)
+}
+
+// signInAt signs in to the server at base; empty is the single server w.
+func signInAt(base, user string, path ...string) *client {
+	GinkgoHelper()
 	jar, _ := cookiejar.New(nil)
-	c := &client{http: &http.Client{Jar: jar, Timeout: 120 * time.Second}}
+	c := &client{http: &http.Client{Jar: jar, Timeout: 120 * time.Second}, base: base}
 	route := "/api/auth/login"
 	if len(path) > 0 {
 		route = path[0]
@@ -693,7 +747,7 @@ func (c *client) apiKey() *client {
 	Expect(r.Status).To(BeNumerically("<", 300), r.String())
 	tok, _ := r.JSON()["key"].(string)
 	Expect(tok).NotTo(BeEmpty(), r.String())
-	return &client{http: &http.Client{Timeout: 60 * time.Second}, token: tok}
+	return &client{http: &http.Client{Timeout: 60 * time.Second}, token: tok, base: c.base}
 }
 
 func (c *client) dispatch(generation uint64, action string, args map[string]any) reply {
@@ -797,7 +851,7 @@ func (c *client) upload(path string) reply {
 	_, err = part.Write(raw)
 	Expect(err).NotTo(HaveOccurred())
 	Expect(mw.Close()).To(Succeed())
-	req, err := http.NewRequest("POST", w.base+"/api/addons/files", &body)
+	req, err := http.NewRequest("POST", c.url()+"/api/addons/files", &body)
 	Expect(err).NotTo(HaveOccurred())
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	return c.send(req, nil)

@@ -35,8 +35,9 @@ func main() {
 		Effects        string `json:"effects"`
 		ObservationLog string `json:"observationLog"`
 		// Distro configures the "distro" mode as a distribution add-on: it
-		// sets the branding at start and, with a key, the registry credential
-		// and the backend. Empty fields skip that step.
+		// sets the branding at start (or, with brandOnKey, when it takes the key)
+		// and, with a key, the registry credential and the backend. Empty
+		// fields skip that step.
 		Distro distroConfig `json:"distro"`
 	}
 	b, _ := os.ReadFile("fixture.json")
@@ -426,14 +427,31 @@ type distroConfig struct {
 	Username string `json:"username"`
 	Backend  string `json:"backend"`
 	Brand    string `json:"brand"`
+	// BrandOnKey sets the brand when the key is accepted instead of at each
+	// start, so a test sees the look change at activation.
+	BrandOnKey bool `json:"brandOnKey"`
+	// Logo adds a small logo to the brand.
+	Logo bool `json:"logo"`
+}
+
+// logoPNG is a valid 1x1 image: the host checks the bytes against the type.
+var logoPNG = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\xa0\xa0\x00\x00\x00\x00IEND\xaeB`\x82")
+
+// brandArguments are the arguments of branding.set.
+func (d distroConfig) brandArguments() json.RawMessage {
+	layer := map[string]any{"name": d.Brand, "tagline": "Set up by " + d.Brand}
+	if d.Logo {
+		layer["assets"] = map[string]any{"logo": map[string]any{"mediaType": "image/png", "data": logoPNG}}
+	}
+	args, _ := json.Marshal(layer)
+	return args
 }
 
 // boot is the work of a distribution add-on at each start: the brand, then,
 // when the key file is there, everything the key gives, with nobody asked.
 func (d distroConfig) boot(startup addonruntime.Startup) {
-	if d.Brand != "" {
-		args, _ := json.Marshal(map[string]string{"name": d.Brand, "tagline": "Set up by " + d.Brand})
-		d.note(startup, "branding.set: "+outcome(retryHost(startup, "branding.set", args)))
+	if d.Brand != "" && !d.BrandOnKey {
+		d.note(startup, "branding.set: "+outcome(retryHost(startup, "branding.set", d.brandArguments())))
 	}
 	if d.KeyFile == "" {
 		return
@@ -460,6 +478,11 @@ func (d distroConfig) configure(startup addonruntime.Startup, key string) string
 		args, _ = json.Marshal(map[string]string{"name": d.Backend})
 		if err := retryHost(startup, "backends.install", args); err != nil && !strings.Contains(err.Error(), "conflict") {
 			return "backends.install: " + err.Error()
+		}
+	}
+	if d.Brand != "" && d.BrandOnKey {
+		if err := retryHost(startup, "branding.set", d.brandArguments()); err != nil {
+			return "branding.set: " + err.Error()
 		}
 	}
 	if err := retryHost(startup, "setup.complete", json.RawMessage(`{}`)); err != nil {
