@@ -113,6 +113,8 @@ An administrator gives an add-on its host operations in the browser, at install 
 
 A reviewed library install can proceed under the lock if all required operations are already allowed. The UI cannot name operations to grant, and blanket approval does not apply. The only exception is the verified first-install network defaults of the official Sandbox when sign-in is off. A missing required grant disables installation in the preview (`canInstall: false`). At submit time, a lock refusal can include `error.lockedReason` (`no_auth` or `deployment`); a `blocked_by_policy` refusal can include `error.operation` naming the denied operation. File installs still require unlocked UI grants.
 
+Some operations cannot run on a given deployment, for example node-bound operations when the server runs in distributed mode or with separate add-on roles. The preview lists them in `unavailable`, a list of `{op, reason}` for every declared operation, required or optional, that the host refuses. They are not in `ops` and are not offered for approval, and nothing is granted for them. An unavailable optional operation does not stop the install. An unavailable required operation sets `canInstall: false`, and the install is refused with `409 operation_unavailable` and `error.operation`, even if a client skips the dialog. The owner checks the verified manifest again at install time. The dialog shows the operations as "not available on this deployment".
+
 The owner never grants what the verified package does not declare. A grant is always the operations you approved, that the package declares, and that this LocalAI supports.
 
 ### The install step

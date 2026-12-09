@@ -98,6 +98,7 @@ const (
 	HostGrantsBlockedByPolicy   = "blocked_by_policy"
 	HostGrantsApprovalRequired  = "approval_required"
 	HostGrantsApprovalStale     = "approval_stale"
+	HostGrantsUnavailable       = "operation_unavailable"
 	HostGrantsRevisionConflict  = "revision_conflict"
 	HostGrantsOperationConflict = "operation_conflict"
 	HostGrantsInvalidRequest    = "invalid_request"
@@ -517,6 +518,13 @@ type HostBlanketPreview struct {
 	Revision uint64 `json:"revision,omitempty"`
 }
 
+// HostOpUnavailable is a declared operation this deployment cannot run, with
+// the reason the host gives.
+type HostOpUnavailable struct {
+	Op     string `json:"op"`
+	Reason string `json:"reason"`
+}
+
 // HostGrantsPreviewView is the response of the preview.
 type HostGrantsPreviewView struct {
 	LibrarySources json.RawMessage `json:"librarySources,omitempty" swaggertype:"array,object"`
@@ -529,17 +537,21 @@ type HostGrantsPreviewView struct {
 	Signer         string          `json:"signer,omitempty"`
 	// Added are the operations this version asks for that the installed
 	// version did not. Empty on an install.
-	Added        []string           `json:"added"`
-	Requested    HostRequested      `json:"requested"`
-	Ops          []HostOpView       `json:"ops"`
-	CanInstall   bool               `json:"canInstall"`
-	BlockedReq   []string           `json:"blockedRequired"`
-	Revision     uint64             `json:"revision"`
-	Nonce        string             `json:"nonce"`
-	Locked       bool               `json:"locked"`
-	LockedReason string             `json:"lockedReason,omitempty"`
-	Blanket      HostBlanketPreview `json:"blanket"`
-	NonceExpiry  string             `json:"nonceExpiresAt"`
+	Added     []string      `json:"added"`
+	Requested HostRequested `json:"requested"`
+	Ops       []HostOpView  `json:"ops"`
+	// Unavailable lists the declared operations, required and optional, that
+	// this deployment cannot run. They are not in Ops and cannot be approved.
+	// An unavailable required operation makes CanInstall false.
+	Unavailable  []HostOpUnavailable `json:"unavailable"`
+	CanInstall   bool                `json:"canInstall"`
+	BlockedReq   []string            `json:"blockedRequired"`
+	Revision     uint64              `json:"revision"`
+	Nonce        string              `json:"nonce"`
+	Locked       bool                `json:"locked"`
+	LockedReason string              `json:"lockedReason,omitempty"`
+	Blanket      HostBlanketPreview  `json:"blanket"`
+	NonceExpiry  string              `json:"nonceExpiresAt"`
 	// FromIndex is true when the requested operations come from the library
 	// index, with no download. The install then holds the add-on, and asks
 	// again, when its verified manifest requests anything not listed here.

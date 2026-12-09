@@ -148,6 +148,8 @@ func (a *Application) newAddonHostOps(m *addons.Manager, limits contract.Limits)
 	broker.SetSystemAdminCheck(addonSystemAdminCheck(a.authDB, a.AddonOwnershipMode()))
 	broker.DisableSystem(addonSystemRefusal(a.applicationConfig))
 	broker.SetCandidate(m.CandidateGeneration)
+	// The install checks the verified manifest against what this deployment can run.
+	m.SetOperationRefusal(broker.OperationRefusal)
 	return &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: a.addonAuthority()}
 }
 

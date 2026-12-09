@@ -37,6 +37,7 @@ type grantSim struct {
 	locked       bool
 	blanketCalls int
 	blanket      []string
+	blanketQuery BlanketQuery
 	stageErr     error
 	onStage      func()
 	reconcil     int
@@ -98,6 +99,7 @@ func (g *grantSim) Blanket(_ context.Context, q BlanketQuery) ([]string, string)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.blanketCalls++
+	g.blanketQuery = q
 	if len(g.blanket) == 0 {
 		return nil, ""
 	}
@@ -161,6 +163,86 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		defer r.m.mu.Unlock()
 		return r.m.journal.Operations[id].Status.FailureCode
 	}
+
+	Describe("operations this deployment cannot run", func() {
+		const why = "this operation works on a single node only"
+		var m *Manager
+		var g *grantSim
+		var cmd LifecycleCommand
+		var rc packages.PackageReceipt
+		var refused map[string]string
+		BeforeEach(func() {
+			m = newUpdateRig(false).m
+			g = newGrantSim(m)
+			refused = map[string]string{}
+			m.SetOperationRefusal(func(op string) string { return refused[op] })
+			cmd = LifecycleCommand{Action: "install", OperationID: "i1", AddonID: "third", SourceID: "test"}
+			rc = packages.PackageReceipt{SourceID: "test", SourceURL: "https://example.invalid/index.yaml", Verification: "sha256", Digest: "sha256:abc"}
+			rc.Manifest.ID = "third"
+			rc.Manifest.Capabilities.HostOperations = &contract.HostOperations{Required: []string{"workspace.materialize"}, Optional: []string{"egress.audit", "egress.check"}}
+		})
+		fromIndex := func(reviewed []string, ops ...string) *HostApproval {
+			return &HostApproval{Digest: rc.Digest, FromIndex: true, Reviewed: reviewed, Ops: ops, PublisherDecision: publisherDecision(rc)}
+		}
+
+		It("passes the approval of an index review that lists every declared operation, one of them unavailable", func() {
+			refused["egress.check"] = why
+			all := []string{"workspace.materialize", "egress.audit", "egress.check"}
+			Expect(approvalMatches(*fromIndex(all), rc)).To(BeTrue())
+			// What a filtered Reviewed would do: every install of the package is stale.
+			Expect(approvalMatches(*fromIndex([]string{"workspace.materialize", "egress.audit"}), rc)).To(BeFalse())
+			cmd.Approval = fromIndex(all, "workspace.materialize", "egress.audit", "egress.check")
+			ops, _, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ops).To(Equal([]string{"egress.audit", "workspace.materialize"}), "the unavailable optional operation is not granted")
+		})
+		It("blocks an unavailable required operation with a typed error before any blanket or grant", func() {
+			refused["workspace.materialize"] = why
+			g.blanket = []string{"workspace.materialize"}
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			var un *OperationUnavailableError
+			Expect(errors.As(err, &un)).To(BeTrue(), "%v", err)
+			Expect(un.Op).To(Equal("workspace.materialize"))
+			Expect(un.Reason).To(Equal(why))
+			Expect(g.blanketCalls).To(BeZero())
+			cmd.Approval = fromIndex([]string{"workspace.materialize", "egress.audit", "egress.check"}, "workspace.materialize")
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			Expect(errors.As(err, &un)).To(BeTrue())
+			Expect(g.staged).To(BeEmpty())
+		})
+		It("takes the unavailable operations from the verified manifest, which may declare more than the index listed", func() {
+			refused["workspace.materialize"] = why
+			// The index listed nothing: the manifest still decides.
+			cmd.Approval = fromIndex([]string{})
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			var un *OperationUnavailableError
+			Expect(errors.As(err, &un)).To(BeTrue(), "%v", err)
+			refused = map[string]string{"egress.check": why}
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			var stale *ApprovalStaleError
+			Expect(errors.As(err, &stale)).To(BeTrue(), "an operation the index did not list is still a stale review")
+		})
+		It("leaves an unavailable optional operation out of the blanket query", func() {
+			refused["egress.check"] = why
+			g.blanket = []string{"workspace.materialize"}
+			_, blanket, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(blanket).NotTo(BeEmpty())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit"}))
+			Expect(g.blanketQuery.Required).To(Equal([]string{"workspace.materialize"}))
+		})
+		It("changes nothing when the deployment refuses nothing", func() {
+			g.blanket = []string{"workspace.materialize"}
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit", "egress.check"}))
+			m.SetOperationRefusal(nil)
+			g.blanketCalls = 0
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit", "egress.check"}))
+		})
+	})
 
 	Describe("official Sandbox first-install defaults", func() {
 		var m *Manager

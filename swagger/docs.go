@@ -1271,7 +1271,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/preview": {
             "post": {
-                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. Changes no state.",
+                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; the declared operations this deployment cannot run in unavailable, with the reason (not offered for approval; a required one makes canInstall false); whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. Changes no state.",
                 "consumes": [
                     "application/json"
                 ],
@@ -33122,6 +33122,13 @@ const docTemplate = `{
                 "title": {
                     "type": "string"
                 },
+                "unavailable": {
+                    "description": "Unavailable lists the declared operations, required and optional, that\nthis deployment cannot run. They are not in Ops and cannot be approved.\nAn unavailable required operation makes CanInstall false.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gateway.HostOpUnavailable"
+                    }
+                },
                 "version": {
                     "type": "string"
                 }
@@ -33196,6 +33203,17 @@ const docTemplate = `{
                 },
                 "revision": {
                     "type": "integer"
+                }
+            }
+        },
+        "gateway.HostOpUnavailable": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
                 }
             }
         },

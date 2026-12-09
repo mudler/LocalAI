@@ -31,6 +31,16 @@ func (e *ApprovalStaleError) Error() string {
 	return "the add-on changed since you reviewed it; review its host access again"
 }
 
+// OperationUnavailableError means the package requires a host operation that
+// this deployment cannot run. No approval changes that, so nothing is granted.
+type OperationUnavailableError struct {
+	Op, Reason string
+}
+
+func (e *OperationUnavailableError) Error() string {
+	return "this add-on requires host operation " + e.Op + ", which is not available on this deployment: " + e.Reason
+}
+
 // GrantStage is what the manager asks a GrantStore to record for one lifecycle
 // operation. The entry is pending: it takes effect only when the operation
 // completes in the journal (see Manager.OperationCompleted).
@@ -112,6 +122,35 @@ func (m *Manager) SetGrantStore(s GrantStore) {
 	if m.grants == nil {
 		m.grants = s
 	}
+}
+
+// SetOperationRefusal sets the function that says why this deployment cannot
+// run a host operation, or "" when it can. The install checks the verified
+// manifest against it: an unavailable optional operation is never granted, an
+// unavailable required one stops the install. Without it nothing is refused.
+func (m *Manager) SetOperationRefusal(f func(op string) string) {
+	m.grantsMu.Lock()
+	defer m.grantsMu.Unlock()
+	m.opRefusal = f
+}
+
+// unavailableOps lists the declared operations this deployment cannot run, in
+// the order given, with the reason of each.
+func (m *Manager) unavailableOps(names ...[]string) (ops, reasons []string) {
+	m.grantsMu.Lock()
+	f := m.opRefusal
+	m.grantsMu.Unlock()
+	if f == nil {
+		return nil, nil
+	}
+	for _, list := range names {
+		for _, op := range list {
+			if why := f(op); why != "" && !slices.Contains(ops, op) {
+				ops, reasons = append(ops, op), append(reasons, why)
+			}
+		}
+	}
+	return ops, reasons
 }
 
 // AddonRecords is what the host keeps for an add-on beside its grants, such as
@@ -438,13 +477,21 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	if ctx.Value(queuedDigestOnlyKey{}) == true && r.RequiresPublisherLease() {
 		return nil, "", &ApprovalStaleError{Digest: r.Digest, Summary: s}
 	}
+	// The verified manifest decides, not the dialog or the index: it may
+	// declare more than either listed. A required operation that cannot run
+	// stops the install before any blanket is asked or grant planned.
+	required, optional := declared(r)
+	if un, why := m.unavailableOps(required); len(un) > 0 {
+		return nil, "", &OperationUnavailableError{Op: un[0], Reason: why[0]}
+	}
+	unavailable, _ := m.unavailableOps(optional)
 	declared := append(slices.Clone(s.Required), s.Optional...)
 	// A name that is held, denied or unregistered cannot be granted. Missing
 	// holds exactly the declared, registered names that the add-on lacks.
 	grantable := func(names []string) []string {
 		var out []string
 		for _, n := range names {
-			if !slices.Contains(declared, n) || !slices.Contains(hostops.SupportedOperations(), n) {
+			if !slices.Contains(declared, n) || !slices.Contains(hostops.SupportedOperations(), n) || slices.Contains(unavailable, n) {
 				continue
 			}
 			missing := slices.Contains(s.MissingRequired, n) || slices.Contains(s.MissingOptional, n)

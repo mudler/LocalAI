@@ -788,6 +788,7 @@ func (h hostAccessManager) DropAccepted(ctx context.Context, actor contract.Acto
 // errors the owner service types for the routes.
 func typeApprovalError(err error) error {
 	var stale *addons.ApprovalStaleError
+	var unavailable *addons.OperationUnavailableError
 	var refusal *addons.HostRequirementsRefusal
 	var cause *addons.FailureCause
 	switch {
@@ -795,6 +796,8 @@ func typeApprovalError(err error) error {
 		return &gateway.HostGrantsError{Type: cause.Code, Status: 403, Message: cosignverify.PublisherRefusalMessage(cause.Code)}
 	case errors.As(err, &cause) && cause.Code == addons.CauseUnsignedNotAcknowledged:
 		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnsigned, Status: 403, Message: "Nothing signs this file. Confirm that you trust it to give it control of this instance"}
+	case errors.As(err, &unavailable):
+		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnavailable, Status: 409, Message: unavailable.Error(), Operation: unavailable.Op}
 	case errors.As(err, &stale):
 		return gateway.ErrApprovalStale
 	case errors.As(err, &refusal) && refusal.Blocked():
@@ -803,6 +806,15 @@ func typeApprovalError(err error) error {
 		return gateway.ErrApprovalRequired
 	}
 	return err
+}
+
+// addonOperationRefusal is why the host cannot run an operation on this
+// deployment, or "" when it can or when there is no broker.
+func (a *Application) addonOperationRefusal(op string) string {
+	if a.addonHostOps == nil || a.addonHostOps.Broker == nil {
+		return ""
+	}
+	return a.addonHostOps.Broker.OperationRefusal(op)
 }
 
 // wireHostGrantsOwner gives the gateway of the owner the host access routes.
@@ -819,6 +831,7 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 			title, text, risk, ok := hostops.DescribeOperation(op)
 			return gateway.HostOpDescription{Title: title, Text: text, Risk: risk}, ok
 		},
+		Refusal:         a.addonOperationRefusal,
 		BlanketOverride: hg.override, Locked: hg.locked, LockedReason: hg.lockedReason,
 		Completed:   a.addonManager.OperationCompleted,
 		Admin:       g.HostSettingsAdmin,

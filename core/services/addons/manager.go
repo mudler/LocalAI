@@ -219,6 +219,7 @@ type Manager struct {
 	grantsLocked atomic.Bool // set once at owner startup; never cleared
 	grantsMu     sync.Mutex
 	grants       GrantStore
+	opRefusal    func(op string) string
 	records      AddonRecords
 	pending      map[string][]string
 	// completed holds the operations that completed; see OperationCompleted.
@@ -737,6 +738,15 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return op.Status, e
 				}
 				return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, stale)
+			}
+			var unavailable *OperationUnavailableError
+			if errors.As(c, &unavailable) {
+				op.Status.FailureCode = "operation_unavailable"
+				m.journal.Operations[cmd.OperationID] = op
+				if e := m.persist(string(lifecycleFailed)); e != nil {
+					return op.Status, e
+				}
+				return op.Status, fmt.Errorf("%w: %w", ErrOperationFailed, unavailable)
 			}
 			var typed *FailureCause
 			if errors.As(c, &typed) {

@@ -409,6 +409,116 @@ var _ = Describe("The host access owner service", func() {
 		})
 	})
 
+	Describe("operations this deployment cannot run", func() {
+		const why = "this operation works on a single node only"
+		var refused map[string]string
+		refusal := func(c *HostGrantsConfig) {
+			refused = map[string]string{}
+			c.Refusal = func(op string) string { return refused[op] }
+		}
+		prev := func(f *hgFixture) HostGrantsPreviewView {
+			return data[HostGrantsPreviewView](f.svc.Serve(context.Background(), admin, call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})))
+		}
+		names := func(v HostGrantsPreviewView) []string {
+			var out []string
+			for _, o := range v.Ops {
+				out = append(out, o.Name)
+			}
+			return out
+		}
+		install := func(f *hgFixture, v HostGrantsPreviewView, id string, ops ...string) error {
+			r := HostGrantsInstallRequest{OperationID: id, Action: "install", SourceID: "official", AddonID: "newone", Version: "1.0.0",
+				Approve: HostGrantsApprove{Digest: v.Digest, Ops: ops, Revision: v.Revision, Nonce: v.Nonce}}
+			_, err := f.svc.Serve(human, admin, call(HostGrantsInstall, id, "", r))
+			return err
+		}
+		It("lists an unavailable optional operation, offers it for no approval and lets the install go on", func() {
+			f := newHGFixture(refusal)
+			refused["egress.check"] = why
+			v := prev(f)
+			Expect(v.Unavailable).To(Equal([]HostOpUnavailable{{Op: "egress.check", Reason: why}}))
+			Expect(names(v)).To(Equal([]string{"workspace.materialize"}))
+			Expect(v.CanInstall).To(BeTrue())
+			Expect(v.Requested.Optional).To(Equal([]string{"egress.check"}), "the request still says what the package asks for")
+			Expect(install(f, v, "i1", "workspace.materialize", "egress.check")).To(Succeed())
+			Expect(f.mgr.submitted[0].Approval.Ops).To(Equal([]string{"workspace.materialize"}), "even a request that names it grants nothing for it")
+		})
+		It("answers an empty list when the broker refuses nothing", func() {
+			f := newHGFixture(refusal)
+			v := prev(f)
+			Expect(v.Unavailable).NotTo(BeNil())
+			Expect(v.Unavailable).To(BeEmpty())
+			Expect(names(v)).To(Equal([]string{"egress.check", "workspace.materialize"}))
+			raw, err := json.Marshal(v)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(raw)).To(ContainSubstring(`"unavailable":[]`))
+			// With no refusal function at all the preview is the same.
+			g := newHGFixture()
+			Expect(prev(g).Unavailable).To(BeEmpty())
+			Expect(install(g, prev(g), "i1", "workspace.materialize")).To(Succeed())
+			Expect(g.mgr.submitted[0].Approval.Ops).To(Equal([]string{"workspace.materialize"}))
+		})
+		It("blocks the preview for an unavailable required operation and refuses the submit with a typed error", func() {
+			f := newHGFixture(refusal)
+			refused["workspace.materialize"] = why
+			v := prev(f)
+			Expect(v.CanInstall).To(BeFalse())
+			Expect(v.Unavailable).To(Equal([]HostOpUnavailable{{Op: "workspace.materialize", Reason: why}}))
+			Expect(names(v)).To(Equal([]string{"egress.check"}))
+			err := install(f, v, "i1", "egress.check")
+			Expect(typeOf(err)).To(Equal(HostGrantsUnavailable))
+			var he *HostGrantsError
+			Expect(errors.As(err, &he)).To(BeTrue())
+			Expect(he.Operation).To(Equal("workspace.materialize"))
+			Expect(he.Message).To(ContainSubstring(why))
+			Expect(f.mgr.submitted).To(BeEmpty(), "the owner never trusts the dialog")
+		})
+		It("never offers the blanket for a package with an unavailable required operation", func() {
+			f := newHGFixture(refusal)
+			_, err := f.svc.Serve(human, admin, call(HostGrantsBlanket, "b1", "", HostGrantsBlanketRequest{OperationID: "b1", Mode: "official", Confirm: BlanketConfirmOfficial}))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(prev(f).Blanket.Applies).To(BeTrue())
+			refused["workspace.materialize"] = why
+			Expect(prev(f).Blanket.Applies).To(BeFalse())
+		})
+		It("keeps every declared operation in Reviewed, unavailable ones included", func() {
+			f := newHGFixture(refusal)
+			f.mgr.release.FromIndex, f.mgr.release.Unpinned = true, true
+			refused["egress.check"] = why
+			v := prev(f)
+			Expect(v.FromIndex).To(BeTrue())
+			Expect(install(f, v, "i1", "workspace.materialize")).To(Succeed())
+			ap := f.mgr.submitted[0].Approval
+			Expect(ap.Reviewed).To(ConsistOf("workspace.materialize", "egress.check"))
+			Expect(ap.Ops).To(Equal([]string{"workspace.materialize"}))
+		})
+		It("asks the broker again at the submit, not only at the preview", func() {
+			f := newHGFixture(refusal)
+			v := prev(f)
+			Expect(v.Unavailable).To(BeEmpty())
+			refused["egress.check"] = why
+			Expect(install(f, v, "i1", "workspace.materialize", "egress.check")).To(Succeed())
+			Expect(f.mgr.submitted[0].Approval.Ops).To(Equal([]string{"workspace.materialize"}))
+			v = prev(f)
+			refused = map[string]string{"workspace.materialize": why}
+			Expect(typeOf(install(f, v, "i2", "workspace.materialize"))).To(Equal(HostGrantsUnavailable))
+		})
+		It("leaves an unavailable operation out of the blanket plan for the installed add-ons", func() {
+			f := newHGFixture(refusal)
+			refused["egress.check"] = why
+			r := data[HostGrantsBlanketResult](f.svc.Serve(human, admin, call(HostGrantsBlanket, "b1", "", HostGrantsBlanketRequest{OperationID: "b1", Mode: "any", IncludeOptional: true, ApplyToInstalled: true, Confirm: BlanketConfirmAny})))
+			Expect(r.Changed).To(ConsistOf(HostBlanketChange{ID: "sandbox", Ops: []string{"workspace.materialize"}}))
+		})
+		It("skips an installed add-on whose required operation is unavailable, and writes no grant for it", func() {
+			f := newHGFixture(refusal)
+			refused["workspace.materialize"] = why
+			r := data[HostGrantsBlanketResult](f.svc.Serve(human, admin, call(HostGrantsBlanket, "b1", "", HostGrantsBlanketRequest{OperationID: "b1", Mode: "any", IncludeOptional: true, ApplyToInstalled: true, Confirm: BlanketConfirmAny})))
+			Expect(r.Skipped).To(ContainElement(HostBlanketSkip{ID: "sandbox", Reason: "unavailable"}))
+			Expect(r.Changed).To(BeEmpty())
+			Expect(opOf(addon(read(f), "sandbox"), "workspace.materialize").Status).To(Equal("not_allowed"))
+		})
+	})
+
 	Describe("edit, revoke", func() {
 		edit := func(f *hgFixture, op string, rev uint64, ops ...string) (json.RawMessage, error) {
 			return f.svc.Serve(human, admin, call(HostGrantsEdit, op, "sandbox", HostGrantsEditRequest{OperationID: op, Revision: rev, Ops: ops}))

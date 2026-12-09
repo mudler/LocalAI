@@ -4531,6 +4531,14 @@ definitions:
         type: string
       title:
         type: string
+      unavailable:
+        description: |-
+          Unavailable lists the declared operations, required and optional, that
+          this deployment cannot run. They are not in Ops and cannot be approved.
+          An unavailable required operation makes CanInstall false.
+        items:
+          $ref: '#/definitions/gateway.HostOpUnavailable'
+        type: array
       version:
         type: string
     type: object
@@ -4581,6 +4589,13 @@ definitions:
         type: string
       revision:
         type: integer
+    type: object
+  gateway.HostOpUnavailable:
+    properties:
+      op:
+        type: string
+      reason:
+        type: string
     type: object
   gateway.HostOpView:
     properties:
