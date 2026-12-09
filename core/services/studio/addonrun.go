@@ -549,9 +549,18 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		return nil
 	}
 	out := make([]session.Tool, 0, len(tools))
+	var notChosen, changed []string
 	for _, tool := range tools {
 		id := addonRunToolOf(tool)
-		if a, ok := allowed[tool.Name]; !ok || !a.Same(id) {
+		a, ok := allowed[tool.Name]
+		if !ok || !a.Same(id) {
+			// A tool the person never chose, or one that changed since: say
+			// which, so a run that lacks a tool can be explained.
+			if ok {
+				changed = append(changed, tool.Name)
+			} else if !addonRunNever[tool.Name] && tool.Source != "" {
+				notChosen = append(notChosen, tool.Name)
+			}
 			continue
 		}
 		run, name := tool.Run, tool.Name
@@ -563,6 +572,10 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 			return run(ctx, args)
 		}
 		out = append(out, tool)
+	}
+	if _, seen := s.addonRunLeftOut.LoadOrStore(rec.ID, true); !seen && (len(notChosen) > 0 || len(changed) > 0) {
+		s.log.Info("studio: tools left out of an add-on run", "chat", rec.ID, "agent", rec.AgentID,
+			"not_chosen", strings.Join(notChosen, ","), "changed_since_chosen", strings.Join(changed, ","))
 	}
 	return out
 }
