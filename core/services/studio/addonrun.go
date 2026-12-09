@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
@@ -242,7 +243,13 @@ func (s *Service) StartAddonRun(ctx context.Context, owner string, in AddonRunIn
 		return "", err
 	}
 	title := fmt.Sprintf("%s: run for %s", ag.Name, addonRunName(in))
-	rec, err := s.CreateAs(ctx, owner, CreateInput{Title: title, AgentID: ag.ID}, Origin{Kind: session.OriginAddon, ID: in.Delegation})
+	// An agent has its own model when it names one; the chat takes it. For an
+	// agent that shows as "Any model" the run names the model here.
+	model, err := s.runModel(ctx, ag)
+	if err != nil {
+		return "", err
+	}
+	rec, err := s.CreateAs(ctx, owner, CreateInput{Title: title, Model: model, AgentID: ag.ID}, Origin{Kind: session.OriginAddon, ID: in.Delegation})
 	if err != nil {
 		if errors.Is(err, agents.ErrNotFound) {
 			return "", ErrAddonRunAgentGone
@@ -603,7 +610,11 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 			return fail(err)
 		}
 	}
-	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
+	model, err := s.runModel(ctx, ag)
+	if err != nil {
+		return fail(err)
+	}
+	rec, err := s.draftRecord(ctx, owner, model, ag.ID)
 	if err != nil {
 		return fail(err)
 	}
@@ -871,4 +882,23 @@ type previewAgentKey struct{}
 func previewAgent(ctx context.Context, p, id string) (agents.Agent, bool) {
 	ag, ok := ctx.Value(previewAgentKey{}).(agents.Agent)
 	return ag, ok && ag.ID == id && ag.Principal == p
+}
+
+// runModel is the model a run of an agent uses. An agent that names none is
+// shown as "Any model" in the editor, so a run takes the first installed chat
+// model, as a client tool does when the caller names none. Without one the run
+// is refused with ErrNoModel. The pick is not filtered by the person's model
+// access: it is the one the client tools already use.
+func (s *Service) runModel(ctx context.Context, ag agents.Agent) (string, error) {
+	if m := strings.TrimSpace(ag.Model); m != "" {
+		return m, nil
+	}
+	if s.d.ClientTools == nil {
+		return "", ErrNoModel
+	}
+	m, err := s.d.ClientTools.FirstModel(ctx, config.FLAG_CHAT)
+	if err != nil || strings.TrimSpace(m) == "" {
+		return "", ErrNoModel
+	}
+	return m, nil
 }
