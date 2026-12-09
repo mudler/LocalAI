@@ -5,6 +5,7 @@ import (
 	"archive/tar"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -42,11 +43,16 @@ type extraction struct {
 	written int64
 	files   int
 	seen    map[string]bool
+	// dirs holds the paths that were directory entries. A directory may come
+	// again in a later layer; every other repeat is refused.
+	dirs map[string]bool
 }
 
 func (i *Installer) extract(ctx context.Context, r io.Reader, dir string, x *extraction) error {
 	bounded := &expandedReader{r: contextReader{ctx, r}, x: x, limit: i.byteLimit()}
 	t := tar.NewReader(bounded)
+	// Directories of this stream only: a repeat inside one layer is refused.
+	layerDirs := map[string]bool{}
 	for {
 		h, e := t.Next()
 		if e == io.EOF {
@@ -58,13 +64,35 @@ func (i *Installer) extract(ctx context.Context, r io.Reader, dir string, x *ext
 			return e
 		}
 		n := strings.TrimSuffix(h.Name, "/")
-		if n == "" || n == "." || path.Clean(n) != n || strings.HasPrefix(n, "/") || strings.HasPrefix(n, "../") || n == ".." || strings.ContainsAny(n, "\\:\x00") || x.seen[n] {
+		if n == "" || n == "." || path.Clean(n) != n || strings.HasPrefix(n, "/") || strings.HasPrefix(n, "../") || n == ".." || strings.ContainsAny(n, "\\:\x00") {
 			return ErrPackage
 		}
+		// OCI layers may carry a directory that an earlier layer already
+		// created. That is a no-op: the existing directory and its mode stay,
+		// and the entry still counts toward the file limit. A repeated file,
+		// symlink, or a change of type at the same path is refused, as is any
+		// repeat inside one layer. The error names the path for the server log.
+		repeatedDir := false
+		if x.seen[n] {
+			if h.Typeflag != tar.TypeDir || !x.dirs[n] || layerDirs[n] {
+				return fmt.Errorf("%w: path %q is repeated", ErrPackage, n)
+			}
+			repeatedDir = true
+		}
 		x.seen[n] = true
+		if h.Typeflag == tar.TypeDir {
+			if x.dirs == nil {
+				x.dirs = map[string]bool{}
+			}
+			x.dirs[n] = true
+			layerDirs[n] = true
+		}
 		x.files++
 		if x.files > i.fileLimit() || h.Size < 0 || h.Size > i.byteLimit()-x.written {
 			return ErrPackage
+		}
+		if repeatedDir {
+			continue
 		}
 		target := filepath.Join(dir, filepath.FromSlash(n))
 		switch h.Typeflag {
