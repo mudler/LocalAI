@@ -741,12 +741,13 @@ tr[data-selected="true"] .ledger-mark {
 }
 
 @media (max-width: 640px) {
-  /* The header: the title, the host chip and "+" on one line, the view
-     switcher under them at full width. */
+  /* The header: the title on its own line (the chip never squeezes it into a
+     mid-word break), the host chip and "+" under it, then the view switcher
+     at full width. */
   .models-head.page-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "title actions" "tabs tabs";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "actions" "tabs";
     align-items: center;
     gap: var(--sp-3);
     margin-bottom: var(--sp-4);
@@ -754,7 +755,7 @@ tr[data-selected="true"] .ledger-mark {
   .models-head .page-header__lead,
   .models-head .page-title-row { display: contents; }
   .models-head .page-title { grid-area: title; }
-  .models-head .page-header__meta { grid-area: actions; }
+  .models-head .page-header__meta { grid-area: actions; display: flex; justify-content: space-between; min-width: 0; }
   .models-head .models-tabs { grid-area: tabs; width: 100%; }
   .models-head .models-tabs .dk-hubtab { flex: 1 1 0; justify-content: center; }
   .models-bar__actions { flex-wrap: nowrap; }
