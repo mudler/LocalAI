@@ -20,6 +20,22 @@ Storage reclaim is **off by default**. Nothing is deleted until you switch on a 
 
 An item that is in use is never deleted. A model that is loaded or being downloaded is protected, and so is a file of a request that is still running.
 
+### Generated files (`outputs`)
+
+The `outputs` category covers everything below the generated content directory (`--generated-content-path`): the `audio`, `images`, `videos` and `3d` folders and any other file LocalAI writes there. Each file is one item. LocalAI uses the modification time as the last use, because access times are often switched off on the file system.
+
+A file changed in the last 10 minutes is protected, so a response that is still being written or served keeps its file. LocalAI lists only regular files. It never follows a symbolic link, and it never deletes a path outside the generated content directory.
+
+The `ttl` of this category (7 days by default) is counted from the modification time of the file. A deleted file is gone for good: a client that asks for its URL later gets a 404 error.
+
+### Staged files (`staging`)
+
+On a distributed worker, the `staging` category covers the output files that the worker allocates for one inference: the `localai-output-*.tmp` files in its staging directory and the `localai-staging-*.tmp` files in the `staging-tmp` folder of its cache directory. These are the same files that the worker's own sweep of stale output files removes. The frontend normally releases them as soon as it has fetched the result, so the files left over are the ones that nobody released, for example after a frontend restart.
+
+Each file is one item, and its last use is its modification time. A file changed in the last 10 minutes is protected, and so is a file that the worker reports as in use. Staged model files and per-request input files in the same directories are not part of this category.
+
+The worker's own sweep keeps running and removes output files older than 6 hours. It deletes the same files by the same name rule, and a file that is already gone is not an error, so the two never conflict. When you set a `ttl` for `staging` that is longer than 6 hours, the sweep still removes files at 6 hours unless it is given the same time to live.
+
 ## Limits
 
 Each category has three limits. You can set any of them. A category with no limit deletes nothing, even when it is switched on.
