@@ -606,6 +606,21 @@ var _ = Describe("where an add-on owner keeps its stores", func() {
 		Expect(filepath.Join(root, "instance")).NotTo(BeADirectory())
 	})
 
+	It("opens nothing, and says so once, on a dedicated owner that has no root", func() {
+		build("owner", "owner", true, false, false)
+		a.applicationConfig.Addons.Root = ""
+		logs := &syncBuffer{}
+		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}), xlog.LogLevel("debug")))
+		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		a.openAddonCredentials(owner, nil)
+		Expect(a.addonCredentials).To(BeNil())
+		Expect(a.addonBranding).To(BeNil())
+		Expect(a.addonSetup).To(BeNil())
+		Expect(strings.Count(logs.String(), "no add-on root")).To(Equal(1))
+		Expect(filepath.Join(data, addonCredentialsFile)).NotTo(BeAnExistingFile())
+		Expect(filepath.Join(data, "configuration")).NotTo(BeADirectory())
+	})
+
 	It("opens none on a frontend", func() {
 		build("front-a", "owner", false, true, true)
 		a.openAddonCredentials(owner, nil)

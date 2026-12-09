@@ -4,6 +4,7 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -45,27 +46,44 @@ var _ = Describe("what a frontend logs about a dispatched add-on call", func() {
 	BeforeEach(func() {
 		logs = &logSink{}
 		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}), xlog.LogLevel("debug")))
-		previous := slog.Default()
+		previous, previousOut := slog.Default(), log.Writer()
 		slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 		log.SetOutput(logs)
 		DeferCleanup(func() {
+			// xlog has no getter, so the previous logger cannot be put back:
+			// reset it to the default of the process, as the other specs do.
 			xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text"))
 			slog.SetDefault(previous)
-			log.SetOutput(GinkgoWriter)
+			log.SetOutput(previousOut)
 		})
 	})
 
-	// The owner here is another handler of the same process, so what it logs
-	// would show too: these handlers log nothing.
-	run := func(owner func(*Carrier) http.Handler) {
+	// run sends the call through the frontend by each door and checks that the
+	// key is in no log line and in no error that comes back. The owner here is
+	// another handler of the same process, so what it logs would show too:
+	// these handlers log nothing. wantError says the call must come back as an
+	// error, so the error text is really checked.
+	run := func(wantError bool, owner func(*Carrier) http.Handler) {
 		_, cs := carrierFixture(owner)
-		_, _ = cs["front-a"].Dispatch(context.Background(), actor, request)
-		_, _ = cs["front-a"].Act(context.Background(), actor, request)
-		Expect(logs.String()).NotTo(ContainSubstring(key))
+		var errs []error
+		_, e := cs["front-a"].Dispatch(context.Background(), actor, request)
+		errs = append(errs, e)
+		_, e = cs["front-a"].Act(context.Background(), actor, request)
+		errs = append(errs, e)
+		for _, e := range errs {
+			if wantError {
+				ExpectWithOffset(1, e).To(HaveOccurred())
+			}
+			if e != nil {
+				ExpectWithOffset(1, e.Error()).NotTo(ContainSubstring(key))
+				ExpectWithOffset(1, fmt.Sprintf("%+v %#v", e, e)).NotTo(ContainSubstring(key))
+			}
+		}
+		ExpectWithOffset(1, logs.String()).NotTo(ContainSubstring(key))
 	}
 
 	It("records no argument when the owner refuses the call", func() {
-		run(func(c *Carrier) http.Handler {
+		run(true, func(c *Carrier) http.Handler {
 			h, e := c.OwnerHandler(&Gateway{Revalidate: func(context.Context, contract.Actor) error { return ErrForbidden }})
 			Expect(e).NotTo(HaveOccurred())
 			return h
@@ -73,7 +91,7 @@ var _ = Describe("what a frontend logs about a dispatched add-on call", func() {
 	})
 
 	It("records no argument when the owner fails the call", func() {
-		run(func(*Carrier) http.Handler {
+		run(true, func(*Carrier) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/addons/audience" {
 					_, _ = w.Write([]byte(`{"audience":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}`))
@@ -85,7 +103,7 @@ var _ = Describe("what a frontend logs about a dispatched add-on call", func() {
 	})
 
 	It("records no argument when the reply is lost", func() {
-		run(func(*Carrier) http.Handler {
+		run(true, func(*Carrier) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/addons/audience" {
 					_, _ = w.Write([]byte(`{"audience":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}`))

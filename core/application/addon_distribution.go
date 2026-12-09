@@ -65,7 +65,14 @@ func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *cata
 	if dir == "" {
 		dir = filepath.Dir(c.Addons.Root)
 	}
-	if c.Addons.DedicatedOwner && c.Addons.Root != "" {
+	if c.Addons.DedicatedOwner {
+		// The owner volume is the only place of a dedicated owner. Never
+		// fall back to the data or configuration folder: they may be
+		// throw-away disks.
+		if c.Addons.Root == "" {
+			xlog.Warn("The credentials, branding and setup state of add-ons are not kept: the dedicated add-on owner has no add-on root")
+			return
+		}
 		dir = filepath.Join(c.Addons.Root, addonInstanceDir)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			xlog.Warn("The credentials, branding and setup state of add-ons are not kept: the instance folder of the add-on root cannot be created", "error", err)
@@ -153,7 +160,7 @@ func (a *Application) openAddonBranding(m addonCredentialOwner, dir string) {
 	c := a.applicationConfig
 	layer := filepath.Join(c.DynamicConfigsDir, "branding", "addon")
 	switch {
-	case c.Addons.DedicatedOwner && c.Addons.Root != "":
+	case c.Addons.DedicatedOwner:
 		layer = filepath.Join(dir, "branding")
 	case c.DynamicConfigsDir == "":
 		return
