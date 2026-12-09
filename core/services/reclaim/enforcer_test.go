@@ -136,6 +136,16 @@ var _ = Describe("Enforcer", func() {
 		})
 	})
 
+	It("counts shared bytes once in the space used", func() {
+		shared := []reclaim.SharedPart{{Key: "w.gguf", Size: 30}}
+		a, b := item("a", 10, 30, false), item("b", 10, 20, false)
+		a.Shared, b.Shared = shared, shared
+		col.items = []reclaim.Item{a, b}
+		rep, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(rep.Used).To(Equal(int64(50))) // 10 + 10 + 30, not 10 + 10 + 60
+	})
+
 	It("plans what the planner plans and deletes nothing", func() {
 		rep, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
 		Expect(err).ToNot(HaveOccurred())

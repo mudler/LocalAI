@@ -126,7 +126,9 @@ Models that are installed through an artifact, such as a Hugging Face repository
 
 ## How a model is deleted
 
-A model is one item. LocalAI deletes it the way an administrator does with **Delete** on the Models page: it unloads the model, removes the weights, the projector files and the YAML, keeps a file that another installed model also uses, updates the model list, and forgets the last-use time. The size of the item is what that delete frees, so a file shared with another model does not count.
+A model is one item. LocalAI deletes it the way an administrator does with **Delete** on the Models page: it unloads the model, removes the weights, the projector files and the YAML, keeps a file that another installed model also names, updates the model list, and forgets the last-use time. The size of the item is what that delete frees, so a file shared with another model does not count.
+
+A file counts as used by another model when that model's YAML names it in any field that points to a file: `parameters.model`, `mmproj`, `draft_model`, `lora_adapter`, `lora_adapters`, `lora_base`, `prompt_cache_path`, the `diffusers` files (`original_config_file`, `clip_model`, `control_net`), the `tts` voice and audio files, `download_files`, the reference audio of a pipeline voice recognition, and the PII term files. Such a file is not part of the size of either model, and it is counted once in the space the category uses.
 
 A symbolic link in a model counts as the link only: its size is the size of the link, not of the file it points to, and a delete removes the link and keeps the target. LocalAI refuses to delete any file whose path, with its links resolved, leaves the models directory. A model whose YAML cannot be read is protected, because LocalAI cannot tell which files it owns. An item that frees no bytes, such as a model with no files on disk, is never deleted.
 

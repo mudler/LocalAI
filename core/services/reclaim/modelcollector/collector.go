@@ -110,9 +110,14 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 		if last.IsZero() {
 			last = c.o.Now()
 		}
+		var shared []reclaim.SharedPart
+		for _, f := range st.Shared {
+			shared = append(shared, reclaim.SharedPart{Key: f.Path, Size: f.Size})
+		}
 		items = append(items, reclaim.Item{
 			ID:       name,
 			Size:     size,
+			Shared:   shared,
 			LastUsed: last,
 			Protected: unreadable || slices.Contains(loaded, name) || pinned[name] ||
 				(c.o.Busy != nil && c.o.Busy(name)),

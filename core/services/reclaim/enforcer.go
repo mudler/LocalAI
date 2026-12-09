@@ -197,8 +197,16 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Repor
 		return Report{}, fmt.Errorf("list %s items: %w", cat, err)
 	}
 	rep := Report{Category: cat, Enabled: st.Enabled, Limits: limits, Incoming: incoming, ItemCount: len(items)}
+	counted := map[string]struct{}{}
 	for _, it := range items {
 		rep.Used += it.Size
+		// A shared part is used space once, however many items hold it.
+		for _, sp := range it.Shared {
+			if _, dup := counted[sp.Key]; !dup {
+				counted[sp.Key] = struct{}{}
+				rep.Used += sp.Size
+			}
+		}
 		if it.Protected {
 			rep.Protected = append(rep.Protected, it)
 		}
@@ -210,7 +218,7 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Repor
 		return Report{}, fmt.Errorf("read disk space of %s: %w", c.DiskPath(), err)
 	}
 	rep.Plan, err = BuildPlan(Input{
-		Items: items, Policy: policy, Limits: limits, Used: -1,
+		Items: items, Policy: policy, Limits: limits, Used: rep.Used,
 		DiskFree: rep.DiskFree, DiskTotal: rep.DiskTotal, Incoming: incoming, Now: e.now(),
 	})
 	if err != nil {

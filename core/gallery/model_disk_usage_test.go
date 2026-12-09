@@ -162,3 +162,53 @@ var _ = Describe("a model with symbolic links", func() {
 		Expect(secret).To(BeARegularFile())
 	})
 })
+
+var _ = Describe("a file that another model names in its configuration", func() {
+	var (
+		modelsPath string
+		state      *system.SystemState
+	)
+
+	write := func(rel, content string) {
+		p := filepath.Join(modelsPath, rel)
+		Expect(os.MkdirAll(filepath.Dir(p), 0o755)).To(Succeed())
+		Expect(os.WriteFile(p, []byte(content), 0o644)).To(Succeed())
+	}
+
+	BeforeEach(func() {
+		modelsPath = GinkgoT().TempDir()
+		var err error
+		state, err = system.GetSystemState(system.WithModelPath(modelsPath))
+		Expect(err).ToNot(HaveOccurred())
+		write("owner.yaml", "name: owner\nparameters:\n  model: w.gguf\n")
+		write("w.gguf", string(make([]byte, 400)))
+	})
+
+	DescribeTable("stays when the owner is deleted",
+		func(user string) {
+			write("user.yaml", "name: user\nparameters:\n  model: other.gguf\n"+user)
+
+			n, err := gallery.ModelDiskUsage(state, "owner")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(n).To(BeZero(), "a shared file is not freed")
+
+			Expect(gallery.DeleteModelFromSystem(state, "owner")).To(Succeed())
+			Expect(filepath.Join(modelsPath, "w.gguf")).To(BeARegularFile())
+			Expect(filepath.Join(modelsPath, "owner.yaml")).NotTo(BeAnExistingFile())
+		},
+		Entry("draft_model", "draft_model: w.gguf\n"),
+		Entry("lora_adapter", "lora_adapter: w.gguf\n"),
+		Entry("lora_adapters", "lora_adapters:\n  - w.gguf\n"),
+		Entry("lora_base", "lora_base: w.gguf\n"),
+		Entry("mmproj", "mmproj: w.gguf\n"),
+		Entry("diffusers control_net", "diffusers:\n  control_net: w.gguf\n"),
+		Entry("diffusers clip_model", "diffusers:\n  clip_model: w.gguf\n"),
+		Entry("download_files", "download_files:\n  - filename: w.gguf\n    uri: https://example.com/w.gguf\n"),
+	)
+
+	It("is freed once no model names it", func() {
+		n, err := gallery.ModelDiskUsage(state, "owner")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(n).To(Equal(int64(400)))
+	})
+})

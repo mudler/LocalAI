@@ -67,6 +67,16 @@ const (
 	ReasonFreeSpace Reason = "free_space"
 )
 
+// SharedPart is bytes that an item holds and that deleting it does not free,
+// because another item holds them too, such as a weight file that two models
+// use.
+type SharedPart struct {
+	// Key identifies the shared bytes. Every item that holds them uses the
+	// same Key, so the category counts them once.
+	Key  string
+	Size int64
+}
+
 // Item is one thing the reclaimer may delete: a whole model, one generated
 // file or one staged file.
 type Item struct {
@@ -80,6 +90,10 @@ type Item struct {
 	// refuses a zero value, because a zero time would look older than any
 	// time to live and delete the item at once.
 	LastUsed time.Time
+	// Shared lists the bytes the item holds but would not free. They are part
+	// of the space the category uses, once for all items that share them, and
+	// they are not part of Size.
+	Shared []SharedPart
 	// Protected items are never in a plan: a model that is loaded or
 	// downloading, a file of a request that is still running.
 	Protected bool

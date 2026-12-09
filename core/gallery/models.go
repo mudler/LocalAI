@@ -980,13 +980,22 @@ func GetLocalModelConfiguration(basePath string, name string) (*ModelConfig, err
 }
 
 func listModelFiles(systemState *system.SystemState, name string) ([]string, error) {
+	files, _, err := listModelFilesAndRefs(systemState, name)
+	return files, err
+}
+
+// listModelFilesAndRefs returns the files that deleting the model removes and
+// the files the model needs: the first plus every file its configuration
+// names, such as a draft model or a LoRA adapter. A file in the second list
+// must stay when another model is deleted.
+func listModelFilesAndRefs(systemState *system.SystemState, name string) (files, refs []string, err error) {
 
 	// VerifyPath joins its argument onto the models path itself, so every
 	// check below passes the relative name: an already-joined absolute path
 	// always lands inside the base and the check would pass anything.
 	configFile := filepath.Join(systemState.Model.ModelsPath, fmt.Sprintf("%s.yaml", name))
 	if err := utils.VerifyPath(fmt.Sprintf("%s.yaml", name), systemState.Model.ModelsPath); err != nil {
-		return nil, fmt.Errorf("failed to verify path %s: %w", configFile, err)
+		return nil, nil, fmt.Errorf("failed to verify path %s: %w", configFile, err)
 	}
 
 	// os.PathSeparator is not allowed in model names. Replace them with "__" to avoid conflicts with file paths.
@@ -994,11 +1003,12 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 
 	galleryFile := filepath.Join(systemState.Model.ModelsPath, galleryFileName(name))
 	if err := utils.VerifyPath(galleryFileName(name), systemState.Model.ModelsPath); err != nil {
-		return nil, fmt.Errorf("failed to verify path %s: %w", galleryFile, err)
+		return nil, nil, fmt.Errorf("failed to verify path %s: %w", galleryFile, err)
 	}
 
 	additionalFiles := []string{}
 	allFiles := []string{}
+	var configured []string
 
 	// Galleryname is the name of the model in this case
 	dat, err := os.ReadFile(configFile)
@@ -1011,8 +1021,9 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 
 		err = yaml.Unmarshal(dat, &modelConfig)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		configured = configFilePaths(modelConfig, systemState.Model.ModelsPath)
 		if modelConfig.Model != "" && len(modelConfig.Artifacts) == 0 {
 			additionalFiles = append(additionalFiles, modelConfig.ModelFileName())
 		}
@@ -1030,7 +1041,7 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 		if galleryconfig.Upgrade != nil {
 			for _, f := range galleryconfig.Upgrade.RetainedFiles {
 				if err := utils.VerifyPath(f, systemState.Model.ModelsPath); err != nil {
-					return allFiles, fmt.Errorf("failed to verify path %s: %w", f, err)
+					return allFiles, nil, fmt.Errorf("failed to verify path %s: %w", f, err)
 				}
 				allFiles = append(allFiles, filepath.Join(systemState.Model.ModelsPath, f))
 			}
@@ -1038,7 +1049,7 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 		for _, f := range galleryconfig.Files {
 			fullPath := filepath.Join(systemState.Model.ModelsPath, f.Filename)
 			if err := utils.VerifyPath(f.Filename, systemState.Model.ModelsPath); err != nil {
-				return allFiles, fmt.Errorf("failed to verify path %s: %w", fullPath, err)
+				return allFiles, nil, fmt.Errorf("failed to verify path %s: %w", fullPath, err)
 			}
 			allFiles = append(allFiles, fullPath)
 		}
@@ -1049,7 +1060,7 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 	for _, f := range additionalFiles {
 		fullPath := filepath.Join(filepath.Join(systemState.Model.ModelsPath, f))
 		if err := utils.VerifyPath(f, systemState.Model.ModelsPath); err != nil {
-			return allFiles, fmt.Errorf("failed to verify path %s: %w", fullPath, err)
+			return allFiles, nil, fmt.Errorf("failed to verify path %s: %w", fullPath, err)
 		}
 		allFiles = append(allFiles, fullPath)
 	}
@@ -1059,7 +1070,7 @@ func listModelFiles(systemState *system.SystemState, name string) ([]string, err
 	// skip duplicates
 	allFiles = utils.Unique(allFiles)
 
-	return allFiles, nil
+	return allFiles, utils.Unique(append(slices.Clone(allFiles), configured...)), nil
 }
 
 // IncompleteDeleteError reports a deletion that removed the model's
@@ -1079,7 +1090,7 @@ func (e *IncompleteDeleteError) Error() string {
 func (e *IncompleteDeleteError) Unwrap() []error { return e.Errs }
 
 // otherModelsFiles returns the files and the pack directories that every
-// installed model other than name declares. A file in this list must stay when
+// installed model other than name declares or names in its configuration. A file in this list must stay when
 // name is deleted.
 func otherModelsFiles(systemState *system.SystemState, name string) (files, packDirs []string, err error) {
 	files = []string{}
@@ -1107,7 +1118,7 @@ func otherModelsFiles(systemState *system.SystemState, name string) (files, pack
 		other = strings.TrimSuffix(other, ".yml")
 
 		xlog.Debug("Checking file", "file", f.Name())
-		list, err := listModelFiles(systemState, other)
+		_, list, err := listModelFilesAndRefs(systemState, other)
 		if err != nil {
 			xlog.Debug("failed to list files for model", "error", err, "model", f.Name())
 			continue

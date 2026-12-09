@@ -199,6 +199,27 @@ var _ = Describe("models collector", func() {
 		Expect(enf.Recent()).To(BeEmpty())
 	})
 
+	It("counts a file that two models share once in the space used", func() {
+		install("a", 100, 0, "")
+		install("b", 100, 0, "")
+		Expect(os.WriteFile(filepath.Join(dir, "shared.gguf"), make([]byte, 500), 0o644)).To(Succeed())
+		for _, n := range []string{"a", "b"} {
+			Expect(os.WriteFile(filepath.Join(dir, n+".yaml"),
+				[]byte("name: "+n+"\nbackend: llama-cpp\nparameters:\n  model: "+n+"/w.gguf\nmmproj: shared.gguf\n"), 0o644)).To(Succeed())
+		}
+		reload()
+		items, err := col.Items(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(byID(items)["a"].Size).To(Equal(int64(100)))
+		enf := reclaim.NewEnforcer(
+			staticSource{reclaim.Settings{Enabled: false, MinFree: "0"}},
+			reclaim.WithDiskStat(func(string) (int64, int64, error) { return 1 << 30, 1 << 40, nil }))
+		enf.Register(col)
+		rep, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(rep.Used).To(Equal(byID(items)["a"].Size + byID(items)["b"].Size + 500))
+	})
+
 	It("takes LastUsed from the tracker and orders by it", func() {
 		install("a", 10, 0, "")
 		install("b", 10, 0, "")

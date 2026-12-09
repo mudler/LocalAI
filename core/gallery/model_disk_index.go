@@ -74,22 +74,25 @@ func ModelDiskIndex(systemState *system.SystemState, extra ...string) (map[strin
 	}
 
 	type held struct {
-		paths []string // files and pack directories
+		paths []string // files and pack directories the model removes
+		refs  []string // paths the model needs: paths plus what its config names
 		err   error
 	}
 	models := make(map[string]held, len(names))
 	owners := map[string]map[string]struct{}{}
 	for _, name := range names {
 		var h held
-		files, err := listModelFiles(systemState, name)
+		files, refs, err := listModelFilesAndRefs(systemState, name)
 		if err != nil {
 			h.err = err
 		} else {
+			packs := strataPackDirs(systemState, name)
 			h.paths = append(h.paths, files...)
-			h.paths = append(h.paths, strataPackDirs(systemState, name)...)
+			h.paths = append(h.paths, packs...)
+			h.refs = append(append(h.refs, refs...), packs...)
 		}
 		models[name] = h
-		for _, p := range h.paths {
+		for _, p := range h.refs {
 			if owners[p] == nil {
 				owners[p] = map[string]struct{}{}
 			}
