@@ -305,6 +305,10 @@ type RoleGrant struct {
 type PairedSender struct {
 	SenderID string    `json:"sender_id"`
 	At       time.Time `json:"at"`
+	// Chat is the one-to-one chat where the code was sent (a code sent in a
+	// group is refused, so it is always a private chat). Empty in a pairing
+	// stored before the host kept it.
+	Chat string `json:"chat,omitempty"`
 }
 
 // Pairing is a pending pairing code of a binding. The store keeps the hash,
@@ -324,6 +328,10 @@ type Sender struct {
 	// that message was ignored (a Reason* code). They are optional: a sender
 	// logged before they existed, or by a store that does not keep them, has none.
 	Chat, ChatName, Reason string
+	// DirectChat is the chat of the last one-to-one message of the sender: the
+	// private chat of that person with the bot. It stays when a later message
+	// comes from a group. Empty until the sender writes directly.
+	DirectChat string
 }
 
 // The codes of the reason a message is ignored.
@@ -335,7 +343,12 @@ const (
 )
 
 // SenderNote is what a message adds to the log entry of its sender.
-type SenderNote struct{ Chat, ChatName, Reason string }
+type SenderNote struct {
+	Chat, ChatName, Reason string
+	// Direct says the message was one-to-one, so Chat is a private chat of the
+	// sender. It sets Sender.DirectChat; a message that is not direct leaves it.
+	Direct bool
+}
 
 // SenderNoter is implemented by the stores that keep where a sender wrote and
 // why a message was ignored. The manager calls it after RecordSender, and a

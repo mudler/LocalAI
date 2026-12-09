@@ -313,6 +313,11 @@ type App struct {
 	// declares contract.DelegatedAgentsFeatureLevel, so a person may delegate
 	// more than one agent to it.
 	SeveralAgents bool `json:"severalAgents,omitempty"`
+	// Delegation is capabilities.delegation of the verified manifest: what the
+	// add-on suggests for the agent that works for it, the roles of its
+	// delegated agents and the purposes of its messages. It is the add-on's
+	// own text, shown to the person; it grants nothing.
+	Delegation *contract.DelegationCapability `json:"delegationSetup,omitempty"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
@@ -514,6 +519,9 @@ func build(s Snapshot, admin bool) App {
 	}
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
+	if d := m.Capabilities.Delegation; d != nil {
+		a.Delegation = d.Clone()
+	}
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
 	}

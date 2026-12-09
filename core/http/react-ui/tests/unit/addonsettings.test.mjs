@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS_VIEW, addonSettingsAddress, legacySectionTarget, paneView } from '../../src/utils/addonSettings.js'
+import { addonHref, addonSettingsAddress, legacyDetailTarget, legacySectionTarget, resolveAddonTab } from '../../src/utils/addonSettings.js'
 import {
   HOST_CONTROL_IDS, NETWORK_POLICY, NETWORK_POLICY_FIELDS, TOOL_PROVIDERS, appsWithControl, controlsOf, hasAddonSettings, hasControl, networkControlRestricted, ownedByControl,
 } from '../../src/addons/hostControls.js'
@@ -13,13 +13,34 @@ import { KIT } from '../../../../../addons/internal/uibuild/kitstub.mjs'
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '../../src')
 
-test('add-on settings: the Settings tab of the details is the one address of an add-on\'s settings', () => {
-  assert.equal(addonSettingsAddress('sandbox'), '/app/addons?detail=sandbox&view=settings')
-  assert.equal(addonSettingsAddress('a b'), '/app/addons?detail=a%20b&view=settings')
-  assert.equal(paneView(new URLSearchParams('detail=web&view=settings'), true), SETTINGS_VIEW)
-  // No Settings tab to show: the overview, whatever the address says.
-  assert.equal(paneView(new URLSearchParams('detail=web&view=settings'), false), 'overview')
-  assert.equal(paneView(new URLSearchParams('detail=web'), true), 'overview')
+test('add-on settings: the Settings tab of the add-on page is the one address of its settings', () => {
+  assert.equal(addonSettingsAddress('sandbox'), '/app/addons/sandbox?tab=settings')
+  assert.equal(addonSettingsAddress('a b', 'network'), '/app/addons/a%20b?tab=settings&section=network')
+  assert.equal(addonHref('notes'), '/app/addons/notes')
+  assert.equal(addonHref('notes', 'setup', { tools: 'a 1' }), '/app/addons/notes?tab=setup&tools=a+1')
+})
+
+test('add-on settings: the old links to the details beside the list open the page', () => {
+  const to = (query, admin = true) => legacyDetailTarget(new URLSearchParams(query), admin)
+  assert.equal(to('detail=web'), '/app/addons/web')
+  assert.equal(to('detail=web&view=settings'), '/app/addons/web?tab=settings')
+  assert.equal(to('detail=web&view=settings&section=network'), '/app/addons/web?tab=settings&section=network')
+  assert.equal(to('detail=web&view=other'), '/app/addons/web')
+  assert.equal(to('manage=web'), '/app/addons/web?tab=updates')
+  // The management link is the administrator's.
+  assert.equal(to('manage=web', false), '')
+  // Not an add-on id: stay on the list, never build a path from it.
+  assert.equal(to('detail=../settings'), '')
+  assert.equal(to('detail=%2F%2Fevil.example'), '')
+  assert.equal(to('tab=browse'), '')
+})
+
+test('add-on settings: a tab this person does not have resolves to one they do', () => {
+  assert.equal(resolveAddonTab('updates', ['overview', 'updates']), 'updates')
+  assert.equal(resolveAddonTab('settings', ['overview', 'setup']), 'setup')
+  assert.equal(resolveAddonTab('settings', ['overview']), 'overview')
+  assert.equal(resolveAddonTab('setup', ['overview']), 'overview')
+  assert.equal(resolveAddonTab('nonsense', ['overview', 'setup']), 'overview')
 })
 
 test('add-on settings: the old anchor of a section at the end of the Settings page finds its add-on', () => {

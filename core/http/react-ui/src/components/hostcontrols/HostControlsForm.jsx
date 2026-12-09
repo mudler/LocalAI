@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { Suspense, useMemo, useState } from 'react'
-import { Callout, LoadError, SkeletonRows } from '../ui'
+import { useTranslation } from 'react-i18next'
+import { Button, Callout, LoadError, SkeletonRows } from '../ui'
 import PendingBar from '../settings/PendingBar'
 import UnsavedChangesGuard from '../UnsavedChangesGuard'
 import { pendingChanges, payloadFor, runChecks, visibleChanges } from '../../utils/settingsPending'
@@ -26,7 +27,8 @@ function forProvider(policy, provider) {
   return { ...policy, [DESTINATION_GRANTS]: provider && Object.hasOwn(grants, provider) ? grants[provider] : '' }
 }
 
-export default function HostControlsForm({ app, client = ownerClient }) {
+export default function HostControlsForm({ app, client = ownerClient, extraDirty = false }) {
+  const { t } = useTranslation('addons')
   const ids = controlsOf(app)
   const owner = useHostSettings(client, app?.id)
   const { draft, snapshot, error, busy: saving } = owner
@@ -46,16 +48,15 @@ export default function HostControlsForm({ app, client = ownerClient }) {
   const pending = new Set(visible.map(c => c.field.key))
   const dirty = visible.length > 0
   if (!ids.length) return null
-  if (!settings) return error ? <LoadError title="Owner settings unavailable" error={error} onRetry={owner.reload} /> : <SkeletonRows rows={3} />
+  if (!settings) return error ? <LoadError title={t('ownerPolicy.unavailable')} error={error} onRetry={owner.reload} /> : <SkeletonRows rows={3} />
   const blocked = error || saving
   return (
     <div className="ao-host-controls" data-testid="addon-host-controls">
-      <UnsavedChangesGuard when={dirty} />
-      <p className="st-note">Owner policy · revision {snapshot.revision}</p>
+      <UnsavedChangesGuard when={dirty || extraDirty} />
       {error && <Callout tone="error" testId="addon-host-controls-error">
-        {error.kind === 'revision_conflict' ? 'Owner policy changed. Reload and rebase your edits, then review before applying.' : `Owner settings unavailable or write uncertain: ${error.message}. Save is disabled until reconciliation.`}
-        <button type="button" className="dk-btn dk-btn--secondary" onClick={owner.reload} disabled={saving}>Reload and rebase edits</button>
-        {owner.uncertain && <button type="button" className="dk-btn dk-btn--secondary" onClick={() => owner.save({})} disabled={saving}>Retry same operation</button>}
+        {error.kind === 'revision_conflict' ? t('ownerPolicy.conflict') : `${t(owner.uncertain ? 'ownerPolicy.uncertain' : 'ownerPolicy.unavailable')} ${error.message}`}{' '}
+        <Button size="sm" onClick={owner.reload} disabled={saving}>{t('ownerPolicy.reload')}</Button>{' '}
+        {owner.uncertain && <Button size="sm" onClick={() => owner.save({})} disabled={saving}>{t('ownerPolicy.retry')}</Button>}
       </Callout>}
       <fieldset disabled={saving || owner.uncertain}>
         {ids.map(id => {
@@ -63,7 +64,7 @@ export default function HostControlsForm({ app, client = ownerClient }) {
           return Block ? <Suspense key={id} fallback={<SkeletonRows rows={2} />}><Block app={app} settings={settings} initial={initial} onChange={edit} pending={pending} /></Suspense> : null
         })}
       </fieldset>
-      {dirty && <PendingBar changes={visible} checks={blocked ? [...checks, { level: 'error', text: 'Reconcile with the owner before saving.' }] : checks}
+      {dirty && <PendingBar changes={visible} checks={blocked ? [...checks, { level: 'error', text: t('ownerPolicy.reconcile') }] : checks}
         saving={saving} showDiff={showDiff} onToggleDiff={() => setShowDiff(v => !v)}
         onApply={() => {
           const patch = payloadFor(changes, settings)

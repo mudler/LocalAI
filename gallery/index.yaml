@@ -7645,7 +7645,7 @@
     - deepseek
   files:
     - filename: ds4flash.gguf
-      sha256: 1839b478e1f2c5cc913cfa34b8da31c79abaf3bba6b4428aa9dc6934f6497124
+      sha256: ab2d77802f780cc7f29624ba8b741b5af0ea029826593cd6e703060064a36aa8
       uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
   overrides:
     backend: ds4
@@ -69471,7 +69471,7 @@
     - gguf
   files:
     - filename: qwen3-asr-0.6b-q4_k.gguf
-      sha256: f63771c02dfa486d9399d41ab6ab8cd2d8ca24e077cd32130ea1f67f4fd8dade
+      sha256: 968e5695eaa8a6cafa2da1e080869072fdba8f3509c4b8dc1f489d519629bc91
       uri: huggingface://cstr/qwen3-asr-0.6b-GGUF/qwen3-asr-0.6b-q4_k.gguf
   overrides:
     backend: crispasr
@@ -69494,7 +69494,7 @@
     - gguf
   files:
     - filename: qwen3-asr-1.7b-q4_k.gguf
-      sha256: ec197cef7ccc589fdcae1becc3f4a3de119d0a41e790b898b519b1a048dad8d4
+      sha256: c63ddb13133829495c8317f5135b2b3a81dd5e4c5f9e3691f5e18c1b87ed8626
       uri: huggingface://cstr/qwen3-asr-1.7b-GGUF/qwen3-asr-1.7b-q4_k.gguf
   overrides:
     backend: crispasr

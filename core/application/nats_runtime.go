@@ -250,7 +250,8 @@ func (rt *natsRuntime) peerReplies(local *tunnel.Replies) (messaging.ProcessRepl
 		Peers: rt.peerPool,
 		Local: local,
 		Queues: map[string]carrier.QueueMembers{
-			messaging.SubjectChatStart: chatWorkerInstances(rt.registry, rt.liveInstances),
+			messaging.SubjectChatStart:   chatWorkerInstances(rt.registry, rt.liveInstances),
+			messaging.SubjectAddonHostOp: addonHostOpInstances(rt.registry, rt.liveInstances, rt.instanceID),
 		},
 	})
 }

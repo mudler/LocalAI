@@ -759,6 +759,51 @@ static nlohmann::json prefill_budget_report;
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
 
+// Whether the model runs on NVIDIA Thor: every GPU the CUDA patch report
+// lists (patches/0090) is compute capability 11.0, and every GPU device
+// shares the memory of the CPU (ggml device type IGPU), the test of the Thor
+// switches of the CUDA patches. ggml-cuda keeps the report's "integrated"
+// false, so the device type is the test. False without the report (other
+// backends, a tree without the patch).
+static bool localai_on_thor() {
+    static const bool thor = [] {
+        // A GGML_BACKEND_DL build registers no backend before model load.
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        bool igpu = false;
+        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+            const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
+                return false;
+            }
+            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+        }
+        if (!igpu) {
+            return false;
+        }
+        for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+            using report_fn = const char * (*)(void);
+            auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_patch_report");
+            if (fn == nullptr || fn() == nullptr) {
+                continue;
+            }
+            const nlohmann::json r = nlohmann::json::parse(fn(), nullptr, false);
+            if (r.is_discarded() || !r.contains("devices") || !r["devices"].is_array() || r["devices"].empty()) {
+                return false;
+            }
+            for (const auto & d : r["devices"]) {
+                if (!d.is_object() || d.value("arch", std::string()) != "sm_110") {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }();
+    return thor;
+}
+
 static void params_parse(server_context& /*ctx_server*/, const backend::ModelOptions* request,
                                 common_params & params) {
 
@@ -2506,8 +2551,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     break;
             }
         }
+        bool draft_simple_only = !params.speculative.types.empty();
+        for (const auto t : params.speculative.types) {
+            draft_simple_only = draft_simple_only && t == COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE;
+        }
+        // Asked only for a draft model on a GPU, so other loads do not query the device here.
+        const bool thor = draft_simple_only && request->ngpulayers() != 0 && localai_on_thor();
+        const bool device_fixed = serving_policy::device_fixed_draft(thor, draft_simple_only, drafters);
         const auto mode = serving_policy::resolve_spec_mode(spec_mode_opt, spec_adaptive, spec_mode_flag,
-                                                            LOCALAI_HAS_SPEC_AUTO != 0, drafters);
+                                                            LOCALAI_HAS_SPEC_AUTO != 0, drafters, device_fixed);
         params.spec_adaptive = mode == serving_policy::spec_mode::adaptive;
 #if LOCALAI_HAS_SPEC_AUTO
         params.spec_auto = mode == serving_policy::spec_mode::automatic;
@@ -2545,7 +2597,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         draft_mode_report = nullptr;
         if (!drafters.empty()) {
             SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
-                    by_default ? " (default; set spec_mode to auto, adaptive, fixed or off)" : "",
+                    !by_default ? "" : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
+                                                    : " (default; set spec_mode to auto, adaptive, fixed or off)",
                     params.speculative.draft.n_max);
             // spec_mode, who set it, the drafters and the longest draft
             // (n_max_set_by "auto" when automatic mode chose it).

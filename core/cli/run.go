@@ -1216,6 +1216,11 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if err := app.StartChatWorker(); err != nil {
 		return err
 	}
+	// A process that runs chats takes the host operations that a dedicated
+	// add-on owner hands over (agent runs, conversations, model calls).
+	if err := app.ServeAddonHostOps(); err != nil {
+		return err
+	}
 
 	serve := httpServe(appHTTP, listenAddress, tlsMaterial, activatedListener)
 	if activatedListener != nil {

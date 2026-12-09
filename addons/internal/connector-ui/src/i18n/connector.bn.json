@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "আপনি সংরক্ষণ করলে পরিবর্তনগুলি কার্যকর হয়। সংরক্ষিত টোকেন আর কখনও দেখানো হয় না।",
   "conn.sheet.connection": "সংযোগ",
   "conn.sheet.who": "কে এর সাথে কথা বলতে পারে",
+  "conn.sheet.notify": "বিজ্ঞপ্তি",
   "conn.sheet.may": "এটি কী করতে পারে",
   "conn.sheet.replies": "উত্তর, ফাইল এবং স্থানসমূহ",
   "conn.sheet.check": "দেখো এটা কী করবে।",

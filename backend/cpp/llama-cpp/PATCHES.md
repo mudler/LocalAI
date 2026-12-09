@@ -59,13 +59,14 @@ description. `patch` ignores all of it.
 | `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
 | `0084-moe-stream-prompt-prefetch.patch` | MoE streaming engine, read-ahead: while a layer computes a prompt ubatch, `src/localai-moe-stream.cpp` reads experts of the next layer into one slot per expert tensor kind (the ones that layer read most, as many as the disk reads in the measured compute time, 384 MiB in all); the copy callback of the next layer copies the experts the slot holds and reads the others. fit_stream (0083) takes the slots out of the device tier. Same bytes, same result. Auto by default: on when the timing pays and the tier has room. `LLAMA_LOCALAI_MOE_PREFETCH=0`, or the model option `localai_moe_prefetch:false`, reads on demand as before; `LLAMA_LOCALAI_MOE_PREFETCH=1` (`localai_moe_prefetch:true`) reads ahead without the timing rule. Rules below. |
 | `0085-warmup-prompt-batch.patch` | After the two-token warmup of `common_init_from_params`, one decode of up to 128 tokens, so the first prompt does not pay the one-time setup of a prompt batch. Skipped with an encoder, a MoE cache, streamed weights or no GPU offload. No switch of its own: the model option `warmup:false` turns the whole warmup off. Costs load time, see "Rules for 0085" below. |
-| `0086-engram-fit.patch` | Compare the requested per-layer embedding placement with the upstream lazy CPU mapping before the general fit. Uses the 0061 host budget and `common_fit_measure`. Skipped when memory fitting is off; the no-allocation loader reports marked tensors. |
+| `0086-engram-fit.patch` | Compare the requested per-layer embedding placement with the upstream lazy CPU mapping before the general fit. Uses the 0061 host budget and `common_fit_measure`. Skipped when memory fitting is off; the no-allocation loader reports marked tensors. The estimate counts a draft model or MTP context next to the target (`engram_fit::measure_extra`, as `common_fit_params` does with `extra`), and ignores the mmap capability of the device: the table is in a CPU buffer, and with `lazy_mode: on` the loader maps it from the file even where upstream AUTO turns mmap and lazy off (an integrated GPU, #28160, #31943). A device shares the RAM by `localai_device_shares_ram()` (0088). The logic is in `engram_placement.h`, no patch changed. |
 | `0087-moe-stream-direct-auto.patch` | MoE streaming engine, read mode: in `auto`, the prompt reader of 0082 reads a streamed model through the page cache when the free memory holds it, and uses direct I/O only when it does not. At the first read of each model file it takes MemAvailable (capped by the room under a cgroup v2 memory limit) and reads through the page cache when that is at least the file, plus the files it already reads that way, plus 4 GiB. Otherwise, or when the free memory is not known (macOS), it uses direct I/O as before. The memory budget of the fit does not change. A warning line gives the choice and the reason. `LLAMA_LOCALAI_MOE_STREAM_DIRECT=on` or `off` forces it. Same bytes, same result. Rules below. |
 | `0088-igpu-own-memory.patch` | fit_stream (0061, 0083): an integrated GPU counts as unified memory (its weights charged to the RAM, the device tier capped by the RAM) only when it shares the system RAM, decided by `igpu_shares_system_ram()` in `moe_stream_policy.h` (the device's reported memory against `MemTotal`). An integrated GPU with a large BIOS carve-out is handled like a discrete GPU: a model that fits the device is not streamed, `fit_stream: off` does not refuse it. The devices of the fit are built as `llama_model_load` does (an integrated GPU only when no discrete GPU exists). No switch. Rules below. |
 | `0089-moe-stream-ubatch-first.patch` | MoE streaming fit, prompt ubatch: when the device tier and the compute buffer of the 4096-token prompt ubatch do not fit, `fit_stream` lets the device tier give up to 1 GiB of the tier the fit reserved (never less than one token's experts per layer) before it halves the ubatch. `auto` (default) turns it on for Metal on Apple silicon only. `LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST=on` or `off` forces it. The fit line says when it is on and gives the floor. Rule in `moe_stream_policy.h` (`ubatch_first_on`, `ubatch_tier_floor`, `shrink_for_over`), unit tested. Rules below. |
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 | `0091-moe-cache-preload.patch` | MoE cache, fill at load: at the end of the warmup of `common_init_from_params`, with a MoE cache on, one batch of 512 tokens runs with usage counting on. The copy callback counts the experts each layer selects and, once a layer's experts are on the device for the batch, copies the most used ones (the slots of the group divided by its layers) into the cache, device to device. The fill reads nothing more from the model file. Same output. On by default when a MoE cache is on; no effect without one. `LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0`, or the model option `localai_moe_cache_preload:false`, leaves the cache empty at load as before. Rules below. |
 | `0092-cuda-mmq-fused-gate-up-iq.patch` | CUDA, MoE with IQ2 or IQ3 experts: the gate and up matmuls and the GLU of a layer run as one fused MMQ kernel for IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS and IQ3_S, as upstream does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4. The five tile loaders take their rows through `ggml_cuda_mmq_x_row`, and `ggml_cuda_mmq_fusion_supported` lists the types. One expert sort and one activation quantization instead of two, and no GLU kernel. On GB10, Qwen3.8 Flash-Next IQ3_XXS read 3.9K and 5.8K token prompts 2.5% to 2.8% faster at ubatch 2048 and 4.0% to 4.8% at 4096; decode and streamed prompts did not change. The sum of each output is made in one block, so the last digits can differ from the unfused path. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_MMQ_FUSED_IQ=0`, or the model option `localai_mmq_fused_iq:false`, runs the upstream path. Drop it when the pin fuses these types. Rules below. |
+| `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
 
 ## Runtime switches
 
@@ -2831,6 +2832,97 @@ prompt processing in the server. Pass 2 sends new prompts to the same server.
   against 0.68 s with 512 in the same job (n=3). So 512 is the default.
 - A slow preload of 1024 tokens in batches of 32 (an earlier experiment)
   reached 0.54 s for the first short prompt but cost 12.8 s of load time.
+
+## Rules for 0094 (sparse flash attention decode for a q4_0 K/V cache)
+
+Backport of ggml-org/llama.cpp#34075 (open), by nvmmonkey. #33682 (in the
+pin) gave the sparse flash attention decode of the qwen4exp layers a q8_0 row
+converter: the layer sets `n_kv_max`, the kernel converts only the listed
+rows of the K/V cache to f16 and runs the MMA kernel. A q4_0 cache had no
+converter and fell back to the dense vec kernel, which reads every cell, so
+q4_0 decode at a long context was far slower than q8_0. 0094 adds the q4_0
+converter (a generic rows variant of `dequantize_block`, with the full
+conversion when the list covers about as much as the cache).
+
+### What it does
+
+- `convert.cu`: the converter and one line in `ggml_get_to_fp16_rows_cuda`.
+  `localai-fa-q4-0-rows.cuh` holds the switch. `localai-patch-report.cu`
+  (0090) has a row for it: on or off for an NVIDIA device, not used elsewhere.
+- Only a q4_0 K/V cache that goes through the sparse path is affected: the
+  prompt path and every other cache type are unchanged.
+
+### Variables
+
+`LLAMA_LOCALAI_FA_Q4_0_ROWS` (`0` turns it off) is the switch, set by the
+model option `localai_fa_q4_0_rows`. On by default.
+
+### Measurements (GB10, our runs)
+
+Qwen3.8 Flash-Next IQ3_XXS, `llama-server` at the pin with the series,
+`-ctk q4_0 -ctv q4_0 -fa on -c 73728`, greedy (temperature 0, seed 1), one
+stream, three alternating runs per setting (a new server each), median.
+Decode is tokens per second after the first token; the generated text has
+192 tokens (256 for the 6K prompt). Time to first token did not change in any
+cell (31.6 s at 32K and 63.2 s to 63.5 s at 64K, both settings).
+
+| Prompt | off (tok/s) | on (tok/s) | on/off | runs, off | runs, on |
+|---|---|---|---|---|---|
+| 36 tokens | 28.0 | 28.1 | 1.00 | | |
+| 5.8K tokens | 27.15 | 27.61 | 1.02 | 27.0 to 27.4 | 27.6 to 27.7 |
+| 32K tokens | 24.46 | 26.91 | 1.10 | 24.3 to 24.5 | 26.9 to 27.0 |
+| 62K tokens | 21.82 | 26.35 | 1.21 | 21.7 to 21.9 | 26.3 to 26.6 |
+
+The decode rate with the switch on falls much less with the context (28.1 to
+26.4 tok/s from a short to a 62K prompt, against 28.0 to 21.8 off).
+
+### Exactness
+
+- `test-backend-ops -o FLASH_ATTN_EXT`, GB10 (CUDA0), with the patch on: the
+  `n_kv_max` cases 54 of 54 and the q4_0 K/V cases 10 of 10 pass against the
+  CPU result.
+- Greedy text, switch off against on, same prompt, same server settings: the
+  36-token prompt is byte-identical in 3 of 3 runs, the 5.8K prompt in 1 of 3
+  (the others diverge after 90 and 157 characters), the 32K and 62K prompts
+  diverge in 6 of 6 runs, after 105 to 340 characters (about 20 to 70 tokens).
+  The two kernels sum in a different order and read K differently (the
+  dense one on the quantized cache, the sparse one on the f16 copy), so near
+  ties flip. Quality against an f16 K/V cache (same
+  model, `-fa on`): teacher-forced on the 64 tokens the dense q4_0 kernel
+  generated, top-20 logprobs of each next token at 5.8K, 31K and 59K prompt
+  tokens. Mean absolute difference of the logprob of the forced token to the
+  f16 run, dense q4_0 (switch off) against sparse q4_0 (switch on): 0.044
+  against 0.042 at 5.8K, 0.031 against 0.031 at 31K, 0.025 against 0.032 at
+  59K; over the 192 tokens 0.0332 against 0.0352, a difference of +0.0019
+  with a standard error of 0.0020. The largest difference is 0.94 against
+  0.90 (the same token). The top candidate of the f16 run is also the top
+  candidate in 188 of 192 positions for the dense and 188 of 192 for the
+  sparse kernel. The sparse kernel is not farther from f16 than the dense
+  one beyond noise (59K alone: +0.0075 with a standard error of 0.0038); the
+  divergence of the greedy text is a different summation order of a q4_0
+  cache, not a loss of quality. The pull request reports the same perplexity
+  and KL divergence as master for the prompt path.
+- Set the switch to `false` when the same words as the dense kernel matter
+  more than the decode speed at a long context.
+
+### Not measured
+
+Thor and other GPUs, HIP, a q4_0 cache with a model that has no sparse layer
+(it does not reach the converter), and the pull request's own RTX 3090 table.
+
+Drop it when the pin contains #34075.
+
+## Measured and not carried (small upstream pull requests, December 2026)
+
+GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
+median. Same binary, the pull request's path on and off.
+
+| Pull request | What it does | Result | Why not |
+|---|---|---|---|
+| ggml-org/llama.cpp#34074 | skips the mmap prefetch when the model is larger than host RAM | cold load 81.2 s with and without; decode and first token unchanged | acts only on a model larger than RAM with no lazily read tensor; Flash-Next has a lazy per-layer shard. The author's 200 GB case was not measured |
+| ggml-org/llama.cpp#33976 | qwen4exp: a RAM cache of the hot per-layer embedding rows and an F32 upload | with the shard lazily read (31 GiB budget, cache active): decode 26.7 to 26.9, 29.8 to 29.8, 25.9 to 26.0 tok/s in pass 1, 28.9 to 28.8, 30.1 to 30.4, 26.1 to 26.4 in pass 2; first token within 2%; text identical in 21 of 21 | gain under 2% (about 1% at most); in the default fit the table is in device memory and the path does not run |
+| ggml-org/llama.cpp#34046 | qwen35 and qwen35moe: crop the output rows before `wo` of the last layer | Qwen3.8-27B Q4_K_M, prompt 4096 at ubatch 2048: 1024 to 1027 tok/s (+0.4%); prompt 512: +0.2% | one layer of the model; under the 2% bar. Exactness of the text was not checked |
+| ggml-org/llama.cpp#33856 | ngram-mod stores a check value and returns nothing for a slot of another n-gram | read only, not run | drafts only, the target verifies, so output is unchanged; the author's own table shows about one point fewer useful draft tokens, twice the table memory and slower table calls |
 
 ## Rules for 0002
 

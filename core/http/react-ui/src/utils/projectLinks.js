@@ -52,7 +52,7 @@ export function connectTarget(item, agents) {
 // the gallery entry of the add-on (or the kind id when nothing is known).
 export function connectionHref(kinds, connection) {
   const k = (Array.isArray(kinds) ? kinds : []).find((x) => x.kind === connection.kind)
-  if (!k) return `/app/addons?detail=${encodeURIComponent(connection.kind)}`
+  if (!k) return `/app/addons/${encodeURIComponent(connection.kind)}`
   const href = kindPageHref(k)
   return `${href}${href.includes('?') ? '&' : '?'}binding=${encodeURIComponent(connection.id)}`
 }

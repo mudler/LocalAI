@@ -151,11 +151,11 @@ func (r *runner) Tools(context.Context, string, string, string) ([]contract.Dele
 	return []contract.DelegationTool{{Name: "web_search", Source: "host", ReadOnly: true}}, nil
 }
 
-func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
+func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool, error) {
 	if r.gone.Load() || agentID != "ag1" {
-		return "", false
+		return "", false, nil
 	}
-	return "Researcher", true
+	return "Researcher", true, nil
 }
 
 // chatsFake stands for the host's chats: one web conversation of alice, in
@@ -278,8 +278,10 @@ var _ = Describe("an add-on acting for a person with no request in progress", fu
 			Principal: func(a contract.Actor) string { return a.UserID },
 			Inbox:     inbox,
 			MayUse:    func(context.Context, string, string) error { return nil },
+			// What the host reads from the installed manifest: its title, and
+			// the purposes and roles it declares.
 			Addon: func(context.Context, string) (hostops.AddonFacts, bool, error) {
-				return hostops.AddonFacts{Name: "Reference"}, true, nil
+				return hostops.AddonFacts{Name: "Reference", Purposes: []string{"questions", "results"}, Roles: []string{"worker", "checker"}}, true, nil
 			},
 			Allowed: func(_ context.Context, owner, _ string) bool { return owner == alice || owner == bob },
 			Binding: func(_ context.Context, id string) (hostops.NotifyBinding, error) {

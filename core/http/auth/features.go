@@ -283,6 +283,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/chats/connectors/:id/test", FeatureConnectors},
 	{"GET", "/api/chats/connectors/:id/senders", FeatureConnectors},
 	{"POST", "/api/chats/connectors/:id/senders/:sender/allow", FeatureConnectors},
+	{"GET", "/api/chats/connectors/:id/notify", FeatureConnectors},
+	{"PUT", "/api/chats/connectors/:id/notify", FeatureConnectors},
 	{"GET", "/api/chats/connectors/:id/access", FeatureConnectors},
 	{"POST", "/api/chats/connectors/:id/access/preview", FeatureConnectors},
 	{"POST", "/api/chats/connectors/:id/pairing", FeatureConnectors},

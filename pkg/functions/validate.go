@@ -2,7 +2,9 @@ package functions
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -122,95 +124,268 @@ func ValidateFuncCall(call FuncCallResults, declared Functions) error {
 // When a grammar did constrain the output, checking again is harmless.
 // Validation is also skipped when it is turned off or the request declared
 // no tools to check against.
+//
+// A call that fails the check is not rewritten: a call to a declared tool is
+// still returned to the client (see SplitFuncCalls), a call to an
+// undeclared tool is dropped.
 func ValidatesToolCalls(grammar string, cfg FunctionsConfig, declared Functions) bool {
 	return grammar == "" && !cfg.DisableToolCallValidation && len(declared) > 0
 }
 
-// SplitFuncCalls separates the calls that fit the declared functions from
-// the ones that do not, logging why each one was dropped. Calls named
-// noAction (the "just answer" sentinel) always count as valid: they are
-// never sent as tool calls.
+// SplitFuncCalls sorts the calls of a response into the ones to return to
+// the client and the ones to drop, logging why for every call that does not
+// fit the declared functions.
 //
-// Calls for which serverSide (may be nil) reports true are kept unchecked.
-// LocalAI runs those tools itself (MCP and add-on tools): the executor
-// refuses bad arguments and hands the error back to the model, which can
-// then try again, where dropping the call would end the turn.
-func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (valid, dropped []FuncCallResults) {
-	valid = make([]FuncCallResults, 0, len(calls))
+// A call to a declared tool is always returned, even when its arguments do
+// not fit the schema (not a JSON object, an unknown or a missing argument):
+// the client runs the tool, refuses the call and hands the error back to the
+// model, which can then try again. The reason is logged. A call to a tool
+// the request did not declare cannot be run by any client; it is dropped
+// and logged (see UnavailableToolText for the reply that takes its place).
+//
+// Calls named noAction (the "just answer" sentinel) are never checked: they
+// are never sent as tool calls. Calls for which serverSide (may be nil)
+// reports true are never checked either: LocalAI runs those tools itself
+// (MCP and add-on tools), and the executor does the same refusal.
+func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (forward, dropped []FuncCallResults) {
+	return SplitFuncCallsFor(DropContext{}, calls, declared, noAction, serverSide)
+}
+
+// SplitFuncCallsFor is SplitFuncCalls with the facts about the response that
+// the log line carries (see DropContext).
+func SplitFuncCallsFor(dc DropContext, calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (forward, dropped []FuncCallResults) {
+	forward = make([]FuncCallResults, 0, len(calls))
 	for _, c := range calls {
 		if noAction != "" && c.Name == noAction {
-			valid = append(valid, c)
+			forward = append(forward, c)
 			continue
 		}
 		if serverSide != nil && serverSide(c.Name) {
-			valid = append(valid, c)
+			forward = append(forward, c)
 			continue
 		}
-		if err := ValidateFuncCall(c, declared); err != nil {
-			LogDroppedFuncCall(err)
+		err := ValidateFuncCall(c, declared)
+		if err == nil {
+			forward = append(forward, c)
+			continue
+		}
+		if !declaredName(c.Name, declared) {
+			LogDroppedFuncCall(c, err, dc)
 			dropped = append(dropped, c)
 			continue
 		}
-		valid = append(valid, c)
+		LogForwardedFuncCall(c, err, dc)
+		forward = append(forward, c)
 	}
-	return valid, dropped
+	return forward, dropped
 }
 
-// FilterValidFuncCalls returns the calls SplitFuncCalls keeps. With no
-// declared functions there is nothing to check against, and calls are
-// returned unchanged.
-func FilterValidFuncCalls(calls []FuncCallResults, declared Functions, noAction string) []FuncCallResults {
-	if len(declared) == 0 || len(calls) == 0 {
-		return calls
+func declaredName(name string, declared Functions) bool {
+	for _, f := range declared {
+		if f.Name == name {
+			return true
+		}
 	}
-	valid, _ := SplitFuncCalls(calls, declared, noAction, nil)
-	return valid
+	return false
 }
 
-// DroppedCallsText renders dropped calls the way a model writes a JSON tool
-// call, one per line, for a response that answers with the model's text
-// instead of the calls. It is needed when the calls came from llama.cpp's
-// autoparser: the text they were parsed from is not in the response.
-func DroppedCallsText(dropped []FuncCallResults) string {
-	lines := make([]string, 0, len(dropped))
+// UnavailableToolText is the reply for a response whose only tool calls were
+// dropped because they named tools the request did not declare, and which
+// holds no other text: one plain sentence naming the tools.
+func UnavailableToolText(dropped []FuncCallResults) string {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(dropped))
 	for _, c := range dropped {
-		args := json.RawMessage(strings.TrimSpace(c.Arguments))
-		if len(args) == 0 || !json.Valid(args) {
-			b, _ := json.Marshal(c.Arguments)
-			args = b
+		n := c.Name
+		if len(n) > maxLoggedNameLen {
+			n = n[:maxLoggedNameLen] + "..."
 		}
-		b, err := json.Marshal(struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		}{c.Name, args})
-		if err != nil {
-			continue
+		if n == "" {
+			n = "(unnamed)"
 		}
-		lines = append(lines, string(b))
+		if !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
 	}
-	return strings.Join(lines, "\n")
+	if len(names) == 0 {
+		return ""
+	}
+	if len(names) == 1 {
+		return fmt.Sprintf("I tried to use a tool that is not available (%s). Please try again.", names[0])
+	}
+	return fmt.Sprintf("I tried to use tools that are not available (%s). Please try again.", strings.Join(names, ", "))
 }
 
-// AnswerText is the text a response carries when every tool call was
-// dropped: content already known to the caller, followed by the dropped
-// calls rendered as text when they came from the autoparser (fromDeltas),
-// whose source text is not in the response. For calls parsed from text,
-// content is returned unchanged: that text already holds them.
-func AnswerText(content string, dropped []FuncCallResults, fromDeltas bool) string {
-	if !fromDeltas || len(dropped) == 0 {
-		return content
+// Where a dropped tool call came from, for DropContext.Source.
+const (
+	DropSourceAutoparser = "autoparser" // llama.cpp's parser (ChatDeltas)
+	DropSourceText       = "text"       // Go-side parsing of the model's text
+)
+
+// How generation ended, for DropContext.Ended. A cancel and a natural stop
+// cannot be told apart from the token count, so they share one value.
+const (
+	DropEndedMaxTokens    = "max_tokens"
+	DropEndedStopOrCancel = "stop_or_cancel"
+)
+
+// DropContext holds what the call site knows about the response a dropped
+// tool call came from. Every field is optional and the log line leaves out
+// the empty ones.
+type DropContext struct {
+	Model  string // the model name
+	Source string // DropSourceAutoparser or DropSourceText
+	Ended  string // DropEndedMaxTokens or DropEndedStopOrCancel
+}
+
+// DropEnded tells how generation ended from the completion token count and
+// the max_tokens setting (nil or <= 0 means no limit): DropEndedMaxTokens when
+// the count reached the limit, DropEndedStopOrCancel when it did not, and ""
+// when the count is unknown.
+func DropEnded(completion int, maxTokens *int) string {
+	switch {
+	case completion <= 0:
+		return ""
+	case maxTokens != nil && *maxTokens > 0 && completion >= *maxTokens:
+		return DropEndedMaxTokens
+	default:
+		return DropEndedStopOrCancel
 	}
-	calls := DroppedCallsText(dropped)
-	if strings.TrimSpace(content) == "" {
-		return calls
+}
+
+// maxLoggedNames bounds the argument names a drop log line lists, and
+// maxLoggedNameLen the length of each. The names are what the model wrote.
+const (
+	maxLoggedNames   = 10
+	maxLoggedNameLen = 64
+)
+
+var invalidCharRe = regexp.MustCompile(`^invalid character .+? (looking for .*|after .*|in .*)$`)
+
+// argumentsFacts describes tool call arguments without quoting them: the byte
+// length, the top-level JSON kind ("empty", "object", "string", "array",
+// "number", "bool", "null", or "invalid" when they do not parse), and for
+// invalid ones the parse error with its byte offset and the class of the
+// first byte. The decoder's own message quotes the offending character, so it
+// is rewritten without it.
+func argumentsFacts(arguments string) (length int, kind, parseErr, first string) {
+	length = len(arguments)
+	s := strings.TrimSpace(arguments)
+	if s == "" {
+		return length, "empty", "", ""
 	}
-	return strings.TrimRight(content, "\n") + "\n" + calls
+	var v any
+	err := json.Unmarshal([]byte(s), &v)
+	if err == nil {
+		switch v.(type) {
+		case map[string]any:
+			kind = "object"
+		case []any:
+			kind = "array"
+		case string:
+			kind = "string"
+		case float64:
+			kind = "number"
+		case bool:
+			kind = "bool"
+		default:
+			kind = "null"
+		}
+		return length, kind, "", ""
+	}
+	kind = "invalid"
+	switch c := s[0]; {
+	case c == '{':
+		first = "brace"
+	case c == '[':
+		first = "bracket"
+	case c == '"':
+		first = "quote"
+	case c == '<':
+		first = "angle"
+	case c >= '0' && c <= '9' || c == '-':
+		first = "digit"
+	case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
+		first = "letter"
+	default:
+		first = "other"
+	}
+	var syn *json.SyntaxError
+	if errors.As(err, &syn) {
+		msg := syn.Error()
+		if m := invalidCharRe.FindStringSubmatch(msg); m != nil {
+			msg = "invalid character " + m[1]
+		}
+		return length, kind, fmt.Sprintf("%s (at byte %d of %d)", msg, syn.Offset, len(s)), first
+	}
+	return length, kind, "not a JSON document", first
+}
+
+func boundedNames(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	out := make([]string, 0, maxLoggedNames+1)
+	for i, n := range names {
+		if i == maxLoggedNames {
+			out = append(out, fmt.Sprintf("(+%d more)", len(names)-i))
+			break
+		}
+		if len(n) > maxLoggedNameLen {
+			n = n[:maxLoggedNameLen] + "..."
+		}
+		out = append(out, n)
+	}
+	return strings.Join(out, ",")
+}
+
+// droppedCallAttrs builds the key-value pairs of the drop log line. It holds
+// facts about the call and never an argument value, since arguments can hold
+// the contents of the user's files.
+func droppedCallAttrs(call FuncCallResults, err error, dc DropContext) []any {
+	attrs := []any{"error", err}
+	if dc.Model != "" {
+		attrs = append(attrs, "model", dc.Model)
+	}
+	if dc.Source != "" {
+		attrs = append(attrs, "source", dc.Source)
+	}
+	if dc.Ended != "" {
+		attrs = append(attrs, "ended", dc.Ended)
+	}
+	length, kind, parseErr, first := argumentsFacts(call.Arguments)
+	attrs = append(attrs, "arguments_bytes", length, "arguments_kind", kind)
+	if parseErr != "" {
+		attrs = append(attrs, "arguments_parse_error", parseErr)
+	}
+	if first != "" {
+		attrs = append(attrs, "arguments_first_byte", first)
+	}
+	var m ToolCallMismatch
+	if errors.As(err, &m) {
+		if s := boundedNames(m.Unknown); s != "" {
+			attrs = append(attrs, "unknown_arguments", s)
+		}
+		if s := boundedNames(m.Missing); s != "" {
+			attrs = append(attrs, "missing_arguments", s)
+		}
+	}
+	return attrs
 }
 
 // LogDroppedFuncCall logs a tool call dropped by validation, err being what
-// ValidateFuncCall returned for it.
-func LogDroppedFuncCall(err error) {
-	xlog.Warn("dropping a tool call that does not fit the request's tools", "error", err)
+// ValidateFuncCall returned for it. The line says why the call did not fit
+// (see droppedCallAttrs) and never carries argument values.
+func LogDroppedFuncCall(call FuncCallResults, err error, dc DropContext) {
+	xlog.Warn("dropping a tool call that does not fit the request's tools", droppedCallAttrs(call, err, dc)...)
+}
+
+// LogForwardedFuncCall logs a tool call to a declared tool whose arguments
+// do not fit the schema and that is returned to the client unchanged. The
+// line carries the same facts as LogDroppedFuncCall.
+func LogForwardedFuncCall(call FuncCallResults, err error, dc DropContext) {
+	xlog.Warn("returning a tool call whose arguments do not fit the request's tools", droppedCallAttrs(call, err, dc)...)
 }
 
 func allowsExtraProperties(v any) bool {

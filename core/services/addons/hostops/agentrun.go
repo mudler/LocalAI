@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -53,6 +55,10 @@ type AgentRunStart struct {
 	AgentID    string
 	Input      string
 	Data       json.RawMessage
+	// Key names the request of the add-on (its ID and the operation ID). A
+	// runner that hands the start to another process uses it to start the run
+	// once when the same request arrives twice.
+	Key string
 }
 
 // AgentRunState is the state of a run. Status is empty while it runs, then
@@ -76,7 +82,9 @@ type AgentRunner interface {
 	// Tools lists the tools that the person ticked and that a run of the
 	// agent would have now.
 	Tools(ctx context.Context, owner, delegation, agentID string) ([]contract.DelegationTool, error)
-	AgentName(ctx context.Context, owner, agentID string) (string, bool)
+	// An error is a failure to ask (no frontend answered): it is not "the agent
+	// is gone", and the caller must not read it as such.
+	AgentName(ctx context.Context, owner, agentID string) (name string, found bool, err error)
 	// Going counts the runs of the delegation that have not ended, from the
 	// record of the runs: also those another process started, or this one
 	// before a restart.
@@ -221,11 +229,19 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 	if err := h.owner(ctx, d, featureAgents); err != nil {
 		return nil, err
 	}
-	agentID, err := h.pickAgent(ctx, d, req.AgentID)
+	var agentID string
+	if req.AgentRole != "" {
+		agentID, err = h.agentOfRole(ctx, c.AddonID, d, req.AgentRole)
+	} else {
+		agentID, err = h.pickAgent(ctx, d, req.AgentID)
+	}
 	if err != nil {
 		return nil, err
 	}
-	name, ok := h.Agents.AgentName(ctx, d.UserID, agentID)
+	name, ok, err := h.Agents.AgentName(ctx, d.UserID, agentID)
+	if err != nil {
+		return nil, err
+	}
 	if !ok {
 		return nil, agentErr(ErrAgentGone)
 	}
@@ -237,7 +253,7 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 		}
 	}
 	run, err := h.startRun(ctx, d.UserID, d.ID, h.now(), func() (string, error) {
-		return h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Input: req.Input, Data: req.Data})
+		return h.Agents.Start(ctx, d.UserID, AgentRunStart{Delegation: d.ID, AddonID: c.AddonID, AgentID: agentID, Input: req.Input, Data: req.Data, Key: c.AddonID + "/" + c.OperationID})
 	})
 	if err != nil {
 		return nil, err
@@ -267,6 +283,19 @@ func (h *DelegatedHost) agentResult(ctx context.Context, c Call) (json.RawMessag
 	return h.runResult(ctx, d, "", req.Run, req.WaitSeconds)
 }
 
+// agentOfRole is the delegated agent that the person gave a role the add-on
+// declares now.
+func (h *DelegatedHost) agentOfRole(ctx context.Context, addonID string, d delegations.Delegation, role string) (string, error) {
+	if !slices.Contains(h.declared(ctx, addonID).Roles, role) {
+		return "", fmt.Errorf("%w: agentRole is not one of the add-on's agentRoles", ErrBadRequest)
+	}
+	a, ok := d.AgentWithRole(role)
+	if !ok {
+		return "", &refusal{"the person gave no agent the role " + strconv.Quote(role)}
+	}
+	return a.Agent, nil
+}
+
 // pickAgent is the delegated agent a start is for. wanted must be one of
 // them; it may be empty when there is only one, counting the agents that
 // still exist, as delegation.get lists them. Every ID that is not one of them,
@@ -281,7 +310,11 @@ func (h *DelegatedHost) pickAgent(ctx context.Context, d delegations.Delegation,
 	case wanted == "":
 		var there []string
 		for _, a := range list {
-			if _, ok := h.Agents.AgentName(ctx, d.UserID, a.Agent); ok {
+			_, ok, err := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			if err != nil {
+				return "", err
+			}
+			if ok {
 				there = append(there, a.Agent)
 			}
 		}
@@ -306,7 +339,7 @@ func (h *DelegatedHost) runResult(ctx context.Context, d delegations.Delegation,
 			return nil, agentErr(err)
 		}
 		if agent == "" {
-			agent, _ = h.Agents.AgentName(ctx, d.UserID, st.AgentID)
+			agent, _, _ = h.Agents.AgentName(ctx, d.UserID, st.AgentID)
 		}
 		if !st.Running || !h.now().Before(deadline) {
 			out := contract.AgentRunResult{Delegation: d.ID, Run: run, Agent: agent, Status: contract.AgentRunRunning}
@@ -336,7 +369,7 @@ func (h *DelegatedHost) postable(ctx context.Context, d delegations.Delegation) 
 		return NotifyBinding{}, &refusal{"the chosen connection is turned off"}
 	}
 	if b.NotifyChat == "" {
-		return NotifyBinding{}, &refusal{"the chosen connection has no chat for notifications"}
+		return NotifyBinding{}, &refusal{NoNotifyChatText}
 	}
 	return b, nil
 }

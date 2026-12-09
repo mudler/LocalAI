@@ -111,7 +111,7 @@ function viewOf(r, t, { isAdmin = false } = {}) {
       return {
         key, mark, title: t('privacy.reason.addon', { addon: r.title || r.subject }),
         detail: r.count > 0 ? t('privacy.reason.addonConnections', { count: r.count }) : t('privacy.reason.addonDetail'),
-        action: r.subject ? { kind: 'link', to: `/app/addons?detail=${encodeURIComponent(r.subject)}`, label: t('privacy.action.manage') } : null,
+        action: r.subject ? { kind: 'link', to: `/app/addons/${encodeURIComponent(r.subject)}`, label: t('privacy.action.manage') } : null,
       }
     case 'mcp_server':
       return { key, mark, title: t('privacy.reason.mcpServer', { name: r.subject }), detail: t('privacy.reason.mcpDetail'), action: { kind: 'mcp', mcpKey: r.subject, label: t('privacy.action.turnOff') } }

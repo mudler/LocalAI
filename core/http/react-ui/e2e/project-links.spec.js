@@ -21,7 +21,7 @@ test.describe('Project connections', () => {
     const matrix = conn(page, 'Studio room')
     await expect(matrix.getByTestId('project-connection-kind')).toHaveText('matrix')
     await expect(matrix.getByTestId('project-connection-state')).toHaveText('Off')
-    await expect(matrix.getByTestId('project-connection-open')).toHaveAttribute('href', '/app/addons?detail=matrix')
+    await expect(matrix.getByTestId('project-connection-open')).toHaveAttribute('href', '/app/addons/matrix')
     await expect(page.locator('body')).not.toContainText(SECRET)
     expect(await page.content()).not.toContain(SECRET)
     // Tab 5 of 9 is the open one.

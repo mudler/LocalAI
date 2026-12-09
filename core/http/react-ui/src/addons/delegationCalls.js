@@ -1,4 +1,4 @@
-// The requests behind the "Your choices" section of an add-on's details: the
+// The requests behind "Your setup" of an add-on's page: the
 // connection, the model and the saved agents with their allowed tools that the
 // person delegates to one add-on, for the delegated host operations
 // (connector.notify, connector.actions, model.chat, agent.run, tool.call, conversation.post, inbox.post). A change carries the own-session confirmation header, which
@@ -33,7 +33,30 @@ function agentChoice(call) {
     agentToolHashes[n] = hash
   }
   const agentActs = agent && !call.unavailable && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
-  return { agent, agentTools, agentToolHashes, agentActs }
+  // An agent given without roles keeps the stored ones; an empty list takes
+  // them away, so a list that was given is sent as it is.
+  return Array.isArray(call.roles)
+    ? { agent, agentTools, agentToolHashes, agentActs, roles: keys(call.roles, 'The roles are not valid') }
+    : { agent, agentTools, agentToolHashes, agentActs }
+}
+
+// keys reads a list of role or purpose IDs: each declared by the add-on, so
+// of their shape, once.
+const KEY = /^[a-z][a-z0-9-]{0,31}$/
+export const MAX_CONNECTIONS = 8
+function keys(list, what) {
+  const out = Array.isArray(list) ? list.map(name) : []
+  need(out.length <= 8 && out.every(k => KEY.test(k)), what)
+  return [...new Set(out)]
+}
+
+// connectionsOf reads the connections of a save: [{ binding, purposes }],
+// the first one first.
+function connectionsOf(list) {
+  const out = (Array.isArray(list) ? list : []).map(c => ({ binding: name(c?.binding), purposes: keys(c?.purposes, 'The purposes are not valid') }))
+  need(out.length <= MAX_CONNECTIONS && out.every(c => c.binding && c.binding.length <= 128), 'The connections are not valid')
+  need(new Set(out.map(c => c.binding)).size === out.length, 'A connection is chosen twice')
+  return out
 }
 
 // delegationRequest validates one call and returns { path, method, headers,
@@ -46,10 +69,21 @@ export function delegationRequest(call) {
   const confirm = { ...json, 'Content-Type': 'application/json', 'X-LocalAI-Confirm': addonId }
   switch (op) {
     case 'get': {
-      // agent asks for the tools of one of the person's agents.
+      // agent asks for the tools of one of the person's agents; with, for the
+      // tools it would have after suggested changes that are not saved.
       const agent = name(call.agent)
       need(agent.length <= 64, 'The choice is too long')
-      return { method: 'GET', path: agent ? `${path}?agent=${encodeURIComponent(agent)}` : path, headers: json }
+      const query = new URLSearchParams()
+      if (agent) {
+        query.set('agent', agent)
+        for (const c of Array.isArray(call.with) ? call.with : []) {
+          if (c?.op === 'addAddon') query.set('withAddon', 'true')
+          else if (c?.op === 'addSkill') query.append('withSkill', name(c.value))
+          else if (c?.op === 'grant') query.append('withGrant', name(c.value))
+        }
+      }
+      // A space stays %20, as encodeURIComponent writes it.
+      return { method: 'GET', path: agent ? `${path}?${query.toString().replace(/\+/g, '%20')}` : path, headers: json }
     }
     case 'set': {
       const binding = name(call.binding), model = name(call.model)
@@ -60,10 +94,20 @@ export function delegationRequest(call) {
       const list = Array.isArray(call.agents) ? call.agents.filter(a => name(a?.agent)) : [call]
       need(list.length <= MAX_AGENTS, 'Too many agents')
       need(new Set(list.map(a => name(a.agent))).size === list.length, 'An agent is chosen twice')
-      // One agent, or none, keeps the single-agent form of the request.
-      const body = list.length > 1
+      // One agent, or none, keeps the single-agent form of the request; roles
+      // go only in the list form.
+      const withRoles = list.some(a => name(a?.agent) && Array.isArray(a.roles))
+      const body = list.length > 1 || withRoles
         ? { binding, model, delegatedAgents: list.map(agentChoice) }
         : { binding, model, ...agentChoice(list[0] || {}) }
+      // Several connections, each with the purposes it carries: binding is
+      // the first, for an older server.
+      const connections = connectionsOf(call.connections)
+      if (connections.length) {
+        need(!binding || binding === connections[0].binding, 'The binding is the first connection')
+        body.binding = connections[0].binding
+        body.connections = connections
+      }
       // The person agreed, on this page, that the add-on sees the names of
       // the tools they tick.
       const some = list.some(a => name(a.agent))
@@ -98,18 +142,29 @@ export function asksFor(delegable) {
     toolCalls: list.includes('tool.call'),
     conversations: list.includes('conversation.post'),
     inbox: list.includes('inbox.post'),
+    // A message that no chosen connection can take may go to the inbox, when
+    // the person agrees (the same agreement as inbox).
+    notifyInbox: list.includes('connector.notify'),
   }
 }
 
 // toolOptions reads the tools of an agent that the server offers: each is
-// { name, writes, hash }. writes marks a tool that may write, send or spend;
-// a tool not known to only read counts as one. hash digests the tool as the
-// person sees it, and goes back with a save.
+// { name, writes, private, hash } and what the server says of it for the
+// person: title, description, source and sourceKind. writes marks a tool that
+// may write, send or spend; a tool not known to only read counts as one.
+// private marks one that reads the person's own files, documents or
+// collections. defaultOn is the server's word that a first choice ticks the
+// tool. hash digests the tool as the person sees it, and goes back
+// with a save; nothing else of this does.
 export function toolOptions(choices) {
   const out = []
   const seen = new Set()
   for (const c of Array.isArray(choices) ? choices : []) {
-    const tool = typeof c === 'string' ? { name: c, writes: true, hash: '' } : { name: name(c?.name), writes: c?.writes !== false, hash: name(c?.hash) }
+    // title, description and source are the words of whoever serves the
+    // tool, shown as plain text; sourceKind is builtin, addon or mcp.
+    const tool = typeof c === 'string'
+      ? { name: c, writes: true, private: false, defaultOn: false, hash: '', title: c, description: '', source: '', sourceKind: '' }
+      : { name: name(c?.name), writes: c?.writes !== false, private: c?.private === true, defaultOn: c?.defaultOn === true, hash: name(c?.hash), title: name(c?.title) || name(c?.name), description: name(c?.description), source: name(c?.source), sourceKind: ['builtin', 'addon', 'mcp'].includes(c?.sourceKind) ? c.sourceKind : '' }
     if (!tool.name || seen.has(tool.name)) continue
     seen.add(tool.name)
     out.push(tool)
@@ -131,11 +186,11 @@ export function unchangedTools(before, after) {
   return new Set(toolOptions(after).filter(t => t.hash && was.get(t.name) === t.hash).map(t => t.name))
 }
 
-// defaultTools is what a newly picked agent starts with: the tools that only
-// read. A tool that may write, send or spend stays off until the person
-// ticks it.
+// defaultTools is what a newly picked agent starts with: the tools the server
+// marks. The server decides (tools that only read, not of the person's own data
+// and not of another add-on), so the page keeps no rule of its own.
 export function defaultTools(choices) {
-  return toolOptions(choices).filter(c => !c.writes).map(c => c.name)
+  return toolOptions(choices).filter(c => c.defaultOn).map(c => c.name)
 }
 
 // bindingNote says why a chosen connection cannot carry a message now, or ''.
@@ -144,4 +199,41 @@ export function bindingNote(binding) {
   if (!binding.enabled) return 'off'
   if (!binding.notifyChat) return 'noChat'
   return ''
+}
+
+// The setup of an add-on with one of the person's agents
+// (/api/addons/{id}/agent-setup). get reads the suggestion and where each
+// agent stands; apply sends the changes the person ticked, with the revision
+// of the agent they read, all or none. The undo of an apply is an apply.
+const SETUP_OPS = ['addAddon', 'addSkill', 'appendInstructions', 'grant', 'removeAddon', 'removeSkill', 'removeInstructions', 'revoke']
+export const MAX_SETUP_CHANGES = 32
+export const MAX_SETUP_INSTRUCTIONS = 2000
+
+export function agentSetupRequest(call) {
+  const { op, addonId } = call || {}
+  need(typeof addonId === 'string' && ADDON.test(addonId), 'An agent setup call needs an add-on')
+  const path = `/api/addons/${encodeURIComponent(addonId)}/agent-setup`
+  const json = { Accept: 'application/json' }
+  switch (op) {
+    case 'get':
+      return { method: 'GET', path, headers: json }
+    case 'apply': {
+      const agent = name(call.agent), revision = name(call.revision)
+      need(agent && agent.length <= 64 && revision && revision.length <= 64, 'An agent and its revision are required')
+      const changes = (Array.isArray(call.changes) ? call.changes : []).map(c => ({ op: name(c?.op), value: name(c?.value) }))
+      need(changes.length > 0 && changes.length <= MAX_SETUP_CHANGES, 'Give 1 to 32 changes')
+      for (const c of changes) {
+        need(SETUP_OPS.includes(c.op) && c.value, 'A change is not valid')
+        need(c.value.length <= MAX_SETUP_INSTRUCTIONS, 'A change is too long')
+      }
+      return { method: 'POST', path, headers: { ...json, 'Content-Type': 'application/json', 'X-LocalAI-Confirm': addonId }, body: { agent, revision, changes } }
+    }
+  }
+  throw new TypeError('Unknown agent setup operation')
+}
+
+// Whether an add-on asks a person for anything, so there is a setup to show.
+export function asksForSomething(delegable) {
+  const asks = asksFor(delegable)
+  return Boolean(asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox)
 }

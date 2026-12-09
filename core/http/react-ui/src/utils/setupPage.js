@@ -2,6 +2,7 @@
 // it (GET /api/addons/apps, `setup`); this says what the browser does with it.
 
 import { queueOutcome } from './addonQueue.js'
+import { noteSetupPrompt } from './setupPrompt.js'
 
 const ID = '[a-z][a-z0-9-]{0,63}'
 const ONLY_ID = new RegExp(`^${ID}$`)
@@ -77,7 +78,7 @@ export function approvalTarget({ setup, approved: ids = [], redirected = false, 
 }
 
 // The host-grants client, telling `note` which approvals the owner took.
-export function trackApprovals(api, note = noteApproval) {
+export function trackApprovals(api, note = noteApproval, installed = noteSetupPrompt) {
   return {
     ...api,
     async install(body, signal) {
@@ -89,7 +90,10 @@ export function trackApprovals(api, note = noteApproval) {
     async queue(body, signal) {
       const sentAt = moves
       const out = await api.queue(body, signal)
-      if (moves === sentAt) for (const { addonId } of queueOutcome(body.items, out).queued) note(addonId)
+      for (const { addonId } of queueOutcome(body.items, out).queued) {
+        if (moves === sentAt) note(addonId)
+        if (body.items.some(i => i.addonId === addonId && i.action === 'install')) installed(addonId)
+      }
       return out
     },
   }

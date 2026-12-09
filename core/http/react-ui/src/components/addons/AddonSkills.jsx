@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../Icon'
-import { Switch } from '../ui'
+import { Button, Callout, Switch } from '../ui'
 import { chatBuiltinToolsApi } from '../../utils/api'
 import { createHostSettingsClient } from '../../utils/hostSettingsClient'
 import { createAddonsApi } from '../../utils/addonsApi'
@@ -11,7 +11,7 @@ import { useHostSettings } from '../../hooks/useHostSettings'
 import { skillDeclarationLabel } from '../../utils/chatSkills'
 import { skillsOf } from './addonState'
 
-// The skills an add-on ships, in its details: each name, and whether it
+// The skills an add-on ships, on its page: each name, and whether it
 // provides a document slot or replaces a remaining built-in. For an administrator, a skill that
 // several add-ons replace has a switch: on, this add-on serves it in the
 // chats; off, the next add-on that replaces it does. The choice is the pin of
@@ -47,6 +47,14 @@ export default function AddonSkills({ app, isAdmin }) {
     await owner.save({ chats_tool_providers: { [name]: on ? app.id : null } })
   }
 
+  // A choice the owner could not take stays in the draft until it is applied.
+  const unapplied = owner.snapshot && !owner.error && JSON.stringify(owner.draft.chats_tool_providers) !== JSON.stringify(owner.snapshot.policy.chats_tool_providers)
+  const apply = () => {
+    const before = owner.snapshot.policy.chats_tool_providers, after = owner.draft.chats_tool_providers
+    const patch = Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => before[k] !== after[k]).map(k => [k, after[k] ?? null]))
+    return owner.save({ chats_tool_providers: patch })
+  }
+
   return (
     <section className="ao-pane__section" aria-labelledby="ao-pane-skills" data-testid="app-skills">
       <h3 className="ao-section__title" id="ao-pane-skills">{t('skills.title', { count: skills.length })}</h3>
@@ -55,17 +63,22 @@ export default function AddonSkills({ app, isAdmin }) {
           <SkillItem key={s.name} skill={s} app={app} row={rows[s.name] && owner.draft ? { ...rows[s.name], provider: owner.draft.chats_tool_providers[s.name] || rows[s.name].default || rows[s.name].candidates[0] } : undefined} busy={!isAdmin || owner.busy || !!owner.error || !owner.snapshot} onChoose={choose} />
         ))}
       </ul>
-      {owner.snapshot && <p>Owner policy · revision {owner.snapshot.revision}</p>}
-      {owner.error && <div role="alert" data-testid="app-skills-error">
-        {owner.uncertain ? 'Write outcome is uncertain. ' : 'Owner settings unavailable. '}{owner.error.message}
-        <button type="button" onClick={owner.reload} disabled={owner.busy}>Reload and rebase edits</button>
-        {owner.uncertain && <button type="button" onClick={() => owner.save({})} disabled={owner.busy}>Retry same operation</button>}
-      </div>}
-      {owner.snapshot && !owner.error && JSON.stringify(owner.draft.chats_tool_providers) !== JSON.stringify(owner.snapshot.policy.chats_tool_providers) && <button type="button" onClick={() => {
-        const before = owner.snapshot.policy.chats_tool_providers, after = owner.draft.chats_tool_providers
-        const patch = Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => before[k] !== after[k]).map(k => [k, after[k] ?? null]))
-        return owner.save({ chats_tool_providers: patch })
-      }} disabled={owner.busy}>Apply</button>}
+      {owner.error && (
+        <Callout
+          tone="error" role="alert" testId="app-skills-error"
+          actions={(
+            <>
+              <Button size="sm" onClick={owner.reload} disabled={owner.busy}>{t('ownerPolicy.reload')}</Button>
+              {owner.uncertain && <Button size="sm" onClick={() => owner.save({})} disabled={owner.busy}>{t('ownerPolicy.retry')}</Button>}
+            </>
+          )}
+        >
+          {owner.error.kind === 'revision_conflict' ? t('ownerPolicy.conflict') : `${t(owner.uncertain ? 'ownerPolicy.uncertain' : 'ownerPolicy.unavailable')} ${owner.error.message}`}
+        </Callout>
+      )}
+      {unapplied && (
+        <div><Button size="sm" onClick={apply} disabled={owner.busy}>{t('ownerPolicy.apply')}</Button></div>
+      )}
     </section>
   )
 }

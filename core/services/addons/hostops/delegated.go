@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 	"golang.org/x/sync/singleflight"
@@ -34,11 +36,20 @@ const (
 
 // NotifyBinding is a connector binding as the delegated operations need it.
 type NotifyBinding struct {
-	ID, Owner, Kind, Name, NotifyChat string
-	Enabled                           bool
+	ID, Owner, Kind, Name string
+	// NotifyChat is the chat that messages go to: the one the person set, or
+	// the one the host took without a doubt (NotifySource says which: "set",
+	// "paired" or "allowed"). Empty when there is none.
+	NotifyChat, NotifySource string
+	Enabled                  bool
 	// Buttons is set when the kind shows actions as buttons.
 	Buttons bool
 }
+
+// NoNotifyChatText is the refusal of a connection that has no chat for
+// notifications and no single chat that the host can take. It says where the
+// person fixes it.
+const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and run results to\", or pairs their own chat"
 
 // NotifyPost is one message to send.
 type NotifyPost struct {
@@ -163,13 +174,45 @@ func (h *DelegatedHost) resolve(ctx context.Context, c Call, id string) (delegat
 	return d, nil
 }
 
+// declared is what the manifest of the add-on declares now, or nothing when
+// the host cannot read it.
+func (h *DelegatedHost) declared(ctx context.Context, addonID string) AddonFacts {
+	if h.Addon == nil {
+		return AddonFacts{}
+	}
+	f, ok, err := h.Addon(ctx, addonID)
+	if err != nil || !ok {
+		return AddonFacts{}
+	}
+	return f
+}
+
+// declaredOnly keeps the stored names that the add-on still declares, so a
+// version that dropped a role or a purpose is not told of it. A list without
+// names stays empty: every purpose.
+func declaredOnly(stored, declared []string) []string {
+	out := []string{}
+	for _, n := range stored {
+		if slices.Contains(declared, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // binding reads the delegated binding and checks that it is still the
 // owner's and usable for a message.
 func (h *DelegatedHost) binding(ctx context.Context, d delegations.Delegation) (NotifyBinding, error) {
 	if d.Binding == "" {
 		return NotifyBinding{}, &refusal{"the person chose no connection for this add-on"}
 	}
-	b, err := h.Binding(ctx, d.Binding)
+	return h.bindingOf(ctx, d, d.Binding)
+}
+
+// bindingOf reads one connection of the delegation and checks that it is still
+// the owner's.
+func (h *DelegatedHost) bindingOf(ctx context.Context, d delegations.Delegation, id string) (NotifyBinding, error) {
+	b, err := h.Binding(ctx, id)
 	if errors.Is(err, ErrNotFound) || (err == nil && b.Owner != d.UserID) {
 		// A binding that was removed, or that is no longer the owner's, is
 		// no delegation at all.
@@ -233,7 +276,8 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	}
 	// An empty list, not an absent one: it tells the add-on that this host
 	// takes agent IDs.
-	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool), Inbox: new(bool)}
+	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool), Inbox: new(bool),
+		Connections: []contract.DelegationConnection{}}
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)
@@ -250,16 +294,39 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			view.Binding = &contract.DelegationBinding{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons}
 		}
 	}
+	facts := h.declared(ctx, c.AddonID)
+	for i, conn := range d.Connections() {
+		purposes := declaredOnly(conn.Purposes, facts.Purposes)
+		// A connection whose purposes the add-on no longer declares takes
+		// no message: it is not listed, rather than read as one for every
+		// purpose. The first takes the messages without a purpose.
+		if i > 0 && len(conn.Purposes) > 0 && len(purposes) == 0 {
+			continue
+		}
+		b, err := h.bindingOf(ctx, d, conn.Binding)
+		if err != nil {
+			continue
+		}
+		view.Connections = append(view.Connections, contract.DelegationConnection{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons,
+			Purposes: purposes})
+	}
 	if h.Agents != nil {
 		for _, a := range d.Agents() {
-			name, ok := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			name, ok, err := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			if err != nil {
+				return nil, err
+			}
 			if !ok {
 				continue
 			}
 			if view.Agent == nil {
 				view.Agent = &contract.DelegationAgent{Name: name, Tools: len(a.Tools)}
 			}
-			view.Agents = append(view.Agents, contract.DelegationAgentRef{ID: a.Agent, Name: name})
+			ref := contract.DelegationAgentRef{ID: a.Agent, Name: name}
+			if roles := declaredOnly(a.Roles, facts.Roles); len(roles) > 0 {
+				ref.Roles = roles
+			}
+			view.Agents = append(view.Agents, ref)
 		}
 		h.addTools(ctx, d, view.Agents)
 	}
@@ -335,6 +402,11 @@ func (h *DelegatedHost) readTools(ctx context.Context, d delegations.Delegation,
 // window lives on this process: only the process that runs the add-on gets
 // its calls.
 func (h *DelegatedHost) allow(id string, now time.Time) bool {
+	return h.allowN(id, now, 1)
+}
+
+// allowN counts n messages at once, all or none.
+func (h *DelegatedHost) allowN(id string, now time.Time, n int) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kept := h.sent[id][:0]
@@ -343,11 +415,14 @@ func (h *DelegatedHost) allow(id string, now time.Time) bool {
 			kept = append(kept, t)
 		}
 	}
-	if len(kept) >= NotifyPerHour {
+	if len(kept)+n > NotifyPerHour {
 		h.sent[id] = kept
 		return false
 	}
-	h.sent[id] = append(kept, now)
+	for range n {
+		kept = append(kept, now)
+	}
+	h.sent[id] = kept
 	return true
 }
 
@@ -363,44 +438,167 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	if err != nil {
 		return nil, err
 	}
-	if err := h.owner(ctx, d, featureConnectors); err != nil {
-		return nil, err
-	}
-	b, err := h.binding(ctx, d)
-	if err != nil {
-		return nil, err
-	}
-	if !b.Enabled {
-		return nil, &refusal{"the chosen connection is turned off"}
-	}
-	if b.NotifyChat == "" {
-		return nil, &refusal{"the chosen connection has no chat for notifications"}
+	if req.Purpose != "" && !slices.Contains(h.declared(ctx, c.AddonID).Purposes, req.Purpose) {
+		return nil, fmt.Errorf("%w: purpose is not one of the add-on's notifyPurposes", ErrBadRequest)
 	}
 	now := h.now()
-	if !h.allow(d.ID, now) {
+	targets, why := h.notifyTargets(ctx, d, req.Purpose)
+	if len(targets) == 0 {
+		// Nothing can carry the message: the person's inbox takes it when
+		// they allowed it, else the add-on hears why.
+		if h.inboxFallback(ctx, c, d) {
+			if !h.allow(d.ID, now) {
+				return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
+			}
+			return h.notifyInbox(ctx, c, d, req.Text)
+		}
+		return nil, why
+	}
+	// Each connection that gets a copy counts: a message sent to three
+	// connections is three of the person's messages.
+	if !h.allowN(d.ID, now, len(targets)) {
 		return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 	}
 	notification := delegations.NewToken()
-	post := NotifyPost{Binding: b, Text: req.Text, Notification: notification}
-	if len(req.Actions) > 0 {
-		if !b.Buttons {
-			post.Code = delegations.NewCode()
+	code := ""
+	var rows []delegations.Action
+	posts := make([]NotifyPost, 0, len(targets))
+	for _, b := range targets {
+		post := NotifyPost{Binding: b, Text: req.Text, Notification: notification}
+		if len(req.Actions) > 0 {
+			if !b.Buttons {
+				if code == "" {
+					code = delegations.NewCode()
+				}
+				post.Code = code
+			}
+			// One message, one answer: every copy shares the notification, so
+			// the first answer on any connection takes them all.
+			mine := actionRows(c.AddonID, d, notification, post.Code, delegations.Action{Binding: b.ID, Chat: b.NotifyChat}, req.Actions, req.ExpiresInSeconds, now)
+			for _, r := range mine {
+				post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + r.Token, Label: r.Label})
+			}
+			rows = append(rows, mine...)
 		}
-		rows := actionRows(c.AddonID, d, notification, post.Code, delegations.Action{Binding: b.ID, Chat: b.NotifyChat}, req.Actions, req.ExpiresInSeconds, now)
-		for _, r := range rows {
-			post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + r.Token, Label: r.Label})
-		}
+		posts = append(posts, post)
+	}
+	if len(rows) > 0 {
 		if err := h.addActions(ctx, rows, now); err != nil {
 			return nil, err
 		}
 	}
-	queued, err := h.Post(ctx, post)
-	if err != nil {
-		h.dropActions(ctx, notification, len(req.Actions))
+	sent, queuedAny := 0, false
+	var lastErr error
+	for _, post := range posts {
+		queued, err := h.Post(ctx, post)
+		if err != nil {
+			lastErr = err
+			if len(post.Actions) > 0 && len(posts) > 1 {
+				if derr := h.Store.DeleteNotificationOn(ctx, notification, post.Binding.ID); derr != nil {
+					xlog.Warn("add-on actions: could not remove the actions of a copy that was not sent", "error", derr)
+				}
+			}
+			xlog.Warn("add-on notification: a connection did not take the message", "addon", c.AddonID, "binding", post.Binding.ID, "error", err)
+			continue
+		}
+		sent++
+		queuedAny = queuedAny || queued
+	}
+	if sent == 0 {
+		h.dropActions(ctx, notification, len(rows))
+		return nil, lastErr
+	}
+	xlog.Info("add-on notification sent", "addon", c.AddonID, "connections", sent, "actions", len(req.Actions), "queued", queuedAny)
+	res := contract.NotifyResult{Delegation: d.ID, Notification: notification, Queued: queuedAny, Buttons: targets[0].Buttons}
+	if req.Purpose != "" || len(targets) > 1 {
+		res.Connections = sent
+	}
+	return json.Marshal(res)
+}
+
+// notifyTargets are the connections that can take a message of the purpose
+// now. Without a purpose it is the first connection, as before purposes
+// existed. why says why there is none.
+func (h *DelegatedHost) notifyTargets(ctx context.Context, d delegations.Delegation, purpose string) ([]NotifyBinding, error) {
+	conns := d.Connections()
+	if purpose == "" && len(conns) > 1 {
+		conns = conns[:1]
+	}
+	var why error = &refusal{"the person chose no connection for this add-on"}
+	if purpose != "" && len(conns) > 0 {
+		why = &refusal{"the person chose no connection for this purpose"}
+	}
+	if len(conns) > 0 {
+		if err := h.owner(ctx, d, featureConnectors); err != nil {
+			return nil, err
+		}
+	}
+	var out []NotifyBinding
+	for _, conn := range conns {
+		if purpose != "" && !conn.Carries(purpose) {
+			continue
+		}
+		b, err := h.bindingOf(ctx, d, conn.Binding)
+		switch {
+		case err != nil:
+			why = err
+		case !b.Enabled:
+			why = &refusal{"the chosen connection is turned off"}
+		case b.NotifyChat == "":
+			why = &refusal{NoNotifyChatText}
+		default:
+			out = append(out, b)
+		}
+	}
+	return out, why
+}
+
+// inboxFallback says whether a message that no connection can take goes to
+// the person's LocalAI inbox: they allowed notifications, they may still use
+// the add-on, and the conversation keeps rows.
+func (h *DelegatedHost) inboxFallback(ctx context.Context, c Call, d delegations.Delegation) bool {
+	if h.Inbox == nil || !d.InboxAllowed() || c.Privacy.Incognito() {
+		return false
+	}
+	return h.MayUse != nil && h.MayUse(ctx, d.UserID, c.AddonID) == nil
+}
+
+// notifyInbox puts a message in the person's inbox: its first line is the
+// title and the rest the body. Actions cannot be answered there, so they are
+// left out.
+func (h *DelegatedHost) notifyInbox(ctx context.Context, c Call, d delegations.Delegation, text string) (json.RawMessage, error) {
+	if !h.posts.allow(d.ID, h.now(), InboxPostsPerHour) {
+		return nil, &refusal{fmt.Sprintf("at most %d notifications an hour", InboxPostsPerHour)}
+	}
+	facts := h.declared(ctx, c.AddonID)
+	name := facts.Name
+	if name == "" {
+		name = c.AddonID
+	}
+	title, body := inboxParts(text)
+	n := notify.Notification{Principal: d.UserID, Origin: c.AddonID, Source: notify.SourceAddon,
+		Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Title: title, Body: body,
+		Code: inboxCode, Params: map[string]any{"addon": c.AddonID, "name": name}}
+	if _, err := h.Inbox.Add(ctx, n); err != nil {
 		return nil, err
 	}
-	xlog.Info("add-on notification sent", "addon", c.AddonID, "binding", b.ID, "actions", len(req.Actions), "queued", queued)
-	return json.Marshal(contract.NotifyResult{Delegation: d.ID, Notification: notification, Queued: queued, Buttons: b.Buttons})
+	xlog.Info("add-on notification in the inbox in place of a connection", "addon", c.AddonID)
+	return json.Marshal(contract.NotifyResult{Delegation: d.ID, Notification: delegations.NewToken(), Inbox: true})
+}
+
+// inboxParts cuts a message into the title and the body of an inbox row.
+func inboxParts(text string) (string, string) {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	title := strings.TrimSpace(lines[0])
+	body := strings.TrimSpace(strings.Join(lines[1:], "\n"))
+	title = strings.ReplaceAll(title, "\t", " ")
+	if r := []rune(title); len(r) > contract.MaxInboxTitle {
+		title = string(r[:contract.MaxInboxTitle-1]) + "…"
+	}
+	if r := []rune(body); len(r) > contract.MaxInboxBody {
+		body = string(r[:contract.MaxInboxBody-1]) + "…"
+	}
+	return title, body
 }
 
 // actionRows are the records of the actions of one message. to holds where the

@@ -77,7 +77,7 @@ func (s *Service) registerSavedAgents() error {
 			if err := s.mayUseAgents(ctx, p); err != nil {
 				return session.Tool{}, false, err.Error()
 			}
-			return session.Tool{Description: listAgentsDescription, Schema: json.RawMessage(`{"type":"object","properties":{}}`),
+			return session.Tool{Personal: true, Description: listAgentsDescription, Schema: json.RawMessage(`{"type":"object","properties":{}}`),
 				// The user comes from the chat, never from the arguments.
 				Run: func(ctx context.Context, _ json.RawMessage) (string, error) {
 					return s.listAgentsTool(ctx, p, c.Actor.ChatID)

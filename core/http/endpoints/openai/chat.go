@@ -1142,7 +1142,8 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				// Tool parsing is deferred here (only when shouldUseFn) so chat deltas are available
 				if shouldUseFn {
 					resolved := resolveNonStreamToolCalls(chatDeltas, cbRawResult, cbReasoning, config,
-						functions.DeclaredFunctions(input.Functions, input.Tools), noActionName, serverSideTool(mcpExecutor))
+						functions.DeclaredFunctions(input.Functions, input.Tools), noActionName, serverSideTool(mcpExecutor),
+						functions.DropEnded(tokenUsage.Completion, config.Maxtokens))
 					funcResults := resolved.calls
 					textContentToReturn = resolved.content
 					cbReasoning = resolved.reasoning

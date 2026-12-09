@@ -73,14 +73,14 @@ func (a *Application) AddonDelegationOwner(user string) string {
 }
 
 // errNoChatHere is the answer of model.chat on a process that runs no models.
-const errNoChatHere = "this add-on owner runs no models; model.chat needs a combined or distributed process"
+const errNoChatHere = "this add-on owner runs no models and is not part of a distributed cluster, so it cannot hand model.chat to a frontend; start it in distributed mode (same database and NATS as the frontends) or run a combined process"
 
 // errNoAgentsHere is the answer of agent.run on a process that runs no chats.
-const errNoAgentsHere = "this add-on owner runs no agents; agent.run needs a combined or distributed process"
+const errNoAgentsHere = "this add-on owner runs no agents and is not part of a distributed cluster, so it cannot hand agent.run to a frontend; start it in distributed mode (same database and NATS as the frontends) or run a combined process"
 
 // errNoConversationsHere is the answer of the conversation operations on a
 // process that runs no chats.
-const errNoConversationsHere = "this add-on owner runs no chats; conversations need a combined or distributed process"
+const errNoConversationsHere = "this add-on owner runs no chats and is not part of a distributed cluster, so it cannot hand conversations to a frontend; start it in distributed mode (same database and NATS as the frontends) or run a combined process"
 
 // addonConversations posts into the chats, which start after the broker: they
 // are looked up at each call.
@@ -272,16 +272,16 @@ func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (
 	return svc.AddonRunsGoing(ctx, owner, delegation)
 }
 
-func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool) {
+func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool, error) {
 	svc, err := r.svc()
 	if err != nil {
-		return "", false
+		return "", false, nil
 	}
 	ag, err := svc.Agent(ctx, owner, agentID)
 	if err != nil {
-		return "", false
+		return "", false, nil
 	}
-	return ag.Name, true
+	return ag.Name, true, nil
 }
 
 // RegisterAddonDelegated registers the delegated host operations: the
@@ -316,7 +316,9 @@ func (a *Application) RegisterAddonDelegated() error {
 				if len(p.Actions) == 0 {
 					return
 				}
-				if err := store.DeleteNotification(context.Background(), p.Notification); err != nil {
+				// Only this copy: the same message on another connection
+				// may have arrived, and its answer still stands.
+				if err := store.DeleteNotificationOn(context.Background(), p.Notification, p.Binding.ID); err != nil {
 					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
 				}
 			}
@@ -356,11 +358,19 @@ func (a *Application) RegisterAddonDelegated() error {
 		h.Done = c.Done()
 	}
 	if a.ownsAddonsOnly() {
-		// A dedicated add-on owner has no models, and nothing forwards a call
-		// to a frontend, as for connector.inbound.
-		h.ChatOff = errNoChatHere
-		h.AgentsOff = errNoAgentsHere
-		h.ConversationsOff = errNoConversationsHere
+		// A dedicated add-on owner has no models and runs no chats. In
+		// distributed mode it hands these operations to a frontend over the
+		// peer link; the delegation, the consent and the limits are still
+		// checked here, from the shared records.
+		if d := a.Distributed(); d != nil && d.Replies != nil {
+			remote := addonRemoteOps{bus: d.Replies}
+			h.Agents, h.Conversations = remote, remote
+			h.Chat, h.CallTool = remote.Chat, remote.CallTool
+		} else {
+			h.ChatOff = errNoChatHere
+			h.AgentsOff = errNoAgentsHere
+			h.ConversationsOff = errNoConversationsHere
+		}
 	}
 	return hostops.RegisterDelegated(a.addonHostOps.Broker, h)
 }
@@ -379,7 +389,7 @@ func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.A
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs()}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}
@@ -415,5 +425,5 @@ func (a *Application) delegatedBinding(ctx context.Context, id string) (hostops.
 		return hostops.NotifyBinding{}, err
 	}
 	b := ab.Binding
-	return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: b.NotifyChat, Enabled: b.Enabled && !b.CredentialsOnly(), Buttons: ab.Buttons}, nil
+	return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: ab.Notify.Chat, NotifySource: ab.Notify.Source, Enabled: b.Enabled && !b.CredentialsOnly(), Buttons: ab.Buttons}, nil
 }

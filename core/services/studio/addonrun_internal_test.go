@@ -13,6 +13,27 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
+var _ = Describe("which tools tool.call runs", func() {
+	It("runs a tool that only reads, but never one that reads the person's own data", func() {
+		reads := session.Tool{Name: "web_search", ReadOnly: true}
+		Expect(addonCallable(reads)).To(BeTrue())
+		Expect(addonCallable(session.Tool{Name: "write_file"})).To(BeFalse())
+		private := session.Tool{Name: "read_file", ReadOnly: true, Private: true}
+		Expect(addonCallable(private)).To(BeFalse())
+		// The person sees it as one that only reads, and it is a different
+		// tool from one that is not private.
+		Expect(addonRunToolOf(private).Writes).To(BeFalse())
+		Expect(addonRunToolOf(private).Private).To(BeTrue())
+		Expect(addonRunToolOf(private).Hash).NotTo(Equal(addonRunToolOf(session.Tool{Name: "read_file", ReadOnly: true}).Hash))
+	})
+})
+
+var _ = Describe("the words shown with a tool choice", func() {
+	It("shows a server's words on one line, without what nobody can see", func() {
+		Expect(plainLine("  Find\n\torders\u202e of\u200b a\ufe0f person\x07 ")).To(Equal("Find orders of a person"))
+	})
+})
+
 var _ = Describe("the tools of an agent run of an add-on", func() {
 	ctx := context.Background()
 	var (

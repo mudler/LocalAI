@@ -258,14 +258,14 @@ test('mounted HostControlsForm asks for the private access phrase and sends it t
     // The owner checks the phrase too, so a direct call cannot skip it.
     assert.deepEqual(calls[1].body.arguments, { expectedRevision: 7, patch: { chats_egress_allow_private: true, chats_egress_private_confirm: EGRESS_PRIVATE_PHRASE } })
     assert.ok(calls.every(c => c.url !== '/api/settings'))
-    assert.match(document.body.textContent, /revision 8/)
+    assert.equal(document.querySelector('[data-testid="settings-egress-private-switch"]').getAttribute('aria-checked'), 'true', 'the form shows what the owner kept')
     assert.equal(document.querySelector('[data-testid="settings-pending"]'), null)
     await act(async () => document.querySelector('[data-testid="settings-egress-private-switch"]').click())
     offline = true
     const button = text => [...document.querySelectorAll('button')].find(b => b.textContent === text)
     // Trigger a failed write, then the real reload action, before discarding.
     await act(async () => apply().click())
-    await act(async () => button('Reload and rebase edits').click())
+    await act(async () => button('ownerPolicy.reload').click())
     await act(async () => button('Discard').click())
     assert.ok(document.querySelector('[data-testid="addon-host-controls-error"]'), 'discard cannot clear owner unavailability')
     await act(async () => document.querySelector('[data-testid="settings-egress-private-switch"]').click())
@@ -334,7 +334,7 @@ test('mounted skill switches use owner pins, preserve other pins, and read fresh
     assert.deepEqual(wire.pins, { bash: 'sandbox', web_search: 'web', pdf: 'office' })
     await h.render(h.Skills, { app: { ...officeApp, id: 'other' }, isAdmin: true })
     assert.equal(skillSwitch('pdf').getAttribute('aria-checked'), 'false')
-    assert.match(document.body.textContent, /revision 9/)
+    assert.equal(wire.calls.at(-1).action, 'host-settings-read')
     assert.deepEqual(wire.forbidden, [])
   } finally { await h.close(); wire.close() }
 })
@@ -368,7 +368,7 @@ test('exact destinations: only an eligible provider edits its grants; a conflict
     await act(async () => buttonNamed('Apply').click())
     assert.deepEqual(writes[0], { expectedRevision: 3, patch: { [key]: { runner: 'next.example:22', other: 'old.example:443' } } })
     assert.equal(buttonNamed('Apply').disabled, true)
-    await act(async () => buttonNamed('Reload and rebase edits').click())
+    await act(async () => buttonNamed('ownerPolicy.reload').click())
     assert.equal(input().value, 'next.example:22')
     await act(async () => buttonNamed('Apply').click())
     assert.deepEqual(writes[1], { expectedRevision: 4, patch: { [key]: { runner: 'next.example:22', other: 'new.example:80' } } })
@@ -400,18 +400,18 @@ test('mounted skills retain conflict edits, require visible rebase and retry unc
     assert.match(document.body.textContent, /changed|conflict/i)
     assert.equal(skillSwitch('pdf').disabled, true)
     wire.mode = 'ok'
-    await act(async () => buttonNamed('Reload and rebase edits').click())
+    await act(async () => buttonNamed('ownerPolicy.reload').click())
     assert.equal(skillSwitch('pdf').getAttribute('aria-checked'), 'true', 'intended choice survives conflict')
-    await act(async () => buttonNamed('Apply').click())
+    await act(async () => buttonNamed('ownerPolicy.apply').click())
     assert.equal(wire.pins.web_fetch, 'remote')
     wire.mode = 'offline'
     await act(async () => skillSwitch('xlsx').click())
     assert.equal(skillSwitch('pdf').disabled, true)
     const failed = wire.calls.filter(c => c.action === 'host-settings-update').at(-1)
-    await act(async () => buttonNamed('Reload and rebase edits').click())
+    await act(async () => buttonNamed('ownerPolicy.reload').click())
     assert.match(document.body.textContent, /unavailable|uncertain/i)
     wire.mode = 'ok'
-    await act(async () => buttonNamed('Retry same operation').click())
+    await act(async () => buttonNamed('ownerPolicy.retry').click())
     assert.deepEqual(wire.calls.filter(c => c.action === 'host-settings-update').at(-1), failed)
     assert.deepEqual(wire.forbidden, [])
   } finally { await h.close(); wire.close() }

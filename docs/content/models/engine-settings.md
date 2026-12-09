@@ -136,7 +136,7 @@ A backend build without these features ignores the options.
 
 **Bundled engram placement.** With automatic memory fitting and `fit_stream:auto`, the llama.cpp backend checks the bundled `per_layer_token_embd.weight` across the GGUF shards before loading weights. The loader must mark the table for lazy reading; a tensor name alone is not enough. This includes Qwen4, DeepSeek 4.1, Gemma 4 and HY-V4-Flash models with a per-layer table. If keeping the table resident is the only obstacle at the requested context, the loader can map it on the CPU and read rows on demand. The log gives the stored table size in bytes and distinguishes `file-backed` (a fit intervention) from `loader-default`: upstream lazy mode already maps marked tables larger than 4 GiB on supported systems, even with ample memory.
 
-This policy uses the existing host reserve (2 GiB), cgroup-v2 headroom where available, and the per-device fit targets. It is not a hard RAM cap: the OS decides which mapped pages stay resident. Missing estimates, an explicit replacement shard, a matching placement rule, incompatible load settings, or a joint draft fit leave the existing fit path in control. A matching GPU placement rule takes precedence even when upstream lazy mode would normally map the table on CPU. An explicit CPU placement can still use lazy mmap. No different quantization or separate table file is needed.
+This policy uses the existing host reserve (2 GiB), cgroup-v2 headroom where available, and the per-device fit targets. It is not a hard RAM cap: the OS decides which mapped pages stay resident. A draft model or MTP context is counted with the target, and so is a device that reports no mmap support (an integrated GPU): the table sits in a CPU buffer, so the device capability does not matter. Missing estimates, an explicit replacement shard, a matching placement rule, or incompatible load settings leave the existing fit path in control. A matching GPU placement rule takes precedence even when upstream lazy mode would normally map the table on CPU. An explicit CPU placement can still use lazy mmap. No different quantization or separate table file is needed.
 
 **GPU sampling** is one choice in the Speed group:
 
@@ -378,6 +378,13 @@ its own limits. MTP drafts only while one request decodes: with more, plain
 decoding was as fast or faster on a GB10, and the head costs time even when
 it does not draft.
 
+On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is Fixed, with
+llama.cpp's limit of 3 draft tokens and the pause above 4 requests. With
+Qwen3-8B and a Qwen3-0.6B draft model, Automatic was 14% to 27% slower there
+at 1, 2 and 4 requests and about as fast at 8. The editor then shows
+**Automatic: fixed length**. MTP and the other drafters keep Automatic on Thor.
+Choose a length in the editor, or set `spec_mode`, to change it.
+
 After the model loads, the editor shows what llama.cpp reported, for example
 **Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.
 The report is the decision at load time. The choice between drafting and plain
@@ -511,6 +518,7 @@ settings the profile changed, with **Undo**.
 | Read the next experts of a model too big for memory early | `localai_moe_prefetch` | `LLAMA_LOCALAI_MOE_PREFETCH` | auto | Any GPU, for mixture-of-experts models that run partly from disk | While one layer of a streamed MoE model reads a prompt, the experts of the next layer that it used most are read from the disk, as many as the disk reads in that time, into 384 MiB of host memory taken from the device tier. On GB10, Jetson Thor and a 16 GB Apple M4, prompts read from the disk or under the memory fit ran 1.09x to 1.20x faster, and 0.99x to 1.06x with the model in the page cache, with the same output and decode within 2%. Auto reads ahead when the timing pays and the device tier has room; true reads ahead always; false reads each expert when the layer needs it. |
 | Fill the MoE cache when the model loads | `localai_moe_cache_preload` | `LLAMA_LOCALAI_MOE_CACHE_PRELOAD` | on | Any GPU, for mixture-of-experts models with a MoE cache | When a model uses a MoE cache, one prompt-size batch at load counts the experts each layer uses and copies the most used ones into the cache on the device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load. |
 | Quicker prompt reading for more mixture-of-experts models on NVIDIA | `localai_mmq_fused_iq` | `LLAMA_LOCALAI_MMQ_FUSED_IQ` | on | NVIDIA CUDA, Turing and newer | Prompt processing of mixture-of-experts models with IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S experts: the gate and up matmuls and the GLU of a layer run as one kernel, which upstream llama.cpp does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4 only. The activations are quantized and the experts sorted once instead of twice, and the GLU kernel is gone. On GB10, Qwen3.8 Flash-Next IQ3_XXS read prompts of 3.9K and 5.8K tokens 2.5% to 2.8% faster at a ubatch of 2048 and 4.0% to 4.8% faster at 4096; decode and prompts of a model streamed from disk did not change. Each value is summed in one block, as in the upstream fused kernel, so the last digits can differ from the unfused path (the same size as changing the ubatch). Off runs the upstream path. |
+| Faster long-context decoding with a q4_0 cache on NVIDIA | `localai_fa_q4_0_rows` | `LLAMA_LOCALAI_FA_Q4_0_ROWS` | on | NVIDIA CUDA | Decode of models that read only some cells of a long context (the sparse attention layers of Qwen4) with a q4_0 K/V cache: only the cells they need are converted to f16 and the sparse MMA kernel runs, where the dense kernel read every cell. Backport of an open llama.cpp pull request. On GB10, Qwen3.8 Flash-Next IQ3_XXS decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. It is a different kernel from the dense one, so a long greedy answer can diverge after a few dozen words. Off runs the upstream path. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -561,6 +569,7 @@ options:
   - localai_metal_fa_gqa:false
   - localai_moe_stream:false
   - localai_mmq_fused_iq:false
+  - localai_fa_q4_0_rows:false
 ```
 
 A model with none of these options is on the **Recommended** profile.

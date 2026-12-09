@@ -1,0 +1,72 @@
+/* The setup panel: the stepper, the agents to pick, the changes with their
+   ticks, the review. Inside the kit's wide side sheet. */
+
+.ao-panel__body { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+.ao-panel__body > * { flex: none; min-width: 0; }
+.ao-panel__body p { margin: 0; overflow-wrap: anywhere; }
+.ao-panel__foot { display: flex; align-items: center; gap: var(--sp-3); }
+.ao-panel__count { flex: 1 1 auto; min-width: 0; text-align: end; font-size: var(--fs-meta); color: var(--dk-muted); }
+.ao-panel__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+.ao-steps { display: flex; align-items: center; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.ao-steps li { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--dk-muted); font-size: var(--fs-meta); }
+.ao-steps li:not(:last-child) { flex: 1 1 auto; }
+.ao-steps li:not(:last-child)::after { content: ''; flex: 1 1 auto; min-width: var(--sp-3); height: 1px; background: var(--dk-edge); }
+.ao-steps li[data-state="current"] { color: var(--dk-text); font-weight: var(--font-weight-semibold); }
+.ao-steps li[data-state="done"]::after { background: var(--dk-accent-text); }
+.ao-steps__dot { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1px solid var(--dk-control-edge); border-radius: var(--radius-full); }
+.ao-steps li[data-state="current"] .ao-steps__dot, .ao-steps li[data-state="done"] .ao-steps__dot { border-color: var(--dk-accent-text); background: var(--dk-accent-wash); color: var(--dk-accent-text); }
+.ao-steps__dot .lai-icon { width: 13px; height: 13px; }
+.ao-steps__name { white-space: nowrap; }
+.ao-steps__short { display: none; color: var(--dk-muted); font-size: var(--fs-meta); }
+
+.ao-panel__agents { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.ao-panel__agents > legend { margin-bottom: var(--sp-2); padding: 0; font-weight: var(--font-weight-semibold); }
+.ao-pick { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; padding: var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); cursor: pointer; }
+.ao-pick[data-selected] { border-color: var(--dk-accent-text); background: var(--dk-accent-wash); }
+.ao-pick[data-disabled] { cursor: default; color: var(--dk-muted); }
+.ao-pick > .lai-icon { width: 16px; height: 16px; flex: none; }
+.ao-pick__text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.ao-pick--new { flex-direction: column; border-style: dashed; cursor: default; }
+.ao-pick--form { flex-direction: column; align-items: stretch; cursor: default; }
+
+.ao-changes { margin: 0; padding: 0; list-style: none; }
+.ao-change { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--dk-edge); }
+.ao-change > input { flex: none; }
+.ao-change > .lai-icon { width: 18px; height: 18px; flex: none; color: var(--dk-muted); }
+.ao-change__text { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+.ao-change__reason { color: var(--dk-text); }
+.ao-panel__purposes { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+
+/* The agent's instructions with the text that would be added. */
+.ao-diff { align-self: stretch; min-width: 0; padding: var(--sp-3); border-radius: var(--r-md); background: var(--dk-hover); }
+.ao-diff__old { color: var(--dk-muted); white-space: pre-wrap; }
+.ao-diff__new { white-space: pre-wrap; overflow-wrap: anywhere; border-inline-start: 3px solid var(--dk-ok); padding-inline-start: var(--sp-2); }
+p.ao-diff.ao-diff__new { border-radius: var(--r-md); padding: var(--sp-3); }
+.ao-diff__edit { width: 100%; }
+
+.ao-review { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); }
+.ao-review__title { margin: 0; font-size: var(--fs-meta); font-weight: var(--font-weight-semibold); color: var(--dk-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ao-review__lines { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.ao-review__lines li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--sp-2); align-items: start; overflow-wrap: anywhere; }
+.ao-review__lines .lai-icon { width: 14px; height: 14px; margin-top: 2px; color: var(--dk-muted); }
+
+.ao-panel__done { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+.ao-panel__done > .ao-box, .ao-panel__done > .ui-callout { align-self: stretch; }
+.ao-panel__tick { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-full); background: var(--dk-accent-wash); color: var(--dk-ok); }
+.ao-panel__tick .lai-icon { width: 22px; height: 22px; }
+.ao-panel__headline { margin: 0; font-size: var(--fs-title, var(--fs-body)); }
+.ao-panel__roles.ao-box { gap: 0; padding: 0 var(--sp-3); }
+.ao-sentence::first-letter { text-transform: uppercase; }
+.ao-panel__done .ao-note .lai-icon { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* On a phone the panel is the whole screen, one step at a time. */
+@media (max-width: 639px) {
+  .ao-panel.dk-sheet { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .ao-panel .dk-sheet-grip { display: none; }
+  .ao-steps { display: none; }
+  .ao-steps__short { display: block; }
+  .ao-panel__foot { flex-wrap: wrap; }
+  .ao-panel__count { order: -1; flex-basis: 100%; }
+  .ao-panel__count:empty { display: none; }
+}

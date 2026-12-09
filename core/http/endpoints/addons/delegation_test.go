@@ -18,6 +18,14 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// helperDeclares is the capabilities.delegation of the add-on "helper".
+var helperDeclares = &contract.DelegationCapability{
+	AgentRoles: []contract.AgentRole{{ID: "worker", Title: &contract.Localized{Text: "Does the work"}, Required: true},
+		{ID: "checker", Title: &contract.Localized{ByLanguage: map[string]string{"en": "Checks the work", "it": "Controlla"}}}},
+	NotifyPurposes: []contract.NotifyPurpose{{ID: "questions", Title: &contract.Localized{Text: "Questions"}, Description: &contract.Localized{Text: "When it needs you."}},
+		{ID: "results", Title: &contract.Localized{Text: "Results"}}},
+}
+
 var _ = Describe("the delegation routes", func() {
 	var (
 		store delegations.Store
@@ -63,6 +71,9 @@ var _ = Describe("the delegation routes", func() {
 					return asks(false, contract.ToolCallOp)
 				case "teller":
 					return asks(false, contract.InboxPostOp)
+				case "helper":
+					return DelegationAsks{Ops: []string{contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.AgentRunOp, contract.AgentResultOp},
+						SeveralAgents: true, Delegation: helperDeclares}, true, nil
 				}
 				return DelegationAsks{}, false, nil
 			},
@@ -72,7 +83,8 @@ var _ = Describe("the delegation routes", func() {
 				if o != owner {
 					return nil, nil
 				}
-				return []DelegationBindingOption{{ID: "mine", Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true}}, nil
+				return []DelegationBindingOption{{ID: "mine", Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true},
+					{ID: "phone", Kind: "sms", Name: "Phone", Enabled: true, NotifyChat: true}}, nil
 			},
 			ModelAllowed: func(_ context.Context, _, m string) bool { return m == "m1" },
 			Agents: func(_ context.Context, o string) ([]DelegationAgentOption, error) {
@@ -90,14 +102,14 @@ var _ = Describe("the delegation routes", func() {
 				case ag == "ag1":
 					return ag1, nil
 				case ag == "ag2":
-					return AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Source: "host", Hash: "w"}}}, nil
+					return AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Origin: "host", Hash: "w", Title: "Write file", Source: "Files", SourceKind: "builtin"}}}, nil
 				}
 				return AgentToolChoices{}, ErrNoAgent
 			},
 		}
 		ag1 = AgentToolChoices{Acts: []string{"act.spend"}, Tools: []DelegationToolOption{
-			{Name: "crm_lookup", Writes: true, Source: "mcp:m:crm:d1", Hash: "c1"},
-			{Name: "web_search", Source: "host", Hash: "s1"},
+			{Name: "crm_lookup", Writes: true, Origin: "mcp:m:crm:d1", Title: "Crm lookup", Description: "Find a customer.", Source: "crm", SourceKind: "mcp", Hash: "c1"},
+			{Name: "web_search", Origin: "host", Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"},
 		}}
 		build()
 	})
@@ -123,8 +135,34 @@ var _ = Describe("the delegation routes", func() {
 		Expect(code).To(Equal(200))
 		Expect(out.Asks).To(ContainElement(contract.ConnectorNotifyOp))
 		Expect(out.Delegation).To(BeEmpty())
-		Expect(out.Bindings).To(HaveLen(1))
+		Expect(out.Bindings).To(HaveLen(2))
 		Expect(out.Bindings[0].Buttons).To(BeTrue())
+	})
+
+	It("says which tools a first choice ticks, for the add-on that is delegated to", func() {
+		ag1 = AgentToolChoices{Tools: []DelegationToolOption{
+			{Name: "web_search", SourceKind: "builtin"},
+			{Name: "addon__runner__list", SourceKind: "addon", Addon: "runner"},
+			{Name: "addon__post__read", SourceKind: "addon", Addon: "post"},
+			{Name: "addon__unknown", SourceKind: "addon"},
+			{Name: "list_agents", SourceKind: "builtin", Personal: true},
+			{Name: "read_file", SourceKind: "builtin", Private: true},
+			{Name: "addon__runner__send", SourceKind: "addon", Addon: "runner", Writes: true},
+			{Name: "crm_lookup", SourceKind: "mcp", Writes: true},
+		}}
+		code, out, body := req(http.MethodGet, "runner", "", func(r *http.Request) { r.URL.RawQuery = "agent=ag1" })
+		Expect(code).To(Equal(200), body)
+		ticked := []string{}
+		for _, t := range out.ToolChoices {
+			if t.DefaultOn {
+				ticked = append(ticked, t.Name)
+			}
+		}
+		Expect(ticked).To(Equal([]string{"web_search", "addon__runner__list"}))
+		// What the rule reads stays on the server.
+		Expect(body).NotTo(ContainSubstring(`"Addon"`))
+		Expect(body).NotTo(ContainSubstring(`"personal"`))
+		Expect(ag1.Tools[0].DefaultOn).To(BeFalse(), "the list of the host is not changed")
 	})
 
 	It("stores a choice, keeps its ID across changes, and clears it", func() {
@@ -169,7 +207,11 @@ var _ = Describe("the delegation routes", func() {
 		rec := httptest.NewRecorder()
 		e.ServeHTTP(rec, r)
 		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
-		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{{Name: "crm_lookup", Writes: true, Hash: "c1"}, {Name: "web_search", Hash: "s1"}}), "the source stays on the server")
+		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{
+			{Name: "crm_lookup", Writes: true, Hash: "c1", Title: "Crm lookup", Description: "Find a customer.", Source: "crm", SourceKind: "mcp"},
+			{Name: "web_search", DefaultOn: true, Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"}}), "the origin stays on the server")
+		Expect(rec.Body.String()).To(ContainSubstring(`"sourceKind":"mcp"`))
+		Expect(rec.Body.String()).To(ContainSubstring(`"title":"Crm lookup"`))
 		Expect(out.ToolActs).To(Equal([]string{"act.spend"}))
 		Expect(rec.Body.String()).NotTo(ContainSubstring("mcp:m:crm"))
 
@@ -202,12 +244,12 @@ var _ = Describe("the delegation routes", func() {
 		Expect(code).To(Equal(200), body)
 
 		// Another server now serves crm_lookup: it is a different tool.
-		ag1.Tools[0].Source = "mcp:m:crm,other:d1"
+		ag1.Tools[0].Origin = "mcp:m:crm,other:d1"
 		_, out, _ := req(http.MethodGet, "runner", "")
 		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
 		Expect(out.ToolsChanged).To(Equal([]string{"crm_lookup"}))
 		Expect(out.Reconfirm).To(BeTrue())
-		ag1.Tools[0].Source = "mcp:m:crm:d1"
+		ag1.Tools[0].Origin = "mcp:m:crm:d1"
 
 		// The definition of web_search changed.
 		ag1.Tools[1].Hash = "s2"
@@ -272,8 +314,8 @@ var _ = Describe("the delegation routes", func() {
 		code, out, body := req(http.MethodPut, "runner", two)
 		Expect(code).To(Equal(200), body)
 		Expect(out.DelegatedAgents).To(Equal([]DelegatedAgentState{
-			{Agent: "ag1", AgentTools: []string{"web_search"}, ToolsChanged: []string{}},
-			{Agent: "ag2", AgentTools: []string{"write_file"}, ToolsChanged: []string{}},
+			{Agent: "ag1", Roles: []string{}, AgentTools: []string{"web_search"}, ToolsChanged: []string{}},
+			{Agent: "ag2", Roles: []string{}, AgentTools: []string{"write_file"}, ToolsChanged: []string{}},
 		}))
 		Expect(out.Agent).To(Equal("ag1"), "a client of one agent reads the first")
 		Expect(out.AgentTools).To(Equal([]string{"web_search"}))
@@ -349,7 +391,7 @@ var _ = Describe("the delegation routes", func() {
 		Expect(out.ToolChoicesUnavailable).To(BeTrue())
 		Expect(out.ToolChoices).To(BeEmpty())
 		Expect(out.DelegatedAgents).To(HaveLen(2))
-		Expect(out.DelegatedAgents[0]).To(Equal(DelegatedAgentState{Agent: "ag1", AgentTools: []string{"web_search"}, ToolsChanged: []string{}, ToolsUnavailable: true}))
+		Expect(out.DelegatedAgents[0]).To(Equal(DelegatedAgentState{Agent: "ag1", Roles: []string{}, AgentTools: []string{"web_search"}, ToolsChanged: []string{}, ToolsUnavailable: true}))
 		Expect(out.DelegatedAgents[1].ToolsUnavailable).To(BeFalse())
 		Expect(out.DelegatedAgents[1].AgentTools).To(Equal([]string{"write_file"}))
 
@@ -447,6 +489,108 @@ var _ = Describe("the delegation routes", func() {
 		Expect(found).To(BeFalse())
 	})
 
+	It("shows the purposes and roles the add-on declares, and reads a single connection as one for every purpose", func() {
+		code, out, body := req(http.MethodGet, "helper", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Purposes).To(Equal([]DelegationKeyView{{ID: "questions", Title: "Questions", Description: "When it needs you."}, {ID: "results", Title: "Results"}}))
+		Expect(out.Roles).To(HaveLen(2))
+		Expect(out.Roles[0].Required).To(BeTrue())
+		Expect(out.Roles[1].Titles).To(HaveKeyWithValue("it", "Controlla"))
+		Expect(out.Connections).To(BeEmpty())
+
+		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
+
+		// An add-on without declarations shows none.
+		_, out, _ = req(http.MethodGet, "notes", "")
+		Expect(out.Purposes).To(BeEmpty())
+		Expect(out.Roles).To(BeEmpty())
+	})
+
+	It("stores several connections with their purposes, and agents with roles", func() {
+		code, out, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["questions"]},{"binding":"phone","purposes":["questions","results"]}],`+
+			`"inbox":true,"delegatedAgents":[{"agent":"ag2","roles":["worker"]},{"agent":"ag1","agentActs":["act.spend"],"roles":["checker"]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Binding).To(Equal("mine"), "an older release sends to the first")
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"questions"}}, {Binding: "phone", Purposes: []string{"questions", "results"}}}))
+		Expect(out.Inbox).To(BeTrue(), "the inbox takes what no connection carries")
+		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
+		Expect(out.DelegatedAgents[1].Roles).To(Equal([]string{"checker"}))
+		d, _, _ := store.Get(context.Background(), owner, "helper")
+		a, ok := d.AgentWithRole("checker")
+		Expect(ok).To(BeTrue())
+		Expect(a.Agent).To(Equal("ag1"))
+
+		// A save with the binding alone, as an older page sends it, is one
+		// connection again.
+		code, out, body = req(http.MethodPut, "helper", `{"binding":"phone"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "phone", Purposes: []string{}}}))
+		Expect(out.DelegatedAgents).To(BeEmpty())
+	})
+
+	It("never reads a connection whose purposes a new version dropped as one for every purpose", func() {
+		stored := []delegations.Connection{{Binding: "mine", Purposes: []string{"old"}}, {Binding: "phone", Purposes: []string{"old", "results"}}, {Binding: "tablet", Purposes: []string{"old"}}}
+		Expect(keptConnections(stored, []string{"results"})).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}, {Binding: "phone", Purposes: []string{"results"}}}))
+		// A save that keeps the first with nothing is refused: the person
+		// chooses again.
+		_, refusal := checkConnections(keptConnections(stored, []string{"results"}), []string{"results"}, []DelegationBindingOption{{ID: "mine"}, {ID: "phone"}})
+		Expect(refusal).NotTo(BeEmpty())
+		// The answer says that the first lost what it was for, so a page does
+		// not read it as one for every purpose.
+		var d delegations.Delegation
+		d.Binding, d.More = "mine", &delegations.MoreAgents{At: d.UpdatedAt.UnixMicro(), Connections: stored}
+		Expect(connectionViews(d, []string{"results"})[0].Retired).To(BeTrue())
+		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
+		// Without purposes the add-on sends to the first only.
+		Expect(keptConnections(stored, nil)).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
+	})
+
+	It("keeps the connections and the roles that a save leaves out, so an older page widens nothing", func() {
+		code, _, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["results"]},{"binding":"phone","purposes":["questions"]}],`+
+			`"delegatedAgents":[{"agent":"ag2","roles":["worker"]}]}`)
+		Expect(code).To(Equal(200), body)
+
+		// The same first connection and the agent, with neither connections
+		// nor roles: both stay as they were.
+		code, out, body := req(http.MethodPut, "helper", `{"binding":"mine","delegatedAgents":[{"agent":"ag2"}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"results"}}, {Binding: "phone", Purposes: []string{"questions"}}}))
+		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
+
+		// An empty list takes the roles away.
+		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine","delegatedAgents":[{"agent":"ag2","roles":[]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents[0].Roles).To(BeEmpty())
+		Expect(out.Connections).To(HaveLen(2))
+	})
+
+	DescribeTable("refuses connections and roles the add-on does not declare or the caller cannot give, and keeps the choice",
+		func(addon, body string) {
+			code, _, b := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["questions"]}]}`)
+			Expect(code).To(Equal(200), b)
+			code, _, b = req(http.MethodPut, addon, body)
+			Expect(code).To(Equal(400), b)
+			d, _, _ := store.Get(context.Background(), owner, "helper")
+			Expect(d.Connections()).To(Equal([]delegations.Connection{{Binding: "mine", Purposes: []string{"questions"}}}))
+			Expect(d.Agents()).To(BeEmpty())
+		},
+		Entry("somebody else's connection", "helper", `{"connections":[{"binding":"theirs","purposes":["questions"]}]}`),
+		Entry("another connection's second place", "helper", `{"connections":[{"binding":"mine","purposes":["questions"]},{"binding":"theirs","purposes":["results"]}]}`),
+		Entry("a connection twice", "helper", `{"connections":[{"binding":"mine","purposes":["questions"]},{"binding":"mine","purposes":["results"]}]}`),
+		Entry("a purpose it does not declare", "helper", `{"connections":[{"binding":"mine","purposes":["ads"]}]}`),
+		Entry("a connection without a purpose", "helper", `{"connections":[{"binding":"mine","purposes":[]}]}`),
+		Entry("a binding that is not the first", "helper", `{"binding":"phone","connections":[{"binding":"mine","purposes":["questions"]}]}`),
+		Entry("purposes for an add-on without them", "notes", `{"connections":[{"binding":"mine","purposes":["questions"]}]}`),
+		Entry("two connections for an add-on without purposes", "notes", `{"connections":[{"binding":"mine"},{"binding":"phone"}]}`),
+		Entry("connections for an add-on that sends nothing", "runner", `{"connections":[{"binding":"mine"}]}`),
+		Entry("a role it does not declare", "helper", `{"delegatedAgents":[{"agent":"ag2","roles":["boss"]}]}`),
+		Entry("a role on two agents", "helper", `{"delegatedAgents":[{"agent":"ag2","roles":["worker"]},{"agent":"ag1","agentActs":["act.spend"],"roles":["worker"]}]}`),
+		Entry("a role on an add-on without roles", "runner", `{"delegatedAgents":[{"agent":"ag2","roles":["worker"]}]}`),
+		Entry("too many connections", "helper", `{"connections":[`+strings.Repeat(`{"binding":"mine","purposes":["questions"]},`, MaxDelegationConnections)+`{"binding":"mine","purposes":["questions"]}]}`),
+	)
+
 	It("keeps and withdraws the agreement to notify, off until given", func() {
 		code, out, body := req(http.MethodGet, "teller", "")
 		Expect(code).To(Equal(200), body)
@@ -542,6 +686,46 @@ var _ = Describe("the delegation routes", func() {
 		code, _, _ := req(http.MethodGet, "notes", "")
 		Expect(code).To(Equal(503))
 	})
+	It("previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest", func() {
+		suggests := &contract.DelegationCapability{AgentSetup: &contract.AgentSetup{Skills: []string{"helper-skill"},
+			Acts: []contract.SetupAct{{Grant: "act.addons", Reason: &contract.Localized{Text: "It acts while you are away."}}}}}
+		asks := deps.Asks
+		deps.Asks = func(ctx context.Context, a contract.Actor, id string) (DelegationAsks, bool, error) {
+			if id == "suggester" {
+				return DelegationAsks{Ops: []string{contract.AgentRunOp}, Delegation: suggests}, true, nil
+			}
+			return asks(ctx, a, id)
+		}
+		var previewed []AgentSetupChange
+		deps.AgentToolsWith = func(_ context.Context, _, _ string, changes []AgentSetupChange) (AgentToolChoices, error) {
+			previewed = changes
+			return AgentToolChoices{Acts: []string{"act.addons"}, Tools: []DelegationToolOption{{Name: "addon__suggester__save", Writes: true, Hash: "p1"}}}, nil
+		}
+		build()
+		get := func(id, query string) (int, DelegationResponse) {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/addons/"+id+"/delegation?agent=ag1"+query, nil))
+			var out DelegationResponse
+			_ = json.Unmarshal(rec.Body.Bytes(), &out)
+			return rec.Code, out
+		}
+		code, out := get("suggester", "&withAddon=true&withSkill=helper-skill&withGrant=act.addons")
+		Expect(code).To(Equal(200))
+		Expect(previewed).To(Equal([]AgentSetupChange{{Op: "addAddon", Value: "suggester"}, {Op: "addSkill", Value: "helper-skill"}, {Op: "grant", Value: "act.addons"}}))
+		Expect(out.ToolActs).To(Equal([]string{"act.addons"}))
+		Expect(out.ToolChoices).To(HaveLen(1))
+		Expect(out.Delegation).To(BeEmpty(), "a preview stores nothing")
+
+		previewed = nil
+		for _, bad := range []string{"&withSkill=other", "&withGrant=act.send"} {
+			code, _ = get("suggester", bad)
+			Expect(code).To(Equal(400), bad)
+		}
+		code, _ = get("runner", "&withAddon=true")
+		Expect(code).To(Equal(400), "an add-on that suggests no setup has no preview")
+		Expect(previewed).To(BeNil())
+	})
+
 })
 
 func timeNow() time.Time { return time.Now() }

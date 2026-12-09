@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "Les changements s'appliquent à l'enregistrement. Un jeton enregistré n'est jamais réaffiché.",
   "conn.sheet.connection": "Connexion",
   "conn.sheet.who": "Qui peut lui parler",
+  "conn.sheet.notify": "Notifications",
   "conn.sheet.may": "Ce qu'elle peut faire",
   "conn.sheet.replies": "Réponses, fichiers et lieux",
   "conn.sheet.check": "Vérifier ce qu'elle fera",

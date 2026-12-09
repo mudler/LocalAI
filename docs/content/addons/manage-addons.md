@@ -20,7 +20,7 @@ The sidebar has the items **Chat**, **Models** and **Add-ons**. **Add-ons** open
 `/app/addons`. The add-ons a user shows in the sidebar are listed under it, in order, as indented links with the add-on icon and title; nothing is listed when none is
 shown, and the list is hidden when the sidebar is collapsed. The user adds an add-on to the sidebar with **Show in sidebar** in the menu of its card, and
 changes the order with **Move earlier** and **Move later** in the same menu. Pins belong to the user, follow the user across browsers, and are
-capped at eight. A pin whose add-on is stopped opens the detail view; a pin whose add-on
+capped at eight. A pin whose add-on is stopped opens the [page of the add-on](#the-page-of-an-add-on); a pin whose add-on
 was removed or is hidden is not drawn. Operators who
 need the previous sidebar can set `LOCALAI_LEGACY_NAVIGATION=true` (flag
 `--legacy-navigation`); it also brings back the Add-ons hub, a one-tab bar over `/app/addons` that the legacy sidebar lists. The switch is a rollback aid and is removed one release after the
@@ -39,9 +39,9 @@ The tab has three views, addressed as `/app/addons?tab=plugins&view=browse|insta
 `&plugin=<name@marketplace>` opens the review of that plugin, the link that `local-ai plugins install` and the LocalAI Assistant give for a plugin that runs code. An administrator installs a plugin that runs code, for everyone, from the browser only; a user installs a plugin that runs no code for themselves while `plugins_user_installs` is on. See [Plugins]({{% relref "/features/plugins" %}}) for the rules, the API and the settings.
 
 A tab is addressed as `/app/addons?tab=browse|libraries|plugins`; My add-ons has no `tab`. What the
-former Installed tab showed is the **More details** section of an add-on in My add-ons, so
+former Installed tab showed is on the [page of each add-on](#the-page-of-an-add-on), so
 `?tab=installed` opens My add-ons. The management link of an app
-(`/app/addons?manage=ID`) opens My add-ons with the details of that add-on open.
+(`/app/addons?manage=ID`) opens the **Updates and data** tab of that add-on.
 
 ### Add-on page addresses and model actions
 
@@ -193,13 +193,9 @@ it has tools. A running add-on with a page also has an **Open** link. Each card 
 overflow menu with **Show in sidebar** (or **Remove from sidebar**), **Details**, and, for an
 administrator, **Remove**. A pinned add-on also has **Move earlier** and **Move later** in the
 menu. Showing a ninth add-on in the sidebar opens a dialog that asks the user to remove one
-first. Selecting a card, or **Details**, opens the preview pane beside the list
-(`/app/addons?detail=ID`) and never the main page, because the main page needs a live
-process. The pane shows the name and state, the description, screenshots only when the host
-lists images for the add-on (it lists none today, so no slot is drawn), what the add-on adds
-(its page and its chat tools), **Turn on** or **Turn off**, **Remove** and the version and
-source. For an administrator it also has **More details**: health (with the install time), trust, compatibility,
-storage, data recovery and updates. Administrators also see **Find add-ons**.
+first. Selecting a card, or **Details**, opens the [page of the add-on](#the-page-of-an-add-on)
+and never its main page, because the main page needs a live process. Administrators also
+see **Find add-ons**.
 A caller without the `addons` feature sees only the built-in cards (none today), and the page does not
 call `GET /api/addons/apps` for that caller.
 
@@ -207,8 +203,7 @@ With nothing installed, an administrator sees three add-ons from the sources, ea
 **Install**, and a link to **Find add-ons**. A search that matches nothing says
 that no add-on matches it.
 
-The pane also lists the pages the add-on names in
-`ui.navigation`. The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
+The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
 title in the interface language (falling back to the default text and then to the
 identifier), the description, a state chip (`running`, `starting`, `failed`, `stopped`),
 an **update pending** chip when the owner's cached check reports one, an **Open** link only when the entry
@@ -234,6 +229,38 @@ page, and the list is read again.
 
 The Open link points at `/app/addons/{id}/{page}`, the page of the add-on described in
 [Add-on pages]({{% relref "/addons/contract-reference/apps-and-pages#add-on-pages" %}}) below.
+
+### The page of an add-on
+
+Each installed add-on has a page at `/app/addons/<id>`. Its header has the name, the state,
+the description, the version, **Open** (when the add-on has a main page), **Turn on** or
+**Turn off** for an administrator, and a menu with the sidebar actions and **Remove**. The
+tabs are in `?tab=`:
+
+| Tab | Address | Who | What it holds |
+|---|---|---|---|
+| **Overview** | no `tab` | everyone | where your setup stands, the description, screenshots when the host lists images, what the add-on adds (its pages from `ui.navigation` and its chat tools), its skills and connections, and the version, source, ID and data size |
+| **Your setup** | `tab=setup` | everyone, when the add-on asks to act for you | the agents, the connection, the model and the other choices of [your setup]({{% relref "/addons/user-guide#set-up-an-add-on-that-acts-for-you" %}}) |
+| **What it may do** | `tab=permissions` | when the add-on asks to act for you, and administrators | what you allow it, read only, and for administrators the [host access]({{% relref "/addons/contract-reference/host-operations" %}}) of this add-on, whose switches apply at once |
+| **Settings** | `tab=settings` | administrators, when the add-on has settings | the add-on's settings section and its host controls |
+| **Updates and data** | `tab=updates` | administrators | health (with the install time), trust, compatibility, storage, data recovery, updates and **Remove** |
+
+A link to a tab that the caller does not have opens the nearest one: a settings link opens
+**Your setup**, or **Overview**. The addresses of earlier versions still work:
+`/app/addons?detail=<id>` opens the page, `&view=settings` its **Settings** tab, and
+`/app/addons?manage=<id>` its **Updates and data** tab. `setup=1`, with an optional
+`role=`, opens the [setup panel]({{% relref "/addons/user-guide#set-it-up-with-an-agent" %}})
+over **Your setup**: both `/app/addons/<id>?tab=setup&setup=1` and
+`/app/addons?detail=<id>&setup=1` do. A hidden tab is a convenience only:
+the server checks the caller again on every call.
+
+`/app/addons/<id>` is the page in **Add-ons**, not the add-on's own main page, which is
+`/app/addons/<id>/<page>`. One exception keeps older links working: when an add-on opens the
+bare address of an add-on with `sdk.navigation.openApp`, with no `tab` or `setup`, the host
+goes to that add-on's main page.
+
+After an add-on that acts for you is installed, **My add-ons** shows a **Set up** prompt that
+opens **Your setup**. **Later** hides it. Nothing is chosen for you.
 
 ### Management actions
 

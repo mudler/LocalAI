@@ -16,7 +16,7 @@ import { isLocalFile } from './fileInstall'
 // reordering, Details and Remove. The state is one chip: a running operation,
 // a decision waiting for an administrator, an update, a connection that needs
 // setup, else the process state.
-export default function AddonRow({ tile, pinned, selected = false, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onPin, onMove, onOpenDetail, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
+export default function AddonRow({ tile, pinned, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onPin, onMove, onOpenDetail, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
   const { t } = useTranslation('addons')
   const { t: tn } = useTranslation('nav')
   const title = tile.titleKey ? tn(tile.titleKey) : tile.title
@@ -49,11 +49,10 @@ export default function AddonRow({ tile, pinned, selected = false, attention = '
   }
 
   return (
-    <li className="ao-tile" data-testid="addon-tile" data-app={tile.id} data-state={tile.state} data-attention={attention || (setup ? 'setup' : undefined)} data-selected={selected ? 'true' : undefined}>
+    <li className="ao-tile" data-testid="addon-tile" data-app={tile.id} data-state={tile.state} data-attention={attention || (setup ? 'setup' : undefined)}>
       <button
         type="button"
         className="ao-tile__open"
-        aria-pressed={selected}
         aria-label={`${title}, ${stateText}`}
         onClick={() => onOpenDetail(tile.id)}
       >

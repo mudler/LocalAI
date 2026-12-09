@@ -1,0 +1,81 @@
+import { agentName, bindingName, keyWords, storedConnections, toolFacts } from '../../../addons/delegationModel'
+
+// Words that several parts of "Your setup" say about the same facts.
+
+export const list = (items, language) => {
+  try { return new Intl.ListFormat(language, { type: 'conjunction' }).format(items) } catch { return items.join(', ') }
+}
+
+export const bindingOf = (view, id) => (view?.bindings || []).find(b => b.id === id)
+
+// The title of a declared role or purpose, in the add-on's own words.
+export const titleOf = (declared, id, language) => keyWords((declared || []).find(k => k.id === id), 'title', language) || id
+
+export const purposeWords = (view, ids, t, language) => (ids?.length
+  ? list(ids.map(id => titleOf(view?.purposes, id, language)), language)
+  : t('connections.everything'))
+
+// The words of what a connection takes.
+export const connectionWords = (view, c, t, language) => (c.every || c.purposes?.length ? purposeWords(view, c.purposes, t, language) : t('connections.nothing'))
+
+// The name of an act grant of an agent.
+export const grantTitle = (t, grant) => t(`panel.act.${grant.replace(/^act\./, '')}.title`, { defaultValue: grant })
+
+export function changeWords(change, view, t, language) {
+  const name = change.agent ? agentName(view, change.agent) : ''
+  const connection = () => bindingName(bindingOf(view, change.value)) || t('setup.connection.gone')
+  switch (change.kind) {
+    case 'agentAdded': return t('setup.change.agentAdded', { name })
+    case 'agentRemoved': return t('setup.change.agentRemoved', { name })
+    case 'toolsMore': return t('setup.change.toolsMore', { name, count: change.count })
+    case 'toolsFewer': return t('setup.change.toolsFewer', { name, count: change.count })
+    case 'roleGiven': return t('setup.change.roleGiven', { name, role: titleOf(view?.roles, change.role, language) })
+    case 'roleTaken': return t('setup.change.roleTaken', { name, role: titleOf(view?.roles, change.role, language) })
+    case 'binding': return t('setup.change.binding', { name: connection() })
+    case 'purposes': return t('setup.change.purposes', { name: connection(), purposes: connectionWords(view, change, t, language) })
+    case 'noBinding': return t('setup.change.noBinding', { name: connection() })
+    case 'model': return change.value ? t('setup.change.model', { name: change.value }) : t('setup.change.noModel')
+    default: return t(`setup.change.${change.kind}${change.on ? 'On' : 'Off'}`)
+  }
+}
+
+export const toolTitle = (read, name, app) => {
+  const tool = read?.tools.find(x => x.name === name)
+  return tool ? toolFacts(tool, { addonId: app.id }).title : name
+}
+
+// What an add-on may do for the person now, as stored: one line each.
+export function allowedLines({ view, choices, asks }, app, t, language) {
+  if (!view?.delegation) return []
+  const out = []
+  const kept = (view.delegatedAgents || []).filter(a => !a.agentGone)
+  if (asks.agent && kept.length) {
+    out.push({
+      id: 'agents', icon: 'robot',
+      title: t(asks.run ? 'rail.runs' : 'rail.readsFrom', { count: kept.length }),
+      text: list(kept.map(a => agentName(view, a.agent)), language),
+    })
+    const writes = kept.flatMap(a => (choices[a.agent]?.tools || []).filter(x => x.writes && a.agentTools.includes(x.name)).map(x => toolTitle(choices[a.agent], x.name, app)))
+    const counts = kept.map(a => t('rail.toolsFor', { count: a.agentTools.length, name: agentName(view, a.agent) }))
+    const unique = [...new Set(writes)]
+    out.push({
+      id: 'tools', icon: 'wrench', title: t('rail.tools'),
+      text: [list(counts, language), unique.length ? t('rail.writes', { count: unique.length, names: list(unique.slice(0, 4), language) }) : ''].filter(Boolean).join('. '),
+    })
+  }
+  const connections = storedConnections(view)
+  if (connections.length) {
+    const nameOf = (c) => bindingName(bindingOf(view, c.binding)) || t('setup.connection.gone')
+    out.push({
+      id: 'binding', icon: 'send', title: t('rail.messages'),
+      text: view.purposes?.length
+        ? connections.map(c => t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c) })).join('; ')
+        : nameOf(connections[0]),
+    })
+  }
+  if (view.model) out.push({ id: 'model', icon: 'cpu', title: t('rail.model'), text: view.model })
+  if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t('rail.toolCalls') })
+  if (view.conversations) out.push({ id: 'conversations', icon: 'chat', title: t('rail.conversations'), text: t('rail.conversationsNote') })
+  if (view.inbox) out.push({ id: 'inbox', icon: 'inbox', title: t('rail.inbox'), text: t('rail.inboxNote') })
+  return out
+}

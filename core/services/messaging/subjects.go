@@ -47,6 +47,13 @@ func SubjectNodeMCPDiscovery(nodeID string) string {
 // and stop keep using the chats.events and chats.control subjects.
 const SubjectChatStart = "chats.start"
 
+// SubjectAddonHostOp is a host operation of an add-on that a dedicated add-on
+// owner hands to a frontend: the owner runs no chats and no models, so a run
+// of a saved agent, a post into a conversation and a model call are done by a
+// frontend, as the person. A request over the peer link to one frontend that
+// the owner picks from the live replicas.
+const SubjectAddonHostOp = "chats.addon.hostop"
+
 // SubjectFineTuneProgress returns the NATS subject for fine-tune progress.
 func SubjectFineTuneProgress(jobID string) string {
 	return subjectFineTunePrefix + sanitizeSubjectToken(jobID) + ".progress"

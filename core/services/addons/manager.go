@@ -2226,5 +2226,6 @@ func (m *Manager) DeclaredCapabilities(ctx context.Context, id string, generatio
 		r := *c.Resources
 		out.Resources = &r
 	}
+	out.Delegation = c.Delegation.Clone()
 	return out, nil
 }

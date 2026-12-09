@@ -24,7 +24,7 @@ test('tileFromApp never targets the main page of a stopped add-on', () => {
     const t = tileFromApp(app(over))
     assert.equal(t.state, 'stopped', JSON.stringify(over))
     assert.equal(t.target, '', JSON.stringify(over))
-    assert.equal(t.detailPath, '/app/addons?detail=notes')
+    assert.equal(t.detailPath, '/app/addons/notes')
   }
 })
 
@@ -37,7 +37,7 @@ test('tileFromApp: starting and failed carry a status line, stopped does not', (
 test('tileFromApp: an add-on without a main page has no target and opens the detail view', () => {
   const t = tileFromApp(app({ mainPage: undefined }))
   assert.equal(t.target, '')
-  assert.equal(t.detailPath, '/app/addons?detail=notes')
+  assert.equal(t.detailPath, '/app/addons/notes')
 })
 
 test('tileFromApp: the title falls back to the id', () => {
@@ -169,7 +169,7 @@ test('sidebarPinLinks: a pin that is not installed is not listed', () => {
 test('sidebarPinLinks: a stopped app opens its detail view and is marked stopped', () => {
   const tiles = buildTiles([app({ enabled: false, state: 'stopped' })], [])
   const [link] = sidebarPinLinks(['notes'], tiles)
-  assert.equal(link.to, '/app/addons?detail=notes')
+  assert.equal(link.to, '/app/addons/notes')
   assert.equal(link.stopped, true)
 })
 

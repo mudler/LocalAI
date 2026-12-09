@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "Değişiklikler kaydettiğinde uygulanır. Kayıtlı bir token bir daha gösterilmez.",
   "conn.sheet.connection": "Bağlantı",
   "conn.sheet.who": "Kimler ona konuşabilir",
+  "conn.sheet.notify": "Bildirimler",
   "conn.sheet.may": "Neler yapabilir",
   "conn.sheet.replies": "Yanıtlar, dosyalar ve yerler",
   "conn.sheet.check": "Ne yapacağını kontrol et",
