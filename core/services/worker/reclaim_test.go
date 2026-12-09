@@ -44,6 +44,27 @@ var _ = Describe("Worker storage reclaim of staged output files", func() {
 			Expect(other).To(BeAnExistingFile())
 		})
 
+		It("does not start when the staging directory holds the models", func() {
+			models := filepath.Join(dir, "models")
+			Expect(os.MkdirAll(models, 0o755)).To(Succeed())
+			old := filepath.Join(models, "localai-output-old.tmp")
+			Expect(os.WriteFile(old, []byte("x"), 0o600)).To(Succeed())
+			when := time.Now().Add(-48 * time.Hour)
+			Expect(os.Chtimes(old, when, when)).To(Succeed())
+
+			cfg := Config{ReclaimStagingEnabled: true, ReclaimStagingTTL: "1h", ReclaimInterval: 10 * time.Second, ModelsPath: models}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stop := cfg.startStagingReclaim(ctx, []string{models})
+			defer stop()
+			Consistently(func() bool { _, err := os.Stat(old); return err == nil }, "300ms", "50ms").Should(BeTrue())
+
+			cfg.ModelsPath = dir + "-models"
+			Expect(cfg.stagingDirsOverlap([]string{dir})).To(Succeed())
+			cfg.ModelsPath = models
+			Expect(cfg.stagingDirsOverlap([]string{dir})).To(HaveOccurred())
+		})
+
 		It("deletes nothing when the category is not switched on", func() {
 			old := touch("localai-output-old.tmp", 48*time.Hour)
 			enf := Config{}.newStagingEnforcer([]string{dir})

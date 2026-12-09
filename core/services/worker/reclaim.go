@@ -76,11 +76,28 @@ func (c Config) newStagingEnforcer(dirs []string) *reclaim.Enforcer {
 	return enf
 }
 
+// stagingDirsOverlap refuses staging directories that are, hold or lie inside
+// the models directory, or that are the home directory or the file system
+// root. The collector deletes old output files it finds in them.
+func (c Config) stagingDirsOverlap(dirs []string) error {
+	reserved := append([]collectors.Reserved{{Name: "models path", Path: c.ModelsPath}}, collectors.ReservedHome()...)
+	for _, d := range dirs {
+		if err := collectors.CheckNoOverlap(d, reserved...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // startStagingReclaim starts the enforcer of the staging category when the
 // operator switched it on, and returns the function that stops it. Without
 // the switch nothing starts and the stop function does nothing.
 func (c Config) startStagingReclaim(ctx context.Context, dirs []string) (stop func()) {
 	if !c.ReclaimStagingEnabled {
+		return func() {}
+	}
+	if err := c.stagingDirsOverlap(dirs); err != nil {
+		xlog.Error("Storage reclaim of staged output files is not available: " + err.Error())
 		return func() {}
 	}
 	enf := c.newStagingEnforcer(dirs)

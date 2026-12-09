@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/reclaim/collectors"
 	"github.com/mudler/LocalAI/core/services/reclaim/modelcollector"
@@ -51,9 +52,33 @@ func (a *Application) startStorageReclaim() {
 		xlog.Warn("Storage reclaim of models is enabled but is not available in distributed mode, because deleting a model there also removes it from the workers. The setting is ignored and no model is deleted")
 	}
 	// Every generator writes below the generated content directory, so one
-	// collector over it covers audio, images, video and 3D files.
+	// collector over it covers audio, images, video and 3D files. It deletes
+	// old files it finds there, so a directory that also holds models, data or
+	// settings must never be one.
 	if dirs := collectors.GeneratedDirs(a.applicationConfig.GeneratedContentDir); len(dirs) > 0 {
-		enf.Register(collectors.NewOutputs(dirs))
+		if err := checkGeneratedDir(a.applicationConfig, dirs[0]); err != nil {
+			xlog.Error("Storage reclaim of generated files is not available: " + err.Error() + ". Use a directory of its own for --generated-content-path")
+		} else {
+			enf.Register(collectors.NewOutputs(dirs))
+		}
 	}
 	enf.Start(a.applicationConfig.Context)
+}
+
+// checkGeneratedDir refuses a generated content directory that is, contains
+// or lies inside a directory that holds something else: the models, the
+// backends, the data, the uploads or the settings. It also refuses the home
+// directory of the user and the file system root.
+func checkGeneratedDir(cfg *config.ApplicationConfig, dir string) error {
+	reserved := []collectors.Reserved{
+		{Name: "data path", Path: cfg.DataPath},
+		{Name: "upload directory", Path: cfg.UploadDir},
+		{Name: "configuration directory", Path: cfg.DynamicConfigsDir},
+	}
+	if cfg.SystemState != nil {
+		reserved = append(reserved,
+			collectors.Reserved{Name: "models path", Path: cfg.SystemState.Model.ModelsPath},
+			collectors.Reserved{Name: "backends path", Path: cfg.SystemState.Backend.BackendsPath})
+	}
+	return collectors.CheckNoOverlap(dir, append(reserved, collectors.ReservedHome()...)...)
 }

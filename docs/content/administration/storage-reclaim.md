@@ -26,6 +26,8 @@ The `outputs` category covers everything below the generated content directory (
 
 A file changed in the last 10 minutes is protected, so a response that is still being written or served keeps its file. LocalAI lists only regular files. It never follows a symbolic link, and it never deletes a path outside the generated content directory.
 
+LocalAI does not start the `outputs` category when the generated content directory is, contains, or lies inside the models path, the backends path, the data path, the upload directory or the configuration directory, or when it is, or contains, the home directory of the user or the file system root. Links are resolved before the check. It logs an error that names the overlap, and the category is not available. Give the generated content its own directory with `--generated-content-path`, because the reclaim deletes old files it finds there.
+
 The `ttl` of this category (7 days by default) is counted from the modification time of the file. A deleted file is gone for good: a client that asks for its URL later gets a 404 error.
 
 ### Staged files (`staging`)
@@ -35,6 +37,8 @@ On a distributed worker, the `staging` category covers the output files that the
 Each file is one item, and its last use is its modification time. A file changed in the last 10 minutes is protected. The worker keeps no list of files in use, so the grace period is the only protection. Staged model files and per-request input files in the same directories are not part of this category.
 
 The worker's own sweep keeps running and removes output files older than 6 hours. It deletes the same files by the same name rule, and a file that is already gone is not an error, so the two never conflict. When you switch on `staging` on a worker, the sweep takes the `ttl` of the category, so a `ttl` of `1h` makes both remove files after one hour, and a longer `ttl` is not cut short by the sweep. Set the `ttl` longer than your longest generation: the backend writes its output file at the end, and a file that is older than the `ttl` is removed. When `staging` is off, or when its `ttl` is `0`, the sweep keeps its 6 hour default.
+
+The worker applies the same check to its staging directories: if one of them is, contains, or lies inside the models path, or is the home directory or the file system root, the staging reclaim does not start and the worker logs an error.
 
 A worker has no Settings page and no `runtime_settings.json`. Give it the staging settings as flags or environment variables, as described in [Worker settings](#worker-settings). The worker reads them at start, so a change needs a restart.
 
