@@ -89,6 +89,14 @@ func (a *Application) fetchLibraries(ctx context.Context) error {
 	if json.Unmarshal(raw, &l) != nil || l.Version == "" {
 		return gateway.ErrUnavailable
 	}
+	return a.applyLibraryListing(l)
+}
+
+// applyLibraryListing rebuilds the gallery lists from an answer of the owner.
+// A frontend first drops the sources it cannot read (frontendReadable); the
+// owner and the combined role keep every source.
+func (a *Application) applyLibraryListing(l library.Listing) error {
+	s := &a.librarySnap
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l.Unchanged || (s.loaded && l.Version == s.version) {
@@ -102,10 +110,33 @@ func (a *Application) fetchLibraries(ctx context.Context) error {
 	prevM, prevB := cfg.Galleries, cfg.BackendGalleries
 	// The owner's switch is the deployment's value; a frontend never sets it.
 	cfg.OfficialLibraries = l.OfficialLibraries
-	cfg.Galleries, cfg.BackendGalleries = library.ReconcileInfos(l.Sources, s.baseModels, s.baseBackends)
+	sources := l.Sources
+	if a.AddonFrontend() {
+		sources = make([]library.Info, 0, len(l.Sources))
+		for _, in := range l.Sources {
+			if frontendReadable(in) {
+				sources = append(sources, in)
+			}
+		}
+	}
+	cfg.Galleries, cfg.BackendGalleries = library.ReconcileInfos(sources, s.baseModels, s.baseBackends)
 	gallery.ResetGalleryModelCacheIfChanged(prevM, prevB, cfg)
 	s.version, s.loaded = l.Version, true
 	return nil
+}
+
+// frontendReadable says whether a frontend can read the source l. A source
+// that needs a credential only the owner holds cannot be read here, and a
+// gallery that fails on every refresh would only show as an error. Such a
+// source is one a signed package fixed (Fixed) or one that names a credential
+// (AuthReference). Shipped defaults and operator sources without a credential
+// requirement are readable. When the owner can pass credentials to frontends,
+// this rule becomes "drop the sources this frontend has no credential for".
+func frontendReadable(l library.Info) bool {
+	if l.Default {
+		return true
+	}
+	return !l.Fixed && l.AuthReference == ""
 }
 
 // runLibraryRefresh keeps the gallery lists of a frontend in line with the
