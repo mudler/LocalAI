@@ -6,6 +6,9 @@ import { isDown, memoryOf, nodeState, shortPeer } from '../../utils/swarm'
 import { nodeConnections, splitConnections } from '../../utils/workerRoster'
 import { weightsInForce } from '../../utils/connectionWeights'
 import { formatBytes, timeAgo } from '../nodes/nodeStatus'
+import { NO_VALUE, formatRate, formatWholeOrDash, hasSeries, readModelTps, readTelemetry, series, tempLevel, vramLevel } from '../../utils/nodeTelemetry'
+import { useTelemetryHistory } from '../../hooks/useTelemetryHistory'
+import { HistoryGraph } from './TelemetryTiles'
 import { Button, StatusChip } from '../ui'
 import Icon from '../Icon'
 import ConnectionChips from './ConnectionChips'
@@ -16,9 +19,9 @@ import { limitsRelay, slowAction, stateOf } from './splitWorkersModel'
 
 const TONE = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
 
-function Tile({ label, value, note, level }) {
+function Tile({ label, value, note, level, testId }) {
   return (
-    <div className="wk-tile">
+    <div className="wk-tile" data-testid={testId}>
       <span className="wk-kick">{label}</span>
       <b data-level={level}>{value}</b>
       <span className="wk-tile__note">{note}</span>
@@ -55,7 +58,7 @@ function RouteHealth({ connection, weight, node }) {
 // runs, the facts about it, and the actions that apply to its state. The full
 // page stays one link away.
 export default function WorkerInspector({
-  node, nodes, rows, reasons, busy, weights, cluster, canEdit, updates, onApprove, onDrain, onResume, onRemove, onUpdate, onChanged, addToast,
+  node, nodes, rows, reasons, busy, weights, cluster, canEdit, updates, onApprove, onDrain, onResume, onRemove, onUpdate, onChanged, addToast, fleet,
 }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
@@ -70,6 +73,18 @@ export default function WorkerInspector({
   const labels = Object.entries(node.labels || {})
   const connections = nodeConnections(node)
   const inForce = weightsInForce(weights)
+  // Optional readings: a tile is left out only when no worker reports it, and
+  // a dash stands for a reading this worker lacks.
+  const reading = readTelemetry(node, { down })
+  // An agent worker runs no models, so it has no rate to report.
+  const infers = node.node_type !== 'agent'
+  const showTps = infers && (reading.tps !== null || fleet?.tps)
+  const showPower = infers && (reading.watts !== null || fleet?.power)
+  const showGpu = infers && (reading.gpuPercent !== null || reading.tempC !== null || fleet?.gpu)
+  const history = useTelemetryHistory(node.id, { enabled: Boolean(showTps) && !down })
+  const hot = tempLevel(reading.tempC)
+  const full = vramLevel(memoryPercent)
+  const hasGraph = hasSeries(series(history, 'tps'))
 
   return (
     <div className="wk-insp" data-testid="node-inspector">
@@ -86,11 +101,32 @@ export default function WorkerInspector({
       </div>
 
       <div className="wk-tiles">
+        {showTps && (
+          <Tile
+            testId="insp-throughput" label={tc('telemetry.throughput')} value={reading.tps === null ? NO_VALUE : `${formatRate(reading.tps)} tok/s`}
+            note={reading.tps === null ? tc('telemetry.notReported') : tc('telemetry.generated')}
+          />
+        )}
+        {showPower && (
+          <Tile
+            testId="insp-power" label={tc('telemetry.power')} value={reading.watts === null ? NO_VALUE : `${formatWholeOrDash(reading.watts)} W`}
+            note={reading.watts === null ? tc('telemetry.notReported') : tc('telemetry.ownReading')}
+          />
+        )}
+        {showGpu && (
+          <Tile
+            testId="insp-gpu" label="GPU" value={reading.gpuPercent === null ? NO_VALUE : `${Math.round(reading.gpuPercent)}%`}
+            level={hot ? 'error' : undefined}
+            note={reading.tempC === null ? tc('telemetry.notReported') : `${Math.round(reading.tempC)} °C${hot ? ` · ${tc('telemetry.hot')}` : ''}`}
+          />
+        )}
         {memory
           ? (
             <Tile
+              testId="insp-memory"
               label={memory.kind === 'gpu' ? t('inspector.vram') : t('inspector.ram')} value={`${memoryPercent}%`}
-              note={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}`} level={memoryPercent >= 90 ? 'error' : memoryPercent >= 75 ? 'warn' : undefined}
+              note={`${formatBytes(memory.used)} / ${formatBytes(memory.total)}${memory.kind === 'gpu' && full ? ` · ${tc('telemetry.nearlyFull')}` : ''}`}
+              level={memoryPercent >= 90 ? 'error' : memoryPercent >= 75 ? 'warn' : undefined}
             />
           )
           : <Tile label={t('inspector.vram')} value="—" note={t('table.noReading')} />}
@@ -98,6 +134,14 @@ export default function WorkerInspector({
           ? <Tile label={t('inspector.cpu')} value={`${Math.round(cpu)}%`} note={t('inspector.cores', { count: Math.round((node.cpu_logical_cores * cpu) / 100) })} />
           : <Tile label={t('inspector.cpu')} value="—" note={t('table.noReading')} />}
       </div>
+
+      {hasGraph && (
+        <section className="wk-insp__sec" aria-label={tc('telemetry.lastHour')} data-testid="insp-history">
+          <h3 className="wk-kick">{tc('telemetry.lastHour')}</h3>
+          <HistoryGraph history={history} field="tps" className="spark--panel" />
+          <span className="wk-tile__note">{tc('telemetry.lastHourTps')}</span>
+        </section>
+      )}
 
       {node.node_type !== 'agent' && <NodeEviction node={node} cluster={cluster} canEdit={canEdit} onChanged={onChanged} addToast={addToast} />}
 
@@ -117,7 +161,10 @@ export default function WorkerInspector({
             {models.map(row => (
               <li key={`${row.model_name}#${row.replica_index ?? 0}`} className="wk-kv">
                 <span className="wk-kv__k">{row.model_name}</span>
-                <span className="wk-kv__v dk-mono">{t('inspector.inFlight', { count: row.in_flight || 0 })}</span>
+                <span className="wk-kv__v dk-mono">
+                  {t('inspector.inFlight', { count: row.in_flight || 0 })}
+                  {fleet?.tps && <span data-testid="insp-model-tps"> · {readModelTps(row) === null ? NO_VALUE : `${formatRate(readModelTps(row))} tok/s`}</span>}
+                </span>
               </li>
             ))}
           </ul>
