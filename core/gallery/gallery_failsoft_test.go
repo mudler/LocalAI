@@ -1,10 +1,13 @@
 package gallery
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -153,5 +156,89 @@ func TestCachedListingCarriesFailuresAndErrors(t *testing.T) {
 	ResetGalleryModelCache()
 	if _, _, err := AvailableGalleryModelsCached(galleries[1:], st); err == nil {
 		t.Error("the cached variant must return the error when every source failed")
+	}
+}
+
+// A background refresh that loses one source must keep that source's previous
+// models: dropping them would hide them for the whole refresh interval and
+// invalidate the estimate caches for a blip.
+func TestPartialRefreshKeepsThePreviousModelsOfAFailedSource(t *testing.T) {
+	var aDown atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/a.yaml" && !aDown.Load():
+			_, _ = w.Write([]byte("- name: from-a\n  overrides:\n    backend: llama-cpp\n"))
+		case r.URL.Path == "/c.yaml":
+			_, _ = w.Write([]byte("- name: from-c\n  overrides:\n    backend: llama-cpp\n"))
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	st := failSoftState(t)
+	orig := GalleryRefreshInterval
+	GalleryRefreshInterval = 0
+	ResetGalleryModelCache()
+	t.Cleanup(func() { GalleryRefreshInterval = orig; ResetGalleryModelCache() })
+	galleries := []config.Gallery{{Name: "alpha", URL: srv.URL + "/a.yaml"}, {Name: "gamma", URL: srv.URL + "/c.yaml"}}
+
+	if models, _, err := AvailableGalleryModelsCached(galleries, st); err != nil || len(models) != 2 {
+		t.Fatalf("cold load: %v %v", galleryModelNames(models), err)
+	}
+	aDown.Store(true)
+	ForgetGalleryIndexes()
+	// The same source, now at an address with no copy on disk to fall back to.
+	galleries[0].URL = srv.URL + "/a-moved.yaml"
+	genBefore := GalleryGeneration()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		models, failures, _ := AvailableGalleryModelsCached(galleries, st)
+		if len(failures) == 1 {
+			if len(models) != 2 {
+				t.Fatalf("a failed source lost its previous models: %v", galleryModelNames(models))
+			}
+			if failures[0].Name != "alpha" {
+				t.Fatalf("failures: %+v", failures)
+			}
+			if GalleryGeneration() != genBefore {
+				t.Error("a partial refresh must not invalidate the caches")
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the refresh never reported the failed source")
+}
+
+// The update check and the upgrade paths must not read a partial listing as
+// "this entry is gone", so they use a listing that fails on any failed source.
+func TestCompleteListingsFailOnAnyFailedSource(t *testing.T) {
+	srv := failSoftServer(t)
+	st := failSoftState(t)
+	good := config.Gallery{Name: "alpha", URL: srv.URL + "/a.yaml"}
+	bad := config.Gallery{Name: "broken", URL: srv.URL + "/broken.yaml?token=" + failSoftSecret}
+
+	if _, err := AvailableGalleryModelsComplete([]config.Gallery{good, bad}, st); err == nil || !strings.Contains(err.Error(), "broken") || strings.Contains(err.Error(), failSoftSecret) {
+		t.Errorf("models: want an error naming the source, got %v", err)
+	}
+	if _, err := AvailableGalleryModelsComplete([]config.Gallery{good}, st); err != nil {
+		t.Errorf("models, all readable: %v", err)
+	}
+	bgood := config.Gallery{Name: "alpha", URL: srv.URL + "/backends-a.yaml"}
+	if _, err := AvailableBackendsUnfilteredComplete([]config.Gallery{bgood, bad}, st); err == nil || !strings.Contains(err.Error(), "broken") {
+		t.Errorf("backends: want an error naming the source, got %v", err)
+	}
+	if _, err := AvailableBackendsUnfilteredComplete([]config.Gallery{bgood}, st); err != nil {
+		t.Errorf("backends, all readable: %v", err)
+	}
+}
+
+func TestFailureReasonIgnoresDigitsThatAreNotAStatus(t *testing.T) {
+	if got := safeFailureReason(errors.New("read x: unexpected value 14043")); got != "could not be fetched" {
+		t.Errorf("got %q", got)
+	}
+	if got := safeFailureReason(errors.New("invalid status code 404")); got != "not found" {
+		t.Errorf("got %q", got)
 	}
 }

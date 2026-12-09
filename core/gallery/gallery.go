@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -392,18 +393,31 @@ func skipSource(g config.Gallery, err error) SourceFailure {
 // fetch error usually holds the URL, so it is never passed on.
 func safeFailureReason(err error) string {
 	msg := strings.ToLower(err.Error())
+	hasStatus := func(codes ...string) bool {
+		for _, c := range codes {
+			if statusCodeRe(c).MatchString(msg) {
+				return true
+			}
+		}
+		return false
+	}
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline exceeded"):
 		return "timed out"
-	case strings.Contains(msg, "404") || strings.Contains(msg, "not found") || strings.Contains(msg, "no such file"):
+	case errors.Is(err, os.ErrNotExist) || hasStatus("404") || strings.Contains(msg, "not found") || strings.Contains(msg, "no such file"):
 		return "not found"
-	case strings.Contains(msg, "401") || strings.Contains(msg, "403") || strings.Contains(msg, "unauthorized") || strings.Contains(msg, "forbidden"):
+	case hasStatus("401", "403") || strings.Contains(msg, "unauthorized") || strings.Contains(msg, "forbidden"):
 		return "access denied"
 	case strings.Contains(msg, "yaml") || strings.Contains(msg, "unmarshal"):
 		return "invalid content"
 	default:
 		return "could not be fetched"
 	}
+}
+
+// statusCodeRe matches an HTTP status as a whole number, so 14043 is not a 404.
+func statusCodeRe(code string) *regexp.Regexp {
+	return regexp.MustCompile(`(^|\D)` + code + `(\D|$)`)
 }
 
 // allSourcesFailed returns an error only when there was at least one source,
@@ -585,6 +599,10 @@ func triggerGalleryRefresh(galleries []config.Gallery, systemState *system.Syste
 			return
 		}
 		availableModelsMu.Lock()
+		// A source that failed this time keeps the models it had: dropping
+		// them for a blip would hide them until the next refresh and throw
+		// away the estimate caches.
+		models = keepFailedSources(availableModelsCache, models, failures)
 		changed := !sameModelSet(availableModelsCache, models)
 		availableModelsCache = models
 		availableModelsFailures = failures
@@ -601,6 +619,44 @@ func triggerGalleryRefresh(galleries []config.Gallery, systemState *system.Syste
 			vram.InvalidatePersistentCache()
 		}
 	}()
+}
+
+// keepFailedSources adds back the previous models of every gallery that failed
+// in the new listing, so a partial refresh never shrinks the cache.
+func keepFailedSources(prev, next GalleryElements[*GalleryModel], failures []SourceFailure) GalleryElements[*GalleryModel] {
+	if len(failures) == 0 {
+		return next
+	}
+	failed := make(map[string]struct{}, len(failures))
+	for _, f := range failures {
+		failed[f.Name] = struct{}{}
+	}
+	// Rebuilt in the order of the previous list, so a source that failed
+	// keeps its place and an unchanged gallery still compares as unchanged.
+	byGallery := map[string][]*GalleryModel{}
+	var order []string
+	add := func(m *GalleryModel, fromPrev bool) {
+		name := m.GetGallery().Name
+		_, isFailed := failed[name]
+		if isFailed != fromPrev {
+			return
+		}
+		if _, seen := byGallery[name]; !seen {
+			order = append(order, name)
+		}
+		byGallery[name] = append(byGallery[name], m)
+	}
+	for _, m := range prev {
+		add(m, true)
+	}
+	for _, m := range next {
+		add(m, false)
+	}
+	out := GalleryElements[*GalleryModel]{}
+	for _, name := range order {
+		out = append(out, byGallery[name]...)
+	}
+	return out
 }
 
 // sameModelSet reports whether two model lists describe the same gallery, for
@@ -823,4 +879,43 @@ func getGalleryElements[T GalleryElement](gallery config.Gallery, basePath strin
 		model.SetInstalled(isInstalledCallback(model))
 	}
 	return models, nil
+}
+
+// AvailableGalleryModelsComplete is AvailableGalleryModels for callers that
+// decide something from what is missing, such as an update check that marks a
+// model as no longer listed. A listing that lost a source is not evidence of
+// anything, so any failed source is an error that names it.
+func AvailableGalleryModelsComplete(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], error) {
+	models, failures, err := AvailableGalleryModels(galleries, systemState)
+	if err != nil {
+		return nil, err
+	}
+	if err := incompleteListing(failures); err != nil {
+		return nil, err
+	}
+	return models, nil
+}
+
+// AvailableBackendsUnfilteredComplete is AvailableBackendsUnfiltered with the
+// same rule as AvailableGalleryModelsComplete.
+func AvailableBackendsUnfilteredComplete(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], error) {
+	backends, failures, err := AvailableBackendsUnfiltered(galleries, systemState)
+	if err != nil {
+		return nil, err
+	}
+	if err := incompleteListing(failures); err != nil {
+		return nil, err
+	}
+	return backends, nil
+}
+
+func incompleteListing(failures []SourceFailure) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(failures))
+	for _, f := range failures {
+		names = append(names, f.Name+" ("+f.Reason+")")
+	}
+	return fmt.Errorf("the gallery listing is incomplete, could not read: %s", strings.Join(names, ", "))
 }

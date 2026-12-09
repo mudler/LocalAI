@@ -46,7 +46,9 @@ func (a *Application) startModelUpdates() {
 			gallery.ForgetGalleryIndexes()
 		}
 		// Read at each call: the galleries can change at runtime.
-		models, _, err := gallery.AvailableGalleryModels(a.ApplicationConfig().Galleries, options.SystemState)
+		// Complete: a listing that lost a source must fail the check, or the
+		// models of that source would be recorded as no longer listed.
+		models, err := gallery.AvailableGalleryModelsComplete(a.ApplicationConfig().Galleries, options.SystemState)
 		if err == nil {
 			err = ctx.Err()
 		}
