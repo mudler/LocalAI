@@ -144,7 +144,6 @@ export default function Activity() {
 
   return (
     <AdminPage
-      width="full"
       className="op-page activity-page"
       title={t('activity.title')}
       supporting={supporting}

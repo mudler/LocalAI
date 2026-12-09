@@ -136,11 +136,11 @@ export default function NodeDetail() {
     return leavePreview({ node, rows: cluster.rows, nodes: cluster.nodes, rules: cluster.rules })
   }, [node, cluster])
 
-  if (loading) return <div className="page page--wide loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page loading-center"><LoadingSpinner size="lg" /></div>
   if (!node && loadError) {
     const notFound = loadError.includes('404') || loadError.toLowerCase().includes('not found')
     return (
-      <div className="page page--wide sw-page" data-testid="node-error">
+      <div className="page sw-page" data-testid="node-error">
         <Link className="sw-back" to="/app/nodes"><Icon name="arrow-left" /> {t('detail.back')}</Link>
         <header className="sw-head">
           <h1 className="sw-title">{notFound ? t('detail.notFound') : t('detail.loadFailed')}</h1>
@@ -156,7 +156,7 @@ export default function NodeDetail() {
       </div>
     )
   }
-  if (!node) return <div className="page page--wide"><h1 className="sw-title">{t('detail.notFound')}</h1></div>
+  if (!node) return <div className="page"><h1 className="sw-title">{t('detail.notFound')}</h1></div>
 
   const run = async (action, success) => {
     try {
@@ -218,7 +218,7 @@ export default function NodeDetail() {
   const fmt = reading => (reading ? `${formatVRAM(reading.used) || '0'} / ${formatVRAM(reading.total)}` : t('detail.noData'))
 
   return (
-    <div className="page page--wide sw-page" data-testid="node-detail">
+    <div className="page sw-page" data-testid="node-detail">
       <Link className="sw-back" to="/app/nodes"><Icon name="arrow-left" /> {t('detail.back')}</Link>
 
       <header className="sw-node-head">

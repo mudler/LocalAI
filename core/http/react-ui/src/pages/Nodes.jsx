@@ -230,14 +230,14 @@ export default function Nodes() {
   )
   const clusterSheet = clusterOpen ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
-  if (loadStatus === 'loading') return <div className="page page--wide sw-page"><SkeletonRows /></div>
+  if (loadStatus === 'loading') return <div className="page sw-page"><SkeletonRows /></div>
   if (loadStatus === 'single') {
     return <LocalMachineView addToast={addToast} scaleOut={<ScaleOut addToast={addToast} />} extra={<SplitWorkers addToast={addToast} />} />
   }
   if (loadStatus === 'ready' && allRows.length === 0) {
     return (
       <AdminPage
-        title={t('nodes.title')} width="full" action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
+        title={t('nodes.title')} action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
         supporting={<ConnectivitySupporting text={tc('page.supportingEmpty')} settings={cluster.data} />}
       >
         <EmptyState
@@ -287,7 +287,6 @@ export default function Nodes() {
   return (
     <AdminPage
       title={t('nodes.title')}
-      width="full"
       className="wk-page"
       data-testid="swarm-nodes"
       action={cta}

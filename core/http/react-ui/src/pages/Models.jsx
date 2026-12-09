@@ -1134,7 +1134,7 @@ export default function Models() {
 
   if (activeView === 'remotes') {
     return withDetail(
-      <div className="page page--full page--app models-page">
+      <div className="page page--wide page--app models-page">
         {pageHead(null)}
         <Suspense fallback={null}>
           <RemotesView
@@ -1152,7 +1152,7 @@ export default function Models() {
 
   if (activeView === 'installed') {
     return withDetail(
-      <div className="page page--full page--app models-page">
+      <div className="page page--wide page--app models-page">
         {pageHead(null)}
         <InstalledModels
           addToast={addToast}
@@ -1474,7 +1474,7 @@ export default function Models() {
   )
 
   return withDetail(
-    <div className="page page--full page--app models-page">
+    <div className="page page--wide page--app models-page">
       {pageHead(!galleryEmpty && <RecommendedModels addToast={addToast} installedCount={statsLoaded ? stats.installed : 0} />)}
 
       <KindLibraries

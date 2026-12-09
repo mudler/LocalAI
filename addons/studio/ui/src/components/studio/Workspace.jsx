@@ -29,7 +29,7 @@ import './workspace.css'
 
 export function Workspace({ type, children }) {
   return (
-    <div className="page-pad ws" data-testid="studio-workspace" data-type={type}>
+    <div className="ws" data-testid="studio-workspace" data-type={type}>
       {children}
     </div>
   )

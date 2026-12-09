@@ -10,7 +10,7 @@ import { readSidebarCollapsed } from '../utils/sidebarState'
 // load never flashes it. The sidebar and header stay mounted around it.
 export default function RouteFallback() {
   return (
-    <div className="route-fallback page page--content" role="status" aria-busy="true" aria-label="Loading">
+    <div className="route-fallback page" role="status" aria-busy="true" aria-label="Loading">
       <PagePlaceholder />
     </div>
   )
@@ -59,7 +59,7 @@ export function ShellFallback({ embedded = false }) {
         <span className="skeleton skeleton--icon" />
         <span className="skeleton skeleton--line skeleton--w40" />
       </div>
-      <div className="app-shell-fallback__main page page--content">
+      <div className="app-shell-fallback__main page">
         <PagePlaceholder />
       </div>
     </div>

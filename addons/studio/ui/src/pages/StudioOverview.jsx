@@ -55,7 +55,7 @@ export default function StudioOverview({ modalities, upscalers, modelsLoading, m
 
   if (workId) {
     return (
-      <div data-testid="studio-overview" className="page-pad studio-front">
+      <div data-testid="studio-overview" className="studio-front">
         {!ready ? (
           <div className="dk-skeleton studio-skel studio-skel--board" aria-busy="true" />
         ) : (
@@ -78,7 +78,7 @@ export default function StudioOverview({ modalities, upscalers, modelsLoading, m
   }
 
   return (
-    <div data-testid="studio-overview" className="page-pad studio-front">
+    <div data-testid="studio-overview" className="studio-front">
       {modelsError ? (
         <div className="studio-note studio-note--error studio-note--standalone" role="alert" data-testid="studio-models-error">
           <h3>{t('studio.error.title')}</h3>

@@ -88,7 +88,6 @@ export default function AdminOverview() {
 
   return (
     <AdminPage
-      width="full"
       className="ov-page"
       data-testid="operate-overview"
       aria-busy={!ready}

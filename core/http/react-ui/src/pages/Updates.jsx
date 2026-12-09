@@ -52,7 +52,7 @@ export default function Updates() {
 function UpdatesUnavailable() {
   const { t } = useTranslation('updates')
   return (
-    <div className="page page--wide op-page uc-page" data-testid="updates-page">
+    <div className="page op-page uc-page" data-testid="updates-page">
       <PageHeader title={t('title')} supporting={t('supporting')} />
       <EmptyState variant="unavailable" title={t('adminOnly.title')} body={t('adminOnly.body')} />
     </div>
@@ -356,7 +356,7 @@ function UpdatesPage({ updates }) {
 
   const stripPrimary = narrow ? null : primary
   return (
-    <div className="page page--wide op-page uc-page" data-testid="updates-page" data-narrow={narrow || undefined}>
+    <div className="page op-page uc-page" data-testid="updates-page" data-narrow={narrow || undefined}>
       <PageHeader title={t('title')} supporting={t('supporting')} />
       {shownRun ? (
         <RunStrip

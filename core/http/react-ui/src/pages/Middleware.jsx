@@ -107,7 +107,7 @@ export default function Middleware() {
   const summaries = stepSummaries(status, events, t)
 
   return (
-    <div className="page page--wide tf-page" data-testid="middleware-page">
+    <div className="page tf-page" data-testid="middleware-page">
       <header className="tf-head">
         <div className="tf-head__lead">
           <h1 className="tf-title">{t('middleware.title')}</h1>

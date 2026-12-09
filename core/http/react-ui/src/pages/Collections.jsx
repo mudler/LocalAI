@@ -333,7 +333,7 @@ export default function Collections() {
   const usageOptions = ['all', 'used', 'unused'].map(f => ({ id: f, label: t(`collections:filter.${f}`), count: known ? counts[f] : undefined, disabled: f !== 'all' && !known }))
 
   return (
-    <Page width="full" className="lib-page" data-testid="memory-page">
+    <Page className="lib-page" data-testid="memory-page">
       <PageHeader
         title={t('collections:title')}
         supporting={t('collections:subtitle')}

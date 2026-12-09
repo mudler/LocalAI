@@ -317,7 +317,7 @@ export default function Account() {
 
   if (tabs.length === 0) {
     return (
-      <Page className="ac-page">
+      <Page width="medium" className="ac-page">
         <EmptyState variant="unavailable" icon="user-settings" title={t('account.unavailable')} body={t('account.unavailableText')} />
       </Page>
     )
@@ -326,7 +326,7 @@ export default function Account() {
   const select = (id) => setParams(id === first ? {} : { tab: id }, { replace: true })
 
   return (
-    <Page className={`ac-page${WIDE_TABS.has(tab) ? ' ac-page--wide' : ''}`} data-testid="account-page">
+    <Page width="medium" className={`ac-page${WIDE_TABS.has(tab) ? ' ac-page--wide' : ''}`} data-testid="account-page">
       <PageHeader
         title={t('account.title')}
         supporting={t(authEnabled ? 'account.subtitle' : 'account.subtitleLocal')}

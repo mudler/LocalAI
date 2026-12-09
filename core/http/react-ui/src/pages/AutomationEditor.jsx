@@ -224,7 +224,7 @@ export default function AutomationEditor() {
   ) : null
 
   return (
-    <Page width="full" className="ag-page au-editor-page" data-testid="au-editor">
+    <Page className="ag-page au-editor-page" data-testid="au-editor">
       <UnsavedChangesGuard when={touched && !saving} />
       <EditorHeader back={back} name={meta.name} on={on} trigger={trigger} workflow={workflow} tab={tab} view={view} setParam={setParam}
         busy={busy} saving={saving} touched={touched} onAbout={() => { setSelected(''); setAboutOpen(true) }} onExport={exportFile}

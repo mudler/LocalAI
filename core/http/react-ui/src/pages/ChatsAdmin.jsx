@@ -78,10 +78,10 @@ export default function ChatsAdmin() {
     </div>
   )
 
-  if (loading) return <div className="page page--wide loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page loading-center"><LoadingSpinner size="lg" /></div>
 
   return (
-    <div className="page page--wide ag-page aj-page" data-testid="chats-admin-page">
+    <div className="page ag-page aj-page" data-testid="chats-admin-page">
       <header className="aj-head"><h1 className="aj-title">{t('admin.title')}</h1></header>
       <p className="aj-sum">{t('admin.lede')}</p>
 

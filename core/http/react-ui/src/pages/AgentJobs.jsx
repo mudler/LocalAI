@@ -229,7 +229,7 @@ export default function AgentJobs() {
   }
 
   return (
-    <Page width="full" className="ag-page aj-page" data-testid="jobs-page">
+    <Page className="ag-page aj-page" data-testid="jobs-page">
       {header}
 
       {loading ? (

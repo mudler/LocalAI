@@ -380,7 +380,7 @@ function AgentEditor() {
 
   if (loading || loadError) {
     return (
-      <Page className="ag-page" data-testid="agent-edit">
+      <Page width="medium" className="ag-page" data-testid="agent-edit">
         <div className="ag-home">
           <button type="button" className="ag-back" onClick={() => navigate('/app/agents')}><Icon name="arrow-left" /> {t('agent.back')}</button>
           {loadError
@@ -707,7 +707,7 @@ function AgentEditor() {
   const memoryInfo = foldInfo({ id: 'Notes' })
 
   return (
-    <Page className="ag-page aed-page" data-testid="agent-edit">
+    <Page width="medium" className="ag-page aed-page" data-testid="agent-edit">
       <UnsavedChangesGuard when={dirty && !saving} />
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="ag-edit aed">
         <button type="button" className="ag-back" onClick={leave}><Icon name="arrow-left" /> {isEdit ? savedConfig?.name : t('agent.back')}</button>

@@ -10,7 +10,6 @@
    ========================================================================== */
 
 .sw-page { display: flex; flex-direction: column; gap: var(--dk-space-5); min-width: 0; }
-.sw-page--narrow { max-width: 880px; margin-inline: 0 auto; }
 
 .sw-head { display: flex; flex-direction: column; gap: var(--dk-space-2); }
 /* Under the Administration header a page's title is a section title. */

@@ -41,7 +41,7 @@ export default function Federation() {
   const empty = data && groups.length === 0
 
   return (
-    <div className="page page--wide p2p-page" data-testid="federation-page">
+    <div className="page page--medium p2p-page" data-testid="federation-page">
       <h1 className="dk-sr-only">{t('federation.title')}</h1>
       <HubHeader
         supporting={t('supporting')}

@@ -87,7 +87,7 @@ export default function AddonPage() {
     )
   }
   return (
-    <Page width="full" className="ao-addon" data-testid="addon-detail-missing">
+    <Page className="ao-addon" data-testid="addon-detail-missing">
       <Crumbs />
       {canList && body}
     </Page>
@@ -248,7 +248,7 @@ function Found({ app, actor, reloadRef, stale }) {
   const rail = tab === 'overview' || (tab === 'setup' && !picking)
 
   return (
-    <Page width="full" className="ao-addon ao-detail" data-testid="addon-detail" data-app={id}>
+    <Page className="ao-addon ao-detail" data-testid="addon-detail" data-app={id}>
       <Crumbs />
       <header className="ao-addon__head">
         <AppIcon src={app.icon ? apiUrl(app.icon) : ''} id={id} name={title} size={48} />

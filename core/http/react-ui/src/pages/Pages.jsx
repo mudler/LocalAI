@@ -314,7 +314,7 @@ export default function Pages() {
   }
 
   return (
-    <div className="page page--medium pg-page" data-testid="pages-page">
+    <div className="page pg-page" data-testid="pages-page">
       <PageHeader
         title={t('title')} supporting={t('subtitle')}
         actions={pages.length > 0 || shared.pages.length > 0 ? (

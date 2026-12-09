@@ -324,19 +324,19 @@ export default function Settings() {
   const toolLinks = new Set(addonSettings.filter(x => x.usable && hasControl(x.app, TOOL_PROVIDERS)).map(x => x.app.id))
   if (location.hash === LEGACY_NETWORK_HASH) {
     // The network block moved to the page of the add-on that runs commands.
-    if (!addonsSettled) return <div className="page page--wide st-page"><SkeletonRows /></div>
+    if (!addonsSettled) return <div className="page page--medium st-page"><SkeletonRows /></div>
     if (networkApps.length > 0) return <Navigate to={addonSettingsAddress(networkApps[0].id)} replace />
   }
   if (legacy) {
     // Wait for the list, so an add-on id with a dash is found whole.
-    if (!addonsSettled) return <div className="page page--wide st-page"><SkeletonRows /></div>
+    if (!addonsSettled) return <div className="page page--medium st-page"><SkeletonRows /></div>
     return <Navigate to={addonSettingsAddress(legacy)} replace />
   }
 
-  if (loading) return <div className="page page--wide st-page"><SkeletonRows /></div>
+  if (loading) return <div className="page page--medium st-page"><SkeletonRows /></div>
   if (!settings) {
     return (
-      <div className="page page--wide st-page">
+      <div className="page page--medium st-page">
         <h1 className="dk-sr-only">{t('settings.title')}</h1>
         <LoadError title={t('settings.loadFailedTitle')} error={loadError} onRetry={loadSettings} />
       </div>
@@ -381,7 +381,7 @@ export default function Settings() {
   let lastWas = null
   let lastBlock = null
   return (
-    <div className="page page--wide st-page" data-testid="settings-page">
+    <div className="page page--medium st-page" data-testid="settings-page">
       <UnsavedChangesGuard when={isDirty} />
 
       {/* The header above says what the page does; the title is a section

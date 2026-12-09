@@ -102,7 +102,7 @@ function AddonsList() {
     : null
   const showFind = isAdmin && tab === 'apps' && Boolean(summary) && !summary.firstRun
   return (
-    <Page width="full" className="ao-page" data-testid="addons">
+    <Page className="ao-page" data-testid="addons">
       <PageHeader
         title={t('title')}
         supporting={<>{t('supporting')}{pagesNote && <> {pagesNote}</>}</>}

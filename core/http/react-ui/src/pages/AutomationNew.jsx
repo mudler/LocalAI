@@ -186,11 +186,11 @@ export default function AutomationNew() {
 
   const back = <Link className="ag-back" to="/app/automations"><Icon name="arrow-left" /> {t('automations.title')}</Link>
   if (created) {
-    return <Page className="ag-page aj-page" data-testid="au-created"><Created made={created} who={d.hook.who} sample={sample} /></Page>
+    return <Page width="medium" className="ag-page aj-page" data-testid="au-created"><Created made={created} who={d.hook.who} sample={sample} /></Page>
   }
 
   return (
-    <Page className="ag-page aj-page" data-testid="au-new">
+    <Page width="medium" className="ag-page aj-page" data-testid="au-new">
       <UnsavedChangesGuard when={touched && !saving} />
       <form className="au-wizard" onSubmit={save} noValidate>
         {back}

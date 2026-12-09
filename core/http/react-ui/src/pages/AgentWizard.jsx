@@ -139,7 +139,7 @@ export default function AgentWizard() {
   }
 
   return (
-    <Page className="ag-page aw-page" data-testid="agent-wizard">
+    <Page width="medium" className="ag-page aw-page" data-testid="agent-wizard">
       <UnsavedChangesGuard when={dirty && !saving} />
       <div className="ag-home">
         <button type="button" className="ag-back" onClick={() => navigate('/app/agents')}><Icon name="arrow-left" /> {t('agent.back')}</button>

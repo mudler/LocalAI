@@ -194,7 +194,7 @@ export default function Agents() {
   const empty = loaded && !error && rows.length === 0 && agents.length === 0
 
   return (
-    <Page width="full" className="ag-page">
+    <Page className="ag-page">
       <PageHeader
         title={t('title')}
         supporting={t('subtitle')}

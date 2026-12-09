@@ -125,7 +125,7 @@ export function createVoiceProfileCreate(ctx, api) {
     }
 
     return (
-      <main className="page voice-create-page" data-testid="voice-profile-create">
+      <main className="page page--medium voice-create-page" data-testid="voice-profile-create">
         <ui.PageHeader
           title={<><Icon name="mic" /> {t('voiceCreate.title')}</>}
           supporting={t('voiceCreate.subtitle')}

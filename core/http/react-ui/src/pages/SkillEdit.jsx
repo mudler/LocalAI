@@ -83,7 +83,7 @@ export default function SkillEdit() {
 
   if (loading || loadError) {
     return (
-      <Page>
+      <Page width="medium">
         <div className="ag-home">
           {back}
           {loadError
@@ -97,7 +97,7 @@ export default function SkillEdit() {
   const nameBad = isNew && form.name !== '' && !new RegExp(`^${NAME_PATTERN}$`).test(form.name)
 
   return (
-    <Page>
+    <Page width="medium">
       <div className="ag-edit__head">
         {back}
         <PageHeader title={isNew ? t('edit.titleNew') : t('edit.titleEdit', { name })} />

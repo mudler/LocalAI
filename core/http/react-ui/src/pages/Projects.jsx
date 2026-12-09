@@ -80,7 +80,7 @@ export default function Projects() {
   const clear = () => { setQuery(''); setStatus('all') }
 
   return (
-    <Page width="full" className="pj-page">
+    <Page className="pj-page">
       <PageHeader title={t('title')} supporting={t('subtitle')} actions={!off && !empty && loaded ? newProject : undefined} />
 
       {off ? (

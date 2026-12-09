@@ -174,7 +174,6 @@ export default function Usage() {
 
   return (
     <AdminPage
-      width="full"
       className="tf-page"
       data-testid="usage-page"
       title={t('usage.title', { window: windowName })}
