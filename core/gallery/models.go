@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -1048,6 +1049,86 @@ func (e *IncompleteDeleteError) Error() string {
 
 func (e *IncompleteDeleteError) Unwrap() []error { return e.Errs }
 
+// otherModelsFiles returns the files and the pack directories that every
+// installed model other than name declares. A file in this list must stay when
+// name is deleted.
+func otherModelsFiles(systemState *system.SystemState, name string) (files, packDirs []string, err error) {
+	files = []string{}
+	packDirs = []string{}
+	// Get all files of all other models
+	fi, err := os.ReadDir(systemState.Model.ModelsPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, f := range fi {
+		if f.IsDir() {
+			continue
+		}
+		if strings.HasPrefix(f.Name(), "._gallery_") {
+			continue
+		}
+		if !strings.HasSuffix(f.Name(), ".yaml") && !strings.HasSuffix(f.Name(), ".yml") {
+			continue
+		}
+		if f.Name() == fmt.Sprintf("%s.yaml", name) || f.Name() == fmt.Sprintf("%s.yml", name) {
+			continue
+		}
+
+		other := strings.TrimSuffix(f.Name(), ".yaml")
+		other = strings.TrimSuffix(other, ".yml")
+
+		xlog.Debug("Checking file", "file", f.Name())
+		list, err := listModelFiles(systemState, other)
+		if err != nil {
+			xlog.Debug("failed to list files for model", "error", err, "model", f.Name())
+			continue
+		}
+		files = append(files, list...)
+		packDirs = append(packDirs, strataPackDirs(systemState, other)...)
+	}
+	return files, packDirs, nil
+}
+
+// ModelDiskUsage returns the bytes that deleting the named model would free:
+// the size of the files and the pack directories that DeleteModelFromSystem
+// would remove. A file that another installed model also declares is not
+// counted, because the delete keeps it. A file that is already missing counts
+// as zero.
+func ModelDiskUsage(systemState *system.SystemState, name string) (int64, error) {
+	files, err := listModelFiles(systemState, name)
+	if err != nil {
+		return 0, err
+	}
+	otherFiles, otherPackDirs, err := otherModelsFiles(systemState, name)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, d := range strataPackDirs(systemState, name) {
+		if slices.Contains(otherPackDirs, d) {
+			continue
+		}
+		_ = filepath.WalkDir(d, func(_ string, e fs.DirEntry, err error) error {
+			if err != nil || e.IsDir() {
+				return nil
+			}
+			if info, ierr := e.Info(); ierr == nil {
+				total += info.Size()
+			}
+			return nil
+		})
+	}
+	for _, f := range files {
+		if slices.Contains(otherFiles, f) {
+			continue
+		}
+		if info, err := os.Stat(f); err == nil && info.Mode().IsRegular() {
+			total += info.Size()
+		}
+	}
+	return total, nil
+}
+
 // DeleteModelFromSystem removes an installed model: its configuration, its
 // gallery metadata file and the files it declares that no other model uses.
 //
@@ -1083,38 +1164,9 @@ func DeleteModelFromSystem(systemState *system.SystemState, name string) error {
 
 	packDirs := strataPackDirs(systemState, name)
 
-	allOtherFiles := []string{}
-	otherPackDirs := []string{}
-	// Get all files of all other models
-	fi, err := os.ReadDir(systemState.Model.ModelsPath)
+	allOtherFiles, otherPackDirs, err := otherModelsFiles(systemState, name)
 	if err != nil {
 		return err
-	}
-	for _, f := range fi {
-		if f.IsDir() {
-			continue
-		}
-		if strings.HasPrefix(f.Name(), "._gallery_") {
-			continue
-		}
-		if !strings.HasSuffix(f.Name(), ".yaml") && !strings.HasSuffix(f.Name(), ".yml") {
-			continue
-		}
-		if f.Name() == fmt.Sprintf("%s.yaml", name) || f.Name() == fmt.Sprintf("%s.yml", name) {
-			continue
-		}
-
-		name := strings.TrimSuffix(f.Name(), ".yaml")
-		name = strings.TrimSuffix(name, ".yml")
-
-		xlog.Debug("Checking file", "file", f.Name())
-		files, err := listModelFiles(systemState, name)
-		if err != nil {
-			xlog.Debug("failed to list files for model", "error", err, "model", f.Name())
-			continue
-		}
-		allOtherFiles = append(allOtherFiles, files...)
-		otherPackDirs = append(otherPackDirs, strataPackDirs(systemState, name)...)
 	}
 
 	xlog.Debug("Files to remove", "files", filesToRemove)
