@@ -143,12 +143,15 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 //   features   the /api/features answer
 //   nodeModels / nodeBackends   per node id
 //   chains     failover chains
+//   summary    GET /api/nodes/summary (admin), or null for a server without it (404)
+//   history    last-hour answers by node id (GET /api/nodes/{id}/history); a node without one answers 404
+//   onHistory  called with the node id on every history read, to count the polls
 //   log        an array that receives { method, path, body } for every write
 export async function mockSwarm(page, {
   nodes = clusterNodes(), replicas = clusterReplicas(), rules = clusterRules(), features = { distributed: true },
   nodeModels = {}, nodeBackends = {}, chains = CHAINS, aliases = [], log = [], onNodes,
   cluster = clusterSettingsFixture(), clusterStatus = 200, onMint,
-  role = 'admin', evictionCluster = null,
+  role = 'admin', evictionCluster = null, history = {}, onHistory, summary = null,
 } = {}) {
   let settings = { ...cluster }
   let minted = 0
@@ -237,12 +240,20 @@ export async function mockSwarm(page, {
       return route.fulfill(json({ message: 'removed' }))
     }
 
+    if (path === '/api/nodes/summary' && method === 'GET') {
+      return summary ? route.fulfill(json(summary)) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' })
+    }
+
     const node = path.match(/^\/api\/nodes\/([^/]+)(?:\/(.+))?$/)
     if (node && nodes) {
       const [, id, rest] = node
       const found = nodes.find(n => n.id === id)
       if (!rest && method === 'GET') return found ? route.fulfill(json(found)) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"node not found"}' })
       if (!rest && method === 'DELETE') { record(); return route.fulfill(json({ message: 'removed' })) }
+      if (rest === 'history' && method === 'GET') {
+        onHistory?.(id)
+        return history[id] ? route.fulfill(json(history[id])) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no history"}' })
+      }
       if (rest === 'models' && method === 'GET') {
         const rows = nodeModels[id] ?? (replicas || []).filter(r => r.node_id === id)
         return route.fulfill(json(rows))
