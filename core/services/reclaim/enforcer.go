@@ -1,0 +1,392 @@
+package reclaim
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/mudler/xlog"
+)
+
+// RecentEvents is how many reclaim events the enforcer keeps in memory.
+const RecentEvents = 100
+
+// ErrNoCollector is returned for a category that has no registered collector.
+var ErrNoCollector = errors.New("no collector is registered for this storage category")
+
+// SettingsSource gives the enforcer the settings on every call, so that a
+// change made while the server runs applies at the next check. The config
+// package implements it over the application configuration; it cannot be
+// imported here because it imports this package.
+type SettingsSource interface {
+	// Interval is the time between two background checks. A value of 0 or
+	// less means DefaultInterval.
+	Interval() time.Duration
+	// Settings returns the settings of one category, as the user wrote them.
+	Settings(Category) Settings
+}
+
+// StorageLimitError reports that a category cannot get under its limit,
+// because protected items, or a write larger than the limit, leave too little
+// to delete. The enforcer deletes nothing when it returns this error.
+type StorageLimitError struct {
+	Category Category
+	// Needed is the size of the write that triggered the check, in bytes.
+	// It is 0 for a check made by the timer.
+	Needed int64
+	// LimitKind names the limit that cannot be met: "max_size" or "min_free".
+	LimitKind string
+	// Limit is that limit in bytes: the cap, or the free space to keep.
+	Limit int64
+	// Shortfall is how many bytes would still be missing after every item
+	// that may be deleted is gone.
+	Shortfall int64
+	// Freeable is how many bytes the unprotected items hold.
+	Freeable int64
+}
+
+func (e *StorageLimitError) Error() string {
+	return fmt.Sprintf("storage limit of %s not met: %s %d bytes, %d bytes needed, %d bytes missing after deleting everything that is not protected (%d bytes)",
+		e.Category, e.LimitKind, e.Limit, e.Needed, e.Shortfall, e.Freeable)
+}
+
+// Report is a plan for one category together with the facts it was made from.
+type Report struct {
+	Category Category
+	// Enabled is whether the category is switched on. A disabled category is
+	// never deleted from; Plan still reports what would go.
+	Enabled bool
+	Limits  Limits
+	// Incoming is the size of the write the plan makes room for.
+	Incoming int64
+	// Used is the bytes that the items of the category use.
+	Used      int64
+	ItemCount int
+	// DiskFree and DiskTotal are 0 when the disk could not be read.
+	DiskFree  int64
+	DiskTotal int64
+	// Plan lists the evictions in order.
+	Plan Plan
+	// Protected lists the items that were skipped because they are in use.
+	Protected []Item
+	// Limit is the limit that is not met when the plan is not sufficient.
+	LimitKind string
+	Limit     int64
+}
+
+// Result is what Reclaim did.
+type Result struct {
+	Report
+	// Deleted lists the evictions that were carried out, in order.
+	Deleted []Eviction
+	// BytesFreed is the sum of the sizes of Deleted.
+	BytesFreed int64
+	// Failed lists the evictions whose delete returned an error.
+	Failed []error
+}
+
+// Enforcer deletes the least recently used items of a category when it passes
+// a limit. It keeps no state that survives a restart: every check reads the
+// items and the disk again.
+type Enforcer struct {
+	src  SettingsSource
+	stat func(path string) (free, total int64, err error)
+	now  func() time.Time
+
+	mu         sync.Mutex
+	collectors map[Category]Collector
+	locks      map[Category]chan struct{}
+
+	evMu   sync.Mutex
+	events []Event
+
+	loopMu sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// Option changes an Enforcer. They exist for tests.
+type Option func(*Enforcer)
+
+// WithDiskStat replaces the call that reads free and total disk space.
+func WithDiskStat(f func(path string) (free, total int64, err error)) Option {
+	return func(e *Enforcer) { e.stat = f }
+}
+
+// WithClock replaces the clock.
+func WithClock(now func() time.Time) Option {
+	return func(e *Enforcer) { e.now = now }
+}
+
+// NewEnforcer creates an enforcer that reads its settings from src.
+func NewEnforcer(src SettingsSource, opts ...Option) *Enforcer {
+	e := &Enforcer{
+		src:        src,
+		stat:       statDisk,
+		now:        time.Now,
+		collectors: map[Category]Collector{},
+		locks:      map[Category]chan struct{}{},
+	}
+	for _, o := range opts {
+		o(e)
+	}
+	return e
+}
+
+// Register adds the collector of a category. A second collector for the same
+// category replaces the first.
+func (e *Enforcer) Register(c Collector) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	cat := c.Category()
+	e.collectors[cat] = c
+	if _, ok := e.locks[cat]; !ok {
+		e.locks[cat] = make(chan struct{}, 1)
+	}
+}
+
+// Registered lists the categories that have a collector, in the order of
+// Categories.
+func (e *Enforcer) Registered() []Category {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var out []Category
+	for _, c := range Categories {
+		if _, ok := e.collectors[c]; ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (e *Enforcer) collector(cat Category) (Collector, chan struct{}, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	c, ok := e.collectors[cat]
+	if !ok {
+		return nil, nil, fmt.Errorf("%w: %s", ErrNoCollector, cat)
+	}
+	return c, e.locks[cat], nil
+}
+
+// Plan computes what Reclaim would delete for a write of incoming bytes. It
+// reads the settings, the items and the disk now, and deletes nothing.
+func (e *Enforcer) Plan(ctx context.Context, cat Category, incoming int64) (Report, error) {
+	c, _, err := e.collector(cat)
+	if err != nil {
+		return Report{}, err
+	}
+	return e.plan(ctx, c, incoming)
+}
+
+func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Report, error) {
+	cat := c.Category()
+	st := e.src.Settings(cat)
+	policy, limits, err := st.Resolve(cat)
+	if err != nil {
+		return Report{}, err
+	}
+	items, err := c.Items(ctx)
+	if err != nil {
+		return Report{}, fmt.Errorf("list %s items: %w", cat, err)
+	}
+	rep := Report{Category: cat, Enabled: st.Enabled, Limits: limits, Incoming: incoming, ItemCount: len(items)}
+	for _, it := range items {
+		rep.Used += it.Size
+		if it.Protected {
+			rep.Protected = append(rep.Protected, it)
+		}
+	}
+	// The floor needs the disk. Read it always: the API shows it.
+	if free, total, err := e.stat(c.DiskPath()); err == nil {
+		rep.DiskFree, rep.DiskTotal = free, total
+	} else if limits.MinFree.IsSet() {
+		return Report{}, fmt.Errorf("read disk space of %s: %w", c.DiskPath(), err)
+	}
+	rep.Plan, err = BuildPlan(Input{
+		Items: items, Policy: policy, Limits: limits, Used: -1,
+		DiskFree: rep.DiskFree, DiskTotal: rep.DiskTotal, Incoming: incoming, Now: e.now(),
+	})
+	if err != nil {
+		return Report{}, err
+	}
+	if !rep.Plan.Sufficient {
+		rep.LimitKind, rep.Limit = unmetLimit(rep)
+	}
+	return rep, nil
+}
+
+// unmetLimit tells which limit a plan that is not sufficient fails on.
+func unmetLimit(r Report) (string, int64) {
+	l := r.Limits
+	if l.MaxSize > 0 && r.Used+r.Incoming-r.Plan.BytesFreed > l.MaxSize {
+		return "max_size", l.MaxSize
+	}
+	return "min_free", l.MinFree.Required(r.DiskTotal)
+}
+
+func (e *Enforcer) limitError(r Report) *StorageLimitError {
+	return &StorageLimitError{
+		Category: r.Category, Needed: r.Incoming, LimitKind: r.LimitKind, Limit: r.Limit,
+		Shortfall: r.Plan.Shortfall, Freeable: r.Plan.BytesFreed,
+	}
+}
+
+// acquire takes the single-flight slot of a category, or gives up when ctx is
+// done.
+func acquire(ctx context.Context, lock chan struct{}) error {
+	select {
+	case lock <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Reclaim makes room in a category for a write of incoming bytes and applies
+// the time to live. It deletes only when the category is enabled and the plan
+// is sufficient. A plan that is not sufficient deletes nothing and returns a
+// *StorageLimitError. Calls for the same category run one after the other.
+func (e *Enforcer) Reclaim(ctx context.Context, cat Category, incoming int64) (Result, error) {
+	c, lock, err := e.collector(cat)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := acquire(ctx, lock); err != nil {
+		return Result{}, err
+	}
+	defer func() { <-lock }()
+	return e.reclaimLocked(ctx, c, incoming)
+}
+
+func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int64) (Result, error) {
+	rep, err := e.plan(ctx, c, incoming)
+	if err != nil {
+		return Result{}, err
+	}
+	res := Result{Report: rep}
+	if !rep.Enabled {
+		return res, nil
+	}
+	if !rep.Plan.Sufficient {
+		xlog.Warn("Storage limit cannot be met, nothing deleted", "category", rep.Category,
+			"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "incoming_bytes", incoming)
+		return res, e.limitError(rep)
+	}
+	for _, ev := range rep.Plan.Evict {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		if err := c.Delete(ctx, ev.Item); err != nil {
+			xlog.Error("Storage reclaim could not delete an item", "category", rep.Category, "item", ev.Item.ID, "error", err)
+			res.Failed = append(res.Failed, fmt.Errorf("delete %s %q: %w", rep.Category, ev.Item.ID, err))
+			continue
+		}
+		res.Deleted = append(res.Deleted, ev)
+		res.BytesFreed += ev.Item.Size
+		xlog.Info("Storage reclaim deleted an item", "category", rep.Category, "item", ev.Item.ID,
+			"reason", string(ev.Reason), "bytes", ev.Item.Size, "last_used", ev.Item.LastUsed)
+		e.record(Event{Category: rep.Category, Item: ev.Item, Reason: ev.Reason})
+	}
+	return res, errors.Join(res.Failed...)
+}
+
+func (e *Enforcer) record(ev Event) {
+	ev.Time = e.now()
+	e.evMu.Lock()
+	defer e.evMu.Unlock()
+	if len(e.events) >= RecentEvents {
+		e.events = slices.Delete(e.events, 0, len(e.events)-RecentEvents+1)
+	}
+	e.events = append(e.events, ev)
+}
+
+// Recent returns the last events, the newest first. At most RecentEvents are
+// kept.
+func (e *Enforcer) Recent() []Event {
+	e.evMu.Lock()
+	defer e.evMu.Unlock()
+	out := slices.Clone(e.events)
+	slices.Reverse(out)
+	return out
+}
+
+// Start runs the background loop. Each round it reclaims every enabled
+// category with no incoming write, which also applies the time to live. A
+// round skips a category whose pre-write reclaim is still running. The next
+// round waits for the interval of the settings as they are then, so a change
+// applies without a restart. Start does nothing when the loop already runs.
+func (e *Enforcer) Start(ctx context.Context) {
+	e.loopMu.Lock()
+	defer e.loopMu.Unlock()
+	if e.cancel != nil {
+		return
+	}
+	ctx, e.cancel = context.WithCancel(ctx)
+	e.done = make(chan struct{})
+	go func(done chan struct{}) {
+		defer close(done)
+		for {
+			iv := e.src.Interval()
+			if iv <= 0 {
+				iv = DefaultInterval
+			}
+			t := time.NewTimer(iv)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return
+			case <-t.C:
+			}
+			e.RunOnce(ctx)
+		}
+	}(e.done)
+}
+
+// Stop ends the background loop and waits for a running round to return.
+func (e *Enforcer) Stop() {
+	e.loopMu.Lock()
+	cancel, done := e.cancel, e.done
+	e.cancel, e.done = nil, nil
+	e.loopMu.Unlock()
+	if cancel == nil {
+		return
+	}
+	cancel()
+	<-done
+}
+
+// RunOnce makes one background round: it reclaims every enabled category
+// with no incoming write. A category that is busy is skipped. Errors are
+// logged.
+func (e *Enforcer) RunOnce(ctx context.Context) {
+	for _, cat := range e.Registered() {
+		if ctx.Err() != nil {
+			return
+		}
+		c, lock, err := e.collector(cat)
+		if err != nil {
+			continue
+		}
+		if !e.src.Settings(cat).Enabled {
+			continue
+		}
+		select {
+		case lock <- struct{}{}:
+		default:
+			continue
+		}
+		func() {
+			defer func() { <-lock }()
+			if _, err := e.reclaimLocked(ctx, c, 0); err != nil {
+				var le *StorageLimitError
+				if !errors.As(err, &le) { // limit errors are logged already
+					xlog.Warn("Storage reclaim round failed", "category", cat, "error", err)
+				}
+			}
+		}()
+	}
+}

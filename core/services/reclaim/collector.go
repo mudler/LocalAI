@@ -1,6 +1,9 @@
 package reclaim
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Collector is what the enforcer needs from one storage category. A collector
 // knows how to list the items of the category, how much disk it uses, which
@@ -30,4 +33,6 @@ type Event struct {
 	Reason   Reason
 	// DryRun is true when the plan was only computed, nothing was deleted.
 	DryRun bool
+	// Time is when the enforcer recorded the event. The enforcer sets it.
+	Time time.Time
 }
