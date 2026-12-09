@@ -99,6 +99,9 @@ type Enforcer struct {
 	src  SettingsSource
 	stat func(path string) (free, total int64, err error)
 	now  func() time.Time
+	warn func(msg string, args ...any)
+
+	warnedNoTotal sync.Map // Category -> struct{}: the warning was given
 
 	mu         sync.Mutex
 	collectors map[Category]Collector
@@ -125,12 +128,18 @@ func WithClock(now func() time.Time) Option {
 	return func(e *Enforcer) { e.now = now }
 }
 
+// WithWarn replaces the logger of warnings that the enforcer gives once.
+func WithWarn(f func(msg string, args ...any)) Option {
+	return func(e *Enforcer) { e.warn = f }
+}
+
 // NewEnforcer creates an enforcer that reads its settings from src.
 func NewEnforcer(src SettingsSource, opts ...Option) *Enforcer {
 	e := &Enforcer{
 		src:        src,
 		stat:       statDisk,
 		now:        time.Now,
+		warn:       xlog.Warn,
 		collectors: map[Category]Collector{},
 		locks:      map[Category]chan struct{}{},
 	}
@@ -217,6 +226,14 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Repor
 		rep.DiskFree, rep.DiskTotal = free, total
 	} else if limits.MinFree.IsSet() {
 		return Report{}, fmt.Errorf("read disk space of %s: %w", c.DiskPath(), err)
+	}
+	// A percentage of a disk of unknown size is 0 bytes, so the floor would
+	// do nothing and say nothing. Say it, once.
+	if limits.MinFree.Bytes == 0 && limits.MinFree.Percent > 0 && rep.DiskTotal == 0 {
+		if _, done := e.warnedNoTotal.LoadOrStore(cat, struct{}{}); !done {
+			e.warn("The file system reports a total size of 0, so the min_free percentage cannot be applied. Use an amount for min_free",
+				"category", cat, "path", c.DiskPath(), "min_free_percent", limits.MinFree.Percent)
+		}
 	}
 	// A write that is larger than the cap, or than the whole disk, can never
 	// fit, however much is deleted. Say so without planning, so that nothing

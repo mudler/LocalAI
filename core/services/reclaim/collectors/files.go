@@ -36,19 +36,26 @@ type fileLister struct {
 
 func (l *fileLister) Category() reclaim.Category { return l.category }
 
-// DiskPath returns the first configured directory that exists, or the first
-// configured directory when none exists yet. Its filesystem is the one the
-// files live on.
+// DiskPath returns the first configured directory that exists. When none
+// exists yet, it returns the nearest existing parent of the first one, because
+// that parent is on the file system the directory will be created on.
 func (l *fileLister) DiskPath() string {
 	for _, dir := range l.dirs {
 		if st, err := os.Stat(dir); err == nil && st.IsDir() {
 			return dir
 		}
 	}
-	if len(l.dirs) > 0 {
-		return l.dirs[0]
+	if len(l.dirs) == 0 {
+		return ""
 	}
-	return ""
+	for p := filepath.Clean(l.dirs[0]); ; p = filepath.Dir(p) {
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			return p
+		}
+		if filepath.Dir(p) == p {
+			return l.dirs[0]
+		}
+	}
 }
 
 func (l *fileLister) Items(ctx context.Context) ([]reclaim.Item, error) {

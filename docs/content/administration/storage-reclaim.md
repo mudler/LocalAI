@@ -58,6 +58,8 @@ A generation that takes longer than the grace period (10 minutes) or longer than
 
 An empty value takes the default. Write `0` to switch a limit off, for example `min_free` of `0` for models.
 
+LocalAI reads the free and total space of the file system that holds the category. For a directory that does not exist yet, it reads the nearest parent that exists. Some network and virtual file systems report a total size of 0. A `min_free` percentage cannot be applied to such a disk, so LocalAI logs a warning once and ignores the floor. Use an amount for `min_free` there.
+
 Sizes take the suffixes `KB`, `MB`, `GB` and `TB` (powers of 1000) and `KiB`, `MiB`, `GiB` and `TiB` (powers of 1024). A number without a suffix is bytes.
 
 The limits work together:

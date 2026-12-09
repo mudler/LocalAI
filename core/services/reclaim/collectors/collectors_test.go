@@ -44,6 +44,11 @@ var _ = Describe("outputs collector", func() {
 		Expect(c.DiskPath()).To(Equal(root))
 	})
 
+	It("falls back to the nearest existing parent for a directory that is not created yet", func() {
+		c := collectors.NewOutputs([]string{filepath.Join(root, "not", "yet", "created")})
+		Expect(c.DiskPath()).To(Equal(root))
+	})
+
 	It("lists nothing for an empty or a missing directory", func() {
 		items, err := collectors.NewOutputs([]string{root, filepath.Join(root, "missing")}).Items(ctx)
 		Expect(err).ToNot(HaveOccurred())

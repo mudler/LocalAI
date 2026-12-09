@@ -180,6 +180,22 @@ var _ = Describe("Enforcer", func() {
 		})
 	})
 
+	It("warns once when the disk reports a total of 0 and min_free is a percentage", func() {
+		var warnings []string
+		src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: false, MinFree: "10%"})
+		enf = reclaim.NewEnforcer(src, reclaim.WithClock(func() time.Time { return base }),
+			reclaim.WithDiskStat(func(string) (int64, int64, error) { return 0, 0, nil }),
+			reclaim.WithWarn(func(msg string, _ ...any) { warnings = append(warnings, msg) }))
+		enf.Register(col)
+
+		_, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
+		Expect(err).ToNot(HaveOccurred())
+		_, err = enf.Plan(ctx, reclaim.CategoryModels, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(warnings).To(HaveLen(1))
+		Expect(warnings[0]).To(ContainSubstring("total size of 0"))
+	})
+
 	It("plans what the planner plans and deletes nothing", func() {
 		rep, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
 		Expect(err).ToNot(HaveOccurred())
