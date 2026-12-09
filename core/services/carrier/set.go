@@ -31,12 +31,13 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes"
 )
 
-// FileCarrier is a file stager with the batch release the file staging client
-// looks for. It is one interface so that a carrier cannot leave the extension
-// out, and the holder cannot hide it.
+// FileCarrier is a file stager with the batch release and the output file
+// release that the file staging client looks for. It is one interface so that
+// a carrier cannot leave an extension out, and the holder cannot hide it.
 type FileCarrier interface {
 	nodes.FileStager
 	nodes.RequestFileReleaser
+	nodes.RemoteTempReleaser
 }
 
 // WorkerRoute is the implementation of the worker-facing seams for one kind of

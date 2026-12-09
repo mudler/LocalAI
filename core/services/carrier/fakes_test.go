@@ -136,6 +136,11 @@ func (f *fakeFiles) AllocRemoteTemp(context.Context, string) (string, error) {
 	return "", nil
 }
 
+func (f *fakeFiles) ReleaseRemoteTemp(context.Context, string, string) error {
+	f.rec("ReleaseRemoteTemp")
+	return nil
+}
+
 func (f *fakeFiles) StageRemoteToStore(context.Context, string, string, string) error {
 	f.rec("StageRemoteToStore")
 	return nil

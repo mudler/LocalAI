@@ -227,6 +227,12 @@ func (h *Files) AllocRemoteTemp(ctx context.Context, nodeID string) (string, err
 	})
 }
 
+func (h *Files) ReleaseRemoteTemp(ctx context.Context, nodeID, remotePath string) error {
+	return call0(ctx, h.t, nodeID, func(r *WorkerRoute) error {
+		return r.Files.ReleaseRemoteTemp(ctx, nodeID, remotePath)
+	})
+}
+
 func (h *Files) StageRemoteToStore(ctx context.Context, nodeID, remotePath, key string) error {
 	return call0(ctx, h.t, nodeID, func(r *WorkerRoute) error {
 		return r.Files.StageRemoteToStore(ctx, nodeID, remotePath, key)
