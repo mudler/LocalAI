@@ -386,6 +386,7 @@ contract: type DelegationCapability struct
 contract: field DelegationCapability.AgentSetup *contract.AgentSetup "json:\"agentSetup,omitempty\""
 contract: field DelegationCapability.AgentRoles []contract.AgentRole "json:\"agentRoles,omitempty\""
 contract: field DelegationCapability.NotifyPurposes []contract.NotifyPurpose "json:\"notifyPurposes,omitempty\""
+contract: method (*DelegationCapability) Clone() *contract.DelegationCapability
 contract: method (*DelegationCapability) PurposeIDs() []string
 contract: method (*DelegationCapability) RoleIDs() []string
 contract: type DelegationConnection struct
