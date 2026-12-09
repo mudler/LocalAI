@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { nodesApi } from '../utils/api'
+import { readNodeList, readSummary } from '../utils/nodeTelemetry'
 import { usePolling } from './usePolling'
 
 // The cluster roster, read the way the Nodes page always read it.
@@ -13,13 +14,27 @@ import { usePolling } from './usePolling'
 // the page.
 export function useNodeList({ interval = 5000, enabled = true } = {}) {
   const [nodes, setNodes] = useState([])
+  const [aggregates, setAggregates] = useState(null)
   const [status, setStatus] = useState('loading')
+  const summaryAsked = useRef('')
 
   const read = useCallback(async () => {
     try {
       const data = await nodesApi.list()
-      setNodes(Array.isArray(data) ? data : [])
+      setNodes(readNodeList(data))
       setStatus('ready')
+      // The fleet totals come from the summary (admin only). A server without
+      // it, or a person without the right, is asked once and the page sums the
+      // workers itself.
+      if (summaryAsked.current !== 'no') {
+        try {
+          setAggregates(readSummary(await nodesApi.summary()))
+          summaryAsked.current = 'yes'
+        } catch {
+          summaryAsked.current = 'no'
+          setAggregates(null)
+        }
+      }
     } catch (error) {
       const single = error.status === 404 || error.status === 503
         || error.message?.includes('503') || error.message?.includes('Service Unavailable')
@@ -28,7 +43,7 @@ export function useNodeList({ interval = 5000, enabled = true } = {}) {
   }, [])
 
   const { refetch } = usePolling(read, interval, { enabled })
-  return { nodes, status, refetch }
+  return { nodes, aggregates, status, refetch }
 }
 
 // Every loaded replica in the cluster (GET /api/nodes/models). It is one
