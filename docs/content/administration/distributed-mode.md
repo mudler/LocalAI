@@ -826,6 +826,98 @@ equivalents:
 idle cores = cpu_logical_cores * (1 - cpu_usage_percent / 100)
 ```
 
+### Throughput, latency, power and GPU telemetry
+
+`GET /api/nodes` and `GET /api/nodes/:id` carry an optional `telemetry` object
+for each node. Every field is optional. A field that has no reading is left
+out, and the Workers page shows a dash. LocalAI never estimates a value.
+
+| Field | Meaning | Window |
+|-------|---------|--------|
+| `tokens_per_second` | Tokens generated per second by all models of the node | Last 10 s |
+| `prompt_tokens_per_second` | Prompt tokens processed per second | Last 10 s |
+| `ttft_p50_ms`, `ttft_p95_ms` | Time to first token, 50th and 95th percentile, in milliseconds | Last 5 min |
+| `gpu_utilization_percent` | GPU utilisation, 0 to 100. The highest value of all GPUs | Last reading |
+| `power_watts` | GPU power draw. The sum over all GPUs of the node | Last reading |
+| `gpu_temperature_c` | GPU temperature. The highest value of all GPUs | Last reading |
+| `sampled_at` | Time of the newest reading (RFC 3339) | |
+
+Each loaded model of `GET /api/nodes/:id/models` and
+`GET /api/nodes/models` has an optional `tokens_per_second` next to
+`in_flight`.
+
+**Where the numbers come from.** The frontend measures throughput and latency
+on each request that it sends to a backend on a worker, from the token counts
+and timings that the backend returns. For a streamed request the time to first
+token is the time to the first reply with content. For a request that is not
+streamed it is the prompt processing time that the backend reports. A backend
+that returns no timings adds nothing. The worker reads the GPU and sends the
+readings in its heartbeat, so you need no change to the backends.
+
+**Power is the reading of the worker itself.** It is what the GPU driver
+reports for the GPU. It is not the power of the whole machine and not an
+estimate. A GPU that reports "N/A" or "Not Supported" for a field gives no
+value for that field.
+
+| Platform | Reported |
+|----------|----------|
+| Linux or Windows with an NVIDIA GPU and `nvidia-smi` | Utilisation, power and temperature (only the fields that the GPU supports) |
+| NVIDIA multi-GPU node | Power is the sum, temperature and utilisation are the highest value |
+| Apple silicon | Not reported yet. The fields are left out |
+| NVIDIA Jetson or another board without `nvidia-smi` | Not reported yet. The fields are left out |
+| AMD, Intel, Vulkan | Not reported yet. The fields are left out |
+| Any platform | Tokens per second and time to first token, when the backend returns timings |
+
+A worker from a release that does not send GPU readings still shows throughput
+and latency. A frontend from a release that does not know the fields ignores
+them.
+
+**History.** `GET /api/nodes/:id/history?window=1h` returns the last points of
+a node, oldest first:
+
+```json
+{
+  "interval_seconds": 30,
+  "points": [
+    {
+      "ts": "2026-12-09T10:00:00Z",
+      "tokens_per_second": 41.5,
+      "power_watts": 212.5,
+      "gpu_utilization_percent": 88,
+      "vram_used_percent": 61.2
+    }
+  ]
+}
+```
+
+`window` is a duration such as `15m` or `1h`. A longer window is cut to one
+hour, and a value that is not a duration gives 400. A value that was not known
+at that time is `null`. An unknown node gives 404. The route needs admin
+authentication.
+
+`GET /api/nodes/summary` adds up the healthy nodes. The node list is a plain
+array, so the totals have their own route:
+
+```json
+{
+  "total_tokens_per_second": 83,
+  "total_power_watts": 425,
+  "power_reporting_nodes": 2,
+  "nodes": 3
+}
+```
+
+`total_tokens_per_second` and `total_power_watts` are left out when no node
+reports them. Compare `power_reporting_nodes` with `nodes` to see if a power
+total misses some nodes.
+
+**State and frontends.** The readings and the history live in the memory of the
+frontend, one point every 30 s for one hour for each node. They are not written
+to the database and are empty after a restart. They are per frontend: a
+heartbeat reaches one frontend, and each frontend measures the requests that it
+serves itself. With several frontends, a node shows what the frontend that you
+ask has seen. The data of a node is dropped when the node is removed.
+
 ### Node Labels
 
 Workers can declare labels at startup for scheduling constraints:
@@ -901,6 +993,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `GET` | `/api/nodes/:id` | Get a single worker by ID |
 | `GET` | `/api/nodes/:id/models` | List models loaded on a worker |
 | `GET` | `/api/nodes/models` | List loaded model replicas on healthy workers |
+| `GET` | `/api/nodes/summary` | Cluster totals of the [telemetry](#throughput-latency-power-and-gpu-telemetry): tokens per second and power |
+| `GET` | `/api/nodes/:id/history` | The telemetry history of a worker: a point every 30 s, up to one hour (`?window=15m`) |
 | `DELETE` | `/api/nodes/:id` | Admin-delete a worker |
 | `POST` | `/api/nodes/:id/drain` | [Drain](#draining-a-node) a worker. `?force=true` removes its models at once; `?timeout=15m` sets the deadline. Answers with `status`, `immediate`, `drain_deadline` and `leaving_replicas` |
 | `POST` | `/api/nodes/:id/resume` | Cancel the drain of a worker: it is `healthy` again and its models stay |

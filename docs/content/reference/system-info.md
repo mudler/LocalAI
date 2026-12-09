@@ -27,6 +27,7 @@ Returns available backends and currently loaded models.
 | `loaded_models[].process.memory_percent` | `number` | `rss_bytes` as a percentage of host RAM |
 | `loaded_models[].process.cpu_percent` | `number` | Share of the whole host's CPU used since the previous call, 0-100. Omitted on the first call that sees the process, because there is no earlier reading to compare against |
 | `loaded_models[].process.started_at` | `string` | When the process started (RFC 3339) |
+| `loaded_models[].tokens_per_second` | `number` | Tokens generated per second by the model over the last 10 seconds. Omitted when the model did not generate or its backend returned no timings. In distributed mode it is the sum over the replicas on workers |
 | `loaded_models[].size_vram` | `integer` | Optional DRM-accounted resident device memory, in bytes |
 | `loaded_models[].memory_fit` | `object` | What llama.cpp's memory fit decided when it loaded the model (`llama-cpp` backend only). Omitted when the backend sent none. See [Memory fit](#memory-fit) |
 | `loaded_models[].engine_defaults` | `object` | The devices the model is on and what each switch of LocalAI's llama.cpp patches does there (`llama-cpp` backend only). Omitted when the backend sent none. See [Engine defaults](#engine-defaults) |
