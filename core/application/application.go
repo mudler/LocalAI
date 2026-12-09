@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/mudler/LocalAI/core/services/collections"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/modelusage"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -114,6 +115,8 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	// modelUsage records when each model was last used (core/services/modelusage).
+	modelUsage *modelusage.FileTracker
 	// promptCache is the disk tier of the prompt cache of this node and
 	// promptCacheNodes the seam purges and usage go through (see
 	// prompt_cache.go). Guarded by promptCacheMu.
@@ -499,7 +502,17 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 	// the load took. Load failures are traced by the modality wrappers.
 	ml.SetLoadLifecycleObserver(corebackend.ModelLoadTraceObserver(appConfig))
 
+	// Remember when each model was last used, for the disk reclaim feature.
+	// Per instance: it lives in the models directory of this process.
+	var usage *modelusage.FileTracker
+	if modelsPath := appConfig.SystemState.Model.ModelsPath; modelsPath != "" {
+		usage = modelusage.NewFileTracker(modelsPath)
+		usage.Start(context.Background())
+		ml.SetUsageRecorder(usage)
+	}
+
 	app := &Application{
+		modelUsage: usage,
 		backendLoader: config.NewModelConfigLoader(
 			appConfig.SystemState.Model.ModelsPath,
 			config.WithArtifactMaterializer(appConfig.ModelArtifactMaterializer),
@@ -552,6 +565,15 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 
 func (a *Application) ModelConfigLoader() *config.ModelConfigLoader {
 	return a.backendLoader
+}
+
+// ModelUsage returns the tracker of last use times, or nil when the models
+// directory is not set.
+func (a *Application) ModelUsage() modelusage.Tracker {
+	if a.modelUsage == nil {
+		return nil
+	}
+	return a.modelUsage
 }
 
 func (a *Application) ModelLoader() *model.ModelLoader {
@@ -876,6 +898,11 @@ func (a *Application) IsDistributed() bool {
 func (a *Application) Shutdown() error {
 	var err error
 	a.shutdownOnce.Do(func() {
+		if a.modelUsage != nil {
+			if cerr := a.modelUsage.Close(); cerr != nil {
+				xlog.Warn("Cannot write the model usage file on shutdown", "error", cerr)
+			}
+		}
 		if a.remotesStop != nil {
 			a.remotesStop()
 		}

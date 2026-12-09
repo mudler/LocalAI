@@ -531,6 +531,10 @@ func (ml *ModelLoader) Load(opts ...Option) (grpc.Backend, error) {
 	o := NewOptions(opts...)
 	diagnostics.Mark(o.context, diagnostics.PhaseModelInit)
 
+	// Every request reaches its model through Load, local or distributed,
+	// cached or cold, so this is the one place that sees all uses.
+	ml.touchModelUsage(o.modelID)
+
 	ml.mu.Lock()
 	distributed := ml.modelRouter != nil
 	ml.mu.Unlock()

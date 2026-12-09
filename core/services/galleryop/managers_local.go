@@ -46,7 +46,12 @@ func (m *LocalModelManager) DeleteModel(name string) error {
 	if err := m.modelLoader.ShutdownModel(name); err != nil {
 		xlog.Warn("Failed to unload model during deletion", "model", name, "error", err)
 	}
-	return gallery.DeleteModelFromSystem(m.systemState, name)
+	err := gallery.DeleteModelFromSystem(m.systemState, name)
+	// Also after a partial delete: the configuration is removed first, so the
+	// model is gone even when a later file failed, and a stale record would
+	// only keep a dead name in the usage file.
+	m.modelLoader.ForgetModelUsage(name)
+	return err
 }
 
 func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[gallery.GalleryModel, gallery.ModelConfig], progressCb ProgressCallback) error {
