@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -333,6 +334,42 @@ func (c *Carrier) LibrarySnapshot(ctx context.Context, known string) (json.RawMe
 		return nil, ErrUnavailable
 	}
 	raw, ok := readBounded(resp.Body, 2<<20)
+	if !ok {
+		return nil, ErrUnavailable
+	}
+	return raw, nil
+}
+
+// Branding asks the owner for its resolved branding, as its
+// peer-authenticated call: it carries no actor. known is the version the
+// caller holds. A 404 is an owner that does not serve the route
+// (brandlayer.ErrNotServed); any other failure, 503 included, is
+// ErrUnavailable. The caller checks Capabilities first.
+func (c *Carrier) Branding(ctx context.Context, known string) ([]byte, error) {
+	if _, e := c.audience(ctx); e != nil {
+		return nil, e
+	}
+	u := c.config.OwnerAddress + brandingPath
+	if known != "" {
+		u += "?known=" + url.QueryEscape(known)
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if e != nil {
+		return nil, ErrUnavailable
+	}
+	resp, e := c.client.Do(req)
+	if e != nil {
+		return nil, ErrUnavailable
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return nil, brandlayer.ErrNotServed
+	default:
+		return nil, ErrUnavailable
+	}
+	raw, ok := readBounded(resp.Body, brandlayer.MaxBody)
 	if !ok {
 		return nil, ErrUnavailable
 	}

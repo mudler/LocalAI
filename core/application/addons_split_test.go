@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/addons"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -42,13 +43,14 @@ var _ = Describe("split owner and frontends", func() {
 		sourceURL    string
 		stops        map[*Application]func()
 		nextModels   string
+		nextConfigs  string
 		actor        = contract.Actor{UserID: auth.AddonLocalOwnerID, CredentialID: auth.AddonLocalOwnerID, Mode: auth.AddonModeLocalOwner}
 	)
 
 	BeforeEach(func() {
 		requireAddonRuntime()
 		stops = map[*Application]func(){}
-		nextModels = ""
+		nextModels, nextConfigs = "", ""
 		keys = filepath.Join(realTempDir(), "keys")
 		Expect(gateway.GenerateCarrierKeys(keys, []string{"127.0.0.1"})).To(Succeed())
 		ownerData = realTempDir()
@@ -100,6 +102,7 @@ var _ = Describe("split owner and frontends", func() {
 		Expect(e).NotTo(HaveOccurred())
 		ctx, cancel := context.WithCancel(context.Background())
 		a := &Application{applicationConfig: &config.ApplicationConfig{Context: ctx, DataPath: dataPath}}
+		a.applicationConfig.DynamicConfigsDir = nextConfigs
 		if nextModels != "" {
 			a.applicationConfig.SystemState = &system.SystemState{Model: system.Model{ModelsPath: nextModels}}
 		}
@@ -320,6 +323,47 @@ var _ = Describe("split owner and frontends", func() {
 			Expect(owner.modelsProbe.own.Load()).To(BeNil())
 			Expect(owner.ownerProbeCurrent()).To(BeFalse())
 			Expect(owner.AddonsFeature(context.Background())).To(BeTrue())
+		})
+	})
+
+	Describe("the branding layer", func() {
+		It("lets an owner with a layer manager advertise and serve it, and a frontend follow it", func() {
+			nextConfigs = realTempDir()
+			owner := startOK("owner", ownerData)
+			Expect(owner.addonBranding).NotTo(BeNil())
+			Expect(owner.addonGateway.Branding).NotTo(BeNil())
+			frontend := startOK("frontend", realTempDir())
+			remote, ok := frontend.applicationConfig.BrandingLayer.(*brandlayer.Remote)
+			Expect(ok).To(BeTrue(), "a frontend follows the owner")
+			Expect(frontend.applicationConfig.AddonBrandingLayer()).To(Equal(brandlayer.View{}))
+			c, e := frontend.ownerCarrier()
+			Expect(e).NotTo(HaveOccurred())
+			caps, e := c.Capabilities(context.Background())
+			Expect(e).NotTo(HaveOccurred())
+			Expect(caps.Supports("branding")).To(BeTrue())
+			Eventually(func() error { return remote.Refresh(context.Background()) }, 10*time.Second, 100*time.Millisecond).Should(Succeed())
+			// The owner has no layer: nothing shows, and the answer is the
+			// empty view's, not a failure.
+			_, has := remote.BrandingLayer()
+			Expect(has).To(BeFalse())
+			raw, e := frontend.fetchBranding(context.Background(), "")
+			Expect(e).NotTo(HaveOccurred())
+			Expect(string(raw)).To(ContainSubstring(`"present":false`))
+		})
+
+		It("stays away from an owner without a layer manager", func() {
+			startOK("owner", ownerData)
+			frontend := startOK("frontend", realTempDir())
+			_, e := frontend.fetchBranding(context.Background(), "")
+			Expect(e).To(MatchError(brandlayer.ErrNotServed))
+			// The frontend still follows the owner; it asks again later.
+			Expect(frontend.applicationConfig.BrandingLayer).NotTo(BeNil())
+		})
+
+		It("gives an owner no remote layer", func() {
+			owner := startOK("owner", ownerData)
+			_, isRemote := owner.applicationConfig.BrandingLayer.(*brandlayer.Remote)
+			Expect(isRemote).To(BeFalse())
 		})
 	})
 

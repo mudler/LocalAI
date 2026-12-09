@@ -23,12 +23,8 @@ type BrandingSource interface {
 }
 
 // brandingWire is the answer of the branding route. Unchanged stands alone.
-type brandingWire struct {
-	Unchanged bool              `json:"unchanged,omitempty"`
-	Version   string            `json:"version,omitempty"`
-	Present   *bool             `json:"present,omitempty"`
-	Layer     *brandlayer.Layer `json:"layer,omitempty"`
-}
+// The frontend reads it through the same type.
+type brandingWire = brandlayer.Wire
 
 // brandingLocal answers a pinned peer with the resolved branding. It has no
 // actor: the view is public by design. It carries no add-on ID, key or grant.

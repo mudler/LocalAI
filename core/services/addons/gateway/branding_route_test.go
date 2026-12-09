@@ -163,4 +163,41 @@ var _ = Describe("the branding route", func() {
 		Expect((&Gateway{Branding: &fakeBranding{}}).capabilities().Supports("branding")).To(BeTrue())
 		Expect((&Gateway{}).capabilities().Supports("branding")).To(BeFalse())
 	})
+
+	Describe("the carrier call", func() {
+		It("reads the answer the route gave, as the frontend parses it", func() {
+			env := serve(&fakeBranding{view: brandingView(), has: true, synced: true})
+			raw, e := env.carriers["front-a"].Branding(context.Background(), "")
+			Expect(e).NotTo(HaveOccurred())
+			got := brandlayer.NewRemote(func(context.Context, string) ([]byte, error) { return raw, nil })
+			Expect(got.Refresh(context.Background())).To(Succeed())
+			v, ok := got.BrandingLayer()
+			Expect(ok).To(BeTrue())
+			Expect(brandlayer.ViewVersion(v)).To(Equal(brandlayer.ViewVersion(brandingView())))
+			raw, e = env.carriers["front-a"].Branding(context.Background(), brandlayer.ViewVersion(brandingView()))
+			Expect(e).NotTo(HaveOccurred())
+			Expect(string(raw)).To(MatchJSON(`{"unchanged":true}`))
+		})
+
+		It("answers unavailable for a 503", func() {
+			env := serve(&fakeBranding{synced: false})
+			_, e := env.carriers["front-a"].Branding(context.Background(), "")
+			Expect(e).To(MatchError(ErrUnavailable))
+		})
+
+		It("says not served for a 404", func() {
+			env := carrierFixtureWith(RelayLimits{}, func(c *Carrier) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/addons/audience" {
+						h, _ := c.OwnerHandler(&Gateway{Revalidate: func(context.Context, contract.Actor) error { return nil }})
+						h.ServeHTTP(w, r)
+						return
+					}
+					http.NotFound(w, r)
+				})
+			})
+			_, e := env.carriers["front-a"].Branding(context.Background(), "")
+			Expect(e).To(MatchError(brandlayer.ErrNotServed))
+		})
+	})
 })

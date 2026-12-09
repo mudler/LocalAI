@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/library"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/xlog"
 )
@@ -124,4 +125,22 @@ func (a *Application) runLibraryRefresh(ctx context.Context) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// fetchBranding asks the owner for its branding layer. An owner that does not
+// list the call in its capabilities is not served: the Remote asks again only
+// after a long wait.
+func (a *Application) fetchBranding(ctx context.Context, known string) ([]byte, error) {
+	c, err := a.ownerCarrier()
+	if err != nil {
+		return nil, err
+	}
+	caps, err := c.Capabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if caps.Protocol < 2 || !caps.Supports("branding") {
+		return nil, brandlayer.ErrNotServed
+	}
+	return c.Branding(ctx, known)
 }
