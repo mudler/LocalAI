@@ -591,6 +591,7 @@ export const S = {
     'p2p-relay': 'Relay addresses: set them in the web app, or with LOCALAI_P2P_RELAYS.',
     'preload-backend-only': 'Starts without the API, so the app would have nothing to show.',
     'preload-models': 'Raw inline JSON. The form offers the install list file instead.',
+    reclaim: 'Storage reclaim limit: set it on the Storage Reclaim settings of the web app, or with its LOCALAI_RECLAIM_* variable.',
     'single-active-backend': 'Deprecated. Use "Models loaded at once" = 1.',
     'skip-binding-caps-migration': 'One-off upgrade switch.',
     version: 'Prints the version and stops.',
