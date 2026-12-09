@@ -120,9 +120,17 @@
 /* ---- Page frame ---------------------------------------------------------- */
 
 .admin-layout { display: flex; flex-direction: column; padding-top: var(--page-gutter); }
+/* The breadcrumb and the header slot sit in a frame that is as wide as the page
+   below it, so the title, the crumbs and the content share one left edge. The
+   frame reads the archetype of the page in the body (see .page--narrow and
+   the other modifiers in the kit). */
+.admin-layout { --page-max: var(--page-max-default); }
+.admin-layout:has(> .admin-body > .page--narrow) { --page-max: var(--page-max-narrow); }
+.admin-layout:has(> .admin-body > .page--medium) { --page-max: var(--page-max-medium); }
+.admin-layout:has(> .admin-body > .page--wide) { --page-max: var(--page-max-wide); }
 .admin-frame {
   width: 100%;
-  max-width: var(--page-max-default);
+  max-width: var(--page-max);
   margin: 0 auto;
   padding: 0 var(--page-gutter);
   min-width: 0;

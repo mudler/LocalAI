@@ -41,8 +41,11 @@
   --lh-section: var(--lh-lead);
   --lh-small: 18px;
   --lh-title: 34px;
-  --page-max-content: 1120px;
+  --page-gutter: var(--sp-8);
   --page-max-default: 1600px;
+  --page-max-medium: 1080px;
+  --page-max-narrow: 760px;
+  --page-max-wide: 2000px;
   --r-lg: 12px;
   --r-md: 8px;
   --r-sm: 6px;

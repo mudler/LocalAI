@@ -13,8 +13,8 @@ import { AdminShellContext } from './adminShellContext'
 //   action              the page's single primary <Button>
 //   summary             an optional <SummaryStrip> under the header
 //   sheet               the page's <SideSheet>, rendered after the content
-//   width               "content" (default) or "full", as Page
-export default function AdminPage({ title, supporting, action, summary, sheet, width = 'content', className = '', children, ...rest }) {
+//   width               "default", "narrow", "medium" or "wide", as Page
+export default function AdminPage({ title, supporting, action, summary, sheet, width = 'default', className = '', children, ...rest }) {
   const shell = useContext(AdminShellContext)
   const claim = shell?.claimCrumbs
   // The breadcrumb is in this header: the layout keeps its own away.

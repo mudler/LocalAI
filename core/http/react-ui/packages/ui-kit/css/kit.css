@@ -162,10 +162,12 @@
 .dk-btn[data-busy="label"] > .ui-btn__label { visibility: hidden; }
 
 /* ---- Page frame and header --------------------------------------------- */
-/* Two widths: content (1120) for forms, lists and settings, full for data
-   tables, Models and Chat. .page keeps its padding and gutter. */
-.page--content { --page-max: var(--page-max-content); }
-.page--full { --page-max: none; }
+/* Four widths, set by the tokens: the bare .page is the default (1600), and
+   one modifier picks another: narrow (760), medium (1080) or wide (2000).
+   This is the one place a page width is set. The padding is in .page. */
+.page--narrow { --page-max: var(--page-max-narrow); }
+.page--medium { --page-max: var(--page-max-medium); }
+.page--wide { --page-max: var(--page-max-wide); }
 
 .page-header {
   margin: 0 0 var(--sp-6);
@@ -1042,11 +1044,13 @@
 /* ---- Page frame ---------------------------------------------------------- */
 /* The frame of Page: one left edge and the width cap. Default cap fits
    9-column data tables on ultrawide displays without feeling untethered;
-   page--content and page--full (above) choose the width. It comes last in
-   this file, so it still wins over .loading-center on a "page loading-center"
-   element, as it did when it lived in the app's stylesheet. */
+   page--narrow, page--medium and page--wide (above) choose the width. The
+   side padding is the page gutter, the same one the Administration frame
+   uses, so a header and a page line up. It comes last in this file, so it
+   still wins over .loading-center on a "page loading-center" element, as it
+   did when it lived in the app's stylesheet. */
 .page {
-  padding: var(--spacing-xl) var(--spacing-xl) var(--spacing-2xl);
+  padding: var(--page-gutter) var(--page-gutter) calc(var(--page-gutter) * 1.5);
   width: 100%;
   max-width: var(--page-max, var(--page-max-default));
   margin: 0 auto;
