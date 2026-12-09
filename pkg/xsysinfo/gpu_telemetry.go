@@ -145,3 +145,18 @@ func readNvidiaTelemetry() GPUTelemetry {
 	}
 	return ParseNvidiaSMITelemetry(string(out))
 }
+
+// AddTo puts the readings that exist into a heartbeat body, under the names
+// the frontend reads. A reading that is nil adds no key, so an older frontend
+// and a platform without readings both see the heartbeat they always saw.
+func (t GPUTelemetry) AddTo(body map[string]any) {
+	if t.UtilizationPercent != nil {
+		body["gpu_utilization_percent"] = *t.UtilizationPercent
+	}
+	if t.PowerWatts != nil {
+		body["power_watts"] = *t.PowerWatts
+	}
+	if t.TemperatureC != nil {
+		body["gpu_temperature_c"] = *t.TemperatureC
+	}
+}

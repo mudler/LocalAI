@@ -22,6 +22,7 @@ var (
 	getSystemRAMInfo    = xsysinfo.GetSystemRAMInfo
 	getCPUInfo          = xsysinfo.GetCPUInfo
 	defaultThreads      = xsysinfo.DefaultThreads
+	readGPUTelemetry    = xsysinfo.ReadGPUTelemetry
 )
 
 func clampCPUUsage(usage float64) float64 {
@@ -309,6 +310,11 @@ func (cfg *Config) heartbeatBody() map[string]any {
 		body["cpu_usage_percent"] = clampCPUUsage(cpuInfo.UsagePercent)
 		body["cpu_load_1"] = cpuInfo.Load1
 	}
+
+	// GPU utilisation, power draw and temperature, when the platform gives
+	// them. Each one that is unknown is left out, never sent as zero. The power
+	// is the reading of the GPU itself, not an estimate of the whole machine.
+	readGPUTelemetry().AddTo(body)
 	return body
 }
 
