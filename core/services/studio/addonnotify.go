@@ -28,6 +28,24 @@ type AddonBinding struct {
 	Binding connectors.Binding
 	// Buttons is set when the kind of the binding shows actions as buttons.
 	Buttons bool
+	// Notify is where a message for the owner goes: the chat the owner set, or
+	// the one chat the host can take without a doubt (see
+	// connectors.Binding.EffectiveNotify). Chat is empty when there is none.
+	Notify connectors.NotifyTarget
+}
+
+// notifyTarget says where a message for the owner of b goes. It reads the
+// sender log only when the owner set no chat.
+func (c *Connectors) notifyTarget(ctx context.Context, b connectors.Binding) connectors.NotifyTarget {
+	if b.NotifyChat != "" || b.CredentialsOnly() {
+		return b.EffectiveNotify(nil, c.o.Clock())
+	}
+	senders, err := c.o.Store.Senders(ctx, b.ID, 0)
+	if err != nil {
+		c.log.Warn("studio: could not read the senders to find a notification chat", "binding", b.ID, "error", err)
+		return connectors.NotifyTarget{}
+	}
+	return b.EffectiveNotify(senders, c.o.Clock())
 }
 
 // AddonBindingOf reads a binding for the delegated operations. It is
@@ -38,7 +56,7 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 		return AddonBinding{}, err
 	}
 	k := c.kindOf(ctx, b)
-	return AddonBinding{Binding: b, Buttons: k != nil && k.Actions}, nil
+	return AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b)}, nil
 }
 
 // PostAddonMessage sends the message of an add-on to the notification chat of
@@ -49,7 +67,11 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 // sent in the end; it may be nil.
 func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, onFail func()) (queued bool, err error) {
 	b, err := c.o.Store.GetBinding(ctx, bindingID)
-	if err != nil || !b.Enabled || b.NotifyChat == "" || b.CredentialsOnly() {
+	if err != nil || !b.Enabled || b.CredentialsOnly() {
+		return false, ErrBindingOff
+	}
+	chat := c.notifyTarget(ctx, b).Chat
+	if chat == "" {
 		return false, ErrBindingOff
 	}
 	hint := ""
@@ -58,9 +80,9 @@ func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text strin
 		for i, a := range actions {
 			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
-		hint = c.voice(ctx, b, "", b.NotifyChat).T("addon_action.hint", "words", strings.Join(words, ", "))
+		hint = c.voice(ctx, b, "", chat).T("addon_action.hint", "words", strings.Join(words, ", "))
 	}
-	return c.Post(ctx, Post{Binding: b.ID, Chat: b.NotifyChat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
+	return c.Post(ctx, Post{Binding: b.ID, Chat: chat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
 		c.log.Warn("studio: could not send a queued add-on message", "binding", b.ID, "error", err)
 		if onFail != nil {
 			onFail()
@@ -167,7 +189,7 @@ func (c *Connectors) OwnerAddonBindings(ctx context.Context, owner string) ([]Ad
 			continue
 		}
 		k := c.kindOf(ctx, b)
-		out = append(out, AddonBinding{Binding: b, Buttons: k != nil && k.Actions})
+		out = append(out, AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b)})
 	}
 	return out, nil
 }

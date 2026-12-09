@@ -1612,6 +1612,26 @@
       "attention": "Sizi bekliyor",
       "unset": "Kurulmadı"
     },
+    "notify": {
+      "open": "Bağlantıyı aç",
+      "loading": "Sohbetleriniz aranıyor...",
+      "none": "Bu bağlantı için henüz bilinen bir sohbet yok. Bota bir kez yazın veya bir tane ayarlamak için bağlantıyı açın.",
+      "loadFailed": "Bu bağlantının sohbetleri okunamadı.",
+      "pick": "Bildirimler için sohbet",
+      "use": "Bu sohbeti kullan",
+      "done": "Kaydedildi. Bildirimler {{chat}} sohbetine gider.",
+      "failed": "Sohbet ayarlanamadı. {{message}}",
+      "source": {
+        "paired": "eşleşmiş",
+        "allowed": "izinli",
+        "seen": "bota yazdı",
+        "place": "botun paylaşabileceği bir yer"
+      },
+      "using": {
+        "paired": "Bildirimler için eşleşmiş sohbetiniz {{chat}} kullanılıyor. Bağlantıdan değiştirin.",
+        "allowed": "Bildirimler için {{chat}} sohbeti kullanılıyor; bota yazan tek izinli kişi bu. Emin olmak için bağlantıda eşleştirin veya ayarlayın."
+      }
+    },
     "connection": {
       "title": "Bağlantılar",
       "add": "Bağlantı seç",

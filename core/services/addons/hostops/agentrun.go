@@ -369,7 +369,7 @@ func (h *DelegatedHost) postable(ctx context.Context, d delegations.Delegation) 
 		return NotifyBinding{}, &refusal{"the chosen connection is turned off"}
 	}
 	if b.NotifyChat == "" {
-		return NotifyBinding{}, &refusal{"the chosen connection has no chat for notifications"}
+		return NotifyBinding{}, &refusal{NoNotifyChatText}
 	}
 	return b, nil
 }

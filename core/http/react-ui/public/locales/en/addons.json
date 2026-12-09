@@ -1612,6 +1612,26 @@
       "attention": "Needs you",
       "unset": "Not set up"
     },
+    "notify": {
+      "open": "Open the connection",
+      "loading": "Looking for your chats...",
+      "none": "No chat is known for this connection yet. Message the bot once, or open the connection to set one.",
+      "loadFailed": "Could not read the chats of this connection.",
+      "pick": "Chat for notifications",
+      "use": "Use this chat",
+      "done": "Saved. Notices go to {{chat}}.",
+      "failed": "Could not set the chat. {{message}}",
+      "source": {
+        "paired": "paired",
+        "allowed": "allowed",
+        "seen": "wrote to the bot",
+        "place": "a place it may post"
+      },
+      "using": {
+        "paired": "Using your paired chat {{chat}} for notices. Change it in the connection.",
+        "allowed": "Using the chat {{chat}}, the only allowed person who wrote to the bot. Pair it or set it in the connection to be sure."
+      }
+    },
     "connection": {
       "title": "Connections",
       "add": "Choose a connection",

@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "Changes apply when you save. A saved token is never shown again.",
   "conn.sheet.connection": "Connection",
   "conn.sheet.who": "Who can talk to it",
+  "conn.sheet.notify": "Notifications",
   "conn.sheet.may": "What it may do",
   "conn.sheet.replies": "Replies, files and places",
   "conn.sheet.check": "Check what it will do",

@@ -1612,6 +1612,26 @@
       "attention": "Richiede il tuo intervento",
       "unset": "Non configurato"
     },
+    "notify": {
+      "open": "Apri la connessione",
+      "loading": "Cerco le tue chat...",
+      "none": "Nessuna chat è nota per questa connessione. Scrivi una volta al bot, o apri la connessione per impostarne una.",
+      "loadFailed": "Non riesco a leggere le chat di questa connessione.",
+      "pick": "Chat per le notifiche",
+      "use": "Usa questa chat",
+      "done": "Salvato. Gli avvisi vanno a {{chat}}.",
+      "failed": "Impossibile impostare la chat. {{message}}",
+      "source": {
+        "paired": "abbinata",
+        "allowed": "consentita",
+        "seen": "ha scritto al bot",
+        "place": "un posto dove può scrivere"
+      },
+      "using": {
+        "paired": "Uso la tua chat abbinata {{chat}} per gli avvisi. Cambiala nella connessione.",
+        "allowed": "Uso la chat {{chat}}, l’unica persona consentita che ha scritto al bot. Abbinala o impostala nella connessione per esserne sicuro."
+      }
+    },
     "connection": {
       "title": "Connessioni",
       "add": "Scegli una connessione",

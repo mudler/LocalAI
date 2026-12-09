@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "更改在保存后生效。已保存的令牌不会再次显示。",
   "conn.sheet.connection": "连接",
   "conn.sheet.who": "谁可以与它对话",
+  "conn.sheet.notify": "通知",
   "conn.sheet.may": "它可以做什么",
   "conn.sheet.replies": "回复、文件和位置",
   "conn.sheet.check": "检查它将执行的操作",

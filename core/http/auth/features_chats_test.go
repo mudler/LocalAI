@@ -167,6 +167,8 @@ var _ = Describe("Chats feature registration", func() {
 			"POST /api/chats/connectors/:id/test",
 			"GET /api/chats/connectors/:id/senders",
 			"POST /api/chats/connectors/:id/senders/:sender/allow",
+			"GET /api/chats/connectors/:id/notify",
+			"PUT /api/chats/connectors/:id/notify",
 			"GET /api/chats/connectors/:id/access",
 			"POST /api/chats/connectors/:id/access/preview",
 			"POST /api/chats/connectors/:id/pairing",

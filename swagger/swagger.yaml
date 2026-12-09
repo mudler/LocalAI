@@ -320,6 +320,12 @@ definitions:
         type: string
       notifyChat:
         type: boolean
+      notifyUsing:
+        allOf:
+        - $ref: '#/definitions/addons.DelegationNotifyUsing'
+        description: |-
+          NotifyUsing is set when the person set no chat and the host took one
+          without a doubt: messages go there, and the page says so. Not stored.
     type: object
   addons.DelegationConnection:
     properties:
@@ -360,6 +366,18 @@ definitions:
         additionalProperties:
           type: string
         type: object
+    type: object
+  addons.DelegationNotifyUsing:
+    properties:
+      chat:
+        example: "123456"
+        type: string
+      source:
+        description: |-
+          Source is "paired" (the only paired chat) or "allowed" (the only allowed
+          person who wrote to the bot directly).
+        example: paired
+        type: string
     type: object
   addons.DelegationRequest:
     properties:
@@ -2737,14 +2755,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -12399,6 +12417,44 @@ definitions:
           no named accounts (local-owner mode) or when the sharing policy does not
           run.
         type: boolean
+    type: object
+  schema.ChatsConnectorNotify:
+    properties:
+      choices:
+        items:
+          $ref: '#/definitions/schema.ChatsConnectorNotifyChoice'
+        type: array
+      notify_chat:
+        description: NotifyChat is the chat the owner chose, or empty.
+        type: string
+      using_chat:
+        description: |-
+          UsingChat is the chat messages go to now, empty when there is none; it is
+          NotifyChat when that is set, else the one chat the host took without a
+          doubt (see UsingSource). It is never stored.
+        type: string
+      using_source:
+        description: UsingSource is set, paired or allowed; empty with no chat.
+        type: string
+    type: object
+  schema.ChatsConnectorNotifyChoice:
+    properties:
+      chat:
+        type: string
+      direct:
+        description: Direct says the host saw this chat as one-to-one with a person.
+        type: boolean
+      name:
+        type: string
+      source:
+        description: Source is paired, allowed, seen or place.
+        type: string
+    type: object
+  schema.ChatsConnectorNotifySet:
+    properties:
+      chat:
+        description: Chat is one of the chats that the read of the same route lists.
+        type: string
     type: object
   schema.ChatsConnectorOAuth:
     properties:
@@ -30673,6 +30729,51 @@ paths:
           schema:
             $ref: '#/definitions/schema.ChatsConnector'
       summary: Switch a connector binding on.
+      tags:
+      - chats
+  /api/chats/connectors/{id}/notify:
+    get:
+      description: 'notify_chat is the chat you chose for reminders and run results.
+        Without one, using_chat is the one chat the host takes without a doubt: the
+        only paired private chat, or, when no sender is paired, the only allowed person
+        who wrote to the bot directly. It is never a group, a channel or an @username,
+        and it is not stored. choices lists the chats the host knows for this binding.'
+      parameters:
+      - description: the binding's id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: The notification chat and the choices
+          schema:
+            $ref: '#/definitions/schema.ChatsConnectorNotify'
+      summary: Read where a connector binding sends your notifications.
+      tags:
+      - chats
+    put:
+      description: 'Sets notify_chat to one of the chats that the read of this route
+        lists (choices); any other ID is a 400, and is set by updating the binding.
+        Only you can do this, with your own session: an add-on cannot.'
+      parameters:
+      - description: the binding's id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the chat to use
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsConnectorNotifySet'
+      responses:
+        "200":
+          description: The notification chat and the choices
+          schema:
+            $ref: '#/definitions/schema.ChatsConnectorNotify'
+      summary: Choose the chat where a connector binding sends your notifications.
       tags:
       - chats
   /api/chats/connectors/{id}/oauth/disconnect:

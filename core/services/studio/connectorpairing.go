@@ -169,7 +169,7 @@ func (c *Connectors) tryPairing(ctx context.Context, b connectors.Binding, m con
 		tell("pairing.bad")
 		return true
 	}
-	if err := c.addPaired(ctx, b.ID, m.SenderID); err != nil {
+	if err := c.addPaired(ctx, b.ID, m.SenderID, m.Chat); err != nil {
 		c.audit(b, m.SenderID, "pairing.attempt", err.Error())
 		tell("pairing.full")
 		return true
@@ -181,7 +181,7 @@ func (c *Connectors) tryPairing(ctx context.Context, b connectors.Binding, m con
 
 // addPaired stores a pairing, dropping the ones that ended. A sender who pairs
 // again renews the pairing.
-func (c *Connectors) addPaired(ctx context.Context, id, senderID string) error {
+func (c *Connectors) addPaired(ctx context.Context, id, senderID, chat string) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	b, err := c.o.Store.GetBinding(ctx, id)
@@ -198,7 +198,7 @@ func (c *Connectors) addPaired(ctx context.Context, id, senderID string) error {
 	if len(b.Paired) >= connectors.MaxPaired {
 		return errPairedFull
 	}
-	b.Paired = append(b.Paired, connectors.PairedSender{SenderID: senderID, At: now})
+	b.Paired = append(b.Paired, connectors.PairedSender{SenderID: senderID, At: now, Chat: chat})
 	b.Updated = now
 	return c.o.Store.PutBinding(ctx, b)
 }

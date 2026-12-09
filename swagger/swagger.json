@@ -8171,6 +8171,65 @@
                 }
             }
         },
+        "/api/chats/connectors/{id}/notify": {
+            "get": {
+                "description": "notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the only allowed person who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where a connector binding sends your notifications.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notification chat and the choices",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotify"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Sets notify_chat to one of the chats that the read of this route lists (choices); any other ID is a 400, and is set by updating the binding. Only you can do this, with your own session: an add-on cannot.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Choose the chat where a connector binding sends your notifications.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the chat to use",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotifySet"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notification chat and the choices",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotify"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/connectors/{id}/oauth/disconnect": {
             "post": {
                 "description": "Asks the service to revoke the login when the add-on declares a revocation address, then removes the login here in any case. revoked says whether the service confirmed it; when it is false, revoke the access at the service too.",
@@ -27888,6 +27947,14 @@
                 },
                 "notifyChat": {
                     "type": "boolean"
+                },
+                "notifyUsing": {
+                    "description": "NotifyUsing is set when the person set no chat and the host took one\nwithout a doubt: messages go there, and the page says so. Not stored.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.DelegationNotifyUsing"
+                        }
+                    ]
                 }
             }
         },
@@ -27939,6 +28006,20 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "addons.DelegationNotifyUsing": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "type": "string",
+                    "example": "123456"
+                },
+                "source": {
+                    "description": "Source is \"paired\" (the only paired chat) or \"allowed\" (the only allowed\nperson who wrote to the bot directly).",
+                    "type": "string",
+                    "example": "paired"
                 }
             }
         },
@@ -30682,14 +30763,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -42969,6 +43050,57 @@
                 "sharing": {
                     "description": "Sharing says whether bindings can be shared on this server: false with\nno named accounts (local-owner mode) or when the sharing policy does not\nrun.",
                     "type": "boolean"
+                }
+            }
+        },
+        "schema.ChatsConnectorNotify": {
+            "type": "object",
+            "properties": {
+                "choices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsConnectorNotifyChoice"
+                    }
+                },
+                "notify_chat": {
+                    "description": "NotifyChat is the chat the owner chose, or empty.",
+                    "type": "string"
+                },
+                "using_chat": {
+                    "description": "UsingChat is the chat messages go to now, empty when there is none; it is\nNotifyChat when that is set, else the one chat the host took without a\ndoubt (see UsingSource). It is never stored.",
+                    "type": "string"
+                },
+                "using_source": {
+                    "description": "UsingSource is set, paired or allowed; empty with no chat.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorNotifyChoice": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "type": "string"
+                },
+                "direct": {
+                    "description": "Direct says the host saw this chat as one-to-one with a person.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is paired, allowed, seen or place.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorNotifySet": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "description": "Chat is one of the chats that the read of the same route lists.",
+                    "type": "string"
                 }
             }
         },

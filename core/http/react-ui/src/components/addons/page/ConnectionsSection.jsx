@@ -78,6 +78,11 @@ export default function ConnectionsSection({ setup, inbox }) {
                   </span>
                 )}
                 {b && <span className="ao-note">{b.buttons ? t('connections.buttons', { kind: b.kind }) : b.kind}</span>}
+                {b?.notifyUsing && !note && (
+                  <span className="ao-note" data-testid="delegation-notify-using">
+                    {t(`setup.notify.using.${b.notifyUsing.source === 'paired' ? 'paired' : 'allowed'}`, { chat: b.notifyUsing.chat })}
+                  </span>
+                )}
                 {note && <span className="ao-warn-text ao-note" data-testid="delegation-binding-note">{t(`delegation.note.${note}`)}</span>}
               </span>
               {several && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(c.binding)} aria-label={t('connections.editNamed', { name })} data-testid="delegation-edit-connection">{t('connections.edit')}</Button>}

@@ -17,6 +17,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// DelegationNotifyUsing is the chat that messages go to when the person chose
+// none.
+type DelegationNotifyUsing struct {
+	Chat string `json:"chat" example:"123456"`
+	// Source is "paired" (the only paired chat) or "allowed" (the only allowed
+	// person who wrote to the bot directly).
+	Source string `json:"source" example:"paired"`
+}
+
 // DelegationBindingOption is a connection of the caller that an add-on may
 // write to.
 type DelegationBindingOption struct {
@@ -27,6 +36,9 @@ type DelegationBindingOption struct {
 	// is on and has a chat for notifications.
 	Enabled    bool `json:"enabled"`
 	NotifyChat bool `json:"notifyChat"`
+	// NotifyUsing is set when the person set no chat and the host took one
+	// without a doubt: messages go there, and the page says so. Not stored.
+	NotifyUsing *DelegationNotifyUsing `json:"notifyUsing,omitempty"`
 	// Buttons says whether the platform shows actions as buttons.
 	Buttons bool `json:"buttons"`
 }

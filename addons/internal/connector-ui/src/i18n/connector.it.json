@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "Le modifiche valgono quando salvi. Un token salvato non viene mai mostrato di nuovo.",
   "conn.sheet.connection": "Connessione",
   "conn.sheet.who": "Chi può scriverle",
+  "conn.sheet.notify": "Notifiche",
   "conn.sheet.may": "Cosa può fare",
   "conn.sheet.replies": "Risposte, file e luoghi",
   "conn.sheet.check": "Controlla cosa farà",

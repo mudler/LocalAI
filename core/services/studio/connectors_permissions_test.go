@@ -100,6 +100,7 @@ var _ = Describe("capabilities and sender pairing of a connector", func() {
 			got := reload()
 			Expect(got.IsPaired("11", sh.clock.Now())).To(BeTrue())
 			Expect(got.IsPaired("12", sh.clock.Now())).To(BeFalse())
+			Expect(got.Paired).To(ContainElement(HaveField("Chat", "11")), "the pairing keeps the private chat it was made in")
 			chats, _ := r.svc.List(ctx, alice, 20)
 			Expect(chats).To(BeEmpty(), "the code never starts a turn")
 			Expect(r.logs.String()).NotTo(ContainSubstring(pc.Code))

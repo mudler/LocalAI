@@ -352,6 +352,19 @@ func Run(newStore NewStore) {
 		l, _ = s.Senders(ctx, "b1", 0)
 		Expect([]string{l[0].Chat, l[0].ChatName, l[0].Reason}).To(Equal([]string{"C2", "", ""}), "a new message replaces the note")
 	})
+	It("keeps the last one-to-one chat of a sender across later group messages", func() {
+		s := newStore()
+		noter, ok := s.(connectors.SenderNoter)
+		if !ok {
+			Skip("this store keeps no notes of a sender")
+		}
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0)
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "D1", Direct: true})).To(Succeed())
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0.Add(time.Minute))
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "G9"})).To(Succeed())
+		l, _ := s.Senders(ctx, "b1", 0)
+		Expect([]string{l[0].Chat, l[0].DirectChat}).To(Equal([]string{"G9", "D1"}))
+	})
 	It("maps a sender to a chat", func() {
 		s := newStore()
 		_, ok, _ := s.ChatOf(ctx, "b1", "1")

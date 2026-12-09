@@ -840,7 +840,7 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		c.log.Warn("studio: could not record a sender", "binding", b.ID, "error", err)
 	}
 	if ns, ok := c.o.Store.(connectors.SenderNoter); ok {
-		note := connectors.SenderNote{Chat: m.Chat, ChatName: m.ChatName}
+		note := connectors.SenderNote{Chat: m.Chat, ChatName: m.ChatName, Direct: m.Direct}
 		switch {
 		case allowed:
 		case !m.Direct && !m.Mention:
@@ -1550,7 +1550,14 @@ func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
 	}
 	text := strings.TrimSpace(n.Title + "\n" + n.Body)
 	for _, b := range bindings {
-		if !b.Enabled || b.NotifyChat == "" || b.CredentialsOnly() {
+		if !b.Enabled || b.CredentialsOnly() {
+			continue
+		}
+		// Run results can hold private text: without a chat the owner set, only a
+		// paired chat takes them, never a chat that was only allowed.
+		target := c.notifyTarget(ctx, b)
+		chat := target.Chat
+		if chat == "" || target.Source == connectors.NotifyAllowed {
 			continue
 		}
 		token, err := c.openToken(ctx, b)
@@ -1558,7 +1565,7 @@ func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
 			c.log.Warn("studio: could not read a bot token to forward a notification", "binding", b.ID)
 			continue
 		}
-		if !c.spawn(func() { c.say(b, token, b.NotifyChat, "", text) }) {
+		if !c.spawn(func() { c.say(b, token, chat, "", text) }) {
 			return // closed meanwhile
 		}
 	}

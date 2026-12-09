@@ -2533,6 +2533,36 @@ type ChatsConnectorPairing struct {
 	Expires time.Time `json:"expires"`
 }
 
+// ChatsConnectorNotifyChoice is a chat that the host knows for a connection and
+// that the owner may choose for notifications.
+type ChatsConnectorNotifyChoice struct {
+	Chat string `json:"chat"`
+	Name string `json:"name,omitempty"`
+	// Source is paired, allowed, seen or place.
+	Source string `json:"source"`
+	// Direct says the host saw this chat as one-to-one with a person.
+	Direct bool `json:"direct"`
+}
+
+// ChatsConnectorNotify says where messages for the owner of a connection go.
+type ChatsConnectorNotify struct {
+	// NotifyChat is the chat the owner chose, or empty.
+	NotifyChat string `json:"notify_chat"`
+	// UsingChat is the chat messages go to now, empty when there is none; it is
+	// NotifyChat when that is set, else the one chat the host took without a
+	// doubt (see UsingSource). It is never stored.
+	UsingChat string `json:"using_chat"`
+	// UsingSource is set, paired or allowed; empty with no chat.
+	UsingSource string                       `json:"using_source,omitempty"`
+	Choices     []ChatsConnectorNotifyChoice `json:"choices"`
+}
+
+// ChatsConnectorNotifySet is the body that chooses a notification chat.
+type ChatsConnectorNotifySet struct {
+	// Chat is one of the chats that the read of the same route lists.
+	Chat string `json:"chat"`
+}
+
 // ChatsConnectorRole is a role that a kind can give to a sender.
 type ChatsConnectorRole struct {
 	ID          string `json:"id"`

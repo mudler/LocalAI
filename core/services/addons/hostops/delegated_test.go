@@ -205,6 +205,9 @@ var _ = Describe("Delegated host operations", func() {
 				code, out := f.call("notes", "bg1", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "hi"})
 				refusedWith(code, out, http.StatusConflict, contract.HostConflict)
 				Expect(out.Error.Message).NotTo(Equal("conflict"))
+				if b == "b-quiet" {
+					Expect(out.Error.Message).To(ContainSubstring("Send my reminders and run results to"), "it says which setting to open")
+				}
 			}
 		})
 

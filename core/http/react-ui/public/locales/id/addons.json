@@ -1612,6 +1612,26 @@
       "attention": "Perlu tindakan Anda",
       "unset": "Belum disiapkan"
     },
+    "notify": {
+      "open": "Buka koneksi",
+      "loading": "Mencari obrolan Anda...",
+      "none": "Belum ada obrolan yang dikenal untuk koneksi ini. Kirim pesan sekali ke bot, atau buka koneksi untuk mengaturnya.",
+      "loadFailed": "Tidak dapat membaca obrolan koneksi ini.",
+      "pick": "Obrolan untuk notifikasi",
+      "use": "Gunakan obrolan ini",
+      "done": "Tersimpan. Pemberitahuan dikirim ke {{chat}}.",
+      "failed": "Tidak dapat mengatur obrolan. {{message}}",
+      "source": {
+        "paired": "dipasangkan",
+        "allowed": "diizinkan",
+        "seen": "pernah menulis ke bot",
+        "place": "tempat bot boleh mengirim"
+      },
+      "using": {
+        "paired": "Memakai obrolan Anda yang dipasangkan {{chat}} untuk pemberitahuan. Ubah di koneksi.",
+        "allowed": "Memakai obrolan {{chat}}, satu-satunya orang yang diizinkan dan pernah menulis ke bot. Pasangkan atau atur di koneksi agar yakin."
+      }
+    },
     "connection": {
       "title": "Koneksi",
       "add": "Pilih koneksi",

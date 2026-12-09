@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "Perubahan berlaku saat Anda menyimpan. Token yang tersimpan tidak pernah ditampilkan lagi.",
   "conn.sheet.connection": "Koneksi",
   "conn.sheet.who": "Siapa yang boleh mengobrol dengannya",
+  "conn.sheet.notify": "Notifikasi",
   "conn.sheet.may": "Apa yang boleh dilakukannya",
   "conn.sheet.replies": "Balasan, file, dan tempat",
   "conn.sheet.check": "Periksa apa yang akan dilakukannya",

@@ -781,6 +781,11 @@ export const chatConnectorsApi = {
   // What each kind of sender may do on a connection, for the state in the body
   // (agent_id, caps, allow...). Writes nothing; fields left out keep the saved value.
   accessPreview: (id, body) => postJSON(`/api/chats/connectors/${enc2(id)}/access/preview`, body || {}),
+  // Where the messages for the owner go, and the chats the host knows for the
+  // connection: { notify_chat, using_chat, using_source, choices: [{ chat, name, source, direct }] }.
+  // setNotify chooses one of those chats (the person's own session; an add-on cannot).
+  notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
+  setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),

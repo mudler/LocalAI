@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"gorm.io/gorm"
 )
@@ -102,7 +103,7 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			out := make([]endpoints.DelegationBindingOption, 0, len(list))
 			for _, ab := range list {
 				b := ab.Binding
-				out = append(out, endpoints.DelegationBindingOption{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: b.NotifyChat != "", Buttons: ab.Buttons})
+				out = append(out, endpoints.DelegationBindingOption{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: ab.Notify.Chat != "", NotifyUsing: notifyUsing(ab.Notify), Buttons: ab.Buttons})
 			}
 			return out, nil
 		},
@@ -248,4 +249,12 @@ func RegisterAddonDelegationRoutes(e *echo.Echo, deps endpoints.DelegationDeps, 
 	e.GET("/api/addons/:id/delegation", endpoints.GetDelegation(deps, db, mode), read...)
 	e.PUT("/api/addons/:id/delegation", endpoints.PutDelegation(deps, db, mode), write...)
 	e.DELETE("/api/addons/:id/delegation", endpoints.DeleteDelegation(deps, db, mode), write...)
+}
+
+// notifyUsing is the chat the host took for a connection with none set, or nil.
+func notifyUsing(t connectors.NotifyTarget) *endpoints.DelegationNotifyUsing {
+	if t.Chat == "" || t.Source == connectors.NotifySet {
+		return nil
+	}
+	return &endpoints.DelegationNotifyUsing{Chat: t.Chat, Source: t.Source}
 }

@@ -435,6 +435,7 @@
   "conn.sheet.editDesc": "변경 사항은 저장할 때 적용됩니다. 저장된 토큰은 다시 표시되지 않습니다.",
   "conn.sheet.connection": "연결",
   "conn.sheet.who": "대화할 수 있는 사람",
+  "conn.sheet.notify": "알림",
   "conn.sheet.may": "할 수 있는 일",
   "conn.sheet.replies": "응답, 파일, 장소",
   "conn.sheet.check": "수행할 작업 확인",

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, Callout } from '../../ui'
 import { agentName } from '../../../addons/delegationModel'
-import { list, titleOf, toolTitle } from './words'
+import NotifyChoice from './NotifyChoice'
+import { bindingOf, list, titleOf, toolTitle } from './words'
 
 // What needs the person, one thing to do for each. One entry is a callout; more
 // are a list under one.
@@ -18,14 +19,16 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
     const action = item.kind === 'toolsChanged' ? { label: t('setup.needs.reviewTools', { count: item.tools.length }), onClick: () => onTools(item.agent) }
       : item.kind === 'reconfirm' ? { label: t('card.review'), onClick: () => onTools(item.agent) }
         : item.kind === 'noGrant' || item.kind === 'unreadable' ? { label: t('setup.openAgent'), to: `/app/agents/${encodeURIComponent(item.agent)}/edit` }
-          : item.kind === 'bindingOff' || item.kind === 'bindingNoChat' ? { label: t('setup.connection.open'), to: '/app/chats/connectors' }
+          : item.kind === 'bindingOff' ? { label: t('setup.connection.open'), to: '/app/chats/connectors' }
             : { label: t('card.review'), onClick: () => onSection(item.kind === 'bindingGone' || item.kind === 'bindingRetired' ? 'connections' : 'agents') }
     return {
       key: `${item.kind}:${item.agent || item.role || item.id || ''}`,
       kind: item.kind,
       title: t(`setup.needs.${item.kind}.title`, { name, role, count: item.tools?.length || 0 }),
       text: t(`setup.needs.${item.kind}.text`, { name, role, tools }),
-      action: <Button size="sm" to={action.to} onClick={action.onClick}>{action.label}</Button>,
+      action: item.kind === 'bindingNoChat' && bindingOf(setup.view, item.id)
+        ? <NotifyChoice binding={bindingOf(setup.view, item.id)} disabled={setup.busy || setup.dirty} onDone={setup.retry} />
+        : <Button size="sm" to={action.to} onClick={action.onClick}>{action.label}</Button>,
     }
   })
   if (rows.length === 1) {

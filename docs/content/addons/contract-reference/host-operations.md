@@ -246,7 +246,14 @@ sent, also later from the queue, the host deletes its actions, so nothing can
 answer them. One delegation sends at most 30 messages an hour; the
 outbox limit of the connection applies on top. A connection that is off, has
 no notification chat, or was never chosen is refused with `conflict` and a
-message that says so.
+message that says so. A connection whose person set no notification chat uses one
+only when the host can take it without a doubt: the only paired private chat, or,
+when no sender is paired, the only allowed person who wrote to the bot directly
+(never a group, a channel or an `@username`; see
+[Where reminders and add-on messages go]({{% relref "/features/chat-apps/access#where-reminders-and-add-on-messages-go" %}})).
+The host does not store that chat, and the person's page shows it. The same rule
+applies to the reply of `agent.run`. An add-on cannot set the chat: only the
+person can, with their own session.
 
 **`connector.actions`** takes `waitSeconds` (0 to 20, the call waits that long
 for a first answer), `limit` (1 to 50, default 20) and `ack` (at most 50

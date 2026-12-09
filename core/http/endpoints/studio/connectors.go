@@ -516,6 +516,57 @@ func (h *Handlers) AllowConnectorSender(c echo.Context) error {
 	return c.JSON(http.StatusOK, connectorOut(i, connectorLang(c)))
 }
 
+func notifyOut(v studiosvc.NotifyView) schema.ChatsConnectorNotify {
+	out := schema.ChatsConnectorNotify{NotifyChat: v.Set, UsingChat: v.Using.Chat, UsingSource: v.Using.Source, Choices: make([]schema.ChatsConnectorNotifyChoice, 0, len(v.Choices))}
+	for _, x := range v.Choices {
+		out.Choices = append(out.Choices, schema.ChatsConnectorNotifyChoice{Chat: x.Chat, Name: x.Name, Source: x.Source, Direct: x.Direct})
+	}
+	return out
+}
+
+// GetConnectorNotify says where messages for the owner of a binding go.
+// @Summary Read where a connector binding sends your notifications.
+// @Description notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the only allowed person who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Success 200 {object} schema.ChatsConnectorNotify "The notification chat and the choices"
+// @Router /api/chats/connectors/{id}/notify [get]
+func (h *Handlers) GetConnectorNotify(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	v, err := host.ConnectorNotify(c.Request().Context(), userID(c), c.Param("id"))
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, notifyOut(v))
+}
+
+// SetConnectorNotify chooses the notification chat of a binding.
+// @Summary Choose the chat where a connector binding sends your notifications.
+// @Description Sets notify_chat to one of the chats that the read of this route lists (choices); any other ID is a 400, and is set by updating the binding. Only you can do this, with your own session: an add-on cannot.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Param body body schema.ChatsConnectorNotifySet true "the chat to use"
+// @Success 200 {object} schema.ChatsConnectorNotify "The notification chat and the choices"
+// @Router /api/chats/connectors/{id}/notify [put]
+func (h *Handlers) SetConnectorNotify(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	var req schema.ChatsConnectorNotifySet
+	if err := c.Bind(&req); err != nil {
+		return fail(c, http.StatusBadRequest, "invalid_request_error", "invalid request body")
+	}
+	v, err := host.SetConnectorNotify(c.Request().Context(), userID(c), c.Param("id"), req.Chat)
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, notifyOut(v))
+}
+
 // StartConnectorPairing makes a pairing code for a binding.
 // @Summary Make a pairing code for a connector binding.
 // @Description Pairing proves that you control a platform account. Send the code, as a direct message to the bot, from an account on the allowlist, within ten minutes. The code works once, and a new code replaces the old one. A paired sender may use the sensitive capabilities you enabled; a pairing ends after 90 days. At most three senders are paired.
