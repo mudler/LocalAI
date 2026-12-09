@@ -24089,7 +24089,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/localai.StorageStatus"
+                            "$ref": "#/definitions/reclaim.StatusView"
                         }
                     }
                 }
@@ -24123,7 +24123,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/localai.StorageReclaimResponse"
+                            "$ref": "#/definitions/reclaim.PlanView"
                         }
                     },
                     "400": {
@@ -30841,14 +30841,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -34954,87 +34954,6 @@
                 }
             }
         },
-        "localai.StorageCategory": {
-            "type": "object",
-            "properties": {
-                "available": {
-                    "description": "Available is false when this server has no collector for the category.",
-                    "type": "boolean"
-                },
-                "category": {
-                    "type": "string"
-                },
-                "disk_free_bytes": {
-                    "description": "DiskFreeBytes and DiskTotalBytes describe the disk that holds the\ncategory. They are 0 when the disk could not be read.",
-                    "type": "integer"
-                },
-                "disk_total_bytes": {
-                    "type": "integer"
-                },
-                "enabled": {
-                    "description": "Enabled is whether the category is switched on. Nothing is deleted from\na category that is not enabled.",
-                    "type": "boolean"
-                },
-                "error": {
-                    "description": "Error says why the state could not be read, for example a bad setting.",
-                    "type": "string"
-                },
-                "item_count": {
-                    "type": "integer"
-                },
-                "limits": {
-                    "$ref": "#/definitions/localai.StorageLimits"
-                },
-                "protected_count": {
-                    "type": "integer"
-                },
-                "used_bytes": {
-                    "type": "integer"
-                }
-            }
-        },
-        "localai.StorageEvent": {
-            "type": "object",
-            "properties": {
-                "category": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "last_used": {
-                    "type": "string"
-                },
-                "reason": {
-                    "description": "Reason is ttl, size_cap or free_space.",
-                    "type": "string"
-                },
-                "size_bytes": {
-                    "type": "integer"
-                },
-                "time": {
-                    "type": "string"
-                }
-            }
-        },
-        "localai.StorageItem": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "last_used": {
-                    "type": "string"
-                },
-                "reason": {
-                    "description": "Reason is ttl, size_cap or free_space. It is empty for a protected item.",
-                    "type": "string"
-                },
-                "size_bytes": {
-                    "type": "integer"
-                }
-            }
-        },
         "localai.StorageLimitDetail": {
             "type": "object",
             "properties": {
@@ -35074,27 +34993,6 @@
                 }
             }
         },
-        "localai.StorageLimits": {
-            "type": "object",
-            "properties": {
-                "max_size_bytes": {
-                    "description": "MaxSizeBytes is the most the category may use.",
-                    "type": "integer"
-                },
-                "min_free_bytes": {
-                    "description": "MinFreeBytes is the free space to keep, as an amount.",
-                    "type": "integer"
-                },
-                "min_free_percent": {
-                    "description": "MinFreePercent is the free space to keep, as a share of the disk.",
-                    "type": "number"
-                },
-                "ttl_seconds": {
-                    "description": "TTLSeconds is how long an item may stay unused.",
-                    "type": "integer"
-                }
-            }
-        },
         "localai.StorageReclaimRequest": {
             "type": "object",
             "properties": {
@@ -35105,79 +35003,6 @@
                 "dry_run": {
                     "description": "DryRun computes the plan and deletes nothing. It is true when left out:\na request has to say dry_run false to delete.",
                     "type": "boolean"
-                }
-            }
-        },
-        "localai.StorageReclaimResponse": {
-            "type": "object",
-            "properties": {
-                "bytes_freed": {
-                    "description": "BytesFreed is what the plan frees, or what the run freed.",
-                    "type": "integer"
-                },
-                "category": {
-                    "type": "string"
-                },
-                "deleted": {
-                    "description": "Deleted lists the items that a real run deleted.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/localai.StorageItem"
-                    }
-                },
-                "dry_run": {
-                    "type": "boolean"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "evict": {
-                    "description": "Evict lists the items to delete, in order.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/localai.StorageItem"
-                    }
-                },
-                "failed": {
-                    "description": "Failed lists the errors of the deletes that failed.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "protected": {
-                    "description": "Protected lists the items that are in use and were skipped.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/localai.StorageItem"
-                    }
-                },
-                "shortfall_bytes": {
-                    "description": "ShortfallBytes is how much is still missing when the plan is not\nsufficient.",
-                    "type": "integer"
-                },
-                "sufficient": {
-                    "description": "Sufficient is true when deleting the whole plan meets every limit.",
-                    "type": "boolean"
-                }
-            }
-        },
-        "localai.StorageStatus": {
-            "type": "object",
-            "properties": {
-                "categories": {
-                    "description": "Categories lists every category, in a fixed order.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/localai.StorageCategory"
-                    }
-                },
-                "recent_events": {
-                    "description": "RecentEvents lists the last deletions, the newest first.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/localai.StorageEvent"
-                    }
                 }
             }
         },
@@ -38684,6 +38509,181 @@
                 },
                 "revision": {
                     "type": "integer"
+                }
+            }
+        },
+        "reclaim.CategoryView": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is false when this server has no collector for the category.",
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "disk_free_bytes": {
+                    "description": "DiskFreeBytes and DiskTotalBytes describe the disk that holds the\ncategory. They are 0 when the disk could not be read.",
+                    "type": "integer"
+                },
+                "disk_total_bytes": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "Enabled is whether the category is switched on. Nothing is deleted from\na category that is not enabled.",
+                    "type": "boolean"
+                },
+                "error": {
+                    "description": "Error says why the state could not be read, for example a bad setting.",
+                    "type": "string"
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/reclaim.LimitsView"
+                },
+                "protected_count": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.EventView": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is ttl, size_cap or free_space.",
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "time": {
+                    "type": "string"
+                }
+            }
+        },
+        "reclaim.ItemView": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is ttl, size_cap or free_space. It is empty for a protected item.",
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.LimitsView": {
+            "type": "object",
+            "properties": {
+                "max_size_bytes": {
+                    "description": "MaxSizeBytes is the most the category may use.",
+                    "type": "integer"
+                },
+                "min_free_bytes": {
+                    "description": "MinFreeBytes is the free space to keep, as an amount.",
+                    "type": "integer"
+                },
+                "min_free_percent": {
+                    "description": "MinFreePercent is the free space to keep, as a share of the disk.",
+                    "type": "number"
+                },
+                "ttl_seconds": {
+                    "description": "TTLSeconds is how long an item may stay unused.",
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.PlanView": {
+            "type": "object",
+            "properties": {
+                "bytes_freed": {
+                    "description": "BytesFreed is what the plan frees, or what the run freed.",
+                    "type": "integer"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "description": "Deleted lists the items that a real run deleted.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "evict": {
+                    "description": "Evict lists the items to delete, in order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "failed": {
+                    "description": "Failed lists the errors of the deletes that failed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "protected": {
+                    "description": "Protected lists the items that are in use and were skipped.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "shortfall_bytes": {
+                    "description": "ShortfallBytes is how much is still missing when the plan is not\nsufficient.",
+                    "type": "integer"
+                },
+                "sufficient": {
+                    "description": "Sufficient is true when deleting the whole plan meets every limit.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "reclaim.StatusView": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "description": "Categories lists every category, in a fixed order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.CategoryView"
+                    }
+                },
+                "recent_events": {
+                    "description": "RecentEvents lists the last deletions, the newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.EventView"
+                    }
                 }
             }
         },
