@@ -3,9 +3,12 @@
    pages an add-on draws in.
 
    Built on the shared primitives (Button, StatusChip, Callout, EmptyState)
-   and the tokens in theme.css. Resources with a state are rows, never cards:
-   an identity tile, the name and its state, one line of what it does, a meta
-   line, and the actions on the right. State is words first and colour second.
+   and the tokens in theme.css. One surface rule: content sits on the canvas,
+   rows are told apart by hairlines and a soft hover, and the card fill is for
+   what floats (sheets, dialogs, menus). Resources with a state are rows: an
+   identity tile, the name and its state as a dot and a word, one line of what
+   it does, a meta line, and the actions on the right. State is words first and
+   colour second.
    Motion moves only transform and opacity, on the S0 durations.
    ========================================================================== */
 
@@ -27,12 +30,8 @@
 /* ---- Installed: attention, toolbar, groups, rows ---------------------------- */
 
 .ao-apps { display: flex; flex-direction: column; gap: var(--sp-4); }
-.ao-attention { display: grid; gap: var(--sp-2); }
 .ao-blocked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); overflow-wrap: anywhere; }
-.ao-strip { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
-.ao-strip__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: var(--fs-small); line-height: var(--lh-small); }
-.ao-strip__text { min-width: 0; overflow-wrap: anywhere; }
-.ao-groups { display: flex; flex-direction: column; gap: var(--sp-5); }
+.ao-groups { display: flex; flex-direction: column; gap: var(--sp-6); }
 .ao-group { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 .ao-group__title { margin: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dk-muted); }
 .ao-conns { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
@@ -40,17 +39,93 @@
 .ao-conn__text { display: flex; flex-direction: column; min-width: 0; }
 .ao-conn__name { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 600; overflow-wrap: anywhere; }
 .ao-conn__facts { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); overflow-wrap: anywhere; }
+/* The search box and the state filter are the kit's SearchField and Segmented.
+   One row: the search grows, the rest keep their size. */
 .ao-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
-/* The search box and the state filter are the kit's SearchField and Segmented. */
+.ao-toolbar .ui-search { flex: 1 1 240px; }
+.ao-toolbar .dk-badge { margin-inline-start: var(--sp-1); }
+.ao-viewswitch { flex: none; }
+
+/* ---- The attention strip ----------------------------------------------------
+   One slim line for what needs a person: overlapping avatars, a count, one
+   sentence, and a button. It is the only amber on the list; the row actions
+   stay on the rows. */
+.ao-attention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--dk-warn) 35%, var(--dk-edge));
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--dk-warn) 8%, transparent);
+}
+.ao-attention__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.ao-attention__avatars { display: inline-flex; flex: none; }
+.ao-attention__avatars .ao-icon { box-shadow: 0 0 0 2px var(--color-bg-primary); }
+.ao-attention__avatars .ao-icon + .ao-icon { margin-inline-start: calc(-1 * var(--sp-2)); }
+.ao-attention__text { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+.ao-attention__names { margin-inline-start: var(--sp-2); color: var(--dk-muted); }
+.ao-attention__detail { color: var(--dk-muted); }
+.ao-attention__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.ao-attention__line--inline { flex: 1 1 14rem; }
+.ao-attention__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ao-attention__list > li { padding: var(--sp-2) 0; border-top: 1px solid var(--dk-edge); }
+.ao-attention-ops { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* ---- The table view ---------------------------------------------------------
+   A semantic table on the canvas: a header line, hairlines between rows and a
+   soft hover. Name, State and Version sort. */
+.ao-table-wrap { overflow-x: auto; }
+.ao-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); line-height: var(--lh-small); }
+.ao-table th,
+.ao-table td { padding: var(--sp-2) var(--sp-3); text-align: start; vertical-align: middle; border-bottom: 1px solid var(--dk-edge); }
+.ao-table thead th { padding-block: var(--sp-2); border-bottom: 1px solid var(--dk-edge); color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.ao-table tbody tr { transition: background-color var(--dur-instant) var(--ease-out); }
+.ao-table tbody tr:hover { background: color-mix(in oklab, var(--dk-hover) 55%, transparent); }
+.ao-table tbody tr.is-selected { background: var(--dk-accent-wash); }
+.ao-table__check { width: 40px; padding-inline-end: 0; }
+.ao-table__acts { width: 1%; white-space: nowrap; text-align: end; }
+.ao-table__name { font-weight: 600; font-size: var(--fs-body); line-height: var(--lh-body); }
+.ao-table__open { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--r-md); }
+.ao-table__open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ao-table__title { overflow-wrap: anywhere; }
+.ao-table__sort { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 0; background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; border-radius: var(--r-sm); }
+.ao-table__sort:hover { color: var(--dk-text); }
+.ao-table__sort:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ao-table__sorticon { width: 12px; height: 12px; opacity: 0; }
+.ao-table__sort:hover .ao-table__sorticon,
+.ao-table__sort:focus-visible .ao-table__sorticon,
+th[aria-sort="ascending"] .ao-table__sorticon,
+th[aria-sort="descending"] .ao-table__sorticon { opacity: 1; }
+th[aria-sort="ascending"],
+th[aria-sort="descending"] { color: var(--dk-text); }
+.ao-table__adds { color: var(--dk-muted); white-space: nowrap; }
+.ao-table__adds .ao-meta__item + .ao-meta__item { margin-inline-start: var(--sp-3); }
+.ao-table__state > .ao-state { display: flex; align-items: center; min-height: var(--lh-small); }
+.ao-table__version,
+.ao-table__source { color: var(--dk-muted); white-space: nowrap; }
+.ao-table__state { min-width: 9rem; }
+.ao-table__op { margin-top: var(--sp-2); }
+.ao-table .ao-tile__side { justify-content: flex-end; }
+.ao-table .action-menu__trigger { opacity: 1; }
+.ao-table .ao-icon--mark[data-size="32"] { font-size: var(--fs-small); }
+.ao-bulkrow { display: flex; align-items: center; gap: var(--sp-1); margin: var(--sp-1) 0 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); overflow-wrap: anywhere; }
+.ao-bulkrow .lai-icon { width: 13px; height: 13px; flex: none; }
+.ao-bulkrow[data-phase="done"] { color: var(--dk-ok-text); }
+.ao-bulkrow[data-phase="failed"] { color: var(--dk-error-text); }
+
+/* The bar over the table while rows are selected. */
+.ao-bulk { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ao-bulk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid color-mix(in srgb, var(--dk-accent) 40%, var(--dk-edge)); border-radius: var(--r-md); background: var(--dk-accent-wash); }
+.ao-bulk__count { margin-inline-end: auto; font-size: var(--fs-small); font-weight: 600; }
+.ao-bulk__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ao-bulk__run { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-small); color: var(--dk-muted); }
+.ao-bulk__names { margin: 0 0 var(--sp-2); padding-inline-start: var(--sp-4); }
 
 .ao-tiles {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--dk-edge);
-  border-radius: var(--r-lg);
-  background: var(--dk-card);
-  overflow: hidden;
 }
 .ao-tile {
   position: relative;
@@ -59,17 +134,18 @@
   align-items: center;
   column-gap: var(--sp-3);
   min-width: 0;
-  padding-right: var(--sp-4);
+  padding-right: var(--sp-3);
+  border-top: 1px solid var(--dk-edge);
   transition: background-color var(--dur-instant) var(--ease-out);
 }
-.ao-tile + .ao-tile { border-top: 1px solid var(--dk-edge); }
-.ao-tile:has(.ao-tile__open:hover) { background: color-mix(in oklab, var(--dk-hover) 45%, transparent); }
+.ao-tile:last-child { border-bottom: 1px solid var(--dk-edge); }
+.ao-tile:hover { background: color-mix(in oklab, var(--dk-hover) 55%, transparent); }
 .ao-tile__open {
   min-width: 0;
   display: flex;
   gap: var(--sp-3);
   align-items: flex-start;
-  padding: 14px 0 14px var(--sp-4);
+  padding: var(--sp-3) 0 var(--sp-3) var(--sp-3);
   color: inherit;
   background: none;
   border: 0;
@@ -90,7 +166,7 @@
 .ao-tile:hover .action-menu__trigger,
 .ao-tile:focus-within .action-menu__trigger,
 .ui-pane__head .action-menu__trigger { opacity: 1; }
-.ao-tile__upgrade { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 0 14px calc(var(--sp-4) + 44px + var(--sp-3)); }
+.ao-tile__upgrade { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 0 var(--sp-3) calc(var(--sp-3) + 40px + var(--sp-3)); }
 .ao-tile__upgrade:empty { display: none; }
 .ao-nav-slot { margin-top: var(--sp-4); }
 .nav-item--muted { opacity: 0.55; }
@@ -115,6 +191,7 @@
 
 .ao-icon { flex: none; width: 36px; height: 36px; border-radius: 22%; object-fit: cover; background: var(--dk-inset); }
 .ao-icon[data-size="20"] { width: 20px; height: 20px; font-size: var(--fs-meta); border-radius: var(--radius-sm); }
+.ao-icon[data-size="24"] { width: 24px; height: 24px; font-size: var(--fs-meta); }
 .ao-icon[data-size="32"] { width: 32px; height: 32px; }
 .ao-icon[data-size="40"] { width: 40px; height: 40px; }
 .ao-icon[data-size="44"] { width: 44px; height: 44px; }
@@ -135,6 +212,7 @@
   line-height: 1;
 }
 .ao-icon--mark[data-size="32"] { font-size: var(--fs-small); }
+.ao-icon--mark[data-size="40"] { font-size: var(--fs-lead); }
 .ao-icon--mark[data-size="44"],
 .ao-icon--mark[data-size="48"] { font-size: var(--fs-lead); }
 .ao-icon--mark[data-size="56"] { font-size: var(--fs-lead); }
@@ -242,17 +320,16 @@
 
 /* ---- Find add-ons: the same row anatomy ------------------------------------ */
 
-/* On the add-ons page the shared catalog lists (Find add-ons, Sources) are one
-   bordered list, like Installed. */
-.ao-page .cat-list { border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); overflow: hidden; }
-.ao-page .cat-item:last-child { border-bottom: 0; }
+/* On the add-ons page the shared catalog lists (Find add-ons, Sources) sit on
+   the canvas like Installed: rows with hairlines, no fill and no frame. */
+.ao-page .cat-list { border-top: 1px solid var(--dk-edge); }
 
 .ao-entry {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
   gap: var(--sp-3);
   align-items: start;
-  padding: 14px var(--sp-4);
+  padding: var(--sp-3);
 }
 /* The library as a grid of cards: icon and name, what it does, one control. */
 .cat-list.ao-cards {
@@ -262,21 +339,53 @@
   border-top: 0;
 }
 .ao-cards .cat-item { border-bottom: 0; }
+.ao-page .cat-list.ao-cards { border-top: 0; }
+/* A tile is outlined with no fill; it takes the card fill when it is hovered or
+   holds the focus. The queue checkbox sits at its corner and shows then. */
 .ao-card {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: var(--sp-2);
   height: 100%;
   padding: var(--sp-4);
   border: 1px solid var(--dk-edge);
   border-radius: var(--r-lg);
-  background: var(--dk-card);
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
+.ao-card:hover,
+.ao-card:focus-within { background: var(--dk-card); border-color: color-mix(in oklab, var(--dk-accent) 40%, var(--dk-edge)); }
+.ao-card__pick { position: absolute; top: var(--sp-3); right: var(--sp-3); display: inline-flex; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.ao-card:hover .ao-card__pick,
+.ao-card:focus-within .ao-card__pick,
+.ao-card__pick:has(input:checked) { opacity: 1; }
+@media (hover: none) { .ao-card__pick { opacity: 1; } }
+.ao-card__open { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: 0; margin: 0; background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--r-md); }
+.ao-card__open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ao-card__id { min-width: 0; padding-right: var(--sp-6); }
+/* The whole tile opens the details: the title button stretches over it, and the
+   controls that must stay clickable sit above it. */
+.ao-card__open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-lg); }
+.ao-card__foot,
+.ao-card .ao-entry__note,
+.ao-card .ao-unknown,
+.ao-card .ao-flow { position: relative; z-index: 1; }
+.ao-unchecked { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-1); font-size: var(--dk-text-13); color: var(--dk-muted); }
+
+@media (max-width: 639px) { .ao-unchecked__dot { display: none; } }
+
+/* The details sheet of a library entry. */
+.ao-sheet { display: flex; flex-direction: column; gap: var(--sp-4); }
+.ao-sheet__id { display: flex; align-items: center; gap: var(--sp-3); }
+.ao-sheet__text { margin: 0; overflow-wrap: anywhere; }
+.ao-sheet__section { display: flex; flex-direction: column; gap: var(--sp-2); }
 .ao-card__head { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
 .ao-card__id { min-width: 0; }
 .ao-card__by { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
 .ao-card__by .lai-icon { width: 13px; height: 13px; flex: none; }
-.ao-card .ao-entry__text { margin: 0; -webkit-line-clamp: 3; line-clamp: 3; }
+.ao-card .ao-entry__text { margin: 0; color: var(--dk-muted); min-height: calc(2 * var(--lh-small)); -webkit-line-clamp: 2; line-clamp: 2; }
 .ao-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-2); }
 .ao-card .ao-entry__acts { margin-left: auto; align-items: center; }
 .ao-card .ao-disclosure { margin-top: 0; }
@@ -317,12 +426,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--dk-edge);
-  border-radius: var(--r-lg);
-  background: var(--dk-card);
-  overflow: hidden;
 }
-.ao-featured__item + .ao-featured__item { border-top: 1px solid var(--dk-edge); }
+.ao-featured__item { border-top: 1px solid var(--dk-edge); }
+.ao-featured__item:last-child { border-bottom: 1px solid var(--dk-edge); }
 
 /* ---- Install progress ------------------------------------------------------
    The step in words and a thin bar for the two steps (install, then turn
@@ -388,14 +494,14 @@
    text, the filter takes the full width. ---------------------------------- */
 
 @media (max-width: 639px) {
-  .ao-toolbar { flex-direction: column; align-items: stretch; }
-  .ao-toolbar .ui-search { flex: none; }
-  .ao-toolbar .ui-seg { align-self: flex-start; }
-  .ao-tile { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
-  .ao-tile__open { padding-right: var(--sp-4); }
-  .ao-tile__desc { white-space: normal; }
-  .ao-tile__side { padding: 0 var(--sp-4) 14px calc(var(--sp-4) + 36px + var(--sp-3)); margin-top: -6px; }
-  .ao-tile__upgrade { padding-left: calc(var(--sp-4) + 44px + var(--sp-3)); }
+  .ao-toolbar .ui-search { flex: 1 1 100%; }
+  /* A row keeps its icon, name, state and one action; the description takes two lines. */
+  .ao-tile__desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .ao-tile__side { align-self: start; padding-top: var(--sp-3); }
+  .ao-tile__side .action-menu__trigger { opacity: 1; }
+  .ao-tile__upgrade { padding-left: calc(var(--sp-3) + 40px + var(--sp-3)); }
+  .ao-attention__line--inline { flex-basis: 100%; }
+  .ao-attention__avatars { order: 0; }
   .ao-entry { grid-template-columns: 36px minmax(0, 1fr); }
   .ao-entry__acts { grid-column: 2; justify-content: flex-start; }
   .cat-source { grid-template-columns: minmax(0, 1fr); }
@@ -504,7 +610,7 @@
 .ao-op { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ao-op .ao-entry__note { flex: 1 1 14rem; }
 .ao-op__bar { display: block; flex: 1 1 100%; max-width: 320px; height: 4px; }
-.ao-tile__op { grid-column: 1 / -1; padding: 0 var(--sp-4) 14px calc(var(--sp-4) + 44px + var(--sp-3)); }
+.ao-tile__op { grid-column: 1 / -1; padding: 0 0 var(--sp-3) calc(var(--sp-3) + 40px + var(--sp-3)); }
 .ao-tile__op:empty { display: none; }
 
 .ao-publisher-form, .ao-publisher-form label { display: grid; gap: .5rem; }

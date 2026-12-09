@@ -481,6 +481,13 @@
 .ui-chip--accent { --chip-ink: var(--dk-accent-text); --chip-wash: var(--dk-accent-wash); }
 .ui-chip__icon { width: 12px; height: 12px; flex: none; }
 .ui-chip__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+/* Quiet: a dot and a word, no wash. The dot keeps the tone; the word stays
+   muted unless the state needs a decision or is news. */
+.ui-chip--quiet { height: auto; padding: 0; gap: var(--sp-2); background: none; color: var(--dk-muted); }
+.ui-chip--quiet .ui-chip__dot { background: var(--chip-ink); }
+.ui-chip--quiet.ui-chip--warn,
+.ui-chip--quiet.ui-chip--error,
+.ui-chip--quiet.ui-chip--accent { color: var(--chip-ink); }
 
 /* ---- Toast ---------------------------------------------------------------- */
 /* An inverse surface with a tone icon (not a tone fill), bottom centre, 24 px

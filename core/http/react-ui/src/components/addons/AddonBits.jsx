@@ -8,10 +8,10 @@ import { addedByEntry, hueOf, monogram, operationOf, stateChip, versionLabel } f
 import { installSteps } from './installSteps'
 import './addons.css'
 
-// The process state of an add-on as a chip: one state, in words, with the
-// tone and the glyph of the shared vocabulary. The colour is never the only
+// The process state of an add-on as a quiet chip: one state, a dot and its
+// word, with the tone of the shared vocabulary. The colour is never the only
 // signal, and the label names what it is the state of.
-const CHIP_STATUS = { running: 'running', starting: 'starting', failed: 'failed', stopped: 'stopped', 'update-pending': 'update-available' }
+const CHIP_STATUS = { running: 'running', starting: 'starting', failed: 'failed', stopped: 'stopped', 'update-pending': 'update-ready' }
 
 export function StateChip({ app, className = '' }) {
   const { t } = useTranslation('addons')
@@ -19,7 +19,7 @@ export function StateChip({ app, className = '' }) {
   const text = t(`state.${chip.key}`)
   return (
     <span className={`ao-state ${className}`.trim()} data-tone={chip.tone} data-state={chip.key} role="img" aria-label={t('state.label', { state: text })}>
-      <StatusChip status={CHIP_STATUS[chip.key]} label={text} dot />
+      <StatusChip status={CHIP_STATUS[chip.key]} label={text} quiet />
     </span>
   )
 }
@@ -36,7 +36,7 @@ export function OperationChip({ app, className = '', upgrading = null }) {
   const text = `${t(`operation.kind.${op.kind}`)} · ${t(`operation.phase.${op.phase}`)}`
   return (
     <span className={`ao-state ${className}`.trim()} data-tone="accent" data-testid="operation-chip" data-operation={op.kind} data-phase={op.phase} role="img" aria-label={t('operation.label', { operation: text })}>
-      <StatusChip status="starting" label={text} />
+      <StatusChip status="starting" label={text} quiet />
     </span>
   )
 }
@@ -48,8 +48,8 @@ export function UpdateChip({ version }) {
   const { t } = useTranslation('addons')
   const text = version ? t('state.updateTo', { version }) : t('state.update-pending')
   return (
-    <span className="ao-state" data-tone="warn" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })}>
-      <StatusChip status="update-available" label={text} />
+    <span className="ao-state" data-tone="accent" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })}>
+      <StatusChip status="update-ready" label={text} quiet />
     </span>
   )
 }
@@ -61,7 +61,7 @@ export function ApprovalChip() {
   const text = t('hostAccess.chip')
   return (
     <span className="ao-state" data-tone="warn" data-state="approval-pending" data-testid="approval-chip" role="img" aria-label={t('state.label', { state: text })}>
-      <StatusChip status="update-available" label={text} />
+      <StatusChip status="update-available" label={text} quiet />
     </span>
   )
 }
