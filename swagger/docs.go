@@ -26773,6 +26773,12 @@ const docTemplate = `{
                         "in": "formData"
                     },
                     {
+                        "type": "string",
+                        "description": "Output size as WIDTHxHEIGHT (default 512x512)",
+                        "name": "size",
+                        "in": "formData"
+                    },
+                    {
                         "type": "file",
                         "description": "Original image file",
                         "name": "image",

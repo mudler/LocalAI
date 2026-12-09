@@ -439,6 +439,7 @@ func (i *Inference) EditImage(ctx context.Context, req EditImageRequest) (*Image
 	if req.Steps > 0 {
 		m.field("steps", strconv.Itoa(req.Steps))
 	}
+	m.field("size", req.Size)
 	if err := m.file("image", img, "image.png"); err != nil {
 		return nil, err
 	}

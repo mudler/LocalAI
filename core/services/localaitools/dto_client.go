@@ -47,6 +47,7 @@ type EditImageRequest struct {
 	Image  string `json:"image"           jsonschema:"Image file."`
 	Mask   string `json:"mask"            jsonschema:"Mask file. White is repainted."`
 	Model  string `json:"model,omitempty" jsonschema:"From list_models."`
+	Size   string `json:"size,omitempty"  jsonschema:"WIDTHxHEIGHT."`
 	Steps  int    `json:"steps,omitempty"`
 }
 
