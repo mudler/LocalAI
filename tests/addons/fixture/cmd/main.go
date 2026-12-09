@@ -465,7 +465,8 @@ func (d distroConfig) boot(startup addonruntime.Startup) {
 }
 
 // configure stores the key as the registry credential, installs the backend
-// and completes the setup. It answers what happened, for the page and the log.
+// (a host that refuses node-bound operations answers conflict, or unknown_op
+// when it never granted them, and the setup goes on) and completes the setup. It answers what happened, for the page and the log.
 func (d distroConfig) configure(startup addonruntime.Startup, key string) string {
 	if key == "" {
 		return "empty key"
@@ -476,7 +477,7 @@ func (d distroConfig) configure(startup addonruntime.Startup, key string) string
 	}
 	if d.Backend != "" {
 		args, _ = json.Marshal(map[string]string{"name": d.Backend})
-		if err := retryHost(startup, "backends.install", args); err != nil && !strings.Contains(err.Error(), "conflict") {
+		if err := retryHost(startup, "backends.install", args); err != nil && !strings.Contains(err.Error(), "conflict") && !strings.Contains(err.Error(), "unknown_op") {
 			return "backends.install: " + err.Error()
 		}
 	}

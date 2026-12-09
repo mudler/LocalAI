@@ -180,7 +180,7 @@ func (f front) seesBundledLook() bool {
 	return f.brandName() != brand && f.logo().Status == http.StatusNotFound
 }
 
-// ownerLook is the same view on the owner itself.
+// ownerFront is the same view on the owner itself.
 func ownerFront() front { return front{node: sw.owner} }
 
 // appsAnswer is the apps list of a caller.
@@ -275,20 +275,36 @@ var _ = Describe("an add-on owner and two frontends", Ordered, func() {
 		Expect(ownerFront().seesLayer()).To(BeTrue())
 	})
 
-	It("refuses a node-bound operation with a conflict on every frontend", func() {
-		// The install dialog does not offer an operation this deployment cannot
-		// run, so the add-on holds none yet. The administrator can still tick it
-		// on the Host access page; the call must then be refused, not run.
-		o := signInAt(sw.owner.base, "admin")
-		rev, _ := o.get("/api/addons/host-grants").JSON()["revision"].(float64)
-		edit := map[string]any{"ops": append(slices.Clone(privilegedOps), "models.install"), "operationId": opID("grant"), "revision": uint64(rev)}
-		g := o.human("PUT", "/api/addons/host-grants/"+addonID, edit, addonID)
-		Expect(g.Status).To(Equal(200), g.String())
+	It("never grants a node-bound operation on this topology, and says so on every frontend", func() {
+		// The install dialog lists what this deployment cannot run, and the
+		// installed add-on holds none of it.
+		staged := fronts[0].admin.upload(signedSplitBundle("1.0.0"))
+		Expect(staged.Status).To(Equal(200), staged.String())
+		fileID, _ := staged.JSON()["fileId"].(string)
+		Expect(fronts[0].admin.preview(fileID)["unavailable"]).To(ContainElement(HaveKeyWithValue("op", "models.install")))
+
 		both(func(f front) {
+			// The Host access view does not show it as allowed.
+			grants := f.admin.get("/api/addons/host-grants").JSON()
+			Expect(grants).To(HaveKey("addons"), f.node.name)
+			for _, a := range grants["addons"].([]any) {
+				for _, op := range a.(map[string]any)["ops"].([]any) {
+					if m := op.(map[string]any); m["name"] == "models.install" {
+						Expect(m["status"]).NotTo(Equal("allowed"), f.node.name)
+					}
+				}
+			}
+			// An administrator cannot add it on the Host access page either.
+			rev, _ := grants["revision"].(float64)
+			edit := map[string]any{"ops": []string{"models.install"}, "operationId": opID("grant"), "revision": uint64(rev)}
+			g := f.admin.human("PUT", "/api/addons/host-grants/"+addonID, edit, addonID)
+			Expect(g.Status).To(Equal(409), "%s: %s", f.node.name, g)
+			Expect(g.ErrType()).To(Equal("operation_unavailable"), "%s: %s", f.node.name, g)
+			e, _ := g.JSON()["error"].(map[string]any)
+			Expect(e["operation"]).To(Equal("models.install"), f.node.name)
+			// So the add-on, asking for it, is told it has no such operation.
 			answer := f.admin.hostOpWith("models.install", map[string]any{"id": "example"})
-			Expect(hostErrorCode(answer)).To(Equal("conflict"), "%s: %v", f.node.name, answer)
-			e, _ := answer["error"].(map[string]any)
-			Expect(e["message"]).To(ContainSubstring("single node"), f.node.name)
+			Expect(hostErrorCode(answer)).To(Equal("unknown_op"), "%s: %v", f.node.name, answer)
 		})
 	})
 
@@ -352,8 +368,12 @@ var _ = Describe("an add-on owner and two frontends", Ordered, func() {
 
 		sw.owner.start()
 		returned := time.Now()
+		// A frontend that started with no owner has no answer yet, so it asks
+		// every poll (remoteFirstRetry). Were the owner to answer "not served"
+		// it would wait remoteBackoff (5 min) instead; this owner serves the
+		// route, so the layer must show within a few polls.
 		both(func(f front) {
-			Eventually(f.seesLayer, 5*time.Second, 250*time.Millisecond).Should(BeTrue(), "%s: %s after the owner answered; frontend log:\n%s", f.node.name, time.Since(returned), tail(f.node.log()))
+			Eventually(f.seesLayer, splitWithin, 250*time.Millisecond).Should(BeTrue(), "%s: %s after the owner answered; frontend log:\n%s", f.node.name, time.Since(returned), tail(f.node.log()))
 		})
 	})
 

@@ -915,6 +915,11 @@ func (o *HostGrantsOwner) edit(ctx context.Context, a contract.Actor, id string,
 		if !slices.Contains(declared, op) || !o.registered(op) {
 			return nil, o.invalid()
 		}
+		// Like the install, an edit never adds an operation this deployment
+		// cannot run. Keeping or removing one that is held stays possible.
+		if all, _ := o.unavailable(nil, []string{op}); len(all) != 0 {
+			return nil, o.unavailableError(all[0])
+		}
 		if denied, _ := o.cfg.Floor.Denied(doc, id, op); denied {
 			return nil, hgErr(403, HostGrantsBlockedByPolicy, "The administrator policy blocks "+op)
 		}

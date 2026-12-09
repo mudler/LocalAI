@@ -6,6 +6,8 @@ package brandlayer
 import (
 	"os"
 	"time"
+
+	"github.com/mudler/xlog"
 )
 
 // AcceptancePollEnv names a duration, such as 1s, that replaces the intervals
@@ -25,4 +27,5 @@ func init() {
 		panic("brandlayer: " + AcceptancePollEnv + " must be a positive duration")
 	}
 	remoteFirstRetry, remoteInterval = d, d
+	xlog.Warn("TEST BUILD: the branding layer poll interval is shortened by "+AcceptancePollEnv, "interval", d)
 }

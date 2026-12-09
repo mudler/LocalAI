@@ -517,6 +517,48 @@ var _ = Describe("The host access owner service", func() {
 			Expect(r.Changed).To(BeEmpty())
 			Expect(opOf(addon(read(f), "sandbox"), "workspace.materialize").Status).To(Equal("not_allowed"))
 		})
+
+		Describe("an edit of the operations an add-on holds", func() {
+			edit := func(f *hgFixture, id string, rev uint64, ops ...string) (json.RawMessage, error) {
+				return f.svc.Serve(human, admin, call(HostGrantsEdit, id, "sandbox", HostGrantsEditRequest{OperationID: id, Revision: rev, Ops: ops}))
+			}
+			It("refuses to add an unavailable operation with the typed error and grants nothing", func() {
+				f := newHGFixture(refusal)
+				refused["egress.check"] = why
+				_, err := edit(f, "e1", 0, "workspace.materialize", "egress.check")
+				Expect(typeOf(err)).To(Equal(HostGrantsUnavailable))
+				var he *HostGrantsError
+				Expect(errors.As(err, &he)).To(BeTrue())
+				Expect(he.Status).To(Equal(409))
+				Expect(he.Operation).To(Equal("egress.check"))
+				Expect(he.Message).To(ContainSubstring(why))
+				v := read(f)
+				Expect(v.Revision).To(Equal(uint64(0)), "nothing was written")
+				Expect(opOf(addon(v, "sandbox"), "workspace.materialize").Status).To(Equal("not_allowed"))
+				Expect(opOf(addon(v, "sandbox"), "egress.check").Status).To(Equal("not_allowed"))
+			})
+			It("still adds an available operation while another one is unavailable", func() {
+				f := newHGFixture(refusal)
+				refused["egress.check"] = why
+				r := data[HostGrantsAddonResult](edit(f, "e1", 0, "workspace.materialize"))
+				Expect(opOf(*r.Addon, "workspace.materialize").Status).To(Equal("allowed"))
+			})
+			It("lets an operation that is held and now unavailable stay, or go", func() {
+				f := newHGFixture(refusal)
+				data[HostGrantsAddonResult](edit(f, "e1", 0, "workspace.materialize", "egress.check"))
+				refused["egress.check"] = why
+				r := data[HostGrantsAddonResult](edit(f, "e2", 1, "workspace.materialize", "egress.check"))
+				Expect(opOf(*r.Addon, "egress.check").Status).To(Equal("allowed"), "keeping what is held is no addition")
+				r = data[HostGrantsAddonResult](edit(f, "e3", 2, "workspace.materialize"))
+				Expect(opOf(*r.Addon, "egress.check").Status).To(Equal("not_allowed"))
+				Expect(opOf(*r.Addon, "workspace.materialize").Status).To(Equal("allowed"))
+			})
+			It("is unchanged where the broker refuses nothing", func() {
+				f := newHGFixture(refusal)
+				r := data[HostGrantsAddonResult](edit(f, "e1", 0, "workspace.materialize", "egress.check"))
+				Expect(opOf(*r.Addon, "egress.check").Status).To(Equal("allowed"))
+			})
+		})
 	})
 
 	Describe("edit, revoke", func() {

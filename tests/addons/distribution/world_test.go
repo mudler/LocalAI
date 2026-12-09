@@ -362,7 +362,7 @@ func packageFilesFor(version string, withSetup, split bool) map[string][]byte {
 	raw, err := json.Marshal(manifest)
 	Expect(err).NotTo(HaveOccurred())
 	config, err := json.Marshal(map[string]any{"mode": "distro", "distro": map[string]any{
-		"keyFile": w.keyPath, "registry": registryHost, "username": registryUser, "backend": backendFor(split), "brand": brand, "brandOnKey": split, "logo": split}})
+		"keyFile": w.keyPath, "registry": registryHost, "username": registryUser, "backend": galleryName + "@" + backendName, "brand": brand, "brandOnKey": split, "logo": split}})
 	Expect(err).NotTo(HaveOccurred())
 	files := map[string][]byte{"manifest.json": raw, "bin/fixture": program, "fixture.json": config}
 	if withSetup {
@@ -380,16 +380,6 @@ func signedBundle(version string) string {
 		AddonID: addonID, Version: version, Library: bundle.Library{ID: libraryID, URL: libraryURL},
 		Files: packageFiles(version, true)})).To(Succeed())
 	return p
-}
-
-// backendFor is the backend the add-on installs with the key. A split
-// deployment cannot install backends, and the add-on is not granted the
-// operation there, so it asks for none.
-func backendFor(split bool) string {
-	if split {
-		return ""
-	}
-	return galleryName + "@" + backendName
 }
 
 // signedSplitBundle writes a signed bundle of the release that a split

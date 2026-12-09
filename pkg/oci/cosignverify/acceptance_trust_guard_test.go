@@ -21,7 +21,7 @@ const acceptanceTag = "localai_acceptance_trust"
 // suite that builds it, and the page that explains it.
 var tagUsers = []string{
 	"pkg/oci/cosignverify/",
-	"core/services/addons/brandlayer/",
+	"core/services/addons/brandlayer/remote_acceptance.go",
 	"tests/addons/distribution/",
 	"docs/content/addons/testing.md",
 }
