@@ -413,6 +413,41 @@ var _ = Describe("gRPCPredictOpts chat_template_kwargs metadata", func() {
 		Entry("the request sends the effort as metadata", "", map[string]string{"enable_thinking": "true", "reasoning_effort": "none"}, "none"),
 	)
 
+	// reasoning_effort_map translates what reaches the chat template, while the
+	// enable_thinking toggle still follows the requested level.
+	DescribeTable("reasoning_effort_map",
+		func(effortMap map[string]string, requestEffort string, metadata map[string]string, wantEffort string, wantThinking bool) {
+			cfg := baseCfg()
+			cfg.ReasoningEffort = "low" // the model's default
+			cfg.ReasoningEffortMap = effortMap
+			cfg.ApplyReasoningEffort(requestEffort)
+			cfg.RequestMetadata = metadata
+			opts := gRPCPredictOpts(cfg, "/tmp/models")
+			var blob map[string]any
+			Expect(json.Unmarshal([]byte(opts.Metadata["chat_template_kwargs"]), &blob)).To(Succeed())
+			Expect(opts.Metadata).To(HaveKeyWithValue("reasoning_effort", wantEffort))
+			Expect(blob).To(HaveKeyWithValue("reasoning_effort", wantEffort))
+			Expect(blob).To(HaveKeyWithValue("enable_thinking", wantThinking))
+			Expect(opts.Metadata).To(HaveKeyWithValue("enable_thinking", fmt.Sprintf("%t", wantThinking)))
+		},
+		Entry("none maps to off and turns thinking off",
+			map[string]string{"none": "off", "medium": "high"}, "none", nil, "off", false),
+		Entry("medium maps to high and keeps thinking on",
+			map[string]string{"none": "off", "medium": "high"}, "medium", nil, "high", true),
+		Entry("keys match case-insensitively",
+			map[string]string{"None": "off"}, "NONE", nil, "off", false),
+		Entry("an unmapped level passes through",
+			map[string]string{"none": "off"}, "xhigh", nil, "xhigh", true),
+		Entry("the model default is mapped too",
+			map[string]string{"low": "medium"}, "", nil, "medium", true),
+		Entry("a client-sent metadata effort is mapped",
+			map[string]string{"medium": "high"}, "", map[string]string{"reasoning_effort": "medium"}, "high", true),
+		Entry("without a map the level is forwarded unchanged",
+			nil, "medium", nil, "medium", true),
+		Entry("off without a map disables thinking",
+			nil, "off", nil, "off", false),
+	)
+
 	It("drops a none effort from the config kwargs when the request asks to think", func() {
 		cfg := baseCfg()
 		cfg.ChatTemplateKwargs = map[string]any{"reasoning_effort": "none"}

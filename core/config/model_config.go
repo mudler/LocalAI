@@ -163,8 +163,16 @@ type ModelConfig struct {
 	// for this model. A per-request reasoning_effort overrides it. It is forwarded
 	// to the backend as the reasoning_effort chat_template_kwarg (see
 	// gRPCPredictOpts), so jinja-templated models that key on it — e.g. gpt-oss
-	// (Harmony) or LFM2.5 — honor it; "none" also toggles enable_thinking off.
+	// (Harmony) or LFM2.5 — honor it; "none" and "off" also toggle enable_thinking off.
 	ReasoningEffort string `yaml:"reasoning_effort,omitempty" json:"reasoning_effort,omitempty"`
+
+	// ReasoningEffortMap translates the effective reasoning effort into the
+	// vocabulary the model's chat template understands before it is forwarded
+	// to the backend (e.g. {none: off, minimal: low, medium: high} for a template
+	// that only accepts xhigh/high/low/off and raises on anything else). Keys
+	// match case-insensitively; unmapped values pass through unchanged. The
+	// enable_thinking decision is still taken from the requested level.
+	ReasoningEffortMap map[string]string `yaml:"reasoning_effort_map,omitempty" json:"reasoning_effort_map,omitempty"`
 
 	// ChatTemplateKwargs are arbitrary key/values forwarded to the backend's jinja
 	// chat template via chat_template_kwargs (e.g. preserve_thinking: true). The
@@ -1434,7 +1442,7 @@ type PipelineCompaction struct {
 // stores it on the config so gRPCPredictOpts forwards it to the backend as the
 // reasoning_effort chat_template_kwarg, and maps it onto the enable_thinking
 // toggle the backend also reads:
-//   - "none" always disables thinking.
+//   - "none" (and its llama.cpp spelling "off") always disables thinking.
 //   - any explicit level enables it, UNLESS the config already disabled reasoning
 //     (an operator's explicit disable wins over a request asking to think).
 //
@@ -1450,7 +1458,7 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 	}
 	c.ReasoningEffort = effort
 	switch strings.ToLower(effort) {
-	case "none":
+	case "none", "off":
 		disable := true
 		c.ReasoningConfig.DisableReasoning = &disable
 	case "minimal", "low", "medium", "high", "xhigh", "max":
@@ -1459,6 +1467,22 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 			c.ReasoningConfig.DisableReasoning = &enable
 		}
 	}
+}
+
+// MapReasoningEffort translates effort through ReasoningEffortMap so the
+// backend receives a level the model's chat template accepts. Templates that
+// raise_exception() on an unknown level would otherwise fail the whole request.
+// Unmapped (or empty) values are returned unchanged.
+func (c *ModelConfig) MapReasoningEffort(effort string) string {
+	if effort == "" || len(c.ReasoningEffortMap) == 0 {
+		return effort
+	}
+	for k, v := range c.ReasoningEffortMap {
+		if strings.EqualFold(k, effort) {
+			return v
+		}
+	}
+	return effort
 }
 
 // DefaultEffortOverridden reports whether effort is a model default that turns
